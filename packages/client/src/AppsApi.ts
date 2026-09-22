@@ -738,6 +738,9 @@ export default class AppsApi extends ApiTopic {
                 ...('mcp_shared_parameters' in settingsPayload
                     ? { mcp_shared_parameters: settingsPayload.mcp_shared_parameters }
                     : {}),
+                ...('oauth_redirect_uris' in settingsPayload
+                    ? { oauth_redirect_uris: settingsPayload.oauth_redirect_uris }
+                    : {}),
             } satisfies AppInstallationPayload,
         });
     }

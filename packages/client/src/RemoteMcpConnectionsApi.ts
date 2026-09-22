@@ -31,15 +31,14 @@ export default class RemoteMcpConnectionsApi extends ApiTopic {
     }
 
     /**
-     * @param stepUp After the server refused a tool call with `insufficient_scope`: the scope to ask for as well. A
-     * server older than these parameters ignores them and authorizes the connection as before.
+     * @param options Optional step-up scope and registered external callback. The server must enable external callbacks.
      */
     authorize(
         appInstallId: string,
         collectionId: string,
-        stepUp?: AuthorizeRemoteMcpConnectionQuery,
+        options?: AuthorizeRemoteMcpConnectionQuery,
     ): Promise<OAuthAuthorizeResponse> {
-        const query = stepUp?.required_scope ? stepUp : undefined;
+        const query = options?.required_scope || options?.redirect_uri ? options : undefined;
         return this.get(`/authorize/${appInstallId}/${collectionId}`, query ? { query } : undefined);
     }
 

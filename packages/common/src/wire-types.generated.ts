@@ -1555,6 +1555,7 @@ export type AppInstallation = {
               [k: string]: unknown;
           }
         | undefined;
+    oauth_redirect_uris?: string[] | undefined;
     tool_allowlist?: string[] | undefined;
     tools_requiring_approval?: string[] | undefined;
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
@@ -1597,6 +1598,7 @@ export type AppInstallationWithManifest = {
               [k: string]: unknown;
           }
         | undefined;
+    oauth_redirect_uris?: string[] | undefined;
     tool_allowlist?: string[] | undefined;
     tools_requiring_approval?: string[] | undefined;
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
@@ -1641,6 +1643,7 @@ export type AppInstallationListEntry = {
               [k: string]: unknown;
           }
         | undefined;
+    oauth_redirect_uris?: string[] | undefined;
     tool_allowlist?: string[] | undefined;
     tools_requiring_approval?: string[] | undefined;
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
@@ -1678,6 +1681,7 @@ export type AppInstallationPayload = {
     namespace_overrides?: Record<string, string> | undefined;
     mcp_shared_parameters?: Record<string, string | null> | undefined;
     mcp_parameters?: Record<string, Record<string, string | null>> | undefined;
+    oauth_redirect_uris?: string[] | undefined;
     settings?:
         | {
               [k: string]: unknown;
@@ -1776,6 +1780,7 @@ export type AuthorizeRemoteMcpConnectionQuery = {
     required_scope?: string | undefined;
     refused_tool?: string | undefined;
     scope_mode?: McpStepUpScopeMode | undefined;
+    redirect_uri?: string | undefined;
 };
 /** What became of a step-up recorded on a user's remote MCP grant. */
 export type McpStepUpOutcome = 'used' | 'refused_again';
