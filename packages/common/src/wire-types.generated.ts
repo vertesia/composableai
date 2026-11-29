@@ -5125,6 +5125,7 @@ export type AgentRunnerOptions = {
 };
 export type AgentA2AOptions = {
     enabled?: boolean | undefined;
+    interactive?: boolean | undefined;
 };
 /**
  * A tool invocation executed before the first model turn of a conversation.

@@ -12677,6 +12677,10 @@
       "enabled": {
         "type": "boolean",
         "description": "Whether external A2A clients can delegate tasks to this agent through the A2A gateway. Absent means false."
+      },
+      "interactive": {
+        "type": "boolean",
+        "description": "Whether an A2A task stays open for follow-up messages after the agent answers. When false, the agent runs once: the task takes one message and ends completed with the answer as its result. Absent means false."
       }
     },
     "additionalProperties": false,
