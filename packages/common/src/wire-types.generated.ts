@@ -4526,10 +4526,12 @@ export type InferenceProfileRecordArray = InferenceProfileRecord[];
 export type UpdateInteractionConfigurationPayload = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
 };
 export type InteractionConfigurationRecord = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
     id: string;
     project: string;
     interaction: string;

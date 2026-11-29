@@ -22,6 +22,7 @@ import {
 import { PromptSegmentDefType, PromptStatus, TemplateType } from '../prompt.js';
 import { AgentToolApprovalModes } from '../store/agent-approval.js';
 import { LlmCallType } from '../workflow-analytics.js';
+import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { ProjectRefSchema } from './apikey.js';
 import { ExecutionEnvironmentRefSchema } from './environment.js';
 import { InferenceProfileIdSchema, InferenceProfileSnapshotSchema } from './inference-profile.js';
@@ -866,24 +867,7 @@ export const ResolvedRuntimeConfigSchema = z
     })
     .meta({ id: 'ResolvedRuntimeConfig', description: 'Resolved runtime configuration for an interaction' });
 
-export const AgentA2AOptionsSchema = z
-    .strictObject({
-        enabled: z
-            .boolean()
-            .meta({
-                description:
-                    'Whether external A2A clients can delegate tasks to this agent through the A2A gateway. Absent means false.',
-            })
-            .optional(),
-        interactive: z
-            .boolean()
-            .meta({
-                description:
-                    'Whether an A2A task stays open for follow-up messages after the agent answers. When false, the agent runs once: the task takes one message and ends completed with the answer as its result. Absent means false.',
-            })
-            .optional(),
-    })
-    .meta({ id: 'AgentA2AOptions', description: 'Exposure of an agent over the A2A protocol.' });
+export { AgentA2AOptionsSchema };
 
 export const AgentRunnerOptionsSchema = z
     .strictObject({

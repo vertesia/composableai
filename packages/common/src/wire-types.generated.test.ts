@@ -2229,7 +2229,7 @@ interface Checks {
     >;
     AgentA2AOptions: Same<
         W.AgentA2AOptions,
-        z.infer<typeof import('./api-schemas/interaction.js').AgentA2AOptionsSchema>
+        z.infer<typeof import('./api-schemas/agent-a2a.js').AgentA2AOptionsSchema>
     >;
     InitialToolCall: Same<
         W.InitialToolCall,
@@ -6794,7 +6794,7 @@ interface Checks {
     >;
     'component:AgentA2AOptions': Same<
         W.ApiComponentTypes['AgentA2AOptions'],
-        z.infer<typeof import('./api-schemas/interaction.js').AgentA2AOptionsSchema>
+        z.infer<typeof import('./api-schemas/agent-a2a.js').AgentA2AOptionsSchema>
     >;
     'component:AgentSearchScope': Same<
         W.ApiComponentTypes['AgentSearchScope'],
