@@ -8043,6 +8043,9 @@ export type ListAgentRunsQuery = {
     evaluation_flag?: TurnEvaluationFlagWire[] | undefined;
     feedback_rating?: AgentRunFeedbackRating | undefined;
     contradicted?: boolean | undefined;
+    tags?: string[] | undefined;
+    updated_after?: string | undefined;
+    activity_state?: ConversationActivityState | undefined;
 };
 /**
  * Query for searching agent runs via Elasticsearch.

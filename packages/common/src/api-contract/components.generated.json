@@ -44682,6 +44682,25 @@
       "contradicted": {
         "type": "boolean",
         "description": "Only runs whose feedback or LLM evaluation contradicts the detectors"
+      },
+      "tags": {
+        "maxItems": 10,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": "Only return runs that carry every one of these tags. A tag that contains a comma cannot be named"
+      },
+      "updated_after": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Only return runs updated after this date"
+      },
+      "activity_state": {
+        "$ref": "#/components/schemas/ConversationActivityState",
+        "description": "Filter by activity state: `idle` selects runs that wait for user input, `working` every other run"
       }
     }
   },
