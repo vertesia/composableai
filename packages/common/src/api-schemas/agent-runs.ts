@@ -1576,9 +1576,9 @@ export const ListAgentRunsQuerySchema = z
                     'Only return runs that carry every one of these tags. A tag that contains a comma cannot be named',
             })
             .optional(),
-        updated_after: z
+        updated_since: z
             .string()
-            .meta({ description: 'Only return runs updated after this date', format: 'date-time' })
+            .meta({ description: 'Only return runs updated at or after this date', format: 'date-time' })
             .optional(),
         activity_state: ConversationActivityStateSchema.meta({
             description:

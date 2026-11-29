@@ -8044,7 +8044,7 @@ export type ListAgentRunsQuery = {
     feedback_rating?: AgentRunFeedbackRating | undefined;
     contradicted?: boolean | undefined;
     tags?: string[] | undefined;
-    updated_after?: string | undefined;
+    updated_since?: string | undefined;
     activity_state?: ConversationActivityState | undefined;
 };
 /**

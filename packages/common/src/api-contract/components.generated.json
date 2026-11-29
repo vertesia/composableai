@@ -44693,10 +44693,10 @@
         },
         "description": "Only return runs that carry every one of these tags. A tag that contains a comma cannot be named"
       },
-      "updated_after": {
+      "updated_since": {
         "type": "string",
         "format": "date-time",
-        "description": "Only return runs updated after this date"
+        "description": "Only return runs updated at or after this date"
       },
       "activity_state": {
         "$ref": "#/components/schemas/ConversationActivityState",
