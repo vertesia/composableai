@@ -1,4 +1,10 @@
-import { AbstractFetchClient, RequestError, type ResponseRecovery } from '@vertesia/api-fetch-client';
+import {
+    AbstractFetchClient,
+    ConnectionError,
+    FetchClient,
+    RequestError,
+    type ResponseRecovery,
+} from '@vertesia/api-fetch-client';
 import { compareJwtVersion, JWT_VERSION_ERROR, type TokenUpgradeResponse } from '@vertesia/common';
 import { decodeJWT } from './jwt.js';
 
@@ -10,14 +16,19 @@ interface Replacement {
 
 /** Per-client, bounded cache. Never exchange a token with an issuer named by an unverified response or JWT. */
 export class TokenVersionRecovery {
-    private readonly replacements = new Map<string, Replacement>();
     private readonly origins: Set<string>;
 
     constructor(
         origins: string[],
         private readonly upgrade: (token: string) => Promise<TokenUpgradeResponse>,
+        private readonly replacements = new Map<string, Replacement>(),
     ) {
         this.origins = new Set(origins.map((url) => new URL(url).origin));
+    }
+
+    /** Opt in one already-vetted remote endpoint, sharing this client's exchange and credential cache. */
+    forResource(url: string): TokenVersionRecovery {
+        return new TokenVersionRecovery([url], this.upgrade, this.replacements);
     }
 
     authorization(value: string): string {
@@ -154,6 +165,48 @@ export class VersionAwareFetchClient<T extends AbstractFetchClient<T>> extends A
                 retryPolicy: { attempts: 3, methods: ['POST'], statuses: [429, 502, 503, 504] },
             }),
         );
+    }
+
+    /**
+     * Recover version refusals from a remote endpoint receiving a Vertesia bearer token. The caller must
+     * authorize the destination and supply its existing SSRF-safe transport; this does not validate URLs.
+     * Do not use for third-party OAuth credentials or API keys. Ordinary HTTP responses remain untouched.
+     * Only empty or string request bodies (including JSON) are replayed; other bodies are sent once.
+     */
+    async fetchWithTokenVersionRecovery(
+        url: string,
+        init: RequestInit,
+        send: (url: string, init: RequestInit) => Promise<Response>,
+    ): Promise<Response> {
+        const recovery = this.tokenVersionRecovery?.forResource(url);
+        if (!recovery || (init.body != null && typeof init.body !== 'string')) return send(url, init);
+        // Reuse the SDK's bounded, abortable replay loop while retaining the caller's body and transport.
+        const transport = new FetchClient(url, async (input) => {
+            const req = input as Request; // ClientBase always dispatches a Request.
+            return send(url, { ...init, headers: req.headers, signal: req.signal });
+        });
+        transport.headers = {};
+        transport.handleConnectionError = () => {}; // The caller owns transport-error reporting.
+        transport.withErrorFactory((error) =>
+            error instanceof ConnectionError && error.payload instanceof Error ? error.payload : error,
+        );
+        transport.createRequest = async (requestUrl, requestInit) => {
+            const headers = new Headers(requestInit.headers);
+            const auth = headers.get('authorization');
+            if (auth) headers.set('authorization', recovery.authorization(auth));
+            return new Request(requestUrl, { ...init, ...requestInit, headers });
+        };
+        transport.recoverResponse = (req, res, attempt, signal) => recovery.recover(req, res, attempt, signal);
+        return transport.request<Response>(init.method ?? 'GET', url, {
+            headers: Object.fromEntries(new Headers(init.headers)),
+            payload: init.body,
+            jsonPayload: false,
+            signal: init.signal ?? undefined,
+            timeoutMs: false,
+            retryPolicy: false,
+            pacingRetry: false,
+            reader: (res) => res,
+        });
     }
 
     override withAuthCallback(authCb?: (() => Promise<string>) | null) {

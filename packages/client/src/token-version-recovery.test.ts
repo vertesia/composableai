@@ -29,6 +29,85 @@ function fixture(handler: (req: Request) => Promise<Response> | Response, authCa
 }
 
 describe('JWT version recovery', () => {
+    it('recovers a remote JSON call through its supplied transport, retaining its request identity and body', async () => {
+        const { client, fetch } = fixture((req) => {
+            expect(req.url).toBe(`${STS}/token/upgrade`);
+            return upgraded();
+        });
+        const seen: RequestInit[] = [];
+        const send = vi.fn(async (url: string, init: RequestInit) => {
+            expect(url).toBe('https://tools.example/execute');
+            seen.push(init);
+            return new Headers(init.headers).get('authorization') === `Bearer ${fresh}`
+                ? Response.json({ done: true })
+                : refusal();
+        });
+        const init = {
+            method: 'POST',
+            body: '{"input":1}',
+            redirect: 'manual',
+            headers: { Authorization: `Bearer ${old}`, 'Idempotency-Key': 'stable-key' },
+        } satisfies RequestInit;
+        const response = await client.fetchWithTokenVersionRecovery('https://tools.example/execute', init, send);
+        expect(await response.json()).toEqual({ done: true });
+        await client.fetchWithTokenVersionRecovery('https://tools.example/execute', init, send);
+        expect(fetch).toHaveBeenCalledOnce();
+        expect(seen).toHaveLength(3);
+        for (const request of seen) {
+            expect(request.body).toBe(init.body);
+            expect(request.redirect).toBe('manual');
+            expect(new Headers(request.headers).get('idempotency-key')).toBe('stable-key');
+        }
+        expect(new Headers(seen[2].headers).get('authorization')).toBe(`Bearer ${fresh}`);
+    });
+
+    it('surfaces exhausted remote version refusals with timing but leaves ordinary HTTP errors untouched', async () => {
+        const { client, fetch } = fixture(() => {
+            throw new Error('Unexpected STS exchange');
+        });
+        const send = vi.fn(async () => refusal(JWT_VERSION_ERROR.newer, 503, '0'));
+        await expect(
+            client.fetchWithTokenVersionRecovery('https://tools.example/run', { method: 'POST', body: '{}' }, send),
+        ).rejects.toMatchObject({ status: 503, payload: { errorCode: JWT_VERSION_ERROR.newer }, retryAfterMs: 0 });
+        expect(send).toHaveBeenCalledTimes(4);
+        expect(fetch).not.toHaveBeenCalled();
+        for (const status of [401, 503]) {
+            const response = Response.json({ error: 'ordinary error' }, { status });
+            const ordinary = vi.fn(async () => response);
+            expect(await client.fetchWithTokenVersionRecovery('https://tools.example/run', {}, ordinary)).toBe(
+                response,
+            );
+            expect(ordinary).toHaveBeenCalledOnce();
+        }
+    });
+
+    it('preserves redirect/SSRF refusals from the supplied remote transport', async () => {
+        const { client } = fixture(() => {
+            throw new Error('Unexpected STS exchange');
+        });
+        const blocked = new Error('SSRF validation blocked this destination');
+        const send = vi.fn(async () => {
+            throw blocked;
+        });
+        await expect(client.fetchWithTokenVersionRecovery('https://tools.example/run', {}, send)).rejects.toBe(blocked);
+        expect(send).toHaveBeenCalledOnce();
+    });
+
+    it('does not replay remote multipart or streaming bodies', async () => {
+        const { client, fetch } = fixture(() => {
+            throw new Error('Unexpected STS exchange');
+        });
+        for (const body of [new FormData(), new ReadableStream()]) {
+            const response = refusal();
+            const send = vi.fn(async () => response);
+            expect(
+                await client.fetchWithTokenVersionRecovery('https://tools.example/run', { method: 'POST', body }, send),
+            ).toBe(response);
+            expect(send).toHaveBeenCalledOnce();
+        }
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('upgrades and replays a rejected POST with the same body and request ID, then retains the token', async () => {
         const seen: Array<{ auth: string | null; body: unknown; id: string | null }> = [];
         const { client, fetch } = fixture(async (req) => {
