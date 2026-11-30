@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { isSensitiveQueryParam, REDACTED_LOG_VALUE, redactUrlForLog, webhookForLog } from './log-redaction.js';
+import {
+    executionPayloadForLog,
+    isSensitiveQueryParam,
+    notifyEndpointsForLog,
+    REDACTED_LOG_VALUE,
+    redactUrlForLog,
+    webhookForLog,
+} from './log-redaction.js';
 
 const SECRET = 'not-for-logs-7f3a';
 
@@ -70,9 +77,9 @@ describe('redactUrlForLog', () => {
         expect(redactUrlForLog('https://h.example.com/')).toBe('https://h.example.com');
     });
 
-    it('keeps parameters without a value and empty values', () => {
+    it('redacts a part without a name, keeps an empty identifier and redacts an empty credential', () => {
         expect(redactUrlForLog('https://h.example.com/p?flag&eventName=&apiKey=')).toBe(
-            `https://h.example.com/p?flag&eventName=&apiKey=${REDACTED_LOG_VALUE}`,
+            `https://h.example.com/p?${REDACTED_LOG_VALUE}&eventName=&apiKey=${REDACTED_LOG_VALUE}`,
         );
     });
 
@@ -146,10 +153,106 @@ describe('redactUrlForLog on credential names a receiver chooses', () => {
         }
     });
 
-    it.each(['recordId', 'jobId', 'page', 'event', 'mode', 'keyword', 'tokenizer', 'monkey_id'])(
+    it.each(['recordId', 'jobId', 'page', 'event', 'mode', 'customer_id', 'document-uuid', 'objectIds', 'Type'])(
         'keeps the identifier %s',
         (name) => {
             expect(redactUrlForLog(`https://h.example.com/p?${name}=v-1`)).toBe(`https://h.example.com/p?${name}=v-1`);
         },
     );
+});
+
+describe('redactUrlForLog fails closed', () => {
+    it.each([
+        // Credential names no list anticipates, plurals, numbering and suffixed forms
+        'credential',
+        'hmac',
+        'auth_code',
+        'authCode',
+        'session',
+        'sid',
+        'sessionId',
+        'ticket',
+        'otp',
+        'hash',
+        'bearer',
+        'pw',
+        'tokens',
+        'secrets',
+        'token_v2',
+        'tokenValue',
+        'key_value',
+        'X-Amz-Credential',
+        'accesskeyid',
+        'tok%C3%A9n',
+        // Ordinary names that are not plainly identifiers
+        'keyword',
+        'note',
+    ])('redacts the value of %s', (name) => {
+        const logged = redactUrlForLog(`https://h.example.com/p?recordId=r-1&${name}=${SECRET}`);
+        expect(logged).not.toContain(SECRET);
+        expect(logged).toBe(`https://h.example.com/p?recordId=r-1&${name}=${REDACTED_LOG_VALUE}`);
+    });
+
+    it.each([
+        [`https://h.example.com/p?${SECRET}`],
+        [`https://h.example.com/p?=${SECRET}`],
+        [`https://h.example.com/p?ret=https://x.example.com/?token=${SECRET}`],
+        [`https://h.example.com/p?returnId=${encodeURIComponent(`https://x.example.com/?token=${SECRET}`)}`],
+        [`https://h.example.com/p?id=1;apiKey=${SECRET}`],
+        [`https://h.example.com/p?recordId=${SECRET}%20x`],
+    ])('never returns the secret hidden in %s', (url) => {
+        expect(redactUrlForLog(url)).not.toContain(SECRET);
+    });
+
+    it('keeps an identifier with plain characters, including uuids and colons', () => {
+        const url = 'https://h.example.com/p?documentId=db0e1c2f-6891-4336-ace1-14a9f7ea897f&ref=a&jobId=urn:job:7';
+        expect(redactUrlForLog(url)).toBe(
+            `https://h.example.com/p?documentId=db0e1c2f-6891-4336-ace1-14a9f7ea897f&ref=${REDACTED_LOG_VALUE}&jobId=urn:job:7`,
+        );
+    });
+});
+
+describe('executionPayloadForLog', () => {
+    const callback = `https://receiver.example.com/hooks/done?recordId=r-1&apiKey=${SECRET}`;
+    const redacted = `https://receiver.example.com/hooks/done?recordId=r-1&apiKey=${REDACTED_LOG_VALUE}`;
+
+    it('drops the auth token and redacts every callback, wherever it sits', () => {
+        const payload = {
+            account_id: 'a',
+            auth_token: `token-${SECRET}`,
+            notify_endpoints: [callback, { url: callback, headers: { Authorization: SECRET } }],
+            vars: { interaction: 'i', notify_endpoints: [callback] },
+            params: { webhook: callback, headers: { 'X-Api-Key': SECRET }, method: 'POST' },
+        };
+        const before = JSON.stringify(payload);
+        const logged = executionPayloadForLog(payload);
+
+        expect(JSON.stringify(logged)).not.toContain(SECRET);
+        expect(JSON.stringify(payload)).toBe(before);
+        expect(logged).toEqual({
+            account_id: 'a',
+            notify_endpoints: [redacted, { url: redacted, header_names: ['Authorization'] }],
+            vars: { interaction: 'i', notify_endpoints: [redacted] },
+            params: { webhook: redacted, method: 'POST', header_names: ['X-Api-Key'] },
+        });
+    });
+
+    it.each([
+        ['a single URL', callback],
+        ['an object', { url: callback, headers: { Authorization: SECRET } }],
+        ['a number', 42],
+        ['an array of junk', [null, 7, { url: callback }]],
+    ])('never throws or leaks when notify_endpoints is %s', (_label, endpoints) => {
+        const logged = executionPayloadForLog({ notify_endpoints: endpoints, vars: { notify_endpoints: endpoints } });
+        expect(JSON.stringify(logged)).not.toContain(SECRET);
+    });
+
+    it.each([undefined, null, 'text', 3])('returns %s unchanged', (payload) => {
+        expect(executionPayloadForLog(payload)).toBe(payload);
+    });
+
+    it('leaves a missing notify_endpoints missing', () => {
+        expect(notifyEndpointsForLog(undefined)).toBeUndefined();
+        expect(executionPayloadForLog({ vars: {} })).toEqual({ vars: {} });
+    });
 });

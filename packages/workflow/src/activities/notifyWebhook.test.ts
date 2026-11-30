@@ -393,6 +393,51 @@ describe('Webhook should be notified', () => {
         errorLog.mockRestore();
     });
 
+    it.each([
+        [
+            'validation_unavailable',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { statusCode: 503 })),
+        ],
+        [
+            'url_validation',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(new Error('Access to internal hosts is not allowed')),
+        ],
+        [
+            'redirect_blocked',
+            'warn',
+            () =>
+                mockFetch.mockResolvedValueOnce(
+                    new Response(null, { status: 302, headers: { Location: 'https://example.com/elsewhere' } }),
+                ),
+        ],
+        [
+            'request_error',
+            'error',
+            () =>
+                mockFetch.mockRejectedValueOnce(
+                    new TypeError('Headers.append: "Bad Header" is an invalid header name.'),
+                ),
+        ],
+    ] as const)('logs failure_type %s on the failed delivery', async (failureType, level, arrange) => {
+        const spy = vi.spyOn(log, level);
+        try {
+            arrange();
+            await testEnv.run(notifyWebhook, createTestPayload()).catch(() => undefined);
+            expect(spy).toHaveBeenCalledWith(
+                expect.any(String),
+                expect.objectContaining({
+                    event: 'webhook_delivery_failed',
+                    failure_type: failureType,
+                    workflow_id: 'wf_id',
+                }),
+            );
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     it('should block URLs rejected by central URL validation', async () => {
         mockValidateUrl.mockRejectedValueOnce(new Error('Access to internal hosts is not allowed'));
 

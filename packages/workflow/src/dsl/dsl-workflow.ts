@@ -18,6 +18,7 @@ import {
     type DSLChildWorkflowStep,
     type DSLWorkflowExecutionPayload,
     type DSLWorkflowSpec,
+    executionPayloadForLog,
     getDocumentIds,
     getTenantId,
     type WorkflowExecutionPayload,
@@ -135,8 +136,8 @@ export async function dslWorkflow(payload: DSLWorkflowExecutionPayload) {
         file: files[0],
     });
 
-    // Not the auth token the payload carries.
-    log.debug('Executing workflow', { payload: { ...payload, auth_token: undefined } });
+    // Not the run's auth token, and callbacks without their credentials.
+    log.debug('Executing workflow', { payload: executionPayloadForLog(payload) });
 
     // Resolve remote activities from installed apps only if the workflow uses prefixed activity names
     let remoteActivities: RemoteActivityMap = {};
@@ -420,7 +421,7 @@ async function runActivity(
 
     const importParams = vars.createImportVars(activity.import);
     const executionPayload = dslActivityPayload(basePayload, activity, importParams);
-    log.debug(`Executing activity: ${activity.name}`, { payload: { ...executionPayload, auth_token: undefined } });
+    log.debug(`Executing activity: ${activity.name}`, { payload: executionPayloadForLog(executionPayload) });
 
     let proxy = defaultProxy;
     if (activity.options) {

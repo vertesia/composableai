@@ -112,7 +112,17 @@ function isNonRetryableUrlValidationError(error: unknown): boolean {
 /** The `event` of every log line for a webhook delivery that did not succeed, for monitors and searches. */
 export const WEBHOOK_DELIVERY_FAILED_EVENT = 'webhook_delivery_failed';
 
-type WebhookFailureType = 'url_validation' | 'redirect_blocked' | 'request_error' | 'unreachable' | 'http_status';
+/**
+ * Why a delivery failed. `validation_unavailable` (our URL check could not run) and `request_error` (fetch refused the
+ * request before it left) are Vertesia's side; the others are the receiver or its URL.
+ */
+type WebhookFailureType =
+    | 'validation_unavailable'
+    | 'url_validation'
+    | 'redirect_blocked'
+    | 'request_error'
+    | 'unreachable'
+    | 'http_status';
 
 /**
  * The fields of a failed-delivery log line. The activity logger carries the workflow, not the tenant, so
@@ -177,7 +187,7 @@ export async function notifyWebhook(
         const message = err instanceof Error ? err.message : String(err);
         if (!isNonRetryableUrlValidationError(err)) {
             log.warn('URL validation preflight failed; retrying webhook notification', {
-                ...deliveryFailureFields(payload, params, logTarget, 'url_validation'),
+                ...deliveryFailureFields(payload, params, logTarget, 'validation_unavailable'),
                 error: message,
             });
             throw err;
