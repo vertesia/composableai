@@ -233,7 +233,7 @@ function normalizeFormat(rawFormat: unknown, fallbackName?: string): ImportDataF
 
 function inferFormatFromName(name?: string): ImportDataFormat | undefined {
     if (!name) return undefined;
-    const lower = name.toLowerCase();
+    const lower = name.split(/[?#]/, 1)[0].toLowerCase();
     if (lower.endsWith('.csv')) return 'csv';
     if (lower.endsWith('.json') || lower.endsWith('.jsonl') || lower.endsWith('.ndjson')) return 'json';
     if (lower.endsWith('.parquet')) return 'parquet';

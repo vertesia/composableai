@@ -216,6 +216,26 @@ describe('a branch environment without a data server', () => {
         expect(warn).not.toHaveBeenCalled();
     });
 
+    it('switches sibling topics constructed earlier and treats non-JSON front-end 404s as missing hosts', async () => {
+        vi.stubEnv('DATA_SERVER_URL', '');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { client, requests } = clientWithoutDataServer(
+            BRANCH_STORE,
+            () => new Response('Not Found', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }),
+        );
+        const dashboards = client.data.dashboards('store-1');
+
+        await expect(client.data.list()).resolves.toEqual({ served: true });
+        await expect(dashboards.list()).resolves.toEqual({ served: true });
+
+        expect(requests).toEqual([
+            `GET ${BRANCH_DATA_SERVER}/api/v1/data`,
+            `GET ${BRANCH_STORE}/api/v1/data`,
+            `GET ${BRANCH_STORE}/api/v1/data/store-1/dashboards`,
+        ]);
+        expect(warn).toHaveBeenCalledTimes(1);
+    });
+
     it('does not fall back from an explicit DATA_SERVER_URL', async () => {
         vi.stubEnv('DATA_SERVER_URL', 'https://data-server-elsewhere.example.com');
         const { client, requests } = clientWithoutDataServer(BRANCH_STORE);

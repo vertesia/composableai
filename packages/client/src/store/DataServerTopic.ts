@@ -18,7 +18,17 @@ class MissingDataServerError extends Error {
  * server answers itself also name it in `x-service-name`.
  */
 export function isMissingDataServerResponse(res: Response): boolean {
-    return res.status === 404 && !res.headers.get('content-type') && !res.headers.get('x-service-name');
+    if (res.status !== 404) {
+        return false;
+    }
+    if (res.headers.get('x-service-name')) {
+        return false;
+    }
+    if ((res.headers.get('via') ?? '').toLowerCase().includes('data-server')) {
+        return false;
+    }
+    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+    return !contentType.includes('application/json');
 }
 
 /**
@@ -49,6 +59,9 @@ export abstract class DataServerTopic extends ApiTopic {
     }
 
     override async request<T = unknown>(method: string, path: string, params?: IRequestParamsWithPayload): Promise<T> {
+        if (this.storeFallbackUrl && clientsWithoutDataServer.has(this.parent)) {
+            this.switchToStore();
+        }
         try {
             return await super.request<T>(method, path, params);
         } catch (err: unknown) {
