@@ -210,6 +210,12 @@ globalThis.fetch = async (input, init = {}) => {
             const valid = idp.validRefresh.delete(presented);
             idp.spent.add(presented);
             if (idp.refreshDelayMs) await new Promise((r) => setTimeout(r, idp.refreshDelayMs));
+            // Held: the test sees the refresh start, does what must happen meanwhile, then lets it answer.
+            const held = idp.heldRefresh;
+            if (held) {
+                held.started();
+                await held.released;
+            }
             if (!valid) return Response.json({ error: 'invalid_grant' }, { status: 400 });
             if (idp.refreshFailure?.startsWith('gateway')) {
                 idp.validRefresh.add(`refresh-${++idp.issued}`);
@@ -326,6 +332,28 @@ async function signIn(returnTo = '/app/', cookies = jar) {
     const authorize = new URL(response.headers.get('location'));
     idp.nonce = authorize.searchParams.get('nonce');
     return { authorize, state: authorize.searchParams.get('state') };
+}
+/** Holds the provider's next refresh answer: `started` resolves once the refresh reached it, `release()` lets it
+ * answer. Ordering by these events, not by delays, keeps a slow runner from finishing the refresh first. */
+function holdRefresh() {
+    let started;
+    let release;
+    const hold = {
+        started: new Promise((resolve) => {
+            started = resolve;
+        }),
+        release: () => {
+            idp.heldRefresh = undefined;
+            release();
+        },
+    };
+    idp.heldRefresh = {
+        started,
+        released: new Promise((resolve) => {
+            release = resolve;
+        }),
+    };
+    return hold;
 }
 const finish = (state, code = 'c', cookies = jar) =>
     call('GET', `/api/auth/federation/callback?code=${code}&state=${state}`, { cookies });
@@ -602,15 +630,15 @@ test('federated sign-in server', async (t) => {
     ({ state } = await signIn());
     await finish(state);
     idp.idTokenExp = () => nowSeconds() + 3600;
-    idp.refreshDelayMs = 100;
     const signedOutCookies = new Map(jar);
     const revokedBefore = idp.revoked.length;
+    let hold = holdRefresh();
     let renewal = exchange({ cookies: new Map(signedOutCookies), store: false, app: appB });
-    await new Promise((r) => setTimeout(r, 20));
+    await hold.started;
     response = await call('POST', '/api/auth/federation/logout');
     assert.equal(response.status, 200);
+    hold.release();
     let late = await renewal;
-    idp.refreshDelayMs = 0;
     assert.equal(late.status, 401, 'the late renewal is refused');
     setsNoSessionCookie(late);
     assert.equal(await storedSession(signedOutCookies), undefined, 'nothing stored back');
@@ -626,14 +654,14 @@ test('federated sign-in server', async (t) => {
     await finish(state);
     const previousCookies = new Map(jar);
     idp.idTokenExp = () => nowSeconds() + 3600;
-    idp.refreshDelayMs = 100;
+    hold = holdRefresh();
     renewal = exchange({ cookies: new Map(previousCookies), store: false, app: appB });
-    await new Promise((r) => setTimeout(r, 20));
-    idp.refreshDelayMs = 0;
+    await hold.started;
     ({ state } = await signIn());
     idp.sub = 'u3';
     await finish(state);
     idp.sub = 'u1';
+    hold.release();
     late = await renewal;
     assert.equal(late.status, 401);
     setsNoSessionCookie(late);
