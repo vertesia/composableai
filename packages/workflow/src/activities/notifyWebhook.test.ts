@@ -68,9 +68,9 @@ describe('readBoundedText', () => {
 });
 
 describe('webhookLogTarget', () => {
-    it('removes credentials, query parameters, and fragments', () => {
-        expect(webhookLogTarget('https://user:secret@example.test/hook?token=sensitive#fragment')).toBe(
-            'https://example.test/hook',
+    it('drops user info and fragment, redacts credential parameters and keeps identifiers', () => {
+        expect(webhookLogTarget('https://user:secret@example.test/hook?documentId=d-1&token=sensitive#fragment')).toBe(
+            'https://example.test/hook?documentId=d-1&token=[redacted]',
         );
     });
 });
@@ -294,6 +294,49 @@ describe('Webhook should be notified', () => {
         });
     });
 
+    it('logs a non-2xx answer with the receiver, the tenant and the status, never the URL credential', async () => {
+        const warn = vi.spyOn(log, 'warn');
+        const secret = 'callback-secret-0042';
+        const webhook = `https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=${secret}`;
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 404,
+            statusText: 'Not Found',
+            url: webhook,
+            headers: new Headers(),
+            body: new Response('{"status":404,"message":"doc-1"}').body,
+        } as unknown as Response);
+        const payload = {
+            ...createTestPayload({ webhook }),
+            account_id: 'a1b2c3d4e5f6a7b8c9aa1111',
+            project_id: 'f6e5d4c3b2a1f0e9d8cb2222',
+        };
+
+        const error = await testEnv.run(notifyWebhook, payload).catch((err: unknown) => err);
+
+        expect(String((error as Error).message)).not.toContain(secret);
+        expect(warn).toHaveBeenCalledWith(
+            'Webhook endpoint returned an error - 404 Not Found',
+            expect.objectContaining({
+                event: 'webhook_delivery_failed',
+                failure_type: 'http_status',
+                status: 404,
+                url: 'https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=[redacted]',
+                workflow_id: 'wf_id',
+                workflow_type: 'wfFuncName',
+                event_name: 'completed',
+                attempt: 1,
+                vertesia: {
+                    account_id: 'a1b2c3d4e5f6a7b8c9aa1111',
+                    project_id: 'f6e5d4c3b2a1f0e9d8cb2222',
+                    tenant_id: 'aa1111_cb2222',
+                },
+            }),
+        );
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+        warn.mockRestore();
+    });
+
     it('warns with the network cause when the endpoint cannot be reached', async () => {
         const warn = vi.spyOn(log, 'warn');
         const errorLog = vi.spyOn(log, 'error');
@@ -310,7 +353,13 @@ describe('Webhook should be notified', () => {
 
         expect(warn).toHaveBeenCalledWith(
             'An error occurred while notifying webhook',
-            expect.objectContaining({ error: 'fetch failed', cause: 'ECONNREFUSED', workflow_id: 'wf_id' }),
+            expect.objectContaining({
+                event: 'webhook_delivery_failed',
+                failure_type: 'unreachable',
+                error: 'fetch failed',
+                cause: 'ECONNREFUSED',
+                workflow_id: 'wf_id',
+            }),
         );
         expect(errorLog).not.toHaveBeenCalled();
         warn.mockRestore();
@@ -342,6 +391,51 @@ describe('Webhook should be notified', () => {
         expect(warn).not.toHaveBeenCalledWith('An error occurred while notifying webhook', expect.anything());
         warn.mockRestore();
         errorLog.mockRestore();
+    });
+
+    it.each([
+        [
+            'validation_unavailable',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { statusCode: 503 })),
+        ],
+        [
+            'url_validation',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(new Error('Access to internal hosts is not allowed')),
+        ],
+        [
+            'redirect_blocked',
+            'warn',
+            () =>
+                mockFetch.mockResolvedValueOnce(
+                    new Response(null, { status: 302, headers: { Location: 'https://example.com/elsewhere' } }),
+                ),
+        ],
+        [
+            'request_error',
+            'error',
+            () =>
+                mockFetch.mockRejectedValueOnce(
+                    new TypeError('Headers.append: "Bad Header" is an invalid header name.'),
+                ),
+        ],
+    ] as const)('logs failure_type %s on the failed delivery', async (failureType, level, arrange) => {
+        const spy = vi.spyOn(log, level);
+        try {
+            arrange();
+            await testEnv.run(notifyWebhook, createTestPayload()).catch(() => undefined);
+            expect(spy).toHaveBeenCalledWith(
+                expect.any(String),
+                expect.objectContaining({
+                    event: 'webhook_delivery_failed',
+                    failure_type: failureType,
+                    workflow_id: 'wf_id',
+                }),
+            );
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('should block URLs rejected by central URL validation', async () => {

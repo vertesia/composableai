@@ -136,7 +136,8 @@ export async function generateOrAssignContentType(
 
     const interactionName = params.interactionNames?.selectDocumentType ?? INT_SELECT_DOCUMENT_TYPE;
 
-    log.debug(`SelectDocumentType for object: ${objectId}`, { payload });
+    // Not the payload itself: it carries the run's auth token.
+    log.debug(`SelectDocumentType for object: ${objectId}`, { interactionName });
 
     const object = await client.objects.retrieve(objectId, '+text +metadata +content');
 
