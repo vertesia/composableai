@@ -90,6 +90,8 @@ export type {
 export * from './runs.js';
 export * from './schema-for-extraction.js';
 export * from './secrets.js';
+export * from './sharepoint-libraries.js';
+export * from './sharepoint-onboarding.js';
 export * from './skill.js';
 export * from './store/index.js';
 export * from './store/rendering.js';
@@ -125,6 +127,7 @@ export * from './training.js';
 export * from './transient-tokens.js';
 export * from './user.js';
 export * from './utils/auth.js';
+export * from './utils/log-redaction.js';
 export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';

@@ -545,6 +545,7 @@ export type CreateAccountApiKeyPayload = {
     expires_at?: string | undefined;
     scim_entra_tenant_id?: string | undefined;
     scim_entra_members_group_id?: string | undefined;
+    scim_google_drive_reader_id?: string | undefined;
 };
 export type UpdateAccountApiKeyPayload = {
     name?: string | undefined;
@@ -2340,28 +2341,90 @@ export type ContentQueryResult = {
     took?: number | undefined;
 };
 /** A folder of an external content system whose files are synced into the project without copies. */
-export type ExternalContentSource = SharePointContentSource | BoxContentSource;
+export type ExternalContentSource = SharePointContentSource | BoxContentSource | GoogleDriveContentSource;
 export type SharePointContentSource = {
     id: string;
     name: string;
     description?: string | undefined;
-    oauth_provider_id: string;
+    oauth_provider_id?: string | undefined;
     location_root: string;
     collection_id?: string | undefined;
     sync: ContentSourceSyncSettings;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     created_by?: string | undefined;
     updated_by?: string | undefined;
     created_at?: string | undefined;
     updated_at?: string | undefined;
     type: 'sharepoint';
-    permissions?: ContentSourcePermissionSettings | undefined;
+    reader_mode?: 'organization' | undefined;
+    permissions?: SharePointPermissionOptions | undefined;
     site_url: string;
     site_id: string;
     drive_id: string;
     library_name: string;
     folder_path: string;
     folder_item_id: string;
+};
+export type GoogleDriveContentSourcePermissions = {
+    mode: 'source';
+    provider: 'google-drive';
+    scim_connection_id: string;
+    refresh_minutes?: number | undefined;
+    max_stale_hours?: number | undefined;
+};
+export type SingleGoogleDriveSelection = {
+    mode: 'single';
+    drive_id: string;
+};
+export type AllGoogleDrivesSelection = {
+    mode: 'all';
+};
+export type GoogleDrivePermissionOptions = ProjectContentSourcePermissions | GoogleDriveContentSourcePermissions;
+export type SharePointPermissionOptions = ProjectContentSourcePermissions | SharePointContentSourcePermissions;
+export type GoogleDriveSelection = SingleGoogleDriveSelection | AllGoogleDrivesSelection;
+export type GoogleDriveReaderConfig = {
+    audience: string;
+    service_account: string;
+};
+export type GoogleDriveReader = {
+    audience: string;
+    service_account: string;
+    id: string;
+    issuer: string;
+    subject: string;
+};
+export type GoogleDriveContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 'google-drive';
+    reader_binding_id: string;
+    selection: GoogleDriveSelection;
+    permissions?: GoogleDrivePermissionOptions | undefined;
+    parent_source_id?: string | undefined;
+};
+export type CreateGoogleDriveContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 'google-drive';
+    reader_binding_id: string;
+    selection: GoogleDriveSelection;
+    permissions?: GoogleDrivePermissionOptions | undefined;
 };
 export type BoxContentSource = {
     id: string;
@@ -2372,6 +2435,7 @@ export type BoxContentSource = {
     collection_id?: string | undefined;
     sync: ContentSourceSyncSettings;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     created_by?: string | undefined;
     updated_by?: string | undefined;
     created_at?: string | undefined;
@@ -2381,7 +2445,10 @@ export type BoxContentSource = {
     folder_name: string;
     folder_path: string;
 };
-export type ContentSourcePermissionSettings = ProjectContentSourcePermissions | SharePointContentSourcePermissions;
+export type ContentSourcePermissionSettings =
+    | ProjectContentSourcePermissions
+    | SharePointContentSourcePermissions
+    | GoogleDriveContentSourcePermissions;
 export type ContentSourcePermissionStatus = {
     state: string;
     version: number;
@@ -2395,8 +2462,7 @@ export type ProjectContentSourcePermissions = {
 export type SharePointContentSourcePermissions = {
     mode: 'source';
     entra_tenant_id: string;
-    scim_connection_id: string;
-    permission_reader_provider_id: string;
+    scim_connection_id?: string | undefined;
     tenant_group_id?: string | undefined;
     refresh_minutes?: number | undefined;
     max_stale_hours?: number | undefined;
@@ -2404,19 +2470,25 @@ export type SharePointContentSourcePermissions = {
 export type ContentSourceSyncSettings = {
     enabled: boolean;
     interval_minutes: number;
+    notifications?: boolean | undefined;
 };
 /** Registers a content source. */
-export type CreateContentSourcePayload = CreateSharePointContentSourcePayload | CreateBoxContentSourcePayload;
+export type CreateContentSourcePayload =
+    | CreateSharePointContentSourcePayload
+    | CreateBoxContentSourcePayload
+    | CreateGoogleDriveContentSourcePayload;
 export type CreateSharePointContentSourcePayload = {
     name: string;
     description?: string | undefined;
-    oauth_provider_id: string;
+    oauth_provider_id?: string | undefined;
     location_root?: string | undefined;
     collection_id?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     type: 'sharepoint';
-    permissions?: ContentSourcePermissionSettings | undefined;
+    sharepoint_library_binding_id?: string | undefined;
+    permissions?: SharePointPermissionOptions | undefined;
     site_url: string;
     library_name?: string | undefined;
     folder_path?: string | undefined;
@@ -2429,14 +2501,17 @@ export type CreateBoxContentSourcePayload = {
     collection_id?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     type: 'box';
     folder_id?: string | undefined;
 };
 export type UpdateContentSourcePayload = {
+    selection?: GoogleDriveSelection | undefined;
     name?: string | undefined;
     description?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
     sample_percent?: number | null | undefined;
+    sample_item_ids?: string[] | undefined;
     permissions?: ContentSourcePermissionSettings | undefined;
     root_id?: string | undefined;
     folder_id?: string | undefined;
@@ -2449,11 +2524,19 @@ export type SyncContentSourcePayload = {
 export type ContentSourceStatus = {
     state: 'not_started' | 'running' | 'waiting' | 'stopped';
     permissions?: ContentSourcePermissionStatus | undefined;
+    notifications?: ContentSourceNotificationStatus | undefined;
     current_round?: ContentSourceSyncRound | undefined;
     last_round?: ContentSourceSyncRound | undefined;
     recent_rounds?: ContentSourceSyncRound[] | undefined;
     cursor_taken_at?: string | undefined;
     next_sync_at?: string | undefined;
+    error?: string | undefined;
+};
+/** Whether a source's system notifies Vertesia of changes, between its scheduled syncs. */
+export type ContentSourceNotificationStatus = {
+    state: 'active' | 'unavailable';
+    expires_at?: string | undefined;
+    last_notification_at?: string | undefined;
     error?: string | undefined;
 };
 export type ContentSourceSyncRound = {
@@ -2480,7 +2563,7 @@ export type ContentSourceSummary = {
     id: string;
     name: string;
     description?: string | undefined;
-    type: 'sharepoint' | 'box';
+    type: 'sharepoint' | 'box' | 'google-drive';
     location_root: string;
     site_url?: string | undefined;
     library_name?: string | undefined;
@@ -2560,6 +2643,27 @@ export type InspectContentSourceSamplePayload = {
     folder_id?: string | undefined;
     folder_path?: string | undefined;
     limit?: number | undefined;
+};
+export type DiscoverContentSourceFilePayload = {
+    type: 'sharepoint';
+    oauth_provider_id: string;
+    site_url: string;
+    root_id: string;
+    item_id: string;
+};
+export type InspectContentSourceFilePayload = {
+    root_id?: string | undefined;
+    item_id: string;
+};
+/** A file of the system to read without importing it: its metadata, and a short-lived URL to download it. */
+export type ContentSourceFileDownload = {
+    id: string;
+    name: string;
+    size?: number | undefined;
+    mime_type?: string | undefined;
+    too_large: boolean;
+    max_bytes: number;
+    download_url?: string | undefined;
 };
 export type ContentSourceRoot = {
     id: string;
@@ -4449,10 +4553,12 @@ export type InferenceProfileRecordArray = InferenceProfileRecord[];
 export type UpdateInteractionConfigurationPayload = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
 };
 export type InteractionConfigurationRecord = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
     id: string;
     project: string;
     interaction: string;
@@ -5044,6 +5150,11 @@ export type AgentRunnerOptions = {
     request_template?: string | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    a2a?: AgentA2AOptions | undefined;
+};
+export type AgentA2AOptions = {
+    enabled?: boolean | undefined;
+    interactive?: boolean | undefined;
 };
 /**
  * A tool invocation executed before the first model turn of a conversation.
@@ -5829,6 +5940,8 @@ export type OAuthGrantableScopesResponse = {
     requested_permission_scopes: string[];
     grantable_permission_scopes: string[];
     unavailable_permission_scopes: string[];
+    optional_permission_scopes?: string[] | undefined;
+    default_permission_scopes?: string[] | undefined;
 };
 export type OAuthAuthorizationDecisionResponse = {
     redirect_url: string;
@@ -5966,7 +6079,6 @@ export type OAuthProviderData = {
     certificate?: string | undefined;
     default_scopes?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
-    sharepoint_permission_site?: string | undefined;
     use_pkce: boolean;
     revocation_endpoint?: string | undefined;
     token_params?: Record<string, string> | undefined;
@@ -5991,7 +6103,6 @@ export type OAuthProvider = {
     certificate?: string | undefined;
     default_scopes?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
-    sharepoint_permission_site?: string | undefined;
     use_pkce: boolean;
     revocation_endpoint?: string | undefined;
     token_params?: Record<string, string> | undefined;
@@ -6020,7 +6131,6 @@ export type CreateOAuthProviderPayload = {
     use_pkce?: boolean | undefined;
     revocation_endpoint?: string | undefined;
     token_params?: Record<string, string> | undefined;
-    sharepoint_permission_site?: string | undefined;
 };
 /**
  * Payload for updating an OAuth Provider.
@@ -6785,6 +6895,8 @@ export type Project = {
     namespace: string;
     description?: string | undefined;
     account: string;
+    sharepoint_library_binding?: ManagedSharePointLibrary | undefined;
+    sharepoint_library_attachments?: ManagedSharePointLibrary[] | undefined;
     configuration: ProjectConfiguration;
     integrations?: Record<string, unknown> | undefined;
     plugins: string[];
@@ -7529,6 +7641,154 @@ export type UpdateSecretRequest = {
 export type DeleteSecretResponse = {
     ok: boolean;
 };
+export type ManagedSharePointLibrary = {
+    id: string;
+    tenant_id: string;
+    site_id: string;
+    site_url: string;
+    drive_id: string;
+    audience: 'uniform' | 'mirrored';
+    reader_mode?: 'organization' | undefined;
+    lifecycle?: 'disconnecting' | 'disconnected' | undefined;
+};
+export type SharePointLibraryPathParams = {
+    bindingId: string;
+};
+export type ApproveSharePointLibraryPayload =
+    | {
+          manager_id: string;
+          reader_group_id: string;
+          audience: 'uniform' | 'mirrored';
+          project_name?: string | undefined;
+      }
+    | {
+          project_id: string;
+          audience: 'uniform' | 'mirrored';
+      };
+export type ConfigureSharePointLibraryReaderPayload = {
+    permissions?: SharePointContentSourcePermissions | undefined;
+    site_policy_confirmed?: boolean | undefined;
+};
+export type SharePointLibraryApproval = {
+    manager_id: string;
+    reader_group_id: string;
+    audience: 'uniform' | 'mirrored';
+    project_name: string;
+    approved_by: string;
+    approved_at: string;
+};
+export type SharePointLibraryConnection = {
+    id: string;
+    tenant_id: string;
+    site_id: string;
+    list_id: string;
+    drive_id: string;
+    site_url: string;
+    library_url: string;
+    library_name: string;
+    project_name?: string | undefined;
+    audience?: 'uniform' | 'mirrored' | undefined;
+    can_manage: boolean;
+    stage:
+        | 'pending_approval'
+        | 'provisioning_project'
+        | 'configure_reader'
+        | 'ready'
+        | 'disconnecting'
+        | 'disconnected';
+    project_id?: string | undefined;
+    project_mode?: 'dedicated' | 'existing' | undefined;
+    reader_mode?: 'organization' | undefined;
+    organization_reader_available?: boolean | undefined;
+    source_id?: string | undefined;
+    approval?: SharePointLibraryApproval | undefined;
+    sync?: ContentSourceSummary | undefined;
+};
+export type SharePointLibraryConnectionArray = SharePointLibraryConnection[];
+export type ProjectSharePointLibraryResponse = {
+    library: SharePointLibraryConnection | null;
+    libraries?: SharePointLibraryConnection[] | undefined;
+};
+export type BeginSharePointOrganizationLinkPayload = {
+    tenant_id: string;
+};
+export type CompleteSharePointOrganizationLinkPayload = {
+    state: string;
+};
+export type SharePointOrganizationLinkAttempt = {
+    state: string;
+    expires_at: string;
+};
+export type SharePointOrganizations = {
+    organizations: SharePointOrganization[];
+};
+export type SharePointOrganization = {
+    tenant_id: string;
+    linked_at: string;
+    reader?: SharePointOrganizationReader | undefined;
+};
+export type ConfigureSharePointOrganizationReaderPayload = {
+    client_id: string;
+};
+export type SharePointOrganizationReader = {
+    client_id: string;
+    issuer: string;
+    subject: string;
+    audience: string;
+};
+export type SharePointRegion = {
+    region: string;
+};
+export type SharePointLibraryContext = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+};
+export type SharePointLibraryReceipt = {
+    id: string;
+    status:
+        | 'pending_resolution'
+        | 'awaiting_site_grant'
+        | 'library_unavailable'
+        | 'awaiting_approval'
+        | 'approved'
+        | 'connected'
+        | 'disconnected';
+};
+export type SharePointLibraryRequest = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+    id: string;
+    tenant_id: string;
+    binding_id?: string | undefined;
+    site_url?: string | undefined;
+    library_url?: string | undefined;
+    library_name?: string | undefined;
+    status:
+        | 'pending_resolution'
+        | 'awaiting_site_grant'
+        | 'library_unavailable'
+        | 'awaiting_approval'
+        | 'approved'
+        | 'connected'
+        | 'disconnected';
+    created_at: string;
+};
+export type SharePointLibraryRequests = {
+    requests: SharePointLibraryRequest[];
+    next_cursor?: string | undefined;
+};
+export type SharePointLibraryRequestsQuery = {
+    cursor?: string | undefined;
+};
+export type SharePointRequestProject = {
+    project_id: string;
+    binding_id?: string | undefined;
+    source_id?: string | undefined;
+};
 /** Packaged workflows supported by event subscriptions. */
 export type SubscriptionWorkflowDefinition = {
     endpoint: string;
@@ -7815,6 +8075,9 @@ export type ListAgentRunsQuery = {
     evaluation_flag?: TurnEvaluationFlagWire[] | undefined;
     feedback_rating?: AgentRunFeedbackRating | undefined;
     contradicted?: boolean | undefined;
+    tags?: string[] | undefined;
+    updated_since?: string | undefined;
+    activity_state?: ConversationActivityState | undefined;
 };
 /**
  * Query for searching agent runs via Elasticsearch.
@@ -8846,6 +9109,7 @@ export type ContentObjectTextResponse = {
 };
 export type SetObjectTextPayload = {
     text: string;
+    expected_content_etag?: string | undefined;
     etag?: string | undefined;
 };
 export type DeleteContentObjectResult = {
@@ -10193,6 +10457,7 @@ export type AgentTokenRequest = {
     project_id: string;
     name?: string | undefined;
     on_behalf_of: string;
+    ttl_seconds?: number | undefined;
 };
 export type ServiceAccountTokenRequest = {
     type: 'service_account';
@@ -12129,7 +12394,29 @@ export interface ApiComponentTypes {
     ContentTypeIntakePolicy: ContentTypeIntakePolicy;
     ProjectIntakeConfiguration: ProjectIntakeConfiguration;
     ProjectConfiguration: ProjectConfiguration;
+    ManagedSharePointLibrary: ManagedSharePointLibrary;
+    SharePointLibraryPathParams: SharePointLibraryPathParams;
+    BeginSharePointOrganizationLinkPayload: BeginSharePointOrganizationLinkPayload;
+    CompleteSharePointOrganizationLinkPayload: CompleteSharePointOrganizationLinkPayload;
+    SharePointOrganizationLinkAttempt: SharePointOrganizationLinkAttempt;
+    SharePointOrganization: SharePointOrganization;
+    ConfigureSharePointOrganizationReaderPayload: ConfigureSharePointOrganizationReaderPayload;
+    SharePointOrganizationReader: SharePointOrganizationReader;
+    SharePointOrganizations: SharePointOrganizations;
+    SharePointRegion: SharePointRegion;
+    SharePointLibraryContext: SharePointLibraryContext;
+    SharePointLibraryReceipt: SharePointLibraryReceipt;
+    SharePointLibraryRequest: SharePointLibraryRequest;
+    SharePointLibraryRequests: SharePointLibraryRequests;
+    SharePointLibraryRequestsQuery: SharePointLibraryRequestsQuery;
+    SharePointRequestProject: SharePointRequestProject;
     Project: Project;
+    ApproveSharePointLibraryPayload: ApproveSharePointLibraryPayload;
+    ConfigureSharePointLibraryReaderPayload: ConfigureSharePointLibraryReaderPayload;
+    SharePointLibraryApproval: SharePointLibraryApproval;
+    SharePointLibraryConnection: SharePointLibraryConnection;
+    SharePointLibraryConnectionArray: SharePointLibraryConnectionArray;
+    ProjectSharePointLibraryResponse: ProjectSharePointLibraryResponse;
     UpdateProjectPayload: UpdateProjectPayload;
     UpdateProjectConfigurationPayload: UpdateProjectConfigurationPayload;
     ToolCollectionObject: ToolCollectionObject;
@@ -12352,6 +12639,7 @@ export interface ApiComponentTypes {
     GeneratedTestDataRecord: GeneratedTestDataRecord;
     GeneratedTestDataRecordArray: GeneratedTestDataRecordArray;
     AgentRunnerOptions: AgentRunnerOptions;
+    AgentA2AOptions: AgentA2AOptions;
     AgentSearchScope: AgentSearchScopeWire;
     AgentSearchScope_Collection: AgentSearchScope_Collection;
     SkillContextTriggers: SkillContextTriggers;
@@ -12944,8 +13232,19 @@ export interface ApiComponentTypes {
     EventIngestChannelArray: EventIngestChannelArray;
     ContentSourceSyncSettings: ContentSourceSyncSettings;
     ContentSourcePermissionSettings: ContentSourcePermissionSettings;
+    ContentSourceNotificationStatus: ContentSourceNotificationStatus;
     ContentSourcePermissionStatus: ContentSourcePermissionStatus;
     SharePointContentSource: SharePointContentSource;
+    GoogleDriveContentSourcePermissions: GoogleDriveContentSourcePermissions;
+    SingleGoogleDriveSelection: SingleGoogleDriveSelection;
+    AllGoogleDrivesSelection: AllGoogleDrivesSelection;
+    SharePointPermissionOptions: SharePointPermissionOptions;
+    GoogleDrivePermissionOptions: GoogleDrivePermissionOptions;
+    GoogleDriveSelection: GoogleDriveSelection;
+    GoogleDriveReaderConfig: GoogleDriveReaderConfig;
+    GoogleDriveReader: GoogleDriveReader;
+    GoogleDriveContentSource: GoogleDriveContentSource;
+    CreateGoogleDriveContentSourcePayload: CreateGoogleDriveContentSourcePayload;
     BoxContentSource: BoxContentSource;
     ExternalContentSource: ExternalContentSource;
     ExternalContentSourceArray: ExternalContentSourceArray;
@@ -12971,6 +13270,9 @@ export interface ApiComponentTypes {
     InspectContentSourceFoldersPayload: InspectContentSourceFoldersPayload;
     InspectContentSourceSchemaPayload: InspectContentSourceSchemaPayload;
     InspectContentSourceSamplePayload: InspectContentSourceSamplePayload;
+    DiscoverContentSourceFilePayload: DiscoverContentSourceFilePayload;
+    InspectContentSourceFilePayload: InspectContentSourceFilePayload;
+    ContentSourceFileDownload: ContentSourceFileDownload;
     ContentSourceRoot: ContentSourceRoot;
     ContentSourceRootsDiscovery: ContentSourceRootsDiscovery;
     ContentSourceFolder: ContentSourceFolder;

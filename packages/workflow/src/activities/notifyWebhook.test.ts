@@ -68,9 +68,9 @@ describe('readBoundedText', () => {
 });
 
 describe('webhookLogTarget', () => {
-    it('removes credentials, query parameters, and fragments', () => {
-        expect(webhookLogTarget('https://user:secret@example.test/hook?token=sensitive#fragment')).toBe(
-            'https://example.test/hook',
+    it('drops user info and fragment, redacts credential parameters and keeps identifiers', () => {
+        expect(webhookLogTarget('https://user:secret@example.test/hook?documentId=d-1&token=sensitive#fragment')).toBe(
+            'https://example.test/hook?documentId=d-1&token=[redacted]',
         );
     });
 });
@@ -142,8 +142,8 @@ describe('Webhook should be notified', () => {
     it.each([
         defaultParams.webhook,
         { url: defaultParams.webhook },
-        { url: defaultParams.webhook, version: ApiVersions.COMPLETION_RESULT_V1 },
-    ])('should send the current POST format for webhook %j', async (webhook) => {
+        { url: defaultParams.webhook, version: ApiVersions.COMPLETION_RESULT_V1 - 1 },
+    ])('should send the legacy POST format for webhook %j', async (webhook) => {
         // Mock successful response
         const mockResponse = {
             ok: true,
@@ -157,15 +157,14 @@ describe('Webhook should be notified', () => {
         const payload = createTestPayload({ webhook });
         const res: NotifyWebhookResult = await testEnv.run(notifyWebhook, payload);
 
-        // Verify fetch was called with the current notification envelope
+        // Verify fetch was called with correct parameters (old format wraps detail in result)
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
@@ -202,15 +201,14 @@ describe('Webhook should be notified', () => {
             nonRetryable: false,
         });
 
-        // Verify fetch was called with the current notification envelope
+        // Verify fetch was called with correct parameters (old format wraps detail in result)
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
@@ -280,21 +278,63 @@ describe('Webhook should be notified', () => {
         // Expect the function to throw the network error
         await expect(testEnv.run(notifyWebhook, payload)).rejects.toThrow('Network request failed');
 
-        // Verify fetch was called with the current notification envelope
+        // Verify fetch was called with correct parameters (old format wraps detail in result)
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
             },
             redirect: 'manual',
         });
+    });
+
+    it('logs a non-2xx answer with the receiver, the tenant and the status, never the URL credential', async () => {
+        const warn = vi.spyOn(log, 'warn');
+        const secret = 'callback-secret-0042';
+        const webhook = `https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=${secret}`;
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 404,
+            statusText: 'Not Found',
+            url: webhook,
+            headers: new Headers(),
+            body: new Response('{"status":404,"message":"doc-1"}').body,
+        } as unknown as Response);
+        const payload = {
+            ...createTestPayload({ webhook }),
+            account_id: 'a1b2c3d4e5f6a7b8c9aa1111',
+            project_id: 'f6e5d4c3b2a1f0e9d8cb2222',
+        };
+
+        const error = await testEnv.run(notifyWebhook, payload).catch((err: unknown) => err);
+
+        expect(String((error as Error).message)).not.toContain(secret);
+        expect(warn).toHaveBeenCalledWith(
+            'Webhook endpoint returned an error - 404 Not Found',
+            expect.objectContaining({
+                event: 'webhook_delivery_failed',
+                failure_type: 'http_status',
+                status: 404,
+                url: 'https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=[redacted]',
+                workflow_id: 'wf_id',
+                workflow_type: 'wfFuncName',
+                event_name: 'completed',
+                attempt: 1,
+                vertesia: {
+                    account_id: 'a1b2c3d4e5f6a7b8c9aa1111',
+                    project_id: 'f6e5d4c3b2a1f0e9d8cb2222',
+                    tenant_id: 'aa1111_cb2222',
+                },
+            }),
+        );
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+        warn.mockRestore();
     });
 
     it('warns with the network cause when the endpoint cannot be reached', async () => {
@@ -313,7 +353,13 @@ describe('Webhook should be notified', () => {
 
         expect(warn).toHaveBeenCalledWith(
             'An error occurred while notifying webhook',
-            expect.objectContaining({ error: 'fetch failed', cause: 'ECONNREFUSED', workflow_id: 'wf_id' }),
+            expect.objectContaining({
+                event: 'webhook_delivery_failed',
+                failure_type: 'unreachable',
+                error: 'fetch failed',
+                cause: 'ECONNREFUSED',
+                workflow_id: 'wf_id',
+            }),
         );
         expect(errorLog).not.toHaveBeenCalled();
         warn.mockRestore();
@@ -345,6 +391,51 @@ describe('Webhook should be notified', () => {
         expect(warn).not.toHaveBeenCalledWith('An error occurred while notifying webhook', expect.anything());
         warn.mockRestore();
         errorLog.mockRestore();
+    });
+
+    it.each([
+        [
+            'validation_unavailable',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { statusCode: 503 })),
+        ],
+        [
+            'url_validation',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(new Error('Access to internal hosts is not allowed')),
+        ],
+        [
+            'redirect_blocked',
+            'warn',
+            () =>
+                mockFetch.mockResolvedValueOnce(
+                    new Response(null, { status: 302, headers: { Location: 'https://example.com/elsewhere' } }),
+                ),
+        ],
+        [
+            'request_error',
+            'error',
+            () =>
+                mockFetch.mockRejectedValueOnce(
+                    new TypeError('Headers.append: "Bad Header" is an invalid header name.'),
+                ),
+        ],
+    ] as const)('logs failure_type %s on the failed delivery', async (failureType, level, arrange) => {
+        const spy = vi.spyOn(log, level);
+        try {
+            arrange();
+            await testEnv.run(notifyWebhook, createTestPayload()).catch(() => undefined);
+            expect(spy).toHaveBeenCalledWith(
+                expect.any(String),
+                expect.objectContaining({
+                    event: 'webhook_delivery_failed',
+                    failure_type: failureType,
+                    workflow_id: 'wf_id',
+                }),
+            );
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('should block URLs rejected by central URL validation', async () => {
@@ -406,11 +497,10 @@ describe('Webhook should be notified', () => {
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
@@ -620,12 +710,9 @@ describe('Webhook should be notified', () => {
         };
         mockFetch.mockResolvedValueOnce(mockResponse as Response);
 
-        // Explicitly pin an older version to retain the legacy format
+        // Create payload with string webhook (old format) and undefined detail
         const payload = createTestPayload({
-            webhook: {
-                url: 'https://vertesia.test',
-                version: ApiVersions.COMPLETION_RESULT_V1 - 1,
-            },
+            webhook: 'https://vertesia.test',
             detail: undefined,
             event_name: 'workflow_completed',
         });
