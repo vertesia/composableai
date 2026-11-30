@@ -200,6 +200,16 @@ export type StreamEventDeliveriesQuery = Wire.StreamEventDeliveriesQuery;
 /** An event type of the project event feed. */
 export type EventFeedType = Wire.EventFeedType;
 
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = Wire.DocumentIntakeFinishedEventData;
+
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = Wire.AgentRunCompletedEventData;
+
+export type DocumentIntakeFinishedFeedItem = Wire.DocumentIntakeFinishedFeedItem;
+
+export type AgentRunCompletedFeedItem = Wire.AgentRunCompletedFeedItem;
+
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem = Wire.EventFeedItem;
 

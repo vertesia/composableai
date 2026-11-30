@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import type { WorkflowRuleInputType } from '../store/store.js';
+import type * as Wire from '../wire-types.generated.js';
 import { SystemRolesSchema } from './apikey.js';
 import { AgentRunStatusSchema } from './app-lifecycle.js';
 import * as AuditTrailSchemas from './audit-trail.js';
@@ -1004,11 +1005,33 @@ export const StreamEventDeliveriesQuerySchema = z
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
 
-export const EventFeedTypeSchema = z.enum(['document_processed', 'agent_run_completed']).meta({
+export const EventFeedTypeSchema = z.enum(['document_intake_finished', 'agent_run_completed']).meta({
     id: 'EventFeedType',
     description:
-        'An event type of the project event feed:\n- `document_processed`: a document finished grounded extraction.\n- `agent_run_completed`: a top-level agent run completed successfully.',
+        'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.',
 });
+
+export const DocumentIntakeFinishedEventDataSchema = z
+    .strictObject({
+        object_id: z.string().meta({ description: 'The document whose intake ended.' }),
+        status: z
+            .enum(['completed', 'failed'])
+            .meta({ description: 'How the intake ended: `completed` when the document is ready, else `failed`.' }),
+    })
+    .meta({ id: 'DocumentIntakeFinishedEventData' });
+
+export const AgentRunCompletedEventDataSchema = z
+    .strictObject({
+        agent_run_id: z.string().meta({ description: 'The agent run that completed.' }),
+        interaction: z.string().meta({ description: 'The interaction the run executed, when known.' }).optional(),
+    })
+    .meta({ id: 'AgentRunCompletedEventData' });
+
+/** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
+export const EVENT_FEED_DATA_SCHEMAS = {
+    document_intake_finished: DocumentIntakeFinishedEventDataSchema,
+    agent_run_completed: AgentRunCompletedEventDataSchema,
+} as const satisfies Record<Wire.EventFeedType, z.ZodType>;
 
 export const PollEventFeedPayloadSchema = z
     .strictObject({
@@ -1042,23 +1065,35 @@ export const PollEventFeedPayloadSchema = z
             .min(1)
             .meta({
                 description:
-                    'Only events of this resource: a document ID for `document_processed`, an agent run ID for `agent_run_completed`.',
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`.',
             })
             .optional(),
     })
     .meta({ id: 'PollEventFeedPayload' });
 
-export const EventFeedItemSchema = z
+export const DocumentIntakeFinishedFeedItemSchema = z
     .strictObject({
         event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
-        type: EventFeedTypeSchema,
         timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
-        resource_id: z.string().meta({ description: 'The document ID or agent run ID the event is about.' }),
-        data: z.record(z.string(), z.unknown()).meta({
-            description: 'Event details. Only fields that are safe to show to a reader of the resource are present.',
-        }),
+        type: z.literal('document_intake_finished'),
+        resource_id: z.string().meta({ description: 'The document ID.' }),
+        data: DocumentIntakeFinishedEventDataSchema,
     })
-    .meta({ id: 'EventFeedItem' });
+    .meta({ id: 'DocumentIntakeFinishedFeedItem' });
+
+export const AgentRunCompletedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('agent_run_completed'),
+        resource_id: z.string().meta({ description: 'The agent run ID.' }),
+        data: AgentRunCompletedEventDataSchema,
+    })
+    .meta({ id: 'AgentRunCompletedFeedItem' });
+
+export const EventFeedItemSchema = z
+    .discriminatedUnion('type', [DocumentIntakeFinishedFeedItemSchema, AgentRunCompletedFeedItemSchema])
+    .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
 
 export const PollEventFeedResponseSchema = z
     .strictObject({
@@ -1068,7 +1103,7 @@ export const PollEventFeedResponseSchema = z
             .meta({ description: 'Position to pass to the next poll. It advances even on an empty page.' }),
         truncated: z.boolean().meta({
             description:
-                'True when the feed started later than the supplied cursor, so events may have been skipped: the cursor was older than the replay window or than `max_age_ms`.',
+                'True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now.',
         }),
         has_more: z.boolean().meta({ description: 'True when more events are available now; poll again at once.' }),
     })

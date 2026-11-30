@@ -10,8 +10,6 @@ import type {
     EventDeliveryStreamUpdate,
     ListEventDeliveriesPayload,
     ListEventDeliveriesResponse,
-    PollEventFeedPayload,
-    PollEventFeedResponse,
     StreamEventDeliveriesQuery,
 } from '@vertesia/common';
 import {
@@ -44,14 +42,6 @@ export class EventsApi extends ApiTopic {
 
     searchDeliveries(payload: ListEventDeliveriesPayload = {}): Promise<ListEventDeliveriesResponse> {
         return this.post('/deliveries/search', { payload });
-    }
-
-    /**
-     * Reads the events of one type that occurred after `cursor`, oldest first. Poll without a cursor to start
-     * from now, then pass back the cursor of each page. Delivery is at least once: deduplicate on `event_id`.
-     */
-    pollFeed(payload: PollEventFeedPayload): Promise<PollEventFeedResponse> {
-        return this.post('/feed', { payload });
     }
 
     queueSummary(payload: EventDeliveryQueueSummaryPayload = {}): Promise<EventDeliveryQueueSummaryResponse> {
