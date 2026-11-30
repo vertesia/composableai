@@ -1,5 +1,6 @@
 import { ModelOptionsSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
+import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { AgentBudgetConfigurationSchema } from './agent-budget.js';
 
 export const InferenceProfileIdSchema = z
@@ -135,6 +136,10 @@ export const UpdateInteractionConfigurationPayloadSchema = z
         budget: AgentBudgetConfigurationSchema.nullable().optional().meta({
             description:
                 'Project-scoped agent budget override. Null restores the code-defined or project default; omission preserves the saved budget.',
+        }),
+        a2a: AgentA2AOptionsSchema.nullable().optional().meta({
+            description:
+                'Project-scoped A2A exposure of the agent, which overrides the code-defined one field by field. Null restores the code-defined exposure; omission preserves the saved one.',
         }),
     })
     .meta({ id: 'UpdateInteractionConfigurationPayload' });

@@ -11588,6 +11588,21 @@
     ],
     "additionalProperties": false
   },
+  "AgentA2AOptions": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Whether external A2A clients can delegate tasks to this agent through the A2A gateway. Absent means false."
+      },
+      "interactive": {
+        "type": "boolean",
+        "description": "Whether an A2A task stays open for follow-up messages after the agent answers. When false, the agent runs once: the task takes one message and ends completed with the answer as its result. Absent means false."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Exposure of an agent over the A2A protocol."
+  },
   "UpdateInteractionConfigurationPayload": {
     "type": "object",
     "properties": {
@@ -11611,6 +11626,17 @@
           }
         ],
         "description": "Project-scoped agent budget override. Null restores the code-defined or project default; omission preserves the saved budget."
+      },
+      "a2a": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AgentA2AOptions"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Project-scoped A2A exposure of the agent, which overrides the code-defined one field by field. Null restores the code-defined exposure; omission preserves the saved one."
       }
     },
     "required": [
@@ -11641,6 +11667,17 @@
           }
         ],
         "description": "Project-scoped agent budget override. Null restores the code-defined or project default; omission preserves the saved budget."
+      },
+      "a2a": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AgentA2AOptions"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Project-scoped A2A exposure of the agent, which overrides the code-defined one field by field. Null restores the code-defined exposure; omission preserves the saved one."
       },
       "id": {
         "type": "string",
@@ -12648,6 +12685,10 @@
       "budget": {
         "$ref": "#/components/schemas/AgentBudgetConfiguration",
         "description": "Per-agent token budget. Field-wise it overrides the project's `configuration.agent.budget`; the per-run `budget` wins over both."
+      },
+      "a2a": {
+        "$ref": "#/components/schemas/AgentA2AOptions",
+        "description": "A2A exposure of this agent. Only used when is_agent is true. An agent is not exposed unless `a2a.enabled` is true."
       }
     },
     "additionalProperties": false,
@@ -44686,6 +44727,25 @@
       "contradicted": {
         "type": "boolean",
         "description": "Only runs whose feedback or LLM evaluation contradicts the detectors"
+      },
+      "tags": {
+        "maxItems": 10,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": "Only return runs that carry every one of these tags. A tag that contains a comma cannot be named"
+      },
+      "updated_since": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Only return runs updated at or after this date"
+      },
+      "activity_state": {
+        "$ref": "#/components/schemas/ConversationActivityState",
+        "description": "Filter by activity state: `idle` selects runs that wait for user input, `working` every other run"
       }
     }
   },
