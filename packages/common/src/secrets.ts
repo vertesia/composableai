@@ -1,8 +1,15 @@
 import type * as Wire from './wire-types.generated.js';
 
-// First supported top-level secret kind. OAuth connector grants continue to use
-// the OAuth/MCP token flows and can be materialized later by tools that need them.
+// OAuth connector grants continue to use the OAuth/MCP token flows.
 export type SecretKind = Wire.SecretKind;
+
+export type ToolSecretName = Wire.ToolSecretName;
+
+export type ToolSecretDetails = Wire.ToolSecretDetails;
+
+export type CreateToolSecret = Wire.CreateToolSecret;
+
+export type UpdateToolSecret = Wire.UpdateToolSecret;
 
 export type SecretProjectQuery = Wire.SecretProjectQuery;
 

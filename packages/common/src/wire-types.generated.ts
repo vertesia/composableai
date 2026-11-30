@@ -7563,7 +7563,27 @@ export type ComputeRunFacetsResponse = {
         | undefined;
     total?: number | undefined;
 };
-export type SecretKind = 'website_credential';
+export type SecretKind = 'website_credential' | 'tool_secret';
+export type ToolSecretName = string;
+export type ToolSecretDetails = {
+    description?: string | undefined;
+    allowed_apps: string[];
+    has_value: boolean;
+    value_hint?: string | undefined;
+};
+export type CreateToolSecret = {
+    name: ToolSecretName;
+    description?: string | undefined;
+    allowed_apps: string[];
+    enabled?: boolean | undefined;
+    value: string;
+};
+export type UpdateToolSecret = {
+    description?: string | undefined;
+    allowed_apps?: string[] | undefined;
+    enabled?: boolean | undefined;
+    value?: string | undefined;
+};
 export type SecretProjectQuery = {
     project_id?: string | undefined;
 };
@@ -7593,14 +7613,16 @@ export type SecretRecord = {
     created_at?: string | undefined;
     updated_at?: string | undefined;
     details?: WebsiteCredentialRecord | undefined;
+    tool_secret?: ToolSecretDetails | undefined;
 };
 export type ListSecretsResponse = {
     secrets: SecretRecord[];
 };
 export type CreateSecretRequest = {
     kind: SecretKind;
-    metadata: WebsiteCredentialMetadata;
+    metadata?: WebsiteCredentialMetadata | undefined;
     secret?: WebsiteCredentialSecretInput | undefined;
+    tool_secret?: CreateToolSecret | undefined;
 };
 export type UpdateSecretRequest = {
     kind?: SecretKind | undefined;
@@ -7610,6 +7632,7 @@ export type UpdateSecretRequest = {
     clear_password?: boolean | undefined;
     clear_totp?: boolean | undefined;
     clear_oauth?: boolean | undefined;
+    tool_secret?: UpdateToolSecret | undefined;
 };
 export type DeleteSecretResponse = {
     ok: boolean;
@@ -13623,6 +13646,10 @@ export interface ApiComponentTypes {
     WebsiteCredentialCapability: WebsiteCredentialCapability;
     WebsiteCredentialWebsite: WebsiteCredentialWebsite;
     SecretKind: SecretKind;
+    ToolSecretName: ToolSecretName;
+    ToolSecretDetails: ToolSecretDetails;
+    CreateToolSecret: CreateToolSecret;
+    UpdateToolSecret: UpdateToolSecret;
     WebsiteCredentialRecord: WebsiteCredentialRecord;
     WebsiteCredentialFillResponse: WebsiteCredentialFillResponse;
     WebsiteCredentialFillRequest: WebsiteCredentialFillRequest;

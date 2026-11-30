@@ -25093,7 +25093,97 @@
   },
   "SecretKind": {
     "type": "string",
-    "const": "website_credential"
+    "enum": [
+      "website_credential",
+      "tool_secret"
+    ],
+    "description": "website_credential: a login a browser-use agent fills into a page. tool_secret: an opaque value the platform delivers to the tools of the allowed apps when an agent calls them; nobody can read it back."
+  },
+  "ToolSecretName": {
+    "type": "string",
+    "pattern": "^[a-z][a-z0-9_]{0,63}$",
+    "description": "Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name."
+  },
+  "ToolSecretDetails": {
+    "type": "object",
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "allowed_apps": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Names of the apps whose tools receive this secret. Empty means no app receives it."
+      },
+      "has_value": {
+        "type": "boolean"
+      },
+      "value_hint": {
+        "type": "string",
+        "description": "The last character of the value, for recognition. Never more."
+      }
+    },
+    "required": [
+      "allowed_apps",
+      "has_value"
+    ],
+    "additionalProperties": false
+  },
+  "CreateToolSecret": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "$ref": "#/components/schemas/ToolSecretName"
+      },
+      "description": {
+        "type": "string"
+      },
+      "allowed_apps": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The secret value. Write-only: it is never returned."
+      }
+    },
+    "required": [
+      "name",
+      "allowed_apps",
+      "value"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateToolSecret": {
+    "type": "object",
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "allowed_apps": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Replaces the secret value. Write-only: it is never returned."
+      }
+    },
+    "additionalProperties": false
   },
   "WebsiteCredentialRecord": {
     "type": "object",
@@ -25429,6 +25519,9 @@
       },
       "details": {
         "$ref": "#/components/schemas/WebsiteCredentialRecord"
+      },
+      "tool_secret": {
+        "$ref": "#/components/schemas/ToolSecretDetails"
       }
     },
     "required": [
@@ -25447,15 +25540,19 @@
         "$ref": "#/components/schemas/SecretKind"
       },
       "metadata": {
-        "$ref": "#/components/schemas/WebsiteCredentialMetadata"
+        "$ref": "#/components/schemas/WebsiteCredentialMetadata",
+        "description": "Required for website_credential, refused for tool_secret."
       },
       "secret": {
         "$ref": "#/components/schemas/WebsiteCredentialSecretInput"
+      },
+      "tool_secret": {
+        "$ref": "#/components/schemas/CreateToolSecret",
+        "description": "Required for tool_secret, refused for website_credential."
       }
     },
     "required": [
-      "kind",
-      "metadata"
+      "kind"
     ],
     "additionalProperties": false
   },
@@ -25482,6 +25579,10 @@
       },
       "clear_oauth": {
         "type": "boolean"
+      },
+      "tool_secret": {
+        "$ref": "#/components/schemas/UpdateToolSecret",
+        "description": "Changes to a tool_secret. The website_credential fields are refused for one."
       }
     },
     "additionalProperties": false

@@ -84,7 +84,59 @@ export const WebsiteCredentialWebsiteSchema = z
     })
     .meta({ id: 'WebsiteCredentialWebsite' });
 
-export const SecretKindSchema = z.literal('website_credential').meta({ id: 'SecretKind' });
+export const SecretKindSchema = z.enum(['website_credential', 'tool_secret']).meta({
+    id: 'SecretKind',
+    description:
+        'website_credential: a login a browser-use agent fills into a page. tool_secret: an opaque value the ' +
+        'platform delivers to the tools of the allowed apps when an agent calls them; nobody can read it back.',
+});
+
+/** A tool secret's name: the key a tool reads it under, so it never changes once created. */
+export const ToolSecretNameSchema = z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{0,63}$/)
+    .meta({
+        id: 'ToolSecretName',
+        description:
+            'Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name.',
+    });
+
+export const ToolSecretDetailsSchema = z
+    .strictObject({
+        description: z.string().optional(),
+        allowed_apps: z.array(z.string()).meta({
+            description: 'Names of the apps whose tools receive this secret. Empty means no app receives it.',
+        }),
+        has_value: z.boolean(),
+        value_hint: z
+            .string()
+            .meta({ description: 'The last character of the value, for recognition. Never more.' })
+            .optional(),
+    })
+    .meta({ id: 'ToolSecretDetails' });
+
+export const CreateToolSecretSchema = z
+    .strictObject({
+        name: ToolSecretNameSchema,
+        description: z.string().optional(),
+        allowed_apps: z.array(z.string()),
+        enabled: z.boolean().optional(),
+        value: z.string().min(1).meta({ description: 'The secret value. Write-only: it is never returned.' }),
+    })
+    .meta({ id: 'CreateToolSecret' });
+
+export const UpdateToolSecretSchema = z
+    .strictObject({
+        description: z.string().optional(),
+        allowed_apps: z.array(z.string()).optional(),
+        enabled: z.boolean().optional(),
+        value: z
+            .string()
+            .min(1)
+            .meta({ description: 'Replaces the secret value. Write-only: it is never returned.' })
+            .optional(),
+    })
+    .meta({ id: 'UpdateToolSecret' });
 
 export const SecretProjectQuerySchema = z
     .object({
@@ -235,14 +287,20 @@ export const SecretRecordSchema = z
         created_at: z.string().optional(),
         updated_at: z.string().optional(),
         details: WebsiteCredentialRecordSchema.optional(),
+        tool_secret: ToolSecretDetailsSchema.optional(),
     })
     .meta({ id: 'SecretRecord' });
 
 export const CreateSecretRequestSchema = z
     .strictObject({
         kind: SecretKindSchema,
-        metadata: WebsiteCredentialMetadataSchema,
+        metadata: WebsiteCredentialMetadataSchema.meta({
+            description: 'Required for website_credential, refused for tool_secret.',
+        }).optional(),
         secret: WebsiteCredentialSecretInputSchema.optional(),
+        tool_secret: CreateToolSecretSchema.meta({
+            description: 'Required for tool_secret, refused for website_credential.',
+        }).optional(),
     })
     .meta({ id: 'CreateSecretRequest' });
 
@@ -255,6 +313,9 @@ export const UpdateSecretRequestSchema = z
         clear_password: z.boolean().optional(),
         clear_totp: z.boolean().optional(),
         clear_oauth: z.boolean().optional(),
+        tool_secret: UpdateToolSecretSchema.meta({
+            description: 'Changes to a tool_secret. The website_credential fields are refused for one.',
+        }).optional(),
     })
     .meta({ id: 'UpdateSecretRequest' });
 

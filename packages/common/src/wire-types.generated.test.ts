@@ -3193,6 +3193,19 @@ interface Checks {
         z.infer<typeof import('./api-schemas/interaction.js').ComputeRunFacetsResponseSchema>
     >;
     SecretKind: Same<W.SecretKind, z.infer<typeof import('./api-schemas/secrets.js').SecretKindSchema>>;
+    ToolSecretName: Same<W.ToolSecretName, z.infer<typeof import('./api-schemas/secrets.js').ToolSecretNameSchema>>;
+    ToolSecretDetails: Same<
+        W.ToolSecretDetails,
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretDetailsSchema>
+    >;
+    CreateToolSecret: Same<
+        W.CreateToolSecret,
+        z.infer<typeof import('./api-schemas/secrets.js').CreateToolSecretSchema>
+    >;
+    UpdateToolSecret: Same<
+        W.UpdateToolSecret,
+        z.infer<typeof import('./api-schemas/secrets.js').UpdateToolSecretSchema>
+    >;
     SecretProjectQuery: Same<
         W.SecretProjectQuery,
         z.infer<typeof import('./api-schemas/secrets.js').SecretProjectQuerySchema>
@@ -10833,6 +10846,22 @@ interface Checks {
         W.ApiComponentTypes['SecretKind'],
         z.infer<typeof import('./api-schemas/secrets.js').SecretKindSchema>
     >;
+    'component:ToolSecretName': Same<
+        W.ApiComponentTypes['ToolSecretName'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretNameSchema>
+    >;
+    'component:ToolSecretDetails': Same<
+        W.ApiComponentTypes['ToolSecretDetails'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretDetailsSchema>
+    >;
+    'component:CreateToolSecret': Same<
+        W.ApiComponentTypes['CreateToolSecret'],
+        z.infer<typeof import('./api-schemas/secrets.js').CreateToolSecretSchema>
+    >;
+    'component:UpdateToolSecret': Same<
+        W.ApiComponentTypes['UpdateToolSecret'],
+        z.infer<typeof import('./api-schemas/secrets.js').UpdateToolSecretSchema>
+    >;
     'component:WebsiteCredentialRecord': Same<
         W.ApiComponentTypes['WebsiteCredentialRecord'],
         z.infer<typeof import('./api-schemas/secrets.js').WebsiteCredentialRecordSchema>
@@ -12295,6 +12324,10 @@ const checks: Checks = {
     RunSearchMetaResponse: true,
     ComputeRunFacetsResponse: true,
     SecretKind: true,
+    ToolSecretName: true,
+    ToolSecretDetails: true,
+    CreateToolSecret: true,
+    UpdateToolSecret: true,
     SecretProjectQuery: true,
     ListSecretsQuery: true,
     SecretLookupQuery: true,
@@ -14270,6 +14303,10 @@ const checks: Checks = {
     'component:WebsiteCredentialCapability': true,
     'component:WebsiteCredentialWebsite': true,
     'component:SecretKind': true,
+    'component:ToolSecretName': true,
+    'component:ToolSecretDetails': true,
+    'component:CreateToolSecret': true,
+    'component:UpdateToolSecret': true,
     'component:WebsiteCredentialRecord': true,
     'component:WebsiteCredentialFillResponse': true,
     'component:WebsiteCredentialFillRequest': true,
@@ -14423,6 +14460,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(2989);
+        expect(Object.keys(checks)).toHaveLength(2997);
     });
 });
