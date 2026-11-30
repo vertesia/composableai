@@ -197,6 +197,16 @@ export type ListEventDeliveriesResponse = Wire.ListEventDeliveriesResponse;
 
 export type StreamEventDeliveriesQuery = Wire.StreamEventDeliveriesQuery;
 
+/** An event type of the project event feed. */
+export type EventFeedType = Wire.EventFeedType;
+
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem = Wire.EventFeedItem;
+
+export type PollEventFeedPayload = Wire.PollEventFeedPayload;
+
+export type PollEventFeedResponse = Wire.PollEventFeedResponse;
+
 export interface EventDeliveryStreamItem {
     cursor: string;
     delivery: EventDeliverySummary;

@@ -1,6 +1,8 @@
 import type {
     CreateEventSubscriptionPayload,
+    EventFeedType,
     EventSubscription,
+    PollEventFeedPayload,
     UpdateEventSubscriptionPayload,
 } from '@vertesia/common';
 import type { Command } from 'commander';
@@ -183,4 +185,45 @@ export async function deleteEventSubscription(
 ) {
     const client = await getClient(program);
     printJson(await client.store.events.subscriptions.delete(subscriptionId));
+}
+
+const EVENT_FEED_TYPES: readonly EventFeedType[] = ['document_processed', 'agent_run_completed'];
+
+type EventFeedOptions = CliOptions<{
+    cursor?: string;
+    limit?: string;
+    maxAgeMs?: string;
+    resourceId?: string;
+}>;
+
+function readIntegerOption(value: unknown, name: string): number | undefined {
+    const text = getStringOption(value);
+    if (text === undefined) return undefined;
+    const parsed = Number(text);
+    if (!Number.isInteger(parsed) || parsed < 0) {
+        console.error(`${name} must be a non-negative integer.`);
+        process.exit(1);
+    }
+    return parsed;
+}
+
+/** Polls the project event feed once and prints the page, cursor included, as JSON. */
+export async function pollEventFeed(program: Command, type: string, options: EventFeedOptions) {
+    if (!EVENT_FEED_TYPES.includes(type as EventFeedType)) {
+        console.error(`Unknown event type: ${type}. Expected one of: ${EVENT_FEED_TYPES.join(', ')}.`);
+        process.exit(1);
+    }
+    const cursor = getStringOption(options.cursor);
+    const limit = readIntegerOption(options.limit, '--limit');
+    const maxAgeMs = readIntegerOption(options.maxAgeMs, '--max-age-ms');
+    const resourceId = getStringOption(options.resourceId);
+    const payload: PollEventFeedPayload = {
+        type: type as EventFeedType,
+        ...(cursor ? { cursor } : {}),
+        ...(limit !== undefined ? { limit } : {}),
+        ...(maxAgeMs !== undefined ? { max_age_ms: maxAgeMs } : {}),
+        ...(resourceId ? { resource_id: resourceId } : {}),
+    };
+    const client = await getClient(program);
+    printJson(await client.store.events.pollFeed(payload));
 }

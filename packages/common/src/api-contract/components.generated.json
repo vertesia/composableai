@@ -37347,6 +37347,119 @@
     ],
     "additionalProperties": false
   },
+  "EventFeedType": {
+    "type": "string",
+    "enum": [
+      "document_processed",
+      "agent_run_completed"
+    ],
+    "description": "An event type of the project event feed:\n- `document_processed`: a document finished grounded extraction.\n- `agent_run_completed`: a top-level agent run completed successfully."
+  },
+  "EventFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "type": {
+        "$ref": "#/components/schemas/EventFeedType"
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The document ID or agent run ID the event is about."
+      },
+      "data": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "Event details. Only fields that are safe to show to a reader of the resource are present."
+      }
+    },
+    "required": [
+      "event_id",
+      "type",
+      "timestamp",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "PollEventFeedPayload": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "$ref": "#/components/schemas/EventFeedType"
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Position returned by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "description": "Maximum number of events returned (default 50)."
+      },
+      "max_age_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Do not replay events older than this many milliseconds. Ignored when the cursor is null or absent."
+      },
+      "resource_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only events of this resource: a document ID for `document_processed`, an agent run ID for `agent_run_completed`."
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "PollEventFeedResponse": {
+    "type": "object",
+    "properties": {
+      "events": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EventFeedItem"
+        },
+        "description": "Events after the cursor, oldest first."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Position to pass to the next poll. It advances even on an empty page."
+      },
+      "truncated": {
+        "type": "boolean",
+        "description": "True when the feed started later than the supplied cursor, so events may have been skipped: the cursor was older than the replay window or than `max_age_ms`."
+      },
+      "has_more": {
+        "type": "boolean",
+        "description": "True when more events are available now; poll again at once."
+      }
+    },
+    "required": [
+      "events",
+      "cursor",
+      "truncated",
+      "has_more"
+    ],
+    "additionalProperties": false
+  },
   "WorkflowEventDeliveryTargetInput": {
     "type": "object",
     "properties": {

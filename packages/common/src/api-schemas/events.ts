@@ -1003,3 +1003,73 @@ export const StreamEventDeliveriesQuerySchema = z
         poll_interval_ms: z.number().optional(),
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
+
+export const EventFeedTypeSchema = z.enum(['document_processed', 'agent_run_completed']).meta({
+    id: 'EventFeedType',
+    description:
+        'An event type of the project event feed:\n- `document_processed`: a document finished grounded extraction.\n- `agent_run_completed`: a top-level agent run completed successfully.',
+});
+
+export const PollEventFeedPayloadSchema = z
+    .strictObject({
+        type: EventFeedTypeSchema,
+        cursor: z
+            .string()
+            .nullable()
+            .meta({
+                description:
+                    'Position returned by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls.',
+            })
+            .optional(),
+        limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(200)
+            .meta({ description: 'Maximum number of events returned (default 50).' })
+            .optional(),
+        max_age_ms: z
+            .number()
+            .int()
+            .min(0)
+            .meta({
+                description:
+                    'Do not replay events older than this many milliseconds. Ignored when the cursor is null or absent.',
+            })
+            .optional(),
+        resource_id: z
+            .string()
+            .min(1)
+            .meta({
+                description:
+                    'Only events of this resource: a document ID for `document_processed`, an agent run ID for `agent_run_completed`.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'PollEventFeedPayload' });
+
+export const EventFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        type: EventFeedTypeSchema,
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        resource_id: z.string().meta({ description: 'The document ID or agent run ID the event is about.' }),
+        data: z.record(z.string(), z.unknown()).meta({
+            description: 'Event details. Only fields that are safe to show to a reader of the resource are present.',
+        }),
+    })
+    .meta({ id: 'EventFeedItem' });
+
+export const PollEventFeedResponseSchema = z
+    .strictObject({
+        events: z.array(EventFeedItemSchema).meta({ description: 'Events after the cursor, oldest first.' }),
+        cursor: z
+            .string()
+            .meta({ description: 'Position to pass to the next poll. It advances even on an empty page.' }),
+        truncated: z.boolean().meta({
+            description:
+                'True when the feed started later than the supplied cursor, so events may have been skipped: the cursor was older than the replay window or than `max_age_ms`.',
+        }),
+        has_more: z.boolean().meta({ description: 'True when more events are available now; poll again at once.' }),
+    })
+    .meta({ id: 'PollEventFeedResponse' });

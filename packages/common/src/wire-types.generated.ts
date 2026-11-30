@@ -6553,6 +6553,29 @@ export type StreamEventDeliveriesQuery = {
     include_event?: boolean | undefined;
     poll_interval_ms?: number | undefined;
 };
+/** An event type of the project event feed. */
+export type EventFeedType = 'document_processed' | 'agent_run_completed';
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem = {
+    event_id: string;
+    type: EventFeedType;
+    timestamp: string;
+    resource_id: string;
+    data: Record<string, unknown>;
+};
+export type PollEventFeedPayload = {
+    type: EventFeedType;
+    cursor?: string | null | undefined;
+    limit?: number | undefined;
+    max_age_ms?: number | undefined;
+    resource_id?: string | undefined;
+};
+export type PollEventFeedResponse = {
+    events: EventFeedItem[];
+    cursor: string;
+    truncated: boolean;
+    has_more: boolean;
+};
 export type EventDeliveryQueueSortField = 'subscription_name' | 'queued' | 'active' | 'failed' | 'oldest';
 export type EventDeliveryQueueSummaryPayload = {
     subscription_id?: string | undefined;
@@ -13099,6 +13122,10 @@ export interface ApiComponentTypes {
     WorkflowRuleItemArray: WorkflowRuleItemArray;
     EventSubscriptionFilter: EventSubscriptionFilter;
     ListEventDeliveriesResponse: ListEventDeliveriesResponse;
+    EventFeedType: EventFeedType;
+    EventFeedItem: EventFeedItem;
+    PollEventFeedPayload: PollEventFeedPayload;
+    PollEventFeedResponse: PollEventFeedResponse;
     CreateEventSubscriptionPayload: CreateEventSubscriptionPayloadWire;
     EventSubscription: EventSubscriptionWire;
     EventSubscriptionArray: EventSubscriptionArray;
