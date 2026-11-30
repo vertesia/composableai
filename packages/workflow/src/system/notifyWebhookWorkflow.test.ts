@@ -79,7 +79,7 @@ it('delivers the other notifications before failing the run for a rejected one',
         cause: {
             type: 'WebhookNotificationsFailed',
             message:
-                '1 of 2 webhook notifications failed: https://gone.example.test/hook: failed with status: 404 Not Found',
+                '1 of 2 webhook notifications failed: https://gone.example.test/hook?token=[redacted]: failed with status: 404 Not Found',
             // Callers that classify failures by type still find the activity's type in the cause chain.
             cause: { cause: { type: 'WebhookEndpointError' } },
         },
