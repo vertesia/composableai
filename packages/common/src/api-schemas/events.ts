@@ -1041,7 +1041,7 @@ export const PollEventFeedPayloadSchema = z
             .nullable()
             .meta({
                 description:
-                    'Position returned by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls.',
+                    'Cursor returned to this caller by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls.',
             })
             .optional(),
         limit: z
@@ -1098,9 +1098,10 @@ export const EventFeedItemSchema = z
 export const PollEventFeedResponseSchema = z
     .strictObject({
         events: z.array(EventFeedItemSchema).meta({ description: 'Events after the cursor, oldest first.' }),
-        cursor: z
-            .string()
-            .meta({ description: 'Position to pass to the next poll. It advances even on an empty page.' }),
+        cursor: z.string().meta({
+            description:
+                'Opaque cursor to pass to the next poll, by the same caller. It stays the same while there is nothing new to read.',
+        }),
         truncated: z.boolean().meta({
             description:
                 'True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now.',

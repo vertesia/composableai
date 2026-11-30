@@ -37511,7 +37511,7 @@
             "type": "null"
           }
         ],
-        "description": "Position returned by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls."
+        "description": "Cursor returned to this caller by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls."
       },
       "limit": {
         "type": "integer",
@@ -37548,7 +37548,7 @@
       },
       "cursor": {
         "type": "string",
-        "description": "Position to pass to the next poll. It advances even on an empty page."
+        "description": "Opaque cursor to pass to the next poll, by the same caller. It stays the same while there is nothing new to read."
       },
       "truncated": {
         "type": "boolean",
