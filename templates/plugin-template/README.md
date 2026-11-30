@@ -546,6 +546,10 @@ organization.
    instead; in production the sign-in routes answer 500 until one or the other is set.
 6. Set `VITE_AUTH_MODE=federated`, `VITE_OIDC_FEDERATION_CONNECTION_ID`, `VITE_VERTESIA_PROJECT_ID` and, when
    it is not `id_token`, `VITE_FEDERATION_SUBJECT_TOKEN_TYPE`.
+7. Behind a proxy that ends TLS (`server-node.ts` on Cloud Run, Fly.io or Docker), set `APP_PUBLIC_ORIGIN` to
+   the origin users open the app at (`https://app.example.com`). The server receives plain HTTP there, and
+   without it the sign-in refuses the page's requests and sends the provider an `http://` redirect URI. Vercel
+   and the HTTPS dev server need no setting.
 
 Set the `APP_` variables in the server environment (Vercel's Environment Variables), never with a `VITE_`
 prefix, which would publish them in the page. `.env.app.template` lists the optional ones.
@@ -561,14 +565,20 @@ tokens does not sign anyone out. If another tab signs in as a different user, th
 act as that user. Only one request, on one server instance, renews a session at a time (a lease in the session
 store), so a provider that detects refresh token reuse never revokes the session. A refresh whose outcome is
 lost (no answer, or a renewal the store could not save) is never retried with the same refresh token: the user
-signs in again once the current token expires. Every change is stored only over the version it read, so a
-renewal that finishes after a sign-out or a new sign-in changes nothing. Sign-out deletes the session (if the
+signs in again once the current token expires. A refresh token your provider refuses as `invalid_grant`
+(expired or revoked) is dropped, never sent again, with the same result. Every change is stored only over the
+version it read, so a renewal that finishes after a sign-out or a new sign-in changes nothing. Sign-out deletes the session (if the
 store is down, the page tries again, then offers to sign out again, ending only the session the user chose),
 revokes the refresh token when your provider has a revocation endpoint, then sends the browser through
 `/api/auth/federation/end-session` to your provider's sign-out: the ID token hint goes from the server to the
 provider in a redirect, never through page JavaScript. If another tab signed in meanwhile, the provider's
 session is left alone, since the new sign-in uses it. Your provider's issuer and endpoints, and the session
 store, must use HTTPS (plain HTTP is accepted on `localhost` only, for development).
+
+The Vertesia token service limits exchanges per connection and per calling IP address (about 1000 a minute
+per connection and address). With the server session, every exchange comes from your server's outgoing
+addresses, about one per signed-in tab every four and a half minutes: a large sign-in burst through one
+address can be refused for up to a minute.
 
 When the session ends or the exchange is refused, the app shows its own signed-out page with a button that
 starts your provider's sign-in, never Vertesia's. A refusal right after a sign-in (a user without access to the
@@ -609,6 +619,7 @@ vertesia apps update <appId> --manifest '{
 ### Node.js (Cloud Run, Railway, Docker)
 
 The template includes `src/tool-server/server-node.ts` as a standalone HTTP server entry.
+With `VITE_AUTH_MODE=federated`, also set `APP_PUBLIC_ORIGIN` (see the federated sign-in setup above).
 
 ```dockerfile
 FROM node:24-alpine

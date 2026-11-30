@@ -55,6 +55,9 @@ export type { SessionStore, VersionedValue } from './federation-store.js';
  * - `APP_SESSION_SECRET`: at least 32 characters, encrypting the sessions and their cookies. Rotating it signs
  *   everyone out.
  * - `APP_SESSION_MAX_AGE_SECONDS`: how long a session lasts at most (default 12 hours).
+ * - `APP_PUBLIC_ORIGIN`: the origin the browser uses for this app (`https://app.example.com`). Set it behind a proxy
+ *   that ends TLS (Cloud Run, Fly.io, Docker), where the request this server receives is plain HTTP; by default the
+ *   origin is taken from the request, which is right on Vercel and the HTTPS dev server.
  * - `APP_SESSION_STORE_URL` and `APP_SESSION_STORE_TOKEN`: the session store every server instance shares (Redis
  *   over HTTP), or `APP_SESSION_STORE=memory` for a single instance; see federation-store.ts.
  * - `APP_FEDERATION_CLIENT_ID`, `APP_FEDERATION_CLIENT_SECRET`: the confidential Vertesia client
@@ -113,6 +116,8 @@ interface FederationServerConfig {
     audience?: string;
     sessionSecret: string;
     sessionMaxAgeSeconds: number;
+    /** `APP_PUBLIC_ORIGIN`, when the request's own URL does not show the browser's origin. */
+    publicOrigin?: string;
     store: SessionStore;
 }
 
@@ -164,9 +169,12 @@ class LoginRequiredError extends Error {
  * failure may come from a gateway in front of it, after the provider already rotated the token.
  */
 class ProviderRefusal extends LoginRequiredError {
+    /** The provider's error code (`invalid_grant`, `invalid_client`, ...). */
+    readonly error: string;
     constructor(error: string) {
         super(`The identity provider refused the tokens: ${error}`);
         this.name = 'ProviderRefusal';
+        this.error = error;
     }
 }
 
@@ -184,6 +192,21 @@ function isSecureEndpoint(value: string | undefined): boolean {
     } catch {
         return false;
     }
+}
+
+/** `APP_PUBLIC_ORIGIN`: a bare origin, over TLS unless on loopback, since the session cookies are `Secure`. */
+function readPublicOrigin(value: string | undefined): string | undefined {
+    if (!value) return undefined;
+    let url: URL | undefined;
+    try {
+        url = new URL(value);
+    } catch {
+        url = undefined;
+    }
+    if (!url || !isSecureEndpoint(value) || url.origin !== value.replace(/\/$/, '')) {
+        throw new FederationConfigurationError('APP_PUBLIC_ORIGIN must be an origin such as https://app.example.com');
+    }
+    return url.origin;
 }
 
 function readConfig(options: FederationRouteOptions): FederationServerConfig | undefined {
@@ -217,6 +240,7 @@ function readConfig(options: FederationRouteOptions): FederationServerConfig | u
     if (chosen !== 'id_token' && chosen !== 'access_token') {
         throw new FederationConfigurationError('APP_FEDERATION_SUBJECT_TOKEN must be id_token or access_token');
     }
+    const publicOrigin = readPublicOrigin(env.APP_PUBLIC_ORIGIN?.trim());
     const maxAge = Number(env.APP_SESSION_MAX_AGE_SECONDS || 12 * 60 * 60);
     if (!Number.isInteger(maxAge) || maxAge < 300) {
         throw new FederationConfigurationError('APP_SESSION_MAX_AGE_SECONDS must be at least 300');
@@ -235,6 +259,7 @@ function readConfig(options: FederationRouteOptions): FederationServerConfig | u
         audience: env.APP_OIDC_AUDIENCE?.trim() || undefined,
         sessionSecret,
         sessionMaxAgeSeconds: maxAge,
+        publicOrigin,
         store: options.store ?? sessionStoreFromEnv(env, isSecureEndpoint),
     };
 }
@@ -427,8 +452,13 @@ async function withConfig(
 
 /** Session-changing POSTs only from this app's own pages. The session cookie is SameSite=Lax, which allows
  * same-site but cross-origin requests to carry it. */
-function sameOrigin(c: Context): boolean {
-    return c.req.header('origin') === new URL(c.req.url).origin;
+function sameOrigin(c: Context, config: FederationServerConfig): boolean {
+    return c.req.header('origin') === appOrigin(c, config);
+}
+
+/** The origin the browser uses for this app: behind a proxy that ends TLS, the request's own URL is plain HTTP. */
+function appOrigin(c: Context, config: FederationServerConfig): string {
+    return config.publicOrigin ?? new URL(c.req.url).origin;
 }
 
 async function login(c: Context, config: FederationServerConfig) {
@@ -437,13 +467,13 @@ async function login(c: Context, config: FederationServerConfig) {
         state: randomToken(),
         nonce: randomToken(),
         code_verifier: randomToken(48),
-        return_to: safeReturnUrl(c.req.query('return_to'), new URL(c.req.url).origin),
+        return_to: safeReturnUrl(c.req.query('return_to'), appOrigin(c, config)),
     };
     await writePendingLogin(c, config.sessionSecret, pending);
     const url = new URL(metadata.authorization_endpoint);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', config.clientId);
-    url.searchParams.set('redirect_uri', new URL(CALLBACK_PATH, c.req.url).toString());
+    url.searchParams.set('redirect_uri', new URL(CALLBACK_PATH, appOrigin(c, config)).toString());
     url.searchParams.set('scope', config.scopes);
     url.searchParams.set('state', pending.state);
     url.searchParams.set('nonce', pending.nonce);
@@ -457,7 +487,7 @@ async function callback(c: Context, config: FederationServerConfig) {
     const pending = await takePendingLogin(c, config.sessionSecret);
     const state = c.req.query('state');
     if (!pending || !state || state !== pending.state) return oauthError(c, 400, 'invalid_request');
-    const returnTo = safeReturnUrl(pending.return_to, new URL(c.req.url).origin);
+    const returnTo = safeReturnUrl(pending.return_to, appOrigin(c, config));
     const code = c.req.query('code');
     // A refusal or a cancelled sign-in at the provider: back to the app, which offers to sign in again.
     if (!code) return c.redirect(returnTo, 302);
@@ -466,7 +496,7 @@ async function callback(c: Context, config: FederationServerConfig) {
         const tokens = await providerTokens(config, metadata, {
             grant_type: 'authorization_code',
             code,
-            redirect_uri: new URL(CALLBACK_PATH, c.req.url).toString(),
+            redirect_uri: new URL(CALLBACK_PATH, appOrigin(c, config)).toString(),
             code_verifier: pending.code_verifier,
         });
         const identity = tokens.id_token
@@ -576,10 +606,16 @@ async function renewSession(config: FederationServerConfig, stored: StoredSessio
         try {
             renewed = await refreshSession(config, metadata, current.session);
         } catch (error: unknown) {
-            // The provider's own refusal leaves the refresh token as it was: a later request may try again. Any
-            // other failure may have rotated it, so the record stays.
+            // The provider's own refusal spent nothing. `invalid_grant` means the refresh token is no longer valid
+            // (expired, revoked): it is dropped, so the current subject token serves while it lasts and the user then
+            // signs in again, rather than every request sending it again. After another refusal (`invalid_client`,
+            // say) a later request may try again. Any other failure may have rotated the token, so the record stays.
             if (error instanceof ProviderRefusal) {
-                await replaceSession(store, sessionSecret, attempt, current.session, ttl).catch((cause: unknown) => {
+                const after: ProviderSession =
+                    error.error === 'invalid_grant'
+                        ? { ...current.session, refresh_token: undefined }
+                        : current.session;
+                await replaceSession(store, sessionSecret, attempt, after, ttl).catch((cause: unknown) => {
                     console.warn('The refresh attempt could not be cleared; the next renewal needs a sign-in', cause);
                 });
             }
@@ -670,7 +706,7 @@ async function currentSession(c: Context, config: FederationServerConfig): Promi
 }
 
 async function token(c: Context, config: FederationServerConfig) {
-    if (!sameOrigin(c)) return oauthError(c, 403, 'invalid_origin');
+    if (!sameOrigin(c, config)) return oauthError(c, 403, 'invalid_origin');
     const body = (await c.req.json().catch(() => undefined)) as { project_id?: unknown } | undefined;
     const projectId = body?.project_id;
     if (typeof projectId !== 'string' || !PROJECT_ID.test(projectId)) return oauthError(c, 400, 'invalid_request');
@@ -728,7 +764,7 @@ async function token(c: Context, config: FederationServerConfig) {
 }
 
 async function logout(c: Context, config: FederationServerConfig) {
-    if (!sameOrigin(c)) return oauthError(c, 403, 'invalid_origin');
+    if (!sameOrigin(c, config)) return oauthError(c, 403, 'invalid_origin');
     const body = (await c.req.json().catch(() => undefined)) as { logout_ticket?: unknown } | undefined;
     const cookieId = await readSessionId(c, config.sessionSecret);
     // A try after a failed sign-out ends the session the user chose to end, not whatever the cookie names now: another
@@ -792,7 +828,7 @@ async function logout(c: Context, config: FederationServerConfig) {
  * session signed in with.
  */
 async function endSession(c: Context, config: FederationServerConfig) {
-    const home = new URL(DEFAULT_RETURN_PATH, c.req.url).toString();
+    const home = new URL(DEFAULT_RETURN_PATH, appOrigin(c, config)).toString();
     const hint = await takeLogoutHint(c, config.sessionSecret);
     if (!hint) return c.redirect(home, 302);
     if (await signedInAgain(c, config)) return c.redirect(home, 302);

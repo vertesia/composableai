@@ -77,7 +77,7 @@ export async function exchangeFederatedToken(
         ...(options.scope ? { scope: options.scope } : {}),
         ...(options.getClientCredentials ? await options.getClientCredentials() : {}),
     };
-    const response = await fetchImpl(new URL('/oauth/token', `${options.stsUrl.replace(/\/+$/, '')}/`).toString(), {
+    const response = await fetchImpl(new URL('/oauth/token', options.stsUrl).toString(), {
         method: 'POST',
         // A redirect that keeps the body (307, 308) would carry the provider token and the client secret to
         // wherever it points.

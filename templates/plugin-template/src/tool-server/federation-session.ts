@@ -9,7 +9,13 @@ import type { SessionStore } from './federation-store.js';
  * The cookie holds only the session's random ID; it never changes while the session lasts, so no renewal writes it.
  * Values are AES-256-GCM encrypted with a key derived from `APP_SESSION_SECRET`: the store holds only ciphertext,
  * under a hash of the session ID, and GCM rejects a cookie or a stored value that was altered.
+ *
+ * Every sealed value is bound to its purpose (GCM additional data), so one kind never opens as another: a sign-out
+ * ticket the page holds, or a value read from the store, is not a session cookie.
  */
+
+/** What a sealed value is for. A stored session is also bound to its store key. */
+type SealPurpose = 'session-cookie' | `session-record:${string}` | 'login' | 'logout-hint' | 'logout-ticket';
 
 const SESSION_COOKIE = '__Host-vertesia_fed_session';
 const LOGIN_COOKIE = '__Host-vertesia_fed_login';
@@ -47,11 +53,19 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
     return bytes;
 }
 
-async function seal(secret: string, value: unknown): Promise<string> {
+function additionalData(purpose: SealPurpose): Uint8Array<ArrayBuffer> {
+    return new TextEncoder().encode(`vertesia-federated:${purpose}`);
+}
+
+async function seal(secret: string, purpose: SealPurpose, value: unknown): Promise<string> {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const plaintext = new TextEncoder().encode(JSON.stringify(value));
     const ciphertext = new Uint8Array(
-        await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await sessionKey(secret), plaintext),
+        await crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv, additionalData: additionalData(purpose) },
+            await sessionKey(secret),
+            plaintext,
+        ),
     );
     const sealed = new Uint8Array(iv.length + ciphertext.length);
     sealed.set(iv);
@@ -59,17 +73,17 @@ async function seal(secret: string, value: unknown): Promise<string> {
     return toBase64Url(sealed);
 }
 
-async function unseal<T>(secret: string, value: string): Promise<T | undefined> {
+async function unseal<T>(secret: string, purpose: SealPurpose, value: string): Promise<T | undefined> {
     try {
         const sealed = fromBase64Url(value);
         const plaintext = await crypto.subtle.decrypt(
-            { name: 'AES-GCM', iv: sealed.subarray(0, 12) },
+            { name: 'AES-GCM', iv: sealed.subarray(0, 12), additionalData: additionalData(purpose) },
             await sessionKey(secret),
             sealed.subarray(12),
         );
         return JSON.parse(new TextDecoder().decode(plaintext)) as T;
     } catch {
-        // Altered, truncated, or sealed with another secret: treat it as no session.
+        // Altered, truncated, sealed with another secret or for another purpose: treat it as no session.
         return undefined;
     }
 }
@@ -125,17 +139,18 @@ const storeKey = async (id: string) => `vertesia-fed-session:${await sha256(id)}
 /** The session ID the browser's cookie names, if the cookie is this server's. */
 export async function readSessionId(c: Context, secret: string): Promise<string | undefined> {
     const value = getCookie(c, SESSION_COOKIE);
-    const sealed = value ? await unseal<{ id?: unknown }>(secret, value) : undefined;
+    const sealed = value ? await unseal<{ id?: unknown }>(secret, 'session-cookie', value) : undefined;
     return typeof sealed?.id === 'string' ? sealed.id : undefined;
 }
 
 export async function writeSessionId(c: Context, secret: string, id: string, maxAgeSeconds: number): Promise<void> {
-    setCookie(c, SESSION_COOKIE, await seal(secret, { id }), cookieOptions(maxAgeSeconds));
+    setCookie(c, SESSION_COOKIE, await seal(secret, 'session-cookie', { id }), cookieOptions(maxAgeSeconds));
 }
 
 export async function loadSession(store: SessionStore, secret: string, id: string): Promise<StoredSession | undefined> {
-    const stored = await store.get(await storeKey(id));
-    const session = stored ? await unseal<ProviderSession>(secret, stored.value) : undefined;
+    const key = await storeKey(id);
+    const stored = await store.get(key);
+    const session = stored ? await unseal<ProviderSession>(secret, `session-record:${key}`, stored.value) : undefined;
     return stored && session?.id === id ? { id, version: stored.version, session } : undefined;
 }
 
@@ -145,7 +160,8 @@ export async function createSession(
     session: ProviderSession,
     ttlSeconds: number,
 ): Promise<void> {
-    if (!(await store.create(await storeKey(session.id), await seal(secret, session), ttlSeconds))) {
+    const key = await storeKey(session.id);
+    if (!(await store.create(key, await seal(secret, `session-record:${key}`, session), ttlSeconds))) {
         throw new Error('A session with this ID already exists');
     }
 }
@@ -158,7 +174,8 @@ export async function replaceSession(
     session: ProviderSession,
     ttlSeconds: number,
 ): Promise<boolean> {
-    return store.replace(await storeKey(current.id), current.version, await seal(secret, session), ttlSeconds);
+    const key = await storeKey(current.id);
+    return store.replace(key, current.version, await seal(secret, `session-record:${key}`, session), ttlSeconds);
 }
 
 export async function deleteSession(store: SessionStore, id: string): Promise<void> {
@@ -179,8 +196,8 @@ export async function releaseRefreshLease(store: SessionStore, id: string, token
  * JavaScript never sees the ID token. Without the hint (too large for a cookie), the provider signs out by client.
  */
 export async function writeLogoutHint(c: Context, secret: string, idToken: string | undefined): Promise<void> {
-    let value = await seal(secret, { id_token: idToken });
-    if (value.length > MAX_COOKIE_VALUE) value = await seal(secret, {});
+    let value = await seal(secret, 'logout-hint', { id_token: idToken });
+    if (value.length > MAX_COOKIE_VALUE) value = await seal(secret, 'logout-hint', {});
     setCookie(c, LOGOUT_COOKIE, value, cookieOptions(LOGOUT_MAX_AGE_SECONDS));
 }
 
@@ -190,12 +207,12 @@ export async function writeLogoutHint(c: Context, secret: string, idToken: strin
  * cannot read the session ID in it.
  */
 export async function sealLogoutTicket(secret: string, id: string, maxAgeSeconds: number): Promise<string> {
-    return seal(secret, { purpose: 'logout', id, exp: Date.now() + maxAgeSeconds * 1000 });
+    return seal(secret, 'logout-ticket', { purpose: 'logout', id, exp: Date.now() + maxAgeSeconds * 1000 });
 }
 
 /** The session ID a sign-out ticket names, or undefined when it is not a valid, unexpired ticket of this server. */
 export async function openLogoutTicket(secret: string, ticket: string): Promise<string | undefined> {
-    const value = await unseal<{ purpose?: unknown; id?: unknown; exp?: unknown }>(secret, ticket);
+    const value = await unseal<{ purpose?: unknown; id?: unknown; exp?: unknown }>(secret, 'logout-ticket', ticket);
     const valid =
         value?.purpose === 'logout' &&
         typeof value.id === 'string' &&
@@ -209,11 +226,11 @@ export async function takeLogoutHint(c: Context, secret: string): Promise<{ id_t
     const value = getCookie(c, LOGOUT_COOKIE);
     if (value === undefined) return undefined;
     deleteCookie(c, LOGOUT_COOKIE, { path: '/', secure: true });
-    return unseal<{ id_token?: string }>(secret, value);
+    return unseal<{ id_token?: string }>(secret, 'logout-hint', value);
 }
 
 export async function writePendingLogin(c: Context, secret: string, login: PendingLogin): Promise<void> {
-    setCookie(c, LOGIN_COOKIE, await seal(secret, login), cookieOptions(LOGIN_MAX_AGE_SECONDS));
+    setCookie(c, LOGIN_COOKIE, await seal(secret, 'login', login), cookieOptions(LOGIN_MAX_AGE_SECONDS));
 }
 
 /** The pending sign-in, removed as it is read so its state and verifier are used once. */
@@ -221,7 +238,7 @@ export async function takePendingLogin(c: Context, secret: string): Promise<Pend
     const value = getCookie(c, LOGIN_COOKIE);
     if (value === undefined) return undefined;
     deleteCookie(c, LOGIN_COOKIE, { path: '/', secure: true });
-    return unseal<PendingLogin>(secret, value);
+    return unseal<PendingLogin>(secret, 'login', value);
 }
 
 export function randomToken(bytes = 32): string {
