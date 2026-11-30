@@ -166,6 +166,10 @@ export const OAuthGrantableScopesResponseSchema = z
             description:
                 'Permissions the client did not request but may be granted, which the user holds in this project. A consent screen offers them unselected; a grant made without one never includes them.',
         }),
+        default_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Requested permissions, among the grantable ones, that a consent screen selects by default. Absent or empty: it selects none.',
+        }),
     })
     .meta({ id: 'OAuthGrantableScopesResponse' });
 

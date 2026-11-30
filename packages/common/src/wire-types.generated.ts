@@ -5914,6 +5914,7 @@ export type OAuthGrantableScopesResponse = {
     grantable_permission_scopes: string[];
     unavailable_permission_scopes: string[];
     optional_permission_scopes?: string[] | undefined;
+    default_permission_scopes?: string[] | undefined;
 };
 export type OAuthAuthorizationDecisionResponse = {
     redirect_url: string;
