@@ -137,6 +137,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface IRequestParams {
+    /** Disable a client's authentication/admission recovery for this request (for example the recovery call itself). */
+    recoverResponse?: boolean;
     query?: Record<string, IPrimitives> | null;
     headers?: Record<string, string> | null;
     /*
@@ -180,6 +182,12 @@ export interface IRequestParams {
 
 export interface IRequestParamsWithPayload extends IRequestParams {
     payload?: object | BodyInit | null;
+}
+
+/** A retry authorized by a client-specific pre-handler refusal, independently of ordinary HTTP retry policy. */
+export interface ResponseRecovery {
+    headers?: Record<string, string>;
+    delayMs?: number;
 }
 
 export function fetchPromise(fetchImpl?: FETCH_FN | Promise<FETCH_FN>) {
@@ -550,11 +558,22 @@ export abstract class ClientBase {
     handleFetchResponse(_req: Request, _res: Response): void {}
 
     /**
-     * Called once per request when the server answers 401. Resolve `true` when the credential was renewed,
-     * so the request is sent again with a fresh authorization header; `false` (the default) returns the 401.
+     * Called once per request when the server answers 401 and `recoverResponse` did not recognize it. Resolve
+     * `true` when the credential was renewed, so the request is sent again with a fresh authorization header;
+     * `false` (the default) returns the 401.
      */
     handleUnauthorized(_req: Request): Promise<boolean> {
         return Promise.resolve(false);
+    }
+
+    /** Return false for a recognized refusal that must surface; undefined leaves ordinary retry policy unchanged. */
+    async recoverResponse(
+        _req: Request,
+        _res: Response,
+        _attempt: number,
+        _signal?: AbortSignal,
+    ): Promise<ResponseRecovery | false | undefined> {
+        return undefined;
     }
 
     createServerError(req: Request, res: Response, payload: unknown): RequestError {
@@ -728,6 +747,7 @@ export abstract class ClientBase {
         // own independent budget and exact server-provided wait.
         let attempt = 0;
         let pacingAttemptsUsed = 0;
+        let recoveryAttempts = 0;
         // A request is replayed at most once with a renewed credential; a second 401 is the answer.
         let renewedAuthorization = false;
         let lastReq: Request | undefined;
@@ -757,16 +777,38 @@ export abstract class ClientBase {
                 continue;
             }
             this.handleFetchResponse(req, res);
-            if (
-                res.status === 401 &&
-                !renewedAuthorization &&
-                replayableBody &&
-                // A renewal that fails leaves the caller with the server's own 401.
-                (await this.handleUnauthorized(req).catch(() => false))
-            ) {
-                renewedAuthorization = true;
-                await discardBody(res);
-                continue;
+            let recovery: ResponseRecovery | false | undefined;
+            if (!res.ok && replayableBody && params?.recoverResponse !== false) {
+                try {
+                    recovery = await this.recoverResponse(req, res, recoveryAttempts, req.signal);
+                } catch (error) {
+                    await discardBody(res);
+                    throw error;
+                }
+                if (recovery && recoveryAttempts < 3) {
+                    const delay = recovery.delayMs ?? 0;
+                    if (Number.isFinite(delay) && delay >= 0 && delay <= 60_000) {
+                        await discardBody(res);
+                        await this.waitBeforeRetry(req, params?.signal, delay);
+                        Object.assign(headers, recovery.headers);
+                        recoveryAttempts++;
+                        continue;
+                    }
+                }
+                if (recovery !== undefined) {
+                    // A recognized refusal remains an error even for SSE/custom readers after recovery is exhausted.
+                    this.throwError(this.createServerError(req, res, await this.readJSONPayload(res)));
+                }
+                if (
+                    res.status === 401 &&
+                    !renewedAuthorization &&
+                    // A renewal that fails leaves the caller with the server's own 401.
+                    (await this.handleUnauthorized(req).catch(() => false))
+                ) {
+                    renewedAuthorization = true;
+                    await discardBody(res);
+                    continue;
+                }
             }
             if (pacing && pacingAttemptsUsed < pacing.attempts && replayableBody) {
                 const delay = pacingDelayMs(res, pacing);
@@ -777,7 +819,11 @@ export abstract class ClientBase {
                     continue;
                 }
             }
-            if (retryPolicy && this.shouldRetryResponse(retryPolicy, normalizedMethod, attempt, replayableBody, res)) {
+            if (
+                recovery === undefined &&
+                retryPolicy &&
+                this.shouldRetryResponse(retryPolicy, normalizedMethod, attempt, replayableBody, res)
+            ) {
                 const delay = retryDelayMs(retryPolicy, attempt, res);
                 if (delay <= MAX_RETRY_TIMER_MS) {
                     await discardBody(res);

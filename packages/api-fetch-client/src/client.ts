@@ -1,4 +1,4 @@
-import { ClientBase, type FETCH_FN, type IRequestParamsWithPayload } from './base.js';
+import { ClientBase, type FETCH_FN, type IRequestParamsWithPayload, type ResponseRecovery } from './base.js';
 import type { ConnectionError, RequestError } from './errors.js';
 
 function isAuthorizationHeaderSet(headers: HeadersInit | undefined): boolean {
@@ -211,6 +211,15 @@ export abstract class ApiTopic extends ClientBase {
 
     override handleUnauthorized(req: Request): Promise<boolean> {
         return this.client.handleUnauthorized(req);
+    }
+
+    override recoverResponse(
+        req: Request,
+        res: Response,
+        attempt: number,
+        signal?: AbortSignal,
+    ): Promise<ResponseRecovery | false | undefined> {
+        return this.client.recoverResponse(req, res, attempt, signal);
     }
 
     getRetryPolicy() {

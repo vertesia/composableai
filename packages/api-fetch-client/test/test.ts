@@ -1084,4 +1084,34 @@ describe('401 renewal', () => {
         );
         await assert.rejects(plain.get('/items'), isUnauthorized);
     });
+
+    it('lets a client-specific recovery handle the 401 it recognizes, and renews only the others', async () => {
+        const {
+            client: renewing,
+            seen,
+            renewal,
+        } = renewingClient([json(401, { errorCode: 'recognized' }), json(401, {}), json(200, { ok: true })]);
+        const recognized = mock.fn(async (_req: Request, res: Response) => {
+            const body = (await res.clone().json()) as { errorCode?: string };
+            return body.errorCode === 'recognized' ? {} : undefined;
+        });
+        renewing.recoverResponse = recognized;
+        assert.deepEqual(await renewing.post('/items', { payload: { a: 1 } }), { ok: true });
+        assert.equal(recognized.mock.callCount(), 2);
+        assert.equal(renewal.mock.callCount(), 1);
+        assert.deepEqual(seen, ['Bearer expired', 'Bearer expired', 'Bearer fresh']);
+    });
+
+    it('does not renew when a recognized refusal must surface', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {})]);
+        renewing.recoverResponse = async () => false;
+        await assert.rejects(renewing.get('/items'), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 0);
+    });
+
+    it('does not renew a request that disables recovery', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {})]);
+        await assert.rejects(renewing.get('/items', { recoverResponse: false }), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 0);
+    });
 });
