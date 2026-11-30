@@ -4526,10 +4526,12 @@ export type InferenceProfileRecordArray = InferenceProfileRecord[];
 export type UpdateInteractionConfigurationPayload = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
 };
 export type InteractionConfigurationRecord = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
     id: string;
     project: string;
     interaction: string;
@@ -5121,6 +5123,11 @@ export type AgentRunnerOptions = {
     request_template?: string | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    a2a?: AgentA2AOptions | undefined;
+};
+export type AgentA2AOptions = {
+    enabled?: boolean | undefined;
+    interactive?: boolean | undefined;
 };
 /**
  * A tool invocation executed before the first model turn of a conversation.
@@ -12600,6 +12607,7 @@ export interface ApiComponentTypes {
     GeneratedTestDataRecord: GeneratedTestDataRecord;
     GeneratedTestDataRecordArray: GeneratedTestDataRecordArray;
     AgentRunnerOptions: AgentRunnerOptions;
+    AgentA2AOptions: AgentA2AOptions;
     AgentSearchScope: AgentSearchScopeWire;
     AgentSearchScope_Collection: AgentSearchScope_Collection;
     SkillContextTriggers: SkillContextTriggers;
