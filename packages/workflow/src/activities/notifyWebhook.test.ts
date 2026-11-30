@@ -294,6 +294,26 @@ describe('Webhook should be notified', () => {
         });
     });
 
+    it('returns the called URL without its credential, since the result is recorded in the run history', async () => {
+        const secret = 'callback-secret-0042';
+        const webhook = `https://receiver.example.com/hooks/done?recordId=r-1&apiKey=${secret}`;
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: webhook,
+            headers: new Headers(),
+        } as unknown as Response);
+
+        const result = await testEnv.run(notifyWebhook, createTestPayload({ webhook }));
+
+        expect(result).toEqual({
+            status: 200,
+            message: 'OK',
+            url: 'https://receiver.example.com/hooks/done?recordId=r-1&apiKey=[redacted]',
+        });
+    });
+
     it('logs a non-2xx answer with the receiver, the tenant and the status, never the URL credential', async () => {
         const warn = vi.spyOn(log, 'warn');
         const secret = 'callback-secret-0042';

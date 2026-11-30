@@ -290,7 +290,9 @@ export async function notifyWebhook(
         });
     }
 
-    return { status: res.status, message: res.statusText, url: res.url };
+    // The result is recorded in the run's history and returned by the notification workflow: the redacted URL, never
+    // the receiver's credential. Redirects are refused, so it is the URL that was called.
+    return { status: res.status, message: res.statusText, url: logTarget };
 }
 
 /** Upper bound on how much of a non-2xx webhook response is read into the error message. */
