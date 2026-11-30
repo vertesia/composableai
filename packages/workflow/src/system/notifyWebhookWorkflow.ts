@@ -75,7 +75,8 @@ export async function notifyWebhookWorkflow(
             timeout_ms: request.timeout_ms,
             auth_mode: request.auth_mode,
         }).then((res) => {
-            log.info(`Webhook notified at ${target} with response code: ${res.status}`, { res });
+            // Not `res` itself: its `url` is the full URL, credentials included.
+            log.info(`Webhook notified at ${target} with response code: ${res.status}`, { status: res.status });
             return res;
         });
         notifications.push(n);
@@ -96,7 +97,7 @@ export async function notifyWebhookWorkflow(
                 data,
             },
         }).then((res) => {
-            log.info(`Webhook notified at ${target} with response code: ${res.status}`, { res });
+            log.info(`Webhook notified at ${target} with response code: ${res.status}`, { status: res.status });
             return res;
         });
         notifications.push(n);
