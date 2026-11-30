@@ -5,7 +5,6 @@ import { z } from 'zod';
 import type { CompositeAppMenuNavItem } from '../apps.js';
 import type { PlatformEvent } from '../platform-event.js';
 import type { InCodeProcessDefinition } from '../store/process.js';
-import { PermissionSchema } from './access-control.js';
 import { SystemRolesSchema } from './apikey.js';
 import {
     AgentToolDefinitionSchema,
@@ -69,20 +68,13 @@ export const CompositeAppNavItemPermissionsSchema = z
         usersAllowed: z.array(z.string()).meta({ description: 'User IDs who can see this item.' }).optional(),
         rolesAllowed: z
             .array(z.string())
-            .meta({
-                description: 'Legacy allowlist of role names whose holders can see this item.',
-                deprecated: true,
-            })
-            .optional(),
-        requiredPermissions: z
-            .array(PermissionSchema)
-            .meta({ description: 'Effective permissions the user must all hold to see the item.' })
+            .meta({ description: 'SystemRoles values (e.g. "developer", "manager") whose holders can see this item.' })
             .optional(),
     })
     .meta({
         id: 'CompositeAppNavItemPermissions',
         description:
-            'All effective permissions listed in `requiredPermissions` are required. If user, group, or legacy role allowlists are configured, the user must also match at least one allowlist. The sidebar and dashboard allow administrators to bypass the allowlists. Empty or absent lists impose no restriction.',
+            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Admin users bypass all checks.',
     });
 
 export const CompositeAppEntrySchema = z
@@ -569,8 +561,14 @@ export const CompositeAppMenuNavItemSchema: z.ZodType<CompositeAppMenuNavItem> =
                     'When true, this item navigates to the App Portal form of the URL (`/apps/<appName><route>`) instead of the Composite App form (`/app/<appName><route>`), so the app is opened standalone rather than inside the Composite App shell.',
             })
             .optional(),
+        adminsOnly: z
+            .boolean()
+            .meta({
+                description: 'When true, only users with the effective account:admin permission can see this item.',
+            })
+            .optional(),
         permissions: CompositeAppNavItemPermissionsSchema.meta({
-            description: 'Optional access control settings for this nav item',
+            description: 'Optional access control settings for this nav item. Ignored when adminsOnly is true.',
         }).optional(),
         get children() {
             return z.array(CompositeAppMenuNavItemSchema).meta({ description: 'Ordered child nav-items' }).optional();

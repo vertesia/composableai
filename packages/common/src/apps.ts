@@ -679,9 +679,9 @@ export type CompositeAppCardOverrides = Wire.CompositeAppCardOverrides;
 /**
  * Access control settings for a composite app nav item.
  *
- * Every effective permission in `requiredPermissions` is required.
- * A configured user, group, or legacy role allowlist further controls the audience.
- * Users can match any allowlist. The sidebar and dashboard allow administrators to bypass allowlists.
+ * If any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set,
+ * access is granted when the user matches ANY list (OR logic).
+ * All empty/absent means visible to everyone. Admin users bypass all checks.
  */
 export type CompositeAppNavItemPermissions = Wire.CompositeAppNavItemPermissions;
 
@@ -717,7 +717,9 @@ export interface CompositeAppMenuNavItem {
      * so the app is opened standalone rather than inside the Composite App shell.
      */
     openInAppPortal?: boolean;
-    /** Optional access control settings for this nav item */
+    /** Restrict visibility to users with effective account:admin permission. */
+    adminsOnly?: boolean;
+    /** Optional access control settings for this nav item. Ignored when adminsOnly is true. */
     permissions?: CompositeAppNavItemPermissions;
     /** Ordered child nav-items */
     children?: CompositeAppMenuNavItem[];
