@@ -57,8 +57,8 @@ export default class OAuthServerApi extends ClientBase {
         return this.parent.headers;
     }
 
-    createRequest(url: string, init: RequestInit): Promise<Request> {
-        return this.parent.createRequest(url, init);
+    createRequest(url: string, init: RequestInit, previous?: Request): Promise<Request> {
+        return this.parent.createRequest(url, init, previous);
     }
 
     handleResponse<T = unknown>(

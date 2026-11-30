@@ -31,6 +31,7 @@ vi.mock('@vertesia/ui/session', () => ({
     RequestedScopeUnavailableError: session.OtherAuthError,
     RestrictedEnvironmentError: session.OtherAuthError,
     usesOidcSignIn: () => false,
+    usesFederatedAuth: () => false,
     useUserSession: () => ({
         isLoading: false,
         user: undefined,

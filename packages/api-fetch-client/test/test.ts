@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import { mock } from 'node:test';
 import { KoaServer } from '@koa-stack/server';
 import {
+    AuthorizationChangedError,
     ConnectionError,
     FetchClient,
     generateIdempotencyKey,
@@ -956,5 +957,131 @@ describe('generateIdempotencyKey', () => {
         const key = generateIdempotencyKey();
         assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
         assert.notEqual(generateIdempotencyKey(), key);
+    });
+});
+
+describe('401 renewal', () => {
+    function json(status: number, body: unknown) {
+        return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    }
+    function renewingClient(responses: Response[]) {
+        const seen: (string | null)[] = [];
+        let token = 'expired';
+        const renewal = mock.fn(async () => {
+            token = 'fresh';
+            return true;
+        });
+        const renewing = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            const next = responses.shift();
+            if (!next) throw new Error('No response left');
+            return next;
+        })
+            .withAuthCallback(async () => `Bearer ${token}`)
+            .withUnauthorizedHandler(renewal);
+        return { client: renewing, seen, renewal };
+    }
+    const isUnauthorized = (error: unknown) => (error as ServerError).status === 401;
+
+    it('renews the credential once and replays the request with the new header', async () => {
+        const { client: renewing, seen, renewal } = renewingClient([json(401, {}), json(200, { ok: true })]);
+        assert.deepEqual(await renewing.post('/items', { payload: { a: 1 } }), { ok: true });
+        assert.equal(renewal.mock.callCount(), 1);
+        assert.deepEqual(seen, ['Bearer expired', 'Bearer fresh']);
+    });
+
+    it('returns the second 401 instead of renewing again', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {}), json(401, { message: 'refused' })]);
+        await assert.rejects(renewing.get('/items'), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 1);
+    });
+
+    it('does not replay a request whose authorization header the caller set itself', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {})]);
+        await assert.rejects(renewing.get('/items', { headers: { authorization: 'Bearer caller' } }), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 0);
+    });
+
+    it('returns the 401 when the renewal fails', async () => {
+        const failing = new FetchClient('http://example.test', async () => json(401, {}))
+            .withAuthCallback(async () => 'Bearer expired')
+            .withUnauthorizedHandler(async () => {
+                throw new Error('identity provider session ended');
+            });
+        await assert.rejects(failing.get('/items'), isUnauthorized);
+    });
+
+    it('does not replay as another sign-in that took over while the 401 was pending', async () => {
+        const seen: (string | null)[] = [];
+        let finishFirst!: (response: Response) => void;
+        const switching = new FetchClient('http://example.test', (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            return new Promise<Response>((resolve) => {
+                finishFirst = resolve;
+            });
+        });
+        const secondRenewal = mock.fn(async () => true);
+        switching.withAuthCallback(async () => 'Bearer first-user').withUnauthorizedHandler(async () => true);
+        const pending = switching.post('/items', { payload: { a: 1 } });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        // The first user signs out and another signs in before the server answers.
+        switching.withAuthCallback(async () => 'Bearer second-user').withUnauthorizedHandler(secondRenewal);
+        finishFirst(json(401, {}));
+        await assert.rejects(pending, isUnauthorized);
+        assert.equal(secondRenewal.mock.callCount(), 0);
+        assert.deepEqual(seen, ['Bearer first-user']);
+    });
+
+    it('does not replay when the sign-in changes during the renewal', async () => {
+        const seen: (string | null)[] = [];
+        const switching = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            return json(401, {});
+        });
+        switching
+            .withAuthCallback(async () => 'Bearer first-user')
+            .withUnauthorizedHandler(async () => {
+                switching.withAuthCallback(async () => 'Bearer second-user').withUnauthorizedHandler(async () => true);
+                return true;
+            });
+        await assert.rejects(switching.post('/items', { payload: { a: 1 } }), isUnauthorized);
+        assert.deepEqual(seen, ['Bearer first-user']);
+    });
+
+    it('does not retry as another sign-in, and says why', async () => {
+        const seen: (string | null)[] = [];
+        let switched = false;
+        const switching = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            if (!switched) {
+                switched = true;
+                switching.withAuthCallback(async () => 'Bearer second-user');
+            }
+            return json(503, {});
+        })
+            .withAuthCallback(async () => 'Bearer first-user')
+            .withRetryPolicy({ attempts: 2, baseDelayMs: 0, maxDelayMs: 1 });
+        await assert.rejects(switching.get('/items'), AuthorizationChangedError);
+        assert.deepEqual(seen, ['Bearer first-user']);
+    });
+
+    it('retries with the same sign-in as before', async () => {
+        const seen: (string | null)[] = [];
+        const responses = [json(503, {}), json(200, { ok: true })];
+        const retrying = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            return responses.shift() ?? json(500, {});
+        })
+            .withAuthCallback(async () => 'Bearer same-user')
+            .withRetryPolicy({ attempts: 2, baseDelayMs: 0, maxDelayMs: 1 });
+        assert.deepEqual(await retrying.get('/items'), { ok: true });
+        assert.deepEqual(seen, ['Bearer same-user', 'Bearer same-user']);
+    });
+
+    it('leaves a 401 alone without a handler', async () => {
+        const plain = new FetchClient('http://example.test', async () => json(401, {})).withAuthCallback(
+            async () => 'Bearer expired',
+        );
+        await assert.rejects(plain.get('/items'), isUnauthorized);
     });
 });

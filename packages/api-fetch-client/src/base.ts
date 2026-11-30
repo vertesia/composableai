@@ -537,7 +537,8 @@ export abstract class ClientBase {
      * @param init
      * @returns
      */
-    createRequest(url: string, init: RequestInit): Promise<Request> {
+    /** `previous` is the request's earlier attempt, when this one is a retry or a replay. */
+    createRequest(url: string, init: RequestInit, _previous?: Request): Promise<Request> {
         return Promise.resolve(new Request(url, init));
     }
 
@@ -547,6 +548,14 @@ export abstract class ClientBase {
     }
 
     handleFetchResponse(_req: Request, _res: Response): void {}
+
+    /**
+     * Called once per request when the server answers 401. Resolve `true` when the credential was renewed,
+     * so the request is sent again with a fresh authorization header; `false` (the default) returns the 401.
+     */
+    handleUnauthorized(_req: Request): Promise<boolean> {
+        return Promise.resolve(false);
+    }
 
     createServerError(req: Request, res: Response, payload: unknown): RequestError {
         const status = res.status;
@@ -719,9 +728,11 @@ export abstract class ClientBase {
         // own independent budget and exact server-provided wait.
         let attempt = 0;
         let pacingAttemptsUsed = 0;
+        // A request is replayed at most once with a renewed credential; a second 401 is the answer.
+        let renewedAuthorization = false;
         let lastReq: Request | undefined;
         while (true) {
-            const req = await this.createRequest(url, createRequestInit());
+            const req = await this.createRequest(url, createRequestInit(), lastReq);
             lastReq = req;
             let res: Response;
             try {
@@ -746,6 +757,17 @@ export abstract class ClientBase {
                 continue;
             }
             this.handleFetchResponse(req, res);
+            if (
+                res.status === 401 &&
+                !renewedAuthorization &&
+                replayableBody &&
+                // A renewal that fails leaves the caller with the server's own 401.
+                (await this.handleUnauthorized(req).catch(() => false))
+            ) {
+                renewedAuthorization = true;
+                await discardBody(res);
+                continue;
+            }
             if (pacing && pacingAttemptsUsed < pacing.attempts && replayableBody) {
                 const delay = pacingDelayMs(res, pacing);
                 if (delay !== undefined) {

@@ -7,6 +7,12 @@ export {
     isCentralAuthRedirectPending,
     redirectToCentralAuth,
 } from './auth/domainRouting';
+export {
+    FederatedSignInRequiredError,
+    FederatedSignOutIncompleteError,
+    startFederatedSignIn,
+    usesFederatedAuth,
+} from './auth/federated';
 export * from './auth/firebase';
 export { isAppOAuthLoginPending, revokeAppOAuthSession, startAppOAuthLogin } from './auth/oauth';
 export {
