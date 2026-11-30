@@ -1,9 +1,12 @@
-import {
-    AbstractFetchClient,
-    type FETCH_FN,
-    type IPacingRetryPolicy,
-    type IRequestRetryPolicy,
-    type RequestIdentityProvider,
+import { decodeJWT } from './jwt.js';
+
+export { decodeJWT } from './jwt.js';
+
+import type {
+    FETCH_FN,
+    IPacingRetryPolicy,
+    IRequestRetryPolicy,
+    RequestIdentityProvider,
 } from '@vertesia/api-fetch-client';
 import type { AppSessionTokenRequest, AppSessionTokenResponse, TokenUpgradeResponse } from '@vertesia/common';
 import {
@@ -47,6 +50,7 @@ import { ZenoClient } from './store/client.js';
 import { VERSION, VERSION_HEADER } from './store/version.js';
 import ToolsApi from './ToolsApi.js';
 import TrainingApi from './TrainingApi.js';
+import { VersionAwareFetchClient } from './token-version-recovery.js';
 import UsersApi from './UsersApi.js';
 import { warnUnknownOptions } from './unknown-options.js';
 import { clientUserAgentHeaders } from './user-agent.js';
@@ -124,7 +128,7 @@ const KNOWN_CLIENT_OPTIONS: Record<keyof Required<VertesiaClientProps>, true> = 
     fetch: true,
 };
 
-export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
+export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     /**
      * The JWT token linked to the API KEY (sk or pk)
      */
@@ -255,6 +259,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
             this.tokenServerUrl = 'https://sts.dev1.vertesia.io';
         }
 
+        this.enableTokenVersionRecovery(this.tokenServerUrl, [studioServerUrl, zenoServerUrl, this.tokenServerUrl]);
         this.store = new ZenoClient({
             serverUrl: zenoServerUrl,
             tokenServerUrl: this.tokenServerUrl,
@@ -268,6 +273,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
             timeout: opts.timeout,
             fetch: opts.fetch,
         });
+        this.store.tokenVersionRecovery = this.tokenVersionRecovery;
         this.views = new ViewsApi(this, this.store.views);
 
         if (opts.retryPolicy) {
@@ -505,6 +511,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
             headers: { authorization: `Bearer ${token}` },
             payload: {},
             signal,
+            recoverResponse: false,
         });
     }
 
@@ -580,74 +587,13 @@ export function isTokenExpired(token: string | null) {
     return currentTime >= exp * 1000 - EXPIRATION_THRESHOLD;
 }
 
-export function decodeJWT(jwt: string): AuthTokenPayload {
-    // Never echo the token itself in these messages: it is a live credential, and decode failures
-    // are routinely logged. The shape of the failure is enough to identify the caller's mistake.
-    const segments = typeof jwt === 'string' ? jwt.split('.') : [];
-    if (segments.length !== 3 || !segments[1]) {
-        throw new Error(
-            `Invalid auth token: expected a JWT of three dot-separated segments, got ${segments.length || 'none'}`,
-        );
-    }
-
-    let decodedJson: string;
-    try {
-        decodedJson = base64UrlDecode(segments[1]);
-    } catch (err) {
-        throw new Error(`Invalid auth token: payload segment is not base64url (${(err as Error).message})`);
-    }
-
-    // Decoding is not authentication; servers verify the signature and permission contract.
-    try {
-        return JSON.parse(decodedJson);
-    } catch {
-        throw new Error('Invalid auth token: payload segment is not JSON');
-    }
-}
-
 type RuntimeProcess = {
     env?: Record<string, string | undefined>;
 };
 
-type RuntimeBuffer = {
-    from(
-        input: string,
-        encoding: string,
-    ): {
-        toString(encoding: string): string;
-    };
-};
-
-function getRuntimeBuffer() {
-    return (globalThis as typeof globalThis & { Buffer?: RuntimeBuffer }).Buffer;
-}
-
 function getRuntimeStsUrl() {
     const runtimeProcess = (globalThis as typeof globalThis & { process?: RuntimeProcess }).process;
     return runtimeProcess?.env?.STS_URL;
-}
-
-function base64UrlDecode(input: string): string {
-    // Convert base64url to base64
-    const base64 = input
-        .replace(/-/g, '+')
-        .replace(/_/g, '/')
-        // Pad with '=' to make length a multiple of 4
-        .padEnd(Math.ceil(input.length / 4) * 4, '=');
-
-    const runtimeBuffer = getRuntimeBuffer();
-    if (runtimeBuffer) {
-        // Node.js
-        return runtimeBuffer.from(base64, 'base64').toString('utf-8');
-    } else if (typeof atob !== 'undefined' && typeof TextDecoder !== 'undefined') {
-        // Browser
-        const binary = atob(base64);
-        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-        // decode to utf8
-        return new TextDecoder().decode(bytes);
-    } else {
-        throw new Error('No base64 decoder available');
-    }
 }
 
 export function decodeEndpoints(endpoints: string | Record<string, string> | undefined): Record<string, string> {
