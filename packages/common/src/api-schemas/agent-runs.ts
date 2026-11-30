@@ -1568,6 +1568,22 @@ export const ListAgentRunsQuerySchema = z
             .boolean()
             .meta({ description: 'Only runs whose feedback or LLM evaluation contradicts the detectors' })
             .optional(),
+        tags: z
+            .array(z.string().min(1).max(256))
+            .max(10)
+            .meta({
+                description:
+                    'Only return runs that carry every one of these tags. A tag that contains a comma cannot be named',
+            })
+            .optional(),
+        updated_since: z
+            .string()
+            .meta({ description: 'Only return runs updated at or after this date', format: 'date-time' })
+            .optional(),
+        activity_state: ConversationActivityStateSchema.meta({
+            description:
+                'Filter by activity state: `idle` selects runs that wait for user input, `working` every other run',
+        }).optional(),
     })
     .meta({ id: 'ListAgentRunsQuery' });
 
