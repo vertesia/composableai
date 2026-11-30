@@ -1,0 +1,88 @@
+import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { describe, expect, it, vi } from 'vitest';
+import { followConversation, readConversationMessages } from './conversation.js';
+
+const RUN = '0123456789abcdef01234567';
+
+function message(type: AgentMessageType, timestamp: number, text: string): AgentMessage {
+    return { type, timestamp, message: text } as AgentMessage;
+}
+
+/** A feed that grows: each read returns what has been posted by then, after `since`, as the server does. */
+function feed(posts: AgentMessage[][]) {
+    let read = 0;
+    const retrieveMessages = vi.fn(async (_id: string, since?: number) => {
+        const posted = posts.slice(0, ++read).flat();
+        return posted.filter((entry) => since === undefined || entry.timestamp > since);
+    });
+    return { retrieveMessages, retrieve: vi.fn(async () => ({ status: 'running' as const })) };
+}
+
+describe('readConversationMessages', () => {
+    it('returns the feed oldest first, whatever order it came in', async () => {
+        const agents = {
+            retrieveMessages: vi.fn(async () => [
+                message(AgentMessageType.IDLE, 3000, 'Waiting'),
+                message(AgentMessageType.ANSWER, 2000, 'Done'),
+            ]),
+        };
+        expect((await readConversationMessages(agents, RUN)).map((entry) => entry.timestamp)).toEqual([2000, 3000]);
+    });
+});
+
+describe('followConversation', () => {
+    // Two messages of one millisecond, the second posted after the first was read.
+    it('keeps a message posted in the same millisecond as one already read', async () => {
+        const agents = feed([
+            [message(AgentMessageType.ANSWER, 5000, 'First part')],
+            [message(AgentMessageType.ANSWER, 5000, 'Second part')],
+            [message(AgentMessageType.IDLE, 6000, 'Waiting for your command...')],
+        ]);
+        const said: string[] = [];
+        const result = await followConversation(agents, RUN, {
+            since: 4000,
+            state: 'working',
+            deadline: Date.now() + 10_000,
+            pollIntervalMs: 0,
+            onEntry: (entry) => said.push(entry.text),
+        });
+        expect(said).toEqual(['First part', 'Second part']);
+        expect(result.state).toBe('waiting_for_message');
+    });
+
+    it('does not read again what was posted in the millisecond of `since`', async () => {
+        const agents = feed([
+            [message(AgentMessageType.ANSWER, 4000, 'Earlier turn'), message(AgentMessageType.IDLE, 4500, 'Waiting')],
+        ]);
+        const said: string[] = [];
+        await followConversation(agents, RUN, {
+            since: 4000,
+            state: 'working',
+            deadline: Date.now() + 10_000,
+            pollIntervalMs: 0,
+            onEntry: (entry) => said.push(entry.text),
+        });
+        expect(said).toEqual([]);
+        expect(agents.retrieveMessages).toHaveBeenCalledWith(RUN, 4000, { timeoutMs: 30_000 });
+    });
+
+    it('returns by the deadline when a read never answers in time', async () => {
+        const timeout = Object.assign(new Error('Failed to connect to server: The operation timed out'), {
+            payload: { name: 'TimeoutError' },
+        });
+        const agents = {
+            retrieveMessages: vi.fn(async () => {
+                throw timeout;
+            }),
+            retrieve: vi.fn(async () => ({ status: 'running' as const })),
+        };
+        const result = await followConversation(agents, RUN, {
+            since: 4000,
+            state: 'working',
+            deadline: Date.now() - 1,
+            onEntry: () => undefined,
+        });
+        expect(result.state).toBe('working');
+        expect(agents.retrieveMessages).toHaveBeenCalledTimes(1);
+    });
+});

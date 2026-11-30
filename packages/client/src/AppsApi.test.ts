@@ -186,6 +186,72 @@ describe('AppsApi', () => {
     });
 });
 
+describe('AppsApi.startScaffold on a server from before development tasks', () => {
+    const request = {
+        app_id: 'site',
+        description: 'A bike review board',
+        development_task: { environment: 'env-1', model: 'model-1' },
+    };
+    const accepted = { workflow_id: 'AppScaffold:1', run_id: 'run-0', app_id: 'site', create_version: true };
+
+    function clientAnswering(...answers: Response[]) {
+        const bodies: unknown[] = [];
+        const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            bodies.push(await new Request(input, init).json());
+            const answer = answers.shift();
+            if (!answer) throw new Error('unexpected request');
+            return answer;
+        });
+        const client = new VertesiaClient({
+            serverUrl: 'https://studio.example.com',
+            storeUrl: 'https://zeno.example.com',
+            fetch,
+        });
+        return { client, bodies };
+    }
+
+    const refusal = (message: string) => Response.json({ status: 400, message }, { status: 400 });
+
+    it('scaffolds the template without the task when the server does not know the field', async () => {
+        const { client, bodies } = clientAnswering(
+            // As the previous release words it: the root path, then every undeclared property.
+            refusal(
+                'Request body does not match StartAppScaffoldRequest: / must NOT have additional properties: ' +
+                    'development_task',
+            ),
+            Response.json(accepted),
+        );
+
+        const run = await client.apps.startScaffold(request);
+
+        expect(run).toEqual(accepted);
+        expect(run.development_task).toBeUndefined();
+        expect(bodies).toEqual([request, { app_id: 'site', description: 'A bike review board' }]);
+    });
+
+    it('does not retry when the server refuses a value inside the field', async () => {
+        const { client, bodies } = clientAnswering(
+            refusal(
+                'Request body does not match StartAppScaffoldRequest: /development_task must NOT have additional ' +
+                    'properties: budget',
+            ),
+        );
+
+        await expect(client.apps.startScaffold(request)).rejects.toMatchObject({ status: 400 });
+        expect(bodies).toHaveLength(1);
+    });
+
+    it('does not retry a request that did not ask for a task', async () => {
+        const { development_task: _task, ...templateOnly } = request;
+        const { client, bodies } = clientAnswering(
+            refusal('Request body does not match StartAppScaffoldRequest: / must NOT have additional properties: x'),
+        );
+
+        await expect(client.apps.startScaffold(templateOnly)).rejects.toMatchObject({ status: 400 });
+        expect(bodies).toHaveLength(1);
+    });
+});
+
 describe('app installation instance transport', () => {
     it('preserves old install requests and carries optional instance identity separately from settings', async () => {
         const requests: Request[] = [];
