@@ -135,7 +135,8 @@ export async function dslWorkflow(payload: DSLWorkflowExecutionPayload) {
         file: files[0],
     });
 
-    log.debug('Executing workflow', { payload });
+    // Not the auth token the payload carries.
+    log.debug('Executing workflow', { payload: { ...payload, auth_token: undefined } });
 
     // Resolve remote activities from installed apps only if the workflow uses prefixed activity names
     let remoteActivities: RemoteActivityMap = {};
@@ -419,7 +420,7 @@ async function runActivity(
 
     const importParams = vars.createImportVars(activity.import);
     const executionPayload = dslActivityPayload(basePayload, activity, importParams);
-    log.debug(`Executing activity: ${activity.name}`, { payload: executionPayload });
+    log.debug(`Executing activity: ${activity.name}`, { payload: { ...executionPayload, auth_token: undefined } });
 
     let proxy = defaultProxy;
     if (activity.options) {

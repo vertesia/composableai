@@ -297,7 +297,7 @@ describe('Webhook should be notified', () => {
     it('logs a non-2xx answer with the receiver, the tenant and the status, never the URL credential', async () => {
         const warn = vi.spyOn(log, 'warn');
         const secret = 'callback-secret-0042';
-        const webhook = `https://dam.example.com/site/callback?documentId=doc-1&eventName=&apiKey=${secret}`;
+        const webhook = `https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=${secret}`;
         mockFetch.mockResolvedValueOnce({
             ok: false,
             status: 404,
@@ -321,7 +321,7 @@ describe('Webhook should be notified', () => {
                 event: 'webhook_delivery_failed',
                 failure_type: 'http_status',
                 status: 404,
-                url: 'https://dam.example.com/site/callback?documentId=doc-1&eventName=&apiKey=[redacted]',
+                url: 'https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=[redacted]',
                 workflow_id: 'wf_id',
                 workflow_type: 'wfFuncName',
                 event_name: 'completed',

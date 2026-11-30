@@ -18,11 +18,18 @@ describe('isSensitiveQueryParam', () => {
         'sig',
         'password',
         'code',
+        'accessKey',
+        'secret_key',
+        'subscription-key',
+        'Ocp-Apim-Subscription-Key',
+        'app_key',
+        'pwd',
+        'jwt',
     ])('treats %s as a credential', (name) => {
         expect(isSensitiveQueryParam(name)).toBe(true);
     });
 
-    it.each(['recordId', 'jobId', 'event', 'mode', 'page', 'keyword'])('keeps %s', (name) => {
+    it.each(['recordId', 'jobId', 'event', 'mode', 'page', 'keyword', 'sort_key', 'passage'])('keeps %s', (name) => {
         expect(isSensitiveQueryParam(name)).toBe(false);
     });
 });
@@ -45,6 +52,13 @@ describe('redactUrlForLog', () => {
         [`https://user:${SECRET}@h.example.com/p?q=1`],
         [`https://h.example.com/p?q=1#access_token=${SECRET}`],
         [`https://h.example.com/p?X-Amz-Signature=${SECRET}&X-Amz-Date=20261130`],
+        [`https://h.example.com/p?subscription-key=${SECRET}`],
+        [`https://h.example.com/p?privateKey=${SECRET}`],
+        [`https://h.example.com/p?XApiKey=${SECRET}`],
+        [`https://h.example.com/p?accesstoken=${SECRET}`],
+        [`https://h.example.com/p?clientsecret=${SECRET}`],
+        [`https://h.example.com/p?jwt=${SECRET}`],
+        [`https://h.example.com/p?pwd=${SECRET}`],
     ])('never returns the secret: %s', (url) => {
         const logged = redactUrlForLog(url);
         expect(logged).not.toContain(SECRET);
@@ -68,6 +82,10 @@ describe('redactUrlForLog', () => {
 });
 
 describe('webhookForLog', () => {
+    it.each([[null], [undefined], [42]])('does not throw on a malformed entry: %s', (entry) => {
+        expect(webhookForLog(entry as unknown as string)).toBe('[invalid webhook]');
+    });
+
     it('redacts a plain URL endpoint', () => {
         expect(webhookForLog(`https://h.example.com/p?id=1&apiKey=${SECRET}`)).toBe(
             `https://h.example.com/p?id=1&apiKey=${REDACTED_LOG_VALUE}`,
@@ -89,4 +107,49 @@ describe('webhookForLog', () => {
         });
         expect(JSON.stringify(logged)).not.toContain(SECRET);
     });
+});
+
+describe('redactUrlForLog on credential names a receiver chooses', () => {
+    const stems = [
+        'api key',
+        'access token',
+        'subscription key',
+        'private key',
+        'client secret',
+        'signature',
+        'password',
+    ];
+    const spellings = (stem: string): string[] => {
+        const words = stem.split(' ');
+        const camel = words.map((w, i) => (i === 0 ? w : w[0].toUpperCase() + w.slice(1))).join('');
+        return [
+            camel,
+            words.join('_'),
+            words.join('-'),
+            words.join('').toUpperCase(),
+            `X-${words.join('-')}`,
+            `${camel}2`,
+            `${words.join('_')}_1`,
+        ];
+    };
+    const names = stems.flatMap(spellings).concat(['jwt', 'JWT', 'pwd', 'passwd']);
+
+    it.each(names)('redacts %s wherever it sits in the query', (name) => {
+        for (const url of [
+            `https://h.example.com/p?${name}=${SECRET}`,
+            `https://h.example.com/p?recordId=r-1&${name}=${SECRET}&page=2`,
+            `https://h.example.com/p?recordId=r-1&${encodeURIComponent(name)}=${SECRET}`,
+        ]) {
+            const logged = redactUrlForLog(url);
+            expect(logged).not.toContain(SECRET);
+            expect(logged).toContain(`${REDACTED_LOG_VALUE}`);
+        }
+    });
+
+    it.each(['recordId', 'jobId', 'page', 'event', 'mode', 'keyword', 'tokenizer', 'monkey_id'])(
+        'keeps the identifier %s',
+        (name) => {
+            expect(redactUrlForLog(`https://h.example.com/p?${name}=v-1`)).toBe(`https://h.example.com/p?${name}=v-1`);
+        },
+    );
 });
