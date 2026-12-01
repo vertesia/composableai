@@ -306,6 +306,8 @@ export type AppScaffoldSourceMode = Wire.AppScaffoldSourceMode;
 export type StartAppScaffoldRequest = Wire.StartAppScaffoldRequest;
 
 export type StartAppScaffoldResponse = Wire.StartAppScaffoldResponse;
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = Wire.AppScaffoldDevelopmentTaskRequest;
 /** The first development task of a scaffolded app, as the scaffold started it. */
 export type AppScaffoldDevelopmentTask = Wire.AppScaffoldDevelopmentTask;
 

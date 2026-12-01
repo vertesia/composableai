@@ -877,6 +877,7 @@ export type StartAppScaffoldRequest = {
     oauth_scopes?: string[] | undefined;
     appgen_package_spec?: string | undefined;
     create_version?: boolean | undefined;
+    development_task?: AppScaffoldDevelopmentTaskRequest | undefined;
     source_mode?: AppScaffoldSourceMode | undefined;
     source?: AppSourceConfig | undefined;
     github_connection_id?: string | undefined;
@@ -892,6 +893,12 @@ export type StartAppScaffoldResponse = {
     development_task?: AppScaffoldDevelopmentTask | undefined;
     oauth_scopes?: string[] | undefined;
     permissions_note?: string | undefined;
+};
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = {
+    environment?: string | undefined;
+    model?: string | undefined;
+    prompt?: string | undefined;
 };
 /** The first development task of a scaffolded app, as the scaffold started it. */
 export type AppScaffoldDevelopmentTask = {
@@ -965,8 +972,8 @@ export type AppGithubRepositorySetup = {
 };
 export type StartAppDevelopmentTaskRequest = {
     prompt: string;
-    environment: string;
-    model: string;
+    environment?: string | undefined;
+    model?: string | undefined;
     build_version?: boolean | undefined;
     budget?: AgentBudgetConfiguration | undefined;
 };
@@ -13944,6 +13951,7 @@ export interface ApiComponentTypes {
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
     AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
+    AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequest;
     AppScaffoldModule: AppScaffoldModule;
     AppBuildTrigger: AppBuildTrigger;
     Extract_AppVersionGitRefType_branch_tag_commit: Extract_AppVersionGitRefType_branch_tag_commit;

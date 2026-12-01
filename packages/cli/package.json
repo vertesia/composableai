@@ -56,6 +56,7 @@
         "open": "^11.0.4",
         "ora": "^10.0.0",
         "seedrandom": "^3.0.5",
+        "shell-quote": "^1.12.0",
         "signal-exit": "^4.1.0",
         "typescript": "catalog:",
         "typescript-legacy": "catalog:"
@@ -67,6 +68,7 @@
     },
     "devDependencies": {
         "@types/jsonwebtoken": "^9.0.10",
+        "@types/shell-quote": "^1.7.5",
         "@vertesia/build-tools": "workspace:*",
         "@vertesia/tsconfig": "workspace:*",
         "vitest": "catalog:"

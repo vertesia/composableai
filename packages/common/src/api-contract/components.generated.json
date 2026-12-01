@@ -23518,6 +23518,28 @@
     ],
     "additionalProperties": false
   },
+  "AppScaffoldDevelopmentTaskRequest": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Execution environment id of the development task. Defaults to the project's agent default, as Studio and the CLI choose it."
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Model id of the development task. Defaults to the project's agent default model, or to the default model of the environment given."
+      },
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "description": "What the development task builds, as its request. Defaults to the description of the app. The App Builder sees the description of the app either way, so a prompt adds to it."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Starts the first development task of the app once its source is pushed, from the app description, and builds a version when that task completes."
+  },
   "AppScaffoldModule": {
     "type": "string",
     "enum": [
@@ -24542,7 +24564,7 @@
         "items": {
           "type": "string"
         },
-        "description": "App permissions declared in generated source. Defaults to sign-in only."
+        "description": "The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults to sign-in only (openid, profile, offline_access), plus content:read when the app is built from a description or a development task and the caller may allow it: only a Studio session of a user who holds content:read can. The response says which scopes the app got. Existing apps keep theirs."
       },
       "appgen_package_spec": {
         "type": "string",
@@ -24552,6 +24574,10 @@
       "create_version": {
         "type": "boolean",
         "description": "Start an initial app version build after the source has been pushed. Defaults to true."
+      },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTaskRequest",
+        "description": "Start the first development task once the source is pushed, building what the description asks for. Omit to only scaffold the template."
       },
       "source_mode": {
         "$ref": "#/components/schemas/AppScaffoldSourceMode",
@@ -24581,17 +24607,17 @@
       "prompt": {
         "type": "string",
         "minLength": 1,
-        "description": "Development request passed to the App Builder parent."
+        "description": "Development request passed to the App Builder parent. It also sees the description of the app."
       },
       "environment": {
         "type": "string",
         "minLength": 1,
-        "description": "Execution environment id for the App Builder run."
+        "description": "Execution environment id for the App Builder run. Defaults to the project's agent default, as Studio and the CLI choose it."
       },
       "model": {
         "type": "string",
         "minLength": 1,
-        "description": "Model id for the App Builder run."
+        "description": "Model id for the App Builder run. Defaults to the project's agent default model, or to the default model of the environment given."
       },
       "build_version": {
         "type": "boolean",
@@ -24603,9 +24629,7 @@
       }
     },
     "required": [
-      "prompt",
-      "environment",
-      "model"
+      "prompt"
     ],
     "additionalProperties": false
   },
