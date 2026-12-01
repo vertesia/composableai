@@ -2879,6 +2879,32 @@ interface Checks {
         W.StreamEventDeliveriesQuery,
         z.infer<typeof import('./api-schemas/events.js').StreamEventDeliveriesQuerySchema>
     >;
+    EventFeedType: Same<W.EventFeedType, z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>>;
+    DocumentIntakeFinishedEventData: Same<
+        W.DocumentIntakeFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    AgentRunCompletedEventData: Same<
+        W.AgentRunCompletedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    DocumentIntakeFinishedFeedItem: Same<
+        W.DocumentIntakeFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    AgentRunCompletedFeedItem: Same<
+        W.AgentRunCompletedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
+    PollEventFeedPayload: Same<
+        W.PollEventFeedPayload,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    PollEventFeedResponse: Same<
+        W.PollEventFeedResponse,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
+    >;
     EventDeliveryQueueSortField: Same<
         W.EventDeliveryQueueSortField,
         z.infer<typeof import('./api-schemas/events.js').EventDeliveryQueueSortFieldSchema>
@@ -8850,6 +8876,38 @@ interface Checks {
         W.ApiComponentTypes['ListEventDeliveriesResponse'],
         z.infer<typeof import('./api-schemas/events.js').ListEventDeliveriesResponseSchema>
     >;
+    'component:EventFeedType': Same<
+        W.ApiComponentTypes['EventFeedType'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>
+    >;
+    'component:DocumentIntakeFinishedEventData': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    'component:AgentRunCompletedEventData': Same<
+        W.ApiComponentTypes['AgentRunCompletedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    'component:DocumentIntakeFinishedFeedItem': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    'component:AgentRunCompletedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunCompletedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    'component:EventFeedItem': Same<
+        W.ApiComponentTypes['EventFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>
+    >;
+    'component:PollEventFeedPayload': Same<
+        W.ApiComponentTypes['PollEventFeedPayload'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    'component:PollEventFeedResponse': Same<
+        W.ApiComponentTypes['PollEventFeedResponse'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
+    >;
     'component:CreateEventSubscriptionPayload': Same<
         W.ApiComponentTypes['CreateEventSubscriptionPayload'],
         z.infer<typeof import('./api-schemas/events.js').CreateEventSubscriptionPayloadSchema>
@@ -12362,6 +12420,14 @@ const checks: Checks = {
     ListEventDeliveriesPayload: true,
     ListEventDeliveriesResponse: true,
     StreamEventDeliveriesQuery: true,
+    EventFeedType: true,
+    DocumentIntakeFinishedEventData: true,
+    AgentRunCompletedEventData: true,
+    DocumentIntakeFinishedFeedItem: true,
+    AgentRunCompletedFeedItem: true,
+    EventFeedItem: true,
+    PollEventFeedPayload: true,
+    PollEventFeedResponse: true,
     EventDeliveryQueueSortField: true,
     EventDeliveryQueueSummaryPayload: true,
     EventOutboxQueueSummary: true,
@@ -13928,6 +13994,14 @@ const checks: Checks = {
     'component:WorkflowRuleItemArray': true,
     'component:EventSubscriptionFilter': true,
     'component:ListEventDeliveriesResponse': true,
+    'component:EventFeedType': true,
+    'component:DocumentIntakeFinishedEventData': true,
+    'component:AgentRunCompletedEventData': true,
+    'component:DocumentIntakeFinishedFeedItem': true,
+    'component:AgentRunCompletedFeedItem': true,
+    'component:EventFeedItem': true,
+    'component:PollEventFeedPayload': true,
+    'component:PollEventFeedResponse': true,
     'component:CreateEventSubscriptionPayload': true,
     'component:EventSubscription': true,
     'component:EventSubscriptionArray': true,
@@ -14615,6 +14689,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3028);
+        expect(Object.keys(checks)).toHaveLength(3044);
     });
 });
