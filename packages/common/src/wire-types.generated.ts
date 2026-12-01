@@ -41,7 +41,9 @@ import type {
     DashboardExportStatus as DashboardExportStatusValues,
     DashboardStatus as DashboardStatusValues,
     DataColumnType as DataColumnTypeValues,
+    DataStoreDataWriteVersioning as DataStoreDataWriteVersioningValues,
     DataStoreStatus as DataStoreStatusValues,
+    DataStoreStorageFormat as DataStoreStorageFormatValues,
     ImportStatus as ImportStatusValues,
     SemanticColumnType as SemanticColumnTypeValues,
 } from './data-platform.js';
@@ -3194,6 +3196,22 @@ export type DataStoreFullSchemaResponse = {
     schema_format: 'full';
 };
 export type DataStoreStatus = (typeof DataStoreStatusValues)[keyof typeof DataStoreStatusValues];
+export type DataStoreStorageFormat = (typeof DataStoreStorageFormatValues)[keyof typeof DataStoreStorageFormatValues];
+export type DataStoreStorageFormatArray = DataStoreStorageFormat[];
+export type DataStoreDataWriteVersioning =
+    (typeof DataStoreDataWriteVersioningValues)[keyof typeof DataStoreDataWriteVersioningValues];
+/**
+ * The versioning settings of a data store.
+ */
+export type DataStoreVersioning = {
+    data_writes?: DataStoreDataWriteVersioning | undefined;
+};
+/**
+ * Payload for changing the settings of a data store.
+ */
+export type UpdateDataStorePayload = {
+    versioning?: DataStoreVersioning | undefined;
+};
 /**
  * Summary view of a data store (for listings).
  */
@@ -3211,8 +3229,10 @@ export type DataStoreItem = {
     table_count: number;
     total_rows: number;
     storage_bytes: number;
+    storage_format?: DataStoreStorageFormat | undefined;
     last_import_at?: string | undefined;
     version_count: number;
+    versioning?: DataStoreVersioning | undefined;
 };
 /**
  * Full data store with schema details.
@@ -3231,9 +3251,11 @@ export type DataStore = {
     table_count: number;
     total_rows: number;
     storage_bytes: number;
+    storage_format?: DataStoreStorageFormat | undefined;
     last_import_at?: string | undefined;
     version_count: number;
     current_version?: string | undefined;
+    versioning?: DataStoreVersioning | undefined;
     schema: DataSchema;
     gcs_bucket: string;
     gcs_path: string;
@@ -3260,6 +3282,7 @@ export type DataStoreVersion = {
     gcs_path_id?: string | undefined;
     is_snapshot?: boolean | undefined;
     snapshot_name?: string | undefined;
+    retained?: boolean | undefined;
 };
 export type ListDataStoreVersionsQuery = {
     limit?: number | undefined;
@@ -3309,6 +3332,8 @@ export type CreateDataStorePayload = {
     name: string;
     description?: string | undefined;
     tags?: string[] | undefined;
+    storage_format?: DataStoreStorageFormat | undefined;
+    versioning?: DataStoreVersioning | undefined;
 };
 /**
  * Payload for creating a new table.
@@ -3427,6 +3452,7 @@ export type ImportDataPayload = {
     tables: ImportTableDataMap;
     mode: 'append' | 'replace';
     message: string;
+    version?: boolean | undefined;
 };
 /**
  * Payload for creating a named snapshot.
@@ -3455,6 +3481,7 @@ export type DataStoreMutateRowsPayload = {
     sql: string;
     message: string;
     allow_full_table?: boolean | undefined;
+    version?: boolean | undefined;
 };
 /**
  * Result from mutating rows in a data store.
@@ -4526,10 +4553,12 @@ export type InferenceProfileRecordArray = InferenceProfileRecord[];
 export type UpdateInteractionConfigurationPayload = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
 };
 export type InteractionConfigurationRecord = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
     id: string;
     project: string;
     interaction: string;
@@ -5121,6 +5150,11 @@ export type AgentRunnerOptions = {
     request_template?: string | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    a2a?: AgentA2AOptions | undefined;
+};
+export type AgentA2AOptions = {
+    enabled?: boolean | undefined;
+    interactive?: boolean | undefined;
 };
 /**
  * A tool invocation executed before the first model turn of a conversation.
@@ -5906,6 +5940,8 @@ export type OAuthGrantableScopesResponse = {
     requested_permission_scopes: string[];
     grantable_permission_scopes: string[];
     unavailable_permission_scopes: string[];
+    optional_permission_scopes?: string[] | undefined;
+    default_permission_scopes?: string[] | undefined;
 };
 export type OAuthAuthorizationDecisionResponse = {
     redirect_url: string;
@@ -5973,6 +6009,7 @@ export type OidcFederationConnectionPayload = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | null | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds?: number | undefined;
     enabled: boolean;
@@ -5993,6 +6030,7 @@ export type OidcFederationConnection = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds: number;
     enabled: boolean;
@@ -6545,6 +6583,61 @@ export type StreamEventDeliveriesQuery = {
     since_created_at?: string | undefined;
     include_event?: boolean | undefined;
     poll_interval_ms?: number | undefined;
+};
+/** An event type of the project event feed. */
+export type EventFeedType = 'document_intake_finished' | 'agent_run_completed' | 'agent_run_status_changed';
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = {
+    object_id: string;
+    status: 'completed' | 'failed';
+};
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = {
+    agent_run_id: string;
+    interaction?: string | undefined;
+};
+export type DocumentIntakeFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'document_intake_finished';
+    resource_id: string;
+    data: DocumentIntakeFinishedEventData;
+};
+export type AgentRunCompletedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_completed';
+    resource_id: string;
+    data: AgentRunCompletedEventData;
+};
+export type AgentRunFeedStatus = 'working' | 'idle' | 'input_required' | 'completed' | 'failed' | 'canceled';
+export type AgentRunStatusChangedEventData = {
+    agent_run_id: string;
+    status: AgentRunFeedStatus;
+    message_seq?: number | undefined;
+};
+export type AgentRunStatusChangedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_status_changed';
+    resource_id: string;
+    data: AgentRunStatusChangedEventData;
+};
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem = DocumentIntakeFinishedFeedItem | AgentRunCompletedFeedItem | AgentRunStatusChangedFeedItem;
+export type PollEventFeedPayload = {
+    type: EventFeedType;
+    cursor?: string | null | undefined;
+    limit?: number | undefined;
+    max_age_ms?: number | undefined;
+    resource_id?: string | undefined;
+};
+export type PollEventFeedResponse = {
+    events: EventFeedItem[];
+    cursor: string;
+    truncated: boolean;
+    has_more: boolean;
+    event_cursors?: string[] | undefined;
 };
 export type EventDeliveryQueueSortField = 'subscription_name' | 'queued' | 'active' | 'failed' | 'oldest';
 export type EventDeliveryQueueSummaryPayload = {
@@ -8133,6 +8226,7 @@ export type AgentRunUpdatesQuery = {
 export type StreamAgentRunQuery = {
     since?: number | undefined;
     skipHistory?: boolean | undefined;
+    since_seq?: number | undefined;
 };
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
@@ -8217,6 +8311,9 @@ export type ListAgentRunsQuery = {
     evaluation_flag?: TurnEvaluationFlagWire[] | undefined;
     feedback_rating?: AgentRunFeedbackRating | undefined;
     contradicted?: boolean | undefined;
+    tags?: string[] | undefined;
+    updated_since?: string | undefined;
+    activity_state?: ConversationActivityState | undefined;
 };
 /**
  * Query for searching agent runs via Elasticsearch.
@@ -10515,6 +10612,7 @@ export type CompactMessage = {
     d?: AgentMessageDetails | null | undefined;
     f?: 0 | 1 | undefined;
     ts?: number | undefined;
+    seq?: number | undefined;
     i?: string | undefined;
 };
 export type ConversationFile = {
@@ -10618,6 +10716,27 @@ export type IssueTokenRequest =
     | EnvironmentTokenRequest
     | AgentTokenRequest
     | ServiceAccountTokenRequest;
+export type TokenUpgradeRequest = Record<string, never>;
+export type TokenUpgradeResponse = {
+    token: string;
+    token_type: 'Bearer';
+    expires_in: number;
+    jwt_version: number;
+};
+export type TokenUpgradeErrorResponse = {
+    error: string;
+    message: string;
+    errorCode:
+        | 'TOKEN_REQUIRED'
+        | 'TOKEN_INVALID'
+        | 'TOKEN_EXPIRED'
+        | 'TOKEN_UPGRADE_FORBIDDEN'
+        | 'TOKEN_UPGRADE_UNSUPPORTED'
+        | 'TOKEN_UPGRADE_NOT_POSSIBLE'
+        | 'TOKEN_VERSION_TOO_NEW_FOR_SERVER'
+        | 'TOKEN_UPGRADE_UNAVAILABLE';
+    jwt_version: number;
+};
 export type IssueTokenResponse = {
     token: string;
     token_type: 'Bearer';
@@ -12801,6 +12920,7 @@ export interface ApiComponentTypes {
     GeneratedTestDataRecord: GeneratedTestDataRecord;
     GeneratedTestDataRecordArray: GeneratedTestDataRecordArray;
     AgentRunnerOptions: AgentRunnerOptions;
+    AgentA2AOptions: AgentA2AOptions;
     AgentSearchScope: AgentSearchScopeWire;
     AgentSearchScope_Collection: AgentSearchScope_Collection;
     SkillContextTriggers: SkillContextTriggers;
@@ -13022,6 +13142,10 @@ export interface ApiComponentTypes {
     DataTableSummary: DataTableSummary;
     DataStoreVersionTableState: DataStoreVersionTableState;
     DataStoreStatus: DataStoreStatus;
+    DataStoreStorageFormat: DataStoreStorageFormat;
+    DataStoreStorageFormatArray: DataStoreStorageFormatArray;
+    DataStoreDataWriteVersioning: DataStoreDataWriteVersioning;
+    DataStoreVersioning: DataStoreVersioning;
     ImportDataFormat: ImportDataFormat;
     ImportDataSource: ImportDataSource;
     DataRelationshipForAI: DataRelationshipForAI;
@@ -13033,6 +13157,7 @@ export interface ApiComponentTypes {
     CreateSnapshotPayload: CreateSnapshotPayload;
     DataStoreDownloadInfo: DataStoreDownloadInfo;
     CreateDataStorePayload: CreateDataStorePayload;
+    UpdateDataStorePayload: UpdateDataStorePayload;
     QueryValidationResult: QueryValidationResult;
     DataColumn: DataColumn;
     AlterTableAddColumnOperation: AlterTableAddColumnOperation;
@@ -13289,6 +13414,17 @@ export interface ApiComponentTypes {
     WorkflowRuleItemArray: WorkflowRuleItemArray;
     EventSubscriptionFilter: EventSubscriptionFilter;
     ListEventDeliveriesResponse: ListEventDeliveriesResponse;
+    EventFeedType: EventFeedType;
+    DocumentIntakeFinishedEventData: DocumentIntakeFinishedEventData;
+    AgentRunCompletedEventData: AgentRunCompletedEventData;
+    DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
+    AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
+    AgentRunFeedStatus: AgentRunFeedStatus;
+    AgentRunStatusChangedEventData: AgentRunStatusChangedEventData;
+    AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
+    EventFeedItem: EventFeedItem;
+    PollEventFeedPayload: PollEventFeedPayload;
+    PollEventFeedResponse: PollEventFeedResponse;
     CreateEventSubscriptionPayload: CreateEventSubscriptionPayloadWire;
     EventSubscription: EventSubscriptionWire;
     EventSubscriptionArray: EventSubscriptionArray;
@@ -13897,6 +14033,9 @@ export interface ApiComponentTypes {
     AppInstallationWithManifestArray: AppInstallationWithManifestArray;
     AppInstallationListEntryArray: AppInstallationListEntryArray;
     BinaryFileResponse: BinaryFileResponse;
+    TokenUpgradeRequest: TokenUpgradeRequest;
+    TokenUpgradeResponse: TokenUpgradeResponse;
+    TokenUpgradeErrorResponse: TokenUpgradeErrorResponse;
     SigningAlgorithm: SigningAlgorithm;
     ApiKeyTokenRequest: ApiKeyTokenRequest;
     UserTokenRequest: UserTokenRequest;

@@ -121,12 +121,14 @@ export type {
 export * from './sts-errors.js';
 export * from './sts-token-types.js';
 export * from './tenant.js';
+export * from './token-version.js';
 export * from './tool-execution.js';
 export * from './tools.js';
 export * from './training.js';
 export * from './transient-tokens.js';
 export * from './user.js';
 export * from './utils/auth.js';
+export * from './utils/log-redaction.js';
 export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';

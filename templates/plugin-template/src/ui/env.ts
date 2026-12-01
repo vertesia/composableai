@@ -2,6 +2,7 @@ import branding from 'virtual:vertesia-branding';
 import { Env, isLoopbackHostname, normalizeHostname } from '@vertesia/ui/env';
 import { requestIframeHostAuthToken } from '@vertesia/ui/shell';
 
+import { createFederationConfig } from './federation.js';
 import { oauthScopeOverride } from './oauth-scope-override.js';
 
 const appTitle = branding.title ?? branding.name;
@@ -35,6 +36,7 @@ export function validateLocalAuthConfiguration(): void {
         !gatewaySession &&
         window.AUTH_MODE !== 'firebase' &&
         !Env.oauth &&
+        !Env.federation &&
         !Env.devAuthToken &&
         typeof (globalThis as Record<string, unknown>).__VERTESIA_AUTH_TOKEN__ !== 'string'
     ) {
@@ -60,6 +62,16 @@ function requiredEnv(name: 'VITE_VERTESIA_STUDIO_URL' | 'VITE_VERTESIA_ZENO_URL'
     return value;
 }
 
+// VITE_AUTH_MODE=federated: the app signs users in with its own identity provider (src/ui/federation-provider.ts)
+// and exchanges that provider's token through the organization's OIDC federation connection. It applies only to
+// the standalone app: inside Studio or behind the App Gateway the host's session is used instead.
+const hostRuntimeConfig = window.__VERTESIA_RUNTIME_CONFIG__;
+const federated =
+    import.meta.env.VITE_AUTH_MODE === 'federated' &&
+    window.parent === window &&
+    !(hostRuntimeConfig?.authMode === 'central' && hostRuntimeConfig.gatewaySession);
+const stsUrl = requiredEnv('VITE_VERTESIA_STS_URL');
+
 Env.init(
     {
         name: appTitle,
@@ -71,20 +83,22 @@ Env.init(
         endpoints: {
             studio: requiredEnv('VITE_VERTESIA_STUDIO_URL'),
             zeno: requiredEnv('VITE_VERTESIA_ZENO_URL'),
-            sts: requiredEnv('VITE_VERTESIA_STS_URL'),
+            sts: stsUrl,
             auth: import.meta.env.VITE_AUTH_SERVER_URL?.trim() || undefined,
         },
         // Standalone auth mode is declared by VITE_AUTH_MODE; OAuth needs an explicit client ID.
         // Gateway and embedded sessions take precedence over this independent-host configuration.
-        oauth: oauthClientId
-            ? {
-                  clientId: oauthClientId,
-                  redirectUri:
-                      import.meta.env.VITE_OAUTH_REDIRECT_URI?.trim() ||
-                      `${window.location.origin}${import.meta.env.DEV ? '/' : '/app'}`,
-                  ...oauthScopeOverride(import.meta.env.VITE_OAUTH_SCOPES),
-              }
-            : undefined,
+        oauth:
+            oauthClientId && !federated
+                ? {
+                      clientId: oauthClientId,
+                      redirectUri:
+                          import.meta.env.VITE_OAUTH_REDIRECT_URI?.trim() ||
+                          `${window.location.origin}${import.meta.env.DEV ? '/' : '/app'}`,
+                      ...oauthScopeOverride(import.meta.env.VITE_OAUTH_SCOPES),
+                  }
+                : undefined,
+        federation: federated ? createFederationConfig(stsUrl) : undefined,
         authTokenProvider: requestIframeHostAuthToken,
     },
     import.meta.env,

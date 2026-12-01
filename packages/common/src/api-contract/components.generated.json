@@ -722,7 +722,11 @@
       "billing",
       "member",
       "app_member",
-      "content_superadmin"
+      "content_superadmin",
+      "project_admin",
+      "project_app_admin",
+      "project_auditor",
+      "project_support"
     ]
   },
   "Permission": {
@@ -2561,27 +2565,10 @@
     ],
     "if": {
       "required": [
-        "scim_provisioning"
-      ],
-      "properties": {
-        "scim_provisioning": {
-          "const": true
-        }
-      }
+        "properties"
+      ]
     },
     "then": {
-      "properties": {
-        "role": {
-          "const": "admin"
-        },
-        "properties": {
-          "propertyNames": {
-            "pattern": "^[^\\u0000]*$"
-          }
-        }
-      }
-    },
-    "else": {
       "properties": {
         "properties": {
           "propertyNames": {
@@ -2591,7 +2578,7 @@
       }
     },
     "additionalProperties": false,
-    "description": "A SCIM provisioning key (`scim_provisioning: true`) takes the `admin` role. A custom `c:<name>` role must be defined in the account. No key of `properties`, at any depth, may contain a NUL character."
+    "description": "A SCIM provisioning key (`scim_provisioning: true`) requires a role with `account:admin`. Only callers with account-granted `account:admin` may designate or manage it. A custom `c:<name>` role must be defined in the account. No key of `properties`, at any depth, may contain a NUL character."
   },
   "UpdateApiKeyPayload": {
     "type": "object",
@@ -2607,7 +2594,7 @@
       },
       "scim_provisioning": {
         "type": "boolean",
-        "description": "Enables SCIM provisioning on an existing admin key. Only `true` is accepted: disable or delete the key to revoke it."
+        "description": "Enables SCIM provisioning on an existing key whose role grants `account:admin`. Requires account-granted `account:admin`; change the role in a separate request. Only `true` is accepted: disable or delete the key to revoke it."
       },
       "properties": {
         "type": "object",
@@ -9767,6 +9754,20 @@
         "items": {
           "type": "string"
         }
+      },
+      "optional_permission_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Permissions the client did not request but may be granted, which the user holds in this project. A consent screen offers them unselected; a grant made without one never includes them."
+      },
+      "default_permission_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Requested permissions, among the grantable ones, that a consent screen selects by default. Absent or empty: it selects none."
       }
     },
     "required": [
@@ -9966,6 +9967,19 @@
         },
         "description": "Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant."
       },
+      "app_name": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one."
+      },
       "max_token_ttl_seconds": {
         "type": "integer",
         "minimum": 30,
@@ -10086,6 +10100,12 @@
           "minLength": 1
         },
         "description": "Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app."
       },
       "max_token_ttl_seconds": {
         "type": "integer",
@@ -12377,6 +12397,21 @@
     ],
     "additionalProperties": false
   },
+  "AgentA2AOptions": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Whether external A2A clients can delegate tasks to this agent through the A2A gateway. Absent means false."
+      },
+      "interactive": {
+        "type": "boolean",
+        "description": "Whether an A2A task stays open for follow-up messages after the agent answers. When false, the agent runs once: the task takes one message and ends completed with the answer as its result. Absent means false."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Exposure of an agent over the A2A protocol."
+  },
   "UpdateInteractionConfigurationPayload": {
     "type": "object",
     "properties": {
@@ -12400,6 +12435,17 @@
           }
         ],
         "description": "Project-scoped agent budget override. Null restores the code-defined or project default; omission preserves the saved budget."
+      },
+      "a2a": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AgentA2AOptions"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Project-scoped A2A exposure of the agent, which overrides the code-defined one field by field. Null restores the code-defined exposure; omission preserves the saved one."
       }
     },
     "required": [
@@ -12430,6 +12476,17 @@
           }
         ],
         "description": "Project-scoped agent budget override. Null restores the code-defined or project default; omission preserves the saved budget."
+      },
+      "a2a": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AgentA2AOptions"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Project-scoped A2A exposure of the agent, which overrides the code-defined one field by field. Null restores the code-defined exposure; omission preserves the saved one."
       },
       "id": {
         "type": "string",
@@ -13437,6 +13494,10 @@
       "budget": {
         "$ref": "#/components/schemas/AgentBudgetConfiguration",
         "description": "Per-agent token budget. Field-wise it overrides the project's `configuration.agent.budget`; the per-run `budget` wins over both."
+      },
+      "a2a": {
+        "$ref": "#/components/schemas/AgentA2AOptions",
+        "description": "A2A exposure of this agent. Only used when is_agent is true. An agent is not exposed unless `a2a.enabled` is true."
       }
     },
     "additionalProperties": false,
@@ -30312,6 +30373,80 @@
     "type": "string",
     "format": "binary"
   },
+  "TokenUpgradeRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "For migrations and JWT feature upgrades only. Optional empty body. The bearer JWT is the token to upgrade; the target is always this STS's current JWT version. This is not lifetime renewal."
+  },
+  "TokenUpgradeResponse": {
+    "type": "object",
+    "properties": {
+      "token": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The original JWT when already current, or a replacement from a supported converter. Never extends the original expiration."
+      },
+      "token_type": {
+        "type": "string",
+        "const": "Bearer"
+      },
+      "expires_in": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Remaining lifetime in seconds, not a renewed lifetime."
+      },
+      "jwt_version": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Current JWT contract. An unchanged legacy token may omit its version claim; omission means 0."
+      }
+    },
+    "required": [
+      "token",
+      "token_type",
+      "expires_in",
+      "jwt_version"
+    ],
+    "additionalProperties": false
+  },
+  "TokenUpgradeErrorResponse": {
+    "type": "object",
+    "properties": {
+      "error": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "errorCode": {
+        "type": "string",
+        "enum": [
+          "TOKEN_REQUIRED",
+          "TOKEN_INVALID",
+          "TOKEN_EXPIRED",
+          "TOKEN_UPGRADE_FORBIDDEN",
+          "TOKEN_UPGRADE_UNSUPPORTED",
+          "TOKEN_UPGRADE_NOT_POSSIBLE",
+          "TOKEN_VERSION_TOO_NEW_FOR_SERVER",
+          "TOKEN_UPGRADE_UNAVAILABLE"
+        ]
+      },
+      "jwt_version": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "error",
+      "message",
+      "errorCode",
+      "jwt_version"
+    ],
+    "additionalProperties": false
+  },
   "SigningAlgorithm": {
     "type": "string",
     "enum": [
@@ -34780,6 +34915,12 @@
         "type": "number",
         "description": "Timestamp (only for stored/persisted messages)"
       },
+      "seq": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Position of the message in its run, from 1, in the order the messages were stored. Only on messages stored since it was introduced; never on streaming chunks."
+      },
       "i": {
         "type": "string",
         "description": "Activity ID for deduplication between streaming chunks and final messages"
@@ -38111,6 +38252,292 @@
     },
     "required": [
       "deliveries"
+    ],
+    "additionalProperties": false
+  },
+  "EventFeedType": {
+    "type": "string",
+    "enum": [
+      "document_intake_finished",
+      "agent_run_completed",
+      "agent_run_status_changed"
+    ],
+    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended."
+  },
+  "DocumentIntakeFinishedEventData": {
+    "type": "object",
+    "properties": {
+      "object_id": {
+        "type": "string",
+        "description": "The document whose intake ended."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed"
+        ],
+        "description": "How the intake ended: `completed` when the document is ready, else `failed`."
+      }
+    },
+    "required": [
+      "object_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunCompletedEventData": {
+    "type": "object",
+    "properties": {
+      "agent_run_id": {
+        "type": "string",
+        "description": "The agent run that completed."
+      },
+      "interaction": {
+        "type": "string",
+        "description": "The interaction the run executed, when known."
+      }
+    },
+    "required": [
+      "agent_run_id"
+    ],
+    "additionalProperties": false
+  },
+  "DocumentIntakeFinishedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "document_intake_finished"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The document ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/DocumentIntakeFinishedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunCompletedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "agent_run_completed"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The agent run ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/AgentRunCompletedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunFeedStatus": {
+    "type": "string",
+    "enum": [
+      "working",
+      "idle",
+      "input_required",
+      "completed",
+      "failed",
+      "canceled"
+    ],
+    "description": "The state an agent run moved to: `working`; `idle`, an interactive run waiting for its next message; `input_required`, a question of the agent waiting for its answer; or how it ended."
+  },
+  "AgentRunStatusChangedEventData": {
+    "type": "object",
+    "properties": {
+      "agent_run_id": {
+        "type": "string",
+        "description": "The agent run whose status changed."
+      },
+      "status": {
+        "$ref": "#/components/schemas/AgentRunFeedStatus"
+      },
+      "message_seq": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader behind later turns finds the question of this transition."
+      }
+    },
+    "required": [
+      "agent_run_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunStatusChangedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "agent_run_status_changed"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The agent run ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/AgentRunStatusChangedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "EventFeedItem": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/DocumentIntakeFinishedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/AgentRunCompletedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/AgentRunStatusChangedFeedItem"
+      }
+    ],
+    "discriminator": {
+      "propertyName": "type",
+      "mapping": {
+        "document_intake_finished": "#/components/schemas/DocumentIntakeFinishedFeedItem",
+        "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem",
+        "agent_run_status_changed": "#/components/schemas/AgentRunStatusChangedFeedItem"
+      }
+    },
+    "type": "object",
+    "required": [
+      "type"
+    ],
+    "description": "One event of the project event feed, keyed on its type."
+  },
+  "PollEventFeedPayload": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "$ref": "#/components/schemas/EventFeedType"
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Cursor returned to this caller by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "description": "Maximum number of events returned (default 50)."
+      },
+      "max_age_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Do not replay events older than this many milliseconds. Ignored when the cursor is null or absent."
+      },
+      "resource_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`."
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "PollEventFeedResponse": {
+    "type": "object",
+    "properties": {
+      "events": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EventFeedItem"
+        },
+        "description": "Events after the cursor, oldest first."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Opaque cursor to pass to the next poll, by the same caller. It stays the same while there is nothing new to read."
+      },
+      "truncated": {
+        "type": "boolean",
+        "description": "True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now."
+      },
+      "has_more": {
+        "type": "boolean",
+        "description": "True when more events are available now; poll again at once."
+      },
+      "event_cursors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "One opaque cursor per event of `events`, in the same order: the cursor to resume after that event, so that a client that stops partway through a page resumes without receiving the events it already has. The last one is `cursor`. Absent when the page has fewer than two events."
+      }
+    },
+    "required": [
+      "events",
+      "cursor",
+      "truncated",
+      "has_more"
     ],
     "additionalProperties": false
   },
@@ -45478,6 +45905,25 @@
       "contradicted": {
         "type": "boolean",
         "description": "Only runs whose feedback or LLM evaluation contradicts the detectors"
+      },
+      "tags": {
+        "maxItems": 10,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "description": "Only return runs that carry every one of these tags. A tag that contains a comma cannot be named"
+      },
+      "updated_since": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Only return runs updated at or after this date"
+      },
+      "activity_state": {
+        "$ref": "#/components/schemas/ConversationActivityState",
+        "description": "Filter by activity state: `idle` selects runs that wait for user input, `working` every other run"
       }
     }
   },
@@ -45647,6 +46093,12 @@
       },
       "skipHistory": {
         "type": "boolean"
+      },
+      "since_seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. Messages without a `seq` are still filtered by `since`."
       }
     }
   },
@@ -51044,6 +51496,10 @@
       "allow_full_table": {
         "type": "boolean",
         "description": "Allow UPDATE/DELETE statements without a WHERE clause. Defaults to false."
+      },
+      "version": {
+        "type": "boolean",
+        "description": "Keep this write as a version (`true`) or not (`false`). Defaults to the store's `versioning.data_writes`. A write that is not kept becomes current, but once replaced it is neither listed nor restorable. `true` is refused on a store in `ducklake` format, which keeps no versions. A server older than the field keeps every write."
       }
     },
     "required": [
@@ -51120,6 +51576,40 @@
       "archived"
     ],
     "description": "Data store lifecycle status."
+  },
+  "DataStoreStorageFormat": {
+    "type": "string",
+    "enum": [
+      "duckdb",
+      "ducklake"
+    ],
+    "description": "How a data store keeps its data. `duckdb`: one DuckDB database file per version. `ducklake`: a DuckLake catalog over Parquet files, for stores too large to rewrite on every change. A `ducklake` store keeps no versions: each write replaces the current one, and snapshots and rollback are refused."
+  },
+  "DataStoreStorageFormatArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/DataStoreStorageFormat"
+    },
+    "description": "Storage formats available when creating a data store in this environment."
+  },
+  "DataStoreDataWriteVersioning": {
+    "type": "string",
+    "enum": [
+      "keep",
+      "skip"
+    ],
+    "description": "Whether a data write (an import or a row mutation) is kept as a version. `keep`: each data write is a version, kept within the version retention. `skip`: the write becomes current without being kept; once another write replaces it, it is neither listed nor restorable. Writes that change the schema, rollbacks and snapshots are always kept. A store in `ducklake` format keeps no versions at all: it always reports `skip`, and `keep` is refused."
+  },
+  "DataStoreVersioning": {
+    "type": "object",
+    "properties": {
+      "data_writes": {
+        "$ref": "#/components/schemas/DataStoreDataWriteVersioning",
+        "description": "Whether data writes are kept as versions when the write does not say. Defaults to `keep`."
+      }
+    },
+    "additionalProperties": false,
+    "description": "How a data store versions its writes. A field left out keeps its default."
   },
   "ImportDataFormat": {
     "type": "string",
@@ -51355,6 +51845,14 @@
           "type": "string"
         },
         "description": "Tags for organization"
+      },
+      "storage_format": {
+        "$ref": "#/components/schemas/DataStoreStorageFormat",
+        "description": "Storage format of the new store. Defaults to `duckdb`. It cannot be changed afterwards, and `ducklake` is refused where the environment does not offer it."
+      },
+      "versioning": {
+        "$ref": "#/components/schemas/DataStoreVersioning",
+        "description": "How the store versions its writes. Every data write is kept by default."
       }
     },
     "required": [
@@ -51362,6 +51860,17 @@
     ],
     "additionalProperties": false,
     "description": "Payload for creating a new data store."
+  },
+  "UpdateDataStorePayload": {
+    "type": "object",
+    "properties": {
+      "versioning": {
+        "$ref": "#/components/schemas/DataStoreVersioning",
+        "description": "Versioning settings to change. A field left out keeps its current value."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Payload for changing the settings of a data store. A field left out keeps its current value."
   },
   "QueryValidationResult": {
     "type": "object",
@@ -51799,6 +52308,10 @@
         "type": "number",
         "description": "Storage size in bytes"
       },
+      "storage_format": {
+        "$ref": "#/components/schemas/DataStoreStorageFormat",
+        "description": "How the store keeps its data. A server that does not report it keeps stores in `duckdb` format."
+      },
       "last_import_at": {
         "type": "string",
         "description": "Last import timestamp"
@@ -51806,6 +52319,10 @@
       "version_count": {
         "type": "number",
         "description": "Number of versions stored"
+      },
+      "versioning": {
+        "$ref": "#/components/schemas/DataStoreVersioning",
+        "description": "How the store versions its writes. A server that does not report it keeps every write."
       }
     },
     "required": [
@@ -52267,6 +52784,10 @@
       "snapshot_name": {
         "type": "string",
         "description": "Snapshot name (if is_snapshot)"
+      },
+      "retained": {
+        "type": "boolean",
+        "description": "False for a data write that was not kept as a version: it is listed only while it is the current version, and cannot be restored once replaced. Absent on a kept version."
       }
     },
     "required": [
@@ -52449,6 +52970,10 @@
         "type": "string",
         "minLength": 1,
         "description": "Commit message"
+      },
+      "version": {
+        "type": "boolean",
+        "description": "Keep this write as a version (`true`) or not (`false`). Defaults to the store's `versioning.data_writes`. A write that is not kept becomes current, but once replaced it is neither listed nor restorable. `true` is refused on a store in `ducklake` format, which keeps no versions. A server older than the field keeps every write."
       }
     },
     "required": [
@@ -52523,6 +53048,10 @@
         "type": "number",
         "description": "Storage size in bytes"
       },
+      "storage_format": {
+        "$ref": "#/components/schemas/DataStoreStorageFormat",
+        "description": "How the store keeps its data. A server that does not report it keeps stores in `duckdb` format."
+      },
       "last_import_at": {
         "type": "string",
         "description": "Last import timestamp"
@@ -52534,6 +53063,10 @@
       "current_version": {
         "type": "string",
         "description": "ID of the version this store serves. Automatic version records expire, so this version can be missing from the version list while its data stays readable. Absent on a store not written to since immutable versions were introduced."
+      },
+      "versioning": {
+        "$ref": "#/components/schemas/DataStoreVersioning",
+        "description": "How the store versions its writes. A server that does not report it keeps every write."
       },
       "schema": {
         "$ref": "#/components/schemas/DataSchema",

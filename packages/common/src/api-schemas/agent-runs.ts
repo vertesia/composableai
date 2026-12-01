@@ -1338,6 +1338,15 @@ export const CompactMessageSchema = z
             })
             .optional(),
         ts: z.number().meta({ description: 'Timestamp (only for stored/persisted messages)' }).optional(),
+        seq: z
+            .number()
+            .int()
+            .meta({
+                description:
+                    'Position of the message in its run, from 1, in the order the messages were stored. Only on ' +
+                    'messages stored since it was introduced; never on streaming chunks.',
+            })
+            .optional(),
         i: z
             .string()
             .meta({ description: 'Activity ID for deduplication between streaming chunks and final messages' })
@@ -1568,6 +1577,22 @@ export const ListAgentRunsQuerySchema = z
             .boolean()
             .meta({ description: 'Only runs whose feedback or LLM evaluation contradicts the detectors' })
             .optional(),
+        tags: z
+            .array(z.string().min(1).max(256))
+            .max(10)
+            .meta({
+                description:
+                    'Only return runs that carry every one of these tags. A tag that contains a comma cannot be named',
+            })
+            .optional(),
+        updated_since: z
+            .string()
+            .meta({ description: 'Only return runs updated at or after this date', format: 'date-time' })
+            .optional(),
+        activity_state: ConversationActivityStateSchema.meta({
+            description:
+                'Filter by activity state: `idle` selects runs that wait for user input, `working` every other run',
+        }).optional(),
     })
     .meta({ id: 'ListAgentRunsQuery' });
 
@@ -1619,6 +1644,16 @@ export const SearchAgentRunsQuerySchema = z
 
 export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
     skipHistory: z.boolean().optional(),
+    since_seq: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
+                'Messages without a `seq` are still filtered by `since`.',
+        })
+        .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z

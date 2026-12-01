@@ -9,11 +9,13 @@ import {
     RequestedScopeUnavailableError,
     RestrictedEnvironmentError,
     UserNotFoundError,
+    usesFederatedAuth,
     usesOidcSignIn,
     useUserSession,
     useUXTracking,
 } from '@vertesia/ui/session';
 import { type ComponentType, type ReactNode, useCallback, useEffect } from 'react';
+import { FederatedSignInStep } from './FederatedSignInStep';
 import { OidcSignInStep } from './OidcSignInStep';
 import { type SignInFlowController, SignInFlowSteps, useSignInFlow } from './SignInFlow';
 import { SignInPageShell } from './SignInPageShell';
@@ -237,7 +239,10 @@ function SigninScreenImpl({
     if (isLoading || user || shouldHideTransientAuthError) return null;
 
     let content: React.ReactNode = null;
-    if (mode === 'blocked') {
+    if (usesFederatedAuth()) {
+        // The app signs users in with its own identity provider: none of Vertesia's sign-in steps apply.
+        content = <FederatedSignInStep error={authError} />;
+    } else if (mode === 'blocked') {
         content = (
             <SignInTenantBlockedStep
                 email={email || storedSession?.email || ''}
@@ -313,9 +318,10 @@ function SigninScreenImpl({
         );
     }
 
-    const notice = authError && !isDedicatedAuthError(authError) && !isInviteRequiredError(authError) && (
-        <SignInErrorNotice />
-    );
+    const notice = authError &&
+        !usesFederatedAuth() &&
+        !isDedicatedAuthError(authError) &&
+        !isInviteRequiredError(authError) && <SignInErrorNotice />;
 
     if (View) {
         return (

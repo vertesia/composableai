@@ -1417,6 +1417,26 @@ interface Checks {
         W.DataStoreStatus,
         z.infer<typeof import('./api-schemas/data-store.js').DataStoreStatusSchema>
     >;
+    DataStoreStorageFormat: Same<
+        W.DataStoreStorageFormat,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatSchema>
+    >;
+    DataStoreStorageFormatArray: Same<
+        W.DataStoreStorageFormatArray,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatArraySchema>
+    >;
+    DataStoreDataWriteVersioning: Same<
+        W.DataStoreDataWriteVersioning,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreDataWriteVersioningSchema>
+    >;
+    DataStoreVersioning: Same<
+        W.DataStoreVersioning,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreVersioningSchema>
+    >;
+    UpdateDataStorePayload: Same<
+        W.UpdateDataStorePayload,
+        z.infer<typeof import('./api-schemas/data-store.js').UpdateDataStorePayloadSchema>
+    >;
     DataStoreItem: Same<W.DataStoreItem, z.infer<typeof import('./api-schemas/data-store.js').DataStoreItemSchema>>;
     DataStore: Same<W.DataStore, z.infer<typeof import('./api-schemas/data-store.js').DataStoreSchema>>;
     DataStoreVersionTableState: Same<
@@ -2227,6 +2247,10 @@ interface Checks {
         W.AgentRunnerOptions,
         z.infer<typeof import('./api-schemas/interaction.js').AgentRunnerOptionsSchema>
     >;
+    AgentA2AOptions: Same<
+        W.AgentA2AOptions,
+        z.infer<typeof import('./api-schemas/agent-a2a.js').AgentA2AOptionsSchema>
+    >;
     InitialToolCall: Same<
         W.InitialToolCall,
         z.infer<typeof import('./api-schemas/interaction.js').InitialToolCallSchema>
@@ -2818,6 +2842,44 @@ interface Checks {
     StreamEventDeliveriesQuery: Same<
         W.StreamEventDeliveriesQuery,
         z.infer<typeof import('./api-schemas/events.js').StreamEventDeliveriesQuerySchema>
+    >;
+    EventFeedType: Same<W.EventFeedType, z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>>;
+    DocumentIntakeFinishedEventData: Same<
+        W.DocumentIntakeFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    AgentRunCompletedEventData: Same<
+        W.AgentRunCompletedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    DocumentIntakeFinishedFeedItem: Same<
+        W.DocumentIntakeFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    AgentRunCompletedFeedItem: Same<
+        W.AgentRunCompletedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    AgentRunFeedStatus: Same<
+        W.AgentRunFeedStatus,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    AgentRunStatusChangedEventData: Same<
+        W.AgentRunStatusChangedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    AgentRunStatusChangedFeedItem: Same<
+        W.AgentRunStatusChangedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
+    EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
+    PollEventFeedPayload: Same<
+        W.PollEventFeedPayload,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    PollEventFeedResponse: Same<
+        W.PollEventFeedResponse,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
     >;
     EventDeliveryQueueSortField: Same<
         W.EventDeliveryQueueSortField,
@@ -4515,6 +4577,18 @@ interface Checks {
     IssueTokenRequest: Same<
         W.IssueTokenRequest,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenRequestSchema>
+    >;
+    TokenUpgradeRequest: Same<
+        W.TokenUpgradeRequest,
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeRequestSchema>
+    >;
+    TokenUpgradeResponse: Same<
+        W.TokenUpgradeResponse,
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeResponseSchema>
+    >;
+    TokenUpgradeErrorResponse: Same<
+        W.TokenUpgradeErrorResponse,
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeErrorResponseSchema>
     >;
     IssueTokenResponse: Same<
         W.IssueTokenResponse,
@@ -6972,6 +7046,10 @@ interface Checks {
         W.ApiComponentTypes['AgentRunnerOptions'],
         z.infer<typeof import('./api-schemas/interaction.js').AgentRunnerOptionsSchema>
     >;
+    'component:AgentA2AOptions': Same<
+        W.ApiComponentTypes['AgentA2AOptions'],
+        z.infer<typeof import('./api-schemas/agent-a2a.js').AgentA2AOptionsSchema>
+    >;
     'component:AgentSearchScope': Same<
         W.ApiComponentTypes['AgentSearchScope'],
         z.infer<typeof import('./api-schemas/interaction.js').AgentSearchScopeSchema>
@@ -7853,6 +7931,22 @@ interface Checks {
         W.ApiComponentTypes['DataStoreStatus'],
         z.infer<typeof import('./api-schemas/data-store.js').DataStoreStatusSchema>
     >;
+    'component:DataStoreStorageFormat': Same<
+        W.ApiComponentTypes['DataStoreStorageFormat'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatSchema>
+    >;
+    'component:DataStoreStorageFormatArray': Same<
+        W.ApiComponentTypes['DataStoreStorageFormatArray'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatArraySchema>
+    >;
+    'component:DataStoreDataWriteVersioning': Same<
+        W.ApiComponentTypes['DataStoreDataWriteVersioning'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreDataWriteVersioningSchema>
+    >;
+    'component:DataStoreVersioning': Same<
+        W.ApiComponentTypes['DataStoreVersioning'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreVersioningSchema>
+    >;
     'component:ImportDataFormat': Same<
         W.ApiComponentTypes['ImportDataFormat'],
         z.infer<typeof import('./api-schemas/data-store.js').ImportDataFormatSchema>
@@ -7896,6 +7990,10 @@ interface Checks {
     'component:CreateDataStorePayload': Same<
         W.ApiComponentTypes['CreateDataStorePayload'],
         z.infer<typeof import('./api-schemas/data-store.js').CreateDataStorePayloadSchema>
+    >;
+    'component:UpdateDataStorePayload': Same<
+        W.ApiComponentTypes['UpdateDataStorePayload'],
+        z.infer<typeof import('./api-schemas/data-store.js').UpdateDataStorePayloadSchema>
     >;
     'component:QueryValidationResult': Same<
         W.ApiComponentTypes['QueryValidationResult'],
@@ -8920,6 +9018,50 @@ interface Checks {
     'component:ListEventDeliveriesResponse': Same<
         W.ApiComponentTypes['ListEventDeliveriesResponse'],
         z.infer<typeof import('./api-schemas/events.js').ListEventDeliveriesResponseSchema>
+    >;
+    'component:EventFeedType': Same<
+        W.ApiComponentTypes['EventFeedType'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>
+    >;
+    'component:DocumentIntakeFinishedEventData': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    'component:AgentRunCompletedEventData': Same<
+        W.ApiComponentTypes['AgentRunCompletedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    'component:DocumentIntakeFinishedFeedItem': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    'component:AgentRunCompletedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunCompletedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    'component:AgentRunFeedStatus': Same<
+        W.ApiComponentTypes['AgentRunFeedStatus'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    'component:AgentRunStatusChangedEventData': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    'component:AgentRunStatusChangedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
+    'component:EventFeedItem': Same<
+        W.ApiComponentTypes['EventFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>
+    >;
+    'component:PollEventFeedPayload': Same<
+        W.ApiComponentTypes['PollEventFeedPayload'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    'component:PollEventFeedResponse': Same<
+        W.ApiComponentTypes['PollEventFeedResponse'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
     >;
     'component:CreateEventSubscriptionPayload': Same<
         W.ApiComponentTypes['CreateEventSubscriptionPayload'],
@@ -11353,6 +11495,18 @@ interface Checks {
         W.ApiComponentTypes['BinaryFileResponse'],
         z.infer<typeof import('./api-schemas/app-runtime.js').BinaryFileResponseSchema>
     >;
+    'component:TokenUpgradeRequest': Same<
+        W.ApiComponentTypes['TokenUpgradeRequest'],
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeRequestSchema>
+    >;
+    'component:TokenUpgradeResponse': Same<
+        W.ApiComponentTypes['TokenUpgradeResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeResponseSchema>
+    >;
+    'component:TokenUpgradeErrorResponse': Same<
+        W.ApiComponentTypes['TokenUpgradeErrorResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeErrorResponseSchema>
+    >;
     'component:SigningAlgorithm': Same<
         W.ApiComponentTypes['SigningAlgorithm'],
         z.infer<typeof import('./api-schemas/sts.js').SigningAlgorithmSchema>
@@ -11994,6 +12148,11 @@ const checks: Checks = {
     DataSchema: true,
     DataStoreFullSchemaResponse: true,
     DataStoreStatus: true,
+    DataStoreStorageFormat: true,
+    DataStoreStorageFormatArray: true,
+    DataStoreDataWriteVersioning: true,
+    DataStoreVersioning: true,
+    UpdateDataStorePayload: true,
     DataStoreItem: true,
     DataStore: true,
     DataStoreVersionTableState: true,
@@ -12213,6 +12372,7 @@ const checks: Checks = {
     ConversationVisibility: true,
     SkillContextTriggers: true,
     AgentRunnerOptions: true,
+    AgentA2AOptions: true,
     InitialToolCall: true,
     AsyncConversationExecutionPayload: true,
     AsyncInteractionExecutionPayload: true,
@@ -12370,6 +12530,17 @@ const checks: Checks = {
     ListEventDeliveriesPayload: true,
     ListEventDeliveriesResponse: true,
     StreamEventDeliveriesQuery: true,
+    EventFeedType: true,
+    DocumentIntakeFinishedEventData: true,
+    AgentRunCompletedEventData: true,
+    DocumentIntakeFinishedFeedItem: true,
+    AgentRunCompletedFeedItem: true,
+    AgentRunFeedStatus: true,
+    AgentRunStatusChangedEventData: true,
+    AgentRunStatusChangedFeedItem: true,
+    EventFeedItem: true,
+    PollEventFeedPayload: true,
+    PollEventFeedResponse: true,
     EventDeliveryQueueSortField: true,
     EventDeliveryQueueSummaryPayload: true,
     EventOutboxQueueSummary: true,
@@ -12838,6 +13009,9 @@ const checks: Checks = {
     AgentTokenRequest: true,
     ServiceAccountTokenRequest: true,
     IssueTokenRequest: true,
+    TokenUpgradeRequest: true,
+    TokenUpgradeResponse: true,
+    TokenUpgradeErrorResponse: true,
     IssueTokenResponse: true,
     IssueTokenForbiddenResponse: true,
     IssueTokenUnavailableResponse: true,
@@ -13480,6 +13654,7 @@ const checks: Checks = {
     'component:GeneratedTestDataRecord': true,
     'component:GeneratedTestDataRecordArray': true,
     'component:AgentRunnerOptions': true,
+    'component:AgentA2AOptions': true,
     'component:AgentSearchScope': true,
     'component:AgentSearchScope_Collection': true,
     'component:SkillContextTriggers': true,
@@ -13701,6 +13876,10 @@ const checks: Checks = {
     'component:DataTableSummary': true,
     'component:DataStoreVersionTableState': true,
     'component:DataStoreStatus': true,
+    'component:DataStoreStorageFormat': true,
+    'component:DataStoreStorageFormatArray': true,
+    'component:DataStoreDataWriteVersioning': true,
+    'component:DataStoreVersioning': true,
     'component:ImportDataFormat': true,
     'component:ImportDataSource': true,
     'component:DataRelationshipForAI': true,
@@ -13712,6 +13891,7 @@ const checks: Checks = {
     'component:CreateSnapshotPayload': true,
     'component:DataStoreDownloadInfo': true,
     'component:CreateDataStorePayload': true,
+    'component:UpdateDataStorePayload': true,
     'component:QueryValidationResult': true,
     'component:DataColumn': true,
     'component:AlterTableAddColumnOperation': true,
@@ -13968,6 +14148,17 @@ const checks: Checks = {
     'component:WorkflowRuleItemArray': true,
     'component:EventSubscriptionFilter': true,
     'component:ListEventDeliveriesResponse': true,
+    'component:EventFeedType': true,
+    'component:DocumentIntakeFinishedEventData': true,
+    'component:AgentRunCompletedEventData': true,
+    'component:DocumentIntakeFinishedFeedItem': true,
+    'component:AgentRunCompletedFeedItem': true,
+    'component:AgentRunFeedStatus': true,
+    'component:AgentRunStatusChangedEventData': true,
+    'component:AgentRunStatusChangedFeedItem': true,
+    'component:EventFeedItem': true,
+    'component:PollEventFeedPayload': true,
+    'component:PollEventFeedResponse': true,
     'component:CreateEventSubscriptionPayload': true,
     'component:EventSubscription': true,
     'component:EventSubscriptionArray': true,
@@ -14576,6 +14767,9 @@ const checks: Checks = {
     'component:AppInstallationWithManifestArray': true,
     'component:AppInstallationListEntryArray': true,
     'component:BinaryFileResponse': true,
+    'component:TokenUpgradeRequest': true,
+    'component:TokenUpgradeResponse': true,
+    'component:TokenUpgradeErrorResponse': true,
     'component:SigningAlgorithm': true,
     'component:ApiKeyTokenRequest': true,
     'component:UserTokenRequest': true,
@@ -14643,6 +14837,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3033);
+        expect(Object.keys(checks)).toHaveLength(3073);
     });
 });

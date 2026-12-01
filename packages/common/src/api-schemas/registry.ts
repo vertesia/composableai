@@ -365,6 +365,7 @@ import {
     DataSchemaForAISchema,
     DataSchemaSchema,
     DataStoreArchiveResultSchema,
+    DataStoreDataWriteVersioningSchema,
     DataStoreDownloadInfoSchema,
     DataStoreFullSchemaResponseSchema,
     DataStoreItemArraySchema,
@@ -374,9 +375,12 @@ import {
     DataStoreSchema,
     DataStoreSchemaResponseSchema,
     DataStoreStatusSchema,
+    DataStoreStorageFormatArraySchema,
+    DataStoreStorageFormatSchema,
     DataStoreTableDetailSchema,
     DataStoreTableDropResultSchema,
     DataStoreVersionArraySchema,
+    DataStoreVersioningSchema,
     DataStoreVersionSchema,
     DataStoreVersionTableStateMapSchema,
     DataStoreVersionTableStateSchema,
@@ -405,6 +409,7 @@ import {
     QueryValidationPayloadSchema,
     QueryValidationResultSchema,
     SemanticColumnTypeSchema,
+    UpdateDataStorePayloadSchema,
     UpdateSchemaPayloadSchema,
 } from './data-store.js';
 import { CreateDelegationGrantPayloadSchema, DelegationGrantArraySchema, DelegationGrantSchema } from './delegation.js';
@@ -554,6 +559,7 @@ import {
 } from './inference-profile.js';
 import * as IntegrationSchemas from './integrations.js';
 import {
+    AgentA2AOptionsSchema,
     AgentResourceActionSchema,
     AgentResourceReferenceSchema,
     AgentResourceTypeSchema,
@@ -1360,6 +1366,7 @@ const INTERACTION_AUTHORING_SCHEMAS = {
 const AGENT_CONVERSATION_SCHEMAS = {
     // How an agent run is configured.
     AgentRunnerOptions: AgentRunnerOptionsSchema,
+    AgentA2AOptions: AgentA2AOptionsSchema,
     AgentSearchScope: AgentSearchScopeSchema,
     AgentSearchScope_Collection: AgentSearchScope_CollectionSchema,
     SkillContextTriggers: SkillContextTriggersSchema,
@@ -1653,6 +1660,10 @@ const DATA_STORE_CORE_SCHEMAS = {
     DataTableSummary: DataTableSummarySchema,
     DataStoreVersionTableState: DataStoreVersionTableStateSchema,
     DataStoreStatus: DataStoreStatusSchema,
+    DataStoreStorageFormat: DataStoreStorageFormatSchema,
+    DataStoreStorageFormatArray: DataStoreStorageFormatArraySchema,
+    DataStoreDataWriteVersioning: DataStoreDataWriteVersioningSchema,
+    DataStoreVersioning: DataStoreVersioningSchema,
     ImportDataFormat: ImportDataFormatSchema,
     ImportDataSource: ImportDataSourceSchema,
     DataRelationshipForAI: DataRelationshipForAISchema,
@@ -1664,6 +1675,7 @@ const DATA_STORE_CORE_SCHEMAS = {
     CreateSnapshotPayload: CreateSnapshotPayloadSchema,
     DataStoreDownloadInfo: DataStoreDownloadInfoSchema,
     CreateDataStorePayload: CreateDataStorePayloadSchema,
+    UpdateDataStorePayload: UpdateDataStorePayloadSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const DATA_STORE_SCHEMA_SCHEMAS = {
@@ -1965,6 +1977,17 @@ const EVENT_SUBSCRIPTION_SCHEMAS = {
     WorkflowRuleItemArray: EventSchemas.WorkflowRuleItemArraySchema,
     EventSubscriptionFilter: EventSchemas.EventSubscriptionFilterSchema,
     ListEventDeliveriesResponse: EventSchemas.ListEventDeliveriesResponseSchema,
+    EventFeedType: EventSchemas.EventFeedTypeSchema,
+    DocumentIntakeFinishedEventData: EventSchemas.DocumentIntakeFinishedEventDataSchema,
+    AgentRunCompletedEventData: EventSchemas.AgentRunCompletedEventDataSchema,
+    DocumentIntakeFinishedFeedItem: EventSchemas.DocumentIntakeFinishedFeedItemSchema,
+    AgentRunCompletedFeedItem: EventSchemas.AgentRunCompletedFeedItemSchema,
+    AgentRunFeedStatus: EventSchemas.AgentRunFeedStatusSchema,
+    AgentRunStatusChangedEventData: EventSchemas.AgentRunStatusChangedEventDataSchema,
+    AgentRunStatusChangedFeedItem: EventSchemas.AgentRunStatusChangedFeedItemSchema,
+    EventFeedItem: EventSchemas.EventFeedItemSchema,
+    PollEventFeedPayload: EventSchemas.PollEventFeedPayloadSchema,
+    PollEventFeedResponse: EventSchemas.PollEventFeedResponseSchema,
     CreateEventSubscriptionPayload: EventSchemas.CreateEventSubscriptionPayloadSchema,
     EventSubscription: EventSchemas.EventSubscriptionSchema,
     EventSubscriptionArray: EventSchemas.EventSubscriptionArraySchema,
@@ -2684,6 +2707,9 @@ const APP_INSTALLATION_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const STS_SCHEMAS = {
+    TokenUpgradeRequest: StsSchemas.TokenUpgradeRequestSchema,
+    TokenUpgradeResponse: StsSchemas.TokenUpgradeResponseSchema,
+    TokenUpgradeErrorResponse: StsSchemas.TokenUpgradeErrorResponseSchema,
     SigningAlgorithm: StsSchemas.SigningAlgorithmSchema,
     ApiKeyTokenRequest: StsSchemas.ApiKeyTokenRequestSchema,
     UserTokenRequest: StsSchemas.UserTokenRequestSchema,
@@ -2840,6 +2866,9 @@ const API_SCHEMAS: Readonly<Record<string, z.ZodType>> = mergeComponentGroups(AP
  * objects, so a body carrying an undeclared property is rejected rather than quietly accepted.
  */
 const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
+    'TokenUpgradeRequest',
+    'TokenUpgradeResponse',
+    'TokenUpgradeErrorResponse',
     'BeginSharePointOrganizationLinkPayload',
     'CompleteSharePointOrganizationLinkPayload',
     'SharePointOrganizationLinkAttempt',
@@ -3285,6 +3314,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CreateSnapshotPayload',
     'DataStoreDownloadInfo',
     'CreateDataStorePayload',
+    'UpdateDataStorePayload',
+    'DataStoreVersioning',
     'QueryValidationResult',
     'DataColumn',
     'DataRelationship',
@@ -3564,6 +3595,14 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ViewHit',
     'ProcessResourcesDefinition',
     'ListEventDeliveriesResponse',
+    'DocumentIntakeFinishedEventData',
+    'AgentRunCompletedEventData',
+    'DocumentIntakeFinishedFeedItem',
+    'AgentRunCompletedFeedItem',
+    'AgentRunStatusChangedEventData',
+    'AgentRunStatusChangedFeedItem',
+    'PollEventFeedPayload',
+    'PollEventFeedResponse',
     'ObjectSearchResponse',
     'WorkflowRunWithDetails',
     'ViewSelectionConfiguration',
@@ -3729,6 +3768,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ComputeInteractionFacetPayload',
     'GenerateTestDataPayload',
     'AgentRunnerOptions',
+    'AgentA2AOptions',
     'SkillContextTriggers',
     'InitialToolCall',
     'ConversationStripOptions',
