@@ -2355,8 +2355,9 @@ const REMOTE_A2A_SCHEMAS = {
     A2AConnection: A2AConnectionSchemas.A2AConnectionSchema,
     A2AConnectionArray: A2AConnectionSchemas.A2AConnectionArraySchema,
     ApproveA2AConnectionPayload: A2AConnectionSchemas.ApproveA2AConnectionPayloadSchema,
-    ResolveA2AUserCredentialRequest: A2AConnectionSchemas.ResolveA2AUserCredentialRequestSchema,
-    A2AUserCredential: A2AConnectionSchemas.A2AUserCredentialSchema,
+    ResolveA2AConnectionRequest: A2AConnectionSchemas.ResolveA2AConnectionRequestSchema,
+    A2ACredentialKind: A2AConnectionSchemas.A2ACredentialKindSchema,
+    A2AResolvedConnection: A2AConnectionSchemas.A2AResolvedConnectionSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const REMOTE_MCP_SCHEMAS = {
@@ -3822,8 +3823,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'FetchA2AAgentCardPayload',
     'A2AConnection',
     'ApproveA2AConnectionPayload',
-    'ResolveA2AUserCredentialRequest',
-    'A2AUserCredential',
+    'ResolveA2AConnectionRequest',
+    'A2AResolvedConnection',
     'McpOAuthTokenRequest',
     'OAuthAuthStatus',
     'OAuthMetadataResponse',

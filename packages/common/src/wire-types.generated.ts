@@ -652,6 +652,7 @@ export type A2AAgentCardSummary = {
     documentation_url?: string | undefined;
     rpc_url?: string | undefined;
     protocol_version?: string | undefined;
+    rpc_tenant?: string | undefined;
     streaming: boolean;
     push_notifications: boolean;
     extended_card: boolean;
@@ -672,6 +673,7 @@ export type A2AConnection = {
     card_url: string;
     rpc_url?: string | undefined;
     protocol_version?: string | undefined;
+    rpc_tenant?: string | undefined;
     authorization_server?: string | undefined;
     approved_at?: string | undefined;
     approved_by?: string | undefined;
@@ -680,19 +682,24 @@ export type A2AConnection = {
 };
 export type ApproveA2AConnectionPayload = {
     rpc_url: string;
+    rpc_tenant?: string | undefined;
 };
-export type ResolveA2AUserCredentialRequest = {
+export type ResolveA2AConnectionRequest = {
     agent: string;
-    rpc_url: string;
+    rpc_url?: string | undefined;
     process_run_id?: string | undefined;
+    scheduled?: boolean | undefined;
 };
-export type A2AUserCredential = {
+export type A2ACredentialKind = 'shared' | 'per_user';
+export type A2AResolvedConnection = {
+    credential: A2ACredentialKind;
     app_install_id: string;
     collection_id: string;
     namespace: string;
     rpc_url: string;
     protocol_version?: string | undefined;
-    headers: Record<string, string>;
+    rpc_tenant?: string | undefined;
+    headers?: Record<string, string> | undefined;
 };
 export type ToolCollectionObject = MCPToolCollectionObject | VertesiaSDKToolCollectionObject | A2AToolCollectionObject;
 /**
@@ -13606,8 +13613,9 @@ export interface ApiComponentTypes {
     A2AConnection: A2AConnection;
     A2AConnectionArray: A2AConnectionArray;
     ApproveA2AConnectionPayload: ApproveA2AConnectionPayload;
-    ResolveA2AUserCredentialRequest: ResolveA2AUserCredentialRequest;
-    A2AUserCredential: A2AUserCredential;
+    ResolveA2AConnectionRequest: ResolveA2AConnectionRequest;
+    A2ACredentialKind: A2ACredentialKind;
+    A2AResolvedConnection: A2AResolvedConnection;
     MCPToolAnnotations: MCPToolAnnotations;
     McpOAuthTokenResponse: McpOAuthTokenResponse;
     McpOAuthTokenRequest: McpOAuthTokenRequest;

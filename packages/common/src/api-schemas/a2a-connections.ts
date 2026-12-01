@@ -30,6 +30,9 @@ export const A2AAgentCardSummarySchema = z
                     'Vertesia cannot call.',
             }),
         protocol_version: z.string().optional(),
+        rpc_tenant: z.string().optional().meta({
+            description: 'The tenant the card names for `rpc_url`, sent with every request to it. Absent when none.',
+        }),
         streaming: z.boolean(),
         push_notifications: z.boolean(),
         extended_card: z.boolean().meta({
@@ -69,6 +72,9 @@ export const A2AConnectionSchema = z
         card_url: z.string(),
         rpc_url: z.string().optional().meta({ description: 'The approved JSON-RPC endpoint.' }),
         protocol_version: z.string().optional(),
+        rpc_tenant: z.string().optional().meta({
+            description: 'The tenant approved with the endpoint, sent with every request to it.',
+        }),
         authorization_server: z.string().optional().meta({
             description: 'The OAuth authorization server approved with the endpoint, from its RFC 9728 metadata.',
         }),
@@ -93,36 +99,65 @@ export const ApproveA2AConnectionPayloadSchema = z
             description:
                 'The JSON-RPC endpoint the manager reviewed. Approval fails if the card now advertises another one.',
         }),
+        rpc_tenant: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'The tenant the manager reviewed with the endpoint, if the card named one. When given, approval ' +
+                    'fails if the card now names another one.',
+            }),
     })
     .meta({ id: 'ApproveA2AConnectionPayload' });
 
-export const ResolveA2AUserCredentialRequestSchema = z
+export const ResolveA2AConnectionRequestSchema = z
     .strictObject({
         agent: z.string().meta({ description: 'Namespace of the installed A2A collection.' }),
-        rpc_url: z.string().meta({
-            description:
-                'The approved endpoint the caller is about to call. The request fails if the approved endpoint is ' +
-                'another one, so the token never follows a moved agent.',
-        }),
+        rpc_url: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'The approved endpoint the caller already calls. The request fails if the approved endpoint is now ' +
+                    'another one, so a credential never follows a moved agent.',
+            }),
         process_run_id: z.string().optional().meta({
-            description: 'The process run that calls the agent, recorded with the token it was issued.',
+            description: 'The process run that calls the agent, recorded with the credential it was issued.',
+        }),
+        scheduled: z.boolean().optional().meta({
+            description: "Whether the run was started by a schedule, which cannot use a person's OAuth grant.",
         }),
     })
-    .meta({ id: 'ResolveA2AUserCredentialRequest' });
+    .meta({ id: 'ResolveA2AConnectionRequest' });
 
-export const A2AUserCredentialSchema = z
+export const A2ACredentialKindSchema = z.enum(['shared', 'per_user']).meta({
+    id: 'A2ACredentialKind',
+    description:
+        '`per_user` when the agent takes the OAuth grant of the caller, whose token comes with the answer; `shared` ' +
+        "when it takes the installation's own credential, which only Vertesia's services can read.",
+});
+
+export const A2AResolvedConnectionSchema = z
     .strictObject({
+        credential: A2ACredentialKindSchema,
         app_install_id: z.string(),
         collection_id: z.string(),
         namespace: z.string(),
         rpc_url: z.string(),
         protocol_version: z.string().optional(),
-        headers: z.record(z.string(), z.string()).meta({
-            description: 'Headers that carry the token for `rpc_url`, such as `Authorization`. Never log them.',
-        }),
+        rpc_tenant: z.string().optional(),
+        headers: z
+            .record(z.string(), z.string())
+            .optional()
+            .meta({
+                description:
+                    "For `per_user`: headers that carry the caller's token for `rpc_url`, such as `Authorization`. " +
+                    'Never log them.',
+            }),
     })
     .meta({
-        id: 'A2AUserCredential',
+        id: 'A2AResolvedConnection',
         description:
-            "The caller's own OAuth token for the approved endpoint of a remote A2A agent, valid only for that endpoint.",
+            'The approved endpoint of a remote A2A agent the caller may use, with its own OAuth token when the agent ' +
+            'takes it. The token is valid only for that endpoint.',
     });

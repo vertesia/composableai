@@ -95,8 +95,9 @@ export type FetchA2AAgentCardPayload = Wire.FetchA2AAgentCardPayload;
 export type A2AConnectionStatus = Wire.A2AConnectionStatus;
 export type A2AConnection = Wire.A2AConnection;
 export type ApproveA2AConnectionPayload = Wire.ApproveA2AConnectionPayload;
-export type ResolveA2AUserCredentialRequest = Wire.ResolveA2AUserCredentialRequest;
-export type A2AUserCredential = Wire.A2AUserCredential;
+export type ResolveA2AConnectionRequest = Wire.ResolveA2AConnectionRequest;
+export type A2ACredentialKind = Wire.A2ACredentialKind;
+export type A2AResolvedConnection = Wire.A2AResolvedConnection;
 
 export type ToolCollectionObject = Wire.ToolCollectionObject;
 

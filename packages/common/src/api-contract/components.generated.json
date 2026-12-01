@@ -19504,6 +19504,10 @@
       "protocol_version": {
         "type": "string"
       },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant the card names for `rpc_url`, sent with every request to it. Absent when none."
+      },
       "streaming": {
         "type": "boolean"
       },
@@ -19599,6 +19603,10 @@
       "protocol_version": {
         "type": "string"
       },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant approved with the endpoint, sent with every request to it."
+      },
       "authorization_server": {
         "type": "string",
         "description": "The OAuth authorization server approved with the endpoint, from its RFC 9728 metadata."
@@ -19641,6 +19649,10 @@
       "rpc_url": {
         "type": "string",
         "description": "The JSON-RPC endpoint the manager reviewed. Approval fails if the card now advertises another one."
+      },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant the manager reviewed with the endpoint, if the card named one. When given, approval fails if the card now names another one."
       }
     },
     "required": [
@@ -19648,7 +19660,7 @@
     ],
     "additionalProperties": false
   },
-  "ResolveA2AUserCredentialRequest": {
+  "ResolveA2AConnectionRequest": {
     "type": "object",
     "properties": {
       "agent": {
@@ -19657,22 +19669,36 @@
       },
       "rpc_url": {
         "type": "string",
-        "description": "The approved endpoint the caller is about to call. The request fails if the approved endpoint is another one, so the token never follows a moved agent."
+        "description": "The approved endpoint the caller already calls. The request fails if the approved endpoint is now another one, so a credential never follows a moved agent."
       },
       "process_run_id": {
         "type": "string",
-        "description": "The process run that calls the agent, recorded with the token it was issued."
+        "description": "The process run that calls the agent, recorded with the credential it was issued."
+      },
+      "scheduled": {
+        "type": "boolean",
+        "description": "Whether the run was started by a schedule, which cannot use a person's OAuth grant."
       }
     },
     "required": [
-      "agent",
-      "rpc_url"
+      "agent"
     ],
     "additionalProperties": false
   },
-  "A2AUserCredential": {
+  "A2ACredentialKind": {
+    "type": "string",
+    "enum": [
+      "shared",
+      "per_user"
+    ],
+    "description": "`per_user` when the agent takes the OAuth grant of the caller, whose token comes with the answer; `shared` when it takes the installation's own credential, which only Vertesia's services can read."
+  },
+  "A2AResolvedConnection": {
     "type": "object",
     "properties": {
+      "credential": {
+        "$ref": "#/components/schemas/A2ACredentialKind"
+      },
       "app_install_id": {
         "type": "string"
       },
@@ -19688,23 +19714,26 @@
       "protocol_version": {
         "type": "string"
       },
+      "rpc_tenant": {
+        "type": "string"
+      },
       "headers": {
         "type": "object",
         "additionalProperties": {
           "type": "string"
         },
-        "description": "Headers that carry the token for `rpc_url`, such as `Authorization`. Never log them."
+        "description": "For `per_user`: headers that carry the caller's token for `rpc_url`, such as `Authorization`. Never log them."
       }
     },
     "required": [
+      "credential",
       "app_install_id",
       "collection_id",
       "namespace",
-      "rpc_url",
-      "headers"
+      "rpc_url"
     ],
     "additionalProperties": false,
-    "description": "The caller's own OAuth token for the approved endpoint of a remote A2A agent, valid only for that endpoint."
+    "description": "The approved endpoint of a remote A2A agent the caller may use, with its own OAuth token when the agent takes it. The token is valid only for that endpoint."
   },
   "AuditAdoptionActiveDays": {
     "type": "object",

@@ -350,13 +350,17 @@ interface Checks {
         W.ApproveA2AConnectionPayload,
         z.infer<typeof import('./api-schemas/a2a-connections.js').ApproveA2AConnectionPayloadSchema>
     >;
-    ResolveA2AUserCredentialRequest: Same<
-        W.ResolveA2AUserCredentialRequest,
-        z.infer<typeof import('./api-schemas/a2a-connections.js').ResolveA2AUserCredentialRequestSchema>
+    ResolveA2AConnectionRequest: Same<
+        W.ResolveA2AConnectionRequest,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').ResolveA2AConnectionRequestSchema>
     >;
-    A2AUserCredential: Same<
-        W.A2AUserCredential,
-        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AUserCredentialSchema>
+    A2ACredentialKind: Same<
+        W.A2ACredentialKind,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2ACredentialKindSchema>
+    >;
+    A2AResolvedConnection: Same<
+        W.A2AResolvedConnection,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AResolvedConnectionSchema>
     >;
     ToolCollectionObject: Same<
         W.ToolCollectionObject,
@@ -10204,13 +10208,17 @@ interface Checks {
         W.ApiComponentTypes['ApproveA2AConnectionPayload'],
         z.infer<typeof import('./api-schemas/a2a-connections.js').ApproveA2AConnectionPayloadSchema>
     >;
-    'component:ResolveA2AUserCredentialRequest': Same<
-        W.ApiComponentTypes['ResolveA2AUserCredentialRequest'],
-        z.infer<typeof import('./api-schemas/a2a-connections.js').ResolveA2AUserCredentialRequestSchema>
+    'component:ResolveA2AConnectionRequest': Same<
+        W.ApiComponentTypes['ResolveA2AConnectionRequest'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').ResolveA2AConnectionRequestSchema>
     >;
-    'component:A2AUserCredential': Same<
-        W.ApiComponentTypes['A2AUserCredential'],
-        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AUserCredentialSchema>
+    'component:A2ACredentialKind': Same<
+        W.ApiComponentTypes['A2ACredentialKind'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2ACredentialKindSchema>
+    >;
+    'component:A2AResolvedConnection': Same<
+        W.ApiComponentTypes['A2AResolvedConnection'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AResolvedConnectionSchema>
     >;
     'component:MCPToolAnnotations': Same<
         W.ApiComponentTypes['MCPToolAnnotations'],
@@ -11739,8 +11747,9 @@ const checks: Checks = {
     A2AConnectionStatus: true,
     A2AConnection: true,
     ApproveA2AConnectionPayload: true,
-    ResolveA2AUserCredentialRequest: true,
-    A2AUserCredential: true,
+    ResolveA2AConnectionRequest: true,
+    A2ACredentialKind: true,
+    A2AResolvedConnection: true,
     ToolCollectionObject: true,
     MCPToolAnnotations: true,
     AgentToolApprovalClass: true,
@@ -14326,8 +14335,9 @@ const checks: Checks = {
     'component:A2AConnection': true,
     'component:A2AConnectionArray': true,
     'component:ApproveA2AConnectionPayload': true,
-    'component:ResolveA2AUserCredentialRequest': true,
-    'component:A2AUserCredential': true,
+    'component:ResolveA2AConnectionRequest': true,
+    'component:A2ACredentialKind': true,
+    'component:A2AResolvedConnection': true,
     'component:MCPToolAnnotations': true,
     'component:McpOAuthTokenResponse': true,
     'component:McpOAuthTokenRequest': true,
@@ -14689,6 +14699,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3044);
+        expect(Object.keys(checks)).toHaveLength(3046);
     });
 });

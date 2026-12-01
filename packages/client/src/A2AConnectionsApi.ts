@@ -1,5 +1,5 @@
 import { ApiTopic, type ClientBase } from '@vertesia/api-fetch-client';
-import type { A2AAgentCardSummary, A2AConnection } from '@vertesia/common';
+import type { A2AAgentCardSummary, A2AConnection, ApproveA2AConnectionPayload } from '@vertesia/common';
 
 /** Remote A2A agents declared by installed apps: their cards, and the approval of the endpoint process runs call. */
 export default class A2AConnectionsApi extends ApiTopic {
@@ -18,11 +18,14 @@ export default class A2AConnectionsApi extends ApiTopic {
     }
 
     /**
-     * Approves the JSON-RPC endpoint of an agent. `rpcUrl` is the endpoint the caller reviewed: the request fails
-     * with 409 when the card now advertises another one.
+     * Approves the JSON-RPC endpoint of an agent. `rpcUrl` is the endpoint the caller reviewed, and `rpcTenant` the
+     * tenant the card named for it (an empty string for none): the request fails with 409 when the card now
+     * advertises another endpoint, or, when `rpcTenant` is given, another tenant.
      */
-    approve(appInstallId: string, collectionId: string, rpcUrl: string): Promise<A2AConnection> {
-        return this.post(`/${appInstallId}/${collectionId}/approve`, { payload: { rpc_url: rpcUrl } });
+    approve(appInstallId: string, collectionId: string, rpcUrl: string, rpcTenant?: string): Promise<A2AConnection> {
+        const payload: ApproveA2AConnectionPayload = { rpc_url: rpcUrl };
+        if (rpcTenant !== undefined) payload.rpc_tenant = rpcTenant;
+        return this.post(`/${appInstallId}/${collectionId}/approve`, { payload });
     }
 
     /** Withdraws the approval: process runs can no longer call the agent. */
