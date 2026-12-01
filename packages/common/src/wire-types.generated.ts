@@ -675,6 +675,7 @@ export type A2AConnection = {
     protocol_version?: string | undefined;
     rpc_tenant?: string | undefined;
     authorization_server?: string | undefined;
+    oauth_resource?: string | undefined;
     approved_at?: string | undefined;
     approved_by?: string | undefined;
     api_key_configured?: boolean | undefined;

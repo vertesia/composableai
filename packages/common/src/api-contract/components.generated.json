@@ -19631,6 +19631,10 @@
         "type": "string",
         "description": "The OAuth authorization server approved with the endpoint, from its RFC 9728 metadata."
       },
+      "oauth_resource": {
+        "type": "string",
+        "description": "For an agent that takes OAuth tokens: the RFC 8707 resource they are requested for, which a person's grant must name. The endpoint itself, or the path above it on its origin that its metadata names."
+      },
       "approved_at": {
         "format": "date-time",
         "type": "string"

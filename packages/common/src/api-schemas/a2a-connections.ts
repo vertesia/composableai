@@ -78,6 +78,14 @@ export const A2AConnectionSchema = z
         authorization_server: z.string().optional().meta({
             description: 'The OAuth authorization server approved with the endpoint, from its RFC 9728 metadata.',
         }),
+        oauth_resource: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    "For an agent that takes OAuth tokens: the RFC 8707 resource they are requested for, which a person's " +
+                    'grant must name. The endpoint itself, or the path above it on its origin that its metadata names.',
+            }),
         approved_at: z.string().optional().meta({ format: 'date-time' }),
         approved_by: z.string().optional(),
         api_key_configured: z.boolean().optional().meta({
