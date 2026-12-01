@@ -2,7 +2,7 @@
 
 import type { JSONSchema } from '@llumiverse/common';
 import { z } from 'zod';
-import type { CompositeAppMenuNavItem } from '../apps.js';
+import { COMPOSITE_APP_SIDEBAR_ADMIN_RULE, type CompositeAppMenuNavItem } from '../apps.js';
 import type { PlatformEvent } from '../platform-event.js';
 import type { InCodeProcessDefinition } from '../store/process.js';
 import { SystemRolesSchema } from './apikey.js';
@@ -69,8 +69,7 @@ export const CompositeAppNavItemPermissionsSchema = z
         rolesAllowed: z
             .array(z.string())
             .meta({
-                description:
-                    'Role names whose holders can see this item. On sidebar items, "account:admin" and legacy "admin" require both effective permissions: account:admin and project:admin.',
+                description: `Role names whose holders can see this item. On sidebar items, "${COMPOSITE_APP_SIDEBAR_ADMIN_RULE}" is one rule requiring both effective permissions. Older "admin" and "account:admin" entries are aliases.`,
             })
             .optional(),
     })

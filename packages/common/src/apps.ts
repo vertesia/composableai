@@ -1,4 +1,6 @@
+import { Permission } from './access-control-values.js';
 import type { AuthTokenPayload } from './apikey.js';
+import { SystemRoles } from './project-values.js';
 import type * as Wire from './wire-types.generated.js';
 
 /** Allowed values for AppUINavItem.preferredSection */
@@ -692,6 +694,14 @@ export type CompositeAppCardOverrides = Wire.CompositeAppCardOverrides;
 // Sidebar Menu Types
 // ============================================================================
 
+/** A single rolesAllowed entry requiring both effective permissions for sidebar visibility. */
+export const COMPOSITE_APP_SIDEBAR_ADMIN_RULE = `${Permission.account_admin}&${Permission.project_admin}`;
+
+/** Recognize the current sidebar rule and its older saved spellings. */
+export function isCompositeAppSidebarAdminRule(rule: unknown): boolean {
+    return rule === COMPOSITE_APP_SIDEBAR_ADMIN_RULE || rule === SystemRoles.admin || rule === Permission.account_admin;
+}
+
 /**
  * Access control settings for a composite app nav item.
  *
@@ -699,7 +709,8 @@ export type CompositeAppCardOverrides = Wire.CompositeAppCardOverrides;
  * access is granted when the user matches ANY list (OR logic).
  * All empty/absent means visible to everyone.
  * Users with both account:admin and project:admin bypass sidebar visibility checks.
- * For sidebar items, the role rules "account:admin" and legacy "admin" use that same permission check.
+ * The sidebar rule "account:admin&project:admin" uses that same check. Older "admin" and
+ * "account:admin" entries are accepted as aliases.
  */
 export type CompositeAppNavItemPermissions = Wire.CompositeAppNavItemPermissions;
 
