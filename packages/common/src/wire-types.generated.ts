@@ -890,6 +890,16 @@ export type StartAppScaffoldResponse = {
     app_record_id?: string | undefined;
     git_url?: string | undefined;
     create_version: boolean;
+    development_task?: AppScaffoldDevelopmentTask | undefined;
+    oauth_scopes?: string[] | undefined;
+    permissions_note?: string | undefined;
+};
+/** The first development task of a scaffolded app, as the scaffold started it. */
+export type AppScaffoldDevelopmentTask = {
+    task_id: string;
+    branch: string;
+    agent_run_id?: string | undefined;
+    error?: string | undefined;
 };
 export type AppGithubConfiguration = {
     enabled: boolean;
@@ -978,8 +988,10 @@ export type AppScaffoldProgress = {
     git_url?: string | undefined;
     files?: number | undefined;
     initial_version_build?: StartAppBuildResponse | undefined;
+    development_task?: AppScaffoldDevelopmentTask | undefined;
     error?: string | undefined;
     error_details?: string[] | undefined;
+    next_step?: string | undefined;
     updated_at: string;
 };
 /**
@@ -1145,6 +1157,38 @@ export type AppDevelopmentTaskDetails = {
     source_commit: string;
     commit_date?: string | undefined;
     agent_run?: AgentRunSearchHit | undefined;
+    task_outcome?: AppDevelopmentTaskOutcome | undefined;
+};
+/** Whether the work of a development task is done, as opposed to whether a run ended. */
+export type AppDevelopmentTaskOutcomeState = 'in_progress' | 'done' | 'blocked' | 'failed' | 'cancelled';
+/** Whether a development task's work is done, read from the run that does the work. */
+export type AppDevelopmentTaskOutcome = {
+    state: AppDevelopmentTaskOutcomeState;
+    summary: string;
+    reason?: string | undefined;
+    now?: string | undefined;
+    left?: string[] | undefined;
+    failed_checks?: string[] | undefined;
+    retry_same_request?: AppDevelopmentTaskRetry | undefined;
+    work_commit?: string | undefined;
+    version?: AppDevelopmentTaskVersion | undefined;
+    process_run_id: string;
+    process_run_status: AgentRunStatus;
+    process_run_activity_state?: ConversationActivityState | undefined;
+    updated_at?: string | undefined;
+};
+/** The version built from a development task's work. */
+export type AppDevelopmentTaskVersion = {
+    id: string;
+    version_id: string;
+    source_commit?: string | undefined;
+    app_url?: string | undefined;
+    promoted?: boolean | undefined;
+};
+/** How to start a development task again as it was, when the platform stopped its work. */
+export type AppDevelopmentTaskRetry = {
+    prompt?: string | undefined;
+    build_version: boolean;
 };
 /** Request to create a branch from an existing branch, tag, or commit. */
 export type CreateAppRepoBranchRequest = {
@@ -1335,6 +1379,7 @@ export type AppManifest = {
     access_control?: AppAccessControl | undefined;
     id: string;
     account?: string | undefined;
+    created_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -10759,6 +10804,7 @@ export type AgentTokenRequest = {
     name?: string | undefined;
     on_behalf_of: string;
     ttl_seconds?: number | undefined;
+    app_name?: string | undefined;
 };
 export type ServiceAccountTokenRequest = {
     type: 'service_account';
@@ -13922,6 +13968,7 @@ export interface ApiComponentTypes {
     AppDeploymentAlias: AppDeploymentAlias;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
+    AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
     AppScaffoldModule: AppScaffoldModule;
     AppBuildTrigger: AppBuildTrigger;
     Extract_AppVersionGitRefType_branch_tag_commit: Extract_AppVersionGitRefType_branch_tag_commit;
@@ -14000,6 +14047,10 @@ export interface ApiComponentTypes {
     AppInstallationPayload: AppInstallationPayload;
     AppInstanceAvailability: AppInstanceAvailability;
     AppDevelopmentTaskDetails: AppDevelopmentTaskDetails;
+    AppDevelopmentTaskOutcome: AppDevelopmentTaskOutcome;
+    AppDevelopmentTaskOutcomeState: AppDevelopmentTaskOutcomeState;
+    AppDevelopmentTaskRetry: AppDevelopmentTaskRetry;
+    AppDevelopmentTaskVersion: AppDevelopmentTaskVersion;
     AppVersionRecordArray: AppVersionRecordArray;
     AppToolCollectionArray: AppToolCollectionArray;
     AppInstallationKind: AppInstallationKind;

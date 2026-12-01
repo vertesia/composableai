@@ -15,6 +15,11 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         baseURL,
         ignoreHTTPSErrors: true,
+        launchOptions: {
+            // Containers whose seccomp profile refuses Chromium's zygote (its credential calls fail with
+            // "Operation not permitted") cannot start the browser without these. Harmless elsewhere.
+            args: ['--no-zygote', '--disable-gpu'],
+        },
         // Authenticated traces retain request headers. Keep them disabled when the workflow token
         // is present so a failed generated-app test cannot persist that credential in artifacts.
         trace: hasVertesiaAuth ? 'off' : 'retain-on-failure',

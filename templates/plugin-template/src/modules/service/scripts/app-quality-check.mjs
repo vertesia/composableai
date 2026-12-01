@@ -322,7 +322,9 @@ if (generatedAppRequiresTests) {
     );
     const isPlaywrightTest = ({ file, text }) =>
         rel(file).startsWith('tests/e2e/') || /from\s+["']@playwright\/test["']/.test(text);
-    const playwrightTests = classifiedTests.filter(isPlaywrightTest);
+    // The shell's own test (that a long page scrolls) comes with the template; it is not the app's primary flow.
+    const isShellTest = ({ file }) => rel(file) === 'tests/e2e/shell.spec.ts';
+    const playwrightTests = classifiedTests.filter((testFile) => isPlaywrightTest(testFile) && !isShellTest(testFile));
     const unitTests = classifiedTests.filter((testFile) => !isPlaywrightTest(testFile));
 
     if (!unitScript || /no tests|passWithNoTests/i.test(unitScript)) {
