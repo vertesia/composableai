@@ -48,7 +48,9 @@ async function vertesiaOrigins(): Promise<ReadonlySet<string>> {
  * people who open the app. Each request Vertesia refuses is printed with what it said, so a failing test
  * shows which permission the app lacked.
  */
-async function signInToAppOrigin(context: BrowserContext, token: string, appOrigin: string): Promise<void> {
+async function signInToAppOrigin(context: BrowserContext, token: string, appUrl: string): Promise<void> {
+    // Compared with page and request origins, so a trailing slash or a path must not stop the sign-in.
+    const appOrigin = new URL(appUrl).origin;
     const vertesia = await vertesiaOrigins();
     await context.addInitScript(
         ({ value, origin }) => {
