@@ -196,8 +196,15 @@ describe('VertesiaEnvironment build configuration', () => {
     it('rejects an unknown mode', () => {
         vi.stubGlobal('window', {});
         expect(() => new VertesiaEnvironment().init(baseProps, { VITE_AUTH_MODE: 'typo' })).toThrow(
-            'VITE_AUTH_MODE must be firebase or central',
+            'VITE_AUTH_MODE must be firebase, central or federated',
         );
+    });
+
+    it('leaves federated mode to the app, without Firebase or a runtime auth mode', () => {
+        vi.stubGlobal('window', {});
+        const env = new VertesiaEnvironment().init(baseProps, { ...buildEnv, VITE_AUTH_MODE: 'federated' });
+        expect(env.firebase).toBeUndefined();
+        expect(window.AUTH_MODE).toBeUndefined();
     });
 
     it('preserves gateway Firebase configuration ahead of conflicting build settings', () => {

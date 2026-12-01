@@ -197,6 +197,34 @@ export type ListEventDeliveriesResponse = Wire.ListEventDeliveriesResponse;
 
 export type StreamEventDeliveriesQuery = Wire.StreamEventDeliveriesQuery;
 
+/** An event type of the project event feed. */
+export type EventFeedType = Wire.EventFeedType;
+
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = Wire.DocumentIntakeFinishedEventData;
+
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = Wire.AgentRunCompletedEventData;
+
+/** What the feed tells of a data store import that ended. */
+export type DataImportFinishedEventData = Wire.DataImportFinishedEventData;
+
+export type DocumentIntakeFinishedFeedItem = Wire.DocumentIntakeFinishedFeedItem;
+
+export type AgentRunCompletedFeedItem = Wire.AgentRunCompletedFeedItem;
+export type AgentRunFeedStatus = Wire.AgentRunFeedStatus;
+export type AgentRunStatusChangedEventData = Wire.AgentRunStatusChangedEventData;
+export type AgentRunStatusChangedFeedItem = Wire.AgentRunStatusChangedFeedItem;
+
+export type DataImportFinishedFeedItem = Wire.DataImportFinishedFeedItem;
+
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem = Wire.EventFeedItem;
+
+export type PollEventFeedPayload = Wire.PollEventFeedPayload;
+
+export type PollEventFeedResponse = Wire.PollEventFeedResponse;
+
 export interface EventDeliveryStreamItem {
     cursor: string;
     delivery: EventDeliverySummary;

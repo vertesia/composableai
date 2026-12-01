@@ -41,7 +41,9 @@ import type {
     DashboardExportStatus as DashboardExportStatusValues,
     DashboardStatus as DashboardStatusValues,
     DataColumnType as DataColumnTypeValues,
+    DataStoreDataWriteVersioning as DataStoreDataWriteVersioningValues,
     DataStoreStatus as DataStoreStatusValues,
+    DataStoreStorageFormat as DataStoreStorageFormatValues,
     ImportStatus as ImportStatusValues,
     SemanticColumnType as SemanticColumnTypeValues,
 } from './data-platform.js';
@@ -2356,7 +2358,7 @@ export type SharePointContentSource = {
     created_at?: string | undefined;
     updated_at?: string | undefined;
     type: 'sharepoint';
-    reader_mode?: 'organization' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
     permissions?: SharePointPermissionOptions | undefined;
     site_url: string;
     site_id: string;
@@ -3195,6 +3197,22 @@ export type DataStoreFullSchemaResponse = {
     schema_format: 'full';
 };
 export type DataStoreStatus = (typeof DataStoreStatusValues)[keyof typeof DataStoreStatusValues];
+export type DataStoreStorageFormat = (typeof DataStoreStorageFormatValues)[keyof typeof DataStoreStorageFormatValues];
+export type DataStoreStorageFormatArray = DataStoreStorageFormat[];
+export type DataStoreDataWriteVersioning =
+    (typeof DataStoreDataWriteVersioningValues)[keyof typeof DataStoreDataWriteVersioningValues];
+/**
+ * The versioning settings of a data store.
+ */
+export type DataStoreVersioning = {
+    data_writes?: DataStoreDataWriteVersioning | undefined;
+};
+/**
+ * Payload for changing the settings of a data store.
+ */
+export type UpdateDataStorePayload = {
+    versioning?: DataStoreVersioning | undefined;
+};
 /**
  * Summary view of a data store (for listings).
  */
@@ -3212,8 +3230,10 @@ export type DataStoreItem = {
     table_count: number;
     total_rows: number;
     storage_bytes: number;
+    storage_format?: DataStoreStorageFormat | undefined;
     last_import_at?: string | undefined;
     version_count: number;
+    versioning?: DataStoreVersioning | undefined;
 };
 /**
  * Full data store with schema details.
@@ -3232,9 +3252,11 @@ export type DataStore = {
     table_count: number;
     total_rows: number;
     storage_bytes: number;
+    storage_format?: DataStoreStorageFormat | undefined;
     last_import_at?: string | undefined;
     version_count: number;
     current_version?: string | undefined;
+    versioning?: DataStoreVersioning | undefined;
     schema: DataSchema;
     gcs_bucket: string;
     gcs_path: string;
@@ -3261,6 +3283,7 @@ export type DataStoreVersion = {
     gcs_path_id?: string | undefined;
     is_snapshot?: boolean | undefined;
     snapshot_name?: string | undefined;
+    retained?: boolean | undefined;
 };
 export type ListDataStoreVersionsQuery = {
     limit?: number | undefined;
@@ -3310,6 +3333,8 @@ export type CreateDataStorePayload = {
     name: string;
     description?: string | undefined;
     tags?: string[] | undefined;
+    storage_format?: DataStoreStorageFormat | undefined;
+    versioning?: DataStoreVersioning | undefined;
 };
 /**
  * Payload for creating a new table.
@@ -3428,6 +3453,7 @@ export type ImportDataPayload = {
     tables: ImportTableDataMap;
     mode: 'append' | 'replace';
     message: string;
+    version?: boolean | undefined;
 };
 /**
  * Payload for creating a named snapshot.
@@ -3456,6 +3482,7 @@ export type DataStoreMutateRowsPayload = {
     sql: string;
     message: string;
     allow_full_table?: boolean | undefined;
+    version?: boolean | undefined;
 };
 /**
  * Result from mutating rows in a data store.
@@ -5983,6 +6010,7 @@ export type OidcFederationConnectionPayload = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | null | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds?: number | undefined;
     enabled: boolean;
@@ -6003,6 +6031,7 @@ export type OidcFederationConnection = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds: number;
     enabled: boolean;
@@ -6555,6 +6584,83 @@ export type StreamEventDeliveriesQuery = {
     since_created_at?: string | undefined;
     include_event?: boolean | undefined;
     poll_interval_ms?: number | undefined;
+};
+/** An event type of the project event feed. */
+export type EventFeedType =
+    | 'document_intake_finished'
+    | 'agent_run_completed'
+    | 'agent_run_status_changed'
+    | 'data_import_finished';
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = {
+    object_id: string;
+    status: 'completed' | 'failed';
+};
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = {
+    agent_run_id: string;
+    interaction?: string | undefined;
+};
+/** What the feed tells of a data store import that ended. */
+export type DataImportFinishedEventData = {
+    store_id: string;
+    import_id: string;
+    status: 'completed' | 'failed';
+    rows_imported?: number | undefined;
+};
+export type DocumentIntakeFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'document_intake_finished';
+    resource_id: string;
+    data: DocumentIntakeFinishedEventData;
+};
+export type AgentRunCompletedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_completed';
+    resource_id: string;
+    data: AgentRunCompletedEventData;
+};
+export type AgentRunFeedStatus = 'working' | 'idle' | 'input_required' | 'completed' | 'failed' | 'canceled';
+export type AgentRunStatusChangedEventData = {
+    agent_run_id: string;
+    status: AgentRunFeedStatus;
+    message_seq?: number | undefined;
+};
+export type AgentRunStatusChangedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_status_changed';
+    resource_id: string;
+    data: AgentRunStatusChangedEventData;
+};
+export type DataImportFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'data_import_finished';
+    resource_id: string;
+    data: DataImportFinishedEventData;
+};
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem =
+    | DocumentIntakeFinishedFeedItem
+    | AgentRunCompletedFeedItem
+    | AgentRunStatusChangedFeedItem
+    | DataImportFinishedFeedItem;
+export type PollEventFeedPayload = {
+    type: EventFeedType;
+    cursor?: string | null | undefined;
+    limit?: number | undefined;
+    max_age_ms?: number | undefined;
+    resource_id?: string | undefined;
+};
+export type PollEventFeedResponse = {
+    events: EventFeedItem[];
+    cursor: string;
+    truncated: boolean;
+    has_more: boolean;
+    event_cursors?: string[] | undefined;
 };
 export type EventDeliveryQueueSortField = 'subscription_name' | 'queued' | 'active' | 'failed' | 'oldest';
 export type EventDeliveryQueueSummaryPayload = {
@@ -7646,7 +7752,9 @@ export type ManagedSharePointLibrary = {
     site_url: string;
     drive_id: string;
     audience: 'uniform' | 'mirrored';
-    reader_mode?: 'organization' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    is_trial?: boolean | undefined;
+    trial_expires_at?: string | undefined;
     lifecycle?: 'disconnecting' | 'disconnected' | undefined;
 };
 export type SharePointLibraryPathParams = {
@@ -7696,7 +7804,9 @@ export type SharePointLibraryConnection = {
         | 'disconnected';
     project_id?: string | undefined;
     project_mode?: 'dedicated' | 'existing' | undefined;
-    reader_mode?: 'organization' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    is_trial?: boolean | undefined;
+    trial_expires_at?: string | undefined;
     organization_reader_available?: boolean | undefined;
     source_id?: string | undefined;
     approval?: SharePointLibraryApproval | undefined;
@@ -7726,13 +7836,187 @@ export type SharePointOrganization = {
     reader?: SharePointOrganizationReader | undefined;
 };
 export type ConfigureSharePointOrganizationReaderPayload = {
-    client_id: string;
+    client_id?: string | undefined;
+    reader_kind?: 'federated' | 'managed' | undefined;
 };
 export type SharePointOrganizationReader = {
     client_id: string;
-    issuer: string;
-    subject: string;
-    audience: string;
+    reader_kind?: 'federated' | 'managed' | undefined;
+    issuer?: string | undefined;
+    subject?: string | undefined;
+    audience?: string | undefined;
+};
+export type SharePointOnboardingCapabilities = {
+    region?: string | undefined;
+    delegated_trial_available: boolean;
+    managed_reader_available: boolean;
+    managed_reader_client_id?: string | undefined;
+    managed_reader_consent_url?: string | undefined;
+    interactive_link_available: boolean;
+    trial_default_sample_percent: number;
+    trial_duration_days: number;
+    trial_max_libraries: number;
+};
+export type SharePointTrialAuthorizeUrlQuery = {
+    redirect_uri: string;
+    purpose?: 'trial' | 'interactive_link' | 'site_grant' | undefined;
+    tenant_id?: string | undefined;
+    site_id?: string | undefined;
+};
+export type SharePointTrialAuthorizeUrlResponse = {
+    authorize_url: string;
+    state: string;
+};
+export type SharePointTrialExchangePayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+};
+export type SharePointTrialSession = {
+    session_id: string;
+    tenant_id: string;
+    user_email?: string | undefined;
+    user_name?: string | undefined;
+    expires_at: string;
+};
+export type SharePointTrialSitesQuery = {
+    session_id: string;
+    search?: string | undefined;
+};
+export type SharePointTrialSite = {
+    id: string;
+    name: string;
+    display_name: string;
+    web_url: string;
+};
+export type SharePointTrialSitesResponse = {
+    sites: SharePointTrialSite[];
+};
+export type SharePointTrialLibrariesQuery = {
+    session_id: string;
+    site_id: string;
+};
+export type SharePointTrialLibrary = {
+    id: string;
+    drive_id: string;
+    list_id?: string | undefined;
+    name: string;
+    web_url: string;
+};
+export type SharePointTrialLibrariesResponse = {
+    libraries: SharePointTrialLibrary[];
+};
+export type SharePointTrialBootstrapPayload = {
+    session_id: string;
+    site_hostname?: string | undefined;
+    site_collection_id?: string | undefined;
+    web_id?: string | undefined;
+    list_id?: string | undefined;
+    site_id?: string | undefined;
+    drive_id?: string | undefined;
+    site_url?: string | undefined;
+    library_url?: string | undefined;
+    library_name?: string | undefined;
+    project_name?: string | undefined;
+    sample_percent?: number | undefined;
+    start_sample?: boolean | undefined;
+};
+export type SharePointTrialBootstrapResponse = {
+    account_id: string;
+    project_id: string;
+    binding_id: string;
+    source_id: string;
+    library_name: string;
+    site_url: string;
+    library_url: string;
+    reader_mode: 'organization' | 'delegated';
+    trial_expires_at: string;
+    sample_percent: number;
+    sample_started: boolean;
+    managed_llm_configured: boolean;
+};
+export type SharePointDiscoveredTypeCount = {
+    id: string;
+    name: string;
+    count: number;
+};
+export type SharePointEntryLibraryStatus = {
+    mode: 'organization' | 'trial';
+    binding_id: string;
+    project_id?: string | undefined;
+    source_id?: string | undefined;
+    library_name: string;
+    site_url: string;
+    library_url: string;
+    stage:
+        | 'pending_approval'
+        | 'provisioning_project'
+        | 'configure_reader'
+        | 'ready'
+        | 'disconnecting'
+        | 'disconnected';
+    sync_state?: string | undefined;
+    last_sync_at?: string | undefined;
+    document_count: number;
+    types_discovered: SharePointDiscoveredTypeCount[];
+    trial_expires_at?: string | undefined;
+    sample_percent?: number | undefined;
+};
+export type SharePointLibraryQuickSearchPayload = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+    query: string;
+    limit?: number | undefined;
+};
+export type SharePointLibraryQuickSearchHit = {
+    id: string;
+    name: string;
+    type_name?: string | undefined;
+    location?: string | undefined;
+    web_url?: string | undefined;
+    snippet?: string | undefined;
+    properties?: Record<string, unknown> | undefined;
+};
+export type SharePointLibraryQuickSearchResponse = {
+    binding_id: string;
+    total: number;
+    results: SharePointLibraryQuickSearchHit[];
+};
+export type CompleteInteractiveSharePointLinkPayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+};
+export type SharePointSiteGrantCommandsQuery = {
+    tenant_id: string;
+    site_id?: string | undefined;
+    site_hostname?: string | undefined;
+    site_collection_id?: string | undefined;
+    web_id?: string | undefined;
+};
+export type SharePointSiteGrantCommands = {
+    tenant_id: string;
+    site_id: string;
+    reader_client_id: string;
+    powershell_command: string;
+    graph_cli_command: string;
+    graph_explorer_url: string;
+    can_grant_directly: boolean;
+};
+export type SharePointGrantSiteAccessPayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+    tenant_id: string;
+    site_id: string;
+};
+export type SharePointGrantSiteAccessResponse = {
+    tenant_id: string;
+    site_id: string;
+    reader_client_id: string;
+    granted: boolean;
 };
 export type SharePointRegion = {
     region: string;
@@ -7989,6 +8273,7 @@ export type AgentRunUpdatesQuery = {
 export type StreamAgentRunQuery = {
     since?: number | undefined;
     skipHistory?: boolean | undefined;
+    since_seq?: number | undefined;
 };
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
@@ -10374,6 +10659,7 @@ export type CompactMessage = {
     d?: AgentMessageDetails | null | undefined;
     f?: 0 | 1 | undefined;
     ts?: number | undefined;
+    seq?: number | undefined;
     i?: string | undefined;
 };
 export type ConversationFile = {
@@ -10477,6 +10763,27 @@ export type IssueTokenRequest =
     | EnvironmentTokenRequest
     | AgentTokenRequest
     | ServiceAccountTokenRequest;
+export type TokenUpgradeRequest = Record<string, never>;
+export type TokenUpgradeResponse = {
+    token: string;
+    token_type: 'Bearer';
+    expires_in: number;
+    jwt_version: number;
+};
+export type TokenUpgradeErrorResponse = {
+    error: string;
+    message: string;
+    errorCode:
+        | 'TOKEN_REQUIRED'
+        | 'TOKEN_INVALID'
+        | 'TOKEN_EXPIRED'
+        | 'TOKEN_UPGRADE_FORBIDDEN'
+        | 'TOKEN_UPGRADE_UNSUPPORTED'
+        | 'TOKEN_UPGRADE_NOT_POSSIBLE'
+        | 'TOKEN_VERSION_TOO_NEW_FOR_SERVER'
+        | 'TOKEN_UPGRADE_UNAVAILABLE';
+    jwt_version: number;
+};
 export type IssueTokenResponse = {
     token: string;
     token_type: 'Bearer';
@@ -12400,6 +12707,29 @@ export interface ApiComponentTypes {
     SharePointOrganization: SharePointOrganization;
     ConfigureSharePointOrganizationReaderPayload: ConfigureSharePointOrganizationReaderPayload;
     SharePointOrganizationReader: SharePointOrganizationReader;
+    SharePointOnboardingCapabilities: SharePointOnboardingCapabilities;
+    SharePointTrialAuthorizeUrlQuery: SharePointTrialAuthorizeUrlQuery;
+    SharePointTrialAuthorizeUrlResponse: SharePointTrialAuthorizeUrlResponse;
+    SharePointTrialExchangePayload: SharePointTrialExchangePayload;
+    SharePointTrialSession: SharePointTrialSession;
+    SharePointTrialSitesQuery: SharePointTrialSitesQuery;
+    SharePointTrialSite: SharePointTrialSite;
+    SharePointTrialSitesResponse: SharePointTrialSitesResponse;
+    SharePointTrialLibrariesQuery: SharePointTrialLibrariesQuery;
+    SharePointTrialLibrary: SharePointTrialLibrary;
+    SharePointTrialLibrariesResponse: SharePointTrialLibrariesResponse;
+    SharePointTrialBootstrapPayload: SharePointTrialBootstrapPayload;
+    SharePointTrialBootstrapResponse: SharePointTrialBootstrapResponse;
+    SharePointDiscoveredTypeCount: SharePointDiscoveredTypeCount;
+    SharePointEntryLibraryStatus: SharePointEntryLibraryStatus;
+    SharePointLibraryQuickSearchPayload: SharePointLibraryQuickSearchPayload;
+    SharePointLibraryQuickSearchHit: SharePointLibraryQuickSearchHit;
+    SharePointLibraryQuickSearchResponse: SharePointLibraryQuickSearchResponse;
+    CompleteInteractiveSharePointLinkPayload: CompleteInteractiveSharePointLinkPayload;
+    SharePointSiteGrantCommandsQuery: SharePointSiteGrantCommandsQuery;
+    SharePointSiteGrantCommands: SharePointSiteGrantCommands;
+    SharePointGrantSiteAccessPayload: SharePointGrantSiteAccessPayload;
+    SharePointGrantSiteAccessResponse: SharePointGrantSiteAccessResponse;
     SharePointOrganizations: SharePointOrganizations;
     SharePointRegion: SharePointRegion;
     SharePointLibraryContext: SharePointLibraryContext;
@@ -12859,6 +13189,10 @@ export interface ApiComponentTypes {
     DataTableSummary: DataTableSummary;
     DataStoreVersionTableState: DataStoreVersionTableState;
     DataStoreStatus: DataStoreStatus;
+    DataStoreStorageFormat: DataStoreStorageFormat;
+    DataStoreStorageFormatArray: DataStoreStorageFormatArray;
+    DataStoreDataWriteVersioning: DataStoreDataWriteVersioning;
+    DataStoreVersioning: DataStoreVersioning;
     ImportDataFormat: ImportDataFormat;
     ImportDataSource: ImportDataSource;
     DataRelationshipForAI: DataRelationshipForAI;
@@ -12870,6 +13204,7 @@ export interface ApiComponentTypes {
     CreateSnapshotPayload: CreateSnapshotPayload;
     DataStoreDownloadInfo: DataStoreDownloadInfo;
     CreateDataStorePayload: CreateDataStorePayload;
+    UpdateDataStorePayload: UpdateDataStorePayload;
     QueryValidationResult: QueryValidationResult;
     DataColumn: DataColumn;
     AlterTableAddColumnOperation: AlterTableAddColumnOperation;
@@ -13126,6 +13461,19 @@ export interface ApiComponentTypes {
     WorkflowRuleItemArray: WorkflowRuleItemArray;
     EventSubscriptionFilter: EventSubscriptionFilter;
     ListEventDeliveriesResponse: ListEventDeliveriesResponse;
+    EventFeedType: EventFeedType;
+    DocumentIntakeFinishedEventData: DocumentIntakeFinishedEventData;
+    AgentRunCompletedEventData: AgentRunCompletedEventData;
+    DataImportFinishedEventData: DataImportFinishedEventData;
+    DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
+    AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
+    AgentRunFeedStatus: AgentRunFeedStatus;
+    AgentRunStatusChangedEventData: AgentRunStatusChangedEventData;
+    AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
+    DataImportFinishedFeedItem: DataImportFinishedFeedItem;
+    EventFeedItem: EventFeedItem;
+    PollEventFeedPayload: PollEventFeedPayload;
+    PollEventFeedResponse: PollEventFeedResponse;
     CreateEventSubscriptionPayload: CreateEventSubscriptionPayloadWire;
     EventSubscription: EventSubscriptionWire;
     EventSubscriptionArray: EventSubscriptionArray;
@@ -13738,6 +14086,9 @@ export interface ApiComponentTypes {
     AppInstallationWithManifestArray: AppInstallationWithManifestArray;
     AppInstallationListEntryArray: AppInstallationListEntryArray;
     BinaryFileResponse: BinaryFileResponse;
+    TokenUpgradeRequest: TokenUpgradeRequest;
+    TokenUpgradeResponse: TokenUpgradeResponse;
+    TokenUpgradeErrorResponse: TokenUpgradeErrorResponse;
     SigningAlgorithm: SigningAlgorithm;
     ApiKeyTokenRequest: ApiKeyTokenRequest;
     UserTokenRequest: UserTokenRequest;

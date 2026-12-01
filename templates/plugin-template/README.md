@@ -521,6 +521,75 @@ allowlist before serving that mode. Merely using an authorized hostname does not
 The existing `VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, and `VITE_VERTESIA_STS_URL`
 remain required for the app's API endpoints.
 
+### Your own identity provider (`VITE_AUTH_MODE=federated`)
+
+The app can sign users in with your organization's identity provider (Entra ID, Okta, Auth0, ...), with
+your own screens, and use Vertesia with the signed-in user's permissions. The provider's token is exchanged
+for a short-lived Vertesia token through an OIDC federation connection, so no Vertesia sign-in page is shown
+and no domain needs to be allowed for Firebase. Users must be provisioned in Vertesia through SCIM by your
+organization.
+
+1. Create the connection in Settings → Organization → OIDC Federation. Set **App** to this app's name to
+   restrict exchanged tokens to it, and choose its subject token type (`id_token` unless your provider issues
+   JWT access tokens for an API of yours).
+2. Register this app at your provider as a web client with the redirect URI
+   `<origin>/api/auth/federation/callback`, and set `APP_OIDC_ISSUER`, `APP_OIDC_CLIENT_ID` and
+   `APP_OIDC_CLIENT_SECRET`.
+3. Register a confidential Vertesia OAuth client that allows federation token exchange, list it in the
+   connection's allowed client IDs, and set `APP_FEDERATION_CLIENT_ID` and `APP_FEDERATION_CLIENT_SECRET`.
+4. Set `APP_SESSION_SECRET` to at least 32 random characters.
+5. Give the server instances a shared session store. On Vercel, add an Upstash Redis database from the
+   Marketplace: the template reads the variables it sets (`KV_REST_API_URL` and `KV_REST_API_TOKEN`, or
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`). Elsewhere, set `APP_SESSION_STORE_URL` and
+   `APP_SESSION_STORE_TOKEN` to a Redis HTTP API in Upstash's format, or pass your own store to
+   `registerFederationRoutes`. A server that runs as a single instance can set `APP_SESSION_STORE=memory`
+   instead; in production the sign-in routes answer 500 until one or the other is set.
+6. Set `VITE_AUTH_MODE=federated`, `VITE_OIDC_FEDERATION_CONNECTION_ID`, `VITE_VERTESIA_PROJECT_ID` and, when
+   it is not `id_token`, `VITE_FEDERATION_SUBJECT_TOKEN_TYPE`.
+7. Behind a proxy that ends TLS (`server-node.ts` on Cloud Run, Fly.io or Docker), set `APP_PUBLIC_ORIGIN` to
+   the origin users open the app at (`https://app.example.com`). The server receives plain HTTP there, and
+   without it the sign-in refuses the page's requests and sends the provider an `http://` redirect URI. Vercel
+   and the HTTPS dev server need no setting.
+
+Set the `APP_` variables in the server environment (Vercel's Environment Variables), never with a `VITE_`
+prefix, which would publish them in the page. `.env.app.template` lists the optional ones.
+
+The app's server (`src/tool-server/federation.ts`) runs the provider's sign-in (authorization code with
+PKCE) and keeps the provider's tokens, encrypted, in the session store; an httpOnly cookie only names the
+session, so the page never holds them. The page
+asks `POST /api/auth/federation/token` for a Vertesia token; the server accepts only requests from the app's
+own origin with a session, renews the provider's token with its refresh token when it is about to expire, and
+exchanges it. A provider token taken from elsewhere cannot be exchanged through the app. Vertesia tokens last
+five minutes and are renewed as requests need them; tabs renew one at a time, so a provider that rotates refresh
+tokens does not sign anyone out. If another tab signs in as a different user, the other tabs reload rather than
+act as that user. Only one request, on one server instance, renews a session at a time (a lease in the session
+store), so a provider that detects refresh token reuse never revokes the session. A refresh whose outcome is
+lost (no answer, or a renewal the store could not save) is never retried with the same refresh token: the user
+signs in again once the current token expires. A refresh token your provider refuses as `invalid_grant`
+(expired or revoked) is dropped, never sent again, with the same result. Every change is stored only over the
+version it read, so a renewal that finishes after a sign-out or a new sign-in changes nothing. Sign-out deletes the session (if the
+store is down, the page tries again, then offers to sign out again, ending only the session the user chose),
+revokes the refresh token when your provider has a revocation endpoint, then sends the browser through
+`/api/auth/federation/end-session` to your provider's sign-out: the ID token hint goes from the server to the
+provider in a redirect, never through page JavaScript. If another tab signed in meanwhile, the provider's
+session is left alone, since the new sign-in uses it. Your provider's issuer and endpoints, and the session
+store, must use HTTPS (plain HTTP is accepted on `localhost` only, for development).
+
+The Vertesia token service limits exchanges per connection and per calling IP address (about 1000 a minute
+per connection and address). With the server session, every exchange comes from your server's outgoing
+addresses, about one per signed-in tab every four and a half minutes: a large sign-in burst through one
+address can be refused for up to a minute.
+
+When the session ends or the exchange is refused, the app shows its own signed-out page with a button that
+starts your provider's sign-in, never Vertesia's. A refusal right after a sign-in (a user without access to the
+project or the app) is shown as such, without signing in again in a loop.
+
+`VITE_FEDERATION_EXCHANGE=browser` signs in and exchanges from the page instead, for an app without a server:
+implement `src/ui/federation-provider.ts` with your provider's SDK, and use it only with a connection whose
+audience and required claims pin the provider's token to this app, since no client authenticates the
+exchange. Federated mode applies to the standalone app only; inside Studio or behind the App Gateway, the
+host's session is used. The connection's **App** setting needs a Vertesia region where app binding is enabled.
+
 If the Vertesia CLI marker file `~/.vertesia/dev` exists, the bootstrap region menu also offers
 `dev1` and `dev2`. Their API and STS endpoints are set automatically; `dev2` uses the shared central
 auth broker. The marker does not enable the bootstrap's separate `--dev` scaffold settings.
@@ -550,6 +619,7 @@ vertesia apps update <appId> --manifest '{
 ### Node.js (Cloud Run, Railway, Docker)
 
 The template includes `src/tool-server/server-node.ts` as a standalone HTTP server entry.
+With `VITE_AUTH_MODE=federated`, also set `APP_PUBLIC_ORIGIN` (see the federated sign-in setup above).
 
 ```dockerfile
 FROM node:24-alpine

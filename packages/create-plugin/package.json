@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/create-plugin",
-    "version": "1.7.0-dev.20261120.100641Z",
+    "version": "1.7.0-dev.20261201.114024Z",
     "description": "CLI to create Vertesia plugins: UI plugins or tool servers",
     "type": "module",
     "bin": {
@@ -30,7 +30,7 @@
     "author": "Vertesia",
     "license": "Apache-2.0",
     "templateVersions": {
-        "@vertesia": "1.7.0-dev.20261120.100641Z",
+        "@vertesia": "1.7.0-dev.20261201.114024Z",
         "@llumiverse": "1.7.0-dev.20261120.100641Z"
     },
     "repository": {
@@ -48,13 +48,13 @@
         "@types/degit": "^3.10.0",
         "@types/node": "catalog:",
         "@types/prompts": "^2.4.9",
-        "@vercel/node": "31.0.0",
+        "@vercel/node": "31.0.2",
         "typescript": "^7.0.2"
     },
-    "gitHead": "0b4dcc5c9e17a0fdb8771fee841f98efac7e2a2c",
+    "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",
     "releaseIdentity": {
-        "source_sha": "0b4dcc5c9e17a0fdb8771fee841f98efac7e2a2c",
-        "dependency_sha": "03036cb597143f5875280772be09363dd03a815b",
-        "lock_sha256": "cb02511f3cf2336c054ce40df0fded2a938cf3f192df24b3f73586f0050a4ea0"
+        "source_sha": "633363d64293cb0ed55c87e9e0dee8c282158d01",
+        "dependency_sha": "e7693308271a1b9b327c374215f3b90ba9a092eb",
+        "lock_sha256": "fbd9e8bc5cd567fe10397180c9894ef8e438221448f9956cae87a82e57d88710"
     }
 }

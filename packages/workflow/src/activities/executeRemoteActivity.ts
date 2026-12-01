@@ -76,15 +76,19 @@ export async function executeRemoteActivity(
 
     let response: Response;
     try {
-        response = await safeFetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                Authorization: `Bearer ${payload.auth_token}`,
+        response = await client.fetchWithTokenVersionRecovery(
+            url,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    Authorization: `Bearer ${payload.auth_token}`,
+                },
+                body: JSON.stringify(executionPayload),
             },
-            body: JSON.stringify(executionPayload),
-        });
+            safeFetch,
+        );
     } catch (err: unknown) {
         if (err instanceof URLValidationError) {
             log.warn('Redirect blocked on remote activity endpoint', {
@@ -108,6 +112,7 @@ export async function executeRemoteActivity(
         // Network-level failure — let Temporal retry
         throw new Error(
             `Failed to reach remote activity endpoint (activity: ${activity_name}, endpoint: ${url}): ${message}`,
+            { cause: err },
         );
     }
 
