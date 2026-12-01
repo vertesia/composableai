@@ -23533,6 +23533,7 @@
       },
       "prompt": {
         "type": "string",
+        "minLength": 1,
         "description": "What the development task builds, as its request. Defaults to the description of the app. The App Builder sees the description of the app either way, so a prompt adds to it."
       }
     },

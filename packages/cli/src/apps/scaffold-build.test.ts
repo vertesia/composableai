@@ -1,6 +1,6 @@
 import type { AppBuildProgress } from '@vertesia/common';
 import { Command } from 'commander';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { followAppBuild, scaffoldApp } from './commands.js';
 
 const mocks = vi.hoisted(() => ({ getClient: vi.fn() }));
@@ -82,6 +82,10 @@ describe('scaffoldApp', () => {
 const stdoutIsTTY = process.stdout.isTTY;
 
 describe('scaffoldApp with a description', () => {
+    afterEach(() => {
+        process.exitCode = undefined;
+    });
+
     const build = { workflow_id: 'AppBuild:1', run_id: 'run-1', app_id: 'site' };
     const description = 'A recipe blog with one page per recipe';
 
@@ -241,6 +245,7 @@ describe('scaffoldApp with a description', () => {
                 `  Run: apps scaffolds create site --description '${description}'`,
         );
         expect(fake.apps.getDevelopmentTask).not.toHaveBeenCalled();
+        expect(process.exitCode).toBe(1);
     });
 
     it('only scaffolds the template with --no-develop, and asks for no model', async () => {
@@ -291,5 +296,6 @@ describe('scaffoldApp with a description', () => {
         expect(output).toContain('Development task initial did not start: Model not found');
         expect(output).toContain('Start it with: apps development-tasks start site initial --build-version --prompt');
         expect(output).toContain('To build your app, start a development task');
+        expect(process.exitCode).toBe(1);
     });
 });

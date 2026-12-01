@@ -87,14 +87,14 @@ export function registerAppVersionCommands(apps: Command, program: Command) {
             const client = await getClient(program);
             // By name: a server of an earlier release lists nothing for a record id.
             const appName = await client.apps.appName(appId);
-            const versions = (await client.apps.listVersions({ app_id: appName, limit: options.limit })).sort(
-                compareAppVersionsByBuild,
-            );
+            // The JSON keeps the server's order (the promoted version first); the lines read newest build first.
+            const listed = await client.apps.listVersions({ app_id: appName, limit: options.limit });
+            const versions = [...listed].sort(compareAppVersionsByBuild);
             // An empty list is only an answer for an app that exists: a mistyped name lists no versions either.
             if (!versions.length) await findApp(client, appId);
             const names = await client.refs.userNames(versions.map((version) => appVersionBuilder(version.created_by)));
             const lines = versions.map((version) => versionLine(summarizeAppVersion(version, names)));
-            printResult(options, versions, lines.length ? lines : ['No versions.']);
+            printResult(options, listed, lines.length ? lines : ['No versions.']);
         });
 
     versions

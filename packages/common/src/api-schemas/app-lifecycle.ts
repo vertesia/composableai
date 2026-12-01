@@ -143,6 +143,7 @@ export const AppScaffoldDevelopmentTaskRequestSchema = z
             }),
         prompt: z
             .string()
+            .min(1)
             .optional()
             .meta({
                 description:

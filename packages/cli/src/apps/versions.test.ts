@@ -133,6 +133,13 @@ describe('apps versions', () => {
             'v2: ready, not from a development task, built 2026-01-02T00:00:00.000Z by Ada Lovelace (record newer-record)',
             'v1: ready, promoted, not from a development task, built 2026-01-01T00:00:00.000Z by Ada Lovelace (record promoted-record)',
         ]);
+        // The JSON keeps the server's order, the promoted version first, for scripts that read it.
+        vi.mocked(console.log).mockClear();
+        await command('list', 'site', '--json');
+        expect(JSON.parse(printed()[0]).map((version: { id: string }) => version.id)).toEqual([
+            'promoted-record',
+            'newer-record',
+        ]);
     });
 
     it('shows the user ref when the user names cannot be read', async () => {

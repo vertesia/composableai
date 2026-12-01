@@ -263,17 +263,21 @@ export async function scaffoldApp(program: Command, appName: string, options: Sc
             ...scaffoldFailureLines(latest, run.app_id),
             `  Run: ${scaffoldCreateCommand(appName, options)}`,
         ]);
+        // A script must be able to tell the scaffold failed.
+        process.exitCode = 1;
         return;
     }
     // What the worker did, not what was asked: a worker from before development tasks reports none.
     const started = latest?.development_task;
     if (started && description) {
         printNotes(options, await developmentTaskStartedLines(client, run.app_id, started, description));
+        if (started.error) process.exitCode = 1;
     } else if (announced && latest?.status === 'completed' && description) {
         printNotes(options, [
             `The scaffold did not start development task ${announced.task_id}. Start it with: ` +
                 startTaskCommand(run.app_id, announced.task_id, description),
         ]);
+        process.exitCode = 1;
     }
     if (latest?.initial_version_build) {
         const template = await followInitialBuild(client, latest.initial_version_build);
