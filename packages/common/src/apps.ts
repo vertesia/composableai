@@ -695,7 +695,8 @@ export type CompositeAppCardOverrides = Wire.CompositeAppCardOverrides;
  *
  * If any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set,
  * access is granted when the user matches ANY list (OR logic).
- * All empty/absent means visible to everyone. Admin users bypass all checks.
+ * All empty/absent means visible to everyone. Users with account:admin bypass sidebar visibility checks.
+ * For sidebar items, the role rules "account:admin" and legacy "admin" use the effective account:admin permission.
  */
 export type CompositeAppNavItemPermissions = Wire.CompositeAppNavItemPermissions;
 
@@ -731,9 +732,7 @@ export interface CompositeAppMenuNavItem {
      * so the app is opened standalone rather than inside the Composite App shell.
      */
     openInAppPortal?: boolean;
-    /** Restrict visibility to users with effective account:admin permission. */
-    adminsOnly?: boolean;
-    /** Optional access control settings for this nav item. Ignored when adminsOnly is true. */
+    /** Optional access control settings for this nav item */
     permissions?: CompositeAppNavItemPermissions;
     /** Ordered child nav-items */
     children?: CompositeAppMenuNavItem[];

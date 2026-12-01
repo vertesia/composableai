@@ -68,13 +68,16 @@ export const CompositeAppNavItemPermissionsSchema = z
         usersAllowed: z.array(z.string()).meta({ description: 'User IDs who can see this item.' }).optional(),
         rolesAllowed: z
             .array(z.string())
-            .meta({ description: 'SystemRoles values (e.g. "developer", "manager") whose holders can see this item.' })
+            .meta({
+                description:
+                    'Role names whose holders can see this item. On sidebar items, "account:admin" and legacy "admin" require the effective account:admin permission.',
+            })
             .optional(),
     })
     .meta({
         id: 'CompositeAppNavItemPermissions',
         description:
-            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Admin users bypass all checks.',
+            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Users with account:admin bypass sidebar visibility checks.',
     });
 
 export const CompositeAppEntrySchema = z
@@ -561,14 +564,8 @@ export const CompositeAppMenuNavItemSchema: z.ZodType<CompositeAppMenuNavItem> =
                     'When true, this item navigates to the App Portal form of the URL (`/apps/<appName><route>`) instead of the Composite App form (`/app/<appName><route>`), so the app is opened standalone rather than inside the Composite App shell.',
             })
             .optional(),
-        adminsOnly: z
-            .boolean()
-            .meta({
-                description: 'When true, only users with the effective account:admin permission can see this item.',
-            })
-            .optional(),
         permissions: CompositeAppNavItemPermissionsSchema.meta({
-            description: 'Optional access control settings for this nav item. Ignored when adminsOnly is true.',
+            description: 'Optional access control settings for this nav item',
         }).optional(),
         get children() {
             return z.array(CompositeAppMenuNavItemSchema).meta({ description: 'Ordered child nav-items' }).optional();

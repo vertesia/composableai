@@ -27341,11 +27341,11 @@
         "items": {
           "type": "string"
         },
-        "description": "SystemRoles values (e.g. \"developer\", \"manager\") whose holders can see this item."
+        "description": "Role names whose holders can see this item. On sidebar items, \"account:admin\" and legacy \"admin\" require the effective account:admin permission."
       }
     },
     "additionalProperties": false,
-    "description": "Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Admin users bypass all checks."
+    "description": "Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Users with account:admin bypass sidebar visibility checks."
   },
   "CompositeAppEntry": {
     "type": "object",
@@ -27575,13 +27575,9 @@
         "type": "boolean",
         "description": "When true, this item navigates to the App Portal form of the URL (`/apps/<appName><route>`) instead of the Composite App form (`/app/<appName><route>`), so the app is opened standalone rather than inside the Composite App shell."
       },
-      "adminsOnly": {
-        "type": "boolean",
-        "description": "When true, only users with the effective account:admin permission can see this item."
-      },
       "permissions": {
         "$ref": "#/components/schemas/CompositeAppNavItemPermissions",
-        "description": "Optional access control settings for this nav item. Ignored when adminsOnly is true."
+        "description": "Optional access control settings for this nav item"
       },
       "children": {
         "type": "array",
