@@ -26584,7 +26584,7 @@
       },
       "timeout": {
         "type": "number",
-        "description": "Script execution timeout in seconds. Defaults to 300 and is capped at 600."
+        "description": "Timeout in seconds. Script nodes: execution timeout, default 300, capped at 600. `a2a` nodes: one deadline across waiting on the remote agent and on people, default 3600, capped at 604800."
       },
       "interaction": {
         "type": "string"
@@ -26694,6 +26694,9 @@
       "task": {
         "$ref": "#/components/schemas/HumanTaskDefinition"
       },
+      "a2a": {
+        "$ref": "#/components/schemas/A2ANodeConfig"
+      },
       "foreach": {
         "type": "string"
       },
@@ -26756,6 +26759,7 @@
       "script",
       "process",
       "human_task",
+      "a2a",
       "foreach",
       "branch",
       "condition",
@@ -26888,6 +26892,37 @@
       "select",
       "text"
     ]
+  },
+  "A2ANodeConfig": {
+    "type": "object",
+    "properties": {
+      "agent": {
+        "type": "string",
+        "description": "Namespace of the installed A2A collection to delegate to."
+      },
+      "on_input_required": {
+        "$ref": "#/components/schemas/A2AInputRequiredPolicy",
+        "description": "Defaults to `fail`."
+      },
+      "max_input_turns": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "description": "How many questions from the remote agent the node answers before it fails. Defaults to 3. Only used with `on_input_required: human_task`."
+      }
+    },
+    "required": [
+      "agent"
+    ],
+    "description": "Configuration of an `a2a` node, which delegates a task to a remote agent over A2A."
+  },
+  "A2AInputRequiredPolicy": {
+    "type": "string",
+    "enum": [
+      "human_task",
+      "fail"
+    ],
+    "description": "What an `a2a` node does when the remote agent asks for input: `human_task` asks the people of the node `task` and sends their answer back; `fail` fails the node and cancels the remote task."
   },
   "ParallelCollectDefinition": {
     "type": "object",

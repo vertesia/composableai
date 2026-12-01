@@ -8150,6 +8150,7 @@ export type ProcessNodeType =
     | 'script'
     | 'process'
     | 'human_task'
+    | 'a2a'
     | 'foreach'
     | 'branch'
     | 'condition'
@@ -8242,6 +8243,12 @@ export type HumanTaskDefinition = {
     description?: string | undefined;
     assignee?: string | undefined;
     fields: TaskField[];
+};
+export type A2AInputRequiredPolicy = 'human_task' | 'fail';
+export type A2ANodeConfig = {
+    agent: string;
+    on_input_required?: A2AInputRequiredPolicy | undefined;
+    max_input_turns?: number | undefined;
 };
 export type ProcessNodeReturnsDefinition = {
     from?: string | undefined;

@@ -3537,6 +3537,11 @@ interface Checks {
         W.HumanTaskDefinition,
         z.infer<typeof import('./api-schemas/process.js').HumanTaskDefinitionSchema>
     >;
+    A2AInputRequiredPolicy: Same<
+        W.A2AInputRequiredPolicy,
+        z.infer<typeof import('./api-schemas/process.js').A2AInputRequiredPolicySchema>
+    >;
+    A2ANodeConfig: Same<W.A2ANodeConfig, z.infer<typeof import('./api-schemas/process.js').A2ANodeConfigSchema>>;
     ProcessNodeReturnsDefinition: Same<
         W.ProcessNodeReturnsDefinition,
         z.infer<typeof import('./api-schemas/process.js').ProcessNodeReturnsDefinitionSchema>
@@ -11901,6 +11906,8 @@ const checks: Checks = {
     TransitionDefinition: true,
     BranchDefinition: true,
     HumanTaskDefinition: true,
+    A2AInputRequiredPolicy: true,
+    A2ANodeConfig: true,
     ProcessNodeReturnsDefinition: true,
     ParallelCollectDefinition: true,
     ProcessContextDefinition: true,
@@ -13812,6 +13819,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(2867);
+        expect(Object.keys(checks)).toHaveLength(2869);
     });
 });
