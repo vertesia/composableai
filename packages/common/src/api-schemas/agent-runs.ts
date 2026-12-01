@@ -1338,6 +1338,15 @@ export const CompactMessageSchema = z
             })
             .optional(),
         ts: z.number().meta({ description: 'Timestamp (only for stored/persisted messages)' }).optional(),
+        seq: z
+            .number()
+            .int()
+            .meta({
+                description:
+                    'Position of the message in its run, from 1, in the order the messages were stored. Only on ' +
+                    'messages stored since it was introduced; never on streaming chunks.',
+            })
+            .optional(),
         i: z
             .string()
             .meta({ description: 'Activity ID for deduplication between streaming chunks and final messages' })
@@ -1635,6 +1644,16 @@ export const SearchAgentRunsQuerySchema = z
 
 export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
     skipHistory: z.boolean().optional(),
+    since_seq: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
+                'Messages without a `seq` are still filtered by `since`.',
+        })
+        .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z

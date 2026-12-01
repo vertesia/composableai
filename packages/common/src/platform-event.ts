@@ -215,6 +215,9 @@ export type DashboardExportFinishedEventData = Wire.DashboardExportFinishedEvent
 export type DocumentIntakeFinishedFeedItem = Wire.DocumentIntakeFinishedFeedItem;
 
 export type AgentRunCompletedFeedItem = Wire.AgentRunCompletedFeedItem;
+export type AgentRunFeedStatus = Wire.AgentRunFeedStatus;
+export type AgentRunStatusChangedEventData = Wire.AgentRunStatusChangedEventData;
+export type AgentRunStatusChangedFeedItem = Wire.AgentRunStatusChangedFeedItem;
 
 export type DataImportFinishedFeedItem = Wire.DataImportFinishedFeedItem;
 
