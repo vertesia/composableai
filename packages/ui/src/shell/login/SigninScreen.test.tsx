@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Button } from '@vertesia/ui/core';
 import { Env } from '@vertesia/ui/env';
-import { CredentialError } from '@vertesia/ui/session';
+import { CredentialError, FederatedSignInRequiredError, FederatedSignOutIncompleteError } from '@vertesia/ui/session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type SignInScreenViewProps, SigninScreen } from './SigninScreen';
 
@@ -10,6 +10,11 @@ const session = {
     user: undefined as { name: string } | undefined,
     authError: undefined as Error | undefined,
     signOut: vi.fn(),
+    logout: vi.fn(),
+    // The real one starts the app's sign-in first; what follows is covered by UserSession's tests.
+    signInFederated: async () => {
+        await Env.federation?.signIn?.();
+    },
 };
 vi.mock('@vertesia/ui/session', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@vertesia/ui/session')>()),
@@ -100,5 +105,66 @@ describe('custom sign-in presentation', () => {
         render(<SigninScreen preservePath />);
         expect(screen.queryByText('My application login')).toBeNull();
         expect(screen.getByRole('link', { name: /privacy policy/i })).toBeTruthy();
+    });
+});
+
+describe('federated sign-in page', () => {
+    const signIn = vi.fn();
+    beforeEach(() => {
+        signIn.mockReset();
+        Env.init({
+            version: '1.0.0',
+            isLocalDev: true,
+            isDocker: false,
+            type: 'development',
+            name: 'Test application',
+            endpoints: {
+                studio: 'https://studio.example.test',
+                zeno: 'https://store.example.test',
+                sts: 'https://sts.example.test',
+            },
+            federation: { getToken: vi.fn(), signIn },
+        });
+        session.isLoading = false;
+        session.user = undefined;
+        session.authError = undefined;
+        sessionStorage.clear();
+    });
+    afterEach(cleanup);
+
+    it("hands off to the app's sign-in after a sign-out instead of Vertesia's steps", () => {
+        render(<SigninScreen preservePath />);
+        // No email step, provider list or tenant lookup: only the app's own sign-in.
+        expect(screen.queryByRole('textbox')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+        expect(signIn).toHaveBeenCalledOnce();
+    });
+
+    it('shows a refusal with a way to sign in again, without starting it', () => {
+        session.authError = new FederatedSignInRequiredError(new Error('invalid_grant'), true);
+        render(<SigninScreen preservePath />);
+        expect(screen.getByText('Access refused')).toBeTruthy();
+        expect(signIn).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
+        expect(signIn).toHaveBeenCalledOnce();
+    });
+
+    it('offers a retry, not a sign-in, when the exchange failed for another reason', () => {
+        session.authError = new Error('Service unavailable');
+        render(<SigninScreen preservePath />);
+        expect(screen.getByText('Sign-in could not complete')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    });
+
+    it('offers to sign out again, not to sign in, when the app could not end its session', () => {
+        session.logout.mockClear();
+        session.authError = new FederatedSignOutIncompleteError(new Error('HTTP 503'));
+        render(<SigninScreen preservePath />);
+        expect(screen.getByText('Sign-out not confirmed')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Sign out again' }));
+        expect(session.logout).toHaveBeenCalledOnce();
+        expect(signIn).not.toHaveBeenCalled();
     });
 });

@@ -6091,6 +6091,7 @@ export type OidcFederationConnectionPayload = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | null | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds?: number | undefined;
     enabled: boolean;
@@ -6111,6 +6112,7 @@ export type OidcFederationConnection = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds: number;
     enabled: boolean;

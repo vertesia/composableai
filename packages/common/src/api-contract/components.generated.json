@@ -9239,6 +9239,19 @@
         },
         "description": "Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant."
       },
+      "app_name": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one."
+      },
       "max_token_ttl_seconds": {
         "type": "integer",
         "minimum": 30,
@@ -9359,6 +9372,12 @@
           "minLength": 1
         },
         "description": "Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app."
       },
       "max_token_ttl_seconds": {
         "type": "integer",

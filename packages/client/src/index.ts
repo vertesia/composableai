@@ -6,6 +6,7 @@ export { default as A2AConnectionsApi } from './A2AConnectionsApi.js';
 export * from './client.js';
 export { default as DelegationGrantsApi } from './DelegationGrantsApi.js';
 export type { ExecuteInteractionRequestOptions } from './execute.js';
+export * from './federation.js';
 export type { GroupsQueryOptions } from './GroupsApi.js';
 export * from './InteractionBase.js';
 export * from './InteractionOutput.js';

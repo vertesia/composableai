@@ -521,6 +521,10 @@ export const OidcFederationConnectionPayloadSchema = z
             description:
                 'Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant.',
         }),
+        app_name: z.string().min(1).max(200).nullable().optional().meta({
+            description:
+                'Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one.',
+        }),
         max_token_ttl_seconds: z.number().int().min(30).max(300),
         max_subject_token_age_seconds: z.number().int().min(30).max(86400).optional().meta({
             description:
@@ -530,6 +534,10 @@ export const OidcFederationConnectionPayloadSchema = z
     })
     .meta({ id: 'OidcFederationConnectionPayload' });
 export const OidcFederationConnectionSchema = OidcFederationConnectionPayloadSchema.extend({
+    app_name: z.string().min(1).max(200).optional().meta({
+        description:
+            'The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app.',
+    }),
     id: federationId,
     account_id: federationId,
     max_subject_token_age_seconds: z.number().int().min(30).max(86400),

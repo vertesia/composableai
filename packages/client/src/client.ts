@@ -348,6 +348,12 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         return super.withAuthCallback(authCb);
     }
 
+    /** Keep store and composable clients synchronized on the 401 handler too. */
+    withUnauthorizedHandler(handler?: (() => Promise<boolean>) | null) {
+        this.store.withUnauthorizedHandler(handler);
+        return super.withUnauthorizedHandler(handler);
+    }
+
     withRetryPolicy(policy?: IRequestRetryPolicy | null) {
         this.store.withRetryPolicy(policy);
         return super.withRetryPolicy(policy);
