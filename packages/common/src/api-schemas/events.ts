@@ -1005,11 +1005,13 @@ export const StreamEventDeliveriesQuerySchema = z
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
 
-export const EventFeedTypeSchema = z.enum(['document_intake_finished', 'agent_run_completed']).meta({
-    id: 'EventFeedType',
-    description:
-        'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.',
-});
+export const EventFeedTypeSchema = z
+    .enum(['document_intake_finished', 'agent_run_completed', 'data_import_finished'])
+    .meta({
+        id: 'EventFeedType',
+        description:
+            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `data_import_finished`: a row import into a data store ended, completed or failed.',
+    });
 
 export const DocumentIntakeFinishedEventDataSchema = z
     .strictObject({
@@ -1027,10 +1029,28 @@ export const AgentRunCompletedEventDataSchema = z
     })
     .meta({ id: 'AgentRunCompletedEventData' });
 
+export const DataImportFinishedEventDataSchema = z
+    .strictObject({
+        store_id: z.string().meta({ description: 'The data store the rows were imported into.' }),
+        import_id: z.string().meta({ description: 'The import job, as returned when the import was started.' }),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the import ended: `completed` when its rows are published as the current version, else `failed`, with nothing written.',
+        }),
+        rows_imported: z
+            .number()
+            .int()
+            .min(0)
+            .meta({ description: 'The number of rows imported, for a completed import.' })
+            .optional(),
+    })
+    .meta({ id: 'DataImportFinishedEventData' });
+
 /** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
 export const EVENT_FEED_DATA_SCHEMAS = {
     document_intake_finished: DocumentIntakeFinishedEventDataSchema,
     agent_run_completed: AgentRunCompletedEventDataSchema,
+    data_import_finished: DataImportFinishedEventDataSchema,
 } as const satisfies Record<Wire.EventFeedType, z.ZodType>;
 
 export const PollEventFeedPayloadSchema = z
@@ -1065,7 +1085,7 @@ export const PollEventFeedPayloadSchema = z
             .min(1)
             .meta({
                 description:
-                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`.',
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`, a data store ID for `data_import_finished`.',
             })
             .optional(),
     })
@@ -1091,8 +1111,22 @@ export const AgentRunCompletedFeedItemSchema = z
     })
     .meta({ id: 'AgentRunCompletedFeedItem' });
 
+export const DataImportFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('data_import_finished'),
+        resource_id: z.string().meta({ description: 'The data store ID.' }),
+        data: DataImportFinishedEventDataSchema,
+    })
+    .meta({ id: 'DataImportFinishedFeedItem' });
+
 export const EventFeedItemSchema = z
-    .discriminatedUnion('type', [DocumentIntakeFinishedFeedItemSchema, AgentRunCompletedFeedItemSchema])
+    .discriminatedUnion('type', [
+        DocumentIntakeFinishedFeedItemSchema,
+        AgentRunCompletedFeedItemSchema,
+        DataImportFinishedFeedItemSchema,
+    ])
     .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
 
 export const PollEventFeedResponseSchema = z
