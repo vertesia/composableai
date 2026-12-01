@@ -34537,6 +34537,12 @@
         "type": "number",
         "description": "Timestamp (only for stored/persisted messages)"
       },
+      "seq": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Position of the message in its run, from 1, in the order the messages were stored. Only on messages stored since it was introduced; never on streaming chunks."
+      },
       "i": {
         "type": "string",
         "description": "Activity ID for deduplication between streaming chunks and final messages"
@@ -37875,9 +37881,10 @@
     "type": "string",
     "enum": [
       "document_intake_finished",
-      "agent_run_completed"
+      "agent_run_completed",
+      "agent_run_status_changed"
     ],
-    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully."
+    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended."
   },
   "DocumentIntakeFinishedEventData": {
     "type": "object",
@@ -37984,6 +37991,74 @@
     ],
     "additionalProperties": false
   },
+  "AgentRunFeedStatus": {
+    "type": "string",
+    "enum": [
+      "working",
+      "idle",
+      "input_required",
+      "completed",
+      "failed",
+      "canceled"
+    ],
+    "description": "The state an agent run moved to: `working`; `idle`, an interactive run waiting for its next message; `input_required`, a question of the agent waiting for its answer; or how it ended."
+  },
+  "AgentRunStatusChangedEventData": {
+    "type": "object",
+    "properties": {
+      "agent_run_id": {
+        "type": "string",
+        "description": "The agent run whose status changed."
+      },
+      "status": {
+        "$ref": "#/components/schemas/AgentRunFeedStatus"
+      },
+      "message_seq": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader behind later turns finds the question of this transition."
+      }
+    },
+    "required": [
+      "agent_run_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunStatusChangedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "agent_run_status_changed"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The agent run ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/AgentRunStatusChangedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
   "EventFeedItem": {
     "oneOf": [
       {
@@ -37991,13 +38066,17 @@
       },
       {
         "$ref": "#/components/schemas/AgentRunCompletedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/AgentRunStatusChangedFeedItem"
       }
     ],
     "discriminator": {
       "propertyName": "type",
       "mapping": {
         "document_intake_finished": "#/components/schemas/DocumentIntakeFinishedFeedItem",
-        "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem"
+        "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem",
+        "agent_run_status_changed": "#/components/schemas/AgentRunStatusChangedFeedItem"
       }
     },
     "type": "object",
@@ -38038,7 +38117,7 @@
       "resource_id": {
         "type": "string",
         "minLength": 1,
-        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`."
+        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`."
       }
     },
     "required": [
@@ -45633,6 +45712,12 @@
       },
       "skipHistory": {
         "type": "boolean"
+      },
+      "since_seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. Messages without a `seq` are still filtered by `since`."
       }
     }
   },

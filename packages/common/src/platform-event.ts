@@ -209,6 +209,9 @@ export type AgentRunCompletedEventData = Wire.AgentRunCompletedEventData;
 export type DocumentIntakeFinishedFeedItem = Wire.DocumentIntakeFinishedFeedItem;
 
 export type AgentRunCompletedFeedItem = Wire.AgentRunCompletedFeedItem;
+export type AgentRunFeedStatus = Wire.AgentRunFeedStatus;
+export type AgentRunStatusChangedEventData = Wire.AgentRunStatusChangedEventData;
+export type AgentRunStatusChangedFeedItem = Wire.AgentRunStatusChangedFeedItem;
 
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem = Wire.EventFeedItem;
