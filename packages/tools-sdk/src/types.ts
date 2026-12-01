@@ -198,6 +198,12 @@ export interface Tool<ParamsT extends object = object> extends ToolDefinition {
     approval_class?: ToolApprovalClassification;
 
     /**
+     * Names of the project tool secrets this tool reads from `payload.metadata.secrets`. The platform sends only
+     * these, and refuses the call before sending it while one is missing or not shared with the app.
+     */
+    required_secrets?: string[];
+
+    /**
      * Optional filter to check if the tool is enabled for the given project configuration.
      * This can be used to dynamically enable/disable tools based on project settings, environment variables, or any other logic.
      * If no filter is provided, the tool will be enabled by default.

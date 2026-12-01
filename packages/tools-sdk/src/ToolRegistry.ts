@@ -29,6 +29,7 @@ export class ToolRegistry {
             default: tool.default,
             ...(tool.annotations ? { annotations: tool.annotations } : {}),
             ...(tool.approval_class ? { approval_class: tool.approval_class } : {}),
+            ...(tool.required_secrets?.length ? { required_secrets: tool.required_secrets } : {}),
         });
         let tools = Object.values(this.registry);
         if (context) {

@@ -104,9 +104,19 @@ export const ToolSecretNameSchema = z
 export const ToolSecretDetailsSchema = z
     .strictObject({
         description: z.string().optional(),
-        allowed_apps: z.array(z.string()).meta({
-            description: 'Names of the apps whose tools receive this secret. Empty means no app receives it.',
+        allowed_app_ids: z.array(z.string()).meta({
+            description:
+                'IDs of the apps whose tools may receive this secret, each for the hosts its endpoint used when the ' +
+                'grant was saved. Empty means no app receives it.',
         }),
+        reapproval_required_app_ids: z
+            .array(z.string())
+            .meta({
+                description:
+                    'Allowed apps whose endpoint has since moved to another host. Their tools receive nothing until ' +
+                    'the secret is saved again with them allowed.',
+            })
+            .optional(),
         has_value: z.boolean(),
         value_hint: z
             .string()
@@ -119,7 +129,7 @@ export const CreateToolSecretSchema = z
     .strictObject({
         name: ToolSecretNameSchema,
         description: z.string().optional(),
-        allowed_apps: z.array(z.string()),
+        allowed_app_ids: z.array(z.string()).meta({ description: 'IDs of the apps whose tools receive this secret.' }),
         enabled: z.boolean().optional(),
         value: z.string().min(1).meta({ description: 'The secret value. Write-only: it is never returned.' }),
     })
@@ -128,7 +138,12 @@ export const CreateToolSecretSchema = z
 export const UpdateToolSecretSchema = z
     .strictObject({
         description: z.string().optional(),
-        allowed_apps: z.array(z.string()).optional(),
+        allowed_app_ids: z
+            .array(z.string())
+            .meta({
+                description: 'Replaces the allowed apps. Saving an app again approves the hosts its endpoint uses now.',
+            })
+            .optional(),
         enabled: z.boolean().optional(),
         value: z
             .string()

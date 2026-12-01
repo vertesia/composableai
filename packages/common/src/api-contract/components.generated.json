@@ -23822,6 +23822,13 @@
       "approval_class": {
         "$ref": "#/components/schemas/AgentToolApprovalClass",
         "description": "Approval classification used by interactive agent approval modes. Use `requires_confirmation` for actions that must prompt even in full-control mode."
+      },
+      "required_secrets": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Names of the project tool secrets this tool reads from `metadata.secrets`. Only these are sent to it, and a call is refused before it is sent while one of them is missing or not shared with the app."
       }
     },
     "required": [
@@ -25110,12 +25117,19 @@
       "description": {
         "type": "string"
       },
-      "allowed_apps": {
+      "allowed_app_ids": {
         "type": "array",
         "items": {
           "type": "string"
         },
-        "description": "Names of the apps whose tools receive this secret. Empty means no app receives it."
+        "description": "IDs of the apps whose tools may receive this secret, each for the hosts its endpoint used when the grant was saved. Empty means no app receives it."
+      },
+      "reapproval_required_app_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Allowed apps whose endpoint has since moved to another host. Their tools receive nothing until the secret is saved again with them allowed."
       },
       "has_value": {
         "type": "boolean"
@@ -25126,7 +25140,7 @@
       }
     },
     "required": [
-      "allowed_apps",
+      "allowed_app_ids",
       "has_value"
     ],
     "additionalProperties": false
@@ -25140,11 +25154,12 @@
       "description": {
         "type": "string"
       },
-      "allowed_apps": {
+      "allowed_app_ids": {
         "type": "array",
         "items": {
           "type": "string"
-        }
+        },
+        "description": "IDs of the apps whose tools receive this secret."
       },
       "enabled": {
         "type": "boolean"
@@ -25157,7 +25172,7 @@
     },
     "required": [
       "name",
-      "allowed_apps",
+      "allowed_app_ids",
       "value"
     ],
     "additionalProperties": false
@@ -25168,11 +25183,12 @@
       "description": {
         "type": "string"
       },
-      "allowed_apps": {
+      "allowed_app_ids": {
         "type": "array",
         "items": {
           "type": "string"
-        }
+        },
+        "description": "Replaces the allowed apps. Saving an app again approves the hosts its endpoint uses now."
       },
       "enabled": {
         "type": "boolean"

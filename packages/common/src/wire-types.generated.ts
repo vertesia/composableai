@@ -657,6 +657,7 @@ export type AgentToolDefinition = {
     tools?: string[] | undefined;
     annotations?: MCPToolAnnotations | undefined;
     approval_class?: AgentToolApprovalClass | undefined;
+    required_secrets?: string[] | undefined;
 };
 /**
  * Definition of a remote activity exposed by a tool server for use in DSL workflows.
@@ -7567,20 +7568,21 @@ export type SecretKind = 'website_credential' | 'tool_secret';
 export type ToolSecretName = string;
 export type ToolSecretDetails = {
     description?: string | undefined;
-    allowed_apps: string[];
+    allowed_app_ids: string[];
+    reapproval_required_app_ids?: string[] | undefined;
     has_value: boolean;
     value_hint?: string | undefined;
 };
 export type CreateToolSecret = {
     name: ToolSecretName;
     description?: string | undefined;
-    allowed_apps: string[];
+    allowed_app_ids: string[];
     enabled?: boolean | undefined;
     value: string;
 };
 export type UpdateToolSecret = {
     description?: string | undefined;
-    allowed_apps?: string[] | undefined;
+    allowed_app_ids?: string[] | undefined;
     enabled?: boolean | undefined;
     value?: string | undefined;
 };

@@ -710,6 +710,15 @@ export const AgentToolDefinitionSchema = z
             description:
                 'Approval classification used by interactive agent approval modes. Use `requires_confirmation` for actions that must prompt even in full-control mode.',
         }).optional(),
+        required_secrets: z
+            .array(z.string())
+            .meta({
+                description:
+                    'Names of the project tool secrets this tool reads from `metadata.secrets`. Only these are sent ' +
+                    'to it, and a call is refused before it is sent while one of them is missing or not shared with ' +
+                    'the app.',
+            })
+            .optional(),
     })
     .meta({
         id: 'AgentToolDefinition',
