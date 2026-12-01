@@ -679,6 +679,7 @@ export type A2AConnection = {
     approved_by?: string | undefined;
     api_key_configured?: boolean | undefined;
     oauth_provider_id?: string | undefined;
+    oauth_grant?: 'shared' | 'per_user' | undefined;
     card?: A2AAgentCardSummary | undefined;
 };
 export type ApproveA2AConnectionPayload = {

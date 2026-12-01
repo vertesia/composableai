@@ -91,6 +91,15 @@ export const A2AConnectionSchema = z
                     'For an agent that takes OAuth tokens: the provider approved with the endpoint. When it takes the ' +
                     "grant of the person running a process, that person connects to it for the endpoint's resource.",
             }),
+        oauth_grant: z
+            .enum(['shared', 'per_user'])
+            .optional()
+            .meta({
+                description:
+                    "For an agent that takes OAuth tokens: 'per_user' when each person running a process connects " +
+                    "their own account for the endpoint's resource, 'shared' when the installation's client " +
+                    'credentials are used.',
+            }),
         card: A2AAgentCardSummarySchema.optional().meta({
             description:
                 "The agent's card as read at approval, with the installation's credential when the agent serves an " +
