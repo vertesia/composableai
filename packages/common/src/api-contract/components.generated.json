@@ -7811,7 +7811,7 @@
       "namespace"
     ],
     "additionalProperties": false,
-    "description": "A remote agent reached over the A2A protocol (1.0, JSON-RPC). `url` is its agent card, or the base URL the card is served under. Process `a2a` nodes delegate tasks to it."
+    "description": "A remote agent reached over the A2A protocol (1.0 or 0.3, JSON-RPC). `url` is its agent card, or the base URL the card is served under. Process `a2a` nodes delegate tasks to it."
   },
   "McpConnectionParameter": {
     "anyOf": [
@@ -19519,7 +19519,7 @@
       },
       "rpc_url": {
         "type": "string",
-        "description": "The JSON-RPC endpoint the card advertises for A2A 1.0. Absent when the card offers none, which Vertesia cannot call."
+        "description": "The JSON-RPC endpoint the card advertises for A2A 1.0 or 0.3. Absent when the card offers none, which Vertesia cannot call."
       },
       "protocol_version": {
         "type": "string"

@@ -26,7 +26,7 @@ export const A2AAgentCardSummarySchema = z
             .optional()
             .meta({
                 description:
-                    'The JSON-RPC endpoint the card advertises for A2A 1.0. Absent when the card offers none, which ' +
+                    'The JSON-RPC endpoint the card advertises for A2A 1.0 or 0.3. Absent when the card offers none, which ' +
                     'Vertesia cannot call.',
             }),
         protocol_version: z.string().optional(),

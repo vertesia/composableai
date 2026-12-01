@@ -389,7 +389,7 @@ export const A2AToolCollectionObjectSchema = z
     .meta({
         id: 'A2AToolCollectionObject',
         description:
-            'A remote agent reached over the A2A protocol (1.0, JSON-RPC). `url` is its agent card, or the base ' +
+            'A remote agent reached over the A2A protocol (1.0 or 0.3, JSON-RPC). `url` is its agent card, or the base ' +
             'URL the card is served under. Process `a2a` nodes delegate tasks to it.',
     });
 
