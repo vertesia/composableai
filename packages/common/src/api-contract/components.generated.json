@@ -7760,8 +7760,13 @@
         "description": "The URL endpoint for the tool collection"
       },
       "auth": {
-        "$ref": "#/components/schemas/ToolCollectionAuthType",
-        "description": "Optional authentication type required for this tool collection"
+        "type": "string",
+        "enum": [
+          "none",
+          "oauth",
+          "api_key"
+        ],
+        "description": "How the agent is called: 'none' without a credential, 'api_key' with the installation's API key, 'oauth' with a token from `oauth_provider` requested for the approved endpoint."
       },
       "type": {
         "type": "string",
@@ -19671,11 +19676,12 @@
       },
       "rpc_tenant": {
         "type": "string",
-        "description": "The tenant the manager reviewed with the endpoint, if the card named one. When given, approval fails if the card now names another one."
+        "description": "The tenant the manager reviewed with the endpoint, or an empty string when the card named none. Approval fails if the card now names another one."
       }
     },
     "required": [
-      "rpc_url"
+      "rpc_url",
+      "rpc_tenant"
     ],
     "additionalProperties": false
   },

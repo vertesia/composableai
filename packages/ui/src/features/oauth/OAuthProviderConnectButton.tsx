@@ -2,7 +2,7 @@ import type { OAuthProviderAuthStatus } from '@vertesia/common';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { CheckCircle2, ExternalLink } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Spinner, useToast } from '../../core/index.js';
 import { OAuthStatusUnknown } from './OAuthStatusUnknown.js';
 import { isOAuthStatusUnknownError, oauthErrorDetail } from './oauthStatusError.js';
@@ -36,17 +36,22 @@ export function OAuthProviderConnectButton({
     const [authenticating, setAuthenticating] = useState(false);
     const [disconnecting, setDisconnecting] = useState(false);
 
+    // Only the latest status request updates the button: a slower answer for a previous resource is discarded.
+    const statusRequest = useRef(0);
     const loadStatus = useCallback(async () => {
+        const request = ++statusRequest.current;
         try {
             setLoading(true);
             const data = await client.oauthProviders.getStatus(oauthProviderId, resource ? { resource } : {});
+            if (request !== statusRequest.current) return;
             setStatus(data);
             setStatusUnknown(false);
         } catch (err: unknown) {
+            if (request !== statusRequest.current) return;
             console.error('Failed to load OAuth provider status:', err);
             setStatusUnknown(isOAuthStatusUnknownError(err));
         } finally {
-            setLoading(false);
+            if (request === statusRequest.current) setLoading(false);
         }
     }, [client, oauthProviderId, resource]);
 

@@ -20,11 +20,10 @@ export default class A2AConnectionsApi extends ApiTopic {
     /**
      * Approves the JSON-RPC endpoint of an agent. `rpcUrl` is the endpoint the caller reviewed, and `rpcTenant` the
      * tenant the card named for it (an empty string for none): the request fails with 409 when the card now
-     * advertises another endpoint, or, when `rpcTenant` is given, another tenant.
+     * advertises another endpoint or another tenant.
      */
-    approve(appInstallId: string, collectionId: string, rpcUrl: string, rpcTenant?: string): Promise<A2AConnection> {
-        const payload: ApproveA2AConnectionPayload = { rpc_url: rpcUrl };
-        if (rpcTenant !== undefined) payload.rpc_tenant = rpcTenant;
+    approve(appInstallId: string, collectionId: string, rpcUrl: string, rpcTenant: string): Promise<A2AConnection> {
+        const payload: ApproveA2AConnectionPayload = { rpc_url: rpcUrl, rpc_tenant: rpcTenant };
         return this.post(`/${appInstallId}/${collectionId}/approve`, { payload });
     }
 

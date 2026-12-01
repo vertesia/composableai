@@ -628,7 +628,7 @@ export type VertesiaSDKToolCollectionObject = {
 /** A remote agent reached over A2A, which process `a2a` nodes delegate tasks to. */
 export type A2AToolCollectionObject = {
     url: string;
-    auth?: ToolCollectionAuthType | undefined;
+    auth?: 'none' | 'oauth' | 'api_key' | undefined;
     type: 'a2a';
     id: string;
     namespace: string;
@@ -683,7 +683,7 @@ export type A2AConnection = {
 };
 export type ApproveA2AConnectionPayload = {
     rpc_url: string;
-    rpc_tenant?: string | undefined;
+    rpc_tenant: string;
 };
 export type ResolveA2AConnectionRequest = {
     agent: string;

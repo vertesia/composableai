@@ -345,6 +345,14 @@ export const VertesiaSDKToolCollectionObjectSchema = z
 export const A2AToolCollectionObjectSchema = z
     .strictObject({
         ...toolCollectionBaseShape,
+        auth: z
+            .enum(['none', 'oauth', 'api_key'])
+            .optional()
+            .meta({
+                description:
+                    "How the agent is called: 'none' without a credential, 'api_key' with the installation's API key, " +
+                    "'oauth' with a token from `oauth_provider` requested for the approved endpoint.",
+            }),
         type: z.literal('a2a'),
         id: z.string().meta({
             description:

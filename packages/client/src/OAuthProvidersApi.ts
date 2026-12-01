@@ -78,5 +78,6 @@ export default class OAuthProvidersApi extends ApiTopic {
 }
 
 function grantQuery(query: OAuthProviderGrantQuery): { query: { resource: string } } | undefined {
-    return query.resource ? { query: { resource: query.resource } } : undefined;
+    // An empty resource goes to the server, which rejects it: only an omitted one names the grant bound to none.
+    return query.resource !== undefined ? { query: { resource: query.resource } } : undefined;
 }

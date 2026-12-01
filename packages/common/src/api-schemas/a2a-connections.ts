@@ -107,14 +107,11 @@ export const ApproveA2AConnectionPayloadSchema = z
             description:
                 'The JSON-RPC endpoint the manager reviewed. Approval fails if the card now advertises another one.',
         }),
-        rpc_tenant: z
-            .string()
-            .optional()
-            .meta({
-                description:
-                    'The tenant the manager reviewed with the endpoint, if the card named one. When given, approval ' +
-                    'fails if the card now names another one.',
-            }),
+        rpc_tenant: z.string().meta({
+            description:
+                'The tenant the manager reviewed with the endpoint, or an empty string when the card named none. ' +
+                'Approval fails if the card now names another one.',
+        }),
     })
     .meta({ id: 'ApproveA2AConnectionPayload' });
 
