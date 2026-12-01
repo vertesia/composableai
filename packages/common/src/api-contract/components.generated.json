@@ -37441,6 +37441,212 @@
     ],
     "additionalProperties": false
   },
+  "EventFeedType": {
+    "type": "string",
+    "enum": [
+      "document_intake_finished",
+      "agent_run_completed"
+    ],
+    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully."
+  },
+  "DocumentIntakeFinishedEventData": {
+    "type": "object",
+    "properties": {
+      "object_id": {
+        "type": "string",
+        "description": "The document whose intake ended."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed"
+        ],
+        "description": "How the intake ended: `completed` when the document is ready, else `failed`."
+      }
+    },
+    "required": [
+      "object_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunCompletedEventData": {
+    "type": "object",
+    "properties": {
+      "agent_run_id": {
+        "type": "string",
+        "description": "The agent run that completed."
+      },
+      "interaction": {
+        "type": "string",
+        "description": "The interaction the run executed, when known."
+      }
+    },
+    "required": [
+      "agent_run_id"
+    ],
+    "additionalProperties": false
+  },
+  "DocumentIntakeFinishedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "document_intake_finished"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The document ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/DocumentIntakeFinishedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunCompletedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "agent_run_completed"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The agent run ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/AgentRunCompletedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "EventFeedItem": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/DocumentIntakeFinishedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/AgentRunCompletedFeedItem"
+      }
+    ],
+    "discriminator": {
+      "propertyName": "type",
+      "mapping": {
+        "document_intake_finished": "#/components/schemas/DocumentIntakeFinishedFeedItem",
+        "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem"
+      }
+    },
+    "type": "object",
+    "required": [
+      "type"
+    ],
+    "description": "One event of the project event feed, keyed on its type."
+  },
+  "PollEventFeedPayload": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "$ref": "#/components/schemas/EventFeedType"
+      },
+      "cursor": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Cursor returned to this caller by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "description": "Maximum number of events returned (default 50)."
+      },
+      "max_age_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Do not replay events older than this many milliseconds. Ignored when the cursor is null or absent."
+      },
+      "resource_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`."
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false
+  },
+  "PollEventFeedResponse": {
+    "type": "object",
+    "properties": {
+      "events": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EventFeedItem"
+        },
+        "description": "Events after the cursor, oldest first."
+      },
+      "cursor": {
+        "type": "string",
+        "description": "Opaque cursor to pass to the next poll, by the same caller. It stays the same while there is nothing new to read."
+      },
+      "truncated": {
+        "type": "boolean",
+        "description": "True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now."
+      },
+      "has_more": {
+        "type": "boolean",
+        "description": "True when more events are available now; poll again at once."
+      }
+    },
+    "required": [
+      "events",
+      "cursor",
+      "truncated",
+      "has_more"
+    ],
+    "additionalProperties": false
+  },
   "WorkflowEventDeliveryTargetInput": {
     "type": "object",
     "properties": {
