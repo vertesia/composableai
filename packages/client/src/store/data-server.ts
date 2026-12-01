@@ -17,10 +17,9 @@ function getRuntimeDataServerUrl() {
  * unchanged, so the whole prefix goes to it.
  * - DATA_SERVER_URL, when the runtime sets it: a locally running data server, or the store URL itself to send the
  *   data store calls straight to zeno-server.
- * - A branch store on the GCP development domain (`zeno-server-<env>.api.dev1.vertesia.io`): the matching
- *   data-server host. Branch environments on other clouds deploy no data server and keep the store URL. An environment
- *   older than the data server has none either: the data store APIs notice it on their first call and go back to
- *   the store (see `DataServerTopic`).
+ * - A branch store on a development domain (`zeno-server-<env>.api.dev{1,2,3}.vertesia.io`): the matching
+ *   data-server host. An environment older than the data server or without one has none at that host: the data store
+ *   APIs notice it on their first call and go back to the store (see `DataServerTopic`).
  * - Any other store, localhost included: the store URL itself. A production domain's load balancer routes the prefix
  *   to the data server; a local stack keeps its own zeno-server.
  *
@@ -38,21 +37,23 @@ export function dataServerBaseUrl(storeBaseUrl: string): string {
 }
 
 /**
- * Whether a store URL is a branch environment that deploys a data server next to its zeno-server: a
- * `zeno-server-<env>` host on the GCP development domain. Branch environments on other clouds also name
- * `zeno-server` in their host but deploy no data server, so their data store calls must stay on the store.
+ * Whether a store URL is a branch environment that can deploy a data server next to its zeno-server: a
+ * `zeno-server-<env>` host on one of the Vertesia development domains (`dev1`, `dev2`, `dev3`).
  */
 function isDataServerBranchStore(storeBaseUrl: string): boolean {
     try {
         const { hostname } = new URL(storeBaseUrl);
-        return hostname.startsWith('zeno-server-') && hostname.endsWith(DATA_SERVER_BRANCH_DOMAIN);
+        return (
+            hostname.startsWith('zeno-server-') &&
+            DATA_SERVER_BRANCH_DOMAINS.some((domain) => hostname.endsWith(domain))
+        );
     } catch {
         return false;
     }
 }
 
-/** The domain of the branch environments that deploy a data server. */
-const DATA_SERVER_BRANCH_DOMAIN = '.api.dev1.vertesia.io';
+/** The domains of the branch environments that deploy a data server. */
+const DATA_SERVER_BRANCH_DOMAINS = ['.api.dev1.vertesia.io', '.api.dev2.vertesia.io', '.api.dev3.vertesia.io'];
 
 /** The absolute base URL of the data store API for a store base URL: the data server's {@link DATA_API_PATH}. */
 export function dataApiBaseUrl(storeBaseUrl: string): string {
