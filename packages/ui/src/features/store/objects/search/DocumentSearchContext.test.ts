@@ -111,4 +111,31 @@ describe('DocumentSearch', () => {
             hasMore: false,
         });
     });
+    it('runs a new search while a page is loading and drops the stale page', async () => {
+        const page = (ids: string[]) => ({ results: ids.map((id) => ({ id }) as ContentObjectItemApiResponse) });
+        let resolvePage2!: (value: unknown) => void;
+        let call = 0;
+        const search = new DocumentSearch(
+            createClient(() => {
+                call++;
+                if (call === 1) return Promise.resolve(page(['a', 'b']));
+                if (call === 2) {
+                    return new Promise((resolve) => {
+                        resolvePage2 = resolve;
+                    });
+                }
+                return Promise.resolve(page(['filtered']));
+            }),
+            2,
+        );
+
+        await search.search(true);
+        const loadMore = search.loadMore(true);
+        await expect(search.search(true)).resolves.toBe(true);
+        resolvePage2(page(['c', 'd']));
+
+        await expect(loadMore).resolves.toBe(false);
+        expect(search.objects.map((o) => o.id)).toEqual(['filtered']);
+        expect(search.result.value).toMatchObject({ isLoading: false, hasMore: false });
+    });
 });
