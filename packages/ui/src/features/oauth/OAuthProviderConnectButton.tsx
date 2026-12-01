@@ -78,7 +78,8 @@ export function OAuthProviderConnectButton({
             setAuthenticating(true);
             const response = await client.oauthProviders.authorize(oauthProviderId, resource ? { resource } : {});
             if (response.authorization_url) {
-                openOAuthPopup(response.authorization_url);
+                // Only the callback of this authorization completes it, not one from another tab or grant.
+                openOAuthPopup(response.authorization_url, { state: response.state });
             }
         } catch (err: unknown) {
             console.error('Failed to authorize OAuth provider:', err);
