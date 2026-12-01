@@ -8032,6 +8032,7 @@ export type AgentRunUpdatesQuery = {
 export type StreamAgentRunQuery = {
     since?: number | undefined;
     skipHistory?: boolean | undefined;
+    since_seq?: number | undefined;
 };
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
@@ -10417,6 +10418,7 @@ export type CompactMessage = {
     d?: AgentMessageDetails | null | undefined;
     f?: 0 | 1 | undefined;
     ts?: number | undefined;
+    seq?: number | undefined;
     i?: string | undefined;
 };
 export type ConversationFile = {

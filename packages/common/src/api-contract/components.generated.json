@@ -34088,6 +34088,12 @@
         "type": "number",
         "description": "Timestamp (only for stored/persisted messages)"
       },
+      "seq": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Position of the message in its run, from 1, in the order the messages were stored. Only on messages stored since it was introduced; never on streaming chunks."
+      },
       "i": {
         "type": "string",
         "description": "Activity ID for deduplication between streaming chunks and final messages"
@@ -45177,6 +45183,12 @@
       },
       "skipHistory": {
         "type": "boolean"
+      },
+      "since_seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. Messages without a `seq` are still filtered by `since`."
       }
     }
   },
