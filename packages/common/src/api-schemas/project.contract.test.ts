@@ -257,6 +257,7 @@ describe('gate 2 — the closure is closed, bottom-up', () => {
         // one silently resolves to the project BASE default instead of the agent default.
         for (const endpoint of [
             'AppDevelopmentOrchestrator',
+            'AppBuilder',
             'AppSolutionArchitect',
             'AppDesigner',
             'AppDeveloper',

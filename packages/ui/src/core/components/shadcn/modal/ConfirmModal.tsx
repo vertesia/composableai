@@ -10,9 +10,17 @@ import { Modal, ModalFooter, ModalTitle } from './dialog';
 interface ConfirmModalProps {
     title: string;
     content: string | React.ReactNode;
-    onConfirm: () => void;
+    /**
+     * Called when the user confirms. When it returns a promise, the modal shows the confirm button
+     * loading and ignores further confirms until the promise settles. Cancel, Escape and the close
+     * button stay available meanwhile, so an action that never settles cannot trap the user: they
+     * close the modal (through `onCancel`) without stopping the action. Errors are the caller's to
+     * report: a rejection only ends the pending state.
+     */
+    onConfirm: () => void | Promise<unknown>;
     onCancel: () => void;
     isOpen: boolean;
+    /** Shows the action in flight when the caller tracks it itself; behaves as a pending `onConfirm`. */
     isLoading?: boolean;
     /**
      * When set, the user must type this exact value into a confirmation input
@@ -45,21 +53,43 @@ export function ConfirmModal({
     const { t } = useUITranslation();
     const cancelButtonRef = useRef(null);
     const [typedValue, setTypedValue] = useState('');
+    const [isPending, setIsPending] = useState(false);
+    // Set synchronously, so a second click before the re-render cannot start the action twice.
+    const pendingRef = useRef(false);
+    // Counts confirms and closes: an action that settles after the modal closed no longer changes it.
+    const attemptRef = useRef(0);
 
     // Clear the typed confirmation when the modal closes so a stale (possibly
-    // matching) value can never carry into the next time it is opened.
+    // matching) value can never carry into the next time it is opened. An action still in flight
+    // does not hold the next opening either.
     useEffect(() => {
         if (!isOpen) {
             setTypedValue('');
+            attemptRef.current++;
+            pendingRef.current = false;
+            setIsPending(false);
         }
     }, [isOpen]);
 
     const requiresConfirmation = !!confirmationValue;
     const isConfirmed = !confirmationValue || typedValue.trim() === confirmationValue.trim();
 
+    const isBusy = !!isLoading || isPending;
+
     const handleConfirm = () => {
-        if (!isConfirmed || isLoading) return;
-        onConfirm();
+        if (!isConfirmed || isBusy || pendingRef.current) return;
+        const result = onConfirm();
+        if (!(result instanceof Promise)) return;
+        const attempt = ++attemptRef.current;
+        pendingRef.current = true;
+        setIsPending(true);
+        const settled = () => {
+            if (attemptRef.current !== attempt) return;
+            pendingRef.current = false;
+            setIsPending(false);
+        };
+        // Both outcomes end the pending state; a rejection is the caller's to report, never unhandled here.
+        result.then(settled, settled);
     };
 
     return (
@@ -96,7 +126,7 @@ export function ConfirmModal({
                 </div>
             )}
             <ModalFooter align="right">
-                <Button variant="destructive" onClick={handleConfirm} isLoading={isLoading} disabled={!isConfirmed}>
+                <Button variant="destructive" onClick={handleConfirm} isLoading={isBusy} disabled={!isConfirmed}>
                     {t('modal.confirm')}
                 </Button>
                 <Button variant="outline" onClick={onCancel} ref={cancelButtonRef}>

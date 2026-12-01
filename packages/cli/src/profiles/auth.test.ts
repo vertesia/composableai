@@ -223,6 +223,37 @@ describe('profile refresh', () => {
         expect(mocks.refresh).not.toHaveBeenCalled();
     });
 
+    it('with browser false, fails instead of falling back to an interactive sign-in when the refresh fails', async () => {
+        mocks.refresh.mockRejectedValue(new Error('invalid_grant'));
+        await expect(
+            refreshProfileAuthentication(profile.name, undefined, undefined, { browser: false }),
+        ).rejects.toThrow(/Could not renew the sign-in of profile "test" without a browser: invalid_grant/);
+        expect(mocks.start).not.toHaveBeenCalled();
+    });
+
+    it('with browser false, fails instead of signing in when there is no stored refresh token', async () => {
+        mocks.bundle = { version: 1, accessToken: 'old-access', accessTokenExpiresAt: Date.now() - 1000 };
+        await expect(
+            refreshProfileAuthentication(profile.name, undefined, undefined, { browser: false }),
+        ).rejects.toThrow(/no stored refresh token/);
+        expect(mocks.start).not.toHaveBeenCalled();
+        expect(mocks.refresh).not.toHaveBeenCalled();
+    });
+
+    it('with browser false, renews a stored sign-in as usual', async () => {
+        await expect(
+            refreshProfileAuthentication(profile.name, undefined, undefined, { browser: false }),
+        ).resolves.toMatchObject({ token: 'new-access' });
+        expect(mocks.start).not.toHaveBeenCalled();
+    });
+
+    it('still falls back to an interactive sign-in by default', async () => {
+        mocks.refresh.mockRejectedValue(new Error('invalid_grant'));
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        await expect(refreshProfileAuthentication(profile.name)).resolves.toBeUndefined();
+        expect(mocks.start).toHaveBeenCalledOnce();
+    });
+
     it('surfaces failed persistence and releases the lock', async () => {
         mocks.persist.mockRejectedValueOnce(new Error('Keychain unavailable'));
         await expect(refreshProfileAccessToken(profile)).rejects.toThrow('Keychain unavailable');
