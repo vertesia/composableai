@@ -23446,6 +23446,33 @@
       "version_record_id"
     ]
   },
+  "AppScaffoldDevelopmentTask": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "description": "Development task id: read it with the development task API."
+      },
+      "branch": {
+        "type": "string",
+        "description": "Git branch of the development task."
+      },
+      "agent_run_id": {
+        "type": "string",
+        "description": "App Builder run of the task, once started."
+      },
+      "error": {
+        "type": "string",
+        "description": "Why the task did not start. The app exists; start the task with the development task API."
+      }
+    },
+    "required": [
+      "task_id",
+      "branch"
+    ],
+    "additionalProperties": false,
+    "description": "The first development task of a scaffolded app, started from its description."
+  },
   "StartAppScaffoldResponse": {
     "type": "object",
     "properties": {
@@ -23466,6 +23493,21 @@
       },
       "create_version": {
         "type": "boolean"
+      },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTask",
+        "description": "The development task this scaffold starts once its source is pushed, when one was requested."
+      },
+      "oauth_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The permissions the app is allowed (its OAuth scopes), as it was created."
+      },
+      "permissions_note": {
+        "type": "string",
+        "description": "Set when the app was created without a permission it is allowed by default: which one, why, and how its owner allows it in Studio."
       }
     },
     "required": [
@@ -24753,6 +24795,9 @@
       "initial_version_build": {
         "$ref": "#/components/schemas/StartAppBuildResponse"
       },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTask"
+      },
       "error": {
         "type": "string"
       },
@@ -24761,6 +24806,10 @@
         "items": {
           "type": "string"
         }
+      },
+      "next_step": {
+        "type": "string",
+        "description": "When the scaffold failed: whether it can be retried and how, in plain words. Absent from older servers."
       },
       "updated_at": {
         "type": "string"
@@ -25643,6 +25692,135 @@
     ],
     "additionalProperties": false
   },
+  "AppDevelopmentTaskOutcomeState": {
+    "type": "string",
+    "enum": [
+      "in_progress",
+      "done",
+      "blocked",
+      "failed",
+      "cancelled"
+    ],
+    "description": "Whether the work of a development task is done, as opposed to whether a run ended. `blocked`: the work stopped before it passed its checks. `failed`: the platform ended the work with an error. Clients should show an unknown value as it is."
+  },
+  "AppDevelopmentTaskRetry": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The request the run was started with, to start it again unchanged."
+      },
+      "build_version": {
+        "type": "boolean",
+        "description": "Whether the run was asked to build a version."
+      }
+    },
+    "required": [
+      "build_version"
+    ],
+    "additionalProperties": false,
+    "description": "How to start a development task again as it was, when the platform stopped its work."
+  },
+  "AppDevelopmentTaskVersion": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Version record id, as used by `versions launch` and `versions promote`."
+      },
+      "version_id": {
+        "type": "string"
+      },
+      "source_commit": {
+        "type": "string",
+        "description": "Commit the version was built from."
+      },
+      "app_url": {
+        "type": "string",
+        "description": "Where this version can be opened."
+      },
+      "promoted": {
+        "type": "boolean",
+        "description": "True when end users get this version."
+      }
+    },
+    "required": [
+      "id",
+      "version_id"
+    ],
+    "additionalProperties": false,
+    "description": "The version built from a development task's work."
+  },
+  "AppDevelopmentTaskOutcome": {
+    "type": "object",
+    "properties": {
+      "state": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskOutcomeState"
+      },
+      "summary": {
+        "type": "string",
+        "description": "In plain words, whether a version holds the work and where the work is saved. `state`, `reason` and `now` say the rest."
+      },
+      "reason": {
+        "type": "string",
+        "description": "Why the work stopped. Always set when the state is `blocked` or `failed`."
+      },
+      "now": {
+        "type": "string",
+        "description": "What the work is doing now, while it is in progress."
+      },
+      "left": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What is left before the work is done, in order, while it is in progress."
+      },
+      "failed_checks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Checks that failed the last time the checks ran, when they explain the state."
+      },
+      "retry_same_request": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskRetry",
+        "description": "Present when the work stopped because of the platform, not because of the request or the work (for example no workspace could be started): the task can be started again with the same request, unchanged."
+      },
+      "work_commit": {
+        "type": "string",
+        "description": "The latest commit of the task branch that holds work of this task."
+      },
+      "version": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskVersion",
+        "description": "The newest version built from `work_commit`. Absent when no version holds the latest work."
+      },
+      "process_run_id": {
+        "type": "string",
+        "description": "The run doing the work."
+      },
+      "process_run_status": {
+        "$ref": "#/components/schemas/AgentRunStatus",
+        "description": "Lifecycle of the run doing the work. It says only whether that run ended, not whether the work was done: read `state` for that."
+      },
+      "process_run_activity_state": {
+        "$ref": "#/components/schemas/ConversationActivityState",
+        "description": "Whether the run doing the work, while it runs, is working or idle. An idle interactive run is waiting for the next message of the user, with its conversation open. Absent when it is not known, and from older servers."
+      },
+      "updated_at": {
+        "type": "string",
+        "description": "When the run doing the work last changed."
+      }
+    },
+    "required": [
+      "state",
+      "summary",
+      "process_run_id",
+      "process_run_status"
+    ],
+    "additionalProperties": false,
+    "description": "Whether a development task's work is done, read from the run that does the work."
+  },
   "AppDevelopmentTaskDetails": {
     "type": "object",
     "properties": {
@@ -25664,7 +25842,11 @@
       },
       "agent_run": {
         "$ref": "#/components/schemas/AgentRunSearchHit",
-        "description": "Latest App Builder parent run started for this task branch."
+        "description": "Latest App Builder parent run started for this task branch. It is the conversation about the task, and can stay open after the work ended: read `task_outcome` for the work."
+      },
+      "task_outcome": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskOutcome",
+        "description": "Whether the work of the latest run is done. Absent before the first run, and from older servers."
       }
     },
     "required": [
@@ -28601,6 +28783,10 @@
         "type": "string",
         "description": "The owning account. Undefined for apps imported from a master region."
       },
+      "created_by": {
+        "type": "string",
+        "description": "Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an agent created it on a user's behalf, this is that user. Set by the server when the app is created and never changed: it is not part of a create or update request, and a request that sends it is rejected. Absent for apps whose creator was not recorded, and for apps the caller's account does not own."
+      },
       "created_at": {
         "type": "string"
       },
@@ -30627,6 +30813,11 @@
         "minimum": 60,
         "maximum": 3600,
         "description": "Shortens the lifetime of the issued token to this many seconds. It never extends it: the token expires at the earliest of this lifetime, the default lifetime and, when `on_behalf_of` is a signed token, the expiry of that token."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Issues, instead of an agent token, the session token that this account's app of that name gets when the same user signs in to it: limited to the permissions the app is allowed and the user holds. It is never wider than the agent token. Requires `on_behalf_of` to be a signed token that is not delegated."
       }
     },
     "required": [

@@ -444,6 +444,10 @@ interface Checks {
         W.StartAppScaffoldResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    AppScaffoldDevelopmentTask: Same<
+        W.AppScaffoldDevelopmentTask,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
     AppGithubConfiguration: Same<
         W.AppGithubConfiguration,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
@@ -554,6 +558,22 @@ interface Checks {
     AppDevelopmentTaskDetails: Same<
         W.AppDevelopmentTaskDetails,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    AppDevelopmentTaskOutcomeState: Same<
+        W.AppDevelopmentTaskOutcomeState,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    AppDevelopmentTaskOutcome: Same<
+        W.AppDevelopmentTaskOutcome,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    AppDevelopmentTaskVersion: Same<
+        W.AppDevelopmentTaskVersion,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
+    >;
+    AppDevelopmentTaskRetry: Same<
+        W.AppDevelopmentTaskRetry,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
     >;
     CreateAppRepoBranchRequest: Same<
         W.CreateAppRepoBranchRequest,
@@ -10811,6 +10831,10 @@ interface Checks {
         W.ApiComponentTypes['StartAppScaffoldResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    'component:AppScaffoldDevelopmentTask': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTask'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
     'component:AppScaffoldModule': Same<
         W.ApiComponentTypes['AppScaffoldModule'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldModuleSchema>
@@ -11122,6 +11146,22 @@ interface Checks {
     'component:AppDevelopmentTaskDetails': Same<
         W.ApiComponentTypes['AppDevelopmentTaskDetails'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    'component:AppDevelopmentTaskOutcome': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcome'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    'component:AppDevelopmentTaskOutcomeState': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcomeState'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    'component:AppDevelopmentTaskRetry': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskRetry'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
+    >;
+    'component:AppDevelopmentTaskVersion': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskVersion'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
     >;
     'component:AppVersionRecordArray': Same<
         W.ApiComponentTypes['AppVersionRecordArray'],
@@ -11915,6 +11955,7 @@ const checks: Checks = {
     AppScaffoldSourceMode: true,
     StartAppScaffoldRequest: true,
     StartAppScaffoldResponse: true,
+    AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
@@ -11948,6 +11989,10 @@ const checks: Checks = {
     AppDevelopmentTask: true,
     AppDevelopmentTaskList: true,
     AppDevelopmentTaskDetails: true,
+    AppDevelopmentTaskOutcomeState: true,
+    AppDevelopmentTaskOutcome: true,
+    AppDevelopmentTaskVersion: true,
+    AppDevelopmentTaskRetry: true,
     CreateAppRepoBranchRequest: true,
     AppRepoBranch: true,
     AppPackageEventHook: true,
@@ -14628,6 +14673,7 @@ const checks: Checks = {
     'component:AppDeploymentAlias': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
+    'component:AppScaffoldDevelopmentTask': true,
     'component:AppScaffoldModule': true,
     'component:AppBuildTrigger': true,
     'component:Extract_AppVersionGitRefType_branch_tag_commit': true,
@@ -14706,6 +14752,10 @@ const checks: Checks = {
     'component:AppInstallationPayload': true,
     'component:AppInstanceAvailability': true,
     'component:AppDevelopmentTaskDetails': true,
+    'component:AppDevelopmentTaskOutcome': true,
+    'component:AppDevelopmentTaskOutcomeState': true,
+    'component:AppDevelopmentTaskRetry': true,
+    'component:AppDevelopmentTaskVersion': true,
     'component:AppVersionRecordArray': true,
     'component:AppToolCollectionArray': true,
     'component:AppInstallationKind': true,
@@ -14877,6 +14927,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3081);
+        expect(Object.keys(checks)).toHaveLength(3091);
     });
 });

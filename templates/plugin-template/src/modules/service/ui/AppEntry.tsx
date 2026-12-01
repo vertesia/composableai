@@ -24,7 +24,8 @@ const isCompositeContent =
 
 const AppRoot = () =>
     isCompositeContent ? (
-        <div className="h-dvh min-h-0 overflow-hidden">
+        // The one scroll owner of the page, as the page area is in PluginLayout.
+        <div className="h-dvh overflow-x-hidden overflow-y-auto">
             <App />
         </div>
     ) : (
