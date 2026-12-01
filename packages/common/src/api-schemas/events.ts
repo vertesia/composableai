@@ -1005,11 +1005,13 @@ export const StreamEventDeliveriesQuerySchema = z
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
 
-export const EventFeedTypeSchema = z.enum(['document_intake_finished', 'agent_run_completed']).meta({
-    id: 'EventFeedType',
-    description:
-        'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.',
-});
+export const EventFeedTypeSchema = z
+    .enum(['document_intake_finished', 'agent_run_completed', 'agent_run_status_changed'])
+    .meta({
+        id: 'EventFeedType',
+        description:
+            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.',
+    });
 
 export const DocumentIntakeFinishedEventDataSchema = z
     .strictObject({
@@ -1027,10 +1029,26 @@ export const AgentRunCompletedEventDataSchema = z
     })
     .meta({ id: 'AgentRunCompletedEventData' });
 
+export const AgentRunFeedStatusSchema = z
+    .enum(['working', 'idle', 'input_required', 'completed', 'failed', 'canceled'])
+    .meta({
+        id: 'AgentRunFeedStatus',
+        description:
+            'The state an agent run moved to: `working`; `idle`, an interactive run waiting for its next message; `input_required`, a question of the agent waiting for its answer; or how it ended.',
+    });
+
+export const AgentRunStatusChangedEventDataSchema = z
+    .strictObject({
+        agent_run_id: z.string().meta({ description: 'The agent run whose status changed.' }),
+        status: AgentRunFeedStatusSchema,
+    })
+    .meta({ id: 'AgentRunStatusChangedEventData' });
+
 /** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
 export const EVENT_FEED_DATA_SCHEMAS = {
     document_intake_finished: DocumentIntakeFinishedEventDataSchema,
     agent_run_completed: AgentRunCompletedEventDataSchema,
+    agent_run_status_changed: AgentRunStatusChangedEventDataSchema,
 } as const satisfies Record<Wire.EventFeedType, z.ZodType>;
 
 export const PollEventFeedPayloadSchema = z
@@ -1065,7 +1083,7 @@ export const PollEventFeedPayloadSchema = z
             .min(1)
             .meta({
                 description:
-                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`.',
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`.',
             })
             .optional(),
     })
@@ -1091,8 +1109,22 @@ export const AgentRunCompletedFeedItemSchema = z
     })
     .meta({ id: 'AgentRunCompletedFeedItem' });
 
+export const AgentRunStatusChangedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('agent_run_status_changed'),
+        resource_id: z.string().meta({ description: 'The agent run ID.' }),
+        data: AgentRunStatusChangedEventDataSchema,
+    })
+    .meta({ id: 'AgentRunStatusChangedFeedItem' });
+
 export const EventFeedItemSchema = z
-    .discriminatedUnion('type', [DocumentIntakeFinishedFeedItemSchema, AgentRunCompletedFeedItemSchema])
+    .discriminatedUnion('type', [
+        DocumentIntakeFinishedFeedItemSchema,
+        AgentRunCompletedFeedItemSchema,
+        AgentRunStatusChangedFeedItemSchema,
+    ])
     .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
 
 export const PollEventFeedResponseSchema = z
