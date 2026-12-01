@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import type { WorkflowRuleInputType } from '../store/store.js';
+import type * as Wire from '../wire-types.generated.js';
 import { SystemRolesSchema } from './apikey.js';
 import { AgentRunStatusSchema } from './app-lifecycle.js';
 import * as AuditTrailSchemas from './audit-trail.js';
@@ -1003,3 +1004,108 @@ export const StreamEventDeliveriesQuerySchema = z
         poll_interval_ms: z.number().optional(),
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
+
+export const EventFeedTypeSchema = z.enum(['document_intake_finished', 'agent_run_completed']).meta({
+    id: 'EventFeedType',
+    description:
+        'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.',
+});
+
+export const DocumentIntakeFinishedEventDataSchema = z
+    .strictObject({
+        object_id: z.string().meta({ description: 'The document whose intake ended.' }),
+        status: z
+            .enum(['completed', 'failed'])
+            .meta({ description: 'How the intake ended: `completed` when the document is ready, else `failed`.' }),
+    })
+    .meta({ id: 'DocumentIntakeFinishedEventData' });
+
+export const AgentRunCompletedEventDataSchema = z
+    .strictObject({
+        agent_run_id: z.string().meta({ description: 'The agent run that completed.' }),
+        interaction: z.string().meta({ description: 'The interaction the run executed, when known.' }).optional(),
+    })
+    .meta({ id: 'AgentRunCompletedEventData' });
+
+/** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
+export const EVENT_FEED_DATA_SCHEMAS = {
+    document_intake_finished: DocumentIntakeFinishedEventDataSchema,
+    agent_run_completed: AgentRunCompletedEventDataSchema,
+} as const satisfies Record<Wire.EventFeedType, z.ZodType>;
+
+export const PollEventFeedPayloadSchema = z
+    .strictObject({
+        type: EventFeedTypeSchema,
+        cursor: z
+            .string()
+            .nullable()
+            .meta({
+                description:
+                    'Cursor returned to this caller by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls.',
+            })
+            .optional(),
+        limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(200)
+            .meta({ description: 'Maximum number of events returned (default 50).' })
+            .optional(),
+        max_age_ms: z
+            .number()
+            .int()
+            .min(0)
+            .meta({
+                description:
+                    'Do not replay events older than this many milliseconds. Ignored when the cursor is null or absent.',
+            })
+            .optional(),
+        resource_id: z
+            .string()
+            .min(1)
+            .meta({
+                description:
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'PollEventFeedPayload' });
+
+export const DocumentIntakeFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('document_intake_finished'),
+        resource_id: z.string().meta({ description: 'The document ID.' }),
+        data: DocumentIntakeFinishedEventDataSchema,
+    })
+    .meta({ id: 'DocumentIntakeFinishedFeedItem' });
+
+export const AgentRunCompletedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('agent_run_completed'),
+        resource_id: z.string().meta({ description: 'The agent run ID.' }),
+        data: AgentRunCompletedEventDataSchema,
+    })
+    .meta({ id: 'AgentRunCompletedFeedItem' });
+
+export const EventFeedItemSchema = z
+    .discriminatedUnion('type', [DocumentIntakeFinishedFeedItemSchema, AgentRunCompletedFeedItemSchema])
+    .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
+
+export const PollEventFeedResponseSchema = z
+    .strictObject({
+        events: z.array(EventFeedItemSchema).meta({ description: 'Events after the cursor, oldest first.' }),
+        cursor: z.string().meta({
+            description:
+                'Opaque cursor to pass to the next poll, by the same caller. It stays the same while there is nothing new to read.',
+        }),
+        truncated: z.boolean().meta({
+            description:
+                'True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now.',
+        }),
+        has_more: z.boolean().meta({ description: 'True when more events are available now; poll again at once.' }),
+    })
+    .meta({ id: 'PollEventFeedResponse' });

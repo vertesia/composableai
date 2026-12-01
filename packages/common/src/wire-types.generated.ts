@@ -6582,6 +6582,47 @@ export type StreamEventDeliveriesQuery = {
     include_event?: boolean | undefined;
     poll_interval_ms?: number | undefined;
 };
+/** An event type of the project event feed. */
+export type EventFeedType = 'document_intake_finished' | 'agent_run_completed';
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = {
+    object_id: string;
+    status: 'completed' | 'failed';
+};
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = {
+    agent_run_id: string;
+    interaction?: string | undefined;
+};
+export type DocumentIntakeFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'document_intake_finished';
+    resource_id: string;
+    data: DocumentIntakeFinishedEventData;
+};
+export type AgentRunCompletedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_completed';
+    resource_id: string;
+    data: AgentRunCompletedEventData;
+};
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem = DocumentIntakeFinishedFeedItem | AgentRunCompletedFeedItem;
+export type PollEventFeedPayload = {
+    type: EventFeedType;
+    cursor?: string | null | undefined;
+    limit?: number | undefined;
+    max_age_ms?: number | undefined;
+    resource_id?: string | undefined;
+};
+export type PollEventFeedResponse = {
+    events: EventFeedItem[];
+    cursor: string;
+    truncated: boolean;
+    has_more: boolean;
+};
 export type EventDeliveryQueueSortField = 'subscription_name' | 'queued' | 'active' | 'failed' | 'oldest';
 export type EventDeliveryQueueSummaryPayload = {
     subscription_id?: string | undefined;
@@ -13154,6 +13195,14 @@ export interface ApiComponentTypes {
     WorkflowRuleItemArray: WorkflowRuleItemArray;
     EventSubscriptionFilter: EventSubscriptionFilter;
     ListEventDeliveriesResponse: ListEventDeliveriesResponse;
+    EventFeedType: EventFeedType;
+    DocumentIntakeFinishedEventData: DocumentIntakeFinishedEventData;
+    AgentRunCompletedEventData: AgentRunCompletedEventData;
+    DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
+    AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
+    EventFeedItem: EventFeedItem;
+    PollEventFeedPayload: PollEventFeedPayload;
+    PollEventFeedResponse: PollEventFeedResponse;
     CreateEventSubscriptionPayload: CreateEventSubscriptionPayloadWire;
     EventSubscription: EventSubscriptionWire;
     EventSubscriptionArray: EventSubscriptionArray;
