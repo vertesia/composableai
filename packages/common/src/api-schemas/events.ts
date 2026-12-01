@@ -1149,5 +1149,12 @@ export const PollEventFeedResponseSchema = z
                 'True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now.',
         }),
         has_more: z.boolean().meta({ description: 'True when more events are available now; poll again at once.' }),
+        event_cursors: z
+            .array(z.string())
+            .meta({
+                description:
+                    'One opaque cursor per event of `events`, in the same order: the cursor to resume after that event, so that a client that stops partway through a page resumes without receiving the events it already has. The last one is `cursor`. Absent when the page has fewer than two events.',
+            })
+            .optional(),
     })
     .meta({ id: 'PollEventFeedResponse' });
