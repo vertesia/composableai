@@ -444,6 +444,10 @@ interface Checks {
         W.StartAppScaffoldResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    AppScaffoldDevelopmentTask: Same<
+        W.AppScaffoldDevelopmentTask,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
     AppGithubConfiguration: Same<
         W.AppGithubConfiguration,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
@@ -554,6 +558,22 @@ interface Checks {
     AppDevelopmentTaskDetails: Same<
         W.AppDevelopmentTaskDetails,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    AppDevelopmentTaskOutcomeState: Same<
+        W.AppDevelopmentTaskOutcomeState,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    AppDevelopmentTaskOutcome: Same<
+        W.AppDevelopmentTaskOutcome,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    AppDevelopmentTaskVersion: Same<
+        W.AppDevelopmentTaskVersion,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
+    >;
+    AppDevelopmentTaskRetry: Same<
+        W.AppDevelopmentTaskRetry,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
     >;
     CreateAppRepoBranchRequest: Same<
         W.CreateAppRepoBranchRequest,
@@ -2843,6 +2863,60 @@ interface Checks {
         W.StreamEventDeliveriesQuery,
         z.infer<typeof import('./api-schemas/events.js').StreamEventDeliveriesQuerySchema>
     >;
+    EventFeedType: Same<W.EventFeedType, z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>>;
+    DocumentIntakeFinishedEventData: Same<
+        W.DocumentIntakeFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    AgentRunCompletedEventData: Same<
+        W.AgentRunCompletedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    DataImportFinishedEventData: Same<
+        W.DataImportFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
+    >;
+    DashboardExportFinishedEventData: Same<
+        W.DashboardExportFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
+    DocumentIntakeFinishedFeedItem: Same<
+        W.DocumentIntakeFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    AgentRunCompletedFeedItem: Same<
+        W.AgentRunCompletedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    AgentRunFeedStatus: Same<
+        W.AgentRunFeedStatus,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    AgentRunStatusChangedEventData: Same<
+        W.AgentRunStatusChangedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    AgentRunStatusChangedFeedItem: Same<
+        W.AgentRunStatusChangedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
+    DataImportFinishedFeedItem: Same<
+        W.DataImportFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    DashboardExportFinishedFeedItem: Same<
+        W.DashboardExportFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
+    >;
+    EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
+    PollEventFeedPayload: Same<
+        W.PollEventFeedPayload,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    PollEventFeedResponse: Same<
+        W.PollEventFeedResponse,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
+    >;
     EventDeliveryQueueSortField: Same<
         W.EventDeliveryQueueSortField,
         z.infer<typeof import('./api-schemas/events.js').EventDeliveryQueueSortFieldSchema>
@@ -3303,6 +3377,98 @@ interface Checks {
     SharePointOrganizationReader: Same<
         W.SharePointOrganizationReader,
         z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationReaderSchema>
+    >;
+    SharePointOnboardingCapabilities: Same<
+        W.SharePointOnboardingCapabilities,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOnboardingCapabilitiesSchema>
+    >;
+    SharePointTrialAuthorizeUrlQuery: Same<
+        W.SharePointTrialAuthorizeUrlQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlQuerySchema>
+    >;
+    SharePointTrialAuthorizeUrlResponse: Same<
+        W.SharePointTrialAuthorizeUrlResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlResponseSchema>
+    >;
+    SharePointTrialExchangePayload: Same<
+        W.SharePointTrialExchangePayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialExchangePayloadSchema>
+    >;
+    SharePointTrialSession: Same<
+        W.SharePointTrialSession,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSessionSchema>
+    >;
+    SharePointTrialSitesQuery: Same<
+        W.SharePointTrialSitesQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesQuerySchema>
+    >;
+    SharePointTrialSite: Same<
+        W.SharePointTrialSite,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSiteSchema>
+    >;
+    SharePointTrialSitesResponse: Same<
+        W.SharePointTrialSitesResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesResponseSchema>
+    >;
+    SharePointTrialLibrariesQuery: Same<
+        W.SharePointTrialLibrariesQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesQuerySchema>
+    >;
+    SharePointTrialLibrary: Same<
+        W.SharePointTrialLibrary,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrarySchema>
+    >;
+    SharePointTrialLibrariesResponse: Same<
+        W.SharePointTrialLibrariesResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesResponseSchema>
+    >;
+    SharePointTrialBootstrapPayload: Same<
+        W.SharePointTrialBootstrapPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapPayloadSchema>
+    >;
+    SharePointTrialBootstrapResponse: Same<
+        W.SharePointTrialBootstrapResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapResponseSchema>
+    >;
+    SharePointDiscoveredTypeCount: Same<
+        W.SharePointDiscoveredTypeCount,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointDiscoveredTypeCountSchema>
+    >;
+    SharePointEntryLibraryStatus: Same<
+        W.SharePointEntryLibraryStatus,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointEntryLibraryStatusSchema>
+    >;
+    SharePointLibraryQuickSearchPayload: Same<
+        W.SharePointLibraryQuickSearchPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchPayloadSchema>
+    >;
+    SharePointLibraryQuickSearchHit: Same<
+        W.SharePointLibraryQuickSearchHit,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchHitSchema>
+    >;
+    SharePointLibraryQuickSearchResponse: Same<
+        W.SharePointLibraryQuickSearchResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchResponseSchema>
+    >;
+    CompleteInteractiveSharePointLinkPayload: Same<
+        W.CompleteInteractiveSharePointLinkPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteInteractiveSharePointLinkPayloadSchema>
+    >;
+    SharePointSiteGrantCommandsQuery: Same<
+        W.SharePointSiteGrantCommandsQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsQuerySchema>
+    >;
+    SharePointSiteGrantCommands: Same<
+        W.SharePointSiteGrantCommands,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsSchema>
+    >;
+    SharePointGrantSiteAccessPayload: Same<
+        W.SharePointGrantSiteAccessPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessPayloadSchema>
+    >;
+    SharePointGrantSiteAccessResponse: Same<
+        W.SharePointGrantSiteAccessResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessResponseSchema>
     >;
     SharePointRegion: Same<
         W.SharePointRegion,
@@ -5955,6 +6121,98 @@ interface Checks {
     'component:SharePointOrganizationReader': Same<
         W.ApiComponentTypes['SharePointOrganizationReader'],
         z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationReaderSchema>
+    >;
+    'component:SharePointOnboardingCapabilities': Same<
+        W.ApiComponentTypes['SharePointOnboardingCapabilities'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOnboardingCapabilitiesSchema>
+    >;
+    'component:SharePointTrialAuthorizeUrlQuery': Same<
+        W.ApiComponentTypes['SharePointTrialAuthorizeUrlQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlQuerySchema>
+    >;
+    'component:SharePointTrialAuthorizeUrlResponse': Same<
+        W.ApiComponentTypes['SharePointTrialAuthorizeUrlResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlResponseSchema>
+    >;
+    'component:SharePointTrialExchangePayload': Same<
+        W.ApiComponentTypes['SharePointTrialExchangePayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialExchangePayloadSchema>
+    >;
+    'component:SharePointTrialSession': Same<
+        W.ApiComponentTypes['SharePointTrialSession'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSessionSchema>
+    >;
+    'component:SharePointTrialSitesQuery': Same<
+        W.ApiComponentTypes['SharePointTrialSitesQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesQuerySchema>
+    >;
+    'component:SharePointTrialSite': Same<
+        W.ApiComponentTypes['SharePointTrialSite'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSiteSchema>
+    >;
+    'component:SharePointTrialSitesResponse': Same<
+        W.ApiComponentTypes['SharePointTrialSitesResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesResponseSchema>
+    >;
+    'component:SharePointTrialLibrariesQuery': Same<
+        W.ApiComponentTypes['SharePointTrialLibrariesQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesQuerySchema>
+    >;
+    'component:SharePointTrialLibrary': Same<
+        W.ApiComponentTypes['SharePointTrialLibrary'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrarySchema>
+    >;
+    'component:SharePointTrialLibrariesResponse': Same<
+        W.ApiComponentTypes['SharePointTrialLibrariesResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesResponseSchema>
+    >;
+    'component:SharePointTrialBootstrapPayload': Same<
+        W.ApiComponentTypes['SharePointTrialBootstrapPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapPayloadSchema>
+    >;
+    'component:SharePointTrialBootstrapResponse': Same<
+        W.ApiComponentTypes['SharePointTrialBootstrapResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapResponseSchema>
+    >;
+    'component:SharePointDiscoveredTypeCount': Same<
+        W.ApiComponentTypes['SharePointDiscoveredTypeCount'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointDiscoveredTypeCountSchema>
+    >;
+    'component:SharePointEntryLibraryStatus': Same<
+        W.ApiComponentTypes['SharePointEntryLibraryStatus'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointEntryLibraryStatusSchema>
+    >;
+    'component:SharePointLibraryQuickSearchPayload': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchPayloadSchema>
+    >;
+    'component:SharePointLibraryQuickSearchHit': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchHit'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchHitSchema>
+    >;
+    'component:SharePointLibraryQuickSearchResponse': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchResponseSchema>
+    >;
+    'component:CompleteInteractiveSharePointLinkPayload': Same<
+        W.ApiComponentTypes['CompleteInteractiveSharePointLinkPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteInteractiveSharePointLinkPayloadSchema>
+    >;
+    'component:SharePointSiteGrantCommandsQuery': Same<
+        W.ApiComponentTypes['SharePointSiteGrantCommandsQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsQuerySchema>
+    >;
+    'component:SharePointSiteGrantCommands': Same<
+        W.ApiComponentTypes['SharePointSiteGrantCommands'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsSchema>
+    >;
+    'component:SharePointGrantSiteAccessPayload': Same<
+        W.ApiComponentTypes['SharePointGrantSiteAccessPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessPayloadSchema>
+    >;
+    'component:SharePointGrantSiteAccessResponse': Same<
+        W.ApiComponentTypes['SharePointGrantSiteAccessResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessResponseSchema>
     >;
     'component:SharePointOrganizations': Same<
         W.ApiComponentTypes['SharePointOrganizations'],
@@ -8797,6 +9055,66 @@ interface Checks {
         W.ApiComponentTypes['ListEventDeliveriesResponse'],
         z.infer<typeof import('./api-schemas/events.js').ListEventDeliveriesResponseSchema>
     >;
+    'component:EventFeedType': Same<
+        W.ApiComponentTypes['EventFeedType'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>
+    >;
+    'component:DocumentIntakeFinishedEventData': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    'component:AgentRunCompletedEventData': Same<
+        W.ApiComponentTypes['AgentRunCompletedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    'component:DataImportFinishedEventData': Same<
+        W.ApiComponentTypes['DataImportFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
+    >;
+    'component:DashboardExportFinishedEventData': Same<
+        W.ApiComponentTypes['DashboardExportFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
+    'component:DocumentIntakeFinishedFeedItem': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    'component:AgentRunCompletedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunCompletedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    'component:AgentRunFeedStatus': Same<
+        W.ApiComponentTypes['AgentRunFeedStatus'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    'component:AgentRunStatusChangedEventData': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    'component:AgentRunStatusChangedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
+    'component:DataImportFinishedFeedItem': Same<
+        W.ApiComponentTypes['DataImportFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    'component:DashboardExportFinishedFeedItem': Same<
+        W.ApiComponentTypes['DashboardExportFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
+    >;
+    'component:EventFeedItem': Same<
+        W.ApiComponentTypes['EventFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>
+    >;
+    'component:PollEventFeedPayload': Same<
+        W.ApiComponentTypes['PollEventFeedPayload'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    'component:PollEventFeedResponse': Same<
+        W.ApiComponentTypes['PollEventFeedResponse'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
+    >;
     'component:CreateEventSubscriptionPayload': Same<
         W.ApiComponentTypes['CreateEventSubscriptionPayload'],
         z.infer<typeof import('./api-schemas/events.js').CreateEventSubscriptionPayloadSchema>
@@ -10513,6 +10831,10 @@ interface Checks {
         W.ApiComponentTypes['StartAppScaffoldResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    'component:AppScaffoldDevelopmentTask': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTask'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
     'component:AppScaffoldModule': Same<
         W.ApiComponentTypes['AppScaffoldModule'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldModuleSchema>
@@ -10824,6 +11146,22 @@ interface Checks {
     'component:AppDevelopmentTaskDetails': Same<
         W.ApiComponentTypes['AppDevelopmentTaskDetails'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    'component:AppDevelopmentTaskOutcome': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcome'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    'component:AppDevelopmentTaskOutcomeState': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcomeState'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    'component:AppDevelopmentTaskRetry': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskRetry'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
+    >;
+    'component:AppDevelopmentTaskVersion': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskVersion'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
     >;
     'component:AppVersionRecordArray': Same<
         W.ApiComponentTypes['AppVersionRecordArray'],
@@ -11617,6 +11955,7 @@ const checks: Checks = {
     AppScaffoldSourceMode: true,
     StartAppScaffoldRequest: true,
     StartAppScaffoldResponse: true,
+    AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
@@ -11650,6 +11989,10 @@ const checks: Checks = {
     AppDevelopmentTask: true,
     AppDevelopmentTaskList: true,
     AppDevelopmentTaskDetails: true,
+    AppDevelopmentTaskOutcomeState: true,
+    AppDevelopmentTaskOutcome: true,
+    AppDevelopmentTaskVersion: true,
+    AppDevelopmentTaskRetry: true,
     CreateAppRepoBranchRequest: true,
     AppRepoBranch: true,
     AppPackageEventHook: true,
@@ -12264,6 +12607,21 @@ const checks: Checks = {
     ListEventDeliveriesPayload: true,
     ListEventDeliveriesResponse: true,
     StreamEventDeliveriesQuery: true,
+    EventFeedType: true,
+    DocumentIntakeFinishedEventData: true,
+    AgentRunCompletedEventData: true,
+    DataImportFinishedEventData: true,
+    DashboardExportFinishedEventData: true,
+    DocumentIntakeFinishedFeedItem: true,
+    AgentRunCompletedFeedItem: true,
+    AgentRunFeedStatus: true,
+    AgentRunStatusChangedEventData: true,
+    AgentRunStatusChangedFeedItem: true,
+    DataImportFinishedFeedItem: true,
+    DashboardExportFinishedFeedItem: true,
+    EventFeedItem: true,
+    PollEventFeedPayload: true,
+    PollEventFeedResponse: true,
     EventDeliveryQueueSortField: true,
     EventDeliveryQueueSummaryPayload: true,
     EventOutboxQueueSummary: true,
@@ -12387,6 +12745,29 @@ const checks: Checks = {
     SharePointOrganization: true,
     ConfigureSharePointOrganizationReaderPayload: true,
     SharePointOrganizationReader: true,
+    SharePointOnboardingCapabilities: true,
+    SharePointTrialAuthorizeUrlQuery: true,
+    SharePointTrialAuthorizeUrlResponse: true,
+    SharePointTrialExchangePayload: true,
+    SharePointTrialSession: true,
+    SharePointTrialSitesQuery: true,
+    SharePointTrialSite: true,
+    SharePointTrialSitesResponse: true,
+    SharePointTrialLibrariesQuery: true,
+    SharePointTrialLibrary: true,
+    SharePointTrialLibrariesResponse: true,
+    SharePointTrialBootstrapPayload: true,
+    SharePointTrialBootstrapResponse: true,
+    SharePointDiscoveredTypeCount: true,
+    SharePointEntryLibraryStatus: true,
+    SharePointLibraryQuickSearchPayload: true,
+    SharePointLibraryQuickSearchHit: true,
+    SharePointLibraryQuickSearchResponse: true,
+    CompleteInteractiveSharePointLinkPayload: true,
+    SharePointSiteGrantCommandsQuery: true,
+    SharePointSiteGrantCommands: true,
+    SharePointGrantSiteAccessPayload: true,
+    SharePointGrantSiteAccessResponse: true,
     SharePointRegion: true,
     SharePointLibraryContext: true,
     SharePointLibraryReceipt: true,
@@ -13114,6 +13495,29 @@ const checks: Checks = {
     'component:SharePointOrganization': true,
     'component:ConfigureSharePointOrganizationReaderPayload': true,
     'component:SharePointOrganizationReader': true,
+    'component:SharePointOnboardingCapabilities': true,
+    'component:SharePointTrialAuthorizeUrlQuery': true,
+    'component:SharePointTrialAuthorizeUrlResponse': true,
+    'component:SharePointTrialExchangePayload': true,
+    'component:SharePointTrialSession': true,
+    'component:SharePointTrialSitesQuery': true,
+    'component:SharePointTrialSite': true,
+    'component:SharePointTrialSitesResponse': true,
+    'component:SharePointTrialLibrariesQuery': true,
+    'component:SharePointTrialLibrary': true,
+    'component:SharePointTrialLibrariesResponse': true,
+    'component:SharePointTrialBootstrapPayload': true,
+    'component:SharePointTrialBootstrapResponse': true,
+    'component:SharePointDiscoveredTypeCount': true,
+    'component:SharePointEntryLibraryStatus': true,
+    'component:SharePointLibraryQuickSearchPayload': true,
+    'component:SharePointLibraryQuickSearchHit': true,
+    'component:SharePointLibraryQuickSearchResponse': true,
+    'component:CompleteInteractiveSharePointLinkPayload': true,
+    'component:SharePointSiteGrantCommandsQuery': true,
+    'component:SharePointSiteGrantCommands': true,
+    'component:SharePointGrantSiteAccessPayload': true,
+    'component:SharePointGrantSiteAccessResponse': true,
     'component:SharePointOrganizations': true,
     'component:SharePointRegion': true,
     'component:SharePointLibraryContext': true,
@@ -13825,6 +14229,21 @@ const checks: Checks = {
     'component:WorkflowRuleItemArray': true,
     'component:EventSubscriptionFilter': true,
     'component:ListEventDeliveriesResponse': true,
+    'component:EventFeedType': true,
+    'component:DocumentIntakeFinishedEventData': true,
+    'component:AgentRunCompletedEventData': true,
+    'component:DataImportFinishedEventData': true,
+    'component:DashboardExportFinishedEventData': true,
+    'component:DocumentIntakeFinishedFeedItem': true,
+    'component:AgentRunCompletedFeedItem': true,
+    'component:AgentRunFeedStatus': true,
+    'component:AgentRunStatusChangedEventData': true,
+    'component:AgentRunStatusChangedFeedItem': true,
+    'component:DataImportFinishedFeedItem': true,
+    'component:DashboardExportFinishedFeedItem': true,
+    'component:EventFeedItem': true,
+    'component:PollEventFeedPayload': true,
+    'component:PollEventFeedResponse': true,
     'component:CreateEventSubscriptionPayload': true,
     'component:EventSubscription': true,
     'component:EventSubscriptionArray': true,
@@ -14254,6 +14673,7 @@ const checks: Checks = {
     'component:AppDeploymentAlias': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
+    'component:AppScaffoldDevelopmentTask': true,
     'component:AppScaffoldModule': true,
     'component:AppBuildTrigger': true,
     'component:Extract_AppVersionGitRefType_branch_tag_commit': true,
@@ -14332,6 +14752,10 @@ const checks: Checks = {
     'component:AppInstallationPayload': true,
     'component:AppInstanceAvailability': true,
     'component:AppDevelopmentTaskDetails': true,
+    'component:AppDevelopmentTaskOutcome': true,
+    'component:AppDevelopmentTaskOutcomeState': true,
+    'component:AppDevelopmentTaskRetry': true,
+    'component:AppDevelopmentTaskVersion': true,
     'component:AppVersionRecordArray': true,
     'component:AppToolCollectionArray': true,
     'component:AppInstallationKind': true,
@@ -14503,6 +14927,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3005);
+        expect(Object.keys(checks)).toHaveLength(3091);
     });
 });

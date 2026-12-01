@@ -1,7 +1,18 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-    readonly VITE_AUTH_MODE?: 'central' | 'firebase';
+    readonly VITE_AUTH_MODE?: 'central' | 'firebase' | 'federated';
+    /** The organization's OIDC federation connection, for VITE_AUTH_MODE=federated. */
+    readonly VITE_OIDC_FEDERATION_CONNECTION_ID?: string;
+    /**
+     * `server` (default): this app's server signs users in and exchanges from its session. `browser`: the page signs
+     * in with the provider's SDK and exchanges from the page.
+     */
+    readonly VITE_FEDERATION_EXCHANGE?: 'server' | 'browser';
+    /** OAuth resource of exchanged tokens; defaults to VITE_VERTESIA_STS_URL. */
+    readonly VITE_FEDERATION_RESOURCE?: string;
+    /** The connection's subject token type: `id_token` (default), `access_token` or `jwt`. */
+    readonly VITE_FEDERATION_SUBJECT_TOKEN_TYPE?: 'id_token' | 'access_token' | 'jwt';
     readonly VITE_OAUTH_CLIENT_ID?: string;
     readonly VITE_OAUTH_REDIRECT_URI?: string;
     readonly VITE_OAUTH_SCOPES?: string;

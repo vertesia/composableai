@@ -1,7 +1,14 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { type AuthTokenPayload, PrincipalType } from '@vertesia/common';
+import { Env } from '@vertesia/ui/env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as composable from './auth/composable';
+import {
+    clearFederatedSession,
+    FederatedSignInRequiredError,
+    FederatedSignOutIncompleteError,
+    getFederatedToken,
+} from './auth/federated';
 import * as oauth from './auth/oauth';
 import { UserSession } from './UserSession';
 
@@ -171,6 +178,7 @@ describe('UserSession token scope', () => {
     it.each([
         ['project', { ...projectToken, project: { id: 'other-project', name: 'Other', account: 'test-account' } }],
         ['account', { ...projectToken, account: { id: 'other-account', name: 'Other' } }],
+        ['user', { ...projectToken, sub: 'other-user', name: 'Other User' }],
     ])('reloads instead of sending a token for another %s', async (_scope, next) => {
         const { session, reload } = sessionWithRefreshedToken(next);
 
@@ -195,5 +203,126 @@ describe('UserSession token scope', () => {
         await session.rawAuthToken;
         expect(session.authToken?.project?.id).toBe('test-project');
         expect(reload).not.toHaveBeenCalled();
+    });
+});
+
+describe('UserSession federated sign-in', () => {
+    it('ends the signed-in session when a renewal is refused, without signing out of the provider', async () => {
+        const refusal = Object.assign(new Error('invalid_grant'), { requiresSignIn: true, error: 'invalid_grant' });
+        const onSignOut = vi.fn();
+        const signIn = vi.fn();
+        vi.spyOn(Env, 'federation', 'get').mockReturnValue({
+            getToken: vi.fn().mockRejectedValue(refusal),
+            signIn,
+            onSignOut,
+        });
+        const withAuthCallback = vi.fn();
+        const withUnauthorizedHandler = vi.fn();
+        const client = { withAuthCallback, withUnauthorizedHandler } as unknown as VertesiaClient;
+        const setSession = vi.fn<(session: UserSession) => void>();
+        const session = new UserSession(client, setSession);
+        await session.login(encodeToken(projectToken), { authMethod: 'federated' });
+        expect(withUnauthorizedHandler).toHaveBeenLastCalledWith(expect.any(Function));
+
+        await expect(getFederatedToken(true)).rejects.toBeInstanceOf(FederatedSignInRequiredError);
+        expect(session.isLoggedIn()).toBe(false);
+        expect(session.authError).toBeInstanceOf(FederatedSignInRequiredError);
+        expect(withAuthCallback).toHaveBeenLastCalledWith(undefined);
+        expect(withUnauthorizedHandler).toHaveBeenLastCalledWith(undefined);
+        expect(setSession.mock.lastCall?.[0].isLoggedIn()).toBe(false);
+        expect(signIn).toHaveBeenCalledOnce();
+        expect(onSignOut).not.toHaveBeenCalled();
+    });
+});
+
+describe('UserSession federated identity', () => {
+    function federatedClient() {
+        const withAuthCallback = vi.fn();
+        const withUnauthorizedHandler = vi.fn();
+        const client = { withAuthCallback, withUnauthorizedHandler } as unknown as VertesiaClient;
+        return { client, withUnauthorizedHandler };
+    }
+
+    function federation(...tokens: AuthTokenPayload[]) {
+        const getToken = vi.fn();
+        for (const token of tokens) {
+            getToken.mockResolvedValueOnce({ access_token: encodeToken(token), expires_at: Date.now() + 300_000 });
+        }
+        return getToken;
+    }
+
+    afterEach(() => {
+        clearFederatedSession();
+        sessionStorage.clear();
+        vi.unstubAllGlobals();
+    });
+
+    it('never sends or replays a renewed token for another user, and reloads', async () => {
+        const reload = vi.fn();
+        vi.stubGlobal('location', { reload });
+        const otherUser = { ...projectToken, sub: 'other-user', name: 'Other User' };
+        // Another tab signed in as someone else: the shared provider session now answers for that user.
+        vi.spyOn(Env, 'federation', 'get').mockReturnValue({ getToken: federation(otherUser, otherUser) });
+        const { client, withUnauthorizedHandler } = federatedClient();
+        const session = new UserSession(client, vi.fn());
+        await session.login(encodeToken(projectToken), { authMethod: 'federated' });
+
+        await expect(session.authCallback).rejects.toThrow(/changed/);
+        const onUnauthorized = withUnauthorizedHandler.mock.lastCall?.[0] as () => Promise<boolean>;
+        await expect(onUnauthorized()).rejects.toThrow(/changed/);
+        expect(reload).toHaveBeenCalledTimes(2);
+        expect(session.authToken?.sub).toBe('test-user');
+    });
+
+    it('signs in from the signed-out page when the app sign-in completes in the page', async () => {
+        const getToken = federation(projectToken);
+        const signIn = vi.fn().mockResolvedValue(undefined);
+        vi.spyOn(Env, 'federation', 'get').mockReturnValue({ getToken, signIn });
+        const { client } = federatedClient();
+        const setSession = vi.fn<(session: UserSession) => void>();
+        const session = new UserSession(client, setSession);
+        session.federatedLoginOptions = { authMethod: 'federated' };
+        session.authError = new FederatedSignInRequiredError();
+
+        await session.signInFederated();
+        expect(signIn).toHaveBeenCalledOnce();
+        expect(getToken).toHaveBeenCalledWith(undefined, { forceRefresh: true });
+        const published = setSession.mock.lastCall?.[0];
+        expect(published?.isLoggedIn()).toBe(true);
+        expect(published?.authError).toBeUndefined();
+        expect(published?.authToken?.sub).toBe('test-user');
+    });
+
+    it('does not exchange when the app sign-in fails', async () => {
+        const getToken = federation(projectToken);
+        const signIn = vi.fn().mockRejectedValue(new Error('popup blocked'));
+        vi.spyOn(Env, 'federation', 'get').mockReturnValue({ getToken, signIn });
+        vi.spyOn(Env.logger, 'error').mockImplementation(() => undefined);
+        const setSession = vi.fn<(session: UserSession) => void>();
+        const session = new UserSession(federatedClient().client, setSession);
+
+        await session.signInFederated();
+        expect(getToken).not.toHaveBeenCalled();
+        expect(setSession).not.toHaveBeenCalled();
+    });
+
+    it('says so when the app could not end its session at sign-out, so the user can sign out again', async () => {
+        const onSignOut = vi.fn().mockRejectedValueOnce(new Error('HTTP 503')).mockResolvedValueOnce(undefined);
+        vi.spyOn(Env, 'federation', 'get').mockReturnValue({ getToken: federation(projectToken), onSignOut });
+        vi.spyOn(Env.logger, 'warn').mockImplementation(() => undefined);
+        const setSession = vi.fn<(session: UserSession) => void>();
+        const session = new UserSession(federatedClient().client, setSession);
+        await session.login(encodeToken(projectToken), { authMethod: 'federated' });
+
+        session.logout();
+        expect(session.isLoggedIn()).toBe(false);
+        await vi.waitFor(() => expect(session.authError).toBeInstanceOf(FederatedSignOutIncompleteError));
+        expect(setSession.mock.lastCall?.[0].authError).toBeInstanceOf(FederatedSignOutIncompleteError);
+
+        // Signing out again from the signed-out page clears the error once the app's sign-out completes.
+        session.logout();
+        await vi.waitFor(() => expect(onSignOut).toHaveBeenCalledTimes(2));
+        await Promise.resolve();
+        expect(session.authError).toBeUndefined();
     });
 });

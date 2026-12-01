@@ -40,6 +40,9 @@ export class DocumentSearch implements SearchInterface {
     /** Objects the server has returned so far, before hiding — `loadMore` pages on this, not on the visible count. */
     private loadedCount = 0;
 
+    /** Incremented by every request; a response whose id is no longer current belongs to a superseded query. */
+    private requestId = 0;
+
     constructor(
         public client: ZenoClient,
         public limit = 100,
@@ -205,9 +208,11 @@ export class DocumentSearch implements SearchInterface {
     }
 
     async _search(loadMore = false, noFacets = false): Promise<boolean> {
+        // A new search supersedes a request in flight; only a next-page load waits for it.
         if (this.isRunning && loadMore) {
             return false;
         }
+        const requestId = ++this.requestId;
         const previous = this.result.value;
         if (!loadMore) {
             this.initialized = true;
@@ -221,6 +226,9 @@ export class DocumentSearch implements SearchInterface {
         const offset = loadMore ? this.loadedCount : 0;
         try {
             const res = await this._searchRequest(this.query, limit, offset, !noFacets);
+            if (requestId !== this.requestId) {
+                return false;
+            }
             // Handle the new format with results and facets
             const results = res.results || [];
             const facets = res.facets || {};
@@ -242,7 +250,8 @@ export class DocumentSearch implements SearchInterface {
                 isLoading: false,
                 objects: loadMore ? this.objects.concat(visible) : visible,
                 // `results`, not `visible`: paging is the server's page size, not what we show.
-                hasMore: results.length === limit,
+                // Vector queries cannot page (see `loadMore`), so they never report more.
+                hasMore: !this.query.vector && results.length === limit,
             };
 
             // Update facets if they were requested and returned
@@ -252,6 +261,9 @@ export class DocumentSearch implements SearchInterface {
 
             return true;
         } catch (err: unknown) {
+            if (requestId !== this.requestId) {
+                return false;
+            }
             // index_not_found_exception means the data store has no index yet — treat as empty
             if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) {
                 this.result.value = { isLoading: false, objects: [], hasMore: false };
@@ -269,9 +281,6 @@ export class DocumentSearch implements SearchInterface {
     }
 
     search(noFacets = false) {
-        if (this.isRunning) {
-            return Promise.resolve(false);
-        }
         return this._search(false, noFacets);
     }
 

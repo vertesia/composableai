@@ -739,6 +739,17 @@ export const AppManifestSchema = z
             .string()
             .meta({ description: 'The owning account. Undefined for apps imported from a master region.' })
             .optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an ' +
+                    "agent created it on a user's behalf, this is that user. Set by the server when the app is " +
+                    'created and never changed: it is not part of a create or update request, and a request that ' +
+                    'sends it is rejected. Absent for apps whose creator was not recorded, and for apps the ' +
+                    "caller's account does not own.",
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
     })
