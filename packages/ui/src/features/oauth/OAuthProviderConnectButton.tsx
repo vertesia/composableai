@@ -11,8 +11,8 @@ import { useOAuthPopup } from './useOAuthPopup.js';
 interface OAuthProviderConnectButtonProps {
     oauthProviderId: string;
     /**
-     * The endpoint the token is for (RFC 8707). The grant is then made for that endpoint only, and the button shows it
-     * connected only when the stored grant was made for it.
+     * The endpoint the token is for (RFC 8707). The button then connects, shows and disconnects the user's grant made
+     * for that endpoint, which is kept apart from the provider's other grants.
      */
     resource?: string;
     onAuthChange?: () => void;
@@ -39,7 +39,7 @@ export function OAuthProviderConnectButton({
     const loadStatus = useCallback(async () => {
         try {
             setLoading(true);
-            const data = await client.oauthProviders.getStatus(oauthProviderId);
+            const data = await client.oauthProviders.getStatus(oauthProviderId, resource ? { resource } : {});
             setStatus(data);
             setStatusUnknown(false);
         } catch (err: unknown) {
@@ -48,7 +48,7 @@ export function OAuthProviderConnectButton({
         } finally {
             setLoading(false);
         }
-    }, [client, oauthProviderId]);
+    }, [client, oauthProviderId, resource]);
 
     useEffect(() => {
         void loadStatus();
@@ -86,7 +86,7 @@ export function OAuthProviderConnectButton({
         if (disconnecting) return;
         try {
             setDisconnecting(true);
-            await client.oauthProviders.disconnect(oauthProviderId);
+            await client.oauthProviders.disconnect(oauthProviderId, resource ? { resource } : {});
             await loadStatus();
             onAuthChange?.();
         } catch (err: unknown) {

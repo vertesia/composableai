@@ -3,9 +3,9 @@ import type {
     CreateOAuthProviderPayload,
     OAuthProvider,
     OAuthProviderAccessTokenResponse,
-    OAuthProviderAuthorizeQuery,
     OAuthProviderAuthorizeResponse,
     OAuthProviderAuthStatus,
+    OAuthProviderGrantQuery,
     OAuthProviderTokenRequest,
     SuccessResponse,
     UpdateOAuthProviderPayload,
@@ -42,20 +42,21 @@ export default class OAuthProvidersApi extends ApiTopic {
     }
 
     /**
-     * Starts the authorization of the current user. With `resource`, the grant is bound to that RFC 8707 resource, as
-     * a remote agent that only accepts tokens issued for its endpoint requires. A server older than this option
-     * ignores it.
+     * Starts the authorization of the current user. With `resource`, the grant is made for that RFC 8707 resource, as
+     * a remote agent that only accepts tokens issued for its endpoint requires, and kept apart from the provider's
+     * other grants. A server older than this option ignores it.
      */
-    authorize(id: string, query: OAuthProviderAuthorizeQuery = {}): Promise<OAuthProviderAuthorizeResponse> {
-        return this.get(`/${id}/authorize`, query.resource ? { query: { resource: query.resource } } : undefined);
+    authorize(id: string, query: OAuthProviderGrantQuery = {}): Promise<OAuthProviderAuthorizeResponse> {
+        return this.get(`/${id}/authorize`, grantQuery(query));
     }
 
     exchange(code: string, state: string): Promise<SuccessResponse> {
         return this.post('/exchange', { payload: { code, state } });
     }
 
-    getStatus(id: string): Promise<OAuthProviderAuthStatus> {
-        return this.get(`/${id}/status`);
+    /** The current user's grant; with `resource`, the grant made for that resource. */
+    getStatus(id: string, query: OAuthProviderGrantQuery = {}): Promise<OAuthProviderAuthStatus> {
+        return this.get(`/${id}/status`, grantQuery(query));
     }
 
     connect(id: string): Promise<SuccessResponse> {
@@ -70,7 +71,12 @@ export default class OAuthProvidersApi extends ApiTopic {
         return this.post(`/${id}/token`, { payload: request });
     }
 
-    disconnect(id: string): Promise<SuccessResponse> {
-        return this.del(`/${id}/disconnect`);
+    /** Removes the current user's grant; with `resource`, the grant made for that resource only. */
+    disconnect(id: string, query: OAuthProviderGrantQuery = {}): Promise<SuccessResponse> {
+        return this.del(`/${id}/disconnect`, grantQuery(query));
     }
+}
+
+function grantQuery(query: OAuthProviderGrantQuery): { query: { resource: string } } | undefined {
+    return query.resource ? { query: { resource: query.resource } } : undefined;
 }

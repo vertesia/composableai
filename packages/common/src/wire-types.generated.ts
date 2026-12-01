@@ -6247,7 +6247,7 @@ export type OAuthProviderAuthStatus = {
     resource?: string | undefined;
 };
 /** Options of the OAuth authorize endpoint. */
-export type OAuthProviderAuthorizeQuery = {
+export type OAuthProviderGrantQuery = {
     resource?: string | undefined;
 };
 /**
@@ -12587,7 +12587,7 @@ export interface ApiComponentTypes {
     CreateOAuthProviderPayload: CreateOAuthProviderPayload;
     UpdateOAuthProviderPayload: UpdateOAuthProviderPayload;
     OAuthProviderAuthStatus: OAuthProviderAuthStatus;
-    OAuthProviderAuthorizeQuery: OAuthProviderAuthorizeQuery;
+    OAuthProviderGrantQuery: OAuthProviderGrantQuery;
     OAuthProviderAuthorizeResponse: OAuthProviderAuthorizeResponse;
     OAuthProviderAccessTokenResponse: OAuthProviderAccessTokenResponse;
     OAuthProviderExchangePayload: OAuthProviderExchangePayload;

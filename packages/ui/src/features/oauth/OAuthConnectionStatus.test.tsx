@@ -82,6 +82,7 @@ describe('OAuthProviderConnectButton', () => {
         await waitFor(() =>
             expect(mocks.authorize).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' }),
         );
+        expect(mocks.getProviderStatus).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' });
     });
 
     it('shows a toast when authorizing fails', async () => {

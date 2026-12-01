@@ -39,7 +39,7 @@ export type UpdateOAuthProviderPayload = Wire.UpdateOAuthProviderPayload;
 export type OAuthProviderAuthStatus = Wire.OAuthProviderAuthStatus;
 
 /** Options of the OAuth authorize endpoint. */
-export type OAuthProviderAuthorizeQuery = Wire.OAuthProviderAuthorizeQuery;
+export type OAuthProviderGrantQuery = Wire.OAuthProviderGrantQuery;
 
 /**
  * Response from the OAuth authorize endpoint.

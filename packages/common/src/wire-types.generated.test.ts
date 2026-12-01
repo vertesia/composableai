@@ -2682,9 +2682,9 @@ interface Checks {
         W.OAuthProviderAuthStatus,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthStatusSchema>
     >;
-    OAuthProviderAuthorizeQuery: Same<
-        W.OAuthProviderAuthorizeQuery,
-        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthorizeQuerySchema>
+    OAuthProviderGrantQuery: Same<
+        W.OAuthProviderGrantQuery,
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderGrantQuerySchema>
     >;
     OAuthProviderAuthorizeResponse: Same<
         W.OAuthProviderAuthorizeResponse,
@@ -6155,9 +6155,9 @@ interface Checks {
         W.ApiComponentTypes['OAuthProviderAuthStatus'],
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthStatusSchema>
     >;
-    'component:OAuthProviderAuthorizeQuery': Same<
-        W.ApiComponentTypes['OAuthProviderAuthorizeQuery'],
-        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthorizeQuerySchema>
+    'component:OAuthProviderGrantQuery': Same<
+        W.ApiComponentTypes['OAuthProviderGrantQuery'],
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderGrantQuerySchema>
     >;
     'component:OAuthProviderAuthorizeResponse': Same<
         W.ApiComponentTypes['OAuthProviderAuthorizeResponse'],
@@ -12383,7 +12383,7 @@ const checks: Checks = {
     CreateOAuthProviderPayload: true,
     UpdateOAuthProviderPayload: true,
     OAuthProviderAuthStatus: true,
-    OAuthProviderAuthorizeQuery: true,
+    OAuthProviderGrantQuery: true,
     OAuthProviderAuthorizeResponse: true,
     OAuthProviderAccessTokenResponse: true,
     OAuthProviderExchangePayload: true,
@@ -13329,7 +13329,7 @@ const checks: Checks = {
     'component:CreateOAuthProviderPayload': true,
     'component:UpdateOAuthProviderPayload': true,
     'component:OAuthProviderAuthStatus': true,
-    'component:OAuthProviderAuthorizeQuery': true,
+    'component:OAuthProviderGrantQuery': true,
     'component:OAuthProviderAuthorizeResponse': true,
     'component:OAuthProviderAccessTokenResponse': true,
     'component:OAuthProviderExchangePayload': true,

@@ -247,7 +247,7 @@ export const OAuthProviderAuthStatusSchema = z
         description: 'OAuth authentication status for a user against an OAuth Provider.',
     });
 
-export const OAuthProviderAuthorizeQuerySchema = z
+export const OAuthProviderGrantQuerySchema = z
     .strictObject({
         resource: z
             .string()
@@ -255,12 +255,13 @@ export const OAuthProviderAuthorizeQuerySchema = z
             .meta({
                 format: 'uri',
                 description:
-                    'The RFC 8707 resource to bind the grant to, such as the endpoint of a remote agent that only ' +
-                    'accepts tokens issued for it. The authorization and token requests carry it, and the grant ' +
-                    'records it.',
+                    'The RFC 8707 resource of the grant, such as the endpoint of a remote agent that only accepts ' +
+                    "tokens issued for it. A grant made for a resource is kept apart from the provider's other " +
+                    'grants: authorizing makes it, and the status and disconnect of the same resource read and ' +
+                    "remove it. Without it, the provider's shared grant.",
             }),
     })
-    .meta({ id: 'OAuthProviderAuthorizeQuery' });
+    .meta({ id: 'OAuthProviderGrantQuery' });
 
 export const OAuthProviderAuthorizeResponseSchema = z
     .strictObject({
