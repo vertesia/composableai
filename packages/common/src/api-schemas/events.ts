@@ -1006,11 +1006,11 @@ export const StreamEventDeliveriesQuerySchema = z
     .meta({ id: 'StreamEventDeliveriesQuery' });
 
 export const EventFeedTypeSchema = z
-    .enum(['document_intake_finished', 'agent_run_completed', 'data_import_finished'])
+    .enum(['document_intake_finished', 'agent_run_completed', 'data_import_finished', 'dashboard_export_finished'])
     .meta({
         id: 'EventFeedType',
         description:
-            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `data_import_finished`: a row import into a data store ended, completed or failed.',
+            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed.',
     });
 
 export const DocumentIntakeFinishedEventDataSchema = z
@@ -1046,11 +1046,27 @@ export const DataImportFinishedEventDataSchema = z
     })
     .meta({ id: 'DataImportFinishedEventData' });
 
+export const DashboardExportFinishedEventDataSchema = z
+    .strictObject({
+        store_id: z.string().meta({ description: 'The data store whose data the dashboard renders.' }),
+        export_id: z.string().meta({ description: 'The export, as returned when the render was started.' }),
+        dashboard_id: z
+            .string()
+            .meta({ description: 'The saved dashboard that was rendered. Absent for the preview of an unsaved one.' })
+            .optional(),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the render ended: `completed` when the image is uploaded, else `failed`. Read the export for its image URL or the reason it failed.',
+        }),
+    })
+    .meta({ id: 'DashboardExportFinishedEventData' });
+
 /** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
 export const EVENT_FEED_DATA_SCHEMAS = {
     document_intake_finished: DocumentIntakeFinishedEventDataSchema,
     agent_run_completed: AgentRunCompletedEventDataSchema,
     data_import_finished: DataImportFinishedEventDataSchema,
+    dashboard_export_finished: DashboardExportFinishedEventDataSchema,
 } as const satisfies Record<Wire.EventFeedType, z.ZodType>;
 
 export const PollEventFeedPayloadSchema = z
@@ -1085,7 +1101,7 @@ export const PollEventFeedPayloadSchema = z
             .min(1)
             .meta({
                 description:
-                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`, a data store ID for `data_import_finished`.',
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`, a data store ID for `data_import_finished` and `dashboard_export_finished`.',
             })
             .optional(),
     })
@@ -1121,11 +1137,22 @@ export const DataImportFinishedFeedItemSchema = z
     })
     .meta({ id: 'DataImportFinishedFeedItem' });
 
+export const DashboardExportFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('dashboard_export_finished'),
+        resource_id: z.string().meta({ description: 'The data store ID.' }),
+        data: DashboardExportFinishedEventDataSchema,
+    })
+    .meta({ id: 'DashboardExportFinishedFeedItem' });
+
 export const EventFeedItemSchema = z
     .discriminatedUnion('type', [
         DocumentIntakeFinishedFeedItemSchema,
         AgentRunCompletedFeedItemSchema,
         DataImportFinishedFeedItemSchema,
+        DashboardExportFinishedFeedItemSchema,
     ])
     .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
 

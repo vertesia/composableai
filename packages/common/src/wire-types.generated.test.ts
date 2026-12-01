@@ -2856,6 +2856,10 @@ interface Checks {
         W.DataImportFinishedEventData,
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
     >;
+    DashboardExportFinishedEventData: Same<
+        W.DashboardExportFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
     DocumentIntakeFinishedFeedItem: Same<
         W.DocumentIntakeFinishedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
@@ -2867,6 +2871,10 @@ interface Checks {
     DataImportFinishedFeedItem: Same<
         W.DataImportFinishedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    DashboardExportFinishedFeedItem: Same<
+        W.DashboardExportFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
     >;
     EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
     PollEventFeedPayload: Same<
@@ -8847,6 +8855,10 @@ interface Checks {
         W.ApiComponentTypes['DataImportFinishedEventData'],
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
     >;
+    'component:DashboardExportFinishedEventData': Same<
+        W.ApiComponentTypes['DashboardExportFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
     'component:DocumentIntakeFinishedFeedItem': Same<
         W.ApiComponentTypes['DocumentIntakeFinishedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
@@ -8858,6 +8870,10 @@ interface Checks {
     'component:DataImportFinishedFeedItem': Same<
         W.ApiComponentTypes['DataImportFinishedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    'component:DashboardExportFinishedFeedItem': Same<
+        W.ApiComponentTypes['DashboardExportFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
     >;
     'component:EventFeedItem': Same<
         W.ApiComponentTypes['EventFeedItem'],
@@ -12342,9 +12358,11 @@ const checks: Checks = {
     DocumentIntakeFinishedEventData: true,
     AgentRunCompletedEventData: true,
     DataImportFinishedEventData: true,
+    DashboardExportFinishedEventData: true,
     DocumentIntakeFinishedFeedItem: true,
     AgentRunCompletedFeedItem: true,
     DataImportFinishedFeedItem: true,
+    DashboardExportFinishedFeedItem: true,
     EventFeedItem: true,
     PollEventFeedPayload: true,
     PollEventFeedResponse: true,
@@ -13913,9 +13931,11 @@ const checks: Checks = {
     'component:DocumentIntakeFinishedEventData': true,
     'component:AgentRunCompletedEventData': true,
     'component:DataImportFinishedEventData': true,
+    'component:DashboardExportFinishedEventData': true,
     'component:DocumentIntakeFinishedFeedItem': true,
     'component:AgentRunCompletedFeedItem': true,
     'component:DataImportFinishedFeedItem': true,
+    'component:DashboardExportFinishedFeedItem': true,
     'component:EventFeedItem': true,
     'component:PollEventFeedPayload': true,
     'component:PollEventFeedResponse': true,
@@ -14597,6 +14617,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3025);
+        expect(Object.keys(checks)).toHaveLength(3029);
     });
 });
