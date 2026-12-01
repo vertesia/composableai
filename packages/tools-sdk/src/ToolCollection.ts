@@ -4,6 +4,7 @@ import { HTTPException } from 'hono/http-exception';
 import { authorize } from './auth.js';
 import type { ToolContext } from './server/types.js';
 import { ToolRegistry } from './ToolRegistry.js';
+import { TokenVersionHTTPException } from './token-version.js';
 import type {
     CollectionProperties,
     ICollection,
@@ -104,6 +105,7 @@ export class ToolCollection implements ICollection<Tool> {
                 tool_use_id: payload.tool_use.id,
             } satisfies ToolExecutionResponse);
         } catch (err: unknown) {
+            if (err instanceof TokenVersionHTTPException) return err.getResponse();
             // HTTPException ?
             const status = err instanceof HTTPException ? err.status : 500;
             const message = err instanceof Error ? err.message : 'Error executing tool';
