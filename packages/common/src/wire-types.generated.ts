@@ -6614,6 +6614,7 @@ export type AgentRunFeedStatus = 'working' | 'idle' | 'input_required' | 'comple
 export type AgentRunStatusChangedEventData = {
     agent_run_id: string;
     status: AgentRunFeedStatus;
+    message_seq?: number | undefined;
 };
 export type AgentRunStatusChangedFeedItem = {
     event_id: string;

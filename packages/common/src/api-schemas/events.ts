@@ -1041,6 +1041,16 @@ export const AgentRunStatusChangedEventDataSchema = z
     .strictObject({
         agent_run_id: z.string().meta({ description: 'The agent run whose status changed.' }),
         status: AgentRunFeedStatusSchema,
+        message_seq: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .meta({
+                description:
+                    "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader " +
+                    'behind later turns finds the question of this transition.',
+            }),
     })
     .meta({ id: 'AgentRunStatusChangedEventData' });
 

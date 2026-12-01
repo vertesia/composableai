@@ -37582,6 +37582,12 @@
       },
       "status": {
         "$ref": "#/components/schemas/AgentRunFeedStatus"
+      },
+      "message_seq": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader behind later turns finds the question of this transition."
       }
     },
     "required": [
