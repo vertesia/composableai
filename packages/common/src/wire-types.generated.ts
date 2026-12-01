@@ -6624,6 +6624,7 @@ export type PollEventFeedResponse = {
     cursor: string;
     truncated: boolean;
     has_more: boolean;
+    event_cursors?: string[] | undefined;
 };
 export type EventDeliveryQueueSortField = 'subscription_name' | 'queued' | 'active' | 'failed' | 'oldest';
 export type EventDeliveryQueueSummaryPayload = {
