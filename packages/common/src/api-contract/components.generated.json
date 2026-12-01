@@ -6525,7 +6525,18 @@
       },
       "reader_mode": {
         "type": "string",
-        "const": "organization"
+        "enum": [
+          "organization",
+          "delegated"
+        ]
+      },
+      "is_trial": {
+        "type": "boolean"
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
       },
       "lifecycle": {
         "type": "string",
@@ -6610,6 +6621,13 @@
         "type": "string",
         "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
       },
+      "reader_kind": {
+        "type": "string",
+        "enum": [
+          "federated",
+          "managed"
+        ]
+      },
       "issuer": {
         "type": "string",
         "format": "uri"
@@ -6624,10 +6642,7 @@
       }
     },
     "required": [
-      "client_id",
-      "issuer",
-      "subject",
-      "audience"
+      "client_id"
     ],
     "additionalProperties": false
   },
@@ -6659,10 +6674,792 @@
       "client_id": {
         "type": "string",
         "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "reader_kind": {
+        "type": "string",
+        "enum": [
+          "federated",
+          "managed"
+        ],
+        "description": "federated uses a customer-owned single-tenant Entra app with OIDC federation; managed uses Vertesia’s multi-tenant reader app consented once by a Microsoft administrator."
+      }
+    },
+    "additionalProperties": false
+  },
+  "SharePointOnboardingCapabilities": {
+    "type": "object",
+    "properties": {
+      "region": {
+        "type": "string",
+        "minLength": 1
+      },
+      "delegated_trial_available": {
+        "type": "boolean"
+      },
+      "managed_reader_available": {
+        "type": "boolean"
+      },
+      "managed_reader_client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "managed_reader_consent_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "interactive_link_available": {
+        "type": "boolean"
+      },
+      "trial_default_sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "trial_duration_days": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "trial_max_libraries": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
       }
     },
     "required": [
-      "client_id"
+      "delegated_trial_available",
+      "managed_reader_available",
+      "interactive_link_available",
+      "trial_default_sample_percent",
+      "trial_duration_days",
+      "trial_max_libraries"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialAuthorizeUrlQuery": {
+    "type": "object",
+    "properties": {
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      },
+      "purpose": {
+        "type": "string",
+        "enum": [
+          "trial",
+          "interactive_link",
+          "site_grant"
+        ]
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "redirect_uri"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialAuthorizeUrlResponse": {
+    "type": "object",
+    "properties": {
+      "authorize_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      }
+    },
+    "required": [
+      "authorize_url",
+      "state"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialExchangePayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      },
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "code",
+      "state",
+      "redirect_uri"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSession": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "user_email": {
+        "type": "string"
+      },
+      "user_name": {
+        "type": "string"
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "session_id",
+      "tenant_id",
+      "expires_at"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSitesQuery": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "search": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSite": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "display_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "web_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "display_name",
+      "web_url"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSitesResponse": {
+    "type": "object",
+    "properties": {
+      "sites": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointTrialSite"
+        }
+      }
+    },
+    "required": [
+      "sites"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialLibrariesQuery": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "session_id",
+      "site_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialLibrary": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "drive_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "list_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "web_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "id",
+      "drive_id",
+      "name",
+      "web_url"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialLibrariesResponse": {
+    "type": "object",
+    "properties": {
+      "libraries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointTrialLibrary"
+        }
+      }
+    },
+    "required": [
+      "libraries"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialBootstrapPayload": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "site_hostname": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.sharepoint\\.com$"
+      },
+      "site_collection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "web_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "list_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "drive_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "project_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "start_sample": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialBootstrapResponse": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "project_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "binding_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "source_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "library_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "reader_mode": {
+        "type": "string",
+        "enum": [
+          "organization",
+          "delegated"
+        ]
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "sample_started": {
+        "type": "boolean"
+      },
+      "managed_llm_configured": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "account_id",
+      "project_id",
+      "binding_id",
+      "source_id",
+      "library_name",
+      "site_url",
+      "library_url",
+      "reader_mode",
+      "trial_expires_at",
+      "sample_percent",
+      "sample_started",
+      "managed_llm_configured"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointDiscoveredTypeCount": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "count"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointEntryLibraryStatus": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "organization",
+          "trial"
+        ]
+      },
+      "binding_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "project_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "source_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "library_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "stage": {
+        "type": "string",
+        "enum": [
+          "pending_approval",
+          "provisioning_project",
+          "configure_reader",
+          "ready",
+          "disconnecting",
+          "disconnected"
+        ]
+      },
+      "sync_state": {
+        "type": "string"
+      },
+      "last_sync_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "document_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "types_discovered": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointDiscoveredTypeCount"
+        }
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "required": [
+      "mode",
+      "binding_id",
+      "library_name",
+      "site_url",
+      "library_url",
+      "stage",
+      "document_count",
+      "types_discovered"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointLibraryQuickSearchPayload": {
+    "type": "object",
+    "properties": {
+      "site_hostname": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.sharepoint\\.com$"
+      },
+      "site_collection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "web_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "list_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      }
+    },
+    "required": [
+      "site_hostname",
+      "site_collection_id",
+      "web_id",
+      "list_id",
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointLibraryQuickSearchHit": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type_name": {
+        "type": "string"
+      },
+      "location": {
+        "type": "string"
+      },
+      "web_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "snippet": {
+        "type": "string"
+      },
+      "properties": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointLibraryQuickSearchResponse": {
+    "type": "object",
+    "properties": {
+      "binding_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointLibraryQuickSearchHit"
+        }
+      }
+    },
+    "required": [
+      "binding_id",
+      "total",
+      "results"
+    ],
+    "additionalProperties": false
+  },
+  "CompleteInteractiveSharePointLinkPayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      },
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "code",
+      "state",
+      "redirect_uri"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointSiteGrantCommandsQuery": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_hostname": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.sharepoint\\.com$"
+      },
+      "site_collection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "web_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      }
+    },
+    "required": [
+      "tenant_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointSiteGrantCommands": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "reader_client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "powershell_command": {
+        "type": "string",
+        "minLength": 1
+      },
+      "graph_cli_command": {
+        "type": "string",
+        "minLength": 1
+      },
+      "graph_explorer_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "can_grant_directly": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "site_id",
+      "reader_client_id",
+      "powershell_command",
+      "graph_cli_command",
+      "graph_explorer_url",
+      "can_grant_directly"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointGrantSiteAccessPayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      },
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "code",
+      "state",
+      "redirect_uri",
+      "tenant_id",
+      "site_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointGrantSiteAccessResponse": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "reader_client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "granted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "site_id",
+      "reader_client_id",
+      "granted"
     ],
     "additionalProperties": false
   },
@@ -7307,7 +8104,18 @@
       },
       "reader_mode": {
         "type": "string",
-        "const": "organization"
+        "enum": [
+          "organization",
+          "delegated"
+        ]
+      },
+      "is_trial": {
+        "type": "boolean"
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
       },
       "organization_reader_available": {
         "type": "boolean"
@@ -40174,8 +40982,11 @@
       },
       "reader_mode": {
         "type": "string",
-        "const": "organization",
-        "description": "The managed library uses its organization reader, without a project OAuth provider."
+        "enum": [
+          "organization",
+          "delegated"
+        ],
+        "description": "The managed library uses its organization reader or a delegated trial reader, without a project OAuth provider."
       },
       "permissions": {
         "$ref": "#/components/schemas/SharePointPermissionOptions"

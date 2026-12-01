@@ -3280,6 +3280,98 @@ interface Checks {
         W.SharePointOrganizationReader,
         z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationReaderSchema>
     >;
+    SharePointOnboardingCapabilities: Same<
+        W.SharePointOnboardingCapabilities,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOnboardingCapabilitiesSchema>
+    >;
+    SharePointTrialAuthorizeUrlQuery: Same<
+        W.SharePointTrialAuthorizeUrlQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlQuerySchema>
+    >;
+    SharePointTrialAuthorizeUrlResponse: Same<
+        W.SharePointTrialAuthorizeUrlResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlResponseSchema>
+    >;
+    SharePointTrialExchangePayload: Same<
+        W.SharePointTrialExchangePayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialExchangePayloadSchema>
+    >;
+    SharePointTrialSession: Same<
+        W.SharePointTrialSession,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSessionSchema>
+    >;
+    SharePointTrialSitesQuery: Same<
+        W.SharePointTrialSitesQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesQuerySchema>
+    >;
+    SharePointTrialSite: Same<
+        W.SharePointTrialSite,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSiteSchema>
+    >;
+    SharePointTrialSitesResponse: Same<
+        W.SharePointTrialSitesResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesResponseSchema>
+    >;
+    SharePointTrialLibrariesQuery: Same<
+        W.SharePointTrialLibrariesQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesQuerySchema>
+    >;
+    SharePointTrialLibrary: Same<
+        W.SharePointTrialLibrary,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrarySchema>
+    >;
+    SharePointTrialLibrariesResponse: Same<
+        W.SharePointTrialLibrariesResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesResponseSchema>
+    >;
+    SharePointTrialBootstrapPayload: Same<
+        W.SharePointTrialBootstrapPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapPayloadSchema>
+    >;
+    SharePointTrialBootstrapResponse: Same<
+        W.SharePointTrialBootstrapResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapResponseSchema>
+    >;
+    SharePointDiscoveredTypeCount: Same<
+        W.SharePointDiscoveredTypeCount,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointDiscoveredTypeCountSchema>
+    >;
+    SharePointEntryLibraryStatus: Same<
+        W.SharePointEntryLibraryStatus,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointEntryLibraryStatusSchema>
+    >;
+    SharePointLibraryQuickSearchPayload: Same<
+        W.SharePointLibraryQuickSearchPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchPayloadSchema>
+    >;
+    SharePointLibraryQuickSearchHit: Same<
+        W.SharePointLibraryQuickSearchHit,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchHitSchema>
+    >;
+    SharePointLibraryQuickSearchResponse: Same<
+        W.SharePointLibraryQuickSearchResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchResponseSchema>
+    >;
+    CompleteInteractiveSharePointLinkPayload: Same<
+        W.CompleteInteractiveSharePointLinkPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteInteractiveSharePointLinkPayloadSchema>
+    >;
+    SharePointSiteGrantCommandsQuery: Same<
+        W.SharePointSiteGrantCommandsQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsQuerySchema>
+    >;
+    SharePointSiteGrantCommands: Same<
+        W.SharePointSiteGrantCommands,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsSchema>
+    >;
+    SharePointGrantSiteAccessPayload: Same<
+        W.SharePointGrantSiteAccessPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessPayloadSchema>
+    >;
+    SharePointGrantSiteAccessResponse: Same<
+        W.SharePointGrantSiteAccessResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessResponseSchema>
+    >;
     SharePointRegion: Same<
         W.SharePointRegion,
         z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointRegionSchema>
@@ -5919,6 +6011,98 @@ interface Checks {
     'component:SharePointOrganizationReader': Same<
         W.ApiComponentTypes['SharePointOrganizationReader'],
         z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationReaderSchema>
+    >;
+    'component:SharePointOnboardingCapabilities': Same<
+        W.ApiComponentTypes['SharePointOnboardingCapabilities'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOnboardingCapabilitiesSchema>
+    >;
+    'component:SharePointTrialAuthorizeUrlQuery': Same<
+        W.ApiComponentTypes['SharePointTrialAuthorizeUrlQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlQuerySchema>
+    >;
+    'component:SharePointTrialAuthorizeUrlResponse': Same<
+        W.ApiComponentTypes['SharePointTrialAuthorizeUrlResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlResponseSchema>
+    >;
+    'component:SharePointTrialExchangePayload': Same<
+        W.ApiComponentTypes['SharePointTrialExchangePayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialExchangePayloadSchema>
+    >;
+    'component:SharePointTrialSession': Same<
+        W.ApiComponentTypes['SharePointTrialSession'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSessionSchema>
+    >;
+    'component:SharePointTrialSitesQuery': Same<
+        W.ApiComponentTypes['SharePointTrialSitesQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesQuerySchema>
+    >;
+    'component:SharePointTrialSite': Same<
+        W.ApiComponentTypes['SharePointTrialSite'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSiteSchema>
+    >;
+    'component:SharePointTrialSitesResponse': Same<
+        W.ApiComponentTypes['SharePointTrialSitesResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesResponseSchema>
+    >;
+    'component:SharePointTrialLibrariesQuery': Same<
+        W.ApiComponentTypes['SharePointTrialLibrariesQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesQuerySchema>
+    >;
+    'component:SharePointTrialLibrary': Same<
+        W.ApiComponentTypes['SharePointTrialLibrary'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrarySchema>
+    >;
+    'component:SharePointTrialLibrariesResponse': Same<
+        W.ApiComponentTypes['SharePointTrialLibrariesResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesResponseSchema>
+    >;
+    'component:SharePointTrialBootstrapPayload': Same<
+        W.ApiComponentTypes['SharePointTrialBootstrapPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapPayloadSchema>
+    >;
+    'component:SharePointTrialBootstrapResponse': Same<
+        W.ApiComponentTypes['SharePointTrialBootstrapResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapResponseSchema>
+    >;
+    'component:SharePointDiscoveredTypeCount': Same<
+        W.ApiComponentTypes['SharePointDiscoveredTypeCount'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointDiscoveredTypeCountSchema>
+    >;
+    'component:SharePointEntryLibraryStatus': Same<
+        W.ApiComponentTypes['SharePointEntryLibraryStatus'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointEntryLibraryStatusSchema>
+    >;
+    'component:SharePointLibraryQuickSearchPayload': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchPayloadSchema>
+    >;
+    'component:SharePointLibraryQuickSearchHit': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchHit'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchHitSchema>
+    >;
+    'component:SharePointLibraryQuickSearchResponse': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchResponseSchema>
+    >;
+    'component:CompleteInteractiveSharePointLinkPayload': Same<
+        W.ApiComponentTypes['CompleteInteractiveSharePointLinkPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteInteractiveSharePointLinkPayloadSchema>
+    >;
+    'component:SharePointSiteGrantCommandsQuery': Same<
+        W.ApiComponentTypes['SharePointSiteGrantCommandsQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsQuerySchema>
+    >;
+    'component:SharePointSiteGrantCommands': Same<
+        W.ApiComponentTypes['SharePointSiteGrantCommands'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsSchema>
+    >;
+    'component:SharePointGrantSiteAccessPayload': Same<
+        W.ApiComponentTypes['SharePointGrantSiteAccessPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessPayloadSchema>
+    >;
+    'component:SharePointGrantSiteAccessResponse': Same<
+        W.ApiComponentTypes['SharePointGrantSiteAccessResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessResponseSchema>
     >;
     'component:SharePointOrganizations': Same<
         W.ApiComponentTypes['SharePointOrganizations'],
@@ -12309,6 +12493,29 @@ const checks: Checks = {
     SharePointOrganization: true,
     ConfigureSharePointOrganizationReaderPayload: true,
     SharePointOrganizationReader: true,
+    SharePointOnboardingCapabilities: true,
+    SharePointTrialAuthorizeUrlQuery: true,
+    SharePointTrialAuthorizeUrlResponse: true,
+    SharePointTrialExchangePayload: true,
+    SharePointTrialSession: true,
+    SharePointTrialSitesQuery: true,
+    SharePointTrialSite: true,
+    SharePointTrialSitesResponse: true,
+    SharePointTrialLibrariesQuery: true,
+    SharePointTrialLibrary: true,
+    SharePointTrialLibrariesResponse: true,
+    SharePointTrialBootstrapPayload: true,
+    SharePointTrialBootstrapResponse: true,
+    SharePointDiscoveredTypeCount: true,
+    SharePointEntryLibraryStatus: true,
+    SharePointLibraryQuickSearchPayload: true,
+    SharePointLibraryQuickSearchHit: true,
+    SharePointLibraryQuickSearchResponse: true,
+    CompleteInteractiveSharePointLinkPayload: true,
+    SharePointSiteGrantCommandsQuery: true,
+    SharePointSiteGrantCommands: true,
+    SharePointGrantSiteAccessPayload: true,
+    SharePointGrantSiteAccessResponse: true,
     SharePointRegion: true,
     SharePointLibraryContext: true,
     SharePointLibraryReceipt: true,
@@ -13033,6 +13240,29 @@ const checks: Checks = {
     'component:SharePointOrganization': true,
     'component:ConfigureSharePointOrganizationReaderPayload': true,
     'component:SharePointOrganizationReader': true,
+    'component:SharePointOnboardingCapabilities': true,
+    'component:SharePointTrialAuthorizeUrlQuery': true,
+    'component:SharePointTrialAuthorizeUrlResponse': true,
+    'component:SharePointTrialExchangePayload': true,
+    'component:SharePointTrialSession': true,
+    'component:SharePointTrialSitesQuery': true,
+    'component:SharePointTrialSite': true,
+    'component:SharePointTrialSitesResponse': true,
+    'component:SharePointTrialLibrariesQuery': true,
+    'component:SharePointTrialLibrary': true,
+    'component:SharePointTrialLibrariesResponse': true,
+    'component:SharePointTrialBootstrapPayload': true,
+    'component:SharePointTrialBootstrapResponse': true,
+    'component:SharePointDiscoveredTypeCount': true,
+    'component:SharePointEntryLibraryStatus': true,
+    'component:SharePointLibraryQuickSearchPayload': true,
+    'component:SharePointLibraryQuickSearchHit': true,
+    'component:SharePointLibraryQuickSearchResponse': true,
+    'component:CompleteInteractiveSharePointLinkPayload': true,
+    'component:SharePointSiteGrantCommandsQuery': true,
+    'component:SharePointSiteGrantCommands': true,
+    'component:SharePointGrantSiteAccessPayload': true,
+    'component:SharePointGrantSiteAccessResponse': true,
     'component:SharePointOrganizations': true,
     'component:SharePointRegion': true,
     'component:SharePointLibraryContext': true,
@@ -14413,6 +14643,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(2987);
+        expect(Object.keys(checks)).toHaveLength(3033);
     });
 });

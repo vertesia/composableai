@@ -2355,7 +2355,7 @@ export type SharePointContentSource = {
     created_at?: string | undefined;
     updated_at?: string | undefined;
     type: 'sharepoint';
-    reader_mode?: 'organization' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
     permissions?: SharePointPermissionOptions | undefined;
     site_url: string;
     site_id: string;
@@ -7612,7 +7612,9 @@ export type ManagedSharePointLibrary = {
     site_url: string;
     drive_id: string;
     audience: 'uniform' | 'mirrored';
-    reader_mode?: 'organization' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    is_trial?: boolean | undefined;
+    trial_expires_at?: string | undefined;
     lifecycle?: 'disconnecting' | 'disconnected' | undefined;
 };
 export type SharePointLibraryPathParams = {
@@ -7662,7 +7664,9 @@ export type SharePointLibraryConnection = {
         | 'disconnected';
     project_id?: string | undefined;
     project_mode?: 'dedicated' | 'existing' | undefined;
-    reader_mode?: 'organization' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    is_trial?: boolean | undefined;
+    trial_expires_at?: string | undefined;
     organization_reader_available?: boolean | undefined;
     source_id?: string | undefined;
     approval?: SharePointLibraryApproval | undefined;
@@ -7692,13 +7696,187 @@ export type SharePointOrganization = {
     reader?: SharePointOrganizationReader | undefined;
 };
 export type ConfigureSharePointOrganizationReaderPayload = {
-    client_id: string;
+    client_id?: string | undefined;
+    reader_kind?: 'federated' | 'managed' | undefined;
 };
 export type SharePointOrganizationReader = {
     client_id: string;
-    issuer: string;
-    subject: string;
-    audience: string;
+    reader_kind?: 'federated' | 'managed' | undefined;
+    issuer?: string | undefined;
+    subject?: string | undefined;
+    audience?: string | undefined;
+};
+export type SharePointOnboardingCapabilities = {
+    region?: string | undefined;
+    delegated_trial_available: boolean;
+    managed_reader_available: boolean;
+    managed_reader_client_id?: string | undefined;
+    managed_reader_consent_url?: string | undefined;
+    interactive_link_available: boolean;
+    trial_default_sample_percent: number;
+    trial_duration_days: number;
+    trial_max_libraries: number;
+};
+export type SharePointTrialAuthorizeUrlQuery = {
+    redirect_uri: string;
+    purpose?: 'trial' | 'interactive_link' | 'site_grant' | undefined;
+    tenant_id?: string | undefined;
+    site_id?: string | undefined;
+};
+export type SharePointTrialAuthorizeUrlResponse = {
+    authorize_url: string;
+    state: string;
+};
+export type SharePointTrialExchangePayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+};
+export type SharePointTrialSession = {
+    session_id: string;
+    tenant_id: string;
+    user_email?: string | undefined;
+    user_name?: string | undefined;
+    expires_at: string;
+};
+export type SharePointTrialSitesQuery = {
+    session_id: string;
+    search?: string | undefined;
+};
+export type SharePointTrialSite = {
+    id: string;
+    name: string;
+    display_name: string;
+    web_url: string;
+};
+export type SharePointTrialSitesResponse = {
+    sites: SharePointTrialSite[];
+};
+export type SharePointTrialLibrariesQuery = {
+    session_id: string;
+    site_id: string;
+};
+export type SharePointTrialLibrary = {
+    id: string;
+    drive_id: string;
+    list_id?: string | undefined;
+    name: string;
+    web_url: string;
+};
+export type SharePointTrialLibrariesResponse = {
+    libraries: SharePointTrialLibrary[];
+};
+export type SharePointTrialBootstrapPayload = {
+    session_id: string;
+    site_hostname?: string | undefined;
+    site_collection_id?: string | undefined;
+    web_id?: string | undefined;
+    list_id?: string | undefined;
+    site_id?: string | undefined;
+    drive_id?: string | undefined;
+    site_url?: string | undefined;
+    library_url?: string | undefined;
+    library_name?: string | undefined;
+    project_name?: string | undefined;
+    sample_percent?: number | undefined;
+    start_sample?: boolean | undefined;
+};
+export type SharePointTrialBootstrapResponse = {
+    account_id: string;
+    project_id: string;
+    binding_id: string;
+    source_id: string;
+    library_name: string;
+    site_url: string;
+    library_url: string;
+    reader_mode: 'organization' | 'delegated';
+    trial_expires_at: string;
+    sample_percent: number;
+    sample_started: boolean;
+    managed_llm_configured: boolean;
+};
+export type SharePointDiscoveredTypeCount = {
+    id: string;
+    name: string;
+    count: number;
+};
+export type SharePointEntryLibraryStatus = {
+    mode: 'organization' | 'trial';
+    binding_id: string;
+    project_id?: string | undefined;
+    source_id?: string | undefined;
+    library_name: string;
+    site_url: string;
+    library_url: string;
+    stage:
+        | 'pending_approval'
+        | 'provisioning_project'
+        | 'configure_reader'
+        | 'ready'
+        | 'disconnecting'
+        | 'disconnected';
+    sync_state?: string | undefined;
+    last_sync_at?: string | undefined;
+    document_count: number;
+    types_discovered: SharePointDiscoveredTypeCount[];
+    trial_expires_at?: string | undefined;
+    sample_percent?: number | undefined;
+};
+export type SharePointLibraryQuickSearchPayload = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+    query: string;
+    limit?: number | undefined;
+};
+export type SharePointLibraryQuickSearchHit = {
+    id: string;
+    name: string;
+    type_name?: string | undefined;
+    location?: string | undefined;
+    web_url?: string | undefined;
+    snippet?: string | undefined;
+    properties?: Record<string, unknown> | undefined;
+};
+export type SharePointLibraryQuickSearchResponse = {
+    binding_id: string;
+    total: number;
+    results: SharePointLibraryQuickSearchHit[];
+};
+export type CompleteInteractiveSharePointLinkPayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+};
+export type SharePointSiteGrantCommandsQuery = {
+    tenant_id: string;
+    site_id?: string | undefined;
+    site_hostname?: string | undefined;
+    site_collection_id?: string | undefined;
+    web_id?: string | undefined;
+};
+export type SharePointSiteGrantCommands = {
+    tenant_id: string;
+    site_id: string;
+    reader_client_id: string;
+    powershell_command: string;
+    graph_cli_command: string;
+    graph_explorer_url: string;
+    can_grant_directly: boolean;
+};
+export type SharePointGrantSiteAccessPayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+    tenant_id: string;
+    site_id: string;
+};
+export type SharePointGrantSiteAccessResponse = {
+    tenant_id: string;
+    site_id: string;
+    reader_client_id: string;
+    granted: boolean;
 };
 export type SharePointRegion = {
     region: string;
@@ -12363,6 +12541,29 @@ export interface ApiComponentTypes {
     SharePointOrganization: SharePointOrganization;
     ConfigureSharePointOrganizationReaderPayload: ConfigureSharePointOrganizationReaderPayload;
     SharePointOrganizationReader: SharePointOrganizationReader;
+    SharePointOnboardingCapabilities: SharePointOnboardingCapabilities;
+    SharePointTrialAuthorizeUrlQuery: SharePointTrialAuthorizeUrlQuery;
+    SharePointTrialAuthorizeUrlResponse: SharePointTrialAuthorizeUrlResponse;
+    SharePointTrialExchangePayload: SharePointTrialExchangePayload;
+    SharePointTrialSession: SharePointTrialSession;
+    SharePointTrialSitesQuery: SharePointTrialSitesQuery;
+    SharePointTrialSite: SharePointTrialSite;
+    SharePointTrialSitesResponse: SharePointTrialSitesResponse;
+    SharePointTrialLibrariesQuery: SharePointTrialLibrariesQuery;
+    SharePointTrialLibrary: SharePointTrialLibrary;
+    SharePointTrialLibrariesResponse: SharePointTrialLibrariesResponse;
+    SharePointTrialBootstrapPayload: SharePointTrialBootstrapPayload;
+    SharePointTrialBootstrapResponse: SharePointTrialBootstrapResponse;
+    SharePointDiscoveredTypeCount: SharePointDiscoveredTypeCount;
+    SharePointEntryLibraryStatus: SharePointEntryLibraryStatus;
+    SharePointLibraryQuickSearchPayload: SharePointLibraryQuickSearchPayload;
+    SharePointLibraryQuickSearchHit: SharePointLibraryQuickSearchHit;
+    SharePointLibraryQuickSearchResponse: SharePointLibraryQuickSearchResponse;
+    CompleteInteractiveSharePointLinkPayload: CompleteInteractiveSharePointLinkPayload;
+    SharePointSiteGrantCommandsQuery: SharePointSiteGrantCommandsQuery;
+    SharePointSiteGrantCommands: SharePointSiteGrantCommands;
+    SharePointGrantSiteAccessPayload: SharePointGrantSiteAccessPayload;
+    SharePointGrantSiteAccessResponse: SharePointGrantSiteAccessResponse;
     SharePointOrganizations: SharePointOrganizations;
     SharePointRegion: SharePointRegion;
     SharePointLibraryContext: SharePointLibraryContext;
