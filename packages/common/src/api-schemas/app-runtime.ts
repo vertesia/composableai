@@ -70,14 +70,14 @@ export const CompositeAppNavItemPermissionsSchema = z
             .array(z.string())
             .meta({
                 description:
-                    'Role names whose holders can see this item. On sidebar items, "account:admin" and legacy "admin" require the effective account:admin permission.',
+                    'Role names whose holders can see this item. On sidebar items, "account:admin" and legacy "admin" require both effective permissions: account:admin and project:admin.',
             })
             .optional(),
     })
     .meta({
         id: 'CompositeAppNavItemPermissions',
         description:
-            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Users with account:admin bypass sidebar visibility checks.',
+            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Users with both account:admin and project:admin bypass sidebar visibility checks.',
     });
 
 export const CompositeAppEntrySchema = z
