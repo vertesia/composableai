@@ -6590,7 +6590,8 @@ export type EventFeedType =
     | 'document_intake_finished'
     | 'agent_run_completed'
     | 'agent_run_status_changed'
-    | 'data_import_finished';
+    | 'data_import_finished'
+    | 'dashboard_export_finished';
 /** What the feed tells of a document whose intake ended. */
 export type DocumentIntakeFinishedEventData = {
     object_id: string;
@@ -6607,6 +6608,13 @@ export type DataImportFinishedEventData = {
     import_id: string;
     status: 'completed' | 'failed';
     rows_imported?: number | undefined;
+};
+/** What the feed tells of a dashboard render that ended. */
+export type DashboardExportFinishedEventData = {
+    store_id: string;
+    export_id: string;
+    dashboard_id?: string | undefined;
+    status: 'completed' | 'failed';
 };
 export type DocumentIntakeFinishedFeedItem = {
     event_id: string;
@@ -6642,12 +6650,20 @@ export type DataImportFinishedFeedItem = {
     resource_id: string;
     data: DataImportFinishedEventData;
 };
+export type DashboardExportFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'dashboard_export_finished';
+    resource_id: string;
+    data: DashboardExportFinishedEventData;
+};
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem =
     | DocumentIntakeFinishedFeedItem
     | AgentRunCompletedFeedItem
     | AgentRunStatusChangedFeedItem
-    | DataImportFinishedFeedItem;
+    | DataImportFinishedFeedItem
+    | DashboardExportFinishedFeedItem;
 export type PollEventFeedPayload = {
     type: EventFeedType;
     cursor?: string | null | undefined;
@@ -13465,12 +13481,14 @@ export interface ApiComponentTypes {
     DocumentIntakeFinishedEventData: DocumentIntakeFinishedEventData;
     AgentRunCompletedEventData: AgentRunCompletedEventData;
     DataImportFinishedEventData: DataImportFinishedEventData;
+    DashboardExportFinishedEventData: DashboardExportFinishedEventData;
     DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
     AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
     AgentRunFeedStatus: AgentRunFeedStatus;
     AgentRunStatusChangedEventData: AgentRunStatusChangedEventData;
     AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
     DataImportFinishedFeedItem: DataImportFinishedFeedItem;
+    DashboardExportFinishedFeedItem: DashboardExportFinishedFeedItem;
     EventFeedItem: EventFeedItem;
     PollEventFeedPayload: PollEventFeedPayload;
     PollEventFeedResponse: PollEventFeedResponse;

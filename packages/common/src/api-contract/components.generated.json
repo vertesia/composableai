@@ -38378,9 +38378,10 @@
       "document_intake_finished",
       "agent_run_completed",
       "agent_run_status_changed",
-      "data_import_finished"
+      "data_import_finished",
+      "dashboard_export_finished"
     ],
-    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed."
+    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed."
   },
   "DocumentIntakeFinishedEventData": {
     "type": "object",
@@ -38450,6 +38451,37 @@
     "required": [
       "store_id",
       "import_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "DashboardExportFinishedEventData": {
+    "type": "object",
+    "properties": {
+      "store_id": {
+        "type": "string",
+        "description": "The data store whose data the dashboard renders."
+      },
+      "export_id": {
+        "type": "string",
+        "description": "The export, as returned when the render was started."
+      },
+      "dashboard_id": {
+        "type": "string",
+        "description": "The saved dashboard that was rendered. Absent for the preview of an unsaved one."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed"
+        ],
+        "description": "How the render ended: `completed` when the image is uploaded, else `failed`. Read the export for its image URL or the reason it failed."
+      }
+    },
+    "required": [
+      "store_id",
+      "export_id",
       "status"
     ],
     "additionalProperties": false
@@ -38621,6 +38653,39 @@
     ],
     "additionalProperties": false
   },
+  "DashboardExportFinishedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "dashboard_export_finished"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The data store ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/DashboardExportFinishedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
   "EventFeedItem": {
     "oneOf": [
       {
@@ -38634,6 +38699,9 @@
       },
       {
         "$ref": "#/components/schemas/DataImportFinishedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/DashboardExportFinishedFeedItem"
       }
     ],
     "discriminator": {
@@ -38642,7 +38710,8 @@
         "document_intake_finished": "#/components/schemas/DocumentIntakeFinishedFeedItem",
         "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem",
         "agent_run_status_changed": "#/components/schemas/AgentRunStatusChangedFeedItem",
-        "data_import_finished": "#/components/schemas/DataImportFinishedFeedItem"
+        "data_import_finished": "#/components/schemas/DataImportFinishedFeedItem",
+        "dashboard_export_finished": "#/components/schemas/DashboardExportFinishedFeedItem"
       }
     },
     "type": "object",
@@ -38683,7 +38752,7 @@
       "resource_id": {
         "type": "string",
         "minLength": 1,
-        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished`."
+        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`."
       }
     },
     "required": [
