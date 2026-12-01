@@ -623,7 +623,76 @@ export type VertesiaSDKToolCollectionObject = {
     name?: string | undefined;
     description?: string | undefined;
 };
-export type ToolCollectionObject = MCPToolCollectionObject | VertesiaSDKToolCollectionObject;
+/** A remote agent reached over A2A, which process `a2a` nodes delegate tasks to. */
+export type A2AToolCollectionObject = {
+    url: string;
+    auth?: ToolCollectionAuthType | undefined;
+    type: 'a2a';
+    id: string;
+    namespace: string;
+    name?: string | undefined;
+    description?: string | undefined;
+    api_key_config?: MCPApiKeyConfig | undefined;
+    oauth_provider?: string | undefined;
+    oauth_scopes?: string[] | undefined;
+};
+export type A2AAgentSkillSummary = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    tags?: string[] | undefined;
+    examples?: string[] | undefined;
+};
+export type A2AAgentCardSummary = {
+    name: string;
+    description?: string | undefined;
+    version?: string | undefined;
+    documentation_url?: string | undefined;
+    rpc_url?: string | undefined;
+    protocol_version?: string | undefined;
+    streaming: boolean;
+    push_notifications: boolean;
+    extended_card: boolean;
+    security_schemes: string[];
+    default_input_modes: string[];
+    default_output_modes: string[];
+    skills: A2AAgentSkillSummary[];
+};
+export type FetchA2AAgentCardPayload = {
+    url: string;
+};
+export type A2AConnectionStatus = 'not_approved' | 'approved';
+export type A2AConnection = {
+    app_install_id: string;
+    collection_id: string;
+    namespace: string;
+    status: A2AConnectionStatus;
+    card_url: string;
+    rpc_url?: string | undefined;
+    protocol_version?: string | undefined;
+    authorization_server?: string | undefined;
+    approved_at?: string | undefined;
+    approved_by?: string | undefined;
+    api_key_configured?: boolean | undefined;
+    card?: A2AAgentCardSummary | undefined;
+};
+export type ApproveA2AConnectionPayload = {
+    rpc_url: string;
+};
+export type ResolveA2AUserCredentialRequest = {
+    agent: string;
+    rpc_url: string;
+    process_run_id?: string | undefined;
+};
+export type A2AUserCredential = {
+    app_install_id: string;
+    collection_id: string;
+    namespace: string;
+    rpc_url: string;
+    protocol_version?: string | undefined;
+    headers: Record<string, string>;
+};
+export type ToolCollectionObject = MCPToolCollectionObject | VertesiaSDKToolCollectionObject | A2AToolCollectionObject;
 /**
  * Metadata hints from MCP tool annotations (per MCP spec).
  */
@@ -8517,6 +8586,7 @@ export type ProcessNodeType =
     | 'script'
     | 'process'
     | 'human_task'
+    | 'a2a'
     | 'foreach'
     | 'branch'
     | 'condition'
@@ -8609,6 +8679,12 @@ export type HumanTaskDefinition = {
     description?: string | undefined;
     assignee?: string | undefined;
     fields: TaskField[];
+};
+export type A2AInputRequiredPolicy = 'human_task' | 'fail';
+export type A2ANodeConfig = {
+    agent: string;
+    on_input_required?: A2AInputRequiredPolicy | undefined;
+    max_input_turns?: number | undefined;
 };
 export type ProcessNodeReturnsDefinition = {
     from?: string | undefined;
@@ -12102,6 +12178,7 @@ export type ViewNavigationResultMap = {
 };
 export type PromptTemplateRefArray = PromptTemplateRef[];
 export type AggregatedToolArray = AggregatedTool[];
+export type A2AConnectionArray = A2AConnection[];
 export type OAuthAuthStatusArray = OAuthAuthStatus[];
 export type KnownAuditActionWire =
     | 'create'
@@ -12997,6 +13074,8 @@ export interface ApiComponentTypes {
     ParallelCollectField: ParallelCollectField;
     ParallelCollectMode: ParallelCollectMode;
     HumanTaskDefinition: HumanTaskDefinition;
+    A2AInputRequiredPolicy: A2AInputRequiredPolicy;
+    A2ANodeConfig: A2ANodeConfig;
     TransitionTrigger: TransitionTrigger;
     ProcessNodeReturnsDefinition: ProcessNodeReturnsDefinition;
     ProcessNodeRunType: ProcessNodeRunType;
@@ -13418,6 +13497,15 @@ export interface ApiComponentTypes {
     ListProjectToolsQuery: ListProjectToolsQuery;
     InspectProjectToolQuery: InspectProjectToolQuery;
     ToolInspection: ToolInspection;
+    A2AAgentSkillSummary: A2AAgentSkillSummary;
+    A2AAgentCardSummary: A2AAgentCardSummary;
+    FetchA2AAgentCardPayload: FetchA2AAgentCardPayload;
+    A2AConnectionStatus: A2AConnectionStatus;
+    A2AConnection: A2AConnection;
+    A2AConnectionArray: A2AConnectionArray;
+    ApproveA2AConnectionPayload: ApproveA2AConnectionPayload;
+    ResolveA2AUserCredentialRequest: ResolveA2AUserCredentialRequest;
+    A2AUserCredential: A2AUserCredential;
     MCPToolAnnotations: MCPToolAnnotations;
     McpOAuthTokenResponse: McpOAuthTokenResponse;
     McpOAuthTokenRequest: McpOAuthTokenRequest;

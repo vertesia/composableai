@@ -342,13 +342,60 @@ export const VertesiaSDKToolCollectionObjectSchema = z
         description: 'Vertesia SDK tool collection configuration',
     });
 
+export const A2AToolCollectionObjectSchema = z
+    .strictObject({
+        ...toolCollectionBaseShape,
+        type: z.literal('a2a'),
+        id: z.string().meta({
+            description:
+                'Stable identifier for this remote agent within the manifest, in snake_case. Keys the approved ' +
+                'connection and the OAuth binding of an installation.',
+        }),
+        namespace: z.string().meta({
+            description:
+                'Name process nodes use to call this agent (`a2a.agent`), in snake_case. Unique among the ' +
+                'collections installed in a project.',
+        }),
+        name: z.string().optional().meta({
+            description: "Display name. When absent, the name in the agent's card is used.",
+        }),
+        description: z.string().optional().meta({
+            description: "What the agent does. When absent, the description in the agent's card is used.",
+        }),
+        api_key_config: MCPApiKeyConfigSchema.optional().meta({
+            description: "Install-time provisioning blueprint for auth: 'api_key'. Ignored otherwise.",
+        }),
+        oauth_provider: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'Reference to a key in AppManifestData.oauth_providers, the OAuth client the token for the agent ' +
+                    'is requested with. Requires auth: "oauth". The token is requested for the approved JSON-RPC ' +
+                    'endpoint of the agent.',
+            }),
+        oauth_scopes: z.array(z.string()).optional().meta({
+            description: 'Additional OAuth scopes when using a shared oauth_provider.',
+        }),
+    })
+    .meta({
+        id: 'A2AToolCollectionObject',
+        description:
+            'A remote agent reached over the A2A protocol (1.0, JSON-RPC). `url` is its agent card, or the base ' +
+            'URL the card is served under. Process `a2a` nodes delegate tasks to it.',
+    });
+
 /**
- * `type` is a real wire field with unique literals in both branches, so the adapter synthesizes the
+ * `type` is a real wire field with unique literals in every branch, so the adapter synthesizes the
  * `discriminator` a generated Java or Go client needs to pick a concrete subtype. The published
  * union keeps its mapping; only the key order of the union node changes.
  */
 export const ToolCollectionObjectSchema = z
-    .discriminatedUnion('type', [MCPToolCollectionObjectSchema, VertesiaSDKToolCollectionObjectSchema])
+    .discriminatedUnion('type', [
+        MCPToolCollectionObjectSchema,
+        VertesiaSDKToolCollectionObjectSchema,
+        A2AToolCollectionObjectSchema,
+    ])
     .meta({ id: 'ToolCollectionObject' });
 
 export const AppGitSourceProviderSchema = z.enum(['vertesia', 'github']).meta({ id: 'AppGitSourceProvider' });
