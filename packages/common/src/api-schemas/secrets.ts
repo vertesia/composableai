@@ -1,5 +1,6 @@
 // Runtime schemas for the secrets API domain.
 import { z } from 'zod';
+import { TOOL_SECRET_MIN_LENGTH } from '../secrets.js';
 
 export const WebsiteCredentialTotpAlgorithmSchema = z
     .enum(['SHA1', 'SHA256', 'SHA512'])
@@ -106,15 +107,15 @@ export const ToolSecretDetailsSchema = z
         description: z.string().optional(),
         allowed_app_ids: z.array(z.string()).meta({
             description:
-                'IDs of the apps whose tools may receive this secret, each for the hosts its endpoint used when the ' +
-                'grant was saved. Empty means no app receives it.',
+                'IDs of the apps whose tools may receive this secret, each for the installations and tool hosts it ' +
+                'had when the grant was saved. Empty means no app receives it.',
         }),
         reapproval_required_app_ids: z
             .array(z.string())
             .meta({
                 description:
-                    'Allowed apps whose endpoint has since moved to another host. Their tools receive nothing until ' +
-                    'the secret is saved again with them allowed.',
+                    'Allowed apps installed again, or whose tools moved to another host, since the grant was saved. ' +
+                    'The new installation or host receives nothing until an admin approves the app again.',
             })
             .optional(),
         has_value: z.boolean(),
@@ -131,7 +132,10 @@ export const CreateToolSecretSchema = z
         description: z.string().optional(),
         allowed_app_ids: z.array(z.string()).meta({ description: 'IDs of the apps whose tools receive this secret.' }),
         enabled: z.boolean().optional(),
-        value: z.string().min(1).meta({ description: 'The secret value. Write-only: it is never returned.' }),
+        value: z
+            .string()
+            .min(TOOL_SECRET_MIN_LENGTH)
+            .meta({ description: 'The secret value. Write-only: it is never returned.' }),
     })
     .meta({ id: 'CreateToolSecret' });
 
@@ -141,14 +145,29 @@ export const UpdateToolSecretSchema = z
         allowed_app_ids: z
             .array(z.string())
             .meta({
-                description: 'Replaces the allowed apps. Saving an app again approves the hosts its endpoint uses now.',
+                description:
+                    'Replaces the allowed apps. An app already allowed keeps what it was approved for; an added app ' +
+                    'is approved for the installations and tool hosts it has now. Interactive user sessions only.',
             })
             .optional(),
-        enabled: z.boolean().optional(),
+        reapprove_app_ids: z
+            .array(z.string())
+            .meta({
+                description:
+                    'Allowed apps to approve again for the installations and tool hosts they have now, such as ' +
+                    'those in reapproval_required_app_ids. Sent with allowed_app_ids. Interactive user sessions only.',
+            })
+            .optional(),
+        enabled: z.boolean().optional().meta({
+            description: 'Enabling a secret takes an interactive user session; an API key may disable it.',
+        }),
         value: z
             .string()
-            .min(1)
-            .meta({ description: 'Replaces the secret value. Write-only: it is never returned.' })
+            .min(TOOL_SECRET_MIN_LENGTH)
+            .meta({
+                description:
+                    'Replaces the secret value. Write-only: it is never returned. Interactive user sessions only.',
+            })
             .optional(),
     })
     .meta({ id: 'UpdateToolSecret' });
@@ -165,7 +184,9 @@ export const SecretProjectQuerySchema = z
     .meta({ id: 'SecretProjectQuery' });
 
 export const ListSecretsQuerySchema = SecretProjectQuerySchema.extend({
-    kind: SecretKindSchema.optional(),
+    kind: SecretKindSchema.optional().meta({
+        description: 'The kind to list; website_credential when omitted. tool_secret is listed to project admins only.',
+    }),
     host: z.string().optional(),
     enabled: z.boolean().optional(),
 }).meta({ id: 'ListSecretsQuery' });

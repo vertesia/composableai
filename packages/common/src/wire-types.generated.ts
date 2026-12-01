@@ -7705,6 +7705,7 @@ export type CreateToolSecret = {
 export type UpdateToolSecret = {
     description?: string | undefined;
     allowed_app_ids?: string[] | undefined;
+    reapprove_app_ids?: string[] | undefined;
     enabled?: boolean | undefined;
     value?: string | undefined;
 };

@@ -5,6 +5,12 @@ export type SecretKind = Wire.SecretKind;
 
 export type ToolSecretName = Wire.ToolSecretName;
 
+/**
+ * The shortest tool secret value. The worker blocks a tool response that echoes a value, and a shorter one would match
+ * ordinary text too often to be screened.
+ */
+export const TOOL_SECRET_MIN_LENGTH = 8;
+
 export type ToolSecretDetails = Wire.ToolSecretDetails;
 
 export type CreateToolSecret = Wire.CreateToolSecret;
