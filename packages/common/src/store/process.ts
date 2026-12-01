@@ -82,7 +82,8 @@ export interface NodeDefinition extends ProcessModelSelection {
     script?: string;
     /**
      * Timeout in seconds. Script nodes: execution timeout, default 300, capped at 600. `a2a` nodes: one deadline
-     * across waiting on the remote agent and on people, default 3600, capped at 604800.
+     * across waiting on the remote agent and on people, default 3600, capped at 14400 (four hours, the longest a
+     * process run lasts).
      */
     timeout?: number;
     interaction?: string;
