@@ -38,6 +38,9 @@ export type UpdateOAuthProviderPayload = Wire.UpdateOAuthProviderPayload;
  */
 export type OAuthProviderAuthStatus = Wire.OAuthProviderAuthStatus;
 
+/** Options of the OAuth authorize endpoint. */
+export type OAuthProviderAuthorizeQuery = Wire.OAuthProviderAuthorizeQuery;
+
 /**
  * Response from the OAuth authorize endpoint.
  * For authorization_code flow: contains authorization_url and state for browser redirect.

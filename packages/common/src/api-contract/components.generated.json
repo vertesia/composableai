@@ -8415,6 +8415,10 @@
       },
       "scope": {
         "type": "string"
+      },
+      "resource": {
+        "type": "string",
+        "description": "The RFC 8707 resource the grant was bound to when it was made, if any."
       }
     },
     "required": [
@@ -8424,6 +8428,17 @@
     ],
     "additionalProperties": false,
     "description": "OAuth authentication status for a user against an OAuth Provider."
+  },
+  "OAuthProviderAuthorizeQuery": {
+    "type": "object",
+    "properties": {
+      "resource": {
+        "format": "uri",
+        "type": "string",
+        "description": "The RFC 8707 resource to bind the grant to, such as the endpoint of a remote agent that only accepts tokens issued for it. The authorization and token requests carry it, and the grant records it."
+      }
+    },
+    "additionalProperties": false
   },
   "OAuthProviderAuthorizeResponse": {
     "type": "object",
@@ -19622,6 +19637,10 @@
         "type": "boolean",
         "description": "For an agent that takes an API key: whether one is configured for the installation."
       },
+      "oauth_provider_id": {
+        "type": "string",
+        "description": "For an agent that takes OAuth tokens: the provider approved with the endpoint. When it takes the grant of the person running a process, that person connects to it for the endpoint's resource."
+      },
       "card": {
         "$ref": "#/components/schemas/A2AAgentCardSummary",
         "description": "The agent's card as read at approval, with the installation's credential when the agent serves an extended card. Shown only to members of the project."
@@ -19670,6 +19689,18 @@
       "rpc_url": {
         "type": "string",
         "description": "The approved endpoint the caller already calls. The request fails if the approved endpoint is now another one, so a credential never follows a moved agent."
+      },
+      "app_install_id": {
+        "type": "string",
+        "description": "The app installation the caller already calls. The request fails if the agent now resolves to another."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "The A2A collection the caller already calls. The request fails if the agent now resolves to another."
+      },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant the caller already sends, empty for none. The request fails if the approval now names another, so a reply or a cancellation never reaches another tenant."
       },
       "process_run_id": {
         "type": "string",

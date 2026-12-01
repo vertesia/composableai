@@ -10,6 +10,11 @@ import { useOAuthPopup } from './useOAuthPopup.js';
 
 interface OAuthProviderConnectButtonProps {
     oauthProviderId: string;
+    /**
+     * The endpoint the token is for (RFC 8707). The grant is then made for that endpoint only, and the button shows it
+     * connected only when the stored grant was made for it.
+     */
+    resource?: string;
     onAuthChange?: () => void;
 }
 
@@ -17,7 +22,11 @@ interface OAuthProviderConnectButtonProps {
  * Connect button for generic OAuth Providers (not MCP-specific).
  * Uses the OAuth Providers API for authorize/status/disconnect.
  */
-export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OAuthProviderConnectButtonProps) {
+export function OAuthProviderConnectButton({
+    oauthProviderId,
+    resource,
+    onAuthChange,
+}: OAuthProviderConnectButtonProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
     const toast = useToast();
@@ -62,7 +71,7 @@ export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OA
         if (authenticating) return;
         try {
             setAuthenticating(true);
-            const response = await client.oauthProviders.authorize(oauthProviderId);
+            const response = await client.oauthProviders.authorize(oauthProviderId, resource ? { resource } : {});
             if (response.authorization_url) {
                 openOAuthPopup(response.authorization_url);
             }
@@ -96,7 +105,7 @@ export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OA
         return <OAuthStatusUnknown onRetry={() => void loadStatus()} />;
     }
 
-    if (status?.authenticated) {
+    if (status?.authenticated && (!resource || status.resource === resource)) {
         return (
             <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 text-success text-sm">

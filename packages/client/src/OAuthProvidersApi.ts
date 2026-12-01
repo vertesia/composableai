@@ -3,6 +3,7 @@ import type {
     CreateOAuthProviderPayload,
     OAuthProvider,
     OAuthProviderAccessTokenResponse,
+    OAuthProviderAuthorizeQuery,
     OAuthProviderAuthorizeResponse,
     OAuthProviderAuthStatus,
     OAuthProviderTokenRequest,
@@ -40,8 +41,13 @@ export default class OAuthProvidersApi extends ApiTopic {
         return this.del(`/${id}`);
     }
 
-    authorize(id: string): Promise<OAuthProviderAuthorizeResponse> {
-        return this.get(`/${id}/authorize`);
+    /**
+     * Starts the authorization of the current user. With `resource`, the grant is bound to that RFC 8707 resource, as
+     * a remote agent that only accepts tokens issued for its endpoint requires. A server older than this option
+     * ignores it.
+     */
+    authorize(id: string, query: OAuthProviderAuthorizeQuery = {}): Promise<OAuthProviderAuthorizeResponse> {
+        return this.get(`/${id}/authorize`, query.resource ? { query: { resource: query.resource } } : undefined);
     }
 
     exchange(code: string, state: string): Promise<SuccessResponse> {

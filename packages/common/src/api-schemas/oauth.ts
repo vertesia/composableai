@@ -238,11 +238,29 @@ export const OAuthProviderAuthStatusSchema = z
         authenticated: z.boolean(),
         expires_at: z.string().optional(),
         scope: z.string().optional(),
+        resource: z.string().optional().meta({
+            description: 'The RFC 8707 resource the grant was bound to when it was made, if any.',
+        }),
     })
     .meta({
         id: 'OAuthProviderAuthStatus',
         description: 'OAuth authentication status for a user against an OAuth Provider.',
     });
+
+export const OAuthProviderAuthorizeQuerySchema = z
+    .strictObject({
+        resource: z
+            .string()
+            .optional()
+            .meta({
+                format: 'uri',
+                description:
+                    'The RFC 8707 resource to bind the grant to, such as the endpoint of a remote agent that only ' +
+                    'accepts tokens issued for it. The authorization and token requests carry it, and the grant ' +
+                    'records it.',
+            }),
+    })
+    .meta({ id: 'OAuthProviderAuthorizeQuery' });
 
 export const OAuthProviderAuthorizeResponseSchema = z
     .strictObject({

@@ -678,6 +678,7 @@ export type A2AConnection = {
     approved_at?: string | undefined;
     approved_by?: string | undefined;
     api_key_configured?: boolean | undefined;
+    oauth_provider_id?: string | undefined;
     card?: A2AAgentCardSummary | undefined;
 };
 export type ApproveA2AConnectionPayload = {
@@ -687,6 +688,9 @@ export type ApproveA2AConnectionPayload = {
 export type ResolveA2AConnectionRequest = {
     agent: string;
     rpc_url?: string | undefined;
+    app_install_id?: string | undefined;
+    collection_id?: string | undefined;
+    rpc_tenant?: string | undefined;
     process_run_id?: string | undefined;
     scheduled?: boolean | undefined;
 };
@@ -6240,6 +6244,11 @@ export type OAuthProviderAuthStatus = {
     authenticated: boolean;
     expires_at?: string | undefined;
     scope?: string | undefined;
+    resource?: string | undefined;
+};
+/** Options of the OAuth authorize endpoint. */
+export type OAuthProviderAuthorizeQuery = {
+    resource?: string | undefined;
 };
 /**
  * Response from the OAuth authorize endpoint.
@@ -12578,6 +12587,7 @@ export interface ApiComponentTypes {
     CreateOAuthProviderPayload: CreateOAuthProviderPayload;
     UpdateOAuthProviderPayload: UpdateOAuthProviderPayload;
     OAuthProviderAuthStatus: OAuthProviderAuthStatus;
+    OAuthProviderAuthorizeQuery: OAuthProviderAuthorizeQuery;
     OAuthProviderAuthorizeResponse: OAuthProviderAuthorizeResponse;
     OAuthProviderAccessTokenResponse: OAuthProviderAccessTokenResponse;
     OAuthProviderExchangePayload: OAuthProviderExchangePayload;

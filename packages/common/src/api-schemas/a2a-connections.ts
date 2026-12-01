@@ -83,6 +83,14 @@ export const A2AConnectionSchema = z
         api_key_configured: z.boolean().optional().meta({
             description: 'For an agent that takes an API key: whether one is configured for the installation.',
         }),
+        oauth_provider_id: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'For an agent that takes OAuth tokens: the provider approved with the endpoint. When it takes the ' +
+                    "grant of the person running a process, that person connects to it for the endpoint's resource.",
+            }),
         card: A2AAgentCardSummarySchema.optional().meta({
             description:
                 "The agent's card as read at approval, with the installation's credential when the agent serves an " +
@@ -120,6 +128,22 @@ export const ResolveA2AConnectionRequestSchema = z
                 description:
                     'The approved endpoint the caller already calls. The request fails if the approved endpoint is now ' +
                     'another one, so a credential never follows a moved agent.',
+            }),
+        app_install_id: z.string().optional().meta({
+            description:
+                'The app installation the caller already calls. The request fails if the agent now resolves to another.',
+        }),
+        collection_id: z.string().optional().meta({
+            description:
+                'The A2A collection the caller already calls. The request fails if the agent now resolves to another.',
+        }),
+        rpc_tenant: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'The tenant the caller already sends, empty for none. The request fails if the approval now names ' +
+                    'another, so a reply or a cancellation never reaches another tenant.',
             }),
         process_run_id: z.string().optional().meta({
             description: 'The process run that calls the agent, recorded with the credential it was issued.',

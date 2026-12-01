@@ -70,6 +70,20 @@ describe('OAuthProviderConnectButton', () => {
         expect(await screen.findByRole('button', { name: 'Authenticate' })).not.toBeNull();
     });
 
+    it('asks for a grant made for its resource, and shows a grant made for another one as not connected', async () => {
+        mocks.getProviderStatus.mockResolvedValueOnce({ authenticated: true, resource: 'https://b.example.test/rpc' });
+        mocks.authorize.mockResolvedValueOnce({});
+        renderWithProviders(
+            <OAuthProviderConnectButton oauthProviderId="provider" resource="https://a.example.test/rpc" />,
+        );
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Authenticate' }));
+
+        await waitFor(() =>
+            expect(mocks.authorize).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' }),
+        );
+    });
+
     it('shows a toast when authorizing fails', async () => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const toast = vi.fn();
