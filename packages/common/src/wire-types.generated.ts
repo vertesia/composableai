@@ -6585,7 +6585,11 @@ export type StreamEventDeliveriesQuery = {
     poll_interval_ms?: number | undefined;
 };
 /** An event type of the project event feed. */
-export type EventFeedType = 'document_intake_finished' | 'agent_run_completed' | 'data_import_finished';
+export type EventFeedType =
+    | 'document_intake_finished'
+    | 'agent_run_completed'
+    | 'agent_run_status_changed'
+    | 'data_import_finished';
 /** What the feed tells of a document whose intake ended. */
 export type DocumentIntakeFinishedEventData = {
     object_id: string;
@@ -6617,6 +6621,19 @@ export type AgentRunCompletedFeedItem = {
     resource_id: string;
     data: AgentRunCompletedEventData;
 };
+export type AgentRunFeedStatus = 'working' | 'idle' | 'input_required' | 'completed' | 'failed' | 'canceled';
+export type AgentRunStatusChangedEventData = {
+    agent_run_id: string;
+    status: AgentRunFeedStatus;
+    message_seq?: number | undefined;
+};
+export type AgentRunStatusChangedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_status_changed';
+    resource_id: string;
+    data: AgentRunStatusChangedEventData;
+};
 export type DataImportFinishedFeedItem = {
     event_id: string;
     timestamp: string;
@@ -6625,7 +6642,11 @@ export type DataImportFinishedFeedItem = {
     data: DataImportFinishedEventData;
 };
 /** One event of the project event feed, with only the details a reader of its resource may see. */
-export type EventFeedItem = DocumentIntakeFinishedFeedItem | AgentRunCompletedFeedItem | DataImportFinishedFeedItem;
+export type EventFeedItem =
+    | DocumentIntakeFinishedFeedItem
+    | AgentRunCompletedFeedItem
+    | AgentRunStatusChangedFeedItem
+    | DataImportFinishedFeedItem;
 export type PollEventFeedPayload = {
     type: EventFeedType;
     cursor?: string | null | undefined;
@@ -8049,6 +8070,7 @@ export type AgentRunUpdatesQuery = {
 export type StreamAgentRunQuery = {
     since?: number | undefined;
     skipHistory?: boolean | undefined;
+    since_seq?: number | undefined;
 };
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
@@ -10434,6 +10456,7 @@ export type CompactMessage = {
     d?: AgentMessageDetails | null | undefined;
     f?: 0 | 1 | undefined;
     ts?: number | undefined;
+    seq?: number | undefined;
     i?: string | undefined;
 };
 export type ConversationFile = {
@@ -13218,6 +13241,9 @@ export interface ApiComponentTypes {
     DataImportFinishedEventData: DataImportFinishedEventData;
     DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
     AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
+    AgentRunFeedStatus: AgentRunFeedStatus;
+    AgentRunStatusChangedEventData: AgentRunStatusChangedEventData;
+    AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
     DataImportFinishedFeedItem: DataImportFinishedFeedItem;
     EventFeedItem: EventFeedItem;
     PollEventFeedPayload: PollEventFeedPayload;

@@ -2864,6 +2864,18 @@ interface Checks {
         W.AgentRunCompletedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
     >;
+    AgentRunFeedStatus: Same<
+        W.AgentRunFeedStatus,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    AgentRunStatusChangedEventData: Same<
+        W.AgentRunStatusChangedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    AgentRunStatusChangedFeedItem: Same<
+        W.AgentRunStatusChangedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
     DataImportFinishedFeedItem: Same<
         W.DataImportFinishedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
@@ -8855,6 +8867,18 @@ interface Checks {
         W.ApiComponentTypes['AgentRunCompletedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
     >;
+    'component:AgentRunFeedStatus': Same<
+        W.ApiComponentTypes['AgentRunFeedStatus'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    'component:AgentRunStatusChangedEventData': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    'component:AgentRunStatusChangedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
     'component:DataImportFinishedFeedItem': Same<
         W.ApiComponentTypes['DataImportFinishedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
@@ -12344,6 +12368,9 @@ const checks: Checks = {
     DataImportFinishedEventData: true,
     DocumentIntakeFinishedFeedItem: true,
     AgentRunCompletedFeedItem: true,
+    AgentRunFeedStatus: true,
+    AgentRunStatusChangedEventData: true,
+    AgentRunStatusChangedFeedItem: true,
     DataImportFinishedFeedItem: true,
     EventFeedItem: true,
     PollEventFeedPayload: true,
@@ -13915,6 +13942,9 @@ const checks: Checks = {
     'component:DataImportFinishedEventData': true,
     'component:DocumentIntakeFinishedFeedItem': true,
     'component:AgentRunCompletedFeedItem': true,
+    'component:AgentRunFeedStatus': true,
+    'component:AgentRunStatusChangedEventData': true,
+    'component:AgentRunStatusChangedFeedItem': true,
     'component:DataImportFinishedFeedItem': true,
     'component:EventFeedItem': true,
     'component:PollEventFeedPayload': true,
@@ -14597,6 +14627,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3025);
+        expect(Object.keys(checks)).toHaveLength(3031);
     });
 });
