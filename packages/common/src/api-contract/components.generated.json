@@ -38067,6 +38067,13 @@
       "has_more": {
         "type": "boolean",
         "description": "True when more events are available now; poll again at once."
+      },
+      "event_cursors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "One opaque cursor per event of `events`, in the same order: the cursor to resume after that event, so that a client that stops partway through a page resumes without receiving the events it already has. The last one is `cursor`. Absent when the page has fewer than two events."
       }
     },
     "required": [
