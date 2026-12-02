@@ -94,6 +94,16 @@ overrides:
   "@hono/node-server@<2.1.6": 2.1.6
   # GHSA-gg6h-894w-4m9c: quadratic-time lookbehind matching (reached through firebase > @firebase/firestore).
   "re2js@>=2.2.0 <2.8.7": 2.9.0
+  # GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-v674-7268-hvqh and
+  # GHSA-7487-9gcw-9w8w: crashes and unbounded buffering on crafted frames (firebase > @firebase/database >
+  # faye-websocket). All are fixed in 0.8.1; 0.8.2 is the latest release outside the cooldown.
+  "websocket-driver@<0.8.1": 0.8.2
+  # GHSA-6jpm-p5cq-9q44: input source map sourcesContent leaked into the output (vite).
+  "terser@>=5.0.0 <5.51.3": 5.51.4
+  # GHSA-25mm-r35j-6hgm: sync-stream extraction never ends after a failing entry. Only 7.5.22 and later 7.x
+  # releases are affected and 8.x is an API rewrite, so stay on 7.5.21 (@vercel/node > @vercel/nft >
+  # @mapbox/node-pre-gyp, which accepts ^7.4.0). 7.5.22 only let `transform` be falsy.
+  "tar@>=7.5.22 <8.0.0": 7.5.21
   # GHSA-c83g-rgw3-j3cx + GHSA-73wf-gq98-2v4g (unbounded query cache and unsafe custom stats).
   "browserslist@<4.28.7": 4.28.8
   # GHSA-5r4p-p66f-jhc7 and earlier Hono advisories: prevent static-path middleware bypass.
