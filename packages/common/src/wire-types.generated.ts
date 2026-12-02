@@ -10812,6 +10812,8 @@ export type AgentRunWire = {
     interaction_name?: string | undefined;
     interactionRef: InteractionRef;
     environmentRef?: ResourceRef | undefined;
+    resolved_environment?: string | undefined;
+    resolved_model?: string | undefined;
     topic?: string | undefined;
     generate_topic?: boolean | undefined;
     generate_lessons?: boolean | undefined;
@@ -11529,6 +11531,8 @@ export type AutonomousRunResponseWire = {
     interaction_name?: string | undefined;
     interactionRef: InteractionRef;
     environmentRef?: ResourceRef | undefined;
+    resolved_environment?: string | undefined;
+    resolved_model?: string | undefined;
     topic?: string | undefined;
     generate_topic?: boolean | undefined;
     generate_lessons?: boolean | undefined;
