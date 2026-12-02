@@ -6,20 +6,20 @@ The ModernAgentOutput component now supports displaying images that are sent fro
 
 1. **Tool Output**: When a tool like `analyze_image` generates an image, it posts a message with markdown image syntax:
 
-   ```text
-   ![alt text](image:path/to/image.jpg)
-   ```
+    ```text
+    ![alt text](image:path/to/image.jpg)
+    ```
 
 2. **URL Resolution**: The MessageItem component automatically:
-   - Detects `image:<gcspath>` patterns in the message content
-   - Calls `client.files.getDownloadUrl(gcspath)` to get a signed URL
-   - Replaces the `image:` URL with the signed URL
+    - Detects `image:<gcspath>` patterns in the message content
+    - Calls `client.files.getDownloadUrl(gcspath)` to get a signed URL
+    - Replaces the `image:` URL with the signed URL
 
 3. **Image Display**: Images are rendered with:
-   - Responsive sizing (`max-w-full h-auto`)
-   - Rounded corners and shadow
-   - Click to open in new tab functionality
-   - Loading state while URLs are being resolved
+    - Responsive sizing (`max-w-full h-auto`)
+    - Rounded corners and shadow
+    - Click to open in new tab functionality
+    - Loading state while URLs are being resolved
 
 ## Example Usage
 

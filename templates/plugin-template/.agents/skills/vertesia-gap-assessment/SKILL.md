@@ -22,11 +22,11 @@ Produce a compact assessment with these sections:
 - Existing Vertesia capabilities relevant to the ask
 - Existing project or app assets that can be reused
 - Gap matrix:
-  - requirement
-  - native support
-  - project support
-  - app support
-  - custom work needed
+    - requirement
+    - native support
+    - project support
+    - app support
+    - custom work needed
 - Recommended implementation path
 - Risks or unknowns requiring verification
 

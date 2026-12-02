@@ -352,15 +352,15 @@ These bite repeatedly — apply them on every page that uses `GenericPageNavHead
 
 3. **Wrap string labels in a nested element to avoid 20-char truncation.** `Breadcrumbs.renderBreadcrumbItem` slices any _string_ label to 17 chars + `…`. Filenames and document titles hit this constantly. Pass a `ReactNode` instead and add CSS truncation:
 
-   ```tsx
-   <span key="current" title={fullName}>
-     <span className="inline-block align-middle max-w-[60ch] truncate">
-       {fullName}
-     </span>
-   </span>
-   ```
+    ```tsx
+    <span key="current" title={fullName}>
+      <span className="inline-block align-middle max-w-[60ch] truncate">
+        {fullName}
+      </span>
+    </span>
+    ```
 
-   The outer `span`'s `children` is now a node, not a string, so the JS truncation path is skipped. The inner `span` truncates only when actually too wide for the layout. The `title=` gives a hover tooltip with the full name.
+    The outer `span`'s `children` is now a node, not a string, so the JS truncation path is skipped. The inner `span` truncates only when actually too wide for the layout. The `title=` gives a hover tooltip with the full name.
 
 4. **`NavLink` works as a clickable breadcrumb item.** `GenericPageNavHeader` extracts `href` from the element and wires its own `onClick` to `navigate(href)`. No need to add `onClick` yourself.
 
