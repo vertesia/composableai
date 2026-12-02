@@ -49,3 +49,27 @@ describe('OAuthProvidersApi.disconnect', () => {
         expect(new URL(requests[0].url).search).toBe('');
     });
 });
+
+describe('OAuthProvidersApi.getStatus', () => {
+    function clientAnswering(body: unknown): VertesiaClient {
+        return new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://store.example.com',
+            fetch: vi.fn(async () => Response.json(body)),
+        });
+    }
+
+    it('reports the grant of the resource asked for', async () => {
+        const status = { oauth_provider_id: 'p', authenticated: true, resource: 'https://agent.example' };
+        expect(
+            await clientAnswering(status).oauthProviders.getStatus('p', { resource: 'https://agent.example' }),
+        ).toEqual(status);
+    });
+
+    it('does not take another grant for the resource asked for', async () => {
+        const status = { oauth_provider_id: 'p', oauth_provider_name: 'P', authenticated: true, scope: 'read' };
+        expect(
+            await clientAnswering(status).oauthProviders.getStatus('p', { resource: 'https://agent.example' }),
+        ).toEqual({ oauth_provider_id: 'p', oauth_provider_name: 'P', authenticated: false });
+    });
+});

@@ -56,8 +56,17 @@ export default class OAuthProvidersApi extends ApiTopic {
     }
 
     /** The current user's grant; with `resource`, the grant made for that resource. */
-    getStatus(id: string, query: OAuthProviderGrantQuery = {}): Promise<OAuthProviderAuthStatus> {
-        return this.get(`/${id}/status`, grantQuery(query));
+    async getStatus(id: string, query: OAuthProviderGrantQuery = {}): Promise<OAuthProviderAuthStatus> {
+        const status: OAuthProviderAuthStatus = await this.get(`/${id}/status`, grantQuery(query));
+        // A server older than `resource` answers for the provider's other grant: that one is not the one asked for.
+        if (query.resource && status.authenticated && status.resource !== query.resource) {
+            return {
+                oauth_provider_id: status.oauth_provider_id,
+                oauth_provider_name: status.oauth_provider_name,
+                authenticated: false,
+            };
+        }
+        return status;
     }
 
     connect(id: string): Promise<SuccessResponse> {
