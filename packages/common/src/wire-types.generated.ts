@@ -6306,6 +6306,10 @@ export type OAuthProviderAuthStatus = {
 export type OAuthProviderGrantQuery = {
     resource?: string | undefined;
 };
+/** The resource whose grant `DELETE /oauth-providers/:id/resource-grant` removes. */
+export type OAuthProviderResourceGrantQuery = {
+    resource: string;
+};
 /**
  * Response from the OAuth authorize endpoint.
  * For authorization_code flow: contains authorization_url and state for browser redirect.
@@ -12904,6 +12908,7 @@ export interface ApiComponentTypes {
     UpdateOAuthProviderPayload: UpdateOAuthProviderPayload;
     OAuthProviderAuthStatus: OAuthProviderAuthStatus;
     OAuthProviderGrantQuery: OAuthProviderGrantQuery;
+    OAuthProviderResourceGrantQuery: OAuthProviderResourceGrantQuery;
     OAuthProviderAuthorizeResponse: OAuthProviderAuthorizeResponse;
     OAuthProviderAccessTokenResponse: OAuthProviderAccessTokenResponse;
     OAuthProviderExchangePayload: OAuthProviderExchangePayload;

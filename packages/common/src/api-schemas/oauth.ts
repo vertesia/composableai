@@ -263,6 +263,15 @@ export const OAuthProviderGrantQuerySchema = z
     })
     .meta({ id: 'OAuthProviderGrantQuery' });
 
+export const OAuthProviderResourceGrantQuerySchema = z
+    .strictObject({
+        resource: z.string().meta({
+            format: 'uri',
+            description: "The RFC 8707 resource whose grant is removed, leaving the provider's other grants.",
+        }),
+    })
+    .meta({ id: 'OAuthProviderResourceGrantQuery' });
+
 export const OAuthProviderAuthorizeResponseSchema = z
     .strictObject({
         authorization_url: z.string().optional(),

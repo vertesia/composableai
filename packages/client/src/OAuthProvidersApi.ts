@@ -6,6 +6,7 @@ import type {
     OAuthProviderAuthorizeResponse,
     OAuthProviderAuthStatus,
     OAuthProviderGrantQuery,
+    OAuthProviderResourceGrantQuery,
     OAuthProviderTokenRequest,
     SuccessResponse,
     UpdateOAuthProviderPayload,
@@ -78,7 +79,8 @@ export default class OAuthProvidersApi extends ApiTopic {
      */
     disconnect(id: string, query: OAuthProviderGrantQuery = {}): Promise<SuccessResponse> {
         if (query.resource !== undefined) {
-            return this.del(`/${id}/resource-grant`, { query: { resource: query.resource } });
+            const resourceQuery: OAuthProviderResourceGrantQuery = { resource: query.resource };
+            return this.del(`/${id}/resource-grant`, { query: resourceQuery });
         }
         return this.del(`/${id}/disconnect`);
     }

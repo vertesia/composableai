@@ -41,6 +41,9 @@ export type OAuthProviderAuthStatus = Wire.OAuthProviderAuthStatus;
 /** Options of the OAuth authorize endpoint. */
 export type OAuthProviderGrantQuery = Wire.OAuthProviderGrantQuery;
 
+/** The resource whose grant `DELETE /oauth-providers/:id/resource-grant` removes. */
+export type OAuthProviderResourceGrantQuery = Wire.OAuthProviderResourceGrantQuery;
+
 /**
  * Response from the OAuth authorize endpoint.
  * For authorization_code flow: contains authorization_url and state for browser redirect.

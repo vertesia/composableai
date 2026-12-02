@@ -9253,6 +9253,20 @@
     },
     "additionalProperties": false
   },
+  "OAuthProviderResourceGrantQuery": {
+    "type": "object",
+    "properties": {
+      "resource": {
+        "type": "string",
+        "format": "uri",
+        "description": "The RFC 8707 resource whose grant is removed, leaving the provider's other grants."
+      }
+    },
+    "required": [
+      "resource"
+    ],
+    "additionalProperties": false
+  },
   "OAuthProviderAuthorizeResponse": {
     "type": "object",
     "properties": {

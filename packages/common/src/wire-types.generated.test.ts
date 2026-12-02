@@ -2710,6 +2710,10 @@ interface Checks {
         W.OAuthProviderGrantQuery,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderGrantQuerySchema>
     >;
+    OAuthProviderResourceGrantQuery: Same<
+        W.OAuthProviderResourceGrantQuery,
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderResourceGrantQuerySchema>
+    >;
     OAuthProviderAuthorizeResponse: Same<
         W.OAuthProviderAuthorizeResponse,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthorizeResponseSchema>
@@ -6394,6 +6398,10 @@ interface Checks {
     'component:OAuthProviderGrantQuery': Same<
         W.ApiComponentTypes['OAuthProviderGrantQuery'],
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderGrantQuerySchema>
+    >;
+    'component:OAuthProviderResourceGrantQuery': Same<
+        W.ApiComponentTypes['OAuthProviderResourceGrantQuery'],
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderResourceGrantQuerySchema>
     >;
     'component:OAuthProviderAuthorizeResponse': Same<
         W.ApiComponentTypes['OAuthProviderAuthorizeResponse'],
@@ -12678,6 +12686,7 @@ const checks: Checks = {
     UpdateOAuthProviderPayload: true,
     OAuthProviderAuthStatus: true,
     OAuthProviderGrantQuery: true,
+    OAuthProviderResourceGrantQuery: true,
     OAuthProviderAuthorizeResponse: true,
     OAuthProviderAccessTokenResponse: true,
     OAuthProviderExchangePayload: true,
@@ -13677,6 +13686,7 @@ const checks: Checks = {
     'component:UpdateOAuthProviderPayload': true,
     'component:OAuthProviderAuthStatus': true,
     'component:OAuthProviderGrantQuery': true,
+    'component:OAuthProviderResourceGrantQuery': true,
     'component:OAuthProviderAuthorizeResponse': true,
     'component:OAuthProviderAccessTokenResponse': true,
     'component:OAuthProviderExchangePayload': true,
@@ -15069,6 +15079,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3120);
+        expect(Object.keys(checks)).toHaveLength(3122);
     });
 });
