@@ -26131,6 +26131,45 @@
     "pattern": "^(?![0-9a-f]{24}$)[a-z][a-z0-9_]{0,63}$",
     "description": "Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name."
   },
+  "ToolSecretApprovalTarget": {
+    "type": "object",
+    "properties": {
+      "app_id": {
+        "type": "string"
+      },
+      "installation_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "hosts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "app_id",
+      "installation_ids",
+      "hosts"
+    ]
+  },
+  "ToolSecretApprovalTargetsResponse": {
+    "type": "object",
+    "properties": {
+      "targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ToolSecretApprovalTarget"
+        }
+      }
+    },
+    "required": [
+      "targets"
+    ]
+  },
   "ToolSecretDetails": {
     "type": "object",
     "properties": {
@@ -26192,6 +26231,13 @@
         },
         "description": "IDs of the apps whose tools receive this secret."
       },
+      "expected_targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ToolSecretApprovalTarget"
+        },
+        "description": "The current destinations reviewed for newly approved apps. A changed destination returns 409."
+      },
       "enabled": {
         "type": "boolean"
       },
@@ -26238,6 +26284,13 @@
           "type": "string"
         },
         "description": "Allowed apps to approve again for the installations and tool hosts they have now, such as those in reapproval_required_app_ids. Sent with allowed_app_ids. Interactive user sessions only."
+      },
+      "expected_targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ToolSecretApprovalTarget"
+        },
+        "description": "The current destinations reviewed for newly approved apps. A changed destination returns 409."
       },
       "enabled": {
         "type": "boolean",

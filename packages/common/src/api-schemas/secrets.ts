@@ -99,6 +99,22 @@ export const ToolSecretNameSchema = z.string().regex(TOOL_SECRET_NAME_PATTERN).m
         'Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name.',
 });
 
+export const ToolSecretApprovalTargetSchema = z
+    .strictObject({
+        app_id: z.string(),
+        installation_ids: z.array(z.string()),
+        hosts: z.array(z.string()),
+    })
+    .meta({ id: 'ToolSecretApprovalTarget' });
+
+export const ToolSecretApprovalTargetsResponseSchema = z
+    .strictObject({ targets: z.array(ToolSecretApprovalTargetSchema) })
+    .meta({ id: 'ToolSecretApprovalTargetsResponse' });
+
+const expectedTargets = z.array(ToolSecretApprovalTargetSchema).optional().meta({
+    description: 'The current destinations reviewed for newly approved apps. A changed destination returns 409.',
+});
+
 export const ToolSecretDetailsSchema = z
     .strictObject({
         description: z.string().optional(),
@@ -129,6 +145,7 @@ export const CreateToolSecretSchema = z
         name: ToolSecretNameSchema,
         description: z.string().optional(),
         allowed_app_ids: z.array(z.string()).meta({ description: 'IDs of the apps whose tools receive this secret.' }),
+        expected_targets: expectedTargets,
         enabled: z.boolean().optional(),
         value: z
             .string()
@@ -159,6 +176,7 @@ export const UpdateToolSecretSchema = z
                     'those in reapproval_required_app_ids. Sent with allowed_app_ids. Interactive user sessions only.',
             })
             .optional(),
+        expected_targets: expectedTargets,
         enabled: z.boolean().optional().meta({
             description: 'Enabling a secret takes an interactive user session; an API key may disable it.',
         }),

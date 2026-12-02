@@ -7740,6 +7740,14 @@ export type ComputeRunFacetsResponse = {
 };
 export type SecretKind = 'website_credential' | 'tool_secret';
 export type ToolSecretName = string;
+export type ToolSecretApprovalTarget = {
+    app_id: string;
+    installation_ids: string[];
+    hosts: string[];
+};
+export type ToolSecretApprovalTargetsResponse = {
+    targets: ToolSecretApprovalTarget[];
+};
 export type ToolSecretDetails = {
     description?: string | undefined;
     revision?: string | null | undefined;
@@ -7752,6 +7760,7 @@ export type CreateToolSecret = {
     name: ToolSecretName;
     description?: string | undefined;
     allowed_app_ids: string[];
+    expected_targets?: ToolSecretApprovalTarget[] | undefined;
     enabled?: boolean | undefined;
     value: string;
 };
@@ -7760,6 +7769,7 @@ export type UpdateToolSecret = {
     expected_revision?: string | null | undefined;
     allowed_app_ids?: string[] | undefined;
     reapprove_app_ids?: string[] | undefined;
+    expected_targets?: ToolSecretApprovalTarget[] | undefined;
     enabled?: boolean | undefined;
     value?: string | undefined;
 };
@@ -14081,6 +14091,8 @@ export interface ApiComponentTypes {
     WebsiteCredentialWebsite: WebsiteCredentialWebsite;
     SecretKind: SecretKind;
     ToolSecretName: ToolSecretName;
+    ToolSecretApprovalTarget: ToolSecretApprovalTarget;
+    ToolSecretApprovalTargetsResponse: ToolSecretApprovalTargetsResponse;
     ToolSecretDetails: ToolSecretDetails;
     CreateToolSecret: CreateToolSecret;
     UpdateToolSecret: UpdateToolSecret;

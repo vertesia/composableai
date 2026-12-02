@@ -3292,6 +3292,14 @@ interface Checks {
     >;
     SecretKind: Same<W.SecretKind, z.infer<typeof import('./api-schemas/secrets.js').SecretKindSchema>>;
     ToolSecretName: Same<W.ToolSecretName, z.infer<typeof import('./api-schemas/secrets.js').ToolSecretNameSchema>>;
+    ToolSecretApprovalTarget: Same<
+        W.ToolSecretApprovalTarget,
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetSchema>
+    >;
+    ToolSecretApprovalTargetsResponse: Same<
+        W.ToolSecretApprovalTargetsResponse,
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetsResponseSchema>
+    >;
     ToolSecretDetails: Same<
         W.ToolSecretDetails,
         z.infer<typeof import('./api-schemas/secrets.js').ToolSecretDetailsSchema>
@@ -11248,6 +11256,14 @@ interface Checks {
         W.ApiComponentTypes['ToolSecretName'],
         z.infer<typeof import('./api-schemas/secrets.js').ToolSecretNameSchema>
     >;
+    'component:ToolSecretApprovalTarget': Same<
+        W.ApiComponentTypes['ToolSecretApprovalTarget'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetSchema>
+    >;
+    'component:ToolSecretApprovalTargetsResponse': Same<
+        W.ApiComponentTypes['ToolSecretApprovalTargetsResponse'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetsResponseSchema>
+    >;
     'component:ToolSecretDetails': Same<
         W.ApiComponentTypes['ToolSecretDetails'],
         z.infer<typeof import('./api-schemas/secrets.js').ToolSecretDetailsSchema>
@@ -12761,6 +12777,8 @@ const checks: Checks = {
     ComputeRunFacetsResponse: true,
     SecretKind: true,
     ToolSecretName: true,
+    ToolSecretApprovalTarget: true,
+    ToolSecretApprovalTargetsResponse: true,
     ToolSecretDetails: true,
     CreateToolSecret: true,
     UpdateToolSecret: true,
@@ -14815,6 +14833,8 @@ const checks: Checks = {
     'component:WebsiteCredentialWebsite': true,
     'component:SecretKind': true,
     'component:ToolSecretName': true,
+    'component:ToolSecretApprovalTarget': true,
+    'component:ToolSecretApprovalTargetsResponse': true,
     'component:ToolSecretDetails': true,
     'component:CreateToolSecret': true,
     'component:UpdateToolSecret': true,
@@ -14974,6 +14994,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3101);
+        expect(Object.keys(checks)).toHaveLength(3105);
     });
 });

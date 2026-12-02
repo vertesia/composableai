@@ -17,6 +17,10 @@ export const TOOL_SECRETS_DISCOVERY_HEADER = 'vertesia-tool-secret-discovery';
 /** Website credential IDs also use the unprefixed secret lookup route. */
 export const TOOL_SECRET_NAME_PATTERN = /^(?![0-9a-f]{24}$)[a-z][a-z0-9_]{0,63}$/;
 
+export type ToolSecretApprovalTarget = Wire.ToolSecretApprovalTarget;
+
+export type ToolSecretApprovalTargetsResponse = Wire.ToolSecretApprovalTargetsResponse;
+
 export type ToolSecretDetails = Wire.ToolSecretDetails;
 
 export type CreateToolSecret = Wire.CreateToolSecret;

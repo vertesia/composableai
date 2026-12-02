@@ -2623,6 +2623,8 @@ const SECRET_SCHEMAS = {
     WebsiteCredentialWebsite: SecretSchemas.WebsiteCredentialWebsiteSchema,
     SecretKind: SecretSchemas.SecretKindSchema,
     ToolSecretName: SecretSchemas.ToolSecretNameSchema,
+    ToolSecretApprovalTarget: SecretSchemas.ToolSecretApprovalTargetSchema,
+    ToolSecretApprovalTargetsResponse: SecretSchemas.ToolSecretApprovalTargetsResponseSchema,
     ToolSecretDetails: SecretSchemas.ToolSecretDetailsSchema,
     CreateToolSecret: SecretSchemas.CreateToolSecretSchema,
     UpdateToolSecret: SecretSchemas.UpdateToolSecretSchema,
