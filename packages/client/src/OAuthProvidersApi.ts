@@ -71,8 +71,21 @@ export default class OAuthProvidersApi extends ApiTopic {
         return this.post(`/${id}/token`, { payload: request });
     }
 
-    /** Removes the current user's grant; with `resource`, the grant made for that resource only. */
-    disconnect(id: string, query: OAuthProviderGrantQuery = {}): Promise<SuccessResponse> {
+    /**
+     * Removes the current user's grant; with `resource`, the grant made for that resource only. A server that does not
+     * keep grants per resource ignores `resource` and would remove the provider's other grant instead: the grant is
+     * looked up first, and the call fails rather than remove a grant that is not bound to `resource`.
+     */
+    async disconnect(id: string, query: OAuthProviderGrantQuery = {}): Promise<SuccessResponse> {
+        if (query.resource !== undefined) {
+            const status = await this.getStatus(id, query);
+            if (status.authenticated && status.resource !== query.resource) {
+                throw new Error(
+                    `OAuth provider ${id}: the server did not return a grant for resource ${query.resource}; ` +
+                        'it may not support resource-bound grants, so nothing was disconnected',
+                );
+            }
+        }
         return this.del(`/${id}/disconnect`, grantQuery(query));
     }
 }
