@@ -65,9 +65,14 @@ export function buildWebhookKeySigningInput(fields: WebhookKeySigningInputFields
     ].join('.');
 }
 
-/** A delivery id for a workflow notification: one per run and event, so retries keep it. */
-export function workflowNotificationDeliveryId(workflowRunId: string, eventName: string): string {
-    return `${workflowRunId}:${eventName}`.replace(/[^A-Za-z0-9_:-]/g, '_').slice(0, 256);
+/**
+ * A delivery id for a workflow notification: one per run and event, so retries keep it. When one run sends several
+ * notifications for an event, the second and later ones pass their position, so a receiver does not take them for
+ * retries of the first.
+ */
+export function workflowNotificationDeliveryId(workflowRunId: string, eventName: string, index = 0): string {
+    const suffix = index > 0 ? `:${index}` : '';
+    return `${workflowRunId}:${eventName}`.replace(/[^A-Za-z0-9_:-]/g, '_').slice(0, 256 - suffix.length) + suffix;
 }
 
 /**

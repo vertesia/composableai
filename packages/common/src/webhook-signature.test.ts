@@ -170,6 +170,12 @@ describe('signing input', () => {
         );
     });
 
+    it('adds the position of a later notification of the same run and event', () => {
+        expect(workflowNotificationDeliveryId('run-1', 'workflow_completed', 0)).toBe('run-1:workflow_completed');
+        expect(workflowNotificationDeliveryId('run-1', 'workflow_completed', 2)).toBe('run-1:workflow_completed:2');
+        expect(workflowNotificationDeliveryId('r'.repeat(300), 'e', 3)).toMatch(/^r{254}:3$/);
+    });
+
     it('hashes bodies as lower-case hex', async () => {
         await expect(sha256Hex('')).resolves.toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
     });
