@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 const mockClient = {
-    oauthProviders: { getStatus: mocks.getProviderStatus, authorize: mocks.authorize },
+    oauthProviders: { getStatus: mocks.getProviderStatus, authorize: mocks.authorize, disconnect: mocks.disconnect },
     remoteMcpConnections: {
         getCollectionStatus: mocks.getCollectionStatus,
         authorize: mocks.authorize,
@@ -83,6 +83,32 @@ describe('OAuthProviderConnectButton', () => {
             expect(mocks.authorize).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' }),
         );
         expect(mocks.getProviderStatus).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' });
+    });
+
+    it('keeps the status of the grant it shows when a disconnect of the previous one ends', async () => {
+        const A = 'https://a.example.test/rpc';
+        const B = 'https://b.example.test/rpc';
+        let endDisconnect: () => void = () => {};
+        mocks.disconnect.mockReturnValueOnce(new Promise<void>((resolve) => (endDisconnect = resolve)));
+        mocks.getProviderStatus.mockImplementation(async (_id: string, { resource }: { resource?: string }) => ({
+            authenticated: resource === B,
+            resource,
+        }));
+        mocks.getProviderStatus.mockResolvedValueOnce({ authenticated: true, resource: A });
+        const { rerender } = renderWithProviders(
+            <OAuthProviderConnectButton oauthProviderId="provider" resource={A} />,
+        );
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+        rerender(<OAuthProviderConnectButton oauthProviderId="provider" resource={B} />);
+        expect(await screen.findByText('Connected')).not.toBeNull();
+        endDisconnect();
+
+        // The disconnect is over once its button is back.
+        expect(await screen.findByRole('button', { name: 'Disconnect' })).not.toBeNull();
+        expect(mocks.disconnect).toHaveBeenCalledWith('provider', { resource: A });
+        expect(screen.queryByText('Connected')).not.toBeNull();
+        expect(mocks.getProviderStatus).toHaveBeenCalledTimes(2);
     });
 
     it('shows a toast when authorizing fails', async () => {

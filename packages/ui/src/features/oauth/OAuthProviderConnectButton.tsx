@@ -38,7 +38,14 @@ export function OAuthProviderConnectButton({
 
     // Only the latest status request updates the button: a slower answer for a previous resource is discarded.
     const statusRequest = useRef(0);
+    // The grant the button shows now. A disconnect still pending when the button moved to another grant must not
+    // reload the old one's status over it.
+    const shown = useRef({ oauthProviderId, resource });
+    useEffect(() => {
+        shown.current = { oauthProviderId, resource };
+    }, [oauthProviderId, resource]);
     const loadStatus = useCallback(async () => {
+        if (shown.current.oauthProviderId !== oauthProviderId || shown.current.resource !== resource) return;
         const request = ++statusRequest.current;
         try {
             setLoading(true);
