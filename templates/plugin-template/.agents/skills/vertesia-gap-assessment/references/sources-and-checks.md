@@ -47,9 +47,9 @@ For app-defined resources, verify the exact ids used by the runtime create/execu
 - List app types from the project, not just from local code.
 - Check the direct app-type detail endpoint, not only the listing endpoint.
 - Distinguish:
-  - query/search type name, for example `clm_contract`
-  - app in-code type id, for example `app:<app-name>:clm:ClmContract`
-  - app interaction id, for example `app:<app-name>:clm:ExtractContractMetadata`
+    - query/search type name, for example `clm_contract`
+    - app in-code type id, for example `app:<app-name>:clm:ClmContract`
+    - app interaction id, for example `app:<app-name>:clm:ExtractContractMetadata`
 
 Do not assume the lowercase local type name is also the correct runtime create id.
 
