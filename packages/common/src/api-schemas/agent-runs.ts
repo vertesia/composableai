@@ -889,8 +889,22 @@ export const AutonomousRunResponseSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -1043,8 +1057,22 @@ export const AgentRunSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })

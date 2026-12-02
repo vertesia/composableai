@@ -484,6 +484,14 @@ interface Checks {
         W.StartAppScaffoldResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    AppScaffoldDevelopmentTaskRequest: Same<
+        W.AppScaffoldDevelopmentTaskRequest,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskRequestSchema>
+    >;
+    AppScaffoldDevelopmentTask: Same<
+        W.AppScaffoldDevelopmentTask,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
     AppGithubConfiguration: Same<
         W.AppGithubConfiguration,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
@@ -594,6 +602,22 @@ interface Checks {
     AppDevelopmentTaskDetails: Same<
         W.AppDevelopmentTaskDetails,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    AppDevelopmentTaskOutcomeState: Same<
+        W.AppDevelopmentTaskOutcomeState,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    AppDevelopmentTaskOutcome: Same<
+        W.AppDevelopmentTaskOutcome,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    AppDevelopmentTaskVersion: Same<
+        W.AppDevelopmentTaskVersion,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
+    >;
+    AppDevelopmentTaskRetry: Same<
+        W.AppDevelopmentTaskRetry,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
     >;
     CreateAppRepoBranchRequest: Same<
         W.CreateAppRepoBranchRequest,
@@ -2900,6 +2924,10 @@ interface Checks {
         W.DataImportFinishedEventData,
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
     >;
+    DashboardExportFinishedEventData: Same<
+        W.DashboardExportFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
     DocumentIntakeFinishedFeedItem: Same<
         W.DocumentIntakeFinishedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
@@ -2923,6 +2951,10 @@ interface Checks {
     DataImportFinishedFeedItem: Same<
         W.DataImportFinishedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    DashboardExportFinishedFeedItem: Same<
+        W.DashboardExportFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
     >;
     EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
     PollEventFeedPayload: Same<
@@ -9108,6 +9140,10 @@ interface Checks {
         W.ApiComponentTypes['DataImportFinishedEventData'],
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
     >;
+    'component:DashboardExportFinishedEventData': Same<
+        W.ApiComponentTypes['DashboardExportFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
     'component:DocumentIntakeFinishedFeedItem': Same<
         W.ApiComponentTypes['DocumentIntakeFinishedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
@@ -9131,6 +9167,10 @@ interface Checks {
     'component:DataImportFinishedFeedItem': Same<
         W.ApiComponentTypes['DataImportFinishedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    'component:DashboardExportFinishedFeedItem': Same<
+        W.ApiComponentTypes['DashboardExportFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
     >;
     'component:EventFeedItem': Same<
         W.ApiComponentTypes['EventFeedItem'],
@@ -10900,6 +10940,14 @@ interface Checks {
         W.ApiComponentTypes['StartAppScaffoldResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    'component:AppScaffoldDevelopmentTask': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTask'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
+    'component:AppScaffoldDevelopmentTaskRequest': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTaskRequest'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskRequestSchema>
+    >;
     'component:AppScaffoldModule': Same<
         W.ApiComponentTypes['AppScaffoldModule'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldModuleSchema>
@@ -11211,6 +11259,22 @@ interface Checks {
     'component:AppDevelopmentTaskDetails': Same<
         W.ApiComponentTypes['AppDevelopmentTaskDetails'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    'component:AppDevelopmentTaskOutcome': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcome'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    'component:AppDevelopmentTaskOutcomeState': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcomeState'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    'component:AppDevelopmentTaskRetry': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskRetry'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
+    >;
+    'component:AppDevelopmentTaskVersion': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskVersion'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
     >;
     'component:AppVersionRecordArray': Same<
         W.ApiComponentTypes['AppVersionRecordArray'],
@@ -12014,6 +12078,8 @@ const checks: Checks = {
     AppScaffoldSourceMode: true,
     StartAppScaffoldRequest: true,
     StartAppScaffoldResponse: true,
+    AppScaffoldDevelopmentTaskRequest: true,
+    AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
@@ -12047,6 +12113,10 @@ const checks: Checks = {
     AppDevelopmentTask: true,
     AppDevelopmentTaskList: true,
     AppDevelopmentTaskDetails: true,
+    AppDevelopmentTaskOutcomeState: true,
+    AppDevelopmentTaskOutcome: true,
+    AppDevelopmentTaskVersion: true,
+    AppDevelopmentTaskRetry: true,
     CreateAppRepoBranchRequest: true,
     AppRepoBranch: true,
     AppPackageEventHook: true,
@@ -12666,12 +12736,14 @@ const checks: Checks = {
     DocumentIntakeFinishedEventData: true,
     AgentRunCompletedEventData: true,
     DataImportFinishedEventData: true,
+    DashboardExportFinishedEventData: true,
     DocumentIntakeFinishedFeedItem: true,
     AgentRunCompletedFeedItem: true,
     AgentRunFeedStatus: true,
     AgentRunStatusChangedEventData: true,
     AgentRunStatusChangedFeedItem: true,
     DataImportFinishedFeedItem: true,
+    DashboardExportFinishedFeedItem: true,
     EventFeedItem: true,
     PollEventFeedPayload: true,
     PollEventFeedResponse: true,
@@ -14292,12 +14364,14 @@ const checks: Checks = {
     'component:DocumentIntakeFinishedEventData': true,
     'component:AgentRunCompletedEventData': true,
     'component:DataImportFinishedEventData': true,
+    'component:DashboardExportFinishedEventData': true,
     'component:DocumentIntakeFinishedFeedItem': true,
     'component:AgentRunCompletedFeedItem': true,
     'component:AgentRunFeedStatus': true,
     'component:AgentRunStatusChangedEventData': true,
     'component:AgentRunStatusChangedFeedItem': true,
     'component:DataImportFinishedFeedItem': true,
+    'component:DashboardExportFinishedFeedItem': true,
     'component:EventFeedItem': true,
     'component:PollEventFeedPayload': true,
     'component:PollEventFeedResponse': true,
@@ -14740,6 +14814,8 @@ const checks: Checks = {
     'component:AppDeploymentAlias': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
+    'component:AppScaffoldDevelopmentTask': true,
+    'component:AppScaffoldDevelopmentTaskRequest': true,
     'component:AppScaffoldModule': true,
     'component:AppBuildTrigger': true,
     'component:Extract_AppVersionGitRefType_branch_tag_commit': true,
@@ -14818,6 +14894,10 @@ const checks: Checks = {
     'component:AppInstallationPayload': true,
     'component:AppInstanceAvailability': true,
     'component:AppDevelopmentTaskDetails': true,
+    'component:AppDevelopmentTaskOutcome': true,
+    'component:AppDevelopmentTaskOutcomeState': true,
+    'component:AppDevelopmentTaskRetry': true,
+    'component:AppDevelopmentTaskVersion': true,
     'component:AppVersionRecordArray': true,
     'component:AppToolCollectionArray': true,
     'component:AppInstallationKind': true,
@@ -14989,6 +15069,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3104);
+        expect(Object.keys(checks)).toHaveLength(3120);
     });
 });

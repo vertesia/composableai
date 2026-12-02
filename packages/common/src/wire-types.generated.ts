@@ -959,6 +959,7 @@ export type StartAppScaffoldRequest = {
     oauth_scopes?: string[] | undefined;
     appgen_package_spec?: string | undefined;
     create_version?: boolean | undefined;
+    development_task?: AppScaffoldDevelopmentTaskRequest | undefined;
     source_mode?: AppScaffoldSourceMode | undefined;
     source?: AppSourceConfig | undefined;
     github_connection_id?: string | undefined;
@@ -971,6 +972,22 @@ export type StartAppScaffoldResponse = {
     app_record_id?: string | undefined;
     git_url?: string | undefined;
     create_version: boolean;
+    development_task?: AppScaffoldDevelopmentTask | undefined;
+    oauth_scopes?: string[] | undefined;
+    permissions_note?: string | undefined;
+};
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = {
+    environment?: string | undefined;
+    model?: string | undefined;
+    prompt?: string | undefined;
+};
+/** The first development task of a scaffolded app, as the scaffold started it. */
+export type AppScaffoldDevelopmentTask = {
+    task_id: string;
+    branch: string;
+    agent_run_id?: string | undefined;
+    error?: string | undefined;
 };
 export type AppGithubConfiguration = {
     enabled: boolean;
@@ -1037,8 +1054,8 @@ export type AppGithubRepositorySetup = {
 };
 export type StartAppDevelopmentTaskRequest = {
     prompt: string;
-    environment: string;
-    model: string;
+    environment?: string | undefined;
+    model?: string | undefined;
     build_version?: boolean | undefined;
     budget?: AgentBudgetConfiguration | undefined;
 };
@@ -1059,8 +1076,10 @@ export type AppScaffoldProgress = {
     git_url?: string | undefined;
     files?: number | undefined;
     initial_version_build?: StartAppBuildResponse | undefined;
+    development_task?: AppScaffoldDevelopmentTask | undefined;
     error?: string | undefined;
     error_details?: string[] | undefined;
+    next_step?: string | undefined;
     updated_at: string;
 };
 /**
@@ -1226,6 +1245,38 @@ export type AppDevelopmentTaskDetails = {
     source_commit: string;
     commit_date?: string | undefined;
     agent_run?: AgentRunSearchHit | undefined;
+    task_outcome?: AppDevelopmentTaskOutcome | undefined;
+};
+/** Whether the work of a development task is done, as opposed to whether a run ended. */
+export type AppDevelopmentTaskOutcomeState = 'in_progress' | 'done' | 'blocked' | 'failed' | 'cancelled';
+/** Whether a development task's work is done, read from the run that does the work. */
+export type AppDevelopmentTaskOutcome = {
+    state: AppDevelopmentTaskOutcomeState;
+    summary: string;
+    reason?: string | undefined;
+    now?: string | undefined;
+    left?: string[] | undefined;
+    failed_checks?: string[] | undefined;
+    retry_same_request?: AppDevelopmentTaskRetry | undefined;
+    work_commit?: string | undefined;
+    version?: AppDevelopmentTaskVersion | undefined;
+    process_run_id: string;
+    process_run_status: AgentRunStatus;
+    process_run_activity_state?: ConversationActivityState | undefined;
+    updated_at?: string | undefined;
+};
+/** The version built from a development task's work. */
+export type AppDevelopmentTaskVersion = {
+    id: string;
+    version_id: string;
+    source_commit?: string | undefined;
+    app_url?: string | undefined;
+    promoted?: boolean | undefined;
+};
+/** How to start a development task again as it was, when the platform stopped its work. */
+export type AppDevelopmentTaskRetry = {
+    prompt?: string | undefined;
+    build_version: boolean;
 };
 /** Request to create a branch from an existing branch, tag, or commit. */
 export type CreateAppRepoBranchRequest = {
@@ -1416,6 +1467,7 @@ export type AppManifest = {
     access_control?: AppAccessControl | undefined;
     id: string;
     account?: string | undefined;
+    created_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -6676,7 +6728,8 @@ export type EventFeedType =
     | 'document_intake_finished'
     | 'agent_run_completed'
     | 'agent_run_status_changed'
-    | 'data_import_finished';
+    | 'data_import_finished'
+    | 'dashboard_export_finished';
 /** What the feed tells of a document whose intake ended. */
 export type DocumentIntakeFinishedEventData = {
     object_id: string;
@@ -6693,6 +6746,13 @@ export type DataImportFinishedEventData = {
     import_id: string;
     status: 'completed' | 'failed';
     rows_imported?: number | undefined;
+};
+/** What the feed tells of a dashboard render that ended. */
+export type DashboardExportFinishedEventData = {
+    store_id: string;
+    export_id: string;
+    dashboard_id?: string | undefined;
+    status: 'completed' | 'failed';
 };
 export type DocumentIntakeFinishedFeedItem = {
     event_id: string;
@@ -6728,12 +6788,20 @@ export type DataImportFinishedFeedItem = {
     resource_id: string;
     data: DataImportFinishedEventData;
 };
+export type DashboardExportFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'dashboard_export_finished';
+    resource_id: string;
+    data: DashboardExportFinishedEventData;
+};
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem =
     | DocumentIntakeFinishedFeedItem
     | AgentRunCompletedFeedItem
     | AgentRunStatusChangedFeedItem
-    | DataImportFinishedFeedItem;
+    | DataImportFinishedFeedItem
+    | DashboardExportFinishedFeedItem;
 export type PollEventFeedPayload = {
     type: EventFeedType;
     cursor?: string | null | undefined;
@@ -10811,6 +10879,7 @@ export type AgentTokenRequest = {
     name?: string | undefined;
     on_behalf_of: string;
     ttl_seconds?: number | undefined;
+    app_name?: string | undefined;
 };
 export type ServiceAccountTokenRequest = {
     type: 'service_account';
@@ -11601,6 +11670,8 @@ export type AgentRunWire = {
     interaction_name?: string | undefined;
     interactionRef: InteractionRef;
     environmentRef?: ResourceRef | undefined;
+    resolved_environment?: string | undefined;
+    resolved_model?: string | undefined;
     topic?: string | undefined;
     generate_topic?: boolean | undefined;
     generate_lessons?: boolean | undefined;
@@ -12321,6 +12392,8 @@ export type AutonomousRunResponseWire = {
     interaction_name?: string | undefined;
     interactionRef: InteractionRef;
     environmentRef?: ResourceRef | undefined;
+    resolved_environment?: string | undefined;
+    resolved_model?: string | undefined;
     topic?: string | undefined;
     generate_topic?: boolean | undefined;
     generate_lessons?: boolean | undefined;
@@ -13538,12 +13611,14 @@ export interface ApiComponentTypes {
     DocumentIntakeFinishedEventData: DocumentIntakeFinishedEventData;
     AgentRunCompletedEventData: AgentRunCompletedEventData;
     DataImportFinishedEventData: DataImportFinishedEventData;
+    DashboardExportFinishedEventData: DashboardExportFinishedEventData;
     DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
     AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
     AgentRunFeedStatus: AgentRunFeedStatus;
     AgentRunStatusChangedEventData: AgentRunStatusChangedEventData;
     AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
     DataImportFinishedFeedItem: DataImportFinishedFeedItem;
+    DashboardExportFinishedFeedItem: DashboardExportFinishedFeedItem;
     EventFeedItem: EventFeedItem;
     PollEventFeedPayload: PollEventFeedPayload;
     PollEventFeedResponse: PollEventFeedResponse;
@@ -13986,6 +14061,8 @@ export interface ApiComponentTypes {
     AppDeploymentAlias: AppDeploymentAlias;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
+    AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
+    AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequest;
     AppScaffoldModule: AppScaffoldModule;
     AppBuildTrigger: AppBuildTrigger;
     Extract_AppVersionGitRefType_branch_tag_commit: Extract_AppVersionGitRefType_branch_tag_commit;
@@ -14064,6 +14141,10 @@ export interface ApiComponentTypes {
     AppInstallationPayload: AppInstallationPayload;
     AppInstanceAvailability: AppInstanceAvailability;
     AppDevelopmentTaskDetails: AppDevelopmentTaskDetails;
+    AppDevelopmentTaskOutcome: AppDevelopmentTaskOutcome;
+    AppDevelopmentTaskOutcomeState: AppDevelopmentTaskOutcomeState;
+    AppDevelopmentTaskRetry: AppDevelopmentTaskRetry;
+    AppDevelopmentTaskVersion: AppDevelopmentTaskVersion;
     AppVersionRecordArray: AppVersionRecordArray;
     AppToolCollectionArray: AppToolCollectionArray;
     AppInstallationKind: AppInstallationKind;

@@ -23840,6 +23840,33 @@
       "version_record_id"
     ]
   },
+  "AppScaffoldDevelopmentTask": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "description": "Development task id: read it with the development task API."
+      },
+      "branch": {
+        "type": "string",
+        "description": "Git branch of the development task."
+      },
+      "agent_run_id": {
+        "type": "string",
+        "description": "App Builder run of the task, once started."
+      },
+      "error": {
+        "type": "string",
+        "description": "Why the task did not start. The app exists; start the task with the development task API."
+      }
+    },
+    "required": [
+      "task_id",
+      "branch"
+    ],
+    "additionalProperties": false,
+    "description": "The first development task of a scaffolded app, started from its description."
+  },
   "StartAppScaffoldResponse": {
     "type": "object",
     "properties": {
@@ -23860,6 +23887,21 @@
       },
       "create_version": {
         "type": "boolean"
+      },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTask",
+        "description": "The development task this scaffold starts once its source is pushed, when one was requested."
+      },
+      "oauth_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The permissions the app is allowed (its OAuth scopes), as it was created."
+      },
+      "permissions_note": {
+        "type": "string",
+        "description": "Set when the app was created without a permission it is allowed by default: which one, why, and how its owner allows it in Studio."
       }
     },
     "required": [
@@ -23869,6 +23911,28 @@
       "create_version"
     ],
     "additionalProperties": false
+  },
+  "AppScaffoldDevelopmentTaskRequest": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Execution environment id of the development task. Defaults to the project's agent default, as Studio and the CLI choose it."
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Model id of the development task. Defaults to the project's agent default model, or to the default model of the environment given."
+      },
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "description": "What the development task builds, as its request. Defaults to the description of the app. The App Builder sees the description of the app either way, so a prompt adds to it."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Starts the first development task of the app once its source is pushed, from the app description, and builds a version when that task completes."
   },
   "AppScaffoldModule": {
     "type": "string",
@@ -24894,7 +24958,7 @@
         "items": {
           "type": "string"
         },
-        "description": "App permissions declared in generated source. Defaults to sign-in only."
+        "description": "The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults to sign-in only (openid, profile, offline_access), plus content:read when the app is built from a description or a development task and the caller may allow it: only a Studio session of a user who holds content:read can. The response says which scopes the app got. Existing apps keep theirs."
       },
       "appgen_package_spec": {
         "type": "string",
@@ -24904,6 +24968,10 @@
       "create_version": {
         "type": "boolean",
         "description": "Start an initial app version build after the source has been pushed. Defaults to true."
+      },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTaskRequest",
+        "description": "Start the first development task once the source is pushed, building what the description asks for. Omit to only scaffold the template."
       },
       "source_mode": {
         "$ref": "#/components/schemas/AppScaffoldSourceMode",
@@ -24933,17 +25001,17 @@
       "prompt": {
         "type": "string",
         "minLength": 1,
-        "description": "Development request passed to the App Builder parent."
+        "description": "Development request passed to the App Builder parent. It also sees the description of the app."
       },
       "environment": {
         "type": "string",
         "minLength": 1,
-        "description": "Execution environment id for the App Builder run."
+        "description": "Execution environment id for the App Builder run. Defaults to the project's agent default, as Studio and the CLI choose it."
       },
       "model": {
         "type": "string",
         "minLength": 1,
-        "description": "Model id for the App Builder run."
+        "description": "Model id for the App Builder run. Defaults to the project's agent default model, or to the default model of the environment given."
       },
       "build_version": {
         "type": "boolean",
@@ -24955,9 +25023,7 @@
       }
     },
     "required": [
-      "prompt",
-      "environment",
-      "model"
+      "prompt"
     ],
     "additionalProperties": false
   },
@@ -25147,6 +25213,9 @@
       "initial_version_build": {
         "$ref": "#/components/schemas/StartAppBuildResponse"
       },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTask"
+      },
       "error": {
         "type": "string"
       },
@@ -25155,6 +25224,10 @@
         "items": {
           "type": "string"
         }
+      },
+      "next_step": {
+        "type": "string",
+        "description": "When the scaffold failed: whether it can be retried and how, in plain words. Absent from older servers."
       },
       "updated_at": {
         "type": "string"
@@ -26037,6 +26110,135 @@
     ],
     "additionalProperties": false
   },
+  "AppDevelopmentTaskOutcomeState": {
+    "type": "string",
+    "enum": [
+      "in_progress",
+      "done",
+      "blocked",
+      "failed",
+      "cancelled"
+    ],
+    "description": "Whether the work of a development task is done, as opposed to whether a run ended. `blocked`: the work stopped before it passed its checks. `failed`: the platform ended the work with an error. Clients should show an unknown value as it is."
+  },
+  "AppDevelopmentTaskRetry": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The request the run was started with, to start it again unchanged."
+      },
+      "build_version": {
+        "type": "boolean",
+        "description": "Whether the run was asked to build a version."
+      }
+    },
+    "required": [
+      "build_version"
+    ],
+    "additionalProperties": false,
+    "description": "How to start a development task again as it was, when the platform stopped its work."
+  },
+  "AppDevelopmentTaskVersion": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Version record id, as used by `versions launch` and `versions promote`."
+      },
+      "version_id": {
+        "type": "string"
+      },
+      "source_commit": {
+        "type": "string",
+        "description": "Commit the version was built from."
+      },
+      "app_url": {
+        "type": "string",
+        "description": "Where this version can be opened."
+      },
+      "promoted": {
+        "type": "boolean",
+        "description": "True when end users get this version."
+      }
+    },
+    "required": [
+      "id",
+      "version_id"
+    ],
+    "additionalProperties": false,
+    "description": "The version built from a development task's work."
+  },
+  "AppDevelopmentTaskOutcome": {
+    "type": "object",
+    "properties": {
+      "state": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskOutcomeState"
+      },
+      "summary": {
+        "type": "string",
+        "description": "In plain words, whether a version holds the work and where the work is saved. `state`, `reason` and `now` say the rest."
+      },
+      "reason": {
+        "type": "string",
+        "description": "Why the work stopped. Always set when the state is `blocked` or `failed`."
+      },
+      "now": {
+        "type": "string",
+        "description": "What the work is doing now, while it is in progress."
+      },
+      "left": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What is left before the work is done, in order, while it is in progress."
+      },
+      "failed_checks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Checks that failed the last time the checks ran, when they explain the state."
+      },
+      "retry_same_request": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskRetry",
+        "description": "Present when the work stopped because of the platform, not because of the request or the work (for example no workspace could be started): the task can be started again with the same request, unchanged."
+      },
+      "work_commit": {
+        "type": "string",
+        "description": "The latest commit of the task branch that holds work of this task."
+      },
+      "version": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskVersion",
+        "description": "The newest version built from `work_commit`. Absent when no version holds the latest work."
+      },
+      "process_run_id": {
+        "type": "string",
+        "description": "The run doing the work."
+      },
+      "process_run_status": {
+        "$ref": "#/components/schemas/AgentRunStatus",
+        "description": "Lifecycle of the run doing the work. It says only whether that run ended, not whether the work was done: read `state` for that."
+      },
+      "process_run_activity_state": {
+        "$ref": "#/components/schemas/ConversationActivityState",
+        "description": "Whether the run doing the work, while it runs, is working or idle. An idle interactive run is waiting for the next message of the user, with its conversation open. Absent when it is not known, and from older servers."
+      },
+      "updated_at": {
+        "type": "string",
+        "description": "When the run doing the work last changed."
+      }
+    },
+    "required": [
+      "state",
+      "summary",
+      "process_run_id",
+      "process_run_status"
+    ],
+    "additionalProperties": false,
+    "description": "Whether a development task's work is done, read from the run that does the work."
+  },
   "AppDevelopmentTaskDetails": {
     "type": "object",
     "properties": {
@@ -26058,7 +26260,11 @@
       },
       "agent_run": {
         "$ref": "#/components/schemas/AgentRunSearchHit",
-        "description": "Latest App Builder parent run started for this task branch."
+        "description": "Latest App Builder parent run started for this task branch. It is the conversation about the task, and can stay open after the work ended: read `task_outcome` for the work."
+      },
+      "task_outcome": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskOutcome",
+        "description": "Whether the work of the latest run is done. Absent before the first run, and from older servers."
       }
     },
     "required": [
@@ -28995,6 +29201,10 @@
         "type": "string",
         "description": "The owning account. Undefined for apps imported from a master region."
       },
+      "created_by": {
+        "type": "string",
+        "description": "Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an agent created it on a user's behalf, this is that user. Set by the server when the app is created and never changed: it is not part of a create or update request, and a request that sends it is rejected. Absent for apps whose creator was not recorded, and for apps the caller's account does not own."
+      },
       "created_at": {
         "type": "string"
       },
@@ -31057,6 +31267,11 @@
         "minimum": 60,
         "maximum": 3600,
         "description": "Shortens the lifetime of the issued token to this many seconds. It never extends it: the token expires at the earliest of this lifetime, the default lifetime and, when `on_behalf_of` is a signed token, the expiry of that token."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Issues, instead of an agent token, the session token that this account's app of that name gets when the same user signs in to it: limited to the permissions the app is allowed and the user holds. It is never wider than the agent token. Requires `on_behalf_of` to be a signed token that is not delegated."
       }
     },
     "required": [
@@ -38691,9 +38906,10 @@
       "document_intake_finished",
       "agent_run_completed",
       "agent_run_status_changed",
-      "data_import_finished"
+      "data_import_finished",
+      "dashboard_export_finished"
     ],
-    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed."
+    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed."
   },
   "DocumentIntakeFinishedEventData": {
     "type": "object",
@@ -38763,6 +38979,37 @@
     "required": [
       "store_id",
       "import_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "DashboardExportFinishedEventData": {
+    "type": "object",
+    "properties": {
+      "store_id": {
+        "type": "string",
+        "description": "The data store whose data the dashboard renders."
+      },
+      "export_id": {
+        "type": "string",
+        "description": "The export, as returned when the render was started."
+      },
+      "dashboard_id": {
+        "type": "string",
+        "description": "The saved dashboard that was rendered. Absent for the preview of an unsaved one."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed"
+        ],
+        "description": "How the render ended: `completed` when the image is uploaded, else `failed`. Read the export for its image URL or the reason it failed."
+      }
+    },
+    "required": [
+      "store_id",
+      "export_id",
       "status"
     ],
     "additionalProperties": false
@@ -38934,6 +39181,39 @@
     ],
     "additionalProperties": false
   },
+  "DashboardExportFinishedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "dashboard_export_finished"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The data store ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/DashboardExportFinishedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
   "EventFeedItem": {
     "oneOf": [
       {
@@ -38947,6 +39227,9 @@
       },
       {
         "$ref": "#/components/schemas/DataImportFinishedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/DashboardExportFinishedFeedItem"
       }
     ],
     "discriminator": {
@@ -38955,7 +39238,8 @@
         "document_intake_finished": "#/components/schemas/DocumentIntakeFinishedFeedItem",
         "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem",
         "agent_run_status_changed": "#/components/schemas/AgentRunStatusChangedFeedItem",
-        "data_import_finished": "#/components/schemas/DataImportFinishedFeedItem"
+        "data_import_finished": "#/components/schemas/DataImportFinishedFeedItem",
+        "dashboard_export_finished": "#/components/schemas/DashboardExportFinishedFeedItem"
       }
     },
     "type": "object",
@@ -38996,7 +39280,7 @@
       "resource_id": {
         "type": "string",
         "minLength": 1,
-        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished`."
+        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`."
       }
     },
     "required": [
@@ -45116,7 +45400,15 @@
       },
       "environmentRef": {
         "$ref": "#/components/schemas/ResourceRef",
-        "description": "Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`."
+        "description": "Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`."
+      },
+      "resolved_environment": {
+        "type": "string",
+        "description": "Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded."
+      },
+      "resolved_model": {
+        "type": "string",
+        "description": "Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns."
       },
       "topic": {
         "type": "string",
@@ -45394,7 +45686,15 @@
       },
       "environmentRef": {
         "$ref": "#/components/schemas/ResourceRef",
-        "description": "Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`."
+        "description": "Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`."
+      },
+      "resolved_environment": {
+        "type": "string",
+        "description": "Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded."
+      },
+      "resolved_model": {
+        "type": "string",
+        "description": "Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns."
       },
       "topic": {
         "type": "string",
