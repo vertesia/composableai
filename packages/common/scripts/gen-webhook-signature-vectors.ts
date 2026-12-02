@@ -32,7 +32,10 @@ const ROTATED_KEY_ID = 'test:2';
 const RSA_KEY_ID = 'test-rsa:1';
 const DELIVERY_ID = '0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed';
 const BODY = '{"event_name":"workflow_completed","workflow_run_id":"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e"}';
-const HMAC_SECRET = 'whsec_test-vector-secret_not-a-real-key_0123456789';
+/** A synthetic secret in the issued format: `whsec_` and the unpadded base64url of 32 bytes (here 0x00 to 0x1f). */
+const HMAC_SECRET = `whsec_${Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString('base64url')}`;
+/** Another secret in the same format (bytes 0x20 to 0x3f). */
+const OTHER_HMAC_SECRET = `whsec_${Buffer.from(Array.from({ length: 32 }, (_, i) => i + 32)).toString('base64url')}`;
 const HMAC_DELIVERY_ID = '6650a1b2c3d4e5f6a7b8c9d0';
 
 type Expected =
@@ -425,6 +428,17 @@ async function main() {
             expected: invalid('invalid_signature'),
         },
         {
+            name: 'signed_by_another_published_key',
+            description:
+                'Signed by the second published key but naming the first: only the named key may verify, never ' +
+                'another key of the JWKS.',
+            body: BODY,
+            headers: keyHeaders(`v1a=${toBase64Url(await signRaw(rotated.privateKey))}`),
+            now: NOW,
+            expected_project_id: PROJECT_ID,
+            expected: invalid('invalid_signature'),
+        },
+        {
             name: 'der_encoded_signature',
             description: 'The signature is ASN.1 DER instead of the 64-byte r || s form.',
             body: BODY,
@@ -570,7 +584,7 @@ async function main() {
         {
             name: 'wrong_secret',
             description: 'Verified with another secret.',
-            secret: `${HMAC_SECRET}x`,
+            secret: OTHER_HMAC_SECRET,
             body: BODY,
             headers: hmac,
             now: NOW,
