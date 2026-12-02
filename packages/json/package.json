@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/json",
-    "version": "1.7.0-dev.20261201.114024Z",
+    "version": "1.8.0-dev",
     "description": "JSON utlities",
     "type": "module",
     "main": "./lib/index.js",
