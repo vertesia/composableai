@@ -76,6 +76,27 @@ export function workflowNotificationDeliveryId(workflowRunId: string, eventName:
 }
 
 /**
+ * The headers of the `index`-th notification of a run and event, with its delivery id: a valid one the caller set is
+ * kept, and anything else is replaced, so that two notifications never share an id a receiver deduplicates on.
+ */
+export function withWorkflowNotificationDeliveryId(
+    headers: Record<string, string> | undefined,
+    workflowRunId: string,
+    eventName: string,
+    index: number,
+): Record<string, string> | undefined {
+    const name = WebhookKeySignatureHeaders.deliveryId.toLowerCase();
+    const custom = Object.entries(headers ?? {}).filter(([key]) => key.toLowerCase() === name);
+    if (custom.length === 1 && WEBHOOK_DELIVERY_ID_PATTERN.test(custom[0][1])) return headers;
+    if (custom.length === 0 && index === 0) return headers;
+    const others = Object.entries(headers ?? {}).filter(([key]) => key.toLowerCase() !== name);
+    return {
+        ...Object.fromEntries(others),
+        [WebhookKeySignatureHeaders.deliveryId]: workflowNotificationDeliveryId(workflowRunId, eventName, index),
+    };
+}
+
+/**
  * A key of the STS JWKS, as far as the verifier reads it. Declared here rather than DOM's `JsonWebKey`, so a
  * Node-only consumer can name it. Other members of the JWK are accepted and ignored.
  */

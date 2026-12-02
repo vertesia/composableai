@@ -4,6 +4,7 @@ import {
     sha256Hex,
     verifyWebhookKeySignature,
     WebhookKeySignatureHeaders,
+    withWorkflowNotificationDeliveryId,
     workflowNotificationDeliveryId,
 } from './webhook-signature.js';
 
@@ -174,6 +175,21 @@ describe('signing input', () => {
         expect(workflowNotificationDeliveryId('run-1', 'workflow_completed', 0)).toBe('run-1:workflow_completed');
         expect(workflowNotificationDeliveryId('run-1', 'workflow_completed', 2)).toBe('run-1:workflow_completed:2');
         expect(workflowNotificationDeliveryId('r'.repeat(300), 'e', 3)).toMatch(/^r{254}:3$/);
+    });
+
+    it('keeps a valid delivery id the caller set and replaces any other', () => {
+        expect(withWorkflowNotificationDeliveryId(undefined, 'run-1', 'done', 0)).toBeUndefined();
+        expect(withWorkflowNotificationDeliveryId({ a: 'b' }, 'run-1', 'done', 0)).toEqual({ a: 'b' });
+        expect(withWorkflowNotificationDeliveryId(undefined, 'run-1', 'done', 2)).toEqual({
+            'X-Vertesia-Delivery-Id': 'run-1:done:2',
+        });
+        expect(
+            withWorkflowNotificationDeliveryId({ 'x-vertesia-delivery-id': 'intent-1' }, 'run-1', 'done', 1),
+        ).toEqual({ 'x-vertesia-delivery-id': 'intent-1' });
+        // Not signable: the activity would fall back to the id of the first notification.
+        expect(
+            withWorkflowNotificationDeliveryId({ 'x-vertesia-delivery-id': 'bad.id', a: 'b' }, 'run-1', 'done', 1),
+        ).toEqual({ a: 'b', 'X-Vertesia-Delivery-Id': 'run-1:done:1' });
     });
 
     it('hashes bodies as lower-case hex', async () => {
