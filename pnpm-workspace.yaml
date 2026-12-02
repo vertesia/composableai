@@ -96,7 +96,7 @@ overrides:
   # GHSA-25mm-r35j-6hgm: sync-stream extraction never ends after a failing entry. Only 7.5.22 and later 7.x
   # releases are affected and 8.x is an API rewrite, so stay on 7.5.21 (@vercel/node > @vercel/nft >
   # @mapbox/node-pre-gyp, which accepts ^7.4.0). 7.5.22 only let `transform` be falsy.
-  "tar@>=7.5.22 <8.0.0": 7.5.21
+  "tar@>=7.5.22 <8.0.0": 8.0.2
   "@ungap/structured-clone@<=1.3.0": ^1.3.1 #CWE-502 and package deprecation, won't show as CVE.
   # GHSA-rmxm-3fg6-px4f: serveStatic decoded the request path twice, bypassing middleware on static paths.
   # No 1.x release is patched; the previous floor already moved 1.x consumers to 2.x.
