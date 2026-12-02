@@ -123,6 +123,7 @@ export * from './sts-token-types.js';
 export * from './tenant.js';
 export * from './token-version.js';
 export * from './tool-execution.js';
+export { containsSecretValue, isScreenableSecret } from './tool-secret-echo.js';
 export * from './tools.js';
 export * from './training.js';
 export * from './transient-tokens.js';
