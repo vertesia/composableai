@@ -324,7 +324,7 @@ importers:
         specifier: workspace:*
         version: link:../../tsconfig
       fast-xml-parser:
-        specifier: 5.12.1
+        specifier: ^5.12.1
         version: 5.12.1
       typescript:
         specifier: 'catalog:'
@@ -1140,7 +1140,7 @@ importers:
         specifier: ^3.4.17
         version: 3.4.17
       fast-xml-parser:
-        specifier: 5.12.1
+        specifier: ^5.12.1
         version: 5.12.1
       firebase:
         specifier: ^13.2.0
