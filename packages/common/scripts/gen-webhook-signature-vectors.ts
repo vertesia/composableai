@@ -32,10 +32,17 @@ const ROTATED_KEY_ID = 'test:2';
 const RSA_KEY_ID = 'test-rsa:1';
 const DELIVERY_ID = '0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed';
 const BODY = '{"event_name":"workflow_completed","workflow_run_id":"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e"}';
-/** A synthetic secret in the issued format: `whsec_` and the unpadded base64url of 32 bytes (here 0x00 to 0x1f). */
-const HMAC_SECRET = `whsec_${Buffer.from(Array.from({ length: 32 }, (_, i) => i)).toString('base64url')}`;
-/** Another secret in the same format (bytes 0x20 to 0x3f). */
-const OTHER_HMAC_SECRET = `whsec_${Buffer.from(Array.from({ length: 32 }, (_, i) => i + 32)).toString('base64url')}`;
+/**
+ * Synthetic secrets in the issued format: `whsec_` and the unpadded base64url of 32 bytes. The bytes are chosen so
+ * that the encoding is mostly `-` and `_`: secret scanners match `whsec_` followed by a long alphanumeric run, which
+ * a random secret in this format would trip.
+ */
+function syntheticSecret(byteAt: (index: number) => number): string {
+    return `whsec_${Buffer.from(Array.from({ length: 32 }, (_, i) => byteAt(i))).toString('base64url')}`;
+}
+const HMAC_SECRET = syntheticSecret((i) => [0xfb, 0xff, i][i % 3]);
+/** Another secret in the same format. */
+const OTHER_HMAC_SECRET = syntheticSecret((i) => [0xff, 0xef, 0x80 + i][i % 3]);
 const HMAC_DELIVERY_ID = '6650a1b2c3d4e5f6a7b8c9d0';
 
 type Expected =

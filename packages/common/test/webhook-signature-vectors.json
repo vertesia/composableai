@@ -4,7 +4,7 @@
         "keys": [
             {
                 "kty": "RSA",
-                "n": "2WQDsKpd7Ckrwrr8El51yOD7Tkz6Z3CEk3qiwv_m6USLr7e5Cs1a88v_atxAvES2Pn_CdQoxiG2AYdZ37LStYbewF8ySibrh1eY85MLM2W2bFV0B5GLLPiLNjeFojhVUPZuc4-xFHceA4KNHCOH26mwG35N00fXq06go_iyYOk19g_C8yhNW4Y7X-RUmFXtZVZuiymZikVM4pYuU-ZeToQGzwYb86i0gq_yiKokHTCFgQGTYVWO2pm-MbcUWT34FN4gGrtIKHXMldVf1dLweGSHIPjsyZUTwr1aotEB4FxiCcDM9deQYS1nHqO8uKEwlTwkZjiGskv2lbioKvi6kjQ",
+                "n": "6Hs3g2bC5cmZuJK0SEflhRfsRGkom2TFxx3E6k_IYsp0ycDFL2Vxhdt2maqN9eggkq11IDlZkq7zj6A9Ws_uC7nLMepddVf74ZJmghH6XsBwvR56eqa_WmDiZGRt2myNQYxFxdzvxp23bOWVzeEbdFz6uSaE5N_nLYogYN_kbUCsQbYQ-pd6vKcTLea_7JZv8S5QhzJyWXUs1F7Ud_pGoi_cCtG98b6TG6xH1CO9tgao3KPn9Y4hlW3wGg9iEA2t6eSD2A0AFqOrxoOCmVUC5-vWzOx8f9o86AanCBfmkuBnEwa-hXRYWoqKhPXdQ2ewMMU6I5WtBcBayeNG1ae9xw",
                 "e": "AQAB",
                 "kid": "test-rsa:1",
                 "alg": "RS256",
@@ -13,8 +13,8 @@
             {
                 "kty": "EC",
                 "crv": "P-256",
-                "x": "38Ko0Dv5f2klgxefcPTvxRtImDuNZFDDc02sDDAkLfU",
-                "y": "wmjLjyV-RnH437J2mbDIO1YtNzKIKgxkPpY0QVAkBG4",
+                "x": "mDCbTFVprY_BqmCNv32pENQtDLIXaZ9vsiOzGqJWc7U",
+                "y": "7Ne7ALM6mcsPaRhOOyaFdhS_yBldYujWXXsQ9uWfPSc",
                 "kid": "test:1",
                 "alg": "ES256",
                 "use": "sig"
@@ -22,8 +22,8 @@
             {
                 "kty": "EC",
                 "crv": "P-256",
-                "x": "S-QeSVk0O73KJ6wbiGeJmMSPtJnLQARTo8qam3vY6lI",
-                "y": "6-s9AZ2L4GKZi8VEABOIgPnbQC1W0jc-YNYwmKiI_DM",
+                "x": "4gIQLYQx9gkw4dMlSX0ogcgPwgcqp8QvItChUCFqclc",
+                "y": "OhrJ-vATcb4OUqLBXX8XEQdxHKAzwQCowij5Avuf20U",
                 "kid": "test:2",
                 "alg": "ES256",
                 "use": "sig"
@@ -36,7 +36,7 @@
             "description": "A request signed by a key of the JWKS, checked against the receiver project.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -60,7 +60,7 @@
             "description": "Header names are case-insensitive.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "x-vertesia-webhook-signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "x-vertesia-webhook-signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "x-vertesia-webhook-key-id": "test:1",
                 "x-vertesia-webhook-timestamp": "1800000000",
                 "x-vertesia-delivery-id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -84,7 +84,7 @@
             "description": "The receiver also names its account.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -109,7 +109,7 @@
             "description": "No expected project or account: the signature alone is checked.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -132,7 +132,7 @@
             "description": "The body hash is over the UTF-8 bytes of the body, not its characters.",
             "body": "{\"title\":\"Café ☕ 🚀\",\"note\":\"line\\nbreak\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=Jn5cntOX2ubY1uAX-64kZSbRnP2KOMIYx44STRDnCufxd5mX7q2QP5gyJHMCk7JtPFU3BDd5QHY9JbtS4qal5g",
+                "X-Vertesia-Webhook-Signature": "v1a=6bQ-FaQOBsQkXB59OapB75Hzu1IVYKGde5a3qgSpPpqpUFsNao3SdJ7W55diKIGQm5pIY4U8swI33E-S4H3_lg",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -156,7 +156,7 @@
             "description": "An empty body hashes to the SHA-256 of no bytes.",
             "body": "",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=JhMqcfeT5EUcgWrcue-KURzWkFiGiZcX8VerwTG8HeLmsbMluPrPJvmRkDCgrif29BgMA8bidLi1Y_NMpHCU1Q",
+                "X-Vertesia-Webhook-Signature": "v1a=ytIFlttpisIY1S_1uki0HpAgqoeCfz4cdo3n42Wry6DULzqQrrAC6h1Ec5F2HeEybdMxXH2efDsXo3RiCKPQqQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -180,7 +180,7 @@
             "description": "Signed by the second key of the JWKS, picked by its kid.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=P5g41yEQLZaVLrbl2UsaLZ4ybclaVoWZ-DGhCqN3PAdnEwgLK47Eau6Z0FS5iMwaaDFTnGTj_aSu_IfXlZXzgQ",
+                "X-Vertesia-Webhook-Signature": "v1a=mOdjyVtUt4D6Qbf7HA_vGHzOWdMOvhTgqBLiDAyZnkxCVb62b2zz9FIVg1TwWReule9az1H6cOPfYYwl8WRoQw",
                 "X-Vertesia-Webhook-Key-Id": "test:2",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -204,7 +204,7 @@
             "description": "Base64url padding on the signature is accepted.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw==",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ==",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -228,7 +228,7 @@
             "description": "A timestamp exactly the tolerance away from now is accepted.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=33P9fsigSM7tJDvZtG49beeu3TdzkZBQB1XSLHvmZysxYzAXtZKe_uH-hkq5JpIQ-RZvcjaK4dOqyWsxG1FWzw",
+                "X-Vertesia-Webhook-Signature": "v1a=sHPp06iNEA41ZbvSe2Q1T7wiK0Ej_Jn8AoODsWzJW-oRLz2zK8MCBn7Yfcp-yl4Xa2R8j46KK056y12DnlbGlw",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1799999100",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -252,7 +252,7 @@
             "description": "The body differs from the signed one.",
             "body": "{\"event_name\":\"workflow_failed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -272,7 +272,7 @@
             "description": "The same JSON with other whitespace: verify the raw bytes, never re-serialized JSON.",
             "body": "{\n  \"event_name\": \"workflow_completed\",\n  \"workflow_run_id\": \"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"\n}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -292,7 +292,7 @@
             "description": "Correctly signed for another project than the receiver one.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -312,7 +312,7 @@
             "description": "Correctly signed for another account than the receiver one.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -333,7 +333,7 @@
             "description": "The project header differs from the signed project.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -352,7 +352,7 @@
             "description": "The account header differs from the signed account.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -371,7 +371,7 @@
             "description": "The delivery id header differs from the signed delivery id.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "another-delivery",
@@ -391,7 +391,7 @@
             "description": "The timestamp header differs from the signed timestamp.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000001",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -411,7 +411,7 @@
             "description": "Signed one second more than the tolerance ago.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=kJVcixEFf9BdnjT0quNSABCZ7ycVuXlL5zmhKQHAq9OcxrU3uEX2mxA_57y8Q1OgicrbHEe5fyUjDjqHdmobyA",
+                "X-Vertesia-Webhook-Signature": "v1a=rXhtj-7STv9S21r9U9lMTl5rfyhsEDVdUyIilxD4fUs4yzvI4WypA1Fw305QprGf3JRBo1bJMStacfsgRVbv0g",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1799999099",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -431,7 +431,7 @@
             "description": "Signed one second more than the tolerance in the future.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=J_9KOZqWofGHuBUPEBqB-PZYnTFGBLWRvZIZ9Iycj67ODP6AgYd2UFrGRQurKFFeCPkSmhUy27BW4LIgtvPVpQ",
+                "X-Vertesia-Webhook-Signature": "v1a=ny6VFGbv8etpy9_Q7Ljt2SXGSjwsXbWaKkwgTkxG_o0W3y6jJ3SMVxTak4OD8rsHlN9_R9ITR08To0hXNJ8BAg",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000901",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -451,7 +451,7 @@
             "description": "The receiver narrows the tolerance to 60 seconds.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=EUapRc3XUTb_P1OQE0-f4brVYRjuJbWxIJLkBt3jq_qRVk3OUjSTatB7BjVrfrBeCGDy7C7Nd17nIpyiSUWb9Q",
+                "X-Vertesia-Webhook-Signature": "v1a=EhSz9N4SgBKtRFK7LVR_PaAyGgT5_UHg5-S7xns2r8yVOLttJoDU1YwIOTj_wPPYvRBDfwdKyn8EQbpMKwQ7mw",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1799999939",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -472,7 +472,7 @@
             "description": "The timestamp is not a decimal integer.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1.8e9",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -492,7 +492,7 @@
             "description": "The timestamp is negative.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "-1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -512,7 +512,7 @@
             "description": "The key id is not in the JWKS: refetch the JWKS once before rejecting.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:unknown",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -532,7 +532,7 @@
             "description": "The key id names an RSA key of the JWKS: only P-256 EC keys sign webhooks.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test-rsa:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -552,7 +552,7 @@
             "description": "Signed by another key that claims the kid of a published key.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=gtYwnEOQKUNd5ZXQh-4Wtq2Wed6TVMw-af6C9AFfuYwIciSptYK7uCNanW-PkgZyHmyJvLKhBU_yflY5X83WnA",
+                "X-Vertesia-Webhook-Signature": "v1a=4ZuW2wPNBTrgK0YSAq_hXjjGx_Kjyn9fF1wa2nz0VkytjgIVJKE3qI6I3M90EGhMa6L2iWJvQNMsGQ_Tuwa2TA",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -572,7 +572,7 @@
             "description": "Signed by the second published key but naming the first: only the named key may verify, never another key of the JWKS.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=nRtXjqVAurnlv1AINzT82k8iDkTuvicO4ercGOrZf84b8VJem7sB2L3KTOQtssJr2BmgQHoVXaFy3iTpKj7vzA",
+                "X-Vertesia-Webhook-Signature": "v1a=8siPfKDd9-NwJHw-NmkvWI9ChOBdYUvd8_TmkaNecbtHsfIFPDJnz-gpaf_iSneYXXVNwE7Ti7LxseiOtc5KPQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -592,7 +592,7 @@
             "description": "The signature is ASN.1 DER instead of the 64-byte r || s form.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=MEYCIQDJFbWQkXGo3ITAiaJREJuwYyRghZpoMDi8EmKSYHhPxQIhAOlH62zVV-4InHxV8MDMaAmaP7bC2GpFUJ0ZgZyniM-X",
+                "X-Vertesia-Webhook-Signature": "v1a=MEUCIEKw9ggTZDkQCKSlkIbBWNBb0ppZcEjB9Fd8VuHlWn5BAiEA4wKhqAmfXGZ8hR20s4H5CbEajaHLr5HVfVnlcyJcqzk",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -612,7 +612,7 @@
             "description": "The signature is 63 bytes long.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jP",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyr",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -711,7 +711,7 @@
             "description": "No project header.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "test:1",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -730,7 +730,7 @@
             "description": "An empty header counts as missing.",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Webhook-Signature": "v1a=yRW1kJFxqNyEwImiURCbsGMkYIWaaDA4vBJikmB4T8XpR-ts1VfuCJx8VfDAzGgJmj-2wthqRVCdGYGcp4jPlw",
+                "X-Vertesia-Webhook-Signature": "v1a=QrD2CBNkORAIpKWQhsFY0FvSmllwSMH0V3xW4eVafkHjAqGoCZ9cZnyFHbSzgfkJsRqNocuvkdV9WeVzIlyrOQ",
                 "X-Vertesia-Webhook-Key-Id": "",
                 "X-Vertesia-Webhook-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "0199c2d4-6b1d-7cf2-a1e5-4cac6778091e:workflow_completed",
@@ -750,10 +750,10 @@
         {
             "name": "valid",
             "description": "A request signed with the subscription secret.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=b1fb3c0dd65a35217c8ee2b67a06aafafc75cd52e9c9edef5bd78c02c9a750f1",
+                "X-Vertesia-Signature": "v1=f4c87a6f6f0c15e41483aa09f2d088a39e821895a4848a6ee6760e00d082ee04",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -769,10 +769,10 @@
         {
             "name": "valid_lower_case_headers",
             "description": "Header names are case-insensitive.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "x-vertesia-signature": "v1=b1fb3c0dd65a35217c8ee2b67a06aafafc75cd52e9c9edef5bd78c02c9a750f1",
+                "x-vertesia-signature": "v1=f4c87a6f6f0c15e41483aa09f2d088a39e821895a4848a6ee6760e00d082ee04",
                 "x-vertesia-timestamp": "1800000000",
                 "x-vertesia-delivery-id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "x-vertesia-event-id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -788,10 +788,10 @@
         {
             "name": "valid_non_ascii_body",
             "description": "The HMAC is over the UTF-8 bytes of the body.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"title\":\"Café ☕ 🚀\",\"note\":\"line\\nbreak\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=ba47ad499a75fb02839c5516dca252ecebaa842212818a120fb000098edb60a3",
+                "X-Vertesia-Signature": "v1=005f67c241724bb92f475f074a0156d5ce598f05670dfc3f9d25d7c6fe00fb85",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -807,10 +807,10 @@
         {
             "name": "valid_body_holds_separator",
             "description": "A body holding a dot verifies: only a delivery id holding one is rejected (see delivery_id_holds_separator, which has the same HMAC).",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"content.created\",\"id\":\"1\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=648de5a12ba7a419b641e27bb6f570743269b8d59e00eae9e54c4936a4632231",
+                "X-Vertesia-Signature": "v1=82b69ca50f1deab3a10bb593bcb1b5c15d8e7dd13a05a64b421bee521708f7ff",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -826,10 +826,10 @@
         {
             "name": "valid_clock_skew",
             "description": "Signed ten minutes before the receiver clock, within the tolerance.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=31efed6acd441bc0b5bbb7b119938b0df2d2b6d5c2b5e90e120f50aed68c7ed9",
+                "X-Vertesia-Signature": "v1=c1a914856c367071985fef9f4acb200f9df15edf4abf02090c30f1ec6cfd815c",
                 "X-Vertesia-Timestamp": "1799999400",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -845,10 +845,10 @@
         {
             "name": "future_timestamp",
             "description": "Signed one second more than the tolerance in the future.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=a56f1a0f339823ae45530c464154e6bf1833619b25c526e6a7a1f79a15394841",
+                "X-Vertesia-Signature": "v1=d6d8507a25ada98a3d7d80e20aebc5c7a52be00be107dbc04f6dcc246c7cb95c",
                 "X-Vertesia-Timestamp": "1800000901",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -863,10 +863,10 @@
         {
             "name": "tampered_body",
             "description": "The body differs from the signed one.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_failed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=b1fb3c0dd65a35217c8ee2b67a06aafafc75cd52e9c9edef5bd78c02c9a750f1",
+                "X-Vertesia-Signature": "v1=f4c87a6f6f0c15e41483aa09f2d088a39e821895a4848a6ee6760e00d082ee04",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -881,10 +881,10 @@
         {
             "name": "wrong_secret",
             "description": "Verified with another secret.",
-            "secret": "whsec_ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+            "secret": "whsec__--C_--F_--I_--L_--O_--R_--U_--X_--a_--d_-8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=b1fb3c0dd65a35217c8ee2b67a06aafafc75cd52e9c9edef5bd78c02c9a750f1",
+                "X-Vertesia-Signature": "v1=f4c87a6f6f0c15e41483aa09f2d088a39e821895a4848a6ee6760e00d082ee04",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -899,10 +899,10 @@
         {
             "name": "decoded_secret",
             "description": "Signed with the base64url-decoded secret: the key is the whole secret string, not its decoded bytes.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=b879e019e21a1b112395662f032741eab61449ee6cbacb773cfbb77e065c2f16",
+                "X-Vertesia-Signature": "v1=c60e394c0d3bf424cf525cf7a3d2726e689ad917cf77b15a7133d4619039573f",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -917,10 +917,10 @@
         {
             "name": "delivery_id_header_replaced",
             "description": "The delivery id header differs from the signed one.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=b1fb3c0dd65a35217c8ee2b67a06aafafc75cd52e9c9edef5bd78c02c9a750f1",
+                "X-Vertesia-Signature": "v1=f4c87a6f6f0c15e41483aa09f2d088a39e821895a4848a6ee6760e00d082ee04",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "another-delivery",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -935,10 +935,10 @@
         {
             "name": "delivery_id_holds_separator",
             "description": "The boundary between the delivery id and the body moved: the same HMAC covers a delivery id holding a dot and the rest of the body. Delivery ids never hold a dot, so reject one that does.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "created\",\"id\":\"1\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=648de5a12ba7a419b641e27bb6f570743269b8d59e00eae9e54c4936a4632231",
+                "X-Vertesia-Signature": "v1=82b69ca50f1deab3a10bb593bcb1b5c15d8e7dd13a05a64b421bee521708f7ff",
                 "X-Vertesia-Timestamp": "1800000000",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0.{\"event_name\":\"content",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -953,10 +953,10 @@
         {
             "name": "stale_timestamp",
             "description": "Signed one second more than the tolerance ago.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=14b215a2fe3edf1e8601b0320fd4348b33e3774e9d4980b574361f55795d92dc",
+                "X-Vertesia-Signature": "v1=c49a870b53e6d06c566f9b179ac9b38b01b14f4a03892352251943165fc703fc",
                 "X-Vertesia-Timestamp": "1799999099",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -971,10 +971,10 @@
         {
             "name": "non_numeric_timestamp",
             "description": "The timestamp is not a decimal integer.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
-                "X-Vertesia-Signature": "v1=b1fb3c0dd65a35217c8ee2b67a06aafafc75cd52e9c9edef5bd78c02c9a750f1",
+                "X-Vertesia-Signature": "v1=f4c87a6f6f0c15e41483aa09f2d088a39e821895a4848a6ee6760e00d082ee04",
                 "X-Vertesia-Timestamp": "yesterday",
                 "X-Vertesia-Delivery-Id": "6650a1b2c3d4e5f6a7b8c9d0",
                 "X-Vertesia-Event-Id": "01HF7YAT00ABCDEFGHJKMNPQRS",
@@ -989,7 +989,7 @@
         {
             "name": "not_hex_signature",
             "description": "The signature is not hex.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
                 "X-Vertesia-Signature": "v1=zz",
@@ -1007,7 +1007,7 @@
         {
             "name": "public_key_scheme_in_hmac_header",
             "description": "Another scheme in the HMAC signature header.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
                 "X-Vertesia-Signature": "v1a=abcd",
@@ -1025,7 +1025,7 @@
         {
             "name": "missing_signature_header",
             "description": "No signature header: the subscription is not signed with HMAC.",
-            "secret": "whsec_AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+            "secret": "whsec_-_8C-_8F-_8I-_8L-_8O-_8R-_8U-_8X-_8a-_8d-_8",
             "body": "{\"event_name\":\"workflow_completed\",\"workflow_run_id\":\"0199c2d4-6b1d-7cf2-a1e5-4cac6778091e\"}",
             "headers": {
                 "X-Vertesia-Timestamp": "1800000000",
