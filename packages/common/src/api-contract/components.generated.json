@@ -6512,7 +6512,18 @@
       },
       "reader_mode": {
         "type": "string",
-        "const": "organization"
+        "enum": [
+          "organization",
+          "delegated"
+        ]
+      },
+      "is_trial": {
+        "type": "boolean"
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
       },
       "lifecycle": {
         "type": "string",
@@ -6597,6 +6608,13 @@
         "type": "string",
         "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
       },
+      "reader_kind": {
+        "type": "string",
+        "enum": [
+          "federated",
+          "managed"
+        ]
+      },
       "issuer": {
         "type": "string",
         "format": "uri"
@@ -6611,10 +6629,7 @@
       }
     },
     "required": [
-      "client_id",
-      "issuer",
-      "subject",
-      "audience"
+      "client_id"
     ],
     "additionalProperties": false
   },
@@ -6646,10 +6661,792 @@
       "client_id": {
         "type": "string",
         "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "reader_kind": {
+        "type": "string",
+        "enum": [
+          "federated",
+          "managed"
+        ],
+        "description": "federated uses a customer-owned single-tenant Entra app with OIDC federation; managed uses Vertesia’s multi-tenant reader app consented once by a Microsoft administrator."
+      }
+    },
+    "additionalProperties": false
+  },
+  "SharePointOnboardingCapabilities": {
+    "type": "object",
+    "properties": {
+      "region": {
+        "type": "string",
+        "minLength": 1
+      },
+      "delegated_trial_available": {
+        "type": "boolean"
+      },
+      "managed_reader_available": {
+        "type": "boolean"
+      },
+      "managed_reader_client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "managed_reader_consent_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "interactive_link_available": {
+        "type": "boolean"
+      },
+      "trial_default_sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "trial_duration_days": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "trial_max_libraries": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
       }
     },
     "required": [
-      "client_id"
+      "delegated_trial_available",
+      "managed_reader_available",
+      "interactive_link_available",
+      "trial_default_sample_percent",
+      "trial_duration_days",
+      "trial_max_libraries"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialAuthorizeUrlQuery": {
+    "type": "object",
+    "properties": {
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      },
+      "purpose": {
+        "type": "string",
+        "enum": [
+          "trial",
+          "interactive_link",
+          "site_grant"
+        ]
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "redirect_uri"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialAuthorizeUrlResponse": {
+    "type": "object",
+    "properties": {
+      "authorize_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      }
+    },
+    "required": [
+      "authorize_url",
+      "state"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialExchangePayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      },
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "code",
+      "state",
+      "redirect_uri"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSession": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "user_email": {
+        "type": "string"
+      },
+      "user_name": {
+        "type": "string"
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "session_id",
+      "tenant_id",
+      "expires_at"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSitesQuery": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "search": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSite": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "display_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "web_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "display_name",
+      "web_url"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialSitesResponse": {
+    "type": "object",
+    "properties": {
+      "sites": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointTrialSite"
+        }
+      }
+    },
+    "required": [
+      "sites"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialLibrariesQuery": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "session_id",
+      "site_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialLibrary": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "drive_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "list_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "web_url": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "id",
+      "drive_id",
+      "name",
+      "web_url"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialLibrariesResponse": {
+    "type": "object",
+    "properties": {
+      "libraries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointTrialLibrary"
+        }
+      }
+    },
+    "required": [
+      "libraries"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialBootstrapPayload": {
+    "type": "object",
+    "properties": {
+      "session_id": {
+        "type": "string",
+        "minLength": 16
+      },
+      "site_hostname": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.sharepoint\\.com$"
+      },
+      "site_collection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "web_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "list_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "drive_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "project_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "start_sample": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointTrialBootstrapResponse": {
+    "type": "object",
+    "properties": {
+      "account_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "project_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "binding_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "source_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "library_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "reader_mode": {
+        "type": "string",
+        "enum": [
+          "organization",
+          "delegated"
+        ]
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "sample_started": {
+        "type": "boolean"
+      },
+      "managed_llm_configured": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "account_id",
+      "project_id",
+      "binding_id",
+      "source_id",
+      "library_name",
+      "site_url",
+      "library_url",
+      "reader_mode",
+      "trial_expires_at",
+      "sample_percent",
+      "sample_started",
+      "managed_llm_configured"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointDiscoveredTypeCount": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "count"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointEntryLibraryStatus": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "organization",
+          "trial"
+        ]
+      },
+      "binding_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "project_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "source_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "library_name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "library_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "stage": {
+        "type": "string",
+        "enum": [
+          "pending_approval",
+          "provisioning_project",
+          "configure_reader",
+          "ready",
+          "disconnecting",
+          "disconnected"
+        ]
+      },
+      "sync_state": {
+        "type": "string"
+      },
+      "last_sync_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "document_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "types_discovered": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointDiscoveredTypeCount"
+        }
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "required": [
+      "mode",
+      "binding_id",
+      "library_name",
+      "site_url",
+      "library_url",
+      "stage",
+      "document_count",
+      "types_discovered"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointLibraryQuickSearchPayload": {
+    "type": "object",
+    "properties": {
+      "site_hostname": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.sharepoint\\.com$"
+      },
+      "site_collection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "web_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "list_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      }
+    },
+    "required": [
+      "site_hostname",
+      "site_collection_id",
+      "web_id",
+      "list_id",
+      "query"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointLibraryQuickSearchHit": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1
+      },
+      "type_name": {
+        "type": "string"
+      },
+      "location": {
+        "type": "string"
+      },
+      "web_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "snippet": {
+        "type": "string"
+      },
+      "properties": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointLibraryQuickSearchResponse": {
+    "type": "object",
+    "properties": {
+      "binding_id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{24}$"
+      },
+      "total": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "results": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SharePointLibraryQuickSearchHit"
+        }
+      }
+    },
+    "required": [
+      "binding_id",
+      "total",
+      "results"
+    ],
+    "additionalProperties": false
+  },
+  "CompleteInteractiveSharePointLinkPayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      },
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      }
+    },
+    "required": [
+      "code",
+      "state",
+      "redirect_uri"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointSiteGrantCommandsQuery": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "site_hostname": {
+        "type": "string",
+        "maxLength": 253,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]*\\.sharepoint\\.com$"
+      },
+      "site_collection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "web_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      }
+    },
+    "required": [
+      "tenant_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointSiteGrantCommands": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "reader_client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "powershell_command": {
+        "type": "string",
+        "minLength": 1
+      },
+      "graph_cli_command": {
+        "type": "string",
+        "minLength": 1
+      },
+      "graph_explorer_url": {
+        "type": "string",
+        "format": "uri"
+      },
+      "can_grant_directly": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "site_id",
+      "reader_client_id",
+      "powershell_command",
+      "graph_cli_command",
+      "graph_explorer_url",
+      "can_grant_directly"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointGrantSiteAccessPayload": {
+    "type": "object",
+    "properties": {
+      "code": {
+        "type": "string",
+        "minLength": 1
+      },
+      "state": {
+        "type": "string",
+        "minLength": 16
+      },
+      "redirect_uri": {
+        "type": "string",
+        "format": "uri"
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "code",
+      "state",
+      "redirect_uri",
+      "tenant_id",
+      "site_id"
+    ],
+    "additionalProperties": false
+  },
+  "SharePointGrantSiteAccessResponse": {
+    "type": "object",
+    "properties": {
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "site_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "reader_client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+      },
+      "granted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "tenant_id",
+      "site_id",
+      "reader_client_id",
+      "granted"
     ],
     "additionalProperties": false
   },
@@ -7294,7 +8091,18 @@
       },
       "reader_mode": {
         "type": "string",
-        "const": "organization"
+        "enum": [
+          "organization",
+          "delegated"
+        ]
+      },
+      "is_trial": {
+        "type": "boolean"
+      },
+      "trial_expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
       },
       "organization_reader_available": {
         "type": "boolean"
@@ -9159,6 +9967,19 @@
         },
         "description": "Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant."
       },
+      "app_name": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one."
+      },
       "max_token_ttl_seconds": {
         "type": "integer",
         "minimum": 30,
@@ -9279,6 +10100,12 @@
           "minLength": 1
         },
         "description": "Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app."
       },
       "max_token_ttl_seconds": {
         "type": "integer",
@@ -22619,6 +23446,33 @@
       "version_record_id"
     ]
   },
+  "AppScaffoldDevelopmentTask": {
+    "type": "object",
+    "properties": {
+      "task_id": {
+        "type": "string",
+        "description": "Development task id: read it with the development task API."
+      },
+      "branch": {
+        "type": "string",
+        "description": "Git branch of the development task."
+      },
+      "agent_run_id": {
+        "type": "string",
+        "description": "App Builder run of the task, once started."
+      },
+      "error": {
+        "type": "string",
+        "description": "Why the task did not start. The app exists; start the task with the development task API."
+      }
+    },
+    "required": [
+      "task_id",
+      "branch"
+    ],
+    "additionalProperties": false,
+    "description": "The first development task of a scaffolded app, started from its description."
+  },
   "StartAppScaffoldResponse": {
     "type": "object",
     "properties": {
@@ -22639,6 +23493,21 @@
       },
       "create_version": {
         "type": "boolean"
+      },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTask",
+        "description": "The development task this scaffold starts once its source is pushed, when one was requested."
+      },
+      "oauth_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The permissions the app is allowed (its OAuth scopes), as it was created."
+      },
+      "permissions_note": {
+        "type": "string",
+        "description": "Set when the app was created without a permission it is allowed by default: which one, why, and how its owner allows it in Studio."
       }
     },
     "required": [
@@ -22648,6 +23517,28 @@
       "create_version"
     ],
     "additionalProperties": false
+  },
+  "AppScaffoldDevelopmentTaskRequest": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Execution environment id of the development task. Defaults to the project's agent default, as Studio and the CLI choose it."
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Model id of the development task. Defaults to the project's agent default model, or to the default model of the environment given."
+      },
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "description": "What the development task builds, as its request. Defaults to the description of the app. The App Builder sees the description of the app either way, so a prompt adds to it."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Starts the first development task of the app once its source is pushed, from the app description, and builds a version when that task completes."
   },
   "AppScaffoldModule": {
     "type": "string",
@@ -23673,7 +24564,7 @@
         "items": {
           "type": "string"
         },
-        "description": "App permissions declared in generated source. Defaults to sign-in only."
+        "description": "The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults to sign-in only (openid, profile, offline_access), plus content:read when the app is built from a description or a development task and the caller may allow it: only a Studio session of a user who holds content:read can. The response says which scopes the app got. Existing apps keep theirs."
       },
       "appgen_package_spec": {
         "type": "string",
@@ -23683,6 +24574,10 @@
       "create_version": {
         "type": "boolean",
         "description": "Start an initial app version build after the source has been pushed. Defaults to true."
+      },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTaskRequest",
+        "description": "Start the first development task once the source is pushed, building what the description asks for. Omit to only scaffold the template."
       },
       "source_mode": {
         "$ref": "#/components/schemas/AppScaffoldSourceMode",
@@ -23712,17 +24607,17 @@
       "prompt": {
         "type": "string",
         "minLength": 1,
-        "description": "Development request passed to the App Builder parent."
+        "description": "Development request passed to the App Builder parent. It also sees the description of the app."
       },
       "environment": {
         "type": "string",
         "minLength": 1,
-        "description": "Execution environment id for the App Builder run."
+        "description": "Execution environment id for the App Builder run. Defaults to the project's agent default, as Studio and the CLI choose it."
       },
       "model": {
         "type": "string",
         "minLength": 1,
-        "description": "Model id for the App Builder run."
+        "description": "Model id for the App Builder run. Defaults to the project's agent default model, or to the default model of the environment given."
       },
       "build_version": {
         "type": "boolean",
@@ -23734,9 +24629,7 @@
       }
     },
     "required": [
-      "prompt",
-      "environment",
-      "model"
+      "prompt"
     ],
     "additionalProperties": false
   },
@@ -23926,6 +24819,9 @@
       "initial_version_build": {
         "$ref": "#/components/schemas/StartAppBuildResponse"
       },
+      "development_task": {
+        "$ref": "#/components/schemas/AppScaffoldDevelopmentTask"
+      },
       "error": {
         "type": "string"
       },
@@ -23934,6 +24830,10 @@
         "items": {
           "type": "string"
         }
+      },
+      "next_step": {
+        "type": "string",
+        "description": "When the scaffold failed: whether it can be retried and how, in plain words. Absent from older servers."
       },
       "updated_at": {
         "type": "string"
@@ -24816,6 +25716,135 @@
     ],
     "additionalProperties": false
   },
+  "AppDevelopmentTaskOutcomeState": {
+    "type": "string",
+    "enum": [
+      "in_progress",
+      "done",
+      "blocked",
+      "failed",
+      "cancelled"
+    ],
+    "description": "Whether the work of a development task is done, as opposed to whether a run ended. `blocked`: the work stopped before it passed its checks. `failed`: the platform ended the work with an error. Clients should show an unknown value as it is."
+  },
+  "AppDevelopmentTaskRetry": {
+    "type": "object",
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "description": "The request the run was started with, to start it again unchanged."
+      },
+      "build_version": {
+        "type": "boolean",
+        "description": "Whether the run was asked to build a version."
+      }
+    },
+    "required": [
+      "build_version"
+    ],
+    "additionalProperties": false,
+    "description": "How to start a development task again as it was, when the platform stopped its work."
+  },
+  "AppDevelopmentTaskVersion": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Version record id, as used by `versions launch` and `versions promote`."
+      },
+      "version_id": {
+        "type": "string"
+      },
+      "source_commit": {
+        "type": "string",
+        "description": "Commit the version was built from."
+      },
+      "app_url": {
+        "type": "string",
+        "description": "Where this version can be opened."
+      },
+      "promoted": {
+        "type": "boolean",
+        "description": "True when end users get this version."
+      }
+    },
+    "required": [
+      "id",
+      "version_id"
+    ],
+    "additionalProperties": false,
+    "description": "The version built from a development task's work."
+  },
+  "AppDevelopmentTaskOutcome": {
+    "type": "object",
+    "properties": {
+      "state": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskOutcomeState"
+      },
+      "summary": {
+        "type": "string",
+        "description": "In plain words, whether a version holds the work and where the work is saved. `state`, `reason` and `now` say the rest."
+      },
+      "reason": {
+        "type": "string",
+        "description": "Why the work stopped. Always set when the state is `blocked` or `failed`."
+      },
+      "now": {
+        "type": "string",
+        "description": "What the work is doing now, while it is in progress."
+      },
+      "left": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "What is left before the work is done, in order, while it is in progress."
+      },
+      "failed_checks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Checks that failed the last time the checks ran, when they explain the state."
+      },
+      "retry_same_request": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskRetry",
+        "description": "Present when the work stopped because of the platform, not because of the request or the work (for example no workspace could be started): the task can be started again with the same request, unchanged."
+      },
+      "work_commit": {
+        "type": "string",
+        "description": "The latest commit of the task branch that holds work of this task."
+      },
+      "version": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskVersion",
+        "description": "The newest version built from `work_commit`. Absent when no version holds the latest work."
+      },
+      "process_run_id": {
+        "type": "string",
+        "description": "The run doing the work."
+      },
+      "process_run_status": {
+        "$ref": "#/components/schemas/AgentRunStatus",
+        "description": "Lifecycle of the run doing the work. It says only whether that run ended, not whether the work was done: read `state` for that."
+      },
+      "process_run_activity_state": {
+        "$ref": "#/components/schemas/ConversationActivityState",
+        "description": "Whether the run doing the work, while it runs, is working or idle. An idle interactive run is waiting for the next message of the user, with its conversation open. Absent when it is not known, and from older servers."
+      },
+      "updated_at": {
+        "type": "string",
+        "description": "When the run doing the work last changed."
+      }
+    },
+    "required": [
+      "state",
+      "summary",
+      "process_run_id",
+      "process_run_status"
+    ],
+    "additionalProperties": false,
+    "description": "Whether a development task's work is done, read from the run that does the work."
+  },
   "AppDevelopmentTaskDetails": {
     "type": "object",
     "properties": {
@@ -24837,7 +25866,11 @@
       },
       "agent_run": {
         "$ref": "#/components/schemas/AgentRunSearchHit",
-        "description": "Latest App Builder parent run started for this task branch."
+        "description": "Latest App Builder parent run started for this task branch. It is the conversation about the task, and can stay open after the work ended: read `task_outcome` for the work."
+      },
+      "task_outcome": {
+        "$ref": "#/components/schemas/AppDevelopmentTaskOutcome",
+        "description": "Whether the work of the latest run is done. Absent before the first run, and from older servers."
       }
     },
     "required": [
@@ -27774,6 +28807,10 @@
         "type": "string",
         "description": "The owning account. Undefined for apps imported from a master region."
       },
+      "created_by": {
+        "type": "string",
+        "description": "Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an agent created it on a user's behalf, this is that user. Set by the server when the app is created and never changed: it is not part of a create or update request, and a request that sends it is rejected. Absent for apps whose creator was not recorded, and for apps the caller's account does not own."
+      },
       "created_at": {
         "type": "string"
       },
@@ -29800,6 +30837,11 @@
         "minimum": 60,
         "maximum": 3600,
         "description": "Shortens the lifetime of the issued token to this many seconds. It never extends it: the token expires at the earliest of this lifetime, the default lifetime and, when `on_behalf_of` is a signed token, the expiry of that token."
+      },
+      "app_name": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Issues, instead of an agent token, the session token that this account's app of that name gets when the same user signs in to it: limited to the permissions the app is allowed and the user holds. It is never wider than the agent token. Requires `on_behalf_of` to be a signed token that is not delegated."
       }
     },
     "required": [
@@ -34088,6 +35130,12 @@
         "type": "number",
         "description": "Timestamp (only for stored/persisted messages)"
       },
+      "seq": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Position of the message in its run, from 1, in the order the messages were stored. Only on messages stored since it was introduced; never on streaming chunks."
+      },
       "i": {
         "type": "string",
         "description": "Activity ID for deduplication between streaming chunks and final messages"
@@ -37426,9 +38474,12 @@
     "type": "string",
     "enum": [
       "document_intake_finished",
-      "agent_run_completed"
+      "agent_run_completed",
+      "agent_run_status_changed",
+      "data_import_finished",
+      "dashboard_export_finished"
     ],
-    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully."
+    "description": "An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed."
   },
   "DocumentIntakeFinishedEventData": {
     "type": "object",
@@ -37466,6 +38517,70 @@
     },
     "required": [
       "agent_run_id"
+    ],
+    "additionalProperties": false
+  },
+  "DataImportFinishedEventData": {
+    "type": "object",
+    "properties": {
+      "store_id": {
+        "type": "string",
+        "description": "The data store the rows were imported into."
+      },
+      "import_id": {
+        "type": "string",
+        "description": "The import job, as returned when the import was started."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed"
+        ],
+        "description": "How the import ended: `completed` when its rows are published as the current version, else `failed`, with nothing written."
+      },
+      "rows_imported": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The number of rows imported, for a completed import."
+      }
+    },
+    "required": [
+      "store_id",
+      "import_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "DashboardExportFinishedEventData": {
+    "type": "object",
+    "properties": {
+      "store_id": {
+        "type": "string",
+        "description": "The data store whose data the dashboard renders."
+      },
+      "export_id": {
+        "type": "string",
+        "description": "The export, as returned when the render was started."
+      },
+      "dashboard_id": {
+        "type": "string",
+        "description": "The saved dashboard that was rendered. Absent for the preview of an unsaved one."
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed"
+        ],
+        "description": "How the render ended: `completed` when the image is uploaded, else `failed`. Read the export for its image URL or the reason it failed."
+      }
+    },
+    "required": [
+      "store_id",
+      "export_id",
+      "status"
     ],
     "additionalProperties": false
   },
@@ -37535,6 +38650,140 @@
     ],
     "additionalProperties": false
   },
+  "AgentRunFeedStatus": {
+    "type": "string",
+    "enum": [
+      "working",
+      "idle",
+      "input_required",
+      "completed",
+      "failed",
+      "canceled"
+    ],
+    "description": "The state an agent run moved to: `working`; `idle`, an interactive run waiting for its next message; `input_required`, a question of the agent waiting for its answer; or how it ended."
+  },
+  "AgentRunStatusChangedEventData": {
+    "type": "object",
+    "properties": {
+      "agent_run_id": {
+        "type": "string",
+        "description": "The agent run whose status changed."
+      },
+      "status": {
+        "$ref": "#/components/schemas/AgentRunFeedStatus"
+      },
+      "message_seq": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader behind later turns finds the question of this transition."
+      }
+    },
+    "required": [
+      "agent_run_id",
+      "status"
+    ],
+    "additionalProperties": false
+  },
+  "AgentRunStatusChangedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "agent_run_status_changed"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The agent run ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/AgentRunStatusChangedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "DataImportFinishedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "data_import_finished"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The data store ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/DataImportFinishedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
+  "DashboardExportFinishedFeedItem": {
+    "type": "object",
+    "properties": {
+      "event_id": {
+        "type": "string",
+        "description": "Stable identifier of the event, for deduplication."
+      },
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the event occurred."
+      },
+      "type": {
+        "type": "string",
+        "const": "dashboard_export_finished"
+      },
+      "resource_id": {
+        "type": "string",
+        "description": "The data store ID."
+      },
+      "data": {
+        "$ref": "#/components/schemas/DashboardExportFinishedEventData"
+      }
+    },
+    "required": [
+      "event_id",
+      "timestamp",
+      "type",
+      "resource_id",
+      "data"
+    ],
+    "additionalProperties": false
+  },
   "EventFeedItem": {
     "oneOf": [
       {
@@ -37542,13 +38791,25 @@
       },
       {
         "$ref": "#/components/schemas/AgentRunCompletedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/AgentRunStatusChangedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/DataImportFinishedFeedItem"
+      },
+      {
+        "$ref": "#/components/schemas/DashboardExportFinishedFeedItem"
       }
     ],
     "discriminator": {
       "propertyName": "type",
       "mapping": {
         "document_intake_finished": "#/components/schemas/DocumentIntakeFinishedFeedItem",
-        "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem"
+        "agent_run_completed": "#/components/schemas/AgentRunCompletedFeedItem",
+        "agent_run_status_changed": "#/components/schemas/AgentRunStatusChangedFeedItem",
+        "data_import_finished": "#/components/schemas/DataImportFinishedFeedItem",
+        "dashboard_export_finished": "#/components/schemas/DashboardExportFinishedFeedItem"
       }
     },
     "type": "object",
@@ -37589,7 +38850,7 @@
       "resource_id": {
         "type": "string",
         "minLength": 1,
-        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`."
+        "description": "Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`."
       }
     },
     "required": [
@@ -37618,6 +38879,13 @@
       "has_more": {
         "type": "boolean",
         "description": "True when more events are available now; poll again at once."
+      },
+      "event_cursors": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "One opaque cursor per event of `events`, in the same order: the cursor to resume after that event, so that a client that stops partway through a page resumes without receiving the events it already has. The last one is `cursor`. Absent when the page has fewer than two events."
       }
     },
     "required": [
@@ -40496,8 +41764,11 @@
       },
       "reader_mode": {
         "type": "string",
-        "const": "organization",
-        "description": "The managed library uses its organization reader, without a project OAuth provider."
+        "enum": [
+          "organization",
+          "delegated"
+        ],
+        "description": "The managed library uses its organization reader or a delegated trial reader, without a project OAuth provider."
       },
       "permissions": {
         "$ref": "#/components/schemas/SharePointPermissionOptions"
@@ -45177,6 +46448,12 @@
       },
       "skipHistory": {
         "type": "boolean"
+      },
+      "since_seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. Messages without a `seq` are still filtered by `since`."
       }
     }
   },

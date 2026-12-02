@@ -220,8 +220,8 @@ export class VersionAwareFetchClient<T extends AbstractFetchClient<T>> extends A
         );
     }
 
-    override async createRequest(url: string, init: RequestInit): Promise<Request> {
-        const request = await super.createRequest(url, init);
+    override async createRequest(url: string, init: RequestInit, previous?: Request): Promise<Request> {
+        const request = await super.createRequest(url, init, previous);
         if (url === this.tokenUpgradeUrl) return request; // Explicit upgrade calls must send exactly the supplied token.
         const auth = request.headers.get('authorization');
         const current = auth && this.tokenVersionRecovery?.authorization(auth);

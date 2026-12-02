@@ -1005,11 +1005,19 @@ export const StreamEventDeliveriesQuerySchema = z
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
 
-export const EventFeedTypeSchema = z.enum(['document_intake_finished', 'agent_run_completed']).meta({
-    id: 'EventFeedType',
-    description:
-        'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.',
-});
+export const EventFeedTypeSchema = z
+    .enum([
+        'document_intake_finished',
+        'agent_run_completed',
+        'agent_run_status_changed',
+        'data_import_finished',
+        'dashboard_export_finished',
+    ])
+    .meta({
+        id: 'EventFeedType',
+        description:
+            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed.',
+    });
 
 export const DocumentIntakeFinishedEventDataSchema = z
     .strictObject({
@@ -1027,10 +1035,70 @@ export const AgentRunCompletedEventDataSchema = z
     })
     .meta({ id: 'AgentRunCompletedEventData' });
 
+export const AgentRunFeedStatusSchema = z
+    .enum(['working', 'idle', 'input_required', 'completed', 'failed', 'canceled'])
+    .meta({
+        id: 'AgentRunFeedStatus',
+        description:
+            'The state an agent run moved to: `working`; `idle`, an interactive run waiting for its next message; `input_required`, a question of the agent waiting for its answer; or how it ended.',
+    });
+
+export const AgentRunStatusChangedEventDataSchema = z
+    .strictObject({
+        agent_run_id: z.string().meta({ description: 'The agent run whose status changed.' }),
+        status: AgentRunFeedStatusSchema,
+        message_seq: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .meta({
+                description:
+                    "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader " +
+                    'behind later turns finds the question of this transition.',
+            }),
+    })
+    .meta({ id: 'AgentRunStatusChangedEventData' });
+
+export const DataImportFinishedEventDataSchema = z
+    .strictObject({
+        store_id: z.string().meta({ description: 'The data store the rows were imported into.' }),
+        import_id: z.string().meta({ description: 'The import job, as returned when the import was started.' }),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the import ended: `completed` when its rows are published as the current version, else `failed`, with nothing written.',
+        }),
+        rows_imported: z
+            .number()
+            .int()
+            .min(0)
+            .meta({ description: 'The number of rows imported, for a completed import.' })
+            .optional(),
+    })
+    .meta({ id: 'DataImportFinishedEventData' });
+
+export const DashboardExportFinishedEventDataSchema = z
+    .strictObject({
+        store_id: z.string().meta({ description: 'The data store whose data the dashboard renders.' }),
+        export_id: z.string().meta({ description: 'The export, as returned when the render was started.' }),
+        dashboard_id: z
+            .string()
+            .meta({ description: 'The saved dashboard that was rendered. Absent for the preview of an unsaved one.' })
+            .optional(),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the render ended: `completed` when the image is uploaded, else `failed`. Read the export for its image URL or the reason it failed.',
+        }),
+    })
+    .meta({ id: 'DashboardExportFinishedEventData' });
+
 /** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
 export const EVENT_FEED_DATA_SCHEMAS = {
     document_intake_finished: DocumentIntakeFinishedEventDataSchema,
     agent_run_completed: AgentRunCompletedEventDataSchema,
+    agent_run_status_changed: AgentRunStatusChangedEventDataSchema,
+    data_import_finished: DataImportFinishedEventDataSchema,
+    dashboard_export_finished: DashboardExportFinishedEventDataSchema,
 } as const satisfies Record<Wire.EventFeedType, z.ZodType>;
 
 export const PollEventFeedPayloadSchema = z
@@ -1065,7 +1133,7 @@ export const PollEventFeedPayloadSchema = z
             .min(1)
             .meta({
                 description:
-                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed`.',
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`.',
             })
             .optional(),
     })
@@ -1091,8 +1159,44 @@ export const AgentRunCompletedFeedItemSchema = z
     })
     .meta({ id: 'AgentRunCompletedFeedItem' });
 
+export const AgentRunStatusChangedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('agent_run_status_changed'),
+        resource_id: z.string().meta({ description: 'The agent run ID.' }),
+        data: AgentRunStatusChangedEventDataSchema,
+    })
+    .meta({ id: 'AgentRunStatusChangedFeedItem' });
+
+export const DataImportFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('data_import_finished'),
+        resource_id: z.string().meta({ description: 'The data store ID.' }),
+        data: DataImportFinishedEventDataSchema,
+    })
+    .meta({ id: 'DataImportFinishedFeedItem' });
+
+export const DashboardExportFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('dashboard_export_finished'),
+        resource_id: z.string().meta({ description: 'The data store ID.' }),
+        data: DashboardExportFinishedEventDataSchema,
+    })
+    .meta({ id: 'DashboardExportFinishedFeedItem' });
+
 export const EventFeedItemSchema = z
-    .discriminatedUnion('type', [DocumentIntakeFinishedFeedItemSchema, AgentRunCompletedFeedItemSchema])
+    .discriminatedUnion('type', [
+        DocumentIntakeFinishedFeedItemSchema,
+        AgentRunCompletedFeedItemSchema,
+        AgentRunStatusChangedFeedItemSchema,
+        DataImportFinishedFeedItemSchema,
+        DashboardExportFinishedFeedItemSchema,
+    ])
     .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
 
 export const PollEventFeedResponseSchema = z
@@ -1107,5 +1211,12 @@ export const PollEventFeedResponseSchema = z
                 'True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now.',
         }),
         has_more: z.boolean().meta({ description: 'True when more events are available now; poll again at once.' }),
+        event_cursors: z
+            .array(z.string())
+            .meta({
+                description:
+                    'One opaque cursor per event of `events`, in the same order: the cursor to resume after that event, so that a client that stops partway through a page resumes without receiving the events it already has. The last one is `cursor`. Absent when the page has fewer than two events.',
+            })
+            .optional(),
     })
     .meta({ id: 'PollEventFeedResponse' });

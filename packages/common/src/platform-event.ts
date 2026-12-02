@@ -206,9 +206,22 @@ export type DocumentIntakeFinishedEventData = Wire.DocumentIntakeFinishedEventDa
 /** What the feed tells of a completed agent run. */
 export type AgentRunCompletedEventData = Wire.AgentRunCompletedEventData;
 
+/** What the feed tells of a data store import that ended. */
+export type DataImportFinishedEventData = Wire.DataImportFinishedEventData;
+
+/** What the feed tells of a dashboard render that ended. */
+export type DashboardExportFinishedEventData = Wire.DashboardExportFinishedEventData;
+
 export type DocumentIntakeFinishedFeedItem = Wire.DocumentIntakeFinishedFeedItem;
 
 export type AgentRunCompletedFeedItem = Wire.AgentRunCompletedFeedItem;
+export type AgentRunFeedStatus = Wire.AgentRunFeedStatus;
+export type AgentRunStatusChangedEventData = Wire.AgentRunStatusChangedEventData;
+export type AgentRunStatusChangedFeedItem = Wire.AgentRunStatusChangedFeedItem;
+
+export type DataImportFinishedFeedItem = Wire.DataImportFinishedFeedItem;
+
+export type DashboardExportFinishedFeedItem = Wire.DashboardExportFinishedFeedItem;
 
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem = Wire.EventFeedItem;

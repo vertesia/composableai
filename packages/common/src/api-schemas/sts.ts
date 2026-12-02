@@ -74,6 +74,10 @@ export const AgentTokenRequestSchema = z
             description:
                 'Shortens the lifetime of the issued token to this many seconds. It never extends it: the token expires at the earliest of this lifetime, the default lifetime and, when `on_behalf_of` is a signed token, the expiry of that token.',
         }),
+        app_name: z.string().min(1).optional().meta({
+            description:
+                "Issues, instead of an agent token, the session token that this account's app of that name gets when the same user signs in to it: limited to the permissions the app is allowed and the user holds. It is never wider than the agent token. Requires `on_behalf_of` to be a signed token that is not delegated.",
+        }),
     })
     .meta({
         id: 'AgentTokenRequest',
