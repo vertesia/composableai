@@ -12,6 +12,7 @@ import { setupActivity } from '../dsl/setup/ActivityContext.js';
 import { WorkflowParamNotFoundError } from '../errors.js';
 import { safeFetch, URLValidationError } from '../security/ssrf.js';
 import { getVertesiaClientOptions } from '../utils/client.js';
+import { getWebhookDeliverySigner, signWebhookRequest } from '../utils/webhookDeliverySigner.js';
 import { webhookLogTarget } from '../utils/webhookLogTarget.js';
 
 export { webhookLogTarget };
@@ -206,6 +207,23 @@ export async function notifyWebhook(
         setHeader(headers, 'Authorization', `Bearer ${appHookAuthToken}`);
     }
     const body = params.body ?? (hasBody ? await createRequestBody(payload, params, version) : undefined);
+
+    // The public-key signature, on every request the host can sign: a signer failure is thrown and retried.
+    const signer = getWebhookDeliverySigner();
+    if (signer) {
+        const signed = await signWebhookRequest({
+            signer,
+            headers,
+            body: body ?? '',
+            account_id: payload.account_id,
+            project_id: payload.project_id,
+            workflow_run_id: params.workflow_run_id,
+            event_name: params.event_name,
+        });
+        if (!signed) {
+            log.warn('Webhook signing is not available; sending the request unsigned', { url: logTarget });
+        }
+    }
 
     log.debug('Notifying webhook', { url: logTarget });
     const timeoutMs = typeof params.timeout_ms === 'number' && params.timeout_ms > 0 ? params.timeout_ms : undefined;
