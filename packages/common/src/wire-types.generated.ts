@@ -6319,6 +6319,7 @@ export type OAuthProviderAuthorizeResponse = {
     authorization_url?: string | undefined;
     state?: string | undefined;
     connected?: boolean | undefined;
+    resource?: string | undefined;
 };
 export type OAuthProviderAccessTokenResponse = {
     access_token: string;

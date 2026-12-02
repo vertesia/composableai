@@ -45,10 +45,20 @@ export default class OAuthProvidersApi extends ApiTopic {
     /**
      * Starts the authorization of the current user. With `resource`, the grant is made for that RFC 8707 resource, as
      * a remote agent that only accepts tokens issued for its endpoint requires, and kept apart from the provider's
-     * other grants. A server older than this option ignores it.
+     * other grants.
+     *
+     * A server older than this option ignores it and starts a flow for the provider's grant bound to no resource,
+     * which completing would replace. Such a server does not echo the resource back, so this throws before the caller
+     * sends anyone to the authorization URL.
      */
-    authorize(id: string, query: OAuthProviderGrantQuery = {}): Promise<OAuthProviderAuthorizeResponse> {
-        return this.get(`/${id}/authorize`, grantQuery(query));
+    async authorize(id: string, query: OAuthProviderGrantQuery = {}): Promise<OAuthProviderAuthorizeResponse> {
+        const response: OAuthProviderAuthorizeResponse = await this.get(`/${id}/authorize`, grantQuery(query));
+        if (query.resource !== undefined && response.resource !== query.resource) {
+            throw new Error(
+                'The server cannot authorize a grant for a single resource; update it before connecting this account',
+            );
+        }
+        return response;
     }
 
     exchange(code: string, state: string): Promise<SuccessResponse> {

@@ -56,6 +56,8 @@ export function OAuthProviderConnectButton({
         } catch (err: unknown) {
             if (request !== statusRequest.current) return;
             console.error('Failed to load OAuth provider status:', err);
+            // The status held may be another grant's, such as the previous provider's for the same resource.
+            setStatus(null);
             setStatusUnknown(isOAuthStatusUnknownError(err));
         } finally {
             if (request === statusRequest.current) setLoading(false);

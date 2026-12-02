@@ -9278,6 +9278,10 @@
       },
       "connected": {
         "type": "boolean"
+      },
+      "resource": {
+        "type": "string",
+        "description": "The RFC 8707 resource the grant is made for, echoed when one was requested. A server that does not bind grants to a resource omits it: a client that asked for one must then not start the flow."
       }
     },
     "additionalProperties": false,

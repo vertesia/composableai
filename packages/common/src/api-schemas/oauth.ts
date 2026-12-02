@@ -277,6 +277,13 @@ export const OAuthProviderAuthorizeResponseSchema = z
         authorization_url: z.string().optional(),
         state: z.string().optional(),
         connected: z.boolean().optional(),
+        resource: z
+            .string()
+            .meta({
+                description:
+                    'The RFC 8707 resource the grant is made for, echoed when one was requested. A server that does not bind grants to a resource omits it: a client that asked for one must then not start the flow.',
+            })
+            .optional(),
     })
     .meta({
         id: 'OAuthProviderAuthorizeResponse',

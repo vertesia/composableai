@@ -85,6 +85,22 @@ describe('OAuthProviderConnectButton', () => {
         expect(mocks.getProviderStatus).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' });
     });
 
+    it("does not show the previous provider's grant when the new provider's status is refused", async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const resource = 'https://a.example.test/rpc';
+        mocks.getProviderStatus.mockResolvedValueOnce({ authenticated: true, resource });
+        const { rerender } = renderWithProviders(
+            <OAuthProviderConnectButton oauthProviderId="first" resource={resource} />,
+        );
+        expect(await screen.findByText('Connected')).not.toBeNull();
+
+        mocks.getProviderStatus.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 }));
+        rerender(<OAuthProviderConnectButton oauthProviderId="second" resource={resource} />);
+
+        expect(await screen.findByRole('button', { name: 'Authenticate' })).not.toBeNull();
+        expect(screen.queryByText('Connected')).toBeNull();
+    });
+
     it('keeps the status of the grant it shows when a disconnect of the previous one ends', async () => {
         const A = 'https://a.example.test/rpc';
         const B = 'https://b.example.test/rpc';
