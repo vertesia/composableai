@@ -1,6 +1,6 @@
 // Runtime schemas for the secrets API domain.
 import { z } from 'zod';
-import { TOOL_SECRET_MIN_LENGTH } from '../secrets.js';
+import { TOOL_SECRET_MIN_LENGTH, TOOL_SECRET_NAME_PATTERN } from '../secrets.js';
 
 export const WebsiteCredentialTotpAlgorithmSchema = z
     .enum(['SHA1', 'SHA256', 'SHA512'])
@@ -93,18 +93,16 @@ export const SecretKindSchema = z.enum(['website_credential', 'tool_secret']).me
 });
 
 /** A tool secret's name: the key a tool reads it under, so it never changes once created. */
-export const ToolSecretNameSchema = z
-    .string()
-    .regex(/^[a-z][a-z0-9_]{0,63}$/)
-    .meta({
-        id: 'ToolSecretName',
-        description:
-            'Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name.',
-    });
+export const ToolSecretNameSchema = z.string().regex(TOOL_SECRET_NAME_PATTERN).meta({
+    id: 'ToolSecretName',
+    description:
+        'Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name.',
+});
 
 export const ToolSecretDetailsSchema = z
     .strictObject({
         description: z.string().optional(),
+        revision: z.string().nullable().optional().meta({ description: 'Opaque revision for concurrent edits.' }),
         allowed_app_ids: z.array(z.string()).meta({
             description:
                 'IDs of the apps whose tools may receive this secret, each for the installations and tool hosts it ' +
@@ -142,6 +140,9 @@ export const CreateToolSecretSchema = z
 export const UpdateToolSecretSchema = z
     .strictObject({
         description: z.string().optional(),
+        expected_revision: z.string().nullable().optional().meta({
+            description: 'The revision read before editing. A concurrent change returns 409.',
+        }),
         allowed_app_ids: z
             .array(z.string())
             .meta({

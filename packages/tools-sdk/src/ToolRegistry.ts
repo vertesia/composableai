@@ -19,7 +19,7 @@ export class ToolRegistry {
      * @param options - Filtering options
      * @returns Filtered tool definitions
      */
-    getDefinitions(context?: ToolUseContext): AgentToolDefinition[] {
+    getDefinitions(context?: ToolUseContext, includeToolSecrets = true): AgentToolDefinition[] {
         const mapTool = (tool: Tool): AgentToolDefinition => ({
             url: `tools/${this.category}`,
             name: tool.name,
@@ -29,7 +29,7 @@ export class ToolRegistry {
             default: tool.default,
             ...(tool.annotations ? { annotations: tool.annotations } : {}),
             ...(tool.approval_class ? { approval_class: tool.approval_class } : {}),
-            ...(tool.required_secrets?.length ? { required_secrets: tool.required_secrets } : {}),
+            ...(includeToolSecrets && tool.required_secrets?.length ? { required_secrets: tool.required_secrets } : {}),
         });
         let tools = Object.values(this.registry);
         if (context) {
@@ -61,7 +61,17 @@ export class ToolRegistry {
         context: ToolExecutionContext,
     ): Promise<ToolExecutionResult> {
         const toolName = payload.tool_use.tool_name;
-        return this.getTool(toolName).run(payload, context);
+        const tool = this.getTool<ParamsT>(toolName);
+        const secrets = payload.metadata?.secrets;
+        const missing = tool.required_secrets?.filter(
+            (name) => !secrets || !Object.hasOwn(secrets, name) || typeof secrets[name] !== 'string' || !secrets[name],
+        );
+        if (missing?.length) {
+            return Promise.reject(
+                new HTTPException(400, { message: `Missing required tool secrets: ${missing.join(', ')}` }),
+            );
+        }
+        return tool.run(payload, context);
     }
 }
 

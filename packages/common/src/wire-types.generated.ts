@@ -7735,6 +7735,7 @@ export type SecretKind = 'website_credential' | 'tool_secret';
 export type ToolSecretName = string;
 export type ToolSecretDetails = {
     description?: string | undefined;
+    revision?: string | null | undefined;
     allowed_app_ids: string[];
     reapproval_required_app_ids?: string[] | undefined;
     has_value: boolean;
@@ -7749,6 +7750,7 @@ export type CreateToolSecret = {
 };
 export type UpdateToolSecret = {
     description?: string | undefined;
+    expected_revision?: string | null | undefined;
     allowed_app_ids?: string[] | undefined;
     reapprove_app_ids?: string[] | undefined;
     enabled?: boolean | undefined;

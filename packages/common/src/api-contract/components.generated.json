@@ -26104,7 +26104,7 @@
   },
   "ToolSecretName": {
     "type": "string",
-    "pattern": "^[a-z][a-z0-9_]{0,63}$",
+    "pattern": "^(?![0-9a-f]{24}$)[a-z][a-z0-9_]{0,63}$",
     "description": "Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name."
   },
   "ToolSecretDetails": {
@@ -26112,6 +26112,17 @@
     "properties": {
       "description": {
         "type": "string"
+      },
+      "revision": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Opaque revision for concurrent edits."
       },
       "allowed_app_ids": {
         "type": "array",
@@ -26178,6 +26189,17 @@
     "properties": {
       "description": {
         "type": "string"
+      },
+      "expected_revision": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The revision read before editing. A concurrent change returns 409."
       },
       "allowed_app_ids": {
         "type": "array",

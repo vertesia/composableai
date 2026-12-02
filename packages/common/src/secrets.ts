@@ -11,6 +11,12 @@ export type ToolSecretName = Wire.ToolSecretName;
  */
 export const TOOL_SECRET_MIN_LENGTH = 8;
 
+/** Discovery clients opt in before the server includes required_secrets in tool definitions. */
+export const TOOL_SECRETS_DISCOVERY_HEADER = 'vertesia-tool-secret-discovery';
+
+/** Website credential IDs also use the unprefixed secret lookup route. */
+export const TOOL_SECRET_NAME_PATTERN = /^(?![0-9a-f]{24}$)[a-z][a-z0-9_]{0,63}$/;
+
 export type ToolSecretDetails = Wire.ToolSecretDetails;
 
 export type CreateToolSecret = Wire.CreateToolSecret;

@@ -1,4 +1,4 @@
-import type { AgentToolDefinition } from '@vertesia/common';
+import { type AgentToolDefinition, containsSecretValue } from '@vertesia/common';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { authorize } from './auth.js';
@@ -108,8 +108,11 @@ export class ToolCollection implements ICollection<Tool> {
             if (err instanceof TokenVersionHTTPException) return err.getResponse();
             // HTTPException ?
             const status = err instanceof HTTPException ? err.status : 500;
-            const message = err instanceof Error ? err.message : 'Error executing tool';
+            const rawMessage = err instanceof Error ? err.message : 'Error executing tool';
             const stack = err instanceof Error ? err.stack : undefined;
+            const secrets = payload?.metadata?.secrets;
+            const containsSecret = secrets && containsSecretValue(`${rawMessage}\n${stack ?? ''}`, secrets);
+            const message = containsSecret ? 'Tool execution failed' : rawMessage;
             const toolName = payload?.tool_use?.tool_name;
             const toolUseId = payload?.tool_use?.id;
 
@@ -119,7 +122,7 @@ export class ToolCollection implements ICollection<Tool> {
                 toolUseId,
                 error: message,
                 status,
-                stack,
+                stack: containsSecret ? undefined : stack,
             });
 
             return ctx.json(
@@ -138,8 +141,8 @@ export class ToolCollection implements ICollection<Tool> {
      * @param options - context for filtering
      * @returns Filtered tool definitions
      */
-    getToolDefinitions(context?: ToolUseContext): AgentToolDefinition[] {
-        return this.tools.getDefinitions(context);
+    getToolDefinitions(context?: ToolUseContext, includeToolSecrets = true): AgentToolDefinition[] {
+        return this.tools.getDefinitions(context, includeToolSecrets);
     }
 }
 

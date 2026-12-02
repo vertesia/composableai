@@ -199,7 +199,7 @@ export interface Tool<ParamsT extends object = object> extends ToolDefinition {
 
     /**
      * Names of the project tool secrets this tool reads from `payload.metadata.secrets`. The platform sends only
-     * these, and refuses the call before sending it while one is missing or not shared with the app.
+     * these. The registry refuses to run the tool unless every declared secret is present.
      */
     required_secrets?: string[];
 
