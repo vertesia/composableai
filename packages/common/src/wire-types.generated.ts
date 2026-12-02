@@ -676,6 +676,7 @@ export type A2AConnection = {
     rpc_tenant?: string | undefined;
     authorization_server?: string | undefined;
     oauth_resource?: string | undefined;
+    contested?: boolean | undefined;
     approved_at?: string | undefined;
     approved_by?: string | undefined;
     api_key_configured?: boolean | undefined;
@@ -10404,6 +10405,7 @@ export type ListTasksQuery = {
     assignee?: string | undefined;
     run_id?: string | undefined;
     source_type?: 'process' | 'agent' | undefined;
+    request_key?: string | undefined;
     limit?: number | undefined;
     offset?: number | undefined;
 };

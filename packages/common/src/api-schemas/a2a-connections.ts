@@ -86,6 +86,15 @@ export const A2AConnectionSchema = z
                     "For an agent that takes OAuth tokens: the RFC 8707 resource they are requested for, which a person's " +
                     'grant must name. The endpoint itself, or the path above it on its origin that its metadata names.',
             }),
+        contested: z
+            .boolean()
+            .optional()
+            .meta({
+                description:
+                    'True when the installation holds an approval for the endpoint that runs cannot use, because another ' +
+                    "installation's approval claims the same namespace. The status is then 'not_approved'; withdrawing " +
+                    'one of the two approvals settles it.',
+            }),
         approved_at: z.string().optional().meta({ format: 'date-time' }),
         approved_by: z.string().optional(),
         api_key_configured: z.boolean().optional().meta({

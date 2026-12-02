@@ -20480,6 +20480,10 @@
         "type": "string",
         "description": "For an agent that takes OAuth tokens: the RFC 8707 resource they are requested for, which a person's grant must name. The endpoint itself, or the path above it on its origin that its metadata names."
       },
+      "contested": {
+        "type": "boolean",
+        "description": "True when the installation holds an approval for the endpoint that runs cannot use, because another installation's approval claims the same namespace. The status is then 'not_approved'; withdrawing one of the two approvals settles it."
+      },
       "approved_at": {
         "format": "date-time",
         "type": "string"
@@ -33473,6 +33477,12 @@
           "process",
           "agent"
         ]
+      },
+      "request_key": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "description": "Only the task created for this `source.request_key`. A request key is unique in the project, so this finds at most one task, whatever closes meanwhile, without paging."
       },
       "limit": {
         "type": "number",
