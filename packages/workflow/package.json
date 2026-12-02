@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/workflow",
-    "version": "1.7.0-dev.20261201.114024Z",
+    "version": "1.8.0-dev",
     "type": "module",
     "description": "Vertesia workflow DSL",
     "main": "./lib/index.js",

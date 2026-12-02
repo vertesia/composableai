@@ -1,24 +1,39 @@
 import { readFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { VertesiaClient } from '@vertesia/client';
+import {
+    AppTaskExistsError,
+    AppTaskStartError,
+    type AppTaskStartingPoint,
+    type AppTaskStartingPoints,
+    appTaskStartAdvice,
+    listAppTaskStartingPoints,
+    type VertesiaClient,
+} from '@vertesia/client';
 import {
     AccessControlPrincipalType,
     AccessControlResourceType,
     type AgentMessage,
     AgentMessageType,
+    type AgentRunStatus,
     type AppBuildProgress,
+    type AppDevelopmentTaskDetails,
+    type AppDevelopmentTaskOutcome,
     type AppInstallationKind,
     type AppInstallationPayload,
+    type AppManifest,
     type AppManifestData,
+    type AppScaffoldDevelopmentTask,
     type AppScaffoldModule,
     type AppScaffoldProgress,
     type StartAppBuildResponse,
+    type StartAppScaffoldRequest,
     SystemRoles,
 } from '@vertesia/common';
 import colors from 'ansi-colors';
 import type { Command } from 'commander';
 import { getClient } from '../client.js';
-import { type CliOptions, hasErrorCode } from '../utils/options.js';
+import { type CliOptions, hasErrorCode, hasStatus } from '../utils/options.js';
+import { isReadableOutput, printNotes, printResult, shellWord } from '../utils/output.js';
 import { collectionParameters, parameterMap, readCredentials, readJsonInput, stringMap } from './inputs.js';
 
 type ManifestOptions = CliOptions<{
@@ -52,10 +67,16 @@ export type ScaffoldOptions = CliOptions<{
     description?: string;
     modules?: string;
     createVersion?: boolean;
+    develop?: boolean;
+    env?: string;
+    model?: string;
     follow?: boolean;
+    json?: boolean;
 }>;
 
 export type DevelopmentTaskOptions = CliOptions<{
+    json?: boolean;
+    from?: string;
     sourceRef?: string;
     prompt?: string;
     env?: string;
@@ -117,14 +138,56 @@ export async function followAppBuild(
     }
 }
 
-async function followInitialBuild(client: VertesiaClient, build: StartAppBuildResponse): Promise<void> {
+async function followInitialBuild(client: VertesiaClient, build: StartAppBuildResponse): Promise<AppBuildProgress> {
     const final = await followAppBuild(
         () => client.apps.getBuildProgress(build.app_id, build.workflow_id, build.run_id),
-        (progress) => console.log(`[build ${progress.status}] ${progress.step}`),
+        (progress) => console.log(`[template build ${progress.status}] ${progress.step}`),
     );
     console.log(JSON.stringify(final, null, 2));
     // The app exists either way, but a script or agent driving the CLI must be able to tell the build did not.
     if (final.status === 'failed') throw new Error(`Initial version build failed: ${final.error || final.step}`);
+    return final;
+}
+
+/**
+ * The command that starts a development task by hand. A new task also creates its branch, here from the template:
+ * these tasks build an app's first description, so there is nothing else to start from.
+ */
+function startTaskCommand(appId: string, taskId: string, prompt: string, branchExists = false): string {
+    return (
+        `apps development-tasks start ${appId} ${taskId}${branchExists ? '' : ' --from template'} --build-version ` +
+        `--prompt ${shellWord(prompt)}`
+    );
+}
+
+/**
+ * Lines about the first development task once the scaffold is ready: how it is going and how to follow it, or why it
+ * did not start and how to start it.
+ */
+async function developmentTaskStartedLines(
+    client: VertesiaClient,
+    appId: string,
+    task: AppScaffoldDevelopmentTask,
+    prompt: string,
+): Promise<string[]> {
+    if (task.error) {
+        // The branch may have been made before the start failed; starting on it again must not try to create it.
+        const branchExists = await client.apps.getDevelopmentTask(appId, task.task_id).then(
+            () => true,
+            () => false,
+        );
+        return [
+            `Development task ${task.task_id} did not start: ${task.error}`,
+            `Start it with: ${startTaskCommand(appId, task.task_id, prompt, branchExists)}`,
+        ];
+    }
+    const follow = `Follow it: apps development-tasks get ${appId} ${task.task_id}`;
+    try {
+        const details = await client.apps.getDevelopmentTask(appId, task.task_id);
+        return [`Development task ${task.task_id}:`, ...developmentTaskLines(details, appId), follow];
+    } catch {
+        return [`Development task ${task.task_id} started (branch ${task.branch}).`, follow];
+    }
 }
 
 export async function scaffoldApp(program: Command, appName: string, options: ScaffoldOptions) {
@@ -133,15 +196,60 @@ export async function scaffoldApp(program: Command, appName: string, options: Sc
         ?.split(',')
         .map((module) => module.trim())
         .filter(Boolean) as AppScaffoldModule[] | undefined;
-    const run = await client.apps.startScaffold({
+    const description = options.description?.trim();
+    // A description is what the customer wants built, so it starts the first development task unless declined.
+    // Resolved before the app is created, so a project with no default agent model fails before the name is taken.
+    const developmentTask =
+        description && options.develop !== false
+            ? await resolveDevelopmentTaskRuntime(client, options).catch((error: unknown) => {
+                  const reason = error instanceof Error ? error.message : String(error);
+                  throw new Error(
+                      `${reason} It runs the development task that builds --description; to only scaffold the ` +
+                          'template, pass --no-develop.',
+                  );
+              })
+            : undefined;
+    const request: StartAppScaffoldRequest = {
         app_id: appName,
         title: options.title,
         description: options.description,
         modules,
         create_version: options.createVersion !== false,
-    });
+    };
+    // An older server refuses the task; the client then scaffolds without it and the response announces none.
+    const run = await client.apps.startScaffold(
+        developmentTask ? { ...request, development_task: developmentTask } : request,
+    );
     console.log(JSON.stringify(run, null, 2));
-    if (options.follow === false) return;
+    // The app was created without a permission it is allowed by default, which its owner can still allow.
+    if (run.permissions_note) printNotes(options, [run.permissions_note]);
+    const announced = developmentTask ? run.development_task : undefined;
+    if (description && developmentTask && !announced) {
+        // An older server scaffolds the template only.
+        printNotes(options, [
+            'This server does not start a development task with the scaffold, so the app will be the template. ' +
+                `When the scaffold is ready, build your description with: ${startTaskCommand(run.app_id, 'initial', description)}`,
+        ]);
+    } else if (announced) {
+        printNotes(options, [
+            `Development task ${announced.task_id} (branch ${announced.branch}) will build your description once the ` +
+                'scaffold is ready, then build a version of it. The first version the scaffold builds is the template ' +
+                'the app starts from, not your description.',
+        ]);
+    }
+    if (options.follow === false) {
+        printNotes(options, [
+            `Follow the scaffold: apps scaffolds status ${run.workflow_id} ${run.run_id}`,
+            ...(announced
+                ? [
+                      `Once the scaffold is completed, follow the task: apps development-tasks get ${run.app_id} ` +
+                          `${announced.task_id}. Until then that command says whether the scaffold is still running ` +
+                          'or failed, and how to retry a failed one.',
+                  ]
+                : []),
+        ]);
+        return;
+    }
 
     let latest: AppScaffoldProgress | undefined;
     await client.workflows.streamMessages(run.workflow_id, run.run_id, (message) => {
@@ -150,10 +258,78 @@ export async function scaffoldApp(program: Command, appName: string, options: Sc
         latest = progress;
         console.log(`[${progress.status}] ${progress.step}`);
     });
-    if (latest?.initial_version_build) await followInitialBuild(client, latest.initial_version_build);
+    if (latest?.status === 'failed') {
+        printNotes(options, [
+            ...scaffoldFailureLines(latest, run.app_id),
+            `  Run: ${scaffoldCreateCommand(appName, options)}`,
+        ]);
+        // A script must be able to tell the scaffold failed.
+        process.exitCode = 1;
+        return;
+    }
+    // What the worker did, not what was asked: a worker from before development tasks reports none.
+    const started = latest?.development_task;
+    if (started && description) {
+        printNotes(options, await developmentTaskStartedLines(client, run.app_id, started, description));
+        if (started.error) process.exitCode = 1;
+    } else if (announced && latest?.status === 'completed' && description) {
+        printNotes(options, [
+            `The scaffold did not start development task ${announced.task_id}. Start it with: ` +
+                startTaskCommand(run.app_id, announced.task_id, description),
+        ]);
+        process.exitCode = 1;
+    }
+    if (latest?.initial_version_build) {
+        const template = await followInitialBuild(client, latest.initial_version_build);
+        const task = started && !started.error ? started.task_id : undefined;
+        printNotes(options, [
+            `Template version: ${template.version_id ?? 'built'}. It is the template the app starts from` +
+                (task
+                    ? `, not your description: development task ${task} builds that. Follow it: ` +
+                      `apps development-tasks get ${run.app_id} ${task}`
+                    : '. To build your app, start a development task: ' +
+                      startTaskCommand(run.app_id, '<taskId>', '<what to build>')),
+        ]);
+    }
 }
 
-export async function scaffoldStatus(program: Command, workflowId: string, runId: string) {
+/** The create command with the options it was given, which retries a failed scaffold of the same app. */
+export function scaffoldCreateCommand(appName: string, options: ScaffoldOptions): string {
+    const quoted = shellWord;
+    return [
+        `apps scaffolds create ${appName}`,
+        ...(options.title ? [`--title ${quoted(options.title)}`] : []),
+        ...(options.description ? [`--description ${quoted(options.description)}`] : []),
+        ...(options.modules ? [`--modules ${quoted(options.modules)}`] : []),
+        ...(options.develop === false ? ['--no-develop'] : []),
+        ...(options.env ? [`-e ${quoted(options.env)}`] : []),
+        ...(options.model ? [`-m ${quoted(options.model)}`] : []),
+        ...(options.createVersion === false ? ['--no-create-version'] : []),
+    ].join(' ');
+}
+
+/**
+ * Why a scaffold failed and how to try again. The same create request retries it: the server reuses the app record
+ * the failed scaffold left. A server that does not say so gets the same advice from here.
+ */
+export function scaffoldFailureLines(progress: AppScaffoldProgress, appId: string | undefined): string[] {
+    const app = progress.app_id ?? appId ?? '<appName>';
+    return [
+        `Scaffold failed${progress.error ? `: ${progress.error}` : '.'}`,
+        `Next: ${
+            progress.next_step ??
+            `to try again, create the app again with the same name and options (apps scaffolds create ${app} ...): ` +
+                'it reuses this app and runs the scaffold again.'
+        }`,
+    ];
+}
+
+export async function scaffoldStatus(
+    program: Command,
+    workflowId: string,
+    runId: string,
+    options: { json?: boolean } = {},
+) {
     const client = await getClient(program);
     const scaffold = await client.apps.getScaffoldProgress(workflowId, runId);
     const build = scaffold.initial_version_build
@@ -163,7 +339,137 @@ export async function scaffoldStatus(program: Command, workflowId: string, runId
               scaffold.initial_version_build.run_id,
           )
         : undefined;
-    console.log(JSON.stringify({ scaffold, build }, null, 2));
+    printResult(options, { scaffold, build }, scaffoldStatusLines(scaffold, build));
+}
+
+/** What `apps scaffolds status` prints in a terminal: the scaffold, its first development task and its template build. */
+export function scaffoldStatusLines(scaffold: AppScaffoldProgress, build: AppBuildProgress | undefined): string[] {
+    const lines =
+        scaffold.status === 'failed'
+            ? scaffoldFailureLines(scaffold, undefined)
+            : [`Scaffold: ${scaffold.status} (${scaffold.step})`];
+    const task = scaffold.development_task;
+    const app = scaffold.app_id;
+    if (task?.error) {
+        lines.push(`Development task ${task.task_id} did not start: ${task.error}`);
+    } else if (task && app) {
+        lines.push(
+            `Development task ${task.task_id}: follow it with apps development-tasks get ${app} ${task.task_id}`,
+        );
+    }
+    if (build) {
+        const version = build.version_id ? `, version ${build.version_id}` : '';
+        const url = build.app_url ? `, open it at ${build.app_url}` : '';
+        lines.push(
+            `Template version build: ${build.status} (${build.step})${version}${url}${build.error ? `: ${build.error}` : ''}`,
+        );
+    }
+    return lines;
+}
+
+/** How to choose between the starting points, for `--help` and for the message that lists them. */
+export const TASK_START_GUIDE =
+    'To continue the app, start from live (what end users get), or from task:<taskId> to carry on with a ' +
+    "task's work that is not promoted yet. template is the empty scaffold: use it only to start over from nothing.";
+
+/** One line per place a new task of this app can start from, each with the flag that picks it. */
+export function taskStartChoiceLines(points: AppTaskStartingPoints): string[] {
+    const choices = listAppTaskStartingPoints(points).map((point) => ({
+        flag: `--from ${point.from}`,
+        summary: point.summary,
+    }));
+    choices.push({ flag: '--source-ref <ref>', summary: "any branch, tag or commit of the app's repository" });
+    const width = Math.max(...choices.map((choice) => choice.flag.length));
+    return choices.map((choice) => `  ${choice.flag.padEnd(width)}  ${choice.summary}`);
+}
+
+function taskStartChoicesMessage(reason: string, taskId: string, points: AppTaskStartingPoints): string {
+    return [
+        reason,
+        `Choose where agent/${taskId} starts, with one of:`,
+        ...taskStartChoiceLines(points),
+        appTaskStartAdvice(points, (from) => `--from ${from}`),
+    ].join('\n');
+}
+
+/**
+ * The ref a new task branch is created from: `--from` resolved to its commit, or `--source-ref` as given. Neither,
+ * or a `--from` that names nothing, fails with this app's choices; `missing` is why the branch has to be created.
+ */
+export async function resolveTaskSource(
+    client: VertesiaClient,
+    appId: string,
+    taskId: string,
+    options: Pick<DevelopmentTaskOptions, 'from' | 'sourceRef'>,
+    missing = 'A new task needs a starting point: pass --from or --source-ref.',
+): Promise<{ source_ref: string; point?: AppTaskStartingPoint }> {
+    const from = options.from?.trim();
+    const sourceRef = options.sourceRef?.trim();
+    if (from && sourceRef) throw new Error('Pass either --from or --source-ref, not both.');
+    if (sourceRef) return { source_ref: sourceRef };
+    try {
+        if (from) {
+            const point = await client.apps.resolveTaskStartingPoint(appId, from);
+            return { source_ref: point.commit, point };
+        }
+        const points = await client.apps.listTaskStartingPoints(appId, { task_outcomes: true });
+        throw new AppTaskStartError(missing, points);
+    } catch (error: unknown) {
+        if (error instanceof AppTaskStartError) {
+            throw new Error(taskStartChoicesMessage(error.message, taskId, error.choices), { cause: error });
+        }
+        throw error;
+    }
+}
+
+/**
+ * Why a new task cannot be created (its branch exists, so the task does) and how to go on with it: start it as it is,
+ * without a starting point. `prompt` is the request to start it with, when the command was given one.
+ */
+export function taskExistsMessage(appId: string, error: AppTaskExistsError, prompt?: string): string {
+    const run = error.task.agent_run;
+    return [
+        error.message,
+        `To continue it, start it without --from or --source-ref: apps development-tasks start ${appId} ` +
+            `${error.task.id} --prompt ${prompt ? shellWord(prompt) : "'<what to do>'"}`,
+        ...(run?.status === 'running'
+            ? [
+                  `Its App Builder conversation ${run.id} is open: to go on in it instead, message it with ` +
+                      `agents message ${run.id} '<message>'.`,
+              ]
+            : []),
+        `Where it stands: apps development-tasks get ${appId} ${error.task.id}. For a separate task, choose another ` +
+            'task id.',
+    ].join('\n');
+}
+
+/**
+ * Create the branch of a new task and say where it starts. A start that failed after creating the branch left it
+ * unused at that commit: the same command uses it.
+ */
+async function createTaskBranch(
+    client: VertesiaClient,
+    appId: string,
+    taskId: string,
+    options: Pick<DevelopmentTaskOptions, 'from' | 'sourceRef' | 'prompt' | 'json'>,
+) {
+    const source = await resolveTaskSource(client, appId, taskId, options);
+    const branch = await client.apps
+        .createDevelopmentTaskBranch(appId, taskId, source.source_ref)
+        .catch((error: unknown) => {
+            if (!(error instanceof AppTaskExistsError)) throw error;
+            throw new Error(taskExistsMessage(appId, error, options.prompt?.trim()), { cause: error });
+        });
+    const from = source.point
+        ? `${source.point.summary} (--from ${source.point.from})`
+        : `--source-ref ${source.source_ref}`;
+    printNotes(options, [
+        branch.existing
+            ? `Task branch ${branch.name} already exists at ${branch.commit.slice(0, 12)}, the same commit, and ` +
+              `no run has started on it: it is used as it is (${from})`
+            : `Task branch ${branch.name} starts at ${branch.commit.slice(0, 12)}: ${from}`,
+    ]);
+    return branch;
 }
 
 export async function createDevelopmentTask(
@@ -172,13 +478,10 @@ export async function createDevelopmentTask(
     taskId: string,
     options: DevelopmentTaskOptions,
 ) {
-    const sourceRef = options.sourceRef?.trim();
-    if (!sourceRef) throw new Error('--source-ref is required');
-    const branch = await (await getClient(program)).apps.createRepoBranch(appId, {
-        name: `agent/${taskId}`,
-        source_ref: sourceRef,
-    });
-    console.log(JSON.stringify(branch, null, 2));
+    const branch = await createTaskBranch(await getClient(program), appId, taskId, options);
+    printResult(options, branch, [
+        `Start it with: apps development-tasks start ${appId} ${taskId} --build-version --prompt '<what to build>'`,
+    ]);
 }
 
 /**
@@ -215,6 +518,17 @@ export async function resolveDevelopmentTaskRuntime(
     return { environment, model };
 }
 
+/** Why agent/<taskId> cannot be started as it is (the server's 404), or undefined when it exists. */
+async function missingTaskBranch(client: VertesiaClient, appId: string, taskId: string): Promise<string | undefined> {
+    try {
+        await client.apps.getDevelopmentTask(appId, taskId);
+        return undefined;
+    } catch (error: unknown) {
+        if (hasStatus(error, 404)) return error instanceof Error ? error.message : `agent/${taskId} does not exist.`;
+        throw error;
+    }
+}
+
 export async function startDevelopmentTask(
     program: Command,
     appId: string,
@@ -225,15 +539,40 @@ export async function startDevelopmentTask(
     if (!prompt) throw new Error('--prompt is required');
     const client = await getClient(program);
     const { environment, model } = await resolveDevelopmentTaskRuntime(client, options);
-    if (options.sourceRef) {
-        await client.apps.createRepoBranch(appId, { name: `agent/${taskId}`, source_ref: options.sourceRef });
+    let created: Awaited<ReturnType<typeof createTaskBranch>> | undefined;
+    if (options.from?.trim() || options.sourceRef?.trim()) {
+        created = await createTaskBranch(client, appId, taskId, options);
+    } else {
+        // Without a starting point only an existing task starts; a new one fails with the places it can start from.
+        const missing = await missingTaskBranch(client, appId, taskId);
+        if (missing) {
+            await resolveTaskSource(
+                client,
+                appId,
+                taskId,
+                options,
+                `${missing} To start a new task, pass --from or --source-ref to create its branch.`,
+            );
+        }
     }
-    const run = await client.apps.startDevelopmentTask(appId, taskId, {
-        prompt,
-        environment,
-        model,
-        build_version: options.buildVersion ?? false,
-    });
+    const run = await client.apps
+        .startDevelopmentTask(appId, taskId, {
+            prompt,
+            environment,
+            model,
+            build_version: options.buildVersion ?? false,
+        })
+        .catch((error: unknown) => {
+            if (!created) throw error;
+            // The branch stays: say that the task exists now, and how to start it again.
+            const reason = error instanceof Error ? error.message : String(error);
+            throw new Error(
+                `${reason}\nThe task's branch ${created.name} was created at ${created.commit.slice(0, 12)} and ` +
+                    'no run has started on it. To start it, start it without --from or --source-ref: ' +
+                    `apps development-tasks start ${appId} ${taskId} --prompt ${shellWord(prompt)}`,
+                { cause: error },
+            );
+        });
     console.log(
         JSON.stringify(
             {
@@ -265,7 +604,7 @@ export async function startDevelopmentTask(
         { closeOnIdle: true },
     );
     if (inputRequired) {
-        console.log('The App Builder run is still open. Continue it in Studio to answer the question.');
+        console.log(`The App Builder is waiting for your answer. Answer it with: agents message ${run.id} "<answer>"`);
     }
 }
 
@@ -273,41 +612,171 @@ export async function listDevelopmentTasks(program: Command, appId: string) {
     console.log(JSON.stringify(await (await getClient(program)).apps.listDevelopmentTasks(appId), null, 2));
 }
 
-export async function getDevelopmentTask(program: Command, appId: string, taskId: string) {
-    console.log(JSON.stringify(await (await getClient(program)).apps.getDevelopmentTask(appId, taskId), null, 2));
+/** How a run's lifecycle reads: whether it ended, which on its own says nothing about whether the work is done. */
+function runLifecycle(status: AgentRunStatus | string): string {
+    switch (status) {
+        case 'created':
+            return 'starting';
+        case 'running':
+            return 'running';
+        case 'completed':
+            return 'ended';
+        case 'failed':
+            return 'ended with an error';
+        case 'cancelled':
+            return 'cancelled';
+        default:
+            return status;
+    }
 }
 
-export async function listApps(program: Command, _options: Record<string, unknown>) {
+/**
+ * Where the run doing the work stands. An interactive run stays open after its work, waiting for the user's next
+ * message: "running" alone reads as unfinished work, so an idle run says what it waits for.
+ */
+function workRunState(outcome: AppDevelopmentTaskOutcome): string {
+    if (outcome.process_run_status !== 'running') return runLifecycle(outcome.process_run_status);
+    switch (outcome.process_run_activity_state) {
+        case 'idle':
+            return 'waiting for your next message, with the conversation open';
+        case 'working':
+            return 'working';
+        default:
+            return 'running';
+    }
+}
+
+/** The work's state in words; an unknown value from a newer server is shown as it is. */
+function taskStateWords(state: string): string {
+    return state === 'in_progress' ? 'in progress' : state;
+}
+
+/** What promoting does, and how it is undone: the app's own address serves the promoted version; others are kept. */
+export const PROMOTION_NOTE =
+    "Promoting points the app's own address at the version you promote; that version does not change, and the " +
+    'other versions are kept. To go back, promote another one, such as the version promoted before ' +
+    '(apps versions list <app> lists them all and marks the one promoted now).';
+
+/**
+ * Plain lines for a development task, so a reader can tell whether the work is done without reading the JSON.
+ * `Task` is about the work; `Run` and `Conversation` only say whether those runs ended.
+ */
+export function developmentTaskLines(task: AppDevelopmentTaskDetails, appId: string): string[] {
+    const outcome = task.task_outcome;
+    const run = task.agent_run;
+    const conversation = run
+        ? run.status === 'running'
+            ? `Conversation: open. Read the App Builder's replies: agents messages ${run.id}; ` +
+              `message it: agents message ${run.id} "<message>"`
+            : `Conversation: ${runLifecycle(run.status)} (App Builder run ${run.id})`
+        : undefined;
+    if (!outcome) {
+        if (!run) return [`Task: not started. No App Builder run has been started on ${task.branch}.`];
+        // An older server reports only the conversation, which is not the work.
+        return [
+            'Task: unknown. This server does not report whether the work is done, and the conversation can stay ' +
+                'open after the work ended.',
+            ...(conversation ? [conversation] : []),
+        ];
+    }
+    const lines = [`Task: ${taskStateWords(outcome.state)}${outcome.reason ? ` (${outcome.reason})` : ''}`];
+    if (outcome.now) lines.push(`Now: ${outcome.now}`);
+    if (outcome.failed_checks?.length) lines.push(`Checks that failed: ${outcome.failed_checks.join('; ')}`);
+    lines.push(`Site: ${outcome.summary}`);
+    if (outcome.version) {
+        const url = outcome.version.app_url ? `, open it at ${outcome.version.app_url}` : '';
+        lines.push(
+            `Version: ${outcome.version.version_id}${url} (record ${outcome.version.id} for versions launch or promote)`,
+        );
+    }
+    if (outcome.left?.length) lines.push('Left:', ...outcome.left.map((step) => `  - ${step}`));
+    // The App Builder agent is both the conversation and the run doing the work. While it waits, telling it what to
+    // do keeps the conversation; a new start would end it and start a new builder.
+    const builderWaiting =
+        outcome.state === 'blocked' && run?.status === 'running' && outcome.process_run_id === run.id;
+    if (outcome.state === 'done' && outcome.version && !outcome.version.promoted) {
+        lines.push(`Next: to make it the version end users get, run: apps versions promote ${outcome.version.id}`);
+        lines.push(`  ${PROMOTION_NOTE}`);
+    } else if (builderWaiting) {
+        lines.push(
+            'Next: the App Builder is waiting for your message in the open conversation (the Task line says what ' +
+                `to tell it): agents message ${run.id} "<message>"`,
+        );
+    } else if (outcome.retry_same_request) {
+        // The platform stopped the work, not the request: the same request, as it was started, is the retry.
+        const retry = outcome.retry_same_request;
+        lines.push(
+            'Next: start the task again with the same request: ' +
+                `apps development-tasks start ${appId} ${task.id}${retry.build_version ? ' --build-version' : ''} ` +
+                `--prompt ${retry.prompt ? shellWord(retry.prompt) : "'<the same request>'"}`,
+        );
+    } else if (outcome.state === 'blocked' || outcome.state === 'failed' || outcome.state === 'cancelled') {
+        lines.push(
+            `Next: to try again, run: apps development-tasks start ${appId} ${task.id} --build-version ` +
+                '--prompt "<what to change>"',
+        );
+        if (outcome.work_commit) {
+            lines.push(
+                `  or build a version from the saved work as it is: apps versions build ${appId} --source-ref ${task.branch}`,
+            );
+        }
+    }
+    lines.push(`Run: ${workRunState(outcome)} (the run doing the work: ${outcome.process_run_id})`);
+    if (conversation) lines.push(conversation);
+    return lines;
+}
+
+export async function getDevelopmentTask(
+    program: Command,
+    appId: string,
+    taskId: string,
+    options: { json?: boolean } = {},
+) {
+    const task = await (await getClient(program)).apps.getDevelopmentTask(appId, taskId);
+    printResult(options, task, developmentTaskLines(task, appId));
+}
+
+export async function listApps(program: Command, options: { json?: boolean }) {
     const client = await getClient(program);
     const apps = await client.apps.list();
+    if (!isReadableOutput(options)) {
+        console.log(JSON.stringify(apps, null, 2));
+        return;
+    }
 
     if (apps.length === 0) {
         console.log('No apps found.');
         return;
     }
 
+    const names = await client.refs.userNames(apps.map((app) => app.created_by));
     console.log(`Found ${apps.length} app(s):\n`);
-    apps.forEach((app) => {
-        console.log(`${colors.bold(app.name)} [${app.id}]`);
-        if (app.description) {
-            console.log(`  ${colors.dim(app.description)}`);
-        }
-        console.log();
-    });
+    for (const app of apps) console.log(`${appListEntry(app, names).join('\n')}\n`);
+}
+
+/**
+ * The lines `apps list` prints for one app: its name and id, its description, and who created it. `names` maps a
+ * creator ref to a name to show instead.
+ */
+export function appListEntry(app: AppManifest, names: ReadonlyMap<string, string> = new Map()): string[] {
+    const lines = [`${colors.bold(app.name)} [${app.id}]`];
+    if (app.description) lines.push(`  ${colors.dim(app.description)}`);
+    if (app.created_by) lines.push(`  Created by ${names.get(app.created_by) ?? app.created_by}`);
+    return lines;
+}
+
+/**
+ * The app an argument names, by its record id or its name: every `apps` command that takes an app accepts either,
+ * as the server's app routes do. Throws when no app the caller can see has that id or name.
+ */
+export async function findApp(client: VertesiaClient, appIdOrName: string): Promise<AppManifest> {
+    const app = (await client.apps.list()).find((app) => app.id === appIdOrName || app.name === appIdOrName);
+    if (!app) throw new Error(`No app found with ID or name: ${appIdOrName}. See "apps list".`);
+    return app;
 }
 
 export async function getApp(program: Command, appId: string, _options: Record<string, unknown>) {
-    const client = await getClient(program);
-    const apps = await client.apps.list();
-
-    const app = apps.find((a) => a.id === appId || a.name === appId);
-
-    if (!app) {
-        console.log(`No app found with ID or name: ${appId}`);
-        return;
-    }
-
-    console.log(JSON.stringify(app, null, 2));
+    console.log(JSON.stringify(await findApp(await getClient(program), appId), null, 2));
 }
 
 export async function createApp(program: Command, options: ManifestOptions) {
@@ -398,12 +867,8 @@ export async function updateApp(program: Command, appId: string, options: Manife
         process.exit(1);
     }
 
-    const current = (await client.apps.list()).find((app) => app.id === appId);
-    if (!current) {
-        console.error(`${colors.red('✗')} App not found: ${appId}`);
-        process.exit(1);
-    }
-    const result = await client.apps.update(appId, {
+    const current = await findApp(client, appId);
+    const result = await client.apps.update(current.id, {
         ...manifest,
         expected_edit_revision: current.edit_revision,
     });

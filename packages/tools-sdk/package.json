@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/tools-sdk",
-    "version": "1.7.0-dev.20261201.114024Z",
+    "version": "1.8.0-dev",
     "description": "Tools SDK - utilities for building remote tools",
     "type": "module",
     "main": "./lib/index.js",
@@ -36,14 +36,14 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "hono": "^4.13.19"
+        "hono": "^4.13.22"
     },
     "dependencies": {
         "@llumiverse/common": "workspace:*",
         "@vertesia/client": "workspace:*",
         "@vertesia/common": "workspace:*",
         "@vertesia/studio-utils": "workspace:*",
-        "jose": "^6.2.17",
+        "jose": "^6.2.18",
         "zod": "catalog:"
     },
     "repository": {

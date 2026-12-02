@@ -21,9 +21,9 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
 1. If the requirement is fuzzy or comes from a discovery doc → `vertesia-gap-assessment` first.
 2. Need plugin context (build, layout, deployment) → `vertesia-plugin`.
 3. Pick the implementation skill:
-   - Backend resources (tools/skills/interactions/types/templates/hooks/subscriptions) → `vertesia-tool-server-resource`
-   - UI page or component → `vertesia-ui`
-   - Multi-step orchestration → `vertesia-dsl-workflow`
+    - Backend resources (tools/skills/interactions/types/templates/hooks/subscriptions) → `vertesia-tool-server-resource`
+    - UI page or component → `vertesia-ui`
+    - Multi-step orchestration → `vertesia-dsl-workflow`
 4. Add `vertesia-api` whenever the implementation reads or writes the platform.
 5. Add `vertesia-demo-content` if you need real seed objects to exercise the feature end-to-end.
 

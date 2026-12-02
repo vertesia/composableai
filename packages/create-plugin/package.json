@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/create-plugin",
-    "version": "1.7.0-dev.20261201.114024Z",
+    "version": "1.8.0-dev",
     "description": "CLI to create Vertesia plugins: UI plugins or tool servers",
     "type": "module",
     "bin": {
@@ -48,7 +48,7 @@
         "@types/degit": "^3.10.0",
         "@types/node": "catalog:",
         "@types/prompts": "^2.4.9",
-        "@vercel/node": "31.0.2",
+        "@vercel/node": "32.0.0",
         "typescript": "^7.0.2"
     },
     "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",

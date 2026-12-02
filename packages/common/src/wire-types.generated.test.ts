@@ -444,6 +444,10 @@ interface Checks {
         W.StartAppScaffoldResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    AppScaffoldDevelopmentTaskRequest: Same<
+        W.AppScaffoldDevelopmentTaskRequest,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskRequestSchema>
+    >;
     AppScaffoldDevelopmentTask: Same<
         W.AppScaffoldDevelopmentTask,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
@@ -10848,6 +10852,10 @@ interface Checks {
         W.ApiComponentTypes['AppScaffoldDevelopmentTask'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
     >;
+    'component:AppScaffoldDevelopmentTaskRequest': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTaskRequest'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskRequestSchema>
+    >;
     'component:AppScaffoldModule': Same<
         W.ApiComponentTypes['AppScaffoldModule'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldModuleSchema>
@@ -11984,6 +11992,7 @@ const checks: Checks = {
     AppScaffoldSourceMode: true,
     StartAppScaffoldRequest: true,
     StartAppScaffoldResponse: true,
+    AppScaffoldDevelopmentTaskRequest: true,
     AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
     StartAppGithubAuthorizationResponse: true,
@@ -14707,6 +14716,7 @@ const checks: Checks = {
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
     'component:AppScaffoldDevelopmentTask': true,
+    'component:AppScaffoldDevelopmentTaskRequest': true,
     'component:AppScaffoldModule': true,
     'component:AppBuildTrigger': true,
     'component:Extract_AppVersionGitRefType_branch_tag_commit': true,
@@ -14964,6 +14974,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3099);
+        expect(Object.keys(checks)).toHaveLength(3101);
     });
 });

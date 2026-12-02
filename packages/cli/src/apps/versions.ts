@@ -1,7 +1,14 @@
+import {
+    type AppVersionSummary,
+    appVersionBuilder,
+    compareAppVersionsByBuild,
+    summarizeAppVersion,
+} from '@vertesia/client';
 import type { AppVersionTarget } from '@vertesia/common';
 import type { Command } from 'commander';
 import { getClient } from '../client.js';
-import { followAppBuild } from './commands.js';
+import { printResult } from '../utils/output.js';
+import { findApp, followAppBuild, PROMOTION_NOTE } from './commands.js';
 import { readJsonInput } from './inputs.js';
 
 const VERSION_TARGETS: readonly AppVersionTarget[] = ['static', 'service'];
@@ -12,6 +19,24 @@ type LaunchOptions = { project?: string; settings?: string; settingsFile?: strin
 
 function print(value: unknown) {
     console.log(JSON.stringify(value, null, 2));
+}
+
+/**
+ * One plain line per version: which line of work it is (the development task, the branch and commit), when it was
+ * built and by whom, so a task's version can be told from the app's first build.
+ */
+export function versionLine(version: AppVersionSummary): string {
+    const task = version.development_task_id;
+    // A version built by hand from a task branch holds that task's work, though no task run recorded it.
+    const origin = !task
+        ? 'not from a development task'
+        : version.built_outside_task_run
+          ? `from development task ${task}'s branch, not built by the task's run`
+          : `from development task ${task}`;
+    const source = version.source ? `, ${version.source}` : '';
+    const built = `, built ${version.built_at}${version.built_by ? ` by ${version.built_by}` : ''}`;
+    const promoted = version.promoted ? ', promoted' : '';
+    return `${version.version_id}: ${version.state}${promoted}, ${origin}${source}${built} (record ${version.record_id})`;
 }
 
 function assertRecordId(recordId: string) {
@@ -39,12 +64,37 @@ export function registerAppVersionCommands(apps: Command, program: Command) {
 
     versions
         .command('list <appId>')
-        .description('List the versions of an app: the promoted one first, then the newest')
-        .option('--limit <n>', 'Maximum number of versions to return', (value) => Number.parseInt(value, 10))
-        .action(async (appId: string, options: { limit?: number }) => {
+        .description(
+            'List the versions of an app, newest build first. In a terminal, one line each saying which development ' +
+                'task and branch it holds, its commit, when and by whom it was built, and its record id; piped, ' +
+                'redirected or with --json, stdout is the version records as JSON (the record id is `id`) and those ' +
+                'lines go to stderr. The version marked promoted is the one end users get; promote another to ' +
+                'replace it.',
+        )
+        .option(
+            '--limit <n>',
+            'Maximum number of versions to return. The promoted version is always listed, in place of an older one',
+            (value) => Number.parseInt(value, 10),
+        )
+        .option(
+            '--json',
+            'Print the JSON on stdout and the lines on stderr, as the command does whenever its output is piped or ' +
+                'redirected',
+        )
+        .action(async (appId: string, options: { limit?: number; json?: boolean }) => {
             if (options.limit !== undefined && !(options.limit > 0))
                 throw new Error('--limit must be a positive number');
-            print(await (await getClient(program)).apps.listVersions({ app_id: appId, limit: options.limit }));
+            const client = await getClient(program);
+            // By name: a server of an earlier release lists nothing for a record id.
+            const appName = await client.apps.appName(appId);
+            // The JSON keeps the server's order (the promoted version first); the lines read newest build first.
+            const listed = await client.apps.listVersions({ app_id: appName, limit: options.limit });
+            const versions = [...listed].sort(compareAppVersionsByBuild);
+            // An empty list is only an answer for an app that exists: a mistyped name lists no versions either.
+            if (!versions.length) await findApp(client, appId);
+            const names = await client.refs.userNames(versions.map((version) => appVersionBuilder(version.created_by)));
+            const lines = versions.map((version) => versionLine(summarizeAppVersion(version, names)));
+            printResult(options, listed, lines.length ? lines : ['No versions.']);
         });
 
     versions
@@ -94,6 +144,7 @@ export function registerAppVersionCommands(apps: Command, program: Command) {
     versions
         .command('promote <versionRecordId>')
         .description('Promote a ready version so it becomes the version end users get')
+        .addHelpText('after', `\n${PROMOTION_NOTE}`)
         .action(async (recordId: string) => {
             assertRecordId(recordId);
             print(await (await getClient(program)).apps.promoteVersion(recordId));

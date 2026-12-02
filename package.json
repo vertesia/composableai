@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/packages",
-    "version": "1.7.0-dev.20261201.114024Z",
+    "version": "1.8.0-dev",
     "license": "Apache-2.0",
     "private": true,
     "type": "module",
@@ -27,9 +27,9 @@
         "typecheck:test": "pnpm exec turbo run typecheck:test ${TURBO_CACHE_OPTS:---cache=local:rw,remote:r}"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
+        "@biomejs/biome": "2.6.9",
         "rimraf": "^6.1.4",
-        "turbo": "^2.11.12",
+        "turbo": "^2.11.13",
         "typescript": "catalog:",
         "vite": "catalog:"
     },

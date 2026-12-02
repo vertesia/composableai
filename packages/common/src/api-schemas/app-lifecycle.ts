@@ -121,6 +121,43 @@ export const AppDeploymentAliasSchema = z.string().regex(APP_DEPLOYMENT_ALIAS_PA
         'Stable, lowercase deployment alias for an immutable app version, such as `production`, `preview`, or `customer-demo`.',
 });
 
+export const AppScaffoldDevelopmentTaskRequestSchema = z
+    .strictObject({
+        environment: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Execution environment id of the development task. Defaults to the project's agent default, as " +
+                    'Studio and the CLI choose it.',
+            }),
+        model: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Model id of the development task. Defaults to the project's agent default model, or to the default " +
+                    'model of the environment given.',
+            }),
+        prompt: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    'What the development task builds, as its request. Defaults to the description of the app. The App ' +
+                    'Builder sees the description of the app either way, so a prompt adds to it.',
+            }),
+    })
+    .meta({
+        id: 'AppScaffoldDevelopmentTaskRequest',
+        description:
+            'Starts the first development task of the app once its source is pushed, from the app description, and ' +
+            'builds a version when that task completes.',
+    });
+
 export const AppScaffoldDevelopmentTaskSchema = z
     .strictObject({
         task_id: z.string().meta({ description: 'Development task id: read it with the development task API.' }),
@@ -535,7 +572,14 @@ export const StartAppScaffoldRequestSchema = z
         oauth_scopes: z
             .array(z.string())
             .optional()
-            .meta({ description: 'App permissions declared in generated source. Defaults to sign-in only.' }),
+            .meta({
+                description:
+                    'The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults ' +
+                    'to sign-in only (openid, profile, offline_access), plus content:read when the ' +
+                    'app is built from a description or a development task and the caller may allow it: only a ' +
+                    'Studio session of a user who holds content:read can. The response says which scopes the app ' +
+                    'got. Existing apps keep theirs.',
+            }),
         appgen_package_spec: z
             .string()
             .regex(APPGEN_PACKAGE_SPEC_PATTERN)
@@ -550,6 +594,11 @@ export const StartAppScaffoldRequestSchema = z
                 description: 'Start an initial app version build after the source has been pushed. Defaults to true.',
             })
             .optional(),
+        development_task: AppScaffoldDevelopmentTaskRequestSchema.optional().meta({
+            description:
+                'Start the first development task once the source is pushed, building what the description asks ' +
+                'for. Omit to only scaffold the template.',
+        }),
         source_mode: AppScaffoldSourceModeSchema.optional().meta({
             description:
                 'Explicit source setup behavior for external repositories. Omit to retain the legacy automatic behavior.',
@@ -661,9 +710,28 @@ export const AppGithubRepositorySetupSchema = z
 
 export const StartAppDevelopmentTaskRequestSchema = z
     .strictObject({
-        prompt: z.string().min(1).meta({ description: 'Development request passed to the App Builder parent.' }),
-        environment: z.string().min(1).meta({ description: 'Execution environment id for the App Builder run.' }),
-        model: z.string().min(1).meta({ description: 'Model id for the App Builder run.' }),
+        prompt: z.string().min(1).meta({
+            description:
+                'Development request passed to the App Builder parent. It also sees the description of the app.',
+        }),
+        environment: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Execution environment id for the App Builder run. Defaults to the project's agent default, as " +
+                    'Studio and the CLI choose it.',
+            }),
+        model: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Model id for the App Builder run. Defaults to the project's agent default model, or to the default " +
+                    'model of the environment given.',
+            }),
         build_version: z
             .boolean()
             .meta({ description: 'Create one immutable app version after validation. Defaults to false.' })

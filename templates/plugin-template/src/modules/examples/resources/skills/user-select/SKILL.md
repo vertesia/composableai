@@ -27,29 +27,29 @@ When you need the user to select from options, output a code block with the `use
 ## Field Specifications
 
 - **options** (required): Array of option objects, each containing:
-  - **text** (required): The display text shown to the user
-  - **value** (required): The value returned when this option is selected
+    - **text** (required): The display text shown to the user
+    - **value** (required): The value returned when this option is selected
 - **multiple** (optional): Boolean, defaults to false. Set to true to allow multiple selections
 
 ## Guidelines
 
 1. **Option Design**
-   - Keep option text clear and concise (1-8 words)
-   - Use meaningful values that represent the choice
-   - Provide 2-10 options for best usability
-   - Ensure text and values are unique within the options array
+    - Keep option text clear and concise (1-8 words)
+    - Use meaningful values that represent the choice
+    - Provide 2-10 options for best usability
+    - Ensure text and values are unique within the options array
 
 2. **Single vs Multiple Selection**
-   - Use single selection (multiple: false or omit) for mutually exclusive choices
-   - Use multiple selection (multiple: true) when users can choose several options
-   - Single selection is the default behavior
+    - Use single selection (multiple: false or omit) for mutually exclusive choices
+    - Use multiple selection (multiple: true) when users can choose several options
+    - Single selection is the default behavior
 
 3. **When to Use**
-   - When you need user input to determine next steps
-   - To let users choose between different approaches or solutions
-   - To configure settings or preferences
-   - To select from a predefined list of items or actions
-   - When binary yes/no is insufficient and you need more nuanced choices
+    - When you need user input to determine next steps
+    - To let users choose between different approaches or solutions
+    - To configure settings or preferences
+    - To select from a predefined list of items or actions
+    - When binary yes/no is insufficient and you need more nuanced choices
 
 ## Examples
 
