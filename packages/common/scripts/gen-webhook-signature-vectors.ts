@@ -530,6 +530,35 @@ async function main() {
             expected: { valid: true, delivery_id: HMAC_DELIVERY_ID, timestamp: NOW },
         },
         {
+            name: 'valid_body_holds_separator',
+            description:
+                'A body holding a dot verifies: only a delivery id holding one is rejected (see ' +
+                'delivery_id_holds_separator, which has the same HMAC).',
+            secret: HMAC_SECRET,
+            body: dottedBody,
+            headers: dotted,
+            now: NOW,
+            expected: { valid: true, delivery_id: HMAC_DELIVERY_ID, timestamp: NOW },
+        },
+        {
+            name: 'valid_clock_skew',
+            description: 'Signed ten minutes before the receiver clock, within the tolerance.',
+            secret: HMAC_SECRET,
+            body: BODY,
+            headers: hmacHeaders(HMAC_SECRET, BODY, { timestamp: NOW - 600 }),
+            now: NOW,
+            expected: { valid: true, delivery_id: HMAC_DELIVERY_ID, timestamp: NOW - 600 },
+        },
+        {
+            name: 'future_timestamp',
+            description: 'Signed one second more than the tolerance in the future.',
+            secret: HMAC_SECRET,
+            body: BODY,
+            headers: hmacHeaders(HMAC_SECRET, BODY, { timestamp: NOW + tolerance + 1 }),
+            now: NOW,
+            expected: invalid('timestamp_out_of_tolerance'),
+        },
+        {
             name: 'tampered_body',
             description: 'The body differs from the signed one.',
             secret: HMAC_SECRET,

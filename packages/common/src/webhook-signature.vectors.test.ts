@@ -1,7 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { verifyWebhookKeySignature, type WebhookSigningJwks } from './webhook-signature.js';
+import {
+    verifyWebhookKeySignature,
+    type WebhookKeySignatureFailure,
+    type WebhookSigningJwks,
+} from './webhook-signature.js';
 
 /**
  * The shared vectors of `test/webhook-signature-vectors.json`, which the Vertesia SDKs in other languages copy into
@@ -50,6 +54,8 @@ function verifyHmac(vector: HmacSignatureVector) {
     }
     // A dot would make the boundary between the delivery id and the body ambiguous; delivery ids never hold one.
     if (deliveryId.includes('.')) return { valid: false, reason: 'invalid_signature' };
+    // An empty secret is a misconfigured receiver: never verify with an empty key.
+    if (!vector.secret) return { valid: false, reason: 'invalid_signature' };
     const expected = createHmac('sha256', Buffer.from(vector.secret, 'utf8'))
         .update(`${timestampHeader}.${deliveryId}.`, 'utf8')
         .update(Buffer.from(vector.body, 'utf8'))
@@ -61,19 +67,22 @@ function verifyHmac(vector: HmacSignatureVector) {
     return { valid: true, delivery_id: deliveryId, timestamp };
 }
 
+/** Every failure reason, checked against the type: a new reason fails to compile until it is listed here. */
+const KEY_SIGNATURE_FAILURES: Record<WebhookKeySignatureFailure, true> = {
+    account_mismatch: true,
+    invalid_signature: true,
+    invalid_timestamp: true,
+    missing_header: true,
+    project_mismatch: true,
+    timestamp_out_of_tolerance: true,
+    unknown_key: true,
+    unsupported_version: true,
+};
+
 describe('shared webhook signature vectors', () => {
     it('cover every failure reason of the public-key scheme', () => {
         const reasons = new Set(vectors.key_signature.map((vector) => vector.expected.reason).filter(Boolean));
-        expect([...reasons].sort()).toEqual([
-            'account_mismatch',
-            'invalid_signature',
-            'invalid_timestamp',
-            'missing_header',
-            'project_mismatch',
-            'timestamp_out_of_tolerance',
-            'unknown_key',
-            'unsupported_version',
-        ]);
+        expect([...reasons].sort()).toEqual(Object.keys(KEY_SIGNATURE_FAILURES).sort());
     });
 
     it.each(vectors.key_signature.map((vector) => [vector.name, vector] as const))(
