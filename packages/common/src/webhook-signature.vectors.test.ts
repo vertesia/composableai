@@ -48,6 +48,8 @@ function verifyHmac(vector: HmacSignatureVector) {
     if (Math.abs(vector.now - timestamp) > (vector.tolerance_seconds ?? 900)) {
         return { valid: false, reason: 'timestamp_out_of_tolerance' };
     }
+    // A dot would make the boundary between the delivery id and the body ambiguous; delivery ids never hold one.
+    if (deliveryId.includes('.')) return { valid: false, reason: 'invalid_signature' };
     const expected = createHmac('sha256', Buffer.from(vector.secret, 'utf8'))
         .update(`${timestampHeader}.${deliveryId}.`, 'utf8')
         .update(Buffer.from(vector.body, 'utf8'))

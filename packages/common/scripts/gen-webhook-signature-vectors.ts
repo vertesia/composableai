@@ -499,6 +499,8 @@ async function main() {
     ];
 
     const hmac = hmacHeaders(HMAC_SECRET, BODY);
+    const dottedBody = '{"event_name":"content.created","id":"1"}';
+    const dotted = hmacHeaders(HMAC_SECRET, dottedBody);
     const hmacSignature: HmacSignatureVector[] = [
         {
             name: 'valid',
@@ -561,6 +563,20 @@ async function main() {
             secret: HMAC_SECRET,
             body: BODY,
             headers: { ...hmac, 'X-Vertesia-Delivery-Id': 'another-delivery' },
+            now: NOW,
+            expected: invalid('invalid_signature'),
+        },
+        {
+            name: 'delivery_id_holds_separator',
+            description:
+                'The boundary between the delivery id and the body moved: the same HMAC covers a delivery id holding ' +
+                'a dot and the rest of the body. Delivery ids never hold a dot, so reject one that does.',
+            secret: HMAC_SECRET,
+            body: dottedBody.slice(dottedBody.indexOf('.') + 1),
+            headers: {
+                ...dotted,
+                'X-Vertesia-Delivery-Id': `${HMAC_DELIVERY_ID}.${dottedBody.slice(0, dottedBody.indexOf('.'))}`,
+            },
             now: NOW,
             expected: invalid('invalid_signature'),
         },
