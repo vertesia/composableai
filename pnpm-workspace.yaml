@@ -59,7 +59,8 @@ packageExtensions:
 
 overrides:
   # GHSA-474x-hrwr-fgx4: bound CPU use when scanning unterminated stop-node tags.
-  "fast-xml-parser@>=5.0.0 <5.12.0": 5.12.0
+  # GHSA-7cfw-w2rf-f3jc: quadratic-time XMLValidator attribute scanning with default options.
+  "fast-xml-parser@>=5.0.0 <5.12.1": 5.12.1
   # GHSA-68fv-2mgg-jv7q: validate indexed source-map section offsets.
   "source-map-js@<1.2.2": 1.2.2
   # GHSA-238p-pmpm-9mq7: prevent prototype pollution from bypassing trust restrictions.
@@ -86,6 +87,16 @@ overrides:
   # ============================
   # Standard CVE overrides
   # ============================
+  # GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-v674-7268-hvqh and
+  # GHSA-7487-9gcw-9w8w: crashes and unbounded buffering on crafted frames (firebase > @firebase/database >
+  # faye-websocket). All are fixed in 0.8.1; 0.8.2 is the latest release outside the cooldown.
+  "websocket-driver@<0.8.1": 0.8.2
+  # GHSA-6jpm-p5cq-9q44: input source map sourcesContent leaked into the output (vite).
+  "terser@>=5.0.0 <5.51.3": 5.51.4
+  # GHSA-25mm-r35j-6hgm: sync-stream extraction never ends after a failing entry. Only 7.5.22 and later 7.x
+  # releases are affected and 8.x is an API rewrite, so stay on 7.5.21 (@vercel/node > @vercel/nft >
+  # @mapbox/node-pre-gyp, which accepts ^7.4.0). 7.5.22 only let `transform` be falsy.
+  "tar@>=7.5.22 <8.0.0": 7.5.21
   "@ungap/structured-clone@<=1.3.0": ^1.3.1 #CWE-502 and package deprecation, won't show as CVE.
   # GHSA-rmxm-3fg6-px4f: serveStatic decoded the request path twice, bypassing middleware on static paths.
   # No 1.x release is patched; the previous floor already moved 1.x consumers to 2.x.
@@ -149,8 +160,10 @@ overrides:
   # The exception is ts-morph 12 (create-plugin's @vercel/node): @ts-morph/common 0.11 calls the
   # minimatch 3 default export, but only from in-memory file system globbing, which @vercel/node
   # never uses (it reads one entrypoint from disk). Every @vercel/node release still pins ts-morph 12.
-  "minimatch@<11.0.1": ^11.0.1
-  "glob@>=9.0.0 <14.0.2": ^14.0.2
+  # GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75: further minimatch 11 DoS fixes (11.0.8).
+  # GHSA-qxr8-q827-836c: glob ignore patterns skip the braceExpandMax limit, fixed in 14.0.6.
+  "minimatch@<11.0.8": ^11.0.8
+  "glob@>=9.0.0 <14.0.6": ^14.0.6
 
 # Share package directories across local worktrees.
 virtualStoreType: global
