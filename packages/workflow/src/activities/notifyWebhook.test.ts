@@ -4,13 +4,20 @@ import type { VertesiaClient } from '@vertesia/client';
 import {
     ApiVersions,
     type AuthTokenPayload,
+    buildWebhookKeySigningInput,
     ContentEventName,
     type DSLActivityExecutionPayload,
     PrincipalType,
+    verifyWebhookKeySignature,
     type WebHookSpec,
 } from '@vertesia/common';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setOutboundFetch } from '../security/ssrf.js';
+import {
+    setWebhookDeliverySigner,
+    type WebhookDeliverySignatureRequest,
+    type WebhookDeliverySigner,
+} from '../utils/webhookDeliverySigner.js';
 import {
     MAX_ERROR_BODY_BYTES,
     type NotifyWebhookParams,
@@ -763,5 +770,98 @@ describe('Webhook should be notified', () => {
             message: 'OK',
             url: 'https://vertesia.test',
         });
+    });
+});
+
+describe('public-key webhook signature', () => {
+    async function createSigner() {
+        const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+        const jwk = { ...(await crypto.subtle.exportKey('jwk', pair.publicKey)), kid: 'staging:1' };
+        const requests: WebhookDeliverySignatureRequest[] = [];
+        const signer: WebhookDeliverySigner = async (request) => {
+            requests.push(request);
+            const timestamp = Math.floor(Date.now() / 1000);
+            const signature = await crypto.subtle.sign(
+                { name: 'ECDSA', hash: 'SHA-256' },
+                pair.privateKey,
+                new TextEncoder().encode(buildWebhookKeySigningInput({ timestamp, ...request })),
+            );
+            return { signature: Buffer.from(signature).toString('base64url'), key_id: jwk.kid, timestamp };
+        };
+        return { signer, requests, jwks: { keys: [jwk] } };
+    }
+
+    function okResponse(): Response {
+        return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: defaultParams.webhook,
+            headers: new Headers(),
+        } as Response;
+    }
+
+    function sentRequest(): { body: string; headers: Record<string, string> } {
+        const init = mockFetch.mock.calls[0]?.[1] as RequestInit;
+        return { body: init.body as string, headers: init.headers as Record<string, string> };
+    }
+
+    afterEach(() => {
+        setWebhookDeliverySigner(undefined);
+    });
+
+    it('signs a workflow notification with a delivery id per run and event', async () => {
+        const { signer, requests, jwks } = await createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        const { body, headers } = sentRequest();
+        expect(requests).toEqual([
+            expect.objectContaining({ account_id: 'unset', project_id: 'unset', delivery_id: 'wf_run_id:completed' }),
+        ]);
+        await expect(
+            verifyWebhookKeySignature({ body, headers, jwks, expectedProjectId: 'unset' }),
+        ).resolves.toMatchObject({ valid: true, delivery_id: 'wf_run_id:completed' });
+    });
+
+    it('keeps the delivery id the event bus set, next to its HMAC headers', async () => {
+        const { signer, jwks } = await createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                body: '{"event_id":"e1"}',
+                headers: { 'X-Vertesia-Delivery-Id': '6650a1b2c3d4e5f601234567', 'X-Vertesia-Signature': 'v1=abc' },
+            }),
+        );
+
+        const { body, headers } = sentRequest();
+        expect(headers['X-Vertesia-Signature']).toBe('v1=abc');
+        await expect(verifyWebhookKeySignature({ body, headers, jwks })).resolves.toMatchObject({
+            valid: true,
+            delivery_id: '6650a1b2c3d4e5f601234567',
+        });
+    });
+
+    it('sends the request unsigned when the host cannot sign', async () => {
+        setWebhookDeliverySigner(async () => undefined);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        expect(Object.keys(sentRequest().headers)).not.toContain('X-Vertesia-Webhook-Signature');
+    });
+
+    it('fails the attempt without calling the receiver when signing fails', async () => {
+        setWebhookDeliverySigner(async () => {
+            throw new Error('STS unavailable');
+        });
+
+        await expect(testEnv.run(notifyWebhook, createTestPayload())).rejects.toThrow('STS unavailable');
+        expect(mockFetch).not.toHaveBeenCalled();
     });
 });

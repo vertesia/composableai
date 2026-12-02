@@ -1,5 +1,5 @@
 import { ActivityFailure, ApplicationFailure, isCancellation, log, workflowInfo } from '@temporalio/workflow';
-import type { WebHookSpec, WorkflowExecutionPayload } from '@vertesia/common';
+import { type WebHookSpec, type WorkflowExecutionPayload, withWorkflowNotificationDeliveryId } from '@vertesia/common';
 import type * as activities from '../activities/notifyWebhook.js';
 import { dslProxyActivities } from '../dsl/dslProxyActivities.js';
 import { WF_NON_RETRYABLE_ERRORS } from '../errors.js';
@@ -60,6 +60,11 @@ export async function notifyWebhookWorkflow(
         return { notifications: [], message: 'No webhooks to notify' };
     }
 
+    // The activity signs each notification with the delivery id of the run and event; the second and later ones of
+    // this batch get their position in it, so a receiver does not drop them as retries of the first.
+    const withDeliveryId = (headers: Record<string, string> | undefined) =>
+        withWorkflowNotificationDeliveryId(headers, workflowRunId, eventName, notifications.length);
+
     for (const request of requests) {
         const target = webhookLogTarget(request.url);
         targets.push(target);
@@ -71,7 +76,7 @@ export async function notifyWebhookWorkflow(
             workflow_run_id: workflowRunId,
             event_name: eventName,
             body: request.body,
-            headers: request.headers,
+            headers: withDeliveryId(request.headers),
             timeout_ms: request.timeout_ms,
             auth_mode: request.auth_mode,
         }).then((res) => {
@@ -91,6 +96,7 @@ export async function notifyWebhookWorkflow(
             workflow_id: workflowId,
             workflow_run_id: workflowRunId,
             event_name: eventName,
+            headers: withDeliveryId(undefined),
             detail: {
                 object_ids: objectIds,
                 data,
