@@ -296,8 +296,13 @@ export async function fetchComposableToken(
                 throw new Error('Failed to ensure user exists');
             }
 
-            // The invitation, if any, is claimed: the link's secret has served.
-            clearInviteLinkSecret();
+            // Forget the link's secret only once Studio says it claimed the invitation: a sign-in with another
+            // identity (which may have had an invitation of its own) leaves it for a retry. An older Studio never
+            // says so, and the secret then lasts as long as the tab.
+            const ensured = (await ensureResponse.json().catch(() => undefined)) as
+                | { invite_link_claimed?: unknown }
+                | undefined;
+            if (ensured?.invite_link_claimed === true) clearInviteLinkSecret();
 
             // User created/exists - retry token generation
             Env.logger.debug('User ensured - retrying token generation', {

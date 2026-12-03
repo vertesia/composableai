@@ -412,6 +412,30 @@ describe('getComposableToken', () => {
         expect((init as RequestInit | undefined)?.body).toBe(expectedBody);
     });
 
+    it.each([
+        ['keeps', { action: 'created' }, 'link-secret'],
+        ['forgets', { action: 'created', invite_link_claimed: true }, undefined],
+    ])('%s the stashed link secret after ensure-user answers %j', async (_verb, answer, remaining) => {
+        const identityToken = makeJwt({ email: 'jb@example.com' });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+            .mockResolvedValueOnce(new Response(JSON.stringify(answer), { status: 201 }))
+            .mockResolvedValue(new Response('unavailable', { status: 503 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const { fetchComposableToken } = await importComposableAuth();
+            const { readInviteLinkSecret, stashInviteLinkSecret } = await import('./inviteLink');
+            stashInviteLinkSecret(new URL('https://cloud.test/?a=account-id#invite=link-secret'));
+            await fetchComposableToken(async () => identityToken).catch(() => undefined);
+
+            expect(readInviteLinkSecret('https://cloud.test/')).toBe(remaining);
+        } finally {
+            sessionStorage.clear();
+        }
+    });
+
     it("falls back to the token's email claim when Studio sends no address", async () => {
         const identityToken = makeJwt({ email: 'leon@example.com', name: 'Leon' });
         vi.stubGlobal(
