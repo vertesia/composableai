@@ -928,6 +928,17 @@ describe('Standard Webhooks signature', () => {
         expect(sentRequest().headers['webhook-signature']).toBeUndefined();
     });
 
+    it('never signs a raw body with a notification secret, even one scheduled without the unsigned flag', async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload({ body: '{"event_id":"e1"}' }));
+
+        expect(requests).toEqual([]);
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
     it('never sends a signed subscription unsigned', async () => {
         const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g1'] };
 

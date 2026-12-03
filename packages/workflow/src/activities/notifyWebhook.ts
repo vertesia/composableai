@@ -230,7 +230,9 @@ export async function notifyWebhook(
         workflow_run_id: params.workflow_run_id,
         event_name: params.event_name,
         ...(params.signing ? { signing: params.signing } : {}),
-        ...(params.unsigned ? { unsigned: true } : {}),
+        // A raw body is the caller's, not a notification this activity formatted: never signed with a notification
+        // endpoint's secret. This also covers an event-bus delivery scheduled before the `unsigned` flag existed.
+        ...(params.unsigned || params.body !== undefined ? { unsigned: true } : {}),
     });
     log.debug(signed ? 'Webhook request signed' : 'Webhook request sent unsigned', { url: logTarget });
 
