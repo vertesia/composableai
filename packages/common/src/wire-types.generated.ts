@@ -763,6 +763,7 @@ export type AppVersionRecord = {
     screenshot_artifact?: string | undefined;
     checks?: string[] | undefined;
     created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     built_at?: string | undefined;
@@ -1330,6 +1331,8 @@ export type AppManifest = {
     access_control?: AppAccessControl | undefined;
     id: string;
     account?: string | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -1403,6 +1406,8 @@ export type AppInstallation = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -1443,6 +1448,8 @@ export type AppInstallationWithManifest = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     manifest: AppManifest;
@@ -1485,6 +1492,8 @@ export type AppInstallationListEntry = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     manifest: AppManifest | null;
