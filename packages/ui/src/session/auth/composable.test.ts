@@ -385,6 +385,31 @@ describe('getComposableToken', () => {
         expect(error).toMatchObject({
             message: 'Customer-domain user requires an invite to join',
             email: 'sam@example.gov',
+            inviteLinkRequired: false,
+        });
+    });
+
+    it.each([
+        ['an invitation this sign-in cannot claim', { errorCode: 'invite_link_required' }, true],
+        ['no invitation', { errorCode: undefined }, false],
+    ])('tells %s apart by the error code of the 403', async (_label, body, inviteLinkRequired) => {
+        const identityToken = makeJwt({ email: 'jb@example.com' });
+        vi.stubGlobal(
+            'fetch',
+            vi
+                .fn()
+                .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+                .mockResolvedValueOnce(Response.json({ status: 403, ...body }, { status: 403 })),
+        );
+
+        const { fetchComposableToken, InviteRequiredError } = await importComposableAuth();
+        const error = await fetchComposableToken(async () => identityToken).catch((caught) => caught);
+
+        expect(error).toBeInstanceOf(InviteRequiredError);
+        expect(error).toMatchObject({
+            message: 'Customer-domain user requires an invite to join',
+            email: 'jb@example.com',
+            inviteLinkRequired,
         });
     });
 

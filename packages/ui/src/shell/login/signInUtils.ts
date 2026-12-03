@@ -1,5 +1,10 @@
 import { Env } from '@vertesia/ui/env';
-import { getFirebaseAuth, setFirebaseTenant, stashInviteLinkSecretFromPage } from '@vertesia/ui/session';
+import {
+    getFirebaseAuth,
+    InviteRequiredError,
+    setFirebaseTenant,
+    stashInviteLinkSecretFromPage,
+} from '@vertesia/ui/session';
 import { FirebaseError } from 'firebase/app';
 import {
     type AuthProvider,
@@ -344,6 +349,19 @@ export function isInviteRequiredError(err: unknown): boolean {
     for (let depth = 0; current != null && depth < 8; depth++) {
         const msg = current instanceof Error ? current.message : String(current);
         if (msg.includes('Customer-domain user requires an invite to join')) return true;
+        current = current instanceof Error ? current.cause : undefined;
+    }
+    return false;
+}
+
+/**
+ * Whether the invite-required 403 says an invitation exists that this sign-in method cannot claim on its own, so the
+ * user should open the invitation email's link. Walks the `cause` chain like {@link isInviteRequiredError}.
+ */
+export function isInviteLinkRequiredError(err: unknown): boolean {
+    let current: unknown = err;
+    for (let depth = 0; current != null && depth < 8; depth++) {
+        if (current instanceof InviteRequiredError) return current.inviteLinkRequired;
         current = current instanceof Error ? current.cause : undefined;
     }
     return false;
