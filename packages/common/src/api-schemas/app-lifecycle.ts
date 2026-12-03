@@ -1067,7 +1067,23 @@ export const AppVersionRecordSchema = z
         source_file_count: z.number().optional(),
         screenshot_artifact: z.string().optional(),
         checks: z.array(z.string()).optional(),
-        created_by: z.string().optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    "Who recorded the version, as a principal reference. For a build an agent ran on a user's " +
+                    "behalf, that user. Older versions may hold the build agent's token ref " +
+                    'instead, which names that user after its fourth `:`.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the version record (a promotion, for example), as a principal reference. ' +
+                    'Absent when no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         built_at: z.string().optional(),

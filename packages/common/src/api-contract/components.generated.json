@@ -25318,7 +25318,12 @@
         }
       },
       "created_by": {
-        "type": "string"
+        "type": "string",
+        "description": "Who recorded the version, as a principal reference. For a build an agent ran on a user's behalf, that user. Older versions may hold the build agent's token ref instead, which names that user after its fourth `:`."
+      },
+      "updated_by": {
+        "type": "string",
+        "description": "Who last changed the version record (a promotion, for example), as a principal reference. Absent when no change was attributed."
       },
       "created_at": {
         "type": "string"
@@ -28811,6 +28816,10 @@
         "type": "string",
         "description": "Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an agent created it on a user's behalf, this is that user. Set by the server when the app is created and never changed: it is not part of a create or update request, and a request that sends it is rejected. Absent for apps whose creator was not recorded, and for apps the caller's account does not own."
       },
+      "updated_by": {
+        "type": "string",
+        "description": "Who last changed the app record (its manifest, a promotion or a deployment alias), as a principal reference such as `user:<id>` or `apikey:<id>`. Set by the server: it is not part of a create or update request. Absent when no change was attributed, and for apps the caller's account does not own."
+      },
       "created_at": {
         "type": "string"
       },
@@ -30179,6 +30188,14 @@
         "$ref": "#/components/schemas/AppAccessControl",
         "description": "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies."
       },
+      "created_by": {
+        "type": "string",
+        "description": "Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by the server. Absent for installations created before it was recorded."
+      },
+      "updated_by": {
+        "type": "string",
+        "description": "Who last changed the installation, as a principal reference. Set by the server. Absent when no change was attributed."
+      },
       "created_at": {
         "type": "string"
       },
@@ -30354,6 +30371,14 @@
       "access_control": {
         "$ref": "#/components/schemas/AppAccessControl",
         "description": "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies."
+      },
+      "created_by": {
+        "type": "string",
+        "description": "Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by the server. Absent for installations created before it was recorded."
+      },
+      "updated_by": {
+        "type": "string",
+        "description": "Who last changed the installation, as a principal reference. Set by the server. Absent when no change was attributed."
       },
       "created_at": {
         "type": "string"
@@ -30534,6 +30559,14 @@
       "access_control": {
         "$ref": "#/components/schemas/AppAccessControl",
         "description": "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies."
+      },
+      "created_by": {
+        "type": "string",
+        "description": "Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by the server. Absent for installations created before it was recorded."
+      },
+      "updated_by": {
+        "type": "string",
+        "description": "Who last changed the installation, as a principal reference. Set by the server. Absent when no change was attributed."
       },
       "created_at": {
         "type": "string"
