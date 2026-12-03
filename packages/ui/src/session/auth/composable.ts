@@ -160,6 +160,20 @@ function canUseVertesiaTokenDirectly(token: string, accountId?: string, projectI
     return true;
 }
 
+/**
+ * The secret of the invitation email's link: the email opens the app with `?invite=<secret>`, and Central Auth
+ * returns to that same URL. Studio accepts it in `/auth/ensure-user` as proof that the sign-in came through the
+ * invited mailbox, so a provider that does not verify the address (Microsoft, password) can still claim the
+ * invitation.
+ */
+export function readInviteLinkSecret(href: string = window.location.href): string | undefined {
+    try {
+        return new URL(href).searchParams.get('invite') || undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 export async function fetchComposableToken(
     getIdToken: () => Promise<string | null | undefined>,
     accountId?: string,
@@ -231,12 +245,15 @@ export async function fetchComposableToken(
                 },
             });
 
+            const inviteSecret = readInviteLinkSecret();
             const ensureResponse = await fetch(`${Env.endpoints.studio}/auth/ensure-user`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${idToken}`,
                     'Content-Type': 'application/json',
                 },
+                // An older Studio reads no body and applies its provider rule alone.
+                ...(inviteSecret ? { body: JSON.stringify({ invite_secret: inviteSecret }) } : {}),
             });
 
             if (ensureResponse.status === 412) {

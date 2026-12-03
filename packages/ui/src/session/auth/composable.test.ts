@@ -388,6 +388,30 @@ describe('getComposableToken', () => {
         });
     });
 
+    it.each([
+        ['/?a=account-id&invite=link-secret', JSON.stringify({ invite_secret: 'link-secret' })],
+        ['/?a=account-id', undefined],
+    ])('sends the invitation link secret of %s to ensure-user', async (path, expectedBody) => {
+        history.replaceState({}, '', path);
+        const identityToken = makeJwt({ email: 'jb@example.com' });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+            .mockResolvedValueOnce(new Response('Self-service signup is disabled', { status: 403 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const { fetchComposableToken } = await importComposableAuth();
+            await fetchComposableToken(async () => identityToken).catch(() => undefined);
+        } finally {
+            history.replaceState({}, '', '/');
+        }
+
+        const [url, init] = fetchMock.mock.calls[1] ?? [];
+        expect(url).toBe('https://studio-server-dev-feat-appgen.api.dev1.vertesia.io/auth/ensure-user');
+        expect((init as RequestInit | undefined)?.body).toBe(expectedBody);
+    });
+
     it("falls back to the token's email claim when Studio sends no address", async () => {
         const identityToken = makeJwt({ email: 'leon@example.com', name: 'Leon' });
         vi.stubGlobal(
