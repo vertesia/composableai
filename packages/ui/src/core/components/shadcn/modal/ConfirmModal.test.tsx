@@ -15,7 +15,9 @@ function deferred() {
 }
 
 function renderModal(
-    props: Pick<ComponentProps<typeof ConfirmModal>, 'onConfirm' | 'isLoading'> & { onCancel?: () => void },
+    props: Pick<ComponentProps<typeof ConfirmModal>, 'onConfirm' | 'isLoading' | 'noCloseButton'> & {
+        onCancel?: () => void;
+    },
 ) {
     const onCancel = props.onCancel ?? vi.fn();
     renderWithProviders(
@@ -26,6 +28,7 @@ function renderModal(
             onConfirm={props.onConfirm}
             onCancel={onCancel}
             isLoading={props.isLoading}
+            noCloseButton={props.noCloseButton}
         />,
     );
     return {
@@ -108,5 +111,17 @@ describe('ConfirmModal', () => {
         const { cancel, onCancel } = renderModal({ onConfirm: vi.fn() });
         fireEvent.click(cancel());
         expect(onCancel).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the close button at the top unless asked not to', () => {
+        const { unmount } = renderWithProviders(
+            <ConfirmModal isOpen title="Promote Version" content="Promote?" onConfirm={vi.fn()} onCancel={vi.fn()} />,
+        );
+        expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+        unmount();
+
+        const { cancel } = renderModal({ onConfirm: vi.fn(), noCloseButton: true });
+        expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+        expect(cancel()).toBeTruthy();
     });
 });

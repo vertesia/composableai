@@ -2402,6 +2402,14 @@ interface Checks {
         W.StripeBillingDisabled,
         z.infer<typeof import('./api-schemas/account.js').StripeBillingDisabledSchema>
     >;
+    NotificationSigning: Same<
+        W.NotificationSigning,
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningSchema>
+    >;
+    NotificationSigningMutationResponse: Same<
+        W.NotificationSigningMutationResponse,
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningMutationResponseSchema>
+    >;
     NotificationKind: Same<
         W.NotificationKind,
         z.infer<typeof import('./api-schemas/notifications.js').NotificationKindSchema>
@@ -7688,6 +7696,14 @@ interface Checks {
         W.ApiComponentTypes['NotificationStreamEvent'],
         z.infer<typeof import('./api-schemas/notifications.js').NotificationStreamEventSchema>
     >;
+    'component:NotificationSigning': Same<
+        W.ApiComponentTypes['NotificationSigning'],
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningSchema>
+    >;
+    'component:NotificationSigningMutationResponse': Same<
+        W.ApiComponentTypes['NotificationSigningMutationResponse'],
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningMutationResponseSchema>
+    >;
     'component:ColumnLayout': Same<
         W.ApiComponentTypes['ColumnLayout'],
         z.infer<typeof import('./api-schemas/store.js').ColumnLayoutSchema>
@@ -12538,6 +12554,8 @@ const checks: Checks = {
     StripeBillingStatusResponse: true,
     StripeBillingEnabled: true,
     StripeBillingDisabled: true,
+    NotificationSigning: true,
+    NotificationSigningMutationResponse: true,
     NotificationKind: true,
     NotificationCategory: true,
     NotificationChannel: true,
@@ -13941,6 +13959,8 @@ const checks: Checks = {
     'component:NotificationChannelPreferences': true,
     'component:NotificationPreferences': true,
     'component:NotificationStreamEvent': true,
+    'component:NotificationSigning': true,
+    'component:NotificationSigningMutationResponse': true,
     'component:ColumnLayout': true,
     'component:ContentTypeEditingPolicy': true,
     'component:ContentObjectTypeStatus': true,
@@ -14994,6 +15014,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3105);
+        expect(Object.keys(checks)).toHaveLength(3109);
     });
 });
