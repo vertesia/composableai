@@ -35,11 +35,29 @@ describe('invitation link secret', () => {
         expect(readInviteLinkSecret()).toBe('link-secret');
     });
 
-    it('forgets the secret of an earlier link when a sign-in starts from a page without one', () => {
-        stashInviteLinkSecret(new URL('https://cloud.test/?a=account-1#invite=earlier'));
-        stashInviteLinkSecret(new URL('https://cloud.test/?a=account-2'));
+    it('keeps the stash for a retried sign-in on the same page', () => {
+        window.history.replaceState(null, '', '/?a=account-1#invite=link-secret');
+        stashInviteLinkSecretFromPage();
+
+        // A second attempt starts from the page the first one left, without the secret.
+        stashInviteLinkSecretFromPage();
+        authReturnUrl();
+
+        expect(readInviteLinkSecret()).toBe('link-secret');
+    });
+
+    it('never presents the secret stashed for another account', () => {
+        stashInviteLinkSecret(new URL('https://cloud.test/?a=account-1#invite=for-account-1'));
 
         expect(readInviteLinkSecret('https://cloud.test/?a=account-2')).toBeUndefined();
+        expect(readInviteLinkSecret('https://cloud.test/')).toBeUndefined();
+        expect(readInviteLinkSecret('https://cloud.test/?a=account-1')).toBe('for-account-1');
+    });
+
+    it("prefers the page's own link over a stashed secret", () => {
+        stashInviteLinkSecret(new URL('https://cloud.test/?a=account-1#invite=earlier'));
+
+        expect(readInviteLinkSecret('https://cloud.test/?a=account-1#invite=current')).toBe('current');
     });
 
     it('reads the secret from the URL when nothing was stashed', () => {
@@ -48,15 +66,14 @@ describe('invitation link secret', () => {
         expect(readInviteLinkSecret('https://cloud.test/')).toBeUndefined();
     });
 
-    it('prefers the stashed secret and forgets it once cleared', () => {
-        stashInviteLinkSecret(new URL('https://cloud.test/#invite=stashed'));
-
-        expect(readInviteLinkSecret('https://cloud.test/?invite=from-url')).toBe('stashed');
+    it('forgets the stashed secret once cleared', () => {
+        stashInviteLinkSecret(new URL('https://cloud.test/?a=account-1#invite=stashed'));
         clearInviteLinkSecret();
-        expect(readInviteLinkSecret('https://cloud.test/')).toBeUndefined();
+
+        expect(readInviteLinkSecret('https://cloud.test/?a=account-1')).toBeUndefined();
     });
 
-    it('removes the parameter from the fragment or the query, keeping the rest', () => {
+    it('removes only the parameter, and leaves a fragment without it as it is', () => {
         const inFragment = new URL('https://cloud.test/?a=1#invite=s&tab=x');
         stashInviteLinkSecret(inFragment);
         expect(inFragment.toString()).toBe('https://cloud.test/?a=1#tab=x');
@@ -64,6 +81,9 @@ describe('invitation link secret', () => {
         const inQuery = new URL('https://cloud.test/?invite=&a=1');
         stashInviteLinkSecret(inQuery);
         expect(inQuery.search).toBe('?a=1');
-        expect(readInviteLinkSecret('https://cloud.test/')).toBeUndefined();
+
+        const tab = new URL('https://cloud.test/analytics#cost');
+        stashInviteLinkSecret(tab);
+        expect(tab.hash).toBe('#cost');
     });
 });
