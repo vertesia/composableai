@@ -3,6 +3,7 @@
  */
 import {
     type AuthTokenPayload,
+    INVITE_LINK_REQUIRED_ERROR_CODE,
     NO_ACCESSIBLE_ACCOUNT_ERROR_CODE,
     REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE,
     RESTRICTED_ENVIRONMENT_ERROR_CODE,
@@ -278,9 +279,14 @@ export async function fetchComposableToken(
                         project_id: projectId,
                     },
                 });
+                // A pending invitation this sign-in cannot claim on its own carries a code; an older Studio sends none.
+                const refusal = (await ensureResponse.json().catch(() => undefined)) as
+                    | { errorCode?: unknown }
+                    | undefined;
                 throw new InviteRequiredError(
                     'Customer-domain user requires an invite to join',
                     jwtDecode<{ email?: string }>(idToken).email,
+                    refusal?.errorCode === INVITE_LINK_REQUIRED_ERROR_CODE,
                 );
             }
 
@@ -649,10 +655,16 @@ export class UserNotFoundError extends Error {
 export class InviteRequiredError extends Error {
     /** The address from the ID token, when it carries one. */
     email?: string;
-    constructor(message: string, email?: string) {
+    /**
+     * Studio found a pending invitation for the address that this sign-in method cannot claim on its own: the user
+     * should open the link in the invitation email (see `INVITE_LINK_REQUIRED_ERROR_CODE`).
+     */
+    inviteLinkRequired: boolean;
+    constructor(message: string, email?: string, inviteLinkRequired = false) {
         super(message);
         this.name = 'InviteRequiredError';
         this.email = email;
+        this.inviteLinkRequired = inviteLinkRequired;
     }
 }
 
