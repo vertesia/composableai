@@ -32,9 +32,9 @@ and deployment settings; do not replace the entire app with a fresh scaffold.
 ### 1. Upgrade dependencies together
 
 Upgrade the app's `@vertesia/*` dependencies and dev dependencies to the same published release
-cohort (1.6 or later), including `@vertesia/ui`, `@vertesia/tools-admin-ui`, `@vertesia/client`, `@vertesia/common`,
-`@vertesia/tools-sdk`, `@vertesia/build-tools`, and `@vertesia/plugin-builder`, and `@llumiverse/common`
-to the version that cohort pins. If Vertesia's App Builder maintains the app, use the versions a new app
+cohort (1.6 or later), including `@vertesia/ui`, `@vertesia/tools-admin-ui`, `@vertesia/client`,
+`@vertesia/common`, `@vertesia/tools-sdk`, `@vertesia/build-tools`, and `@vertesia/plugin-builder`, and
+`@llumiverse/common` to the version that cohort pins. If Vertesia's App Builder maintains the app, use the versions a new app
 of your Vertesia platform gets today, which the App Builder reads from its current template.
 
 The new template imports exports that older packages do not provide. In particular, the updated admin
@@ -62,9 +62,13 @@ export default defineAppBranding({
 Add those assets beside the configuration. Paths resolve relative to this file and are embedded by
 the Vite adapter, including for first paint and gateway version paths. Missing local assets fail the
 build. To retain the template's Vertesia appearance, copy its branding configuration: it references
-`@vertesia/ui/assets/*`, which the adapter embeds from the installed UI package. Remove the old
-`public/logo-light.png`, `public/logo-dark.png`, `public/icon.svg`, and `public/favicon.ico` copies once
-no custom code references them. Remove the hardcoded favicon link from `index.html`; the configured
+`@vertesia/ui/assets/*`, which the adapter embeds from the installed UI package.
+
+The 1.5 template kept the app's logos and icon in `public/logo-light.png`, `public/logo-dark.png`,
+`public/icon.svg`, and `public/favicon.ico`. If the app replaced any of them with its own, they are the
+app's branding: move them into `src/modules/app/branding/assets/` and point `logo`, `loadingIcon` and
+`favicon` at them before anything else, so the app keeps its look. Then remove the `public/` copies once
+no custom code references them, and remove the hardcoded favicon link from `index.html`; the configured
 `favicon` now supplies it.
 
 Create `src/modules/app/branding/screens.ts`:
