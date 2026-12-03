@@ -38,6 +38,17 @@ export function stashInviteLinkSecret(url: URL): void {
     }
 }
 
+/**
+ * {@link stashInviteLinkSecret} for the page itself, also removing the secret from the address bar: an identity
+ * provider redirect (Firebase's `signInWithRedirect`) sends the current URL along, where it would be recorded.
+ */
+export function stashInviteLinkSecretFromPage(): void {
+    const url = new URL(window.location.href);
+    const before = url.toString();
+    stashInviteLinkSecret(url);
+    if (url.toString() !== before) window.history.replaceState(window.history.state, '', url);
+}
+
 /** The secret stashed when the sign-in started, else the one in the current URL. */
 export function readInviteLinkSecret(href: string = window.location.href): string | undefined {
     try {

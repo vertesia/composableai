@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { authReturnUrl } from './domainRouting';
-import { clearInviteLinkSecret, readInviteLinkSecret, stashInviteLinkSecret } from './inviteLink';
+import {
+    clearInviteLinkSecret,
+    readInviteLinkSecret,
+    stashInviteLinkSecret,
+    stashInviteLinkSecretFromPage,
+} from './inviteLink';
 
 describe('invitation link secret', () => {
     afterEach(() => {
@@ -17,6 +22,16 @@ describe('invitation link secret', () => {
 
         // The broker sends the browser back to the return URL, which no longer carries the secret.
         window.history.replaceState(null, '', returnUrl.pathname + returnUrl.search);
+        expect(readInviteLinkSecret()).toBe('link-secret');
+    });
+
+    it('removes the secret from the address bar before an identity provider redirect', () => {
+        window.history.replaceState(null, '', '/projects?a=account-1#invite=link-secret');
+
+        stashInviteLinkSecretFromPage();
+
+        expect(window.location.href).not.toContain('link-secret');
+        expect(window.location.pathname + window.location.search).toBe('/projects?a=account-1');
         expect(readInviteLinkSecret()).toBe('link-secret');
     });
 
