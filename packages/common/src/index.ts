@@ -123,6 +123,7 @@ export * from './sts-token-types.js';
 export * from './tenant.js';
 export * from './token-version.js';
 export * from './tool-execution.js';
+export { containsSecretValue, isScreenableSecret } from './tool-secret-echo.js';
 export * from './tools.js';
 export * from './training.js';
 export * from './transient-tokens.js';
@@ -133,6 +134,7 @@ export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';
 export * from './views.js';
+export * from './webhook-signature.js';
 export * from './workflow-analytics.js';
 
 export type { WorkflowUsageClass, WorkflowUsageQuery, WorkflowUsageStanding } from './workflow-usage.js';

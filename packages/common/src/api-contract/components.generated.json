@@ -25118,6 +25118,13 @@
       "approval_class": {
         "$ref": "#/components/schemas/AgentToolApprovalClass",
         "description": "Approval classification used by interactive agent approval modes. Use `requires_confirmation` for actions that must prompt even in full-control mode."
+      },
+      "required_secrets": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Names of the project tool secrets this tool reads from `metadata.secrets`. Only these are sent to it, and a call is refused before it is sent while one of them is missing or not shared with the app."
       }
     },
     "required": [
@@ -26529,7 +26536,189 @@
   },
   "SecretKind": {
     "type": "string",
-    "const": "website_credential"
+    "enum": [
+      "website_credential",
+      "tool_secret"
+    ],
+    "description": "website_credential: a login a browser-use agent fills into a page. tool_secret: an opaque value the platform delivers to the tools of the allowed apps when an agent calls them; nobody can read it back."
+  },
+  "ToolSecretName": {
+    "type": "string",
+    "pattern": "^(?![0-9a-f]{24}$)[a-z][a-z0-9_]{0,63}$",
+    "description": "Lowercase snake_case, unique in the project, fixed once created. Tools read the value under this name."
+  },
+  "ToolSecretApprovalTarget": {
+    "type": "object",
+    "properties": {
+      "app_id": {
+        "type": "string"
+      },
+      "installation_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "hosts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "app_id",
+      "installation_ids",
+      "hosts"
+    ]
+  },
+  "ToolSecretApprovalTargetsResponse": {
+    "type": "object",
+    "properties": {
+      "targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ToolSecretApprovalTarget"
+        }
+      }
+    },
+    "required": [
+      "targets"
+    ]
+  },
+  "ToolSecretDetails": {
+    "type": "object",
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "revision": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Opaque revision for concurrent edits."
+      },
+      "allowed_app_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "IDs of the apps whose tools may receive this secret, each for the installations and tool hosts it had when the grant was saved. Empty means no app receives it."
+      },
+      "reapproval_required_app_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Allowed apps installed again, or whose tools moved to another host, since the grant was saved. The new installation or host receives nothing until an admin approves the app again."
+      },
+      "has_value": {
+        "type": "boolean"
+      },
+      "value_hint": {
+        "type": "string",
+        "description": "The last character of the value, for recognition. Never more."
+      }
+    },
+    "required": [
+      "allowed_app_ids",
+      "has_value"
+    ],
+    "additionalProperties": false
+  },
+  "CreateToolSecret": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "$ref": "#/components/schemas/ToolSecretName"
+      },
+      "description": {
+        "type": "string"
+      },
+      "allowed_app_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "IDs of the apps whose tools receive this secret."
+      },
+      "expected_targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ToolSecretApprovalTarget"
+        },
+        "description": "The current destinations reviewed for newly approved apps. A changed destination returns 409."
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "value": {
+        "type": "string",
+        "minLength": 8,
+        "description": "The secret value. Write-only: it is never returned."
+      }
+    },
+    "required": [
+      "name",
+      "allowed_app_ids",
+      "value"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateToolSecret": {
+    "type": "object",
+    "properties": {
+      "description": {
+        "type": "string"
+      },
+      "expected_revision": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The revision read before editing. A concurrent change returns 409."
+      },
+      "allowed_app_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Replaces the allowed apps. An app already allowed keeps what it was approved for; an added app is approved for the installations and tool hosts it has now. Interactive user sessions only."
+      },
+      "reapprove_app_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Allowed apps to approve again for the installations and tool hosts they have now, such as those in reapproval_required_app_ids. Sent with allowed_app_ids. Interactive user sessions only."
+      },
+      "expected_targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ToolSecretApprovalTarget"
+        },
+        "description": "The current destinations reviewed for newly approved apps. A changed destination returns 409."
+      },
+      "enabled": {
+        "type": "boolean",
+        "description": "Enabling a secret takes an interactive user session; an API key may disable it."
+      },
+      "value": {
+        "type": "string",
+        "minLength": 8,
+        "description": "Replaces the secret value. Write-only: it is never returned. Interactive user sessions only."
+      }
+    },
+    "additionalProperties": false
   },
   "WebsiteCredentialRecord": {
     "type": "object",
@@ -26865,6 +27054,9 @@
       },
       "details": {
         "$ref": "#/components/schemas/WebsiteCredentialRecord"
+      },
+      "tool_secret": {
+        "$ref": "#/components/schemas/ToolSecretDetails"
       }
     },
     "required": [
@@ -26883,15 +27075,19 @@
         "$ref": "#/components/schemas/SecretKind"
       },
       "metadata": {
-        "$ref": "#/components/schemas/WebsiteCredentialMetadata"
+        "$ref": "#/components/schemas/WebsiteCredentialMetadata",
+        "description": "Required for website_credential, refused for tool_secret."
       },
       "secret": {
         "$ref": "#/components/schemas/WebsiteCredentialSecretInput"
+      },
+      "tool_secret": {
+        "$ref": "#/components/schemas/CreateToolSecret",
+        "description": "Required for tool_secret, refused for website_credential."
       }
     },
     "required": [
-      "kind",
-      "metadata"
+      "kind"
     ],
     "additionalProperties": false
   },
@@ -26918,6 +27114,10 @@
       },
       "clear_oauth": {
         "type": "boolean"
+      },
+      "tool_secret": {
+        "$ref": "#/components/schemas/UpdateToolSecret",
+        "description": "Changes to a tool_secret. The website_credential fields are refused for one."
       }
     },
     "additionalProperties": false
@@ -26954,7 +27154,8 @@
         "description": "Project scope for top-level secret APIs. Must match the authenticated project context."
       },
       "kind": {
-        "$ref": "#/components/schemas/SecretKind"
+        "$ref": "#/components/schemas/SecretKind",
+        "description": "The kind to list; website_credential when omitted. tool_secret is listed to project admins only."
       },
       "host": {
         "type": "string"

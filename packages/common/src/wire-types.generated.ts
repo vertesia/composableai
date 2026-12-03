@@ -742,6 +742,7 @@ export type AgentToolDefinition = {
     tools?: string[] | undefined;
     annotations?: MCPToolAnnotations | undefined;
     approval_class?: AgentToolApprovalClass | undefined;
+    required_secrets?: string[] | undefined;
 };
 /**
  * Definition of a remote activity exposed by a tool server for use in DSL workflows.
@@ -7830,7 +7831,41 @@ export type ComputeRunFacetsResponse = {
         | undefined;
     total?: number | undefined;
 };
-export type SecretKind = 'website_credential';
+export type SecretKind = 'website_credential' | 'tool_secret';
+export type ToolSecretName = string;
+export type ToolSecretApprovalTarget = {
+    app_id: string;
+    installation_ids: string[];
+    hosts: string[];
+};
+export type ToolSecretApprovalTargetsResponse = {
+    targets: ToolSecretApprovalTarget[];
+};
+export type ToolSecretDetails = {
+    description?: string | undefined;
+    revision?: string | null | undefined;
+    allowed_app_ids: string[];
+    reapproval_required_app_ids?: string[] | undefined;
+    has_value: boolean;
+    value_hint?: string | undefined;
+};
+export type CreateToolSecret = {
+    name: ToolSecretName;
+    description?: string | undefined;
+    allowed_app_ids: string[];
+    expected_targets?: ToolSecretApprovalTarget[] | undefined;
+    enabled?: boolean | undefined;
+    value: string;
+};
+export type UpdateToolSecret = {
+    description?: string | undefined;
+    expected_revision?: string | null | undefined;
+    allowed_app_ids?: string[] | undefined;
+    reapprove_app_ids?: string[] | undefined;
+    expected_targets?: ToolSecretApprovalTarget[] | undefined;
+    enabled?: boolean | undefined;
+    value?: string | undefined;
+};
 export type SecretProjectQuery = {
     project_id?: string | undefined;
 };
@@ -7860,14 +7895,16 @@ export type SecretRecord = {
     created_at?: string | undefined;
     updated_at?: string | undefined;
     details?: WebsiteCredentialRecord | undefined;
+    tool_secret?: ToolSecretDetails | undefined;
 };
 export type ListSecretsResponse = {
     secrets: SecretRecord[];
 };
 export type CreateSecretRequest = {
     kind: SecretKind;
-    metadata: WebsiteCredentialMetadata;
+    metadata?: WebsiteCredentialMetadata | undefined;
     secret?: WebsiteCredentialSecretInput | undefined;
+    tool_secret?: CreateToolSecret | undefined;
 };
 export type UpdateSecretRequest = {
     kind?: SecretKind | undefined;
@@ -7877,6 +7914,7 @@ export type UpdateSecretRequest = {
     clear_password?: boolean | undefined;
     clear_totp?: boolean | undefined;
     clear_oauth?: boolean | undefined;
+    tool_secret?: UpdateToolSecret | undefined;
 };
 export type DeleteSecretResponse = {
     ok: boolean;
@@ -14168,6 +14206,12 @@ export interface ApiComponentTypes {
     WebsiteCredentialCapability: WebsiteCredentialCapability;
     WebsiteCredentialWebsite: WebsiteCredentialWebsite;
     SecretKind: SecretKind;
+    ToolSecretName: ToolSecretName;
+    ToolSecretApprovalTarget: ToolSecretApprovalTarget;
+    ToolSecretApprovalTargetsResponse: ToolSecretApprovalTargetsResponse;
+    ToolSecretDetails: ToolSecretDetails;
+    CreateToolSecret: CreateToolSecret;
+    UpdateToolSecret: UpdateToolSecret;
     WebsiteCredentialRecord: WebsiteCredentialRecord;
     WebsiteCredentialFillResponse: WebsiteCredentialFillResponse;
     WebsiteCredentialFillRequest: WebsiteCredentialFillRequest;
