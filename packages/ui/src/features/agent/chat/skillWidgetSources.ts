@@ -28,6 +28,8 @@ export function skillWidgetSources(manifests: WidgetSourceManifest[], vars?: End
     const sources = new Map<string, SkillWidgetSource>();
     for (const manifest of manifests) {
         for (const item of manifest.tool_collections ?? []) {
+            // An A2A collection names a remote agent's card, not a tool server: its host supplies no widgets.
+            if (item.type === 'a2a') continue;
             const collUrl = normalizeToolCollection(item, vars).url;
             if (collUrl.startsWith('http://') || collUrl.startsWith('https://')) {
                 const i = collUrl.indexOf('/api/');

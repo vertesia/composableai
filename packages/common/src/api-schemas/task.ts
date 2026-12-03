@@ -165,6 +165,16 @@ export const ListTasksQuerySchema = z
         assignee: z.string().optional(),
         run_id: z.string().optional(),
         source_type: TaskSourceSchema.shape.type.optional(),
+        request_key: z
+            .string()
+            .min(1)
+            .max(512)
+            .optional()
+            .meta({
+                description:
+                    'Only the task created for this `source.request_key`. A request key is unique in the project, so ' +
+                    'this finds at most one task, whatever closes meanwhile, without paging.',
+            }),
         limit: PageCountSchema.optional(),
         offset: PageCountSchema.optional(),
     })

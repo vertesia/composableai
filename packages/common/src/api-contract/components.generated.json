@@ -8560,6 +8560,67 @@
     "additionalProperties": false,
     "description": "Vertesia SDK tool collection configuration"
   },
+  "A2AToolCollectionObject": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "The URL endpoint for the tool collection"
+      },
+      "auth": {
+        "type": "string",
+        "enum": [
+          "none",
+          "oauth",
+          "api_key"
+        ],
+        "description": "How the agent is called: 'none' without a credential, 'api_key' with the installation's API key, 'oauth' with a token from `oauth_provider` requested for the approved endpoint."
+      },
+      "type": {
+        "type": "string",
+        "const": "a2a"
+      },
+      "id": {
+        "type": "string",
+        "description": "Stable identifier for this remote agent within the manifest, in snake_case. Keys the approved connection and the OAuth binding of an installation."
+      },
+      "namespace": {
+        "type": "string",
+        "description": "Name process nodes use to call this agent (`a2a.agent`), in snake_case. Unique among the collections installed in a project."
+      },
+      "name": {
+        "type": "string",
+        "description": "Display name. When absent, the name in the agent's card is used."
+      },
+      "description": {
+        "type": "string",
+        "description": "What the agent does. When absent, the description in the agent's card is used."
+      },
+      "api_key_config": {
+        "$ref": "#/components/schemas/MCPApiKeyConfig",
+        "description": "Install-time provisioning blueprint for auth: 'api_key'. Ignored otherwise."
+      },
+      "oauth_provider": {
+        "type": "string",
+        "description": "Reference to a key in AppManifestData.oauth_providers, the OAuth client the token for the agent is requested with. Requires auth: \"oauth\". The token is requested for the approved JSON-RPC endpoint of the agent."
+      },
+      "oauth_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Additional OAuth scopes when using a shared oauth_provider."
+      }
+    },
+    "required": [
+      "url",
+      "type",
+      "id",
+      "namespace"
+    ],
+    "additionalProperties": false,
+    "description": "A remote agent reached over the A2A protocol (1.0 or 0.3, JSON-RPC). `url` is its agent card, or the base URL the card is served under. Process `a2a` nodes delegate tasks to it."
+  },
   "McpConnectionParameter": {
     "anyOf": [
       {
@@ -8577,13 +8638,17 @@
       },
       {
         "$ref": "#/components/schemas/VertesiaSDKToolCollectionObject"
+      },
+      {
+        "$ref": "#/components/schemas/A2AToolCollectionObject"
       }
     ],
     "discriminator": {
       "propertyName": "type",
       "mapping": {
         "mcp": "#/components/schemas/MCPToolCollectionObject",
-        "vertesia_sdk": "#/components/schemas/VertesiaSDKToolCollectionObject"
+        "vertesia_sdk": "#/components/schemas/VertesiaSDKToolCollectionObject",
+        "a2a": "#/components/schemas/A2AToolCollectionObject"
       }
     },
     "type": "object",
@@ -9163,6 +9228,10 @@
       },
       "scope": {
         "type": "string"
+      },
+      "resource": {
+        "type": "string",
+        "description": "The RFC 8707 resource the grant was bound to when it was made, if any."
       }
     },
     "required": [
@@ -9172,6 +9241,31 @@
     ],
     "additionalProperties": false,
     "description": "OAuth authentication status for a user against an OAuth Provider."
+  },
+  "OAuthProviderGrantQuery": {
+    "type": "object",
+    "properties": {
+      "resource": {
+        "format": "uri",
+        "type": "string",
+        "description": "The RFC 8707 resource of the grant, such as the endpoint of a remote agent that only accepts tokens issued for it. A grant made for a resource is kept apart from the provider's other grants: authorizing makes it, and the status and disconnect of the same resource read and remove it. Without it, the provider's shared grant."
+      }
+    },
+    "additionalProperties": false
+  },
+  "OAuthProviderResourceGrantQuery": {
+    "type": "object",
+    "properties": {
+      "resource": {
+        "type": "string",
+        "format": "uri",
+        "description": "The RFC 8707 resource whose grant is removed, leaving the provider's other grants."
+      }
+    },
+    "required": [
+      "resource"
+    ],
+    "additionalProperties": false
   },
   "OAuthProviderAuthorizeResponse": {
     "type": "object",
@@ -9184,6 +9278,10 @@
       },
       "connected": {
         "type": "boolean"
+      },
+      "resource": {
+        "type": "string",
+        "description": "The RFC 8707 resource the grant is made for, echoed when one was requested. A server that does not bind grants to a resource omits it: a client that asked for one must then not start the flow."
       }
     },
     "additionalProperties": false,
@@ -20217,6 +20315,324 @@
     "additionalProperties": false,
     "description": "Whether an API key is configured for an MCP tool collection"
   },
+  "A2AAgentSkillSummary": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "additionalProperties": false,
+    "description": "A skill an A2A agent card advertises."
+  },
+  "A2AAgentCardSummary": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string"
+      },
+      "documentation_url": {
+        "type": "string"
+      },
+      "rpc_url": {
+        "type": "string",
+        "description": "The JSON-RPC endpoint the card advertises for A2A 1.0 or 0.3. Absent when the card offers none, which Vertesia cannot call."
+      },
+      "protocol_version": {
+        "type": "string"
+      },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant the card names for `rpc_url`, sent with every request to it. Absent when none."
+      },
+      "streaming": {
+        "type": "boolean"
+      },
+      "push_notifications": {
+        "type": "boolean"
+      },
+      "extended_card": {
+        "type": "boolean",
+        "description": "Whether the agent serves a fuller card to an authenticated caller."
+      },
+      "security_schemes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Kinds of the security schemes the card declares, such as `http`, `oauth2` or `apiKey`."
+      },
+      "default_input_modes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "default_output_modes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "skills": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/A2AAgentSkillSummary"
+        }
+      }
+    },
+    "required": [
+      "name",
+      "streaming",
+      "push_notifications",
+      "extended_card",
+      "security_schemes",
+      "default_input_modes",
+      "default_output_modes",
+      "skills"
+    ],
+    "additionalProperties": false,
+    "description": "What an A2A agent card says about the agent."
+  },
+  "FetchA2AAgentCardPayload": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "The agent card URL, or the base URL the card is served under at `/.well-known/agent-card.json`."
+      }
+    },
+    "required": [
+      "url"
+    ],
+    "additionalProperties": false
+  },
+  "A2AConnectionStatus": {
+    "type": "string",
+    "enum": [
+      "not_approved",
+      "approved"
+    ],
+    "description": "`approved` once a manager approved the JSON-RPC endpoint the card advertised; credentials are issued only for that endpoint. A card that later advertises another endpoint needs a new approval."
+  },
+  "A2AConnection": {
+    "type": "object",
+    "properties": {
+      "app_install_id": {
+        "type": "string"
+      },
+      "collection_id": {
+        "type": "string"
+      },
+      "namespace": {
+        "type": "string"
+      },
+      "status": {
+        "$ref": "#/components/schemas/A2AConnectionStatus"
+      },
+      "card_url": {
+        "type": "string"
+      },
+      "rpc_url": {
+        "type": "string",
+        "description": "The approved JSON-RPC endpoint."
+      },
+      "protocol_version": {
+        "type": "string"
+      },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant approved with the endpoint, sent with every request to it."
+      },
+      "authorization_server": {
+        "type": "string",
+        "description": "The OAuth authorization server approved with the endpoint, from its RFC 9728 metadata."
+      },
+      "oauth_resource": {
+        "type": "string",
+        "description": "For an agent that takes OAuth tokens: the RFC 8707 resource they are requested for, which a person's grant must name. The endpoint itself, or the path above it on its origin that its metadata names."
+      },
+      "contested": {
+        "type": "boolean",
+        "description": "True when the installation holds an approval for the endpoint that runs cannot use, because another installation's approval claims the same namespace. The status is then 'not_approved'; withdrawing one of the two approvals settles it."
+      },
+      "approved_at": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "approved_by": {
+        "type": "string"
+      },
+      "api_key_configured": {
+        "type": "boolean",
+        "description": "For an agent that takes an API key: whether one is configured for the installation."
+      },
+      "oauth_provider_id": {
+        "type": "string",
+        "description": "For an agent that takes OAuth tokens: the provider approved with the endpoint. When it takes the grant of the person running a process, that person connects to it for the endpoint's resource."
+      },
+      "oauth_grant": {
+        "type": "string",
+        "enum": [
+          "shared",
+          "per_user"
+        ],
+        "description": "For an agent that takes OAuth tokens: 'per_user' when each person running a process connects their own account for the endpoint's resource, 'shared' when the installation's client credentials are used."
+      },
+      "card": {
+        "$ref": "#/components/schemas/A2AAgentCardSummary",
+        "description": "The agent's card as read at approval, with the installation's credential when the agent serves an extended card. Shown only to members of the project."
+      }
+    },
+    "required": [
+      "app_install_id",
+      "collection_id",
+      "namespace",
+      "status",
+      "card_url"
+    ],
+    "additionalProperties": false,
+    "description": "An installation's connection to one remote A2A agent."
+  },
+  "A2AConnectionArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/A2AConnection"
+    }
+  },
+  "ApproveA2AConnectionPayload": {
+    "type": "object",
+    "properties": {
+      "rpc_url": {
+        "type": "string",
+        "description": "The JSON-RPC endpoint the manager reviewed. Approval fails if the card now advertises another one."
+      },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant the manager reviewed with the endpoint, or an empty string when the card named none. Approval fails if the card now names another one."
+      }
+    },
+    "required": [
+      "rpc_url",
+      "rpc_tenant"
+    ],
+    "additionalProperties": false
+  },
+  "ResolveA2AConnectionRequest": {
+    "type": "object",
+    "properties": {
+      "agent": {
+        "type": "string",
+        "description": "Namespace of the installed A2A collection."
+      },
+      "rpc_url": {
+        "type": "string",
+        "description": "The approved endpoint the caller already calls. The request fails if the approved endpoint is now another one, so a credential never follows a moved agent."
+      },
+      "app_install_id": {
+        "type": "string",
+        "description": "The app installation the caller already calls. The request fails if the agent now resolves to another."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "The A2A collection the caller already calls. The request fails if the agent now resolves to another."
+      },
+      "rpc_tenant": {
+        "type": "string",
+        "description": "The tenant the caller already sends, empty for none. The request fails if the approval now names another, so a reply or a cancellation never reaches another tenant."
+      },
+      "process_run_id": {
+        "type": "string",
+        "description": "The process run that calls the agent, recorded with the credential it was issued."
+      },
+      "scheduled": {
+        "type": "boolean",
+        "description": "Whether the run was started by a schedule, which cannot use a person's OAuth grant."
+      }
+    },
+    "required": [
+      "agent"
+    ],
+    "additionalProperties": false
+  },
+  "A2ACredentialKind": {
+    "type": "string",
+    "enum": [
+      "shared",
+      "per_user"
+    ],
+    "description": "`per_user` when the agent takes the OAuth grant of the caller, whose token comes with the answer; `shared` when it takes the installation's own credential, which only Vertesia's services can read."
+  },
+  "A2AResolvedConnection": {
+    "type": "object",
+    "properties": {
+      "credential": {
+        "$ref": "#/components/schemas/A2ACredentialKind"
+      },
+      "app_install_id": {
+        "type": "string"
+      },
+      "collection_id": {
+        "type": "string"
+      },
+      "namespace": {
+        "type": "string"
+      },
+      "rpc_url": {
+        "type": "string"
+      },
+      "protocol_version": {
+        "type": "string"
+      },
+      "rpc_tenant": {
+        "type": "string"
+      },
+      "headers": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "For `per_user`: headers that carry the caller's token for `rpc_url`, such as `Authorization`. Never log them."
+      }
+    },
+    "required": [
+      "credential",
+      "app_install_id",
+      "collection_id",
+      "namespace",
+      "rpc_url"
+    ],
+    "additionalProperties": false,
+    "description": "The approved endpoint of a remote A2A agent the caller may use, with its own OAuth token when the agent takes it. The token is valid only for that endpoint."
+  },
   "AuditAdoptionActiveDays": {
     "type": "object",
     "properties": {
@@ -29368,7 +29784,7 @@
       },
       "timeout": {
         "type": "number",
-        "description": "Script execution timeout in seconds. Defaults to 300 and is capped at 600."
+        "description": "Timeout in seconds. Script nodes: execution timeout, default 300, capped at 600. `a2a` nodes: one deadline across waiting on the remote agent and on people, default 3600, capped at 604800."
       },
       "interaction": {
         "type": "string"
@@ -29478,6 +29894,9 @@
       "task": {
         "$ref": "#/components/schemas/HumanTaskDefinition"
       },
+      "a2a": {
+        "$ref": "#/components/schemas/A2ANodeConfig"
+      },
       "foreach": {
         "type": "string"
       },
@@ -29540,6 +29959,7 @@
       "script",
       "process",
       "human_task",
+      "a2a",
       "foreach",
       "branch",
       "condition",
@@ -29672,6 +30092,38 @@
       "select",
       "text"
     ]
+  },
+  "A2ANodeConfig": {
+    "type": "object",
+    "properties": {
+      "agent": {
+        "type": "string",
+        "description": "Namespace of the installed A2A collection to delegate to."
+      },
+      "on_input_required": {
+        "$ref": "#/components/schemas/A2AInputRequiredPolicy",
+        "description": "Defaults to `fail`."
+      },
+      "max_input_turns": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "description": "How many questions from the remote agent the node answers before it fails. Defaults to 3. Only used with `on_input_required: human_task`."
+      }
+    },
+    "required": [
+      "agent"
+    ],
+    "additionalProperties": false,
+    "description": "Configuration of an `a2a` node, which delegates a task to a remote agent over A2A."
+  },
+  "A2AInputRequiredPolicy": {
+    "type": "string",
+    "enum": [
+      "human_task",
+      "fail"
+    ],
+    "description": "What an `a2a` node does when the remote agent asks for input: `human_task` asks the people of the node `task` and sends their answer back; `fail` fails the node and cancels the remote task."
   },
   "ParallelCollectDefinition": {
     "type": "object",
@@ -33226,6 +33678,12 @@
           "process",
           "agent"
         ]
+      },
+      "request_key": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512,
+        "description": "Only the task created for this `source.request_key`. A request key is unique in the project, so this finds at most one task, whatever closes meanwhile, without paging."
       },
       "limit": {
         "type": "number",

@@ -322,6 +322,46 @@ interface Checks {
         W.VertesiaSDKToolCollectionObject,
         z.infer<typeof import('./api-schemas/apps.js').VertesiaSDKToolCollectionObjectSchema>
     >;
+    A2AToolCollectionObject: Same<
+        W.A2AToolCollectionObject,
+        z.infer<typeof import('./api-schemas/apps.js').A2AToolCollectionObjectSchema>
+    >;
+    A2AAgentSkillSummary: Same<
+        W.A2AAgentSkillSummary,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AAgentSkillSummarySchema>
+    >;
+    A2AAgentCardSummary: Same<
+        W.A2AAgentCardSummary,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AAgentCardSummarySchema>
+    >;
+    FetchA2AAgentCardPayload: Same<
+        W.FetchA2AAgentCardPayload,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').FetchA2AAgentCardPayloadSchema>
+    >;
+    A2AConnectionStatus: Same<
+        W.A2AConnectionStatus,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AConnectionStatusSchema>
+    >;
+    A2AConnection: Same<
+        W.A2AConnection,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AConnectionSchema>
+    >;
+    ApproveA2AConnectionPayload: Same<
+        W.ApproveA2AConnectionPayload,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').ApproveA2AConnectionPayloadSchema>
+    >;
+    ResolveA2AConnectionRequest: Same<
+        W.ResolveA2AConnectionRequest,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').ResolveA2AConnectionRequestSchema>
+    >;
+    A2ACredentialKind: Same<
+        W.A2ACredentialKind,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2ACredentialKindSchema>
+    >;
+    A2AResolvedConnection: Same<
+        W.A2AResolvedConnection,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AResolvedConnectionSchema>
+    >;
     ToolCollectionObject: Same<
         W.ToolCollectionObject,
         z.infer<typeof import('./api-schemas/apps.js').ToolCollectionObjectSchema>
@@ -2666,6 +2706,14 @@ interface Checks {
         W.OAuthProviderAuthStatus,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthStatusSchema>
     >;
+    OAuthProviderGrantQuery: Same<
+        W.OAuthProviderGrantQuery,
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderGrantQuerySchema>
+    >;
+    OAuthProviderResourceGrantQuery: Same<
+        W.OAuthProviderResourceGrantQuery,
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderResourceGrantQuerySchema>
+    >;
     OAuthProviderAuthorizeResponse: Same<
         W.OAuthProviderAuthorizeResponse,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthorizeResponseSchema>
@@ -3947,6 +3995,11 @@ interface Checks {
         W.HumanTaskDefinition,
         z.infer<typeof import('./api-schemas/process.js').HumanTaskDefinitionSchema>
     >;
+    A2AInputRequiredPolicy: Same<
+        W.A2AInputRequiredPolicy,
+        z.infer<typeof import('./api-schemas/process.js').A2AInputRequiredPolicySchema>
+    >;
+    A2ANodeConfig: Same<W.A2ANodeConfig, z.infer<typeof import('./api-schemas/process.js').A2ANodeConfigSchema>>;
     ProcessNodeReturnsDefinition: Same<
         W.ProcessNodeReturnsDefinition,
         z.infer<typeof import('./api-schemas/process.js').ProcessNodeReturnsDefinitionSchema>
@@ -5583,6 +5636,10 @@ interface Checks {
         W.AggregatedToolArray,
         z.infer<typeof import('./api-schemas/tools.js').AggregatedToolArraySchema>
     >;
+    A2AConnectionArray: Same<
+        W.A2AConnectionArray,
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AConnectionArraySchema>
+    >;
     OAuthAuthStatusArray: Same<
         W.OAuthAuthStatusArray,
         z.infer<typeof import('./api-schemas/apps.js').OAuthAuthStatusArraySchema>
@@ -6358,6 +6415,14 @@ interface Checks {
     'component:OAuthProviderAuthStatus': Same<
         W.ApiComponentTypes['OAuthProviderAuthStatus'],
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderAuthStatusSchema>
+    >;
+    'component:OAuthProviderGrantQuery': Same<
+        W.ApiComponentTypes['OAuthProviderGrantQuery'],
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderGrantQuerySchema>
+    >;
+    'component:OAuthProviderResourceGrantQuery': Same<
+        W.ApiComponentTypes['OAuthProviderResourceGrantQuery'],
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderResourceGrantQuerySchema>
     >;
     'component:OAuthProviderAuthorizeResponse': Same<
         W.ApiComponentTypes['OAuthProviderAuthorizeResponse'],
@@ -8664,6 +8729,14 @@ interface Checks {
         W.ApiComponentTypes['HumanTaskDefinition'],
         z.infer<typeof import('./api-schemas/process.js').HumanTaskDefinitionSchema>
     >;
+    'component:A2AInputRequiredPolicy': Same<
+        W.ApiComponentTypes['A2AInputRequiredPolicy'],
+        z.infer<typeof import('./api-schemas/process.js').A2AInputRequiredPolicySchema>
+    >;
+    'component:A2ANodeConfig': Same<
+        W.ApiComponentTypes['A2ANodeConfig'],
+        z.infer<typeof import('./api-schemas/process.js').A2ANodeConfigSchema>
+    >;
     'component:TransitionTrigger': Same<
         W.ApiComponentTypes['TransitionTrigger'],
         z.infer<typeof import('./api-schemas/process.js').TransitionTriggerSchema>
@@ -10408,6 +10481,46 @@ interface Checks {
         W.ApiComponentTypes['ToolInspection'],
         z.infer<typeof import('./api-schemas/tools.js').ToolInspectionSchema>
     >;
+    'component:A2AAgentSkillSummary': Same<
+        W.ApiComponentTypes['A2AAgentSkillSummary'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AAgentSkillSummarySchema>
+    >;
+    'component:A2AAgentCardSummary': Same<
+        W.ApiComponentTypes['A2AAgentCardSummary'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AAgentCardSummarySchema>
+    >;
+    'component:FetchA2AAgentCardPayload': Same<
+        W.ApiComponentTypes['FetchA2AAgentCardPayload'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').FetchA2AAgentCardPayloadSchema>
+    >;
+    'component:A2AConnectionStatus': Same<
+        W.ApiComponentTypes['A2AConnectionStatus'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AConnectionStatusSchema>
+    >;
+    'component:A2AConnection': Same<
+        W.ApiComponentTypes['A2AConnection'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AConnectionSchema>
+    >;
+    'component:A2AConnectionArray': Same<
+        W.ApiComponentTypes['A2AConnectionArray'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AConnectionArraySchema>
+    >;
+    'component:ApproveA2AConnectionPayload': Same<
+        W.ApiComponentTypes['ApproveA2AConnectionPayload'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').ApproveA2AConnectionPayloadSchema>
+    >;
+    'component:ResolveA2AConnectionRequest': Same<
+        W.ApiComponentTypes['ResolveA2AConnectionRequest'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').ResolveA2AConnectionRequestSchema>
+    >;
+    'component:A2ACredentialKind': Same<
+        W.ApiComponentTypes['A2ACredentialKind'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2ACredentialKindSchema>
+    >;
+    'component:A2AResolvedConnection': Same<
+        W.ApiComponentTypes['A2AResolvedConnection'],
+        z.infer<typeof import('./api-schemas/a2a-connections.js').A2AResolvedConnectionSchema>
+    >;
     'component:MCPToolAnnotations': Same<
         W.ApiComponentTypes['MCPToolAnnotations'],
         z.infer<typeof import('./api-schemas/apps.js').MCPToolAnnotationsSchema>
@@ -11976,6 +12089,16 @@ const checks: Checks = {
     MCPApiKeyConfig: true,
     MCPToolCollectionObject: true,
     VertesiaSDKToolCollectionObject: true,
+    A2AToolCollectionObject: true,
+    A2AAgentSkillSummary: true,
+    A2AAgentCardSummary: true,
+    FetchA2AAgentCardPayload: true,
+    A2AConnectionStatus: true,
+    A2AConnection: true,
+    ApproveA2AConnectionPayload: true,
+    ResolveA2AConnectionRequest: true,
+    A2ACredentialKind: true,
+    A2AResolvedConnection: true,
     ToolCollectionObject: true,
     MCPToolAnnotations: true,
     AgentToolApprovalClass: true,
@@ -12607,6 +12730,8 @@ const checks: Checks = {
     CreateOAuthProviderPayload: true,
     UpdateOAuthProviderPayload: true,
     OAuthProviderAuthStatus: true,
+    OAuthProviderGrantQuery: true,
+    OAuthProviderResourceGrantQuery: true,
     OAuthProviderAuthorizeResponse: true,
     OAuthProviderAccessTokenResponse: true,
     OAuthProviderExchangePayload: true,
@@ -12950,6 +13075,8 @@ const checks: Checks = {
     TransitionDefinition: true,
     BranchDefinition: true,
     HumanTaskDefinition: true,
+    A2AInputRequiredPolicy: true,
+    A2ANodeConfig: true,
     ProcessNodeReturnsDefinition: true,
     ParallelCollectDefinition: true,
     ProcessContextDefinition: true,
@@ -13413,6 +13540,7 @@ const checks: Checks = {
     ViewNavigationResultMap: true,
     PromptTemplateRefArray: true,
     AggregatedToolArray: true,
+    A2AConnectionArray: true,
     OAuthAuthStatusArray: true,
     KnownAuditActionWire: true,
     AuditAggregationDimensionMap: true,
@@ -13608,6 +13736,8 @@ const checks: Checks = {
     'component:CreateOAuthProviderPayload': true,
     'component:UpdateOAuthProviderPayload': true,
     'component:OAuthProviderAuthStatus': true,
+    'component:OAuthProviderGrantQuery': true,
+    'component:OAuthProviderResourceGrantQuery': true,
     'component:OAuthProviderAuthorizeResponse': true,
     'component:OAuthProviderAccessTokenResponse': true,
     'component:OAuthProviderExchangePayload': true,
@@ -14185,6 +14315,8 @@ const checks: Checks = {
     'component:ParallelCollectField': true,
     'component:ParallelCollectMode': true,
     'component:HumanTaskDefinition': true,
+    'component:A2AInputRequiredPolicy': true,
+    'component:A2ANodeConfig': true,
     'component:TransitionTrigger': true,
     'component:ProcessNodeReturnsDefinition': true,
     'component:ProcessNodeRunType': true,
@@ -14621,6 +14753,16 @@ const checks: Checks = {
     'component:ListProjectToolsQuery': true,
     'component:InspectProjectToolQuery': true,
     'component:ToolInspection': true,
+    'component:A2AAgentSkillSummary': true,
+    'component:A2AAgentCardSummary': true,
+    'component:FetchA2AAgentCardPayload': true,
+    'component:A2AConnectionStatus': true,
+    'component:A2AConnection': true,
+    'component:A2AConnectionArray': true,
+    'component:ApproveA2AConnectionPayload': true,
+    'component:ResolveA2AConnectionRequest': true,
+    'component:A2ACredentialKind': true,
+    'component:A2AResolvedConnection': true,
     'component:MCPToolAnnotations': true,
     'component:McpOAuthTokenResponse': true,
     'component:McpOAuthTokenRequest': true,
@@ -14994,6 +15136,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3105);
+        expect(Object.keys(checks)).toHaveLength(3134);
     });
 });

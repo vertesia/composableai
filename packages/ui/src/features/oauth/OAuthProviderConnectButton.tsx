@@ -2,7 +2,7 @@ import type { OAuthProviderAuthStatus } from '@vertesia/common';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { CheckCircle2, ExternalLink } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Spinner, useToast } from '../../core/index.js';
 import { OAuthStatusUnknown } from './OAuthStatusUnknown.js';
 import { isOAuthStatusUnknownError, oauthErrorDetail } from './oauthStatusError.js';
@@ -10,6 +10,11 @@ import { useOAuthPopup } from './useOAuthPopup.js';
 
 interface OAuthProviderConnectButtonProps {
     oauthProviderId: string;
+    /**
+     * The endpoint the token is for (RFC 8707). The button then connects, shows and disconnects the user's grant made
+     * for that endpoint, which is kept apart from the provider's other grants.
+     */
+    resource?: string;
     onAuthChange?: () => void;
 }
 
@@ -17,7 +22,11 @@ interface OAuthProviderConnectButtonProps {
  * Connect button for generic OAuth Providers (not MCP-specific).
  * Uses the OAuth Providers API for authorize/status/disconnect.
  */
-export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OAuthProviderConnectButtonProps) {
+export function OAuthProviderConnectButton({
+    oauthProviderId,
+    resource,
+    onAuthChange,
+}: OAuthProviderConnectButtonProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
     const toast = useToast();
@@ -27,19 +36,33 @@ export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OA
     const [authenticating, setAuthenticating] = useState(false);
     const [disconnecting, setDisconnecting] = useState(false);
 
+    // Only the latest status request updates the button: a slower answer for a previous resource is discarded.
+    const statusRequest = useRef(0);
+    // The grant the button shows now. A disconnect still pending when the button moved to another grant must not
+    // reload the old one's status over it.
+    const shown = useRef({ oauthProviderId, resource });
+    useEffect(() => {
+        shown.current = { oauthProviderId, resource };
+    }, [oauthProviderId, resource]);
     const loadStatus = useCallback(async () => {
+        if (shown.current.oauthProviderId !== oauthProviderId || shown.current.resource !== resource) return;
+        const request = ++statusRequest.current;
         try {
             setLoading(true);
-            const data = await client.oauthProviders.getStatus(oauthProviderId);
+            const data = await client.oauthProviders.getStatus(oauthProviderId, resource ? { resource } : {});
+            if (request !== statusRequest.current) return;
             setStatus(data);
             setStatusUnknown(false);
         } catch (err: unknown) {
+            if (request !== statusRequest.current) return;
             console.error('Failed to load OAuth provider status:', err);
+            // The status held may be another grant's, such as the previous provider's for the same resource.
+            setStatus(null);
             setStatusUnknown(isOAuthStatusUnknownError(err));
         } finally {
-            setLoading(false);
+            if (request === statusRequest.current) setLoading(false);
         }
-    }, [client, oauthProviderId]);
+    }, [client, oauthProviderId, resource]);
 
     useEffect(() => {
         void loadStatus();
@@ -62,9 +85,10 @@ export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OA
         if (authenticating) return;
         try {
             setAuthenticating(true);
-            const response = await client.oauthProviders.authorize(oauthProviderId);
+            const response = await client.oauthProviders.authorize(oauthProviderId, resource ? { resource } : {});
             if (response.authorization_url) {
-                openOAuthPopup(response.authorization_url);
+                // Only the callback of this authorization completes it, not one from another tab or grant.
+                openOAuthPopup(response.authorization_url, { state: response.state });
             }
         } catch (err: unknown) {
             console.error('Failed to authorize OAuth provider:', err);
@@ -77,7 +101,7 @@ export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OA
         if (disconnecting) return;
         try {
             setDisconnecting(true);
-            await client.oauthProviders.disconnect(oauthProviderId);
+            await client.oauthProviders.disconnect(oauthProviderId, resource ? { resource } : {});
             await loadStatus();
             onAuthChange?.();
         } catch (err: unknown) {
@@ -96,7 +120,7 @@ export function OAuthProviderConnectButton({ oauthProviderId, onAuthChange }: OA
         return <OAuthStatusUnknown onRetry={() => void loadStatus()} />;
     }
 
-    if (status?.authenticated) {
+    if (status?.authenticated && (!resource || status.resource === resource)) {
         return (
             <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 text-success text-sm">

@@ -2,6 +2,7 @@ import type { AsyncExecutionResult } from '@vertesia/common';
 
 export type { EnableEnvironmentModelPayload, OrphanedAppInstallation } from '@vertesia/common';
 export { getOAuthPermissionScopes, Permission } from '@vertesia/common';
+export { default as A2AConnectionsApi } from './A2AConnectionsApi.js';
 export * from './AppTaskStart.js';
 export * from './AppVersionSummary.js';
 export * from './client.js';
