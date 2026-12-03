@@ -836,6 +836,7 @@ describe('Standard Webhooks signature', () => {
             expect.objectContaining({
                 account_id: 'unset',
                 project_id: 'unset',
+                studio_url: 'http://mock-studio',
                 url: defaultParams.webhook,
                 webhook_id: 'wf_run_id:completed',
                 body,

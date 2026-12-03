@@ -5617,7 +5617,7 @@ export type NotificationEndpoint = {
     url: string;
     secret_label: string;
     previous_secret_until?: string | undefined;
-    verified_at: string;
+    verified_at?: string | undefined;
     created_by?: string | undefined;
     updated_by?: string | undefined;
     created_at: string;

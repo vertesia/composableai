@@ -20,6 +20,8 @@ export interface WebhookSigningReference {
 export interface WebhookDeliverySignRequest {
     account_id: string;
     project_id: string;
+    /** The platform API the run was started from (`config.studio_url` of its payload), when known. */
+    studio_url?: string;
     /** The receiver URL. Without `signing`, the signer signs only for a URL registered as a notification endpoint. */
     url: string;
     /** The Standard Webhooks `webhook-id`: the delivery id, the same on every retry. */
@@ -95,6 +97,7 @@ export interface SignWebhookRequestInput {
     body: string;
     account_id: string;
     project_id: string;
+    studio_url?: string;
     workflow_run_id: string;
     event_name: string;
     signing?: WebhookSigningReference;
@@ -135,6 +138,7 @@ export async function signWebhookRequest(input: SignWebhookRequestInput): Promis
     const signed = await input.signer({
         account_id: input.account_id,
         project_id: input.project_id,
+        ...(input.studio_url ? { studio_url: input.studio_url } : {}),
         url: input.url,
         webhook_id: deliveryId,
         timestamp: input.timestamp ?? Math.floor(Date.now() / 1000),

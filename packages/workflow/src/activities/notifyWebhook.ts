@@ -224,6 +224,7 @@ export async function notifyWebhook(
         body: body ?? '',
         account_id: payload.account_id,
         project_id: payload.project_id,
+        ...(payload.config?.studio_url ? { studio_url: payload.config.studio_url } : {}),
         workflow_run_id: params.workflow_run_id,
         event_name: params.event_name,
         ...(params.signing ? { signing: params.signing } : {}),

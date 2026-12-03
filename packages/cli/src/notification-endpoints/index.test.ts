@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     create: vi.fn(),
     update: vi.fn(),
     rotateSecret: vi.fn(),
+    verify: vi.fn(),
     delete: vi.fn(),
     getClient: vi.fn(),
 }));
@@ -43,11 +44,13 @@ describe('notification-endpoints CLI', () => {
         expect(console.log).toHaveBeenCalledWith(expect.stringContaining('whsec_x'));
     });
 
-    it('renames and rotates', async () => {
+    it('renames, rotates and verifies', async () => {
         await command('rename', 'ep1', 'Billing');
         await command('rotate-secret', 'ep1');
+        await command('verify', 'ep1');
         expect(mocks.update).toHaveBeenCalledWith('ep1', { name: 'Billing' });
         expect(mocks.rotateSecret).toHaveBeenCalledWith('ep1');
+        expect(mocks.verify).toHaveBeenCalledWith('ep1');
     });
 
     it('deletes only with --yes', async () => {

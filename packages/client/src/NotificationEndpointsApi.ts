@@ -23,7 +23,7 @@ export default class NotificationEndpointsApi extends ApiTopic {
         return this.get(`/${encodeURIComponent(id)}`);
     }
 
-    /** Sends the receiver a signed verification challenge, then registers it and returns its secret. */
+    /** Registers a receiver and returns its secret, once. Notifications to its URL are signed from then on. */
     create(payload: CreateNotificationEndpointPayload): Promise<NotificationEndpointMutationResponse> {
         return this.post('/', { payload });
     }
@@ -35,6 +35,14 @@ export default class NotificationEndpointsApi extends ApiTopic {
     /** Creates a new secret; the previous one keeps signing for a day beside it. */
     rotateSecret(id: string): Promise<NotificationEndpointMutationResponse> {
         return this.post(`/${encodeURIComponent(id)}/rotate-secret`);
+    }
+
+    /**
+     * Runs the Standard Webhooks endpoint verification: the receiver must answer the `webhook-challenge` header with
+     * the `webhook-challenge-response` of its secret. Records `verified_at`, or fails with 422.
+     */
+    verify(id: string): Promise<NotificationEndpoint> {
+        return this.post(`/${encodeURIComponent(id)}/verify`);
     }
 
     delete(id: string): Promise<{ id: string }> {

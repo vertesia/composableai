@@ -24,14 +24,20 @@ export function registerNotificationEndpointsCommand(program: Command) {
     command
         .command('create <url>')
         .description(
-            'Register a receiver. It must first answer a signed verification request by echoing its challenge. ' +
-                'Prints the signing secret once.',
+            'Register a receiver. Prints the signing secret once; notifications to the URL are signed from then on.',
         )
         .option('--name <name>', 'A name for the endpoint')
         .action(async (url: string, options: { name?: string }) => {
             const payload = { url, ...(options.name !== undefined ? { name: options.name } : {}) };
             print(await (await getClient(program)).notificationEndpoints.create(payload));
         });
+    command
+        .command('verify <id>')
+        .description(
+            'Check that the receiver holds the secret: it must answer the webhook-challenge header with the ' +
+                'webhook-challenge-response of its Standard Webhooks library.',
+        )
+        .action(async (id: string) => print(await (await getClient(program)).notificationEndpoints.verify(id)));
     command
         .command('rename <id> <name>')
         .action(async (id: string, name: string) =>

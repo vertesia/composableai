@@ -33648,7 +33648,7 @@
       "verified_at": {
         "type": "string",
         "format": "date-time",
-        "description": "When the receiver answered the signed verification challenge."
+        "description": "Server-managed: when the receiver last passed the Standard Webhooks endpoint verification. Absent until it does; verification does not change what is signed."
       },
       "created_by": {
         "type": "string"
@@ -33669,7 +33669,6 @@
       "id",
       "url",
       "secret_label",
-      "verified_at",
       "created_at",
       "updated_at"
     ],
@@ -33704,7 +33703,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 2048,
-        "description": "An https URL. Before it is registered, the receiver must answer a signed `verification` request by echoing its `challenge`."
+        "description": "An https URL. Notifications to it are signed once it is registered; verify the receiver afterwards, when it holds the secret."
       },
       "name": {
         "type": "string",

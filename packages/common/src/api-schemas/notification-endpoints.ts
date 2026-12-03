@@ -24,10 +24,15 @@ export const NotificationEndpointSchema = z
                     'receiver can switch without missing a notification.',
             })
             .optional(),
-        verified_at: z.string().meta({
-            format: 'date-time',
-            description: 'When the receiver answered the signed verification challenge.',
-        }),
+        verified_at: z
+            .string()
+            .meta({
+                format: 'date-time',
+                description:
+                    'Server-managed: when the receiver last passed the Standard Webhooks endpoint verification. ' +
+                    'Absent until it does; verification does not change what is signed.',
+            })
+            .optional(),
         created_by: z.string().optional(),
         updated_by: z.string().optional(),
         created_at: z.string().meta({ format: 'date-time' }),
@@ -61,8 +66,8 @@ export const CreateNotificationEndpointPayloadSchema = z
             .max(2048)
             .meta({
                 description:
-                    'An https URL. Before it is registered, the receiver must answer a signed `verification` ' +
-                    'request by echoing its `challenge`.',
+                    'An https URL. Notifications to it are signed once it is registered; verify the receiver ' +
+                    'afterwards, when it holds the secret.',
             }),
         name: z.string().max(256).optional(),
     })
