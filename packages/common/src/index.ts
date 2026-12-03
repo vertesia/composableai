@@ -69,6 +69,7 @@ export * from './json.js';
 export * from './json-schema.js';
 export * from './meters.js';
 export * from './model_utility.js';
+export * from './notification-signing.js';
 export * from './notifications.js';
 export * from './oauth.js';
 export * from './oauth-scopes.js';
@@ -134,7 +135,7 @@ export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';
 export * from './views.js';
-export * from './webhook-signature.js';
+export * from './webhook-delivery.js';
 export * from './workflow-analytics.js';
 
 export type { WorkflowUsageClass, WorkflowUsageQuery, WorkflowUsageStanding } from './workflow-usage.js';
