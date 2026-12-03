@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentConversationEntry, lastAgentActivity, readAgentConversationState } from './agent-conversation.js';
+import { AGENT_BUDGET_STATUS_ALLOCATED, AGENT_BUDGET_STATUS_AWAITING } from './signals.js';
 import { type AgentMessage, AgentMessageType } from './workflow.js';
 
 const message = (type: AgentMessageType, text: string, extra: Partial<AgentMessage> = {}): AgentMessage =>
@@ -59,6 +60,22 @@ describe('readAgentConversationState', () => {
             ),
         ).toBe('waiting_for_answer');
         expect(readAgentConversationState([asked], 'completed')).toBe('ended');
+    });
+
+    it('waits for budget while the run is paused on it, whatever the user writes, until budget is added', () => {
+        const asked = message(AgentMessageType.QUESTION, 'Migrate my app.');
+        const paused = message(AgentMessageType.IDLE, 'Run budget exhausted.', {
+            details: { status_reason: AGENT_BUDGET_STATUS_AWAITING },
+        });
+        const nudge = message(AgentMessageType.QUESTION, 'Please continue.');
+        const progress = message(AgentMessageType.UPDATE, 'Run budget usage updated.');
+        expect(readAgentConversationState([asked, paused], 'running')).toBe('waiting_for_budget');
+        expect(readAgentConversationState([asked, paused, nudge, progress], 'running')).toBe('waiting_for_budget');
+        const resumed = message(AgentMessageType.UPDATE, 'Budget increased. Resuming.', {
+            details: { status_reason: AGENT_BUDGET_STATUS_ALLOCATED },
+        });
+        expect(readAgentConversationState([asked, paused, nudge, resumed], 'running')).toBe('working');
+        expect(readAgentConversationState([asked, paused], 'completed')).toBe('ended');
     });
 });
 
