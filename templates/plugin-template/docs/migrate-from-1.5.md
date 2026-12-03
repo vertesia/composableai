@@ -1,4 +1,4 @@
-# Migrating a release/1.5 template app to 1.6
+# Migrating a release/1.5 template app to 1.6 and later
 
 Audience: apps generated with `npm create @vertesia/plugin` from the release/1.5 template line
 (`@vertesia/ui` 1.5.x). This guide covers configurable authentication, app-owned branding, loading
@@ -6,6 +6,9 @@ screens, and development workspace selection. Apps that Vertesia hosts through A
 [the sandboxed service runtime](#appgen-apps-hosted-by-vertesia-the-sandboxed-service-runtime).
 It is a focused template migration, not a complete SDK breaking-change inventory. Apps still on 1.4 should first
 follow [the 1.4 migration](migrate-from-1.4.md).
+
+The changes below arrived in 1.6 and still apply on later releases. Migrate straight to your platform's
+current release: there is no need to stop at 1.6 first.
 
 ## Background: what changed
 
@@ -28,15 +31,15 @@ and deployment settings; do not replace the entire app with a fresh scaffold.
 
 ### 1. Upgrade dependencies together
 
-Upgrade the app's `@vertesia/*` dependencies and dev dependencies to the same published 1.6 release
-cohort, including `@vertesia/ui`, `@vertesia/tools-admin-ui`, `@vertesia/client`, `@vertesia/common`,
+Upgrade the app's `@vertesia/*` dependencies and dev dependencies to the same published release
+cohort (1.6 or later), including `@vertesia/ui`, `@vertesia/tools-admin-ui`, `@vertesia/client`, `@vertesia/common`,
 `@vertesia/tools-sdk`, `@vertesia/build-tools`, and `@vertesia/plugin-builder`, and `@llumiverse/common`
 to the version that cohort pins. If Vertesia's App Builder maintains the app, use the versions a new app
 of your Vertesia platform gets today, which the App Builder reads from its current template.
 
 The new template imports exports that older packages do not provide. In particular, the updated admin
-UI requires `BrandedLoadingIndicator` from the matching UI package. Use a published 1.6 prerelease if
-testing before the stable release is available; upgrading template files alone is insufficient.
+UI requires `BrandedLoadingIndicator` from the matching UI package. Use a published prerelease of that
+cohort if testing before its stable release is available; upgrading template files alone is insufficient.
 
 ### 2. Add the app-owned branding directory
 
@@ -457,7 +460,7 @@ project does not have the app installed or the current user lacks access.
 
 **Does my Vercel, self-hosted, or localhost tool server need the service runtime changes?**
 No. The sandboxed runtime only hosts AppGen service versions on Vertesia. Self-hosted tool servers run
-on Node with the regular SDK; upgrading to 1.6 there is only needed for `context.scratch`.
+on Node with the regular SDK; upgrading to 1.6 or later there is only needed for `context.scratch`.
 
 **Why does my existing Vertesia-hosted service version return 422?**
 It was built without the sandbox bundle. Follow [the service runtime steps](#appgen-apps-hosted-by-vertesia-the-sandboxed-service-runtime) and republish.
