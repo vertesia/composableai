@@ -92,6 +92,13 @@ type CancelOptions = {
     output?: unknown;
 };
 
+type AddBudgetOptions = {
+    tokens?: unknown;
+    usd?: unknown;
+    json?: boolean;
+    output?: unknown;
+};
+
 type ListTasksOptions = {
     runId?: unknown;
     status?: unknown;
@@ -251,6 +258,20 @@ export function registerAgentsCommand(program: Command) {
         .option('-o, --output <file>', 'Write JSON output to a file')
         .action(async (runId: string, options: CancelOptions) => {
             await cancelAgentRun(program, runId, options);
+        });
+
+    agents
+        .command('add-budget <runId>')
+        .description('Add budget to a run paused because its budget ran out; the run resumes where it stopped')
+        .option(
+            '--tokens <tokens>',
+            'Weighted tokens to add (token budgets, and the fallback allowance of USD budgets)',
+        )
+        .option('--usd <dollars>', 'US dollars to add, for a run with a USD budget')
+        .option('--json', 'Print machine-readable JSON')
+        .option('-o, --output <file>', 'Write JSON output to a file')
+        .action(async (runId: string, options: AddBudgetOptions) => {
+            await addAgentRunBudget(program, runId, options);
         });
 
     agents
@@ -441,7 +462,8 @@ async function replyToAgentRun(program: Command, runId: string, message: string 
     }
 
     // The reply is what the run posts after its echo of this message, found by the id the echo carries back.
-    const since = latestTimestamp(await client.agents.retrieveMessages(runId));
+    const earlier = await readConversationMessages(client.agents, runId);
+    const since = latestTimestamp(earlier);
     const payload: UserInputSignal = { message: text, client_message_id: randomUUID() };
     const response = await client.agents.sendSignal(runId, 'UserInput', payload);
     printNotes({ json: quiet }, [
@@ -451,7 +473,8 @@ async function replyToAgentRun(program: Command, runId: string, message: string 
     const replies: AgentConversationEntry[] = [];
     const result = await followConversation(client.agents, runId, {
         since,
-        state: 'working',
+        // Read so that a message to a run paused on its budget is seen to wait with it rather than start its work.
+        state: readAgentConversationState(earlier, 'running'),
         sent: { clientMessageId: payload.client_message_id as string, text },
         deadline: Date.now() + waitSeconds * 1000,
         onEntry: (entry) => {
@@ -561,6 +584,18 @@ async function answerTask(program: Command, taskId: string, response: string | u
 async function cancelAgentRun(program: Command, runId: string, options: CancelOptions) {
     const client = await getClient(program);
     const response = await client.agents.terminate(runId, readOptionalString(options.reason));
+    printCommandResult(response, options);
+}
+
+async function addAgentRunBudget(program: Command, runId: string, options: AddBudgetOptions) {
+    const tokens = readPositiveAmount(options.tokens, '--tokens');
+    const usd = readPositiveAmount(options.usd, '--usd');
+    if ((tokens === undefined) === (usd === undefined)) throw new Error('Give exactly one of --tokens or --usd');
+    const client = await getClient(program);
+    const response = await client.agents.allocateBudget(
+        runId,
+        tokens !== undefined ? { additional_tokens: Math.round(tokens) } : { additional_usd: usd as number },
+    );
     printCommandResult(response, options);
 }
 
@@ -839,6 +874,14 @@ function readOptionalInteger(value: unknown): number | undefined {
     }
     const parsed = Number.parseInt(raw, 10);
     return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function readPositiveAmount(value: unknown, label: string): number | undefined {
+    const raw = readOptionalString(value);
+    if (raw === undefined) return undefined;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`${label} must be a positive number`);
+    return parsed;
 }
 
 function latestTimestamp(messages: readonly AgentMessage[]): number | undefined {

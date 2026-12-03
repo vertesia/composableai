@@ -1,6 +1,6 @@
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
-import { followConversation, readConversationMessages } from './conversation.js';
+import { conversationStateLine, followConversation, readConversationMessages } from './conversation.js';
 
 const RUN = '0123456789abcdef01234567';
 
@@ -48,6 +48,28 @@ describe('followConversation', () => {
         });
         expect(said).toEqual(['First part', 'Second part']);
         expect(result.state).toBe('waiting_for_message');
+    });
+
+    // A run paused on its budget queues the message: the follow returns at once instead of waiting for a reply.
+    it('returns at once when the message reaches a run paused on its budget, and says how to go on', async () => {
+        const echo = {
+            ...message(AgentMessageType.QUESTION, 7000, 'Please continue.'),
+            details: { ack: 'client-1' },
+        } as AgentMessage;
+        const agents = feed([[echo]]);
+        const result = await followConversation(agents, RUN, {
+            since: 6000,
+            state: 'waiting_for_budget',
+            sent: { clientMessageId: 'client-1', text: 'Please continue.' },
+            deadline: Date.now() + 10_000,
+            pollIntervalMs: 0,
+            onEntry: () => {},
+        });
+        expect(result).toMatchObject({ delivered: true, state: 'waiting_for_budget' });
+        expect(agents.retrieve).not.toHaveBeenCalled();
+        expect(conversationStateLine(RUN, result.state, 'running', undefined)).toContain(
+            `agents add-budget ${RUN} --tokens <tokens>`,
+        );
     });
 
     it('does not read again what was posted in the millisecond of `since`', async () => {

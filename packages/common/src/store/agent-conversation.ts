@@ -1,3 +1,4 @@
+import { AGENT_BUDGET_STATUS_ALLOCATED, AGENT_BUDGET_STATUS_AWAITING } from './signals.js';
 import { type AgentMessage, AgentMessageType } from './workflow.js';
 
 /**
@@ -6,8 +7,16 @@ import { type AgentMessage, AgentMessageType } from './workflow.js';
  * sub-agent posts its own messages on the same feed under its own workstream id.
  */
 
-/** Where a conversation stands, read from its messages and its run's status. */
-export type AgentConversationState = 'working' | 'waiting_for_message' | 'waiting_for_answer' | 'ended';
+/**
+ * Where a conversation stands, read from its messages and its run's status. `waiting_for_budget`: the run's budget ran
+ * out and it is paused until budget is added; messages sent meanwhile wait for it.
+ */
+export type AgentConversationState =
+    | 'working'
+    | 'waiting_for_message'
+    | 'waiting_for_answer'
+    | 'waiting_for_budget'
+    | 'ended';
 
 export interface AgentConversationEntry {
     timestamp: number;
@@ -69,15 +78,21 @@ export function nextAgentConversationState(
     message: AgentMessage,
 ): AgentConversationState {
     if (!isMainAgentWorkstream(message)) return state;
+    const budgetStatus = (message.details as { status_reason?: unknown } | undefined)?.status_reason;
     switch (message.type) {
         case AgentMessageType.QUESTION:
+            // A message to a run paused on its budget waits with it: only added budget starts the work again.
+            return state === 'waiting_for_budget' ? state : 'working';
         case AgentMessageType.RESTARTING:
             return 'working';
         case AgentMessageType.REQUEST_INPUT:
             return 'waiting_for_answer';
         case AgentMessageType.IDLE:
+            if (budgetStatus === AGENT_BUDGET_STATUS_AWAITING) return 'waiting_for_budget';
             // A question the agent asked stays open while it idles: only the answer starts its work again.
             return state === 'waiting_for_answer' ? state : 'waiting_for_message';
+        case AgentMessageType.UPDATE:
+            return state === 'waiting_for_budget' && budgetStatus === AGENT_BUDGET_STATUS_ALLOCATED ? 'working' : state;
         case AgentMessageType.COMPLETE:
         case AgentMessageType.TERMINATED:
             return 'ended';
