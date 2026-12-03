@@ -11,6 +11,7 @@ import { registerIamCommand } from './iam/index.js';
 import { registerInferenceProfilesCommand } from './inference-profiles/index.js';
 import { listInteractions } from './interactions/index.js';
 import { registerLicensesCommand } from './licenses/index.js';
+import { registerNotificationEndpointsCommand } from './notification-endpoints/index.js';
 import { registerNotificationsCommand } from './notifications/index.js';
 import { registerObjectsCommand } from './objects/index.js';
 import { registerOidcFederationCommand } from './oidc-federation/index.js';
@@ -153,6 +154,7 @@ authGit
 
 registerEnvsCommand(program);
 registerInferenceProfilesCommand(program);
+registerNotificationEndpointsCommand(program);
 registerOidcFederationCommand(program);
 registerSharePointLibrariesCommand(program);
 registerSharePointOnboardingCommand(program);

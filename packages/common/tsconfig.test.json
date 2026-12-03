@@ -13,8 +13,6 @@
     "test",
     // The wire-types generator and its fixture test.
     "scripts/gen-wire-types*.ts",
-    // The generator of the shared webhook signature vectors.
-    "scripts/gen-webhook-signature-vectors.ts",
     // tsc's default `include` globs only match .ts — the generated components artifact
     // is imported by `src/api-contract/index.ts` and must be listed explicitly.
     "src/api-contract/components.generated.json"

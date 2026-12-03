@@ -5610,6 +5610,31 @@ export type StripeBillingDisabled = {
     billing_method: (typeof BillingMethod)[keyof typeof BillingMethod] | null;
     reason: string;
 };
+/** A registered receiver of workflow notifications, whose notifications are signed with its own secret. */
+export type NotificationEndpoint = {
+    id: string;
+    name?: string | undefined;
+    url: string;
+    secret_label: string;
+    previous_secret_until?: string | undefined;
+    verified_at: string;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at: string;
+    updated_at: string;
+};
+/** The endpoint, and its new signing secret once on creation or rotation. */
+export type NotificationEndpointMutationResponse = {
+    endpoint: NotificationEndpoint;
+    secret?: string | undefined;
+};
+export type CreateNotificationEndpointPayload = {
+    url: string;
+    name?: string | undefined;
+};
+export type UpdateNotificationEndpointPayload = {
+    name?: string | undefined;
+};
 export type NotificationKind =
     | 'agent.question'
     | 'agent.approval'
@@ -12144,6 +12169,7 @@ export type StringValueMap = {
     [k: string]: string;
 };
 export type TaskArray = Task[];
+export type NotificationEndpointArray = NotificationEndpoint[];
 export type ContentObjectTypeItemArray = ContentObjectTypeItem[];
 export type ContentObjectTypeCatalogEntryArray = ContentObjectTypeCatalogEntry[];
 export type StringArrayMap = {
@@ -13199,6 +13225,11 @@ export interface ApiComponentTypes {
     NotificationChannelPreferences: NotificationChannelPreferences;
     NotificationPreferences: NotificationPreferences;
     NotificationStreamEvent: NotificationStreamEvent;
+    NotificationEndpoint: NotificationEndpoint;
+    NotificationEndpointArray: NotificationEndpointArray;
+    NotificationEndpointMutationResponse: NotificationEndpointMutationResponse;
+    CreateNotificationEndpointPayload: CreateNotificationEndpointPayload;
+    UpdateNotificationEndpointPayload: UpdateNotificationEndpointPayload;
     ColumnLayout: ColumnLayout;
     ContentTypeEditingPolicy: ContentTypeEditingPolicy;
     ContentObjectTypeStatus: ContentObjectTypeStatus;

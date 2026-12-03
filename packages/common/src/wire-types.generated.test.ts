@@ -2402,6 +2402,22 @@ interface Checks {
         W.StripeBillingDisabled,
         z.infer<typeof import('./api-schemas/account.js').StripeBillingDisabledSchema>
     >;
+    NotificationEndpoint: Same<
+        W.NotificationEndpoint,
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').NotificationEndpointSchema>
+    >;
+    NotificationEndpointMutationResponse: Same<
+        W.NotificationEndpointMutationResponse,
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').NotificationEndpointMutationResponseSchema>
+    >;
+    CreateNotificationEndpointPayload: Same<
+        W.CreateNotificationEndpointPayload,
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').CreateNotificationEndpointPayloadSchema>
+    >;
+    UpdateNotificationEndpointPayload: Same<
+        W.UpdateNotificationEndpointPayload,
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').UpdateNotificationEndpointPayloadSchema>
+    >;
     NotificationKind: Same<
         W.NotificationKind,
         z.infer<typeof import('./api-schemas/notifications.js').NotificationKindSchema>
@@ -5152,6 +5168,10 @@ interface Checks {
     >;
     StringValueMap: Same<W.StringValueMap, z.infer<typeof import('./api-schemas/files.js').StringValueMapSchema>>;
     TaskArray: Same<W.TaskArray, z.infer<typeof import('./api-schemas/task.js').TaskArraySchema>>;
+    NotificationEndpointArray: Same<
+        W.NotificationEndpointArray,
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').NotificationEndpointArraySchema>
+    >;
     ContentObjectTypeItemArray: Same<
         W.ContentObjectTypeItemArray,
         z.infer<typeof import('./api-schemas/store.js').ContentObjectTypeItemArraySchema>
@@ -7687,6 +7707,26 @@ interface Checks {
     'component:NotificationStreamEvent': Same<
         W.ApiComponentTypes['NotificationStreamEvent'],
         z.infer<typeof import('./api-schemas/notifications.js').NotificationStreamEventSchema>
+    >;
+    'component:NotificationEndpoint': Same<
+        W.ApiComponentTypes['NotificationEndpoint'],
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').NotificationEndpointSchema>
+    >;
+    'component:NotificationEndpointArray': Same<
+        W.ApiComponentTypes['NotificationEndpointArray'],
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').NotificationEndpointArraySchema>
+    >;
+    'component:NotificationEndpointMutationResponse': Same<
+        W.ApiComponentTypes['NotificationEndpointMutationResponse'],
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').NotificationEndpointMutationResponseSchema>
+    >;
+    'component:CreateNotificationEndpointPayload': Same<
+        W.ApiComponentTypes['CreateNotificationEndpointPayload'],
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').CreateNotificationEndpointPayloadSchema>
+    >;
+    'component:UpdateNotificationEndpointPayload': Same<
+        W.ApiComponentTypes['UpdateNotificationEndpointPayload'],
+        z.infer<typeof import('./api-schemas/notification-endpoints.js').UpdateNotificationEndpointPayloadSchema>
     >;
     'component:ColumnLayout': Same<
         W.ApiComponentTypes['ColumnLayout'],
@@ -12538,6 +12578,10 @@ const checks: Checks = {
     StripeBillingStatusResponse: true,
     StripeBillingEnabled: true,
     StripeBillingDisabled: true,
+    NotificationEndpoint: true,
+    NotificationEndpointMutationResponse: true,
+    CreateNotificationEndpointPayload: true,
+    UpdateNotificationEndpointPayload: true,
     NotificationKind: true,
     NotificationCategory: true,
     NotificationChannel: true,
@@ -13300,6 +13344,7 @@ const checks: Checks = {
     ExecutionResponse: true,
     StringValueMap: true,
     TaskArray: true,
+    NotificationEndpointArray: true,
     ContentObjectTypeItemArray: true,
     ContentObjectTypeCatalogEntryArray: true,
     StringArrayMap: true,
@@ -13941,6 +13986,11 @@ const checks: Checks = {
     'component:NotificationChannelPreferences': true,
     'component:NotificationPreferences': true,
     'component:NotificationStreamEvent': true,
+    'component:NotificationEndpoint': true,
+    'component:NotificationEndpointArray': true,
+    'component:NotificationEndpointMutationResponse': true,
+    'component:CreateNotificationEndpointPayload': true,
+    'component:UpdateNotificationEndpointPayload': true,
     'component:ColumnLayout': true,
     'component:ContentTypeEditingPolicy': true,
     'component:ContentObjectTypeStatus': true,
@@ -14994,6 +15044,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3105);
+        expect(Object.keys(checks)).toHaveLength(3115);
     });
 });

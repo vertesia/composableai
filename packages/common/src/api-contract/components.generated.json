@@ -33623,6 +33623,109 @@
     "additionalProperties": false,
     "description": "A server-sent event: the inbox changed and should be fetched again."
   },
+  "NotificationEndpoint": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string",
+        "description": "The receiver URL. Notifications whose `notify_endpoints` URL is exactly this one are signed."
+      },
+      "secret_label": {
+        "type": "string",
+        "description": "Server-managed: the last characters of the current signing secret."
+      },
+      "previous_secret_until": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Server-managed: after a rotation, the previous secret also signs until this time, so the receiver can switch without missing a notification."
+      },
+      "verified_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the receiver answered the signed verification challenge."
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "updated_by": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "id",
+      "url",
+      "secret_label",
+      "verified_at",
+      "created_at",
+      "updated_at"
+    ],
+    "additionalProperties": false
+  },
+  "NotificationEndpointArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/NotificationEndpoint"
+    }
+  },
+  "NotificationEndpointMutationResponse": {
+    "type": "object",
+    "properties": {
+      "endpoint": {
+        "$ref": "#/components/schemas/NotificationEndpoint"
+      },
+      "secret": {
+        "type": "string",
+        "description": "The new `whsec_` signing secret, returned once on creation or rotation; it cannot be retrieved later. Give it to the receiver's Standard Webhooks library."
+      }
+    },
+    "required": [
+      "endpoint"
+    ],
+    "additionalProperties": false
+  },
+  "CreateNotificationEndpointPayload": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048,
+        "description": "An https URL. Before it is registered, the receiver must answer a signed `verification` request by echoing its `challenge`."
+      },
+      "name": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "required": [
+      "url"
+    ],
+    "additionalProperties": false
+  },
+  "UpdateNotificationEndpointPayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "additionalProperties": false
+  },
   "ContentObjectTypeItem": {
     "type": "object",
     "properties": {

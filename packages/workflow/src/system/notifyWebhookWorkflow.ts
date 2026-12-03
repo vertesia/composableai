@@ -3,6 +3,7 @@ import { type WebHookSpec, type WorkflowExecutionPayload, withWorkflowNotificati
 import type * as activities from '../activities/notifyWebhook.js';
 import { dslProxyActivities } from '../dsl/dslProxyActivities.js';
 import { WF_NON_RETRYABLE_ERRORS } from '../errors.js';
+import type { WebhookSigningReference } from '../utils/webhookDeliverySigner.js';
 import { webhookLogTarget } from '../utils/webhookLogTarget.js';
 
 const { notifyWebhook } = dslProxyActivities<typeof activities>('notifyWebhookWorkflow', {
@@ -33,6 +34,8 @@ export interface NotifyWebhookRequest {
     timeout_ms?: number;
     /** Authenticate a trusted app-hook request with the workflow token. */
     auth_mode?: 'vertesia';
+    /** The secret generations of a signed event-bus subscription, signed by the activity on every attempt. */
+    signing?: WebhookSigningReference;
 }
 
 export async function notifyWebhookWorkflow(
@@ -79,6 +82,7 @@ export async function notifyWebhookWorkflow(
             headers: withDeliveryId(request.headers),
             timeout_ms: request.timeout_ms,
             auth_mode: request.auth_mode,
+            ...(request.signing ? { signing: request.signing } : {}),
         }).then((res) => {
             log.info(`Webhook notified at ${target} with response code: ${res.status}`, { status: res.status });
             return res;

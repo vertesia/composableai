@@ -30,6 +30,7 @@ import { IamApi } from './IamApi.js';
 import InferenceProfilesApi from './InferenceProfilesApi.js';
 import InteractionConfigurationsApi from './InteractionConfigurationsApi.js';
 import InteractionsApi from './InteractionsApi.js';
+import NotificationEndpointsApi from './NotificationEndpointsApi.js';
 import OAuthClientsApi from './OAuthClientsApi.js';
 import OAuthGrantsApi from './OAuthGrantsApi.js';
 import OAuthProvidersApi from './OAuthProvidersApi.js';
@@ -571,6 +572,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     apps = new AppsApi(this);
     tools = new ToolsApi(this);
     quota = new QuotaApi(this);
+    notificationEndpoints = new NotificationEndpointsApi(this);
     views: ViewsApi;
 }
 

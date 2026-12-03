@@ -12,7 +12,11 @@ import { setupActivity } from '../dsl/setup/ActivityContext.js';
 import { WorkflowParamNotFoundError } from '../errors.js';
 import { safeFetch, URLValidationError } from '../security/ssrf.js';
 import { getVertesiaClientOptions } from '../utils/client.js';
-import { getWebhookDeliverySigner, signWebhookRequest } from '../utils/webhookDeliverySigner.js';
+import {
+    getWebhookDeliverySigner,
+    signWebhookRequest,
+    type WebhookSigningReference,
+} from '../utils/webhookDeliverySigner.js';
 import { webhookLogTarget } from '../utils/webhookLogTarget.js';
 
 export { webhookLogTarget };
@@ -31,6 +35,8 @@ export interface NotifyWebhookParams {
     timeout_ms?: number;
     /** Authenticate a trusted app-hook request with the workflow token. */
     auth_mode?: 'vertesia';
+    /** The secret generations of a signed event-bus subscription: the request is never sent unsigned. */
+    signing?: WebhookSigningReference;
 }
 
 export interface WebhookNotificationPayload {
@@ -208,22 +214,21 @@ export async function notifyWebhook(
     }
     const body = params.body ?? (hasBody ? await createRequestBody(payload, params, version) : undefined);
 
-    // The public-key signature, on every request the host can sign: a signer failure is thrown and retried.
-    const signer = getWebhookDeliverySigner();
-    if (signer) {
-        const signed = await signWebhookRequest({
-            signer,
-            headers,
-            body: body ?? '',
-            account_id: payload.account_id,
-            project_id: payload.project_id,
-            workflow_run_id: params.workflow_run_id,
-            event_name: params.event_name,
-        });
-        if (!signed) {
-            log.warn('Webhook signing is not available; sending the request unsigned', { url: logTarget });
-        }
-    }
+    // Signed on every attempt, with this attempt's time, so a retry hours later still verifies. A notification to a
+    // URL that is not a registered endpoint goes out unsigned; a signed subscription never does: a signer failure is
+    // thrown and retried.
+    const signed = await signWebhookRequest({
+        signer: getWebhookDeliverySigner(),
+        headers,
+        url: target_url,
+        body: body ?? '',
+        account_id: payload.account_id,
+        project_id: payload.project_id,
+        workflow_run_id: params.workflow_run_id,
+        event_name: params.event_name,
+        ...(params.signing ? { signing: params.signing } : {}),
+    });
+    log.debug(signed ? 'Webhook request signed' : 'Webhook request sent unsigned', { url: logTarget });
 
     log.debug('Notifying webhook', { url: logTarget });
     const timeoutMs = typeof params.timeout_ms === 'number' && params.timeout_ms > 0 ? params.timeout_ms : undefined;
