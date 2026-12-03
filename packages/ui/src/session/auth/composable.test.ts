@@ -389,7 +389,7 @@ describe('getComposableToken', () => {
     });
 
     it.each([
-        ['/?a=account-id&invite=link-secret', JSON.stringify({ invite_secret: 'link-secret' })],
+        ['/?a=account-id#invite=link-secret', JSON.stringify({ invite_secret: 'link-secret' })],
         ['/?a=account-id', undefined],
     ])('sends the invitation link secret of %s to ensure-user', async (path, expectedBody) => {
         history.replaceState({}, '', path);

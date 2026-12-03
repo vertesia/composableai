@@ -1,29 +1,44 @@
 /**
- * The secret of an invitation email's link. The email opens the app with `?invite=<secret>`; the server accepts
- * it in `/auth/ensure-user` as proof that the sign-in came through the invited mailbox, so a provider that does
- * not verify the address (Microsoft, password) can still claim the invitation.
+ * The secret of an invitation email's link. The email opens the app with `#invite=<secret>` (a fragment, which no
+ * server receives); the server accepts it in `/auth/ensure-user` as proof that the sign-in came through the invited
+ * mailbox, so a provider that does not verify the address (Microsoft, password) can still claim the invitation.
  *
  * The secret is a credential until the invitation is claimed, so it does not travel to the sign-in broker in the
  * return URL, where browser telemetry would record it: {@link stashInviteLinkSecret} moves it into this tab's
- * session storage instead, and the return leg reads it from there.
+ * session storage when a sign-in starts, and the return leg reads it from there.
  */
 const STORAGE_KEY = 'vertesia.invite_link_secret';
 const PARAM = 'invite';
 
-/** Moves the `invite` parameter of `url` (modified in place) into this tab's session storage. */
+function takeFromParams(params: URLSearchParams): string | null {
+    const secret = params.get(PARAM);
+    params.delete(PARAM);
+    return secret;
+}
+
+/** The secret in the fragment of `url`, else in its query. */
+function inviteParam(url: URL): string | undefined {
+    return new URLSearchParams(url.hash.slice(1)).get(PARAM) || url.searchParams.get(PARAM) || undefined;
+}
+
+/**
+ * Moves the invitation secret of `url` (modified in place) into this tab's session storage, for the sign-in that
+ * starts from it. A sign-in that starts from a URL without one forgets any secret stashed for an earlier link, so
+ * it cannot claim an invitation other than the one this page was opened for.
+ */
 export function stashInviteLinkSecret(url: URL): void {
-    const secret = url.searchParams.get(PARAM);
-    if (secret === null) return;
-    url.searchParams.delete(PARAM);
-    if (!secret) return;
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const secret = takeFromParams(fragment) || takeFromParams(url.searchParams);
+    if (fragment.toString() !== url.hash.slice(1)) url.hash = fragment.toString();
     try {
-        sessionStorage.setItem(STORAGE_KEY, secret);
+        if (secret) sessionStorage.setItem(STORAGE_KEY, secret);
+        else sessionStorage.removeItem(STORAGE_KEY);
     } catch {
         // No session storage (a privacy mode): the invitation falls back to the provider rule.
     }
 }
 
-/** The secret stashed before a sign-in round-trip, else the one in the current URL. */
+/** The secret stashed when the sign-in started, else the one in the current URL. */
 export function readInviteLinkSecret(href: string = window.location.href): string | undefined {
     try {
         const stashed = sessionStorage.getItem(STORAGE_KEY);
@@ -32,7 +47,7 @@ export function readInviteLinkSecret(href: string = window.location.href): strin
         // No session storage: read the URL.
     }
     try {
-        return new URL(href).searchParams.get(PARAM) || undefined;
+        return inviteParam(new URL(href));
     } catch {
         return undefined;
     }

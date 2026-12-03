@@ -60,9 +60,9 @@ export function authReturnUrl(): URL {
     const base = new URL(document.baseURI);
     const current = new URL(window.location.href);
     const target = current.pathname.startsWith(base.pathname) ? current : base;
-    target.hash = '';
     // An invitation link's secret stays in this tab rather than travel through the broker's URLs.
     stashInviteLinkSecret(target);
+    target.hash = '';
     return target;
 }
 
