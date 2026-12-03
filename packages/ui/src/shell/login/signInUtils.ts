@@ -1,5 +1,5 @@
 import { Env } from '@vertesia/ui/env';
-import { getFirebaseAuth, setFirebaseTenant } from '@vertesia/ui/session';
+import { getFirebaseAuth, setFirebaseTenant, stashInviteLinkSecretFromPage } from '@vertesia/ui/session';
 import { FirebaseError } from 'firebase/app';
 import {
     type AuthProvider,
@@ -217,6 +217,8 @@ export async function startSignIn(
     if (effectiveIdp === 'password') return { ok: false, reason: 'password-required' };
 
     writePendingSignin({ email, provider: effectiveIdp, tenantName });
+    // The provider redirect carries the page URL: an invitation link's secret must be out of it.
+    stashInviteLinkSecretFromPage();
     void signInWithRedirect(auth, buildFirebaseProvider(effectiveIdp, email, redirectTo));
     return { ok: true };
 }
@@ -271,6 +273,7 @@ export function startSignInWithoutTenant(provider: RedirectProviderId, redirectT
     const auth = getFirebaseAuth();
     localStorage.removeItem('tenantName');
     auth.tenantId = Env.firebase?.tenantId ?? null;
+    stashInviteLinkSecretFromPage();
     void signInWithRedirect(
         auth,
         buildFirebaseProvider(
