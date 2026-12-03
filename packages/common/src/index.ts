@@ -90,6 +90,8 @@ export type {
 export * from './runs.js';
 export * from './schema-for-extraction.js';
 export * from './secrets.js';
+export * from './sharepoint-libraries.js';
+export * from './sharepoint-onboarding.js';
 export * from './skill.js';
 export * from './store/index.js';
 export * from './store/rendering.js';
@@ -119,16 +121,20 @@ export type {
 export * from './sts-errors.js';
 export * from './sts-token-types.js';
 export * from './tenant.js';
+export * from './token-version.js';
 export * from './tool-execution.js';
+export { containsSecretValue, isScreenableSecret } from './tool-secret-echo.js';
 export * from './tools.js';
 export * from './training.js';
 export * from './transient-tokens.js';
 export * from './user.js';
 export * from './utils/auth.js';
+export * from './utils/log-redaction.js';
 export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';
 export * from './views.js';
+export * from './webhook-signature.js';
 export * from './workflow-analytics.js';
 
 export type { WorkflowUsageClass, WorkflowUsageQuery, WorkflowUsageStanding } from './workflow-usage.js';

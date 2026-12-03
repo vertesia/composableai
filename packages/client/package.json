@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/client",
-    "version": "1.7.0-dev.20261120.100641Z",
+    "version": "1.8.0-dev",
     "type": "module",
     "main": "./lib/index.js",
     "types": "./lib/index.d.ts",
@@ -38,11 +38,12 @@
         "@vertesia/api-fetch-client": "workspace:*",
         "@vertesia/common": "workspace:*",
         "@vertesia/studio-utils": "workspace:*",
-        "eventsource": "^5.1.5"
+        "eventsource": "^5.1.5",
+        "p-limit": "^7.3.3"
     },
     "peerDependencies": {
         "@azure/storage-blob": "^12.34.0",
-        "@google-cloud/storage": ">=8.4.0",
+        "@google-cloud/storage": ">=9.0.0",
         "google-auth-library": ">=11.3.4"
     },
     "peerDependenciesMeta": {
@@ -60,6 +61,10 @@
         ".": {
             "types": "./lib/index.d.ts",
             "default": "./lib/index.js"
+        },
+        "./app-task-start": {
+            "types": "./lib/AppTaskStart.d.ts",
+            "default": "./lib/AppTaskStart.js"
         },
         "./package.json": "./package.json",
         "./node": {
@@ -81,10 +86,10 @@
         "ai",
         "typescript"
     ],
-    "gitHead": "0b4dcc5c9e17a0fdb8771fee841f98efac7e2a2c",
+    "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",
     "releaseIdentity": {
-        "source_sha": "0b4dcc5c9e17a0fdb8771fee841f98efac7e2a2c",
-        "dependency_sha": "03036cb597143f5875280772be09363dd03a815b",
-        "lock_sha256": "cb02511f3cf2336c054ce40df0fded2a938cf3f192df24b3f73586f0050a4ea0"
+        "source_sha": "633363d64293cb0ed55c87e9e0dee8c282158d01",
+        "dependency_sha": "e7693308271a1b9b327c374215f3b90ba9a092eb",
+        "lock_sha256": "fbd9e8bc5cd567fe10397180c9894ef8e438221448f9956cae87a82e57d88710"
     }
 }
