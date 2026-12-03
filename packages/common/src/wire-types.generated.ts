@@ -768,6 +768,7 @@ export type AppVersionRecord = {
     screenshot_artifact?: string | undefined;
     checks?: string[] | undefined;
     created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     built_at?: string | undefined;
@@ -1387,6 +1388,7 @@ export type AppManifest = {
     id: string;
     account?: string | undefined;
     created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -1460,6 +1462,8 @@ export type AppInstallation = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -1500,6 +1504,8 @@ export type AppInstallationWithManifest = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     manifest: AppManifest;
@@ -1542,6 +1548,8 @@ export type AppInstallationListEntry = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     manifest: AppManifest | null;
@@ -5610,6 +5618,19 @@ export type StripeBillingDisabled = {
     billing_method: (typeof BillingMethod)[keyof typeof BillingMethod] | null;
     reason: string;
 };
+/** How a project signs its workflow notifications: with one secret of its own, or not at all. */
+export type NotificationSigning = {
+    enabled: boolean;
+    secret_label?: string | undefined;
+    previous_secret_until?: string | undefined;
+    updated_by?: string | undefined;
+    updated_at?: string | undefined;
+};
+/** The notification signing, and its new secret, returned once. */
+export type NotificationSigningMutationResponse = {
+    signing: NotificationSigning;
+    secret: string;
+};
 export type NotificationKind =
     | 'agent.question'
     | 'agent.approval'
@@ -6465,6 +6486,9 @@ export type WebhookEventDeliveryTarget = {
     url: string;
     has_secret: boolean;
     secret_label?: string | undefined;
+    secret_generation?: number | undefined;
+    previous_secret_generation?: number | undefined;
+    previous_secret_until?: string | undefined;
     signing_mode?: WebhookSigningMode | undefined;
     payload_mode?: WebhookPayloadMode | undefined;
     headers?: StringValueMap | undefined;
@@ -6539,6 +6563,9 @@ export type WebhookEventDeliveryTargetInput = {
     url: string;
     has_secret?: boolean | undefined;
     secret_label?: string | undefined;
+    secret_generation?: number | undefined;
+    previous_secret_generation?: number | undefined;
+    previous_secret_until?: string | undefined;
     signing_mode?: WebhookSigningMode | undefined;
     payload_mode?: WebhookPayloadMode | undefined;
     headers?: StringValueMap | undefined;
@@ -13200,6 +13227,8 @@ export interface ApiComponentTypes {
     NotificationChannelPreferences: NotificationChannelPreferences;
     NotificationPreferences: NotificationPreferences;
     NotificationStreamEvent: NotificationStreamEvent;
+    NotificationSigning: NotificationSigning;
+    NotificationSigningMutationResponse: NotificationSigningMutationResponse;
     ColumnLayout: ColumnLayout;
     ContentTypeEditingPolicy: ContentTypeEditingPolicy;
     ContentObjectTypeStatus: ContentObjectTypeStatus;

@@ -718,6 +718,7 @@ import {
     OnboardingProgressSchema,
     UserInviteTokenArraySchema,
 } from './invites.js';
+import * as NotificationSigningSchemas from './notification-signing.js';
 import * as NotificationSchemas from './notifications.js';
 import {
     CreateOAuthProviderPayloadSchema,
@@ -1575,6 +1576,11 @@ const NOTIFICATION_SCHEMAS = {
     NotificationChannelPreferences: NotificationSchemas.NotificationChannelPreferencesSchema,
     NotificationPreferences: NotificationSchemas.NotificationPreferencesSchema,
     NotificationStreamEvent: NotificationSchemas.NotificationStreamEventSchema,
+} as const satisfies Record<string, z.ZodType>;
+
+const NOTIFICATION_SIGNING_SCHEMAS = {
+    NotificationSigning: NotificationSigningSchemas.NotificationSigningSchema,
+    NotificationSigningMutationResponse: NotificationSigningSchemas.NotificationSigningMutationResponseSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const CONTENT_TYPE_CATALOG_SCHEMAS = {
@@ -2843,6 +2849,7 @@ const API_SCHEMA_GROUPS = [
     FILE_STORAGE_SCHEMAS,
     DURABLE_TASK_SCHEMAS,
     NOTIFICATION_SCHEMAS,
+    NOTIFICATION_SIGNING_SCHEMAS,
     CONTENT_TYPE_CATALOG_SCHEMAS,
     CONTENT_TYPE_AUTHORING_SCHEMAS,
     MIGRATION_COMMAND_SCHEMAS,
@@ -3544,6 +3551,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ConversationFile',
     'Collection',
     'EventIngestChannel',
+    'NotificationSigning',
+    'NotificationSigningMutationResponse',
     'ContentObjectExportArtifact',
     // `ProcessState` is deliberately absent: the process engine round-trips five `_`-prefixed
     // bookkeeping fields (`_current_node`, `_previous_node`, `_transition_count`, `_node_entries`,
