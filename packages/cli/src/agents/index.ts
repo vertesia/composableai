@@ -589,12 +589,13 @@ async function cancelAgentRun(program: Command, runId: string, options: CancelOp
 
 async function addAgentRunBudget(program: Command, runId: string, options: AddBudgetOptions) {
     const tokens = readPositiveAmount(options.tokens, '--tokens');
+    if (tokens !== undefined && !Number.isInteger(tokens)) throw new Error('--tokens must be a whole number');
     const usd = readPositiveAmount(options.usd, '--usd');
     if ((tokens === undefined) === (usd === undefined)) throw new Error('Give exactly one of --tokens or --usd');
     const client = await getClient(program);
     const response = await client.agents.allocateBudget(
         runId,
-        tokens !== undefined ? { additional_tokens: Math.round(tokens) } : { additional_usd: usd as number },
+        tokens !== undefined ? { additional_tokens: tokens } : { additional_usd: usd as number },
     );
     printCommandResult(response, options);
 }

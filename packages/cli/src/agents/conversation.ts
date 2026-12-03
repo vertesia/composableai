@@ -148,11 +148,10 @@ export async function followConversation(
             readAtCursor.add(messageKey(message));
             cursor = message.timestamp;
             if (!delivered) {
-                if (options.sent && isEcho(message, options.sent)) {
-                    delivered = true;
-                    // The message starts the work, unless the run is paused on its budget: then it waits with it.
-                    state = nextAgentConversationState(state, message);
-                }
+                // Not a reply to the message, but it moves the state: the run may pause on its budget just before
+                // the message arrives. The message then starts the work, unless the run is paused: it waits with it.
+                state = nextAgentConversationState(state, message);
+                if (options.sent && isEcho(message, options.sent)) delivered = true;
                 continue;
             }
             const entry = agentConversationEntry(message);

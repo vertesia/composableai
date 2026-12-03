@@ -72,6 +72,26 @@ describe('followConversation', () => {
         );
     });
 
+    it('sees a pause posted just before the echo of the message', async () => {
+        const paused = {
+            ...message(AgentMessageType.IDLE, 6500, 'Run budget exhausted.'),
+            details: { status_reason: 'awaiting_budget' },
+        } as AgentMessage;
+        const echo = {
+            ...message(AgentMessageType.QUESTION, 7000, 'Please continue.'),
+            details: { ack: 'client-1' },
+        } as AgentMessage;
+        const result = await followConversation(feed([[paused, echo]]), RUN, {
+            since: 6000,
+            state: 'working',
+            sent: { clientMessageId: 'client-1', text: 'Please continue.' },
+            deadline: Date.now() + 10_000,
+            pollIntervalMs: 0,
+            onEntry: () => {},
+        });
+        expect(result).toMatchObject({ delivered: true, state: 'waiting_for_budget' });
+    });
+
     it('does not read again what was posted in the millisecond of `since`', async () => {
         const agents = feed([
             [message(AgentMessageType.ANSWER, 4000, 'Earlier turn'), message(AgentMessageType.IDLE, 4500, 'Waiting')],
