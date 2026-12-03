@@ -7,7 +7,7 @@ import {
 
 /**
  * The secret generations of a signed event-bus subscription, named by the sender. A notification has none: the
- * signer finds the registered endpoint of its URL.
+ * signer signs it with its project's notification secret, when the project signs its notifications.
  */
 export interface WebhookSigningReference {
     /** The subscription id. */
@@ -24,7 +24,7 @@ export interface WebhookDeliverySignRequest {
     project_id: string;
     /** The platform API the run was started from (`config.studio_url` of its payload), when known. */
     studio_url?: string;
-    /** The receiver URL. Without `signing`, the signer signs only for a URL registered as a notification endpoint. */
+    /** The receiver URL. */
     url: string;
     /** The Standard Webhooks `webhook-id`: the delivery id, the same on every retry. */
     webhook_id: string;
@@ -110,8 +110,8 @@ export interface SignWebhookRequestInput {
     event_name: string;
     signing?: WebhookSigningReference;
     /**
-     * Never signed by the signer: an event-bus delivery of an unsigned subscription, which must not be signed with a
-     * notification endpoint's secret even when its URL is registered.
+     * Never signed by the signer: an event-bus delivery of an unsigned subscription, which must not be signed with the
+     * project's notification secret.
      */
     unsigned?: boolean;
     /** Unix seconds of this attempt; now by default. */

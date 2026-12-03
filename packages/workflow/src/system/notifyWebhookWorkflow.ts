@@ -82,8 +82,8 @@ export async function notifyWebhookWorkflow(
             headers: withDeliveryId(request.headers),
             timeout_ms: request.timeout_ms,
             auth_mode: request.auth_mode,
-            // A request without a signing reference is an unsigned subscription's delivery: never signed with a
-            // notification endpoint's secret.
+            // A request without a signing reference is an unsigned subscription's delivery: never signed with the
+            // project's notification secret.
             ...(request.signing ? { signing: request.signing } : { unsigned: true }),
         }).then((res) => {
             log.info(`Webhook notified at ${target} with response code: ${res.status}`, { status: res.status });

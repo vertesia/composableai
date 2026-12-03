@@ -33623,18 +33623,12 @@
     "additionalProperties": false,
     "description": "A server-sent event: the inbox changed and should be fetched again."
   },
-  "NotificationEndpoint": {
+  "NotificationSigning": {
     "type": "object",
     "properties": {
-      "id": {
-        "type": "string"
-      },
-      "name": {
-        "type": "string"
-      },
-      "url": {
-        "type": "string",
-        "description": "The receiver URL. Notifications whose `notify_endpoints` URL is exactly this one are signed."
+      "enabled": {
+        "type": "boolean",
+        "description": "Whether the project's workflow notifications are signed."
       },
       "secret_label": {
         "type": "string",
@@ -33643,22 +33637,10 @@
       "previous_secret_until": {
         "type": "string",
         "format": "date-time",
-        "description": "Server-managed: after a rotation, the previous secret also signs until this time, so the receiver can switch without missing a notification."
-      },
-      "verified_at": {
-        "type": "string",
-        "format": "date-time",
-        "description": "Server-managed: when the receiver last passed the Standard Webhooks endpoint verification. Absent until it does; verification does not change what is signed."
-      },
-      "created_by": {
-        "type": "string"
+        "description": "Server-managed: after a rotation, the previous secret also signs until this time, so receivers can switch without missing a notification."
       },
       "updated_by": {
         "type": "string"
-      },
-      "created_at": {
-        "type": "string",
-        "format": "date-time"
       },
       "updated_at": {
         "type": "string",
@@ -33666,63 +33648,25 @@
       }
     },
     "required": [
-      "id",
-      "url",
-      "secret_label",
-      "created_at",
-      "updated_at"
+      "enabled"
     ],
     "additionalProperties": false
   },
-  "NotificationEndpointArray": {
-    "type": "array",
-    "items": {
-      "$ref": "#/components/schemas/NotificationEndpoint"
-    }
-  },
-  "NotificationEndpointMutationResponse": {
+  "NotificationSigningMutationResponse": {
     "type": "object",
     "properties": {
-      "endpoint": {
-        "$ref": "#/components/schemas/NotificationEndpoint"
+      "signing": {
+        "$ref": "#/components/schemas/NotificationSigning"
       },
       "secret": {
         "type": "string",
-        "description": "The new `whsec_` signing secret, returned once on creation or rotation; it cannot be retrieved later. Give it to the receiver's Standard Webhooks library."
+        "description": "The new `whsec_` signing secret, returned once; it cannot be retrieved later. Give it to every receiver's Standard Webhooks library."
       }
     },
     "required": [
-      "endpoint"
+      "signing",
+      "secret"
     ],
-    "additionalProperties": false
-  },
-  "CreateNotificationEndpointPayload": {
-    "type": "object",
-    "properties": {
-      "url": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 2048,
-        "description": "An https URL. Notifications to it are signed once it is registered; verify the receiver afterwards, when it holds the secret."
-      },
-      "name": {
-        "type": "string",
-        "maxLength": 256
-      }
-    },
-    "required": [
-      "url"
-    ],
-    "additionalProperties": false
-  },
-  "UpdateNotificationEndpointPayload": {
-    "type": "object",
-    "properties": {
-      "name": {
-        "type": "string",
-        "maxLength": 256
-      }
-    },
     "additionalProperties": false
   },
   "ContentObjectTypeItem": {
