@@ -1,8 +1,8 @@
 /**
  * The secret of an invitation email's link. The email opens the app with `?a=<account>#invite=<secret>` (a
- * fragment, which no server receives); the server accepts it in `/auth/ensure-user` as proof that the sign-in came
- * through the invited mailbox, so a provider that does not verify the address (Microsoft, password) can still claim
- * the invitation.
+ * fragment, which browsers never send in a request); the server accepts it in `/auth/ensure-user` as proof that the
+ * sign-in came through the invited mailbox, so a provider that does not verify the address (Microsoft, password) can
+ * still claim the invitation.
  *
  * The secret is a credential until the invitation is claimed, so it does not travel to the sign-in broker or an
  * identity provider in a URL, where it would be recorded: {@link stashInviteLinkSecret} moves it into this tab's
