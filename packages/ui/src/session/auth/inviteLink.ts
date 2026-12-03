@@ -7,8 +7,8 @@
  * The secret is a credential until the invitation is claimed, so it does not travel to the sign-in broker or an
  * identity provider in a URL, where it would be recorded: {@link stashInviteLinkSecret} moves it into this tab's
  * session storage when a sign-in starts, and the return leg reads it from there. The stash is kept for the account
- * the link names (`a`), so a retried sign-in on the same page still has it, and a page opened for another account
- * never presents it.
+ * the link names (`a`): a retried sign-in still has it, also once a refused scope dropped `a` from the URL, and a
+ * page opened for another account never presents it.
  */
 const STORAGE_KEY = 'vertesia.invite_link_secret';
 const PARAM = 'invite';
@@ -71,7 +71,7 @@ export function stashInviteLinkSecretFromPage(): void {
     if (url.toString() !== before) window.history.replaceState(window.history.state, '', url);
 }
 
-/** The secret of the link this page was opened with, else the one stashed for the account the page names. */
+/** The secret of the link this page was opened with, else the stashed one, unless the page names another account. */
 export function readInviteLinkSecret(href: string = window.location.href): string | undefined {
     let url: URL;
     try {
@@ -82,7 +82,8 @@ export function readInviteLinkSecret(href: string = window.location.href): strin
     const inPage = takeInviteParam(url);
     if (inPage) return inPage;
     const stashed = readStash();
-    return stashed && stashed.account === url.searchParams.get(ACCOUNT_PARAM) ? stashed.secret : undefined;
+    const pageAccount = url.searchParams.get(ACCOUNT_PARAM);
+    return stashed && (!pageAccount || pageAccount === stashed.account) ? stashed.secret : undefined;
 }
 
 /** Forgets the stashed secret once the server has answered for it. */

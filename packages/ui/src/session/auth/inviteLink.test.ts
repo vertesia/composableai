@@ -50,8 +50,9 @@ describe('invitation link secret', () => {
         stashInviteLinkSecret(new URL('https://cloud.test/?a=account-1#invite=for-account-1'));
 
         expect(readInviteLinkSecret('https://cloud.test/?a=account-2')).toBeUndefined();
-        expect(readInviteLinkSecret('https://cloud.test/')).toBeUndefined();
         expect(readInviteLinkSecret('https://cloud.test/?a=account-1')).toBe('for-account-1');
+        // A refused scope drops `a` before the user signs in again with another identity.
+        expect(readInviteLinkSecret('https://cloud.test/')).toBe('for-account-1');
     });
 
     it("prefers the page's own link over a stashed secret", () => {
