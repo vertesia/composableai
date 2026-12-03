@@ -60,6 +60,11 @@ export function conversationStateLine(
             return `The agent is waiting for your next message: agents message ${runId} "<message>"`;
         case 'waiting_for_answer':
             return `The agent is waiting for your answer to its question: agents message ${runId} "<answer>"`;
+        case 'waiting_for_budget':
+            return (
+                "The run's budget ran out: it is paused and its work is saved. Your messages wait until budget is " +
+                `added: agents add-budget ${runId} --tokens <tokens> (or --usd <dollars> for a USD budget)`
+            );
         case 'ended':
             return `The run has ended (${runStatus}).`;
         default: {
@@ -143,10 +148,10 @@ export async function followConversation(
             readAtCursor.add(messageKey(message));
             cursor = message.timestamp;
             if (!delivered) {
-                if (options.sent && isEcho(message, options.sent)) {
-                    delivered = true;
-                    state = 'working';
-                }
+                // Not a reply to the message, but it moves the state: the run may pause on its budget just before
+                // the message arrives. The message then starts the work, unless the run is paused: it waits with it.
+                state = nextAgentConversationState(state, message);
+                if (options.sent && isEcho(message, options.sent)) delivered = true;
                 continue;
             }
             const entry = agentConversationEntry(message);
