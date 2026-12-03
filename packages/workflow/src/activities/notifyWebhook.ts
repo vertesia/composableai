@@ -37,6 +37,8 @@ export interface NotifyWebhookParams {
     auth_mode?: 'vertesia';
     /** The secret generations of a signed event-bus subscription: the request is never sent unsigned. */
     signing?: WebhookSigningReference;
+    /** An event-bus delivery of an unsigned subscription: never signed, even for a registered notification URL. */
+    unsigned?: boolean;
 }
 
 export interface WebhookNotificationPayload {
@@ -228,6 +230,7 @@ export async function notifyWebhook(
         workflow_run_id: params.workflow_run_id,
         event_name: params.event_name,
         ...(params.signing ? { signing: params.signing } : {}),
+        ...(params.unsigned ? { unsigned: true } : {}),
     });
     log.debug(signed ? 'Webhook request signed' : 'Webhook request sent unsigned', { url: logTarget });
 

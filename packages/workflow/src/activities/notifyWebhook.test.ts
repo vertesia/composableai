@@ -870,7 +870,7 @@ describe('Standard Webhooks signature', () => {
         const { signer, requests } = createSigner(false);
         setWebhookDeliverySigner(signer);
         mockFetch.mockResolvedValueOnce(okResponse());
-        const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g2', 'g1'] };
+        const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g2', 'g1'], grant: 'v1.1.abc' };
 
         await testEnv.run(
             notifyWebhook,
@@ -890,12 +890,21 @@ describe('Standard Webhooks signature', () => {
 
         await testEnv.run(
             notifyWebhook,
-            createTestPayload({ headers: { 'Webhook-Signature': 'v1,forged', 'WEBHOOK-ID': 'x', 'X-Custom': 'kept' } }),
+            createTestPayload({
+                headers: {
+                    'Webhook-Signature': 'v1,forged',
+                    'WEBHOOK-ID': 'x',
+                    'Webhook-Challenge': 'c2VudCBieSB0aGUgY2FsbGVy',
+                    'X-Custom': 'kept',
+                },
+            }),
         );
 
         const { headers } = sentRequest();
-        expect(Object.keys(headers).map((name) => name.toLowerCase())).not.toContain('webhook-signature');
-        expect(Object.keys(headers).map((name) => name.toLowerCase())).not.toContain('webhook-id');
+        const names = Object.keys(headers).map((name) => name.toLowerCase());
+        expect(names).not.toContain('webhook-signature');
+        expect(names).not.toContain('webhook-id');
+        expect(names).not.toContain('webhook-challenge');
         expect(headers['X-Custom']).toBe('kept');
     });
 
@@ -905,6 +914,17 @@ describe('Standard Webhooks signature', () => {
 
         await testEnv.run(notifyWebhook, createTestPayload());
 
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it("never signs an unsigned subscription's delivery, even to a registered URL", async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload({ body: '{"event_id":"e1"}', unsigned: true }));
+
+        expect(requests).toEqual([]);
         expect(sentRequest().headers['webhook-signature']).toBeUndefined();
     });
 

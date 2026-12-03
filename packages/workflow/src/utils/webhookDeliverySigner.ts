@@ -15,6 +15,8 @@ export interface WebhookSigningReference {
     incarnation: string;
     /** The generations to sign with: the current one first, then the one it replaces during a rotation. */
     slots: string[];
+    /** The grant the sender obtained for this delivery's exact body; the platform signs nothing without it. */
+    grant?: string;
 }
 
 export interface WebhookDeliverySignRequest {
@@ -72,6 +74,12 @@ export class WebhookSignerUnavailableError extends Error {
 
 const RESERVED_HEADERS: ReadonlySet<string> = new Set(Object.values(StandardWebhookHeaders));
 
+/**
+ * Dropped from every request: the signature headers only the signer sets, and the endpoint-verification challenge,
+ * which a receiver answers instead of processing the event, and which only the dedicated verification request sends.
+ */
+const STRIPPED_HEADERS: ReadonlySet<string> = new Set([...RESERVED_HEADERS, 'webhook-challenge']);
+
 function findHeader(headers: Record<string, string>, name: string): string | undefined {
     const lower = name.toLowerCase();
     const key = Object.keys(headers).find((header) => header.toLowerCase() === lower);
@@ -101,6 +109,11 @@ export interface SignWebhookRequestInput {
     workflow_run_id: string;
     event_name: string;
     signing?: WebhookSigningReference;
+    /**
+     * Never signed by the signer: an event-bus delivery of an unsigned subscription, which must not be signed with a
+     * notification endpoint's secret even when its URL is registered.
+     */
+    unsigned?: boolean;
     /** Unix seconds of this attempt; now by default. */
     timestamp?: number;
 }
@@ -116,7 +129,7 @@ export interface SignWebhookRequestInput {
 export async function signWebhookRequest(input: SignWebhookRequestInput): Promise<boolean> {
     const { headers } = input;
     for (const key of Object.keys(headers)) {
-        if (RESERVED_HEADERS.has(key.toLowerCase())) {
+        if (STRIPPED_HEADERS.has(key.toLowerCase())) {
             delete headers[key];
         }
     }
@@ -129,6 +142,9 @@ export async function signWebhookRequest(input: SignWebhookRequestInput): Promis
     if (input.account_id) replaceHeader(headers, WebhookDeliveryHeaders.accountId, input.account_id);
     if (input.project_id) replaceHeader(headers, WebhookDeliveryHeaders.projectId, input.project_id);
 
+    if (input.unsigned && !input.signing) {
+        return false;
+    }
     if (!input.signer) {
         if (input.signing) {
             throw new WebhookSignerUnavailableError('This delivery must be signed, and this worker has no signer');
