@@ -46,13 +46,12 @@ describe('invitation link secret', () => {
         expect(readInviteLinkSecret()).toBe('link-secret');
     });
 
-    it('never presents the secret stashed for another account', () => {
+    it('presents the stashed secret whatever account the page selects by the retry', () => {
         stashInviteLinkSecret(new URL('https://cloud.test/?a=account-1#invite=for-account-1'));
 
-        expect(readInviteLinkSecret('https://cloud.test/?a=account-2')).toBeUndefined();
-        expect(readInviteLinkSecret('https://cloud.test/?a=account-1')).toBe('for-account-1');
-        // A refused scope drops `a` before the user signs in again with another identity.
+        // A refused scope drops `a`, or a saved selection names another account, before the next sign-in.
         expect(readInviteLinkSecret('https://cloud.test/')).toBe('for-account-1');
+        expect(readInviteLinkSecret('https://cloud.test/?a=account-2')).toBe('for-account-1');
     });
 
     it("prefers the page's own link over a stashed secret", () => {
