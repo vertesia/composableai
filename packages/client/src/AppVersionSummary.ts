@@ -100,8 +100,9 @@ export function compareAppVersionsByBuild(left: AppVersionRecord, right: AppVers
 }
 
 /**
- * Who a version was built for. A build runs with an agent token, whose ref is
- * `agent:<account>:<project>:<issued-at>:<ref of the principal it acts for>`; that principal is the builder.
+ * Who a version was built for. The server records the principal a build acts for; versions recorded earlier hold the
+ * build's agent token ref, `agent:<account>:<project>:<issued-at>:<ref of the principal it acts for>`, whose last part
+ * is the builder.
  */
 export function appVersionBuilder(createdBy: string | undefined): string | undefined {
     if (!createdBy) return undefined;
