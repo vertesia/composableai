@@ -181,6 +181,31 @@ export const WebhookEventDeliveryTargetSchema = z
             .string()
             .meta({ description: 'Server-managed: label of the active signing secret.' })
             .optional(),
+        secret_generation: z
+            .number()
+            .int()
+            .positive()
+            .meta({
+                description:
+                    'Server-managed: the generation of the current signing secret, which signs every delivery.',
+            })
+            .optional(),
+        previous_secret_generation: z
+            .number()
+            .int()
+            .positive()
+            .meta({
+                description:
+                    'Server-managed: the generation a rotation replaced, which also signs until `previous_secret_until`.',
+            })
+            .optional(),
+        previous_secret_until: z
+            .string()
+            .meta({
+                format: 'date-time',
+                description: 'Server-managed: until when the previous secret also signs, after a rotation.',
+            })
+            .optional(),
         signing_mode: WebhookSigningModeSchema.optional(),
         payload_mode: WebhookPayloadModeSchema.optional(),
         headers: StringValueMapSchema.optional(),
@@ -433,7 +458,11 @@ export const WebhookEventDeliveryTargetInputSchema = z
     .strictObject({
         rotate_signing_secret: z
             .boolean()
-            .meta({ description: 'Request rotation of the stored signing secret on update.' })
+            .meta({
+                description:
+                    'Request a new signing secret on update. The previous one keeps signing beside it for a day, ' +
+                    'so the receiver can switch without missing a delivery.',
+            })
             .optional(),
         type: z.literal('webhook'),
         url: z.string(),
@@ -449,6 +478,9 @@ export const WebhookEventDeliveryTargetInputSchema = z
             .string()
             .meta({ description: 'Server-managed: ignored on write, echoed back from a read.' })
             .optional(),
+        secret_generation: z.number().meta({ description: 'Server-managed: ignored on write.' }).optional(),
+        previous_secret_generation: z.number().meta({ description: 'Server-managed: ignored on write.' }).optional(),
+        previous_secret_until: z.string().meta({ description: 'Server-managed: ignored on write.' }).optional(),
         signing_mode: WebhookSigningModeSchema.optional(),
         payload_mode: WebhookPayloadModeSchema.optional(),
         headers: StringValueMapSchema.optional(),

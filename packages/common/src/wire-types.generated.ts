@@ -6490,6 +6490,9 @@ export type WebhookEventDeliveryTarget = {
     url: string;
     has_secret: boolean;
     secret_label?: string | undefined;
+    secret_generation?: number | undefined;
+    previous_secret_generation?: number | undefined;
+    previous_secret_until?: string | undefined;
     signing_mode?: WebhookSigningMode | undefined;
     payload_mode?: WebhookPayloadMode | undefined;
     headers?: StringValueMap | undefined;
@@ -6564,6 +6567,9 @@ export type WebhookEventDeliveryTargetInput = {
     url: string;
     has_secret?: boolean | undefined;
     secret_label?: string | undefined;
+    secret_generation?: number | undefined;
+    previous_secret_generation?: number | undefined;
+    previous_secret_until?: string | undefined;
     signing_mode?: WebhookSigningMode | undefined;
     payload_mode?: WebhookPayloadMode | undefined;
     headers?: StringValueMap | undefined;

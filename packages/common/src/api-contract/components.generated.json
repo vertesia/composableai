@@ -39240,7 +39240,7 @@
     "properties": {
       "rotate_signing_secret": {
         "type": "boolean",
-        "description": "Request rotation of the stored signing secret on update."
+        "description": "Request a new signing secret on update. The previous one keeps signing beside it for a day, so the receiver can switch without missing a delivery."
       },
       "type": {
         "type": "string",
@@ -39256,6 +39256,18 @@
       "secret_label": {
         "type": "string",
         "description": "Server-managed: ignored on write, echoed back from a read."
+      },
+      "secret_generation": {
+        "type": "number",
+        "description": "Server-managed: ignored on write."
+      },
+      "previous_secret_generation": {
+        "type": "number",
+        "description": "Server-managed: ignored on write."
+      },
+      "previous_secret_until": {
+        "type": "string",
+        "description": "Server-managed: ignored on write."
       },
       "signing_mode": {
         "$ref": "#/components/schemas/WebhookSigningMode"
@@ -39656,6 +39668,23 @@
       "secret_label": {
         "type": "string",
         "description": "Server-managed: label of the active signing secret."
+      },
+      "secret_generation": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Server-managed: the generation of the current signing secret, which signs every delivery."
+      },
+      "previous_secret_generation": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Server-managed: the generation a rotation replaced, which also signs until `previous_secret_until`."
+      },
+      "previous_secret_until": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Server-managed: until when the previous secret also signs, after a rotation."
       },
       "signing_mode": {
         "$ref": "#/components/schemas/WebhookSigningMode"
