@@ -62,6 +62,13 @@ export type AccountRef = Wire.AccountRef;
 export const AccountRefPopulate = 'id name';
 
 /**
+ * The `errorCode` of the 403 that `POST /auth/ensure-user` answers when the address has a pending invitation that
+ * this sign-in cannot claim on its own: the user should open the link in the invitation email, whose secret lets
+ * any sign-in method claim it, or sign in another way.
+ */
+export const INVITE_LINK_REQUIRED_ERROR_CODE = 'invite_link_required';
+
+/**
  * The account invite, onboarding and project-listing wire types, derived from
  * `./api-schemas/invites.js`.
  *

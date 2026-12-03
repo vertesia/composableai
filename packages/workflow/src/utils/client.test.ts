@@ -228,6 +228,49 @@ function payloadWithToken(authToken: string): WorkflowExecutionBaseParams {
     return { ...payload(), auth_token: authToken };
 }
 
+it('recovers an activity request from its persisted old token without rewriting workflow input', async () => {
+    const claims = {
+        iss: 'https://sts.example',
+        type: PrincipalType.ServiceAccount,
+        trusted_request_identity: true,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+    };
+    const oldToken = tokenWithClaims(claims);
+    const newToken = tokenWithClaims({ ...claims, version: 1 });
+    const input = payloadWithToken(oldToken);
+    const requests: Array<{ id: string | null; auth: string | null; body: string }> = [];
+    let exchanges = 0;
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+        const req = request as Request;
+        if (req.url === 'https://sts.example/token/upgrade') {
+            exchanges++;
+            expect(req.headers.get('authorization')).toBe(`Bearer ${oldToken}`);
+            return Response.json({ token: newToken, token_type: 'Bearer', jwt_version: 1, expires_in: 3600 });
+        }
+        requests.push({
+            id: req.headers.get('x-request-id'),
+            auth: req.headers.get('authorization'),
+            body: await req.text(),
+        });
+        return req.headers.get('authorization') === `Bearer ${newToken}`
+            ? Response.json({ ok: true })
+            : Response.json({ errorCode: 'TOKEN_VERSION_TOO_OLD' }, { status: 401 });
+    });
+    try {
+        await mockEnvironment().run(async () => {
+            const client = getVertesiaClient(input);
+            await expect(client.store.post('/write', { payload: { name: 'document' } })).resolves.toEqual({ ok: true });
+        });
+        expect(exchanges).toBe(1);
+        expect(requests).toHaveLength(2);
+        expect(requests[0].id).toMatch(/^workflow:operation:/);
+        expect(requests[1]).toEqual({ ...requests[0], auth: `Bearer ${newToken}` });
+        expect(input.auth_token).toBe(oldToken);
+    } finally {
+        fetch.mockRestore();
+    }
+});
+
 describe('workflow client token server URL resolution', () => {
     const resolveTokenServerUrl = (claims: Record<string, unknown>) =>
         getVertesiaClientOptions(payloadWithToken(tokenWithClaims(claims))).tokenServerUrl;

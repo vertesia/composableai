@@ -41,7 +41,9 @@ import type {
     DashboardExportStatus as DashboardExportStatusValues,
     DashboardStatus as DashboardStatusValues,
     DataColumnType as DataColumnTypeValues,
+    DataStoreDataWriteVersioning as DataStoreDataWriteVersioningValues,
     DataStoreStatus as DataStoreStatusValues,
+    DataStoreStorageFormat as DataStoreStorageFormatValues,
     ImportStatus as ImportStatusValues,
     SemanticColumnType as SemanticColumnTypeValues,
 } from './data-platform.js';
@@ -543,6 +545,7 @@ export type CreateAccountApiKeyPayload = {
     expires_at?: string | undefined;
     scim_entra_tenant_id?: string | undefined;
     scim_entra_members_group_id?: string | undefined;
+    scim_google_drive_reader_id?: string | undefined;
 };
 export type UpdateAccountApiKeyPayload = {
     name?: string | undefined;
@@ -656,6 +659,7 @@ export type AgentToolDefinition = {
     tools?: string[] | undefined;
     annotations?: MCPToolAnnotations | undefined;
     approval_class?: AgentToolApprovalClass | undefined;
+    required_secrets?: string[] | undefined;
 };
 /**
  * Definition of a remote activity exposed by a tool server for use in DSL workflows.
@@ -874,6 +878,7 @@ export type StartAppScaffoldRequest = {
     oauth_scopes?: string[] | undefined;
     appgen_package_spec?: string | undefined;
     create_version?: boolean | undefined;
+    development_task?: AppScaffoldDevelopmentTaskRequest | undefined;
     source_mode?: AppScaffoldSourceMode | undefined;
     source?: AppSourceConfig | undefined;
     github_connection_id?: string | undefined;
@@ -886,6 +891,22 @@ export type StartAppScaffoldResponse = {
     app_record_id?: string | undefined;
     git_url?: string | undefined;
     create_version: boolean;
+    development_task?: AppScaffoldDevelopmentTask | undefined;
+    oauth_scopes?: string[] | undefined;
+    permissions_note?: string | undefined;
+};
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = {
+    environment?: string | undefined;
+    model?: string | undefined;
+    prompt?: string | undefined;
+};
+/** The first development task of a scaffolded app, as the scaffold started it. */
+export type AppScaffoldDevelopmentTask = {
+    task_id: string;
+    branch: string;
+    agent_run_id?: string | undefined;
+    error?: string | undefined;
 };
 export type AppGithubConfiguration = {
     enabled: boolean;
@@ -952,8 +973,8 @@ export type AppGithubRepositorySetup = {
 };
 export type StartAppDevelopmentTaskRequest = {
     prompt: string;
-    environment: string;
-    model: string;
+    environment?: string | undefined;
+    model?: string | undefined;
     build_version?: boolean | undefined;
     budget?: AgentBudgetConfiguration | undefined;
 };
@@ -974,8 +995,10 @@ export type AppScaffoldProgress = {
     git_url?: string | undefined;
     files?: number | undefined;
     initial_version_build?: StartAppBuildResponse | undefined;
+    development_task?: AppScaffoldDevelopmentTask | undefined;
     error?: string | undefined;
     error_details?: string[] | undefined;
+    next_step?: string | undefined;
     updated_at: string;
 };
 /**
@@ -1141,6 +1164,38 @@ export type AppDevelopmentTaskDetails = {
     source_commit: string;
     commit_date?: string | undefined;
     agent_run?: AgentRunSearchHit | undefined;
+    task_outcome?: AppDevelopmentTaskOutcome | undefined;
+};
+/** Whether the work of a development task is done, as opposed to whether a run ended. */
+export type AppDevelopmentTaskOutcomeState = 'in_progress' | 'done' | 'blocked' | 'failed' | 'cancelled';
+/** Whether a development task's work is done, read from the run that does the work. */
+export type AppDevelopmentTaskOutcome = {
+    state: AppDevelopmentTaskOutcomeState;
+    summary: string;
+    reason?: string | undefined;
+    now?: string | undefined;
+    left?: string[] | undefined;
+    failed_checks?: string[] | undefined;
+    retry_same_request?: AppDevelopmentTaskRetry | undefined;
+    work_commit?: string | undefined;
+    version?: AppDevelopmentTaskVersion | undefined;
+    process_run_id: string;
+    process_run_status: AgentRunStatus;
+    process_run_activity_state?: ConversationActivityState | undefined;
+    updated_at?: string | undefined;
+};
+/** The version built from a development task's work. */
+export type AppDevelopmentTaskVersion = {
+    id: string;
+    version_id: string;
+    source_commit?: string | undefined;
+    app_url?: string | undefined;
+    promoted?: boolean | undefined;
+};
+/** How to start a development task again as it was, when the platform stopped its work. */
+export type AppDevelopmentTaskRetry = {
+    prompt?: string | undefined;
+    build_version: boolean;
 };
 /** Request to create a branch from an existing branch, tag, or commit. */
 export type CreateAppRepoBranchRequest = {
@@ -1331,6 +1386,7 @@ export type AppManifest = {
     access_control?: AppAccessControl | undefined;
     id: string;
     account?: string | undefined;
+    created_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -2338,28 +2394,90 @@ export type ContentQueryResult = {
     took?: number | undefined;
 };
 /** A folder of an external content system whose files are synced into the project without copies. */
-export type ExternalContentSource = SharePointContentSource | BoxContentSource;
+export type ExternalContentSource = SharePointContentSource | BoxContentSource | GoogleDriveContentSource;
 export type SharePointContentSource = {
     id: string;
     name: string;
     description?: string | undefined;
-    oauth_provider_id: string;
+    oauth_provider_id?: string | undefined;
     location_root: string;
     collection_id?: string | undefined;
     sync: ContentSourceSyncSettings;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     created_by?: string | undefined;
     updated_by?: string | undefined;
     created_at?: string | undefined;
     updated_at?: string | undefined;
     type: 'sharepoint';
-    permissions?: ContentSourcePermissionSettings | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    permissions?: SharePointPermissionOptions | undefined;
     site_url: string;
     site_id: string;
     drive_id: string;
     library_name: string;
     folder_path: string;
     folder_item_id: string;
+};
+export type GoogleDriveContentSourcePermissions = {
+    mode: 'source';
+    provider: 'google-drive';
+    scim_connection_id: string;
+    refresh_minutes?: number | undefined;
+    max_stale_hours?: number | undefined;
+};
+export type SingleGoogleDriveSelection = {
+    mode: 'single';
+    drive_id: string;
+};
+export type AllGoogleDrivesSelection = {
+    mode: 'all';
+};
+export type GoogleDrivePermissionOptions = ProjectContentSourcePermissions | GoogleDriveContentSourcePermissions;
+export type SharePointPermissionOptions = ProjectContentSourcePermissions | SharePointContentSourcePermissions;
+export type GoogleDriveSelection = SingleGoogleDriveSelection | AllGoogleDrivesSelection;
+export type GoogleDriveReaderConfig = {
+    audience: string;
+    service_account: string;
+};
+export type GoogleDriveReader = {
+    audience: string;
+    service_account: string;
+    id: string;
+    issuer: string;
+    subject: string;
+};
+export type GoogleDriveContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 'google-drive';
+    reader_binding_id: string;
+    selection: GoogleDriveSelection;
+    permissions?: GoogleDrivePermissionOptions | undefined;
+    parent_source_id?: string | undefined;
+};
+export type CreateGoogleDriveContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 'google-drive';
+    reader_binding_id: string;
+    selection: GoogleDriveSelection;
+    permissions?: GoogleDrivePermissionOptions | undefined;
 };
 export type BoxContentSource = {
     id: string;
@@ -2370,6 +2488,7 @@ export type BoxContentSource = {
     collection_id?: string | undefined;
     sync: ContentSourceSyncSettings;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     created_by?: string | undefined;
     updated_by?: string | undefined;
     created_at?: string | undefined;
@@ -2379,7 +2498,10 @@ export type BoxContentSource = {
     folder_name: string;
     folder_path: string;
 };
-export type ContentSourcePermissionSettings = ProjectContentSourcePermissions | SharePointContentSourcePermissions;
+export type ContentSourcePermissionSettings =
+    | ProjectContentSourcePermissions
+    | SharePointContentSourcePermissions
+    | GoogleDriveContentSourcePermissions;
 export type ContentSourcePermissionStatus = {
     state: string;
     version: number;
@@ -2393,8 +2515,7 @@ export type ProjectContentSourcePermissions = {
 export type SharePointContentSourcePermissions = {
     mode: 'source';
     entra_tenant_id: string;
-    scim_connection_id: string;
-    permission_reader_provider_id: string;
+    scim_connection_id?: string | undefined;
     tenant_group_id?: string | undefined;
     refresh_minutes?: number | undefined;
     max_stale_hours?: number | undefined;
@@ -2402,19 +2523,25 @@ export type SharePointContentSourcePermissions = {
 export type ContentSourceSyncSettings = {
     enabled: boolean;
     interval_minutes: number;
+    notifications?: boolean | undefined;
 };
 /** Registers a content source. */
-export type CreateContentSourcePayload = CreateSharePointContentSourcePayload | CreateBoxContentSourcePayload;
+export type CreateContentSourcePayload =
+    | CreateSharePointContentSourcePayload
+    | CreateBoxContentSourcePayload
+    | CreateGoogleDriveContentSourcePayload;
 export type CreateSharePointContentSourcePayload = {
     name: string;
     description?: string | undefined;
-    oauth_provider_id: string;
+    oauth_provider_id?: string | undefined;
     location_root?: string | undefined;
     collection_id?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     type: 'sharepoint';
-    permissions?: ContentSourcePermissionSettings | undefined;
+    sharepoint_library_binding_id?: string | undefined;
+    permissions?: SharePointPermissionOptions | undefined;
     site_url: string;
     library_name?: string | undefined;
     folder_path?: string | undefined;
@@ -2427,14 +2554,17 @@ export type CreateBoxContentSourcePayload = {
     collection_id?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
     sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
     type: 'box';
     folder_id?: string | undefined;
 };
 export type UpdateContentSourcePayload = {
+    selection?: GoogleDriveSelection | undefined;
     name?: string | undefined;
     description?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
     sample_percent?: number | null | undefined;
+    sample_item_ids?: string[] | undefined;
     permissions?: ContentSourcePermissionSettings | undefined;
     root_id?: string | undefined;
     folder_id?: string | undefined;
@@ -2447,11 +2577,19 @@ export type SyncContentSourcePayload = {
 export type ContentSourceStatus = {
     state: 'not_started' | 'running' | 'waiting' | 'stopped';
     permissions?: ContentSourcePermissionStatus | undefined;
+    notifications?: ContentSourceNotificationStatus | undefined;
     current_round?: ContentSourceSyncRound | undefined;
     last_round?: ContentSourceSyncRound | undefined;
     recent_rounds?: ContentSourceSyncRound[] | undefined;
     cursor_taken_at?: string | undefined;
     next_sync_at?: string | undefined;
+    error?: string | undefined;
+};
+/** Whether a source's system notifies Vertesia of changes, between its scheduled syncs. */
+export type ContentSourceNotificationStatus = {
+    state: 'active' | 'unavailable';
+    expires_at?: string | undefined;
+    last_notification_at?: string | undefined;
     error?: string | undefined;
 };
 export type ContentSourceSyncRound = {
@@ -2478,7 +2616,7 @@ export type ContentSourceSummary = {
     id: string;
     name: string;
     description?: string | undefined;
-    type: 'sharepoint' | 'box';
+    type: 'sharepoint' | 'box' | 'google-drive';
     location_root: string;
     site_url?: string | undefined;
     library_name?: string | undefined;
@@ -2558,6 +2696,27 @@ export type InspectContentSourceSamplePayload = {
     folder_id?: string | undefined;
     folder_path?: string | undefined;
     limit?: number | undefined;
+};
+export type DiscoverContentSourceFilePayload = {
+    type: 'sharepoint';
+    oauth_provider_id: string;
+    site_url: string;
+    root_id: string;
+    item_id: string;
+};
+export type InspectContentSourceFilePayload = {
+    root_id?: string | undefined;
+    item_id: string;
+};
+/** A file of the system to read without importing it: its metadata, and a short-lived URL to download it. */
+export type ContentSourceFileDownload = {
+    id: string;
+    name: string;
+    size?: number | undefined;
+    mime_type?: string | undefined;
+    too_large: boolean;
+    max_bytes: number;
+    download_url?: string | undefined;
 };
 export type ContentSourceRoot = {
     id: string;
@@ -3090,6 +3249,22 @@ export type DataStoreFullSchemaResponse = {
     schema_format: 'full';
 };
 export type DataStoreStatus = (typeof DataStoreStatusValues)[keyof typeof DataStoreStatusValues];
+export type DataStoreStorageFormat = (typeof DataStoreStorageFormatValues)[keyof typeof DataStoreStorageFormatValues];
+export type DataStoreStorageFormatArray = DataStoreStorageFormat[];
+export type DataStoreDataWriteVersioning =
+    (typeof DataStoreDataWriteVersioningValues)[keyof typeof DataStoreDataWriteVersioningValues];
+/**
+ * The versioning settings of a data store.
+ */
+export type DataStoreVersioning = {
+    data_writes?: DataStoreDataWriteVersioning | undefined;
+};
+/**
+ * Payload for changing the settings of a data store.
+ */
+export type UpdateDataStorePayload = {
+    versioning?: DataStoreVersioning | undefined;
+};
 /**
  * Summary view of a data store (for listings).
  */
@@ -3107,8 +3282,10 @@ export type DataStoreItem = {
     table_count: number;
     total_rows: number;
     storage_bytes: number;
+    storage_format?: DataStoreStorageFormat | undefined;
     last_import_at?: string | undefined;
     version_count: number;
+    versioning?: DataStoreVersioning | undefined;
 };
 /**
  * Full data store with schema details.
@@ -3127,9 +3304,11 @@ export type DataStore = {
     table_count: number;
     total_rows: number;
     storage_bytes: number;
+    storage_format?: DataStoreStorageFormat | undefined;
     last_import_at?: string | undefined;
     version_count: number;
     current_version?: string | undefined;
+    versioning?: DataStoreVersioning | undefined;
     schema: DataSchema;
     gcs_bucket: string;
     gcs_path: string;
@@ -3156,6 +3335,7 @@ export type DataStoreVersion = {
     gcs_path_id?: string | undefined;
     is_snapshot?: boolean | undefined;
     snapshot_name?: string | undefined;
+    retained?: boolean | undefined;
 };
 export type ListDataStoreVersionsQuery = {
     limit?: number | undefined;
@@ -3205,6 +3385,8 @@ export type CreateDataStorePayload = {
     name: string;
     description?: string | undefined;
     tags?: string[] | undefined;
+    storage_format?: DataStoreStorageFormat | undefined;
+    versioning?: DataStoreVersioning | undefined;
 };
 /**
  * Payload for creating a new table.
@@ -3323,6 +3505,7 @@ export type ImportDataPayload = {
     tables: ImportTableDataMap;
     mode: 'append' | 'replace';
     message: string;
+    version?: boolean | undefined;
 };
 /**
  * Payload for creating a named snapshot.
@@ -3351,6 +3534,7 @@ export type DataStoreMutateRowsPayload = {
     sql: string;
     message: string;
     allow_full_table?: boolean | undefined;
+    version?: boolean | undefined;
 };
 /**
  * Result from mutating rows in a data store.
@@ -4422,10 +4606,12 @@ export type InferenceProfileRecordArray = InferenceProfileRecord[];
 export type UpdateInteractionConfigurationPayload = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
 };
 export type InteractionConfigurationRecord = {
     inference_profile: InferenceProfileId | null;
     budget?: AgentBudgetConfiguration | null | undefined;
+    a2a?: AgentA2AOptions | null | undefined;
     id: string;
     project: string;
     interaction: string;
@@ -5017,6 +5203,11 @@ export type AgentRunnerOptions = {
     request_template?: string | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    a2a?: AgentA2AOptions | undefined;
+};
+export type AgentA2AOptions = {
+    enabled?: boolean | undefined;
+    interactive?: boolean | undefined;
 };
 /**
  * A tool invocation executed before the first model turn of a conversation.
@@ -5802,6 +5993,8 @@ export type OAuthGrantableScopesResponse = {
     requested_permission_scopes: string[];
     grantable_permission_scopes: string[];
     unavailable_permission_scopes: string[];
+    optional_permission_scopes?: string[] | undefined;
+    default_permission_scopes?: string[] | undefined;
 };
 export type OAuthAuthorizationDecisionResponse = {
     redirect_url: string;
@@ -5869,6 +6062,7 @@ export type OidcFederationConnectionPayload = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | null | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds?: number | undefined;
     enabled: boolean;
@@ -5889,6 +6083,7 @@ export type OidcFederationConnection = {
     allowed_project_ids: string[];
     allowed_client_ids?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
+    app_name?: string | undefined;
     max_token_ttl_seconds: number;
     max_subject_token_age_seconds: number;
     enabled: boolean;
@@ -5939,7 +6134,6 @@ export type OAuthProviderData = {
     certificate?: string | undefined;
     default_scopes?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
-    sharepoint_permission_site?: string | undefined;
     use_pkce: boolean;
     revocation_endpoint?: string | undefined;
     token_params?: Record<string, string> | undefined;
@@ -5964,7 +6158,6 @@ export type OAuthProvider = {
     certificate?: string | undefined;
     default_scopes?: string[] | undefined;
     allowed_scopes?: string[] | undefined;
-    sharepoint_permission_site?: string | undefined;
     use_pkce: boolean;
     revocation_endpoint?: string | undefined;
     token_params?: Record<string, string> | undefined;
@@ -5993,7 +6186,6 @@ export type CreateOAuthProviderPayload = {
     use_pkce?: boolean | undefined;
     revocation_endpoint?: string | undefined;
     token_params?: Record<string, string> | undefined;
-    sharepoint_permission_site?: string | undefined;
 };
 /**
  * Payload for updating an OAuth Provider.
@@ -6445,6 +6637,99 @@ export type StreamEventDeliveriesQuery = {
     include_event?: boolean | undefined;
     poll_interval_ms?: number | undefined;
 };
+/** An event type of the project event feed. */
+export type EventFeedType =
+    | 'document_intake_finished'
+    | 'agent_run_completed'
+    | 'agent_run_status_changed'
+    | 'data_import_finished'
+    | 'dashboard_export_finished';
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = {
+    object_id: string;
+    status: 'completed' | 'failed';
+};
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = {
+    agent_run_id: string;
+    interaction?: string | undefined;
+};
+/** What the feed tells of a data store import that ended. */
+export type DataImportFinishedEventData = {
+    store_id: string;
+    import_id: string;
+    status: 'completed' | 'failed';
+    rows_imported?: number | undefined;
+};
+/** What the feed tells of a dashboard render that ended. */
+export type DashboardExportFinishedEventData = {
+    store_id: string;
+    export_id: string;
+    dashboard_id?: string | undefined;
+    status: 'completed' | 'failed';
+};
+export type DocumentIntakeFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'document_intake_finished';
+    resource_id: string;
+    data: DocumentIntakeFinishedEventData;
+};
+export type AgentRunCompletedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_completed';
+    resource_id: string;
+    data: AgentRunCompletedEventData;
+};
+export type AgentRunFeedStatus = 'working' | 'idle' | 'input_required' | 'completed' | 'failed' | 'canceled';
+export type AgentRunStatusChangedEventData = {
+    agent_run_id: string;
+    status: AgentRunFeedStatus;
+    message_seq?: number | undefined;
+};
+export type AgentRunStatusChangedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'agent_run_status_changed';
+    resource_id: string;
+    data: AgentRunStatusChangedEventData;
+};
+export type DataImportFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'data_import_finished';
+    resource_id: string;
+    data: DataImportFinishedEventData;
+};
+export type DashboardExportFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'dashboard_export_finished';
+    resource_id: string;
+    data: DashboardExportFinishedEventData;
+};
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem =
+    | DocumentIntakeFinishedFeedItem
+    | AgentRunCompletedFeedItem
+    | AgentRunStatusChangedFeedItem
+    | DataImportFinishedFeedItem
+    | DashboardExportFinishedFeedItem;
+export type PollEventFeedPayload = {
+    type: EventFeedType;
+    cursor?: string | null | undefined;
+    limit?: number | undefined;
+    max_age_ms?: number | undefined;
+    resource_id?: string | undefined;
+};
+export type PollEventFeedResponse = {
+    events: EventFeedItem[];
+    cursor: string;
+    truncated: boolean;
+    has_more: boolean;
+    event_cursors?: string[] | undefined;
+};
 export type EventDeliveryQueueSortField = 'subscription_name' | 'queued' | 'active' | 'failed' | 'oldest';
 export type EventDeliveryQueueSummaryPayload = {
     subscription_id?: string | undefined;
@@ -6758,6 +7043,8 @@ export type Project = {
     namespace: string;
     description?: string | undefined;
     account: string;
+    sharepoint_library_binding?: ManagedSharePointLibrary | undefined;
+    sharepoint_library_attachments?: ManagedSharePointLibrary[] | undefined;
     configuration: ProjectConfiguration;
     integrations?: Record<string, unknown> | undefined;
     plugins: string[];
@@ -7451,7 +7738,41 @@ export type ComputeRunFacetsResponse = {
         | undefined;
     total?: number | undefined;
 };
-export type SecretKind = 'website_credential';
+export type SecretKind = 'website_credential' | 'tool_secret';
+export type ToolSecretName = string;
+export type ToolSecretApprovalTarget = {
+    app_id: string;
+    installation_ids: string[];
+    hosts: string[];
+};
+export type ToolSecretApprovalTargetsResponse = {
+    targets: ToolSecretApprovalTarget[];
+};
+export type ToolSecretDetails = {
+    description?: string | undefined;
+    revision?: string | null | undefined;
+    allowed_app_ids: string[];
+    reapproval_required_app_ids?: string[] | undefined;
+    has_value: boolean;
+    value_hint?: string | undefined;
+};
+export type CreateToolSecret = {
+    name: ToolSecretName;
+    description?: string | undefined;
+    allowed_app_ids: string[];
+    expected_targets?: ToolSecretApprovalTarget[] | undefined;
+    enabled?: boolean | undefined;
+    value: string;
+};
+export type UpdateToolSecret = {
+    description?: string | undefined;
+    expected_revision?: string | null | undefined;
+    allowed_app_ids?: string[] | undefined;
+    reapprove_app_ids?: string[] | undefined;
+    expected_targets?: ToolSecretApprovalTarget[] | undefined;
+    enabled?: boolean | undefined;
+    value?: string | undefined;
+};
 export type SecretProjectQuery = {
     project_id?: string | undefined;
 };
@@ -7481,14 +7802,16 @@ export type SecretRecord = {
     created_at?: string | undefined;
     updated_at?: string | undefined;
     details?: WebsiteCredentialRecord | undefined;
+    tool_secret?: ToolSecretDetails | undefined;
 };
 export type ListSecretsResponse = {
     secrets: SecretRecord[];
 };
 export type CreateSecretRequest = {
     kind: SecretKind;
-    metadata: WebsiteCredentialMetadata;
+    metadata?: WebsiteCredentialMetadata | undefined;
     secret?: WebsiteCredentialSecretInput | undefined;
+    tool_secret?: CreateToolSecret | undefined;
 };
 export type UpdateSecretRequest = {
     kind?: SecretKind | undefined;
@@ -7498,9 +7821,336 @@ export type UpdateSecretRequest = {
     clear_password?: boolean | undefined;
     clear_totp?: boolean | undefined;
     clear_oauth?: boolean | undefined;
+    tool_secret?: UpdateToolSecret | undefined;
 };
 export type DeleteSecretResponse = {
     ok: boolean;
+};
+export type ManagedSharePointLibrary = {
+    id: string;
+    tenant_id: string;
+    site_id: string;
+    site_url: string;
+    drive_id: string;
+    audience: 'uniform' | 'mirrored';
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    is_trial?: boolean | undefined;
+    trial_expires_at?: string | undefined;
+    lifecycle?: 'disconnecting' | 'disconnected' | undefined;
+};
+export type SharePointLibraryPathParams = {
+    bindingId: string;
+};
+export type ApproveSharePointLibraryPayload =
+    | {
+          manager_id: string;
+          reader_group_id: string;
+          audience: 'uniform' | 'mirrored';
+          project_name?: string | undefined;
+      }
+    | {
+          project_id: string;
+          audience: 'uniform' | 'mirrored';
+      };
+export type ConfigureSharePointLibraryReaderPayload = {
+    permissions?: SharePointContentSourcePermissions | undefined;
+    site_policy_confirmed?: boolean | undefined;
+};
+export type SharePointLibraryApproval = {
+    manager_id: string;
+    reader_group_id: string;
+    audience: 'uniform' | 'mirrored';
+    project_name: string;
+    approved_by: string;
+    approved_at: string;
+};
+export type SharePointLibraryConnection = {
+    id: string;
+    tenant_id: string;
+    site_id: string;
+    list_id: string;
+    drive_id: string;
+    site_url: string;
+    library_url: string;
+    library_name: string;
+    project_name?: string | undefined;
+    audience?: 'uniform' | 'mirrored' | undefined;
+    can_manage: boolean;
+    stage:
+        | 'pending_approval'
+        | 'provisioning_project'
+        | 'configure_reader'
+        | 'ready'
+        | 'disconnecting'
+        | 'disconnected';
+    project_id?: string | undefined;
+    project_mode?: 'dedicated' | 'existing' | undefined;
+    reader_mode?: 'organization' | 'delegated' | undefined;
+    is_trial?: boolean | undefined;
+    trial_expires_at?: string | undefined;
+    organization_reader_available?: boolean | undefined;
+    source_id?: string | undefined;
+    approval?: SharePointLibraryApproval | undefined;
+    sync?: ContentSourceSummary | undefined;
+};
+export type SharePointLibraryConnectionArray = SharePointLibraryConnection[];
+export type ProjectSharePointLibraryResponse = {
+    library: SharePointLibraryConnection | null;
+    libraries?: SharePointLibraryConnection[] | undefined;
+};
+export type BeginSharePointOrganizationLinkPayload = {
+    tenant_id: string;
+};
+export type CompleteSharePointOrganizationLinkPayload = {
+    state: string;
+};
+export type SharePointOrganizationLinkAttempt = {
+    state: string;
+    expires_at: string;
+};
+export type SharePointOrganizations = {
+    organizations: SharePointOrganization[];
+};
+export type SharePointOrganization = {
+    tenant_id: string;
+    linked_at: string;
+    reader?: SharePointOrganizationReader | undefined;
+};
+export type ConfigureSharePointOrganizationReaderPayload = {
+    client_id?: string | undefined;
+    reader_kind?: 'federated' | 'managed' | undefined;
+};
+export type SharePointOrganizationReader = {
+    client_id: string;
+    reader_kind?: 'federated' | 'managed' | undefined;
+    issuer?: string | undefined;
+    subject?: string | undefined;
+    audience?: string | undefined;
+};
+export type SharePointOnboardingCapabilities = {
+    region?: string | undefined;
+    delegated_trial_available: boolean;
+    managed_reader_available: boolean;
+    managed_reader_client_id?: string | undefined;
+    managed_reader_consent_url?: string | undefined;
+    interactive_link_available: boolean;
+    trial_default_sample_percent: number;
+    trial_duration_days: number;
+    trial_max_libraries: number;
+};
+export type SharePointTrialAuthorizeUrlQuery = {
+    redirect_uri: string;
+    purpose?: 'trial' | 'interactive_link' | 'site_grant' | undefined;
+    tenant_id?: string | undefined;
+    site_id?: string | undefined;
+};
+export type SharePointTrialAuthorizeUrlResponse = {
+    authorize_url: string;
+    state: string;
+};
+export type SharePointTrialExchangePayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+};
+export type SharePointTrialSession = {
+    session_id: string;
+    tenant_id: string;
+    user_email?: string | undefined;
+    user_name?: string | undefined;
+    expires_at: string;
+};
+export type SharePointTrialSitesQuery = {
+    session_id: string;
+    search?: string | undefined;
+};
+export type SharePointTrialSite = {
+    id: string;
+    name: string;
+    display_name: string;
+    web_url: string;
+};
+export type SharePointTrialSitesResponse = {
+    sites: SharePointTrialSite[];
+};
+export type SharePointTrialLibrariesQuery = {
+    session_id: string;
+    site_id: string;
+};
+export type SharePointTrialLibrary = {
+    id: string;
+    drive_id: string;
+    list_id?: string | undefined;
+    name: string;
+    web_url: string;
+};
+export type SharePointTrialLibrariesResponse = {
+    libraries: SharePointTrialLibrary[];
+};
+export type SharePointTrialBootstrapPayload = {
+    session_id: string;
+    site_hostname?: string | undefined;
+    site_collection_id?: string | undefined;
+    web_id?: string | undefined;
+    list_id?: string | undefined;
+    site_id?: string | undefined;
+    drive_id?: string | undefined;
+    site_url?: string | undefined;
+    library_url?: string | undefined;
+    library_name?: string | undefined;
+    project_name?: string | undefined;
+    sample_percent?: number | undefined;
+    start_sample?: boolean | undefined;
+};
+export type SharePointTrialBootstrapResponse = {
+    account_id: string;
+    project_id: string;
+    binding_id: string;
+    source_id: string;
+    library_name: string;
+    site_url: string;
+    library_url: string;
+    reader_mode: 'organization' | 'delegated';
+    trial_expires_at: string;
+    sample_percent: number;
+    sample_started: boolean;
+    managed_llm_configured: boolean;
+};
+export type SharePointDiscoveredTypeCount = {
+    id: string;
+    name: string;
+    count: number;
+};
+export type SharePointEntryLibraryStatus = {
+    mode: 'organization' | 'trial';
+    binding_id: string;
+    project_id?: string | undefined;
+    source_id?: string | undefined;
+    library_name: string;
+    site_url: string;
+    library_url: string;
+    stage:
+        | 'pending_approval'
+        | 'provisioning_project'
+        | 'configure_reader'
+        | 'ready'
+        | 'disconnecting'
+        | 'disconnected';
+    sync_state?: string | undefined;
+    last_sync_at?: string | undefined;
+    document_count: number;
+    types_discovered: SharePointDiscoveredTypeCount[];
+    trial_expires_at?: string | undefined;
+    sample_percent?: number | undefined;
+};
+export type SharePointLibraryQuickSearchPayload = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+    query: string;
+    limit?: number | undefined;
+};
+export type SharePointLibraryQuickSearchHit = {
+    id: string;
+    name: string;
+    type_name?: string | undefined;
+    location?: string | undefined;
+    web_url?: string | undefined;
+    snippet?: string | undefined;
+    properties?: Record<string, unknown> | undefined;
+};
+export type SharePointLibraryQuickSearchResponse = {
+    binding_id: string;
+    total: number;
+    results: SharePointLibraryQuickSearchHit[];
+};
+export type CompleteInteractiveSharePointLinkPayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+};
+export type SharePointSiteGrantCommandsQuery = {
+    tenant_id: string;
+    site_id?: string | undefined;
+    site_hostname?: string | undefined;
+    site_collection_id?: string | undefined;
+    web_id?: string | undefined;
+};
+export type SharePointSiteGrantCommands = {
+    tenant_id: string;
+    site_id: string;
+    reader_client_id: string;
+    powershell_command: string;
+    graph_cli_command: string;
+    graph_explorer_url: string;
+    can_grant_directly: boolean;
+};
+export type SharePointGrantSiteAccessPayload = {
+    code: string;
+    state: string;
+    redirect_uri: string;
+    tenant_id: string;
+    site_id: string;
+};
+export type SharePointGrantSiteAccessResponse = {
+    tenant_id: string;
+    site_id: string;
+    reader_client_id: string;
+    granted: boolean;
+};
+export type SharePointRegion = {
+    region: string;
+};
+export type SharePointLibraryContext = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+};
+export type SharePointLibraryReceipt = {
+    id: string;
+    status:
+        | 'pending_resolution'
+        | 'awaiting_site_grant'
+        | 'library_unavailable'
+        | 'awaiting_approval'
+        | 'approved'
+        | 'connected'
+        | 'disconnected';
+};
+export type SharePointLibraryRequest = {
+    site_hostname: string;
+    site_collection_id: string;
+    web_id: string;
+    list_id: string;
+    id: string;
+    tenant_id: string;
+    binding_id?: string | undefined;
+    site_url?: string | undefined;
+    library_url?: string | undefined;
+    library_name?: string | undefined;
+    status:
+        | 'pending_resolution'
+        | 'awaiting_site_grant'
+        | 'library_unavailable'
+        | 'awaiting_approval'
+        | 'approved'
+        | 'connected'
+        | 'disconnected';
+    created_at: string;
+};
+export type SharePointLibraryRequests = {
+    requests: SharePointLibraryRequest[];
+    next_cursor?: string | undefined;
+};
+export type SharePointLibraryRequestsQuery = {
+    cursor?: string | undefined;
+};
+export type SharePointRequestProject = {
+    project_id: string;
+    binding_id?: string | undefined;
+    source_id?: string | undefined;
 };
 /** Packaged workflows supported by event subscriptions. */
 export type SubscriptionWorkflowDefinition = {
@@ -7704,6 +8354,7 @@ export type AgentRunUpdatesQuery = {
 export type StreamAgentRunQuery = {
     since?: number | undefined;
     skipHistory?: boolean | undefined;
+    since_seq?: number | undefined;
 };
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
@@ -7788,6 +8439,9 @@ export type ListAgentRunsQuery = {
     evaluation_flag?: TurnEvaluationFlagWire[] | undefined;
     feedback_rating?: AgentRunFeedbackRating | undefined;
     contradicted?: boolean | undefined;
+    tags?: string[] | undefined;
+    updated_since?: string | undefined;
+    activity_state?: ConversationActivityState | undefined;
 };
 /**
  * Query for searching agent runs via Elasticsearch.
@@ -8819,6 +9473,7 @@ export type ContentObjectTextResponse = {
 };
 export type SetObjectTextPayload = {
     text: string;
+    expected_content_etag?: string | undefined;
     etag?: string | undefined;
 };
 export type DeleteContentObjectResult = {
@@ -10085,6 +10740,7 @@ export type CompactMessage = {
     d?: AgentMessageDetails | null | undefined;
     f?: 0 | 1 | undefined;
     ts?: number | undefined;
+    seq?: number | undefined;
     i?: string | undefined;
 };
 export type ConversationFile = {
@@ -10166,6 +10822,8 @@ export type AgentTokenRequest = {
     project_id: string;
     name?: string | undefined;
     on_behalf_of: string;
+    ttl_seconds?: number | undefined;
+    app_name?: string | undefined;
 };
 export type ServiceAccountTokenRequest = {
     type: 'service_account';
@@ -10188,6 +10846,27 @@ export type IssueTokenRequest =
     | EnvironmentTokenRequest
     | AgentTokenRequest
     | ServiceAccountTokenRequest;
+export type TokenUpgradeRequest = Record<string, never>;
+export type TokenUpgradeResponse = {
+    token: string;
+    token_type: 'Bearer';
+    expires_in: number;
+    jwt_version: number;
+};
+export type TokenUpgradeErrorResponse = {
+    error: string;
+    message: string;
+    errorCode:
+        | 'TOKEN_REQUIRED'
+        | 'TOKEN_INVALID'
+        | 'TOKEN_EXPIRED'
+        | 'TOKEN_UPGRADE_FORBIDDEN'
+        | 'TOKEN_UPGRADE_UNSUPPORTED'
+        | 'TOKEN_UPGRADE_NOT_POSSIBLE'
+        | 'TOKEN_VERSION_TOO_NEW_FOR_SERVER'
+        | 'TOKEN_UPGRADE_UNAVAILABLE';
+    jwt_version: number;
+};
 export type IssueTokenResponse = {
     token: string;
     token_type: 'Bearer';
@@ -10936,6 +11615,8 @@ export type AgentRunWire = {
     interaction_name?: string | undefined;
     interactionRef: InteractionRef;
     environmentRef?: ResourceRef | undefined;
+    resolved_environment?: string | undefined;
+    resolved_model?: string | undefined;
     topic?: string | undefined;
     generate_topic?: boolean | undefined;
     generate_lessons?: boolean | undefined;
@@ -11656,6 +12337,8 @@ export type AutonomousRunResponseWire = {
     interaction_name?: string | undefined;
     interactionRef: InteractionRef;
     environmentRef?: ResourceRef | undefined;
+    resolved_environment?: string | undefined;
+    resolved_model?: string | undefined;
     topic?: string | undefined;
     generate_topic?: boolean | undefined;
     generate_lessons?: boolean | undefined;
@@ -12103,7 +12786,52 @@ export interface ApiComponentTypes {
     ContentTypeIntakePolicy: ContentTypeIntakePolicy;
     ProjectIntakeConfiguration: ProjectIntakeConfiguration;
     ProjectConfiguration: ProjectConfiguration;
+    ManagedSharePointLibrary: ManagedSharePointLibrary;
+    SharePointLibraryPathParams: SharePointLibraryPathParams;
+    BeginSharePointOrganizationLinkPayload: BeginSharePointOrganizationLinkPayload;
+    CompleteSharePointOrganizationLinkPayload: CompleteSharePointOrganizationLinkPayload;
+    SharePointOrganizationLinkAttempt: SharePointOrganizationLinkAttempt;
+    SharePointOrganization: SharePointOrganization;
+    ConfigureSharePointOrganizationReaderPayload: ConfigureSharePointOrganizationReaderPayload;
+    SharePointOrganizationReader: SharePointOrganizationReader;
+    SharePointOnboardingCapabilities: SharePointOnboardingCapabilities;
+    SharePointTrialAuthorizeUrlQuery: SharePointTrialAuthorizeUrlQuery;
+    SharePointTrialAuthorizeUrlResponse: SharePointTrialAuthorizeUrlResponse;
+    SharePointTrialExchangePayload: SharePointTrialExchangePayload;
+    SharePointTrialSession: SharePointTrialSession;
+    SharePointTrialSitesQuery: SharePointTrialSitesQuery;
+    SharePointTrialSite: SharePointTrialSite;
+    SharePointTrialSitesResponse: SharePointTrialSitesResponse;
+    SharePointTrialLibrariesQuery: SharePointTrialLibrariesQuery;
+    SharePointTrialLibrary: SharePointTrialLibrary;
+    SharePointTrialLibrariesResponse: SharePointTrialLibrariesResponse;
+    SharePointTrialBootstrapPayload: SharePointTrialBootstrapPayload;
+    SharePointTrialBootstrapResponse: SharePointTrialBootstrapResponse;
+    SharePointDiscoveredTypeCount: SharePointDiscoveredTypeCount;
+    SharePointEntryLibraryStatus: SharePointEntryLibraryStatus;
+    SharePointLibraryQuickSearchPayload: SharePointLibraryQuickSearchPayload;
+    SharePointLibraryQuickSearchHit: SharePointLibraryQuickSearchHit;
+    SharePointLibraryQuickSearchResponse: SharePointLibraryQuickSearchResponse;
+    CompleteInteractiveSharePointLinkPayload: CompleteInteractiveSharePointLinkPayload;
+    SharePointSiteGrantCommandsQuery: SharePointSiteGrantCommandsQuery;
+    SharePointSiteGrantCommands: SharePointSiteGrantCommands;
+    SharePointGrantSiteAccessPayload: SharePointGrantSiteAccessPayload;
+    SharePointGrantSiteAccessResponse: SharePointGrantSiteAccessResponse;
+    SharePointOrganizations: SharePointOrganizations;
+    SharePointRegion: SharePointRegion;
+    SharePointLibraryContext: SharePointLibraryContext;
+    SharePointLibraryReceipt: SharePointLibraryReceipt;
+    SharePointLibraryRequest: SharePointLibraryRequest;
+    SharePointLibraryRequests: SharePointLibraryRequests;
+    SharePointLibraryRequestsQuery: SharePointLibraryRequestsQuery;
+    SharePointRequestProject: SharePointRequestProject;
     Project: Project;
+    ApproveSharePointLibraryPayload: ApproveSharePointLibraryPayload;
+    ConfigureSharePointLibraryReaderPayload: ConfigureSharePointLibraryReaderPayload;
+    SharePointLibraryApproval: SharePointLibraryApproval;
+    SharePointLibraryConnection: SharePointLibraryConnection;
+    SharePointLibraryConnectionArray: SharePointLibraryConnectionArray;
+    ProjectSharePointLibraryResponse: ProjectSharePointLibraryResponse;
     UpdateProjectPayload: UpdateProjectPayload;
     UpdateProjectConfigurationPayload: UpdateProjectConfigurationPayload;
     ToolCollectionObject: ToolCollectionObject;
@@ -12326,6 +13054,7 @@ export interface ApiComponentTypes {
     GeneratedTestDataRecord: GeneratedTestDataRecord;
     GeneratedTestDataRecordArray: GeneratedTestDataRecordArray;
     AgentRunnerOptions: AgentRunnerOptions;
+    AgentA2AOptions: AgentA2AOptions;
     AgentSearchScope: AgentSearchScopeWire;
     AgentSearchScope_Collection: AgentSearchScope_Collection;
     SkillContextTriggers: SkillContextTriggers;
@@ -12547,6 +13276,10 @@ export interface ApiComponentTypes {
     DataTableSummary: DataTableSummary;
     DataStoreVersionTableState: DataStoreVersionTableState;
     DataStoreStatus: DataStoreStatus;
+    DataStoreStorageFormat: DataStoreStorageFormat;
+    DataStoreStorageFormatArray: DataStoreStorageFormatArray;
+    DataStoreDataWriteVersioning: DataStoreDataWriteVersioning;
+    DataStoreVersioning: DataStoreVersioning;
     ImportDataFormat: ImportDataFormat;
     ImportDataSource: ImportDataSource;
     DataRelationshipForAI: DataRelationshipForAI;
@@ -12558,6 +13291,7 @@ export interface ApiComponentTypes {
     CreateSnapshotPayload: CreateSnapshotPayload;
     DataStoreDownloadInfo: DataStoreDownloadInfo;
     CreateDataStorePayload: CreateDataStorePayload;
+    UpdateDataStorePayload: UpdateDataStorePayload;
     QueryValidationResult: QueryValidationResult;
     DataColumn: DataColumn;
     AlterTableAddColumnOperation: AlterTableAddColumnOperation;
@@ -12814,6 +13548,21 @@ export interface ApiComponentTypes {
     WorkflowRuleItemArray: WorkflowRuleItemArray;
     EventSubscriptionFilter: EventSubscriptionFilter;
     ListEventDeliveriesResponse: ListEventDeliveriesResponse;
+    EventFeedType: EventFeedType;
+    DocumentIntakeFinishedEventData: DocumentIntakeFinishedEventData;
+    AgentRunCompletedEventData: AgentRunCompletedEventData;
+    DataImportFinishedEventData: DataImportFinishedEventData;
+    DashboardExportFinishedEventData: DashboardExportFinishedEventData;
+    DocumentIntakeFinishedFeedItem: DocumentIntakeFinishedFeedItem;
+    AgentRunCompletedFeedItem: AgentRunCompletedFeedItem;
+    AgentRunFeedStatus: AgentRunFeedStatus;
+    AgentRunStatusChangedEventData: AgentRunStatusChangedEventData;
+    AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
+    DataImportFinishedFeedItem: DataImportFinishedFeedItem;
+    DashboardExportFinishedFeedItem: DashboardExportFinishedFeedItem;
+    EventFeedItem: EventFeedItem;
+    PollEventFeedPayload: PollEventFeedPayload;
+    PollEventFeedResponse: PollEventFeedResponse;
     CreateEventSubscriptionPayload: CreateEventSubscriptionPayloadWire;
     EventSubscription: EventSubscriptionWire;
     EventSubscriptionArray: EventSubscriptionArray;
@@ -12913,8 +13662,19 @@ export interface ApiComponentTypes {
     EventIngestChannelArray: EventIngestChannelArray;
     ContentSourceSyncSettings: ContentSourceSyncSettings;
     ContentSourcePermissionSettings: ContentSourcePermissionSettings;
+    ContentSourceNotificationStatus: ContentSourceNotificationStatus;
     ContentSourcePermissionStatus: ContentSourcePermissionStatus;
     SharePointContentSource: SharePointContentSource;
+    GoogleDriveContentSourcePermissions: GoogleDriveContentSourcePermissions;
+    SingleGoogleDriveSelection: SingleGoogleDriveSelection;
+    AllGoogleDrivesSelection: AllGoogleDrivesSelection;
+    SharePointPermissionOptions: SharePointPermissionOptions;
+    GoogleDrivePermissionOptions: GoogleDrivePermissionOptions;
+    GoogleDriveSelection: GoogleDriveSelection;
+    GoogleDriveReaderConfig: GoogleDriveReaderConfig;
+    GoogleDriveReader: GoogleDriveReader;
+    GoogleDriveContentSource: GoogleDriveContentSource;
+    CreateGoogleDriveContentSourcePayload: CreateGoogleDriveContentSourcePayload;
     BoxContentSource: BoxContentSource;
     ExternalContentSource: ExternalContentSource;
     ExternalContentSourceArray: ExternalContentSourceArray;
@@ -12940,6 +13700,9 @@ export interface ApiComponentTypes {
     InspectContentSourceFoldersPayload: InspectContentSourceFoldersPayload;
     InspectContentSourceSchemaPayload: InspectContentSourceSchemaPayload;
     InspectContentSourceSamplePayload: InspectContentSourceSamplePayload;
+    DiscoverContentSourceFilePayload: DiscoverContentSourceFilePayload;
+    InspectContentSourceFilePayload: InspectContentSourceFilePayload;
+    ContentSourceFileDownload: ContentSourceFileDownload;
     ContentSourceRoot: ContentSourceRoot;
     ContentSourceRootsDiscovery: ContentSourceRootsDiscovery;
     ContentSourceFolder: ContentSourceFolder;
@@ -13229,6 +13992,8 @@ export interface ApiComponentTypes {
     AppDeploymentAlias: AppDeploymentAlias;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
+    AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
+    AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequest;
     AppScaffoldModule: AppScaffoldModule;
     AppBuildTrigger: AppBuildTrigger;
     Extract_AppVersionGitRefType_branch_tag_commit: Extract_AppVersionGitRefType_branch_tag_commit;
@@ -13307,6 +14072,10 @@ export interface ApiComponentTypes {
     AppInstallationPayload: AppInstallationPayload;
     AppInstanceAvailability: AppInstanceAvailability;
     AppDevelopmentTaskDetails: AppDevelopmentTaskDetails;
+    AppDevelopmentTaskOutcome: AppDevelopmentTaskOutcome;
+    AppDevelopmentTaskOutcomeState: AppDevelopmentTaskOutcomeState;
+    AppDevelopmentTaskRetry: AppDevelopmentTaskRetry;
+    AppDevelopmentTaskVersion: AppDevelopmentTaskVersion;
     AppVersionRecordArray: AppVersionRecordArray;
     AppToolCollectionArray: AppToolCollectionArray;
     AppInstallationKind: AppInstallationKind;
@@ -13322,6 +14091,12 @@ export interface ApiComponentTypes {
     WebsiteCredentialCapability: WebsiteCredentialCapability;
     WebsiteCredentialWebsite: WebsiteCredentialWebsite;
     SecretKind: SecretKind;
+    ToolSecretName: ToolSecretName;
+    ToolSecretApprovalTarget: ToolSecretApprovalTarget;
+    ToolSecretApprovalTargetsResponse: ToolSecretApprovalTargetsResponse;
+    ToolSecretDetails: ToolSecretDetails;
+    CreateToolSecret: CreateToolSecret;
+    UpdateToolSecret: UpdateToolSecret;
     WebsiteCredentialRecord: WebsiteCredentialRecord;
     WebsiteCredentialFillResponse: WebsiteCredentialFillResponse;
     WebsiteCredentialFillRequest: WebsiteCredentialFillRequest;
@@ -13408,6 +14183,9 @@ export interface ApiComponentTypes {
     AppInstallationWithManifestArray: AppInstallationWithManifestArray;
     AppInstallationListEntryArray: AppInstallationListEntryArray;
     BinaryFileResponse: BinaryFileResponse;
+    TokenUpgradeRequest: TokenUpgradeRequest;
+    TokenUpgradeResponse: TokenUpgradeResponse;
+    TokenUpgradeErrorResponse: TokenUpgradeErrorResponse;
     SigningAlgorithm: SigningAlgorithm;
     ApiKeyTokenRequest: ApiKeyTokenRequest;
     UserTokenRequest: UserTokenRequest;

@@ -1,6 +1,6 @@
 {
     "name": "plugin-template",
-    "version": "1.7.0-dev.20261120.100641Z",
+    "version": "1.7.0-dev.20261201.114024Z",
     "description": "A unified template for building custom UI plugins and tool servers for Vertesia",
     "type": "module",
     "main": "lib/tool-server/server.js",
@@ -74,7 +74,7 @@
         "react-dom": "^19.3.1"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
+        "@biomejs/biome": "2.6.9",
         "@hono/vite-dev-server": "^0.26.1",
         "@playwright/test": "^1.65.1",
         "@tailwindcss/forms": "^0.5.11",
@@ -98,10 +98,10 @@
         "vite": "catalog:",
         "vitest": "catalog:",
         "vite-plugin-serve-static": "^2.2.1",
-        "workerd": "1.20261118.1"
+        "workerd": "1.20261125.1"
     },
     "dependencies": {
-        "@hono/node-server": "^2.1.9",
+        "@hono/node-server": "^2.1.11",
         "@llumiverse/common": "workspace:*",
         "@vertesia/client": "workspace:*",
         "@vertesia/common": "workspace:*",
@@ -109,13 +109,13 @@
         "@vertesia/tools-sdk": "workspace:*",
         "@vertesia/ui": "workspace:*",
         "dotenv": "^18.0.10",
-        "hono": "^4.13.19",
+        "hono": "^4.13.22",
         "html-parse-stringify": "^4.0.1",
-        "lucide-react": "^1.73.0",
+        "lucide-react": "^1.77.0",
         "react-vega": "^8.0.0",
         "use-sync-external-store": "^1.7.0",
         "vega": "^6.4.0",
-        "vega-embed": "^7.3.0",
+        "vega-embed": "^7.4.0",
         "vega-lite": "^6.5.0"
     }
 }
