@@ -18,6 +18,7 @@ import {
     shouldRedirectToCentralAuth,
 } from './domainRouting';
 import { getFirebaseAuth, getFirebaseAuthToken } from './firebase';
+import { clearInviteLinkSecret, readInviteLinkSecret } from './inviteLink';
 import { getOidcIdToken, usesOidcSignIn } from './oidc';
 import { isStsTokenIssuer } from './tokenIssuer';
 
@@ -231,12 +232,15 @@ export async function fetchComposableToken(
                 },
             });
 
+            const inviteSecret = readInviteLinkSecret();
             const ensureResponse = await fetch(`${Env.endpoints.studio}/auth/ensure-user`, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${idToken}`,
                     'Content-Type': 'application/json',
                 },
+                // An older Studio reads no body and applies its provider rule alone.
+                ...(inviteSecret ? { body: JSON.stringify({ invite_secret: inviteSecret }) } : {}),
             });
 
             if (ensureResponse.status === 412) {
@@ -291,6 +295,14 @@ export async function fetchComposableToken(
                 });
                 throw new Error('Failed to ensure user exists');
             }
+
+            // Forget the link's secret only once Studio says it claimed the invitation: a sign-in with another
+            // identity (which may have had an invitation of its own) leaves it for a retry. An older Studio never
+            // says so, and the secret then lasts as long as the tab.
+            const ensured = (await ensureResponse.json().catch(() => undefined)) as
+                | { invite_link_claimed?: unknown }
+                | undefined;
+            if (ensured?.invite_link_claimed === true) clearInviteLinkSecret();
 
             // User created/exists - retry token generation
             Env.logger.debug('User ensured - retrying token generation', {
