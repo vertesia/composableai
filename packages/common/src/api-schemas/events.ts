@@ -461,7 +461,9 @@ export const WebhookEventDeliveryTargetInputSchema = z
             .meta({
                 description:
                     'Request a new signing secret on update. The previous one keeps signing beside it for a day, ' +
-                    'so the receiver can switch without missing a delivery.',
+                    'so the receiver can switch without missing a delivery. A subscription still signed in the ' +
+                    'earlier format (`X-Vertesia-Signature` header) moves to Standard Webhooks at once, with no ' +
+                    'overlap: have the receiver accept both formats before rotating.',
             })
             .optional(),
         type: z.literal('webhook'),

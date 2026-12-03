@@ -56,7 +56,8 @@ export function registerEventsCommand(program: Command) {
         .command('rotate-secret <subscriptionId>')
         .description(
             'Create a new signing secret for a signed webhook subscription and print it once. ' +
-                'The previous secret keeps signing beside it for a day.',
+                'The previous secret keeps signing beside it for a day; a subscription still signed with ' +
+                'X-Vertesia-Signature moves to Standard Webhooks at once, with no overlap.',
         )
         .action(async (subscriptionId: string) => {
             await rotateEventSubscriptionSecret(program, subscriptionId);
