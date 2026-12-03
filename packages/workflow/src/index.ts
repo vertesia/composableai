@@ -59,7 +59,8 @@ export * from './utils/upload-stream.js';
 export {
     getWebhookDeliverySigner,
     setWebhookDeliverySigner,
-    type WebhookDeliverySignature,
-    type WebhookDeliverySignatureRequest,
     type WebhookDeliverySigner,
+    type WebhookDeliverySignRequest,
+    WebhookSignerUnavailableError,
+    type WebhookSigningReference,
 } from './utils/webhookDeliverySigner.js';

@@ -33656,6 +33656,52 @@
     "additionalProperties": false,
     "description": "A server-sent event: the inbox changed and should be fetched again."
   },
+  "NotificationSigning": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Whether the project's workflow notifications are signed."
+      },
+      "secret_label": {
+        "type": "string",
+        "description": "Server-managed: the last characters of the current signing secret."
+      },
+      "previous_secret_until": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Server-managed: after a rotation, the previous secret also signs until this time, so receivers can switch without missing a notification."
+      },
+      "updated_by": {
+        "type": "string"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "enabled"
+    ],
+    "additionalProperties": false
+  },
+  "NotificationSigningMutationResponse": {
+    "type": "object",
+    "properties": {
+      "signing": {
+        "$ref": "#/components/schemas/NotificationSigning"
+      },
+      "secret": {
+        "type": "string",
+        "description": "The new `whsec_` signing secret, returned once; it cannot be retrieved later. Give it to every receiver's Standard Webhooks library."
+      }
+    },
+    "required": [
+      "signing",
+      "secret"
+    ],
+    "additionalProperties": false
+  },
   "ContentObjectTypeItem": {
     "type": "object",
     "properties": {
@@ -39170,7 +39216,7 @@
     "properties": {
       "rotate_signing_secret": {
         "type": "boolean",
-        "description": "Request rotation of the stored signing secret on update."
+        "description": "Request a new signing secret on update. The previous one keeps signing beside it for a day, so the receiver can switch without missing a delivery. A subscription still signed in the earlier format (`X-Vertesia-Signature` header) moves to Standard Webhooks at once, with no overlap: have the receiver accept both formats before rotating."
       },
       "type": {
         "type": "string",
@@ -39186,6 +39232,18 @@
       "secret_label": {
         "type": "string",
         "description": "Server-managed: ignored on write, echoed back from a read."
+      },
+      "secret_generation": {
+        "type": "number",
+        "description": "Server-managed: ignored on write."
+      },
+      "previous_secret_generation": {
+        "type": "number",
+        "description": "Server-managed: ignored on write."
+      },
+      "previous_secret_until": {
+        "type": "string",
+        "description": "Server-managed: ignored on write."
       },
       "signing_mode": {
         "$ref": "#/components/schemas/WebhookSigningMode"
@@ -39586,6 +39644,23 @@
       "secret_label": {
         "type": "string",
         "description": "Server-managed: label of the active signing secret."
+      },
+      "secret_generation": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Server-managed: the generation of the current signing secret, which signs every delivery."
+      },
+      "previous_secret_generation": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Server-managed: the generation a rotation replaced, which also signs until `previous_secret_until`."
+      },
+      "previous_secret_until": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Server-managed: until when the previous secret also signs, after a rotation."
       },
       "signing_mode": {
         "$ref": "#/components/schemas/WebhookSigningMode"
