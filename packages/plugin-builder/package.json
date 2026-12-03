@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/plugin-builder",
-    "version": "1.7.0-dev",
+    "version": "1.7.0-dev.20261203.162904Z",
     "description": "A vite plugin to build vertesia UI plugins",
     "type": "module",
     "types": "./lib/index.d.ts",
@@ -43,10 +43,10 @@
         "url": "https://github.com/vertesia/composableai.git",
         "directory": "packages/plugin-builder"
     },
-    "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",
+    "gitHead": "8c1c1754e91dd0336b072821844e88037e472037",
     "releaseIdentity": {
-        "source_sha": "633363d64293cb0ed55c87e9e0dee8c282158d01",
-        "dependency_sha": "e7693308271a1b9b327c374215f3b90ba9a092eb",
-        "lock_sha256": "fbd9e8bc5cd567fe10397180c9894ef8e438221448f9956cae87a82e57d88710"
+        "source_sha": "8c1c1754e91dd0336b072821844e88037e472037",
+        "dependency_sha": "6577796743c2f854e6fd780d02f43bf4ad1982f0",
+        "lock_sha256": "96ed8e11838bc4a54a31b68d338c0ba6cf5cc17f7602259a72b410a2dec9afe1"
     }
 }
