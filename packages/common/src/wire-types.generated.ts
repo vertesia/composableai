@@ -11020,6 +11020,16 @@ export type CreateUserPayload = {
     compartments?: string[] | undefined | undefined;
     email: string;
     groups?: string[] | undefined;
+    federation_identity?: IamFederationIdentity | undefined;
+};
+export type IamFederationIdentity = {
+    connection_id: string;
+    external_id: string;
+};
+export type BindIamUserFederationIdentityPayload = {
+    connection_id: string;
+    external_id: string;
+    previous_external_id?: string | undefined;
 };
 /**
  * The compact user shape embedded in other resources' responses, derived from `UserRefSchema`.
@@ -12753,6 +12763,8 @@ export interface ApiComponentTypes {
     UserArray: UserArrayFromSchema;
     UpdateUserPayload: UpdateUserPayloadFromSchema;
     CreateUserPayload: CreateUserPayload;
+    IamFederationIdentity: IamFederationIdentity;
+    BindIamUserFederationIdentityPayload: BindIamUserFederationIdentityPayload;
     DeleteByIdResult: DeleteByIdResultFromSchema;
     PrincipalIdentity: PrincipalIdentityFromSchema;
     SignupData: SignupData;
