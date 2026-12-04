@@ -868,8 +868,10 @@ import {
     ValidateToolNamesResponseSchema,
 } from './tools.js';
 import {
+    BindIamUserFederationIdentityPayloadSchema,
     CreateUserPayloadSchema,
     DeleteByIdResultSchema,
+    IamFederationIdentitySchema,
     PrincipalIdentitySchema,
     SignupDataSchema,
     SignupPayloadSchema,
@@ -965,6 +967,8 @@ const IAM_AND_ACCOUNT_SCHEMAS = {
     UserArray: UserArraySchema,
     UpdateUserPayload: UpdateUserPayloadSchema,
     CreateUserPayload: CreateUserPayloadSchema,
+    IamFederationIdentity: IamFederationIdentitySchema,
+    BindIamUserFederationIdentityPayload: BindIamUserFederationIdentityPayloadSchema,
     DeleteByIdResult: DeleteByIdResultSchema,
     PrincipalIdentity: PrincipalIdentitySchema,
     SignupData: SignupDataSchema,
@@ -3067,6 +3071,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'User',
     'UpdateUserPayload',
     'CreateUserPayload',
+    'IamFederationIdentity',
+    'BindIamUserFederationIdentityPayload',
     'DeleteByIdResult',
     'PrincipalIdentity',
     'SignupData',
