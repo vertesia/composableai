@@ -1789,7 +1789,10 @@ export type CompositeAppCardOverrides = {
  *
  * If any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set,
  * access is granted when the user matches ANY list (OR logic).
- * All empty/absent means visible to everyone. Admin users bypass all checks.
+ * All empty/absent means visible to everyone.
+ * Users with both account:admin and project:admin bypass sidebar visibility checks.
+ * The sidebar rule "account:admin&project:admin" uses that same check. Older "admin" and
+ * "account:admin" entries are accepted as aliases.
  */
 export type CompositeAppNavItemPermissions = {
     groupsAllowed?: string[] | undefined;

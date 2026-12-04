@@ -27629,11 +27629,11 @@
         "items": {
           "type": "string"
         },
-        "description": "SystemRoles values (e.g. \"developer\", \"manager\") whose holders can see this item."
+        "description": "Role names whose holders can see this item. On sidebar items, \"account:admin&project:admin\" is one rule requiring both effective permissions. Older \"admin\" and \"account:admin\" entries are aliases."
       }
     },
     "additionalProperties": false,
-    "description": "Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Admin users bypass all checks."
+    "description": "Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Users with both account:admin and project:admin bypass sidebar visibility checks."
   },
   "CompositeAppEntry": {
     "type": "object",
