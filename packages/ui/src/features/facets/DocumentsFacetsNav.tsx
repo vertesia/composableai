@@ -9,6 +9,7 @@ import {
     useIsInModal,
 } from '@vertesia/ui/core';
 import { useState } from 'react';
+import { ObjectStatusBadge } from '../store/objects/components/ObjectStatusBadge';
 import { useTypeRegistry } from '../store/types/TypeRegistryProvider.js';
 import {
     createSearchQueryKeyGuard,
@@ -44,6 +45,15 @@ function getBuckets(value: ComputedFacetResponse[string]) {
     return Array.isArray(value) ? value : [];
 }
 
+/**
+ * The document filters left once the search field is next to them: the field already finds an object by
+ * its name (full text) or its id, so the ID and Name filters would only repeat it. Lists without a search
+ * field (the document picker) keep them.
+ */
+export function withoutSearchFieldFilters(groups: FilterGroup[]): FilterGroup[] {
+    return groups.filter((group) => group.name !== 'id' && group.name !== 'name');
+}
+
 // Hook to create filter groups for documents
 export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets']): FilterGroup[] {
     const { registry: typeRegistry } = useTypeRegistry();
@@ -74,12 +84,27 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
     }
 
     if (facets.status) {
+        const statusBuckets = getBuckets(facets.status);
         const statusFilterGroup = VStringFacet({
-            buckets: getBuckets(facets.status),
+            buckets: statusBuckets,
             name: 'status',
             placeholder: 'Status',
             type: 'select',
             multiple: true,
+        });
+        // Each status as the list shows it (its pill), with its count. Only the display: the stored label stays
+        // text, since the filters are kept in the URL.
+        statusFilterGroup.options = statusFilterGroup.options?.map((option) => {
+            const count = statusBuckets.find((bucket) => bucket._id === option.value)?.count;
+            return {
+                ...option,
+                labelRenderer: (value: string) => (
+                    <span className="flex items-center gap-2">
+                        <ObjectStatusBadge status={value} />
+                        {typeof count === 'number' && <span>({count})</span>}
+                    </span>
+                ),
+            };
         });
         customFilterGroups.push(statusFilterGroup);
     }

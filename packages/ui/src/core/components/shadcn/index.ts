@@ -15,6 +15,7 @@ export * from './label';
 export * from './MessageBox';
 export * from './modal';
 export * from './Panel';
+export * from './pill';
 export * from './popover';
 export * from './radioGroup';
 export * from './resizeable';

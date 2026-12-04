@@ -1,15 +1,5 @@
 import { type ApiKey, PrincipalType, type User, type UserGroup } from '@vertesia/common';
-import {
-    Avatar,
-    CloudIcon,
-    errorMessage,
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-    SvgAvatar,
-    Table,
-    useFetch,
-} from '@vertesia/ui/core';
+import { Avatar, CloudIcon, errorMessage, SvgAvatar, Table, useFetch, VTooltip } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Users, Users2 } from 'lucide-react';
@@ -125,7 +115,7 @@ function ServiceAccountAvatar({ accountId, showTitle = false, size = 'md' }: Ser
     const description = (
         <>
             <div>{t('user.serviceAccountDescription')}</div>
-            <div className="text-muted text-sm">
+            <div className="break-all">
                 <span className="font-semibold">ID:</span> {accountId}
             </div>
         </>
@@ -154,7 +144,7 @@ function EmailAgentAvatar({ email, showTitle = false, size = 'md' }: EmailAgentA
     const description = (
         <>
             <div>{t('user.agentOnBehalfOf')}</div>
-            <div className="text-muted text-sm">
+            <div className="break-all">
                 <span className="font-semibold">Email:</span> {email}
             </div>
         </>
@@ -219,20 +209,20 @@ function AgentAvatar({
                     <Avatar src={user.picture} name={user.name} size="sm" />
                     <div>
                         <div className="font-medium">{user.name || user.email}</div>
-                        {user.email && user.name && <div className="text-xs text-muted">{user.email}</div>}
+                        {user.email && user.name && <div className="break-all">{user.email}</div>}
                     </div>
                 </div>
             )}
             {apiKey && (
                 <div>
                     <div className="font-medium">{apiKey.name}</div>
-                    <div className="text-xs text-muted">Key ID: {apiKey.id}</div>
+                    <div className="break-all">Key ID: {apiKey.id}</div>
                 </div>
             )}
             {!user && !apiKey && (
                 <>
                     <div>{t('user.serviceAccountDescription')}</div>
-                    <div className="text-foreground text-sm">
+                    <div className="break-all">
                         <span className="font-semibold">ID:</span> {agentId}
                     </div>
                 </>
@@ -467,12 +457,12 @@ function GroupAvatar({ userId, showTitle = false, size = 'md' }: GroupAvatarProp
 
     const description = (
         <div className="space-y-1">
-            {group.description && <div className="text-sm">{group.description}</div>}
-            <div className="text-xs text-muted">{t('user.groupId', { id: group.id })}</div>
+            {group.description && <div>{group.description}</div>}
+            <div className="break-all">{t('user.groupId', { id: group.id })}</div>
             {group.tags && group.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1">
                     {group.tags.map((tag) => (
-                        <span key={tag} className="px-1.5 py-0.5 bg-muted rounded text-xs">
+                        <span key={tag} className="rounded-sm border border-current px-1.5">
                             {tag}
                         </span>
                     ))}
@@ -509,11 +499,7 @@ function UserAvatar({ userId, showTitle = false, size = 'md' }: UserAvatarProps)
         return <AvatarPlaceholder />;
     }
 
-    const description = (
-        <div className="truncate" title={user.email}>
-            {user.email}
-        </div>
-    );
+    const description = <div className="break-all">{user.email}</div>;
 
     return (
         <UserPopoverPanel
@@ -553,7 +539,7 @@ export function ApiKeyAvatar({ keyId, showTitle = false, size = 'md' }: ApiKeyAv
     const title = t('user.privateKey');
     const avatar = <Avatar name="PK" color="bg-done text-done" size={size} />;
     const description = (
-        <Table className="bg-card text-card-foreground table-fixed w-full">
+        <Table className="w-full table-fixed">
             <tr>
                 <td className="font-semibold w-20">{t('user.key')}</td>
                 <td className="truncate max-w-0">{data?.name}</td>
@@ -588,18 +574,22 @@ interface UserPopoverPanelProps {
     description: ReactNode;
     children: React.ReactNode;
 }
+/**
+ * Who the avatar stands for, in a tooltip on hover and keyboard focus: the name, then the details in smaller type.
+ * Long ids wrap inside it (`break-all` on them) rather than running out of it.
+ */
 function UserPopoverPanel({ title, description, children }: UserPopoverPanelProps) {
     return (
-        <Popover hover>
-            <PopoverTrigger className="cursor-pointer flex items-center inline-block">
-                <div>{children}</div>
-            </PopoverTrigger>
-            <PopoverContent align="center" sideOffset={8} side="right">
-                <div className="flex flex-col gap-1 rounded-md shadow-md p-2">
-                    <div className="text-base font-semibold">{title}</div>
-                    {description}
+        <VTooltip
+            placement="right"
+            description={
+                <div className="flex flex-col gap-0.5 py-0.5">
+                    <div className="text-sm leading-5 font-semibold">{title}</div>
+                    <div className="text-[11px] leading-4">{description}</div>
                 </div>
-            </PopoverContent>
-        </Popover>
+            }
+        >
+            <div className="flex items-center">{children}</div>
+        </VTooltip>
     );
 }

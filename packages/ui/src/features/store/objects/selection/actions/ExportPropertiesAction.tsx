@@ -1,6 +1,7 @@
 import { useToast } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
+import { FileDown } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ExportPropertiesModal } from '../../ExportPropertiesModal';
 import { useObjectsActionCallback } from '../ObjectsActionHooks';
@@ -116,6 +117,7 @@ export function ExportPropertiesComponent({ action, objectIds }: ActionComponent
 
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const ExportPropertiesAction: ObjectsActionSpec = {
+    icon: FileDown,
     id: 'exportProperties',
     name: t('store.actions.exportProperties'),
     description: t('store.actions.exportAllObjectProperties'),

@@ -20,6 +20,8 @@ export async function retrieveRendition(
     setRenditionAlt: (alt: string) => void,
     setRenditionStatus: (status: string) => void,
     signal?: AbortSignal,
+    /** The largest side of the rendition, in pixels: larger for a larger display. Defaults to 256. */
+    maxHw: number = RENDITION_OPTIONS.max_hw,
 ) {
     if (!doc?.content?.type || !(isImage(doc.content.type) || isVideo(doc.content.type) || isPdf(doc.content.type))) {
         setRenditionStatus('No preview available');
@@ -29,8 +31,8 @@ export async function retrieveRendition(
     setRenditionStatus('Preparing preview...');
     const currentTime = Date.now() / 1000;
 
-    const savedId = localStorage.getItem(`${RENDITION_ID}_${doc.id}_${RENDITION_OPTIONS.max_hw}`);
-    const elapsedTime = localStorage.getItem(`${RENDITION_ID}_${doc.id}_${RENDITION_OPTIONS.max_hw}_time`);
+    const savedId = localStorage.getItem(`${RENDITION_ID}_${doc.id}_${maxHw}`);
+    const elapsedTime = localStorage.getItem(`${RENDITION_ID}_${doc.id}_${maxHw}_time`);
 
     if (savedId?.length && elapsedTime && Math.abs(currentTime - parseInt(elapsedTime, 10)) <= 900) {
         setRenditionUrl(savedId);
@@ -41,7 +43,7 @@ export async function retrieveRendition(
 
     setRenditionStatus('Preparing preview...');
     client.objects
-        .getRendition(doc.id, RENDITION_OPTIONS)
+        .getRendition(doc.id, { ...RENDITION_OPTIONS, max_hw: maxHw })
         .then((response) => {
             if (signal?.aborted) return;
             if (response.status === 'generating') {
@@ -51,7 +53,15 @@ export async function retrieveRendition(
                 // Check again in a minute. Once the caller has gone away, the check is skipped.
                 setTimeout(() => {
                     if (signal?.aborted) return;
-                    void retrieveRendition(client, doc, setRenditionUrl, setRenditionAlt, setRenditionStatus, signal);
+                    void retrieveRendition(
+                        client,
+                        doc,
+                        setRenditionUrl,
+                        setRenditionAlt,
+                        setRenditionStatus,
+                        signal,
+                        maxHw,
+                    );
                 }, 60000);
             } else if (response.status === 'failed') {
                 setRenditionStatus('No preview available');
@@ -67,11 +77,8 @@ export async function retrieveRendition(
                 }
                 const rendition = response.renditions[0];
 
-                localStorage.setItem(`${RENDITION_ID}_${doc.id}_${RENDITION_OPTIONS.max_hw}`, rendition);
-                localStorage.setItem(
-                    `${RENDITION_ID}_${doc.id}_${RENDITION_OPTIONS.max_hw}_time`,
-                    (Date.now() / 1000).toString(),
-                );
+                localStorage.setItem(`${RENDITION_ID}_${doc.id}_${maxHw}`, rendition);
+                localStorage.setItem(`${RENDITION_ID}_${doc.id}_${maxHw}_time`, (Date.now() / 1000).toString());
                 setRenditionUrl(rendition);
                 setRenditionAlt(`${doc.name} Rendition`);
                 setRenditionStatus('ready');

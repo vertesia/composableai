@@ -38,4 +38,20 @@ describe('VectorSearchWidget', () => {
         });
         expect(nextOnChange).toHaveBeenCalledWith(undefined);
     });
+
+    it('looks an object up by its id, even before the project has embeddings', () => {
+        const onChange = vi.fn();
+        const { getByRole } = renderWithProviders(<VectorSearchWidget onChange={onChange} refresh={0} />);
+        const field = getByRole('textbox');
+
+        fireEvent.change(field, { target: { value: ' 6af775ba7851fad18bb60975 ' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(onChange).toHaveBeenCalledWith({ id: '6af775ba7851fad18bb60975' });
+
+        // A word is not an id: without embeddings, nothing is searched.
+        onChange.mockClear();
+        fireEvent.change(field, { target: { value: 'moineau' } });
+        fireEvent.keyDown(field, { key: 'Enter' });
+        expect(onChange).not.toHaveBeenCalled();
+    });
 });

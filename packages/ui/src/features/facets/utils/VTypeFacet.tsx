@@ -49,7 +49,7 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
 
     const customFilterGroups: FilterGroup = {
         name: 'types',
-        placeholder: 'Types',
+        placeholder: 'Type',
         type: type,
         multiple: multiple,
         options: options,
@@ -61,9 +61,12 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
             }
 
             return (
-                <div className="w-full flex items-center">
-                    <span className="text-sm truncate">{typeData.name}</span>
-                    <span className="ms-2 text-xs">({typeData.count})</span>
+                // The rest of the line next to the menu's checkbox: the name is cut, the count always shows.
+                <div className="flex min-w-0 flex-1 items-center">
+                    <span className="truncate text-sm" title={typeData.name}>
+                        {typeData.name}
+                    </span>
+                    <span className="ms-2 shrink-0 text-xs">({typeData.count})</span>
                 </div>
             );
         },

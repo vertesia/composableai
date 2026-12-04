@@ -16,11 +16,21 @@ const FilterContext = React.createContext<{
     filters: Filter[];
     setFilters: Dispatch<SetStateAction<Filter[]>>;
     filterGroups: FilterGroup[];
+    /** Groups shown as their own button (`FilterGroupButton`): left out of `FilterBtn` and `FilterBar`. */
+    ownButtons: ReadonlySet<string>;
+    registerOwnButton: (name: string) => () => void;
 }>({
     filters: [],
     setFilters: () => undefined,
     filterGroups: [],
+    ownButtons: new Set(),
+    registerOwnButton: () => () => undefined,
 });
+
+/** For the filter parts that live in their own files (`FilterGroupButton`). */
+export function useFilterContext() {
+    return React.useContext(FilterContext);
+}
 
 interface FilterProviderProps {
     filters: Filter[];
@@ -177,11 +187,28 @@ const FilterProvider = ({ filters, setFilters, filterGroups, children, inModal }
         }
     }, [filterGroups, inModal, initialFiltersParam, setFilters]);
 
-    return <FilterContext.Provider value={{ filters, setFilters, filterGroups }}>{children}</FilterContext.Provider>;
+    const [ownButtons, setOwnButtons] = React.useState<ReadonlySet<string>>(() => new Set());
+    const registerOwnButton = React.useCallback((name: string) => {
+        setOwnButtons((prev) => new Set(prev).add(name));
+        return () =>
+            setOwnButtons((prev) => {
+                const next = new Set(prev);
+                next.delete(name);
+                return next;
+            });
+    }, []);
+
+    return (
+        <FilterContext.Provider value={{ filters, setFilters, filterGroups, ownButtons, registerOwnButton }}>
+            {children}
+        </FilterContext.Provider>
+    );
 };
 
 const FilterBtn = ({ className }: { className?: string }) => {
-    const { filters, setFilters, filterGroups } = React.useContext(FilterContext);
+    const { filters, setFilters, filterGroups: allGroups, ownButtons } = React.useContext(FilterContext);
+    // A group with its own button is not offered a second time here.
+    const filterGroups = allGroups.filter((group) => !ownButtons.has(group.name));
     const { t } = useUITranslation();
     const [open, setOpen] = React.useState(false);
     const [selectedView, setSelectedView] = React.useState<string | null>(null);
@@ -311,6 +338,9 @@ const FilterBtn = ({ className }: { className?: string }) => {
         }
     };
 
+    // Every filter has its own button, or the list offers none: a menu with nothing in it is not shown.
+    if (filterGroups.length === 0) return null;
+
     return (
         <Popover _open={open} onOpenChange={handleOpen}>
             <PopoverTrigger asChild>
@@ -356,11 +386,16 @@ const FilterBtn = ({ className }: { className?: string }) => {
 };
 
 const FilterBar = ({ className }: { className?: string }) => {
-    const { filters, setFilters, filterGroups } = React.useContext(FilterContext);
+    const { filters, setFilters, filterGroups, ownButtons } = React.useContext(FilterContext);
+    // A group with its own button shows its selection on that button, not as a chip here. The setter
+    // still receives every filter, so editing a chip keeps the others.
+    const chips = filters.filter((filter) => !ownButtons.has(filter.name));
+    // No active chip: no empty row (and no spacing) under the toolbar.
+    if (!chips.some((filter) => filter.value?.length > 0)) return null;
 
     return (
         <div className={cn(className)}>
-            <Filters filters={filters} setFilters={setFilters} filterGroups={filterGroups} />
+            <Filters filters={chips} setFilters={setFilters} filterGroups={filterGroups} />
         </div>
     );
 };
@@ -376,12 +411,8 @@ const FilterClear = ({ className }: { className?: string }) => {
     }
 
     return (
-        <Button
-            variant="outline"
-            size="md"
-            className={cn('transition group', className)}
-            onClick={() => setFilters([])}
-        >
+        // Ghost: a secondary action next to the filters, which must not read as one more filter.
+        <Button variant="ghost" size="md" className={cn('transition group', className)} onClick={() => setFilters([])}>
             {t('filter.clearAll')}
         </Button>
     );

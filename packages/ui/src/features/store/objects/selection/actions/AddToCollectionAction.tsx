@@ -14,6 +14,7 @@ import {
 } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
+import { FolderPlus } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { CreateCollectionForm, SelectCollection } from '../../../collections';
 import { useObjectsActionCallback } from '../ObjectsActionHooks';
@@ -45,6 +46,7 @@ export function AddToCollectionActionComponent({ action, objectIds }: ActionComp
 
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const AddToCollectionAction: ObjectsActionSpec = {
+    icon: FolderPlus,
     id: 'addToCollection',
     name: t('store.actions.addToCollection'),
     description: t('store.actions.addToCollectionDesc'),

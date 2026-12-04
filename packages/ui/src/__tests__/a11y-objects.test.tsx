@@ -1,0 +1,49 @@
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { FilterTrigger } from '../core/components/shadcn/filters/filterTrigger.js';
+import { Pill } from '../core/components/shadcn/pill.js';
+import { CopyableObjectId } from '../features/store/objects/components/CopyableObjectId.js';
+import { ObjectStatusBadge } from '../features/store/objects/components/ObjectStatusBadge.js';
+import { axe } from './axe-helper.js';
+import { renderWithProviders } from './test-utils.js';
+
+/** The parts of the Content Objects redesign: lists, preview and object page. */
+describe('@vertesia/ui accessibility (axe): objects', () => {
+    it('Pill, in both sizes, has no violations and keeps its sizes apart', async () => {
+        const { container } = renderWithProviders(
+            <div>
+                <Pill>bird</Pill>
+                <Pill size="md" variant="success">
+                    Completed
+                </Pill>
+            </div>,
+        );
+        expect(await axe(container)).toHaveNoViolations();
+        expect(screen.getByText('bird').getAttribute('data-size')).toBe('sm');
+        expect(screen.getByText('Completed').getAttribute('data-size')).toBe('md');
+    });
+
+    it('ObjectStatusBadge shows the translated status, and an unknown one as is', async () => {
+        const { container } = renderWithProviders(
+            <div>
+                <ObjectStatusBadge status="completed" />
+                <ObjectStatusBadge status="newer-status" />
+            </div>,
+        );
+        expect(await axe(container)).toHaveNoViolations();
+        expect(screen.getByText('Completed')).toBeTruthy();
+        expect(screen.getByText('newer-status')).toBeTruthy();
+    });
+
+    it('CopyableObjectId names its copy button with the id', async () => {
+        const { container } = renderWithProviders(<CopyableObjectId id="6af775ba7851fad18bb60975" />);
+        expect(await axe(container)).toHaveNoViolations();
+        expect(screen.getByRole('button', { name: /6af775ba7851fad18bb60975/ })).toBeTruthy();
+    });
+
+    it('FilterTrigger says how many values are selected in its name', async () => {
+        const { container } = renderWithProviders(<FilterTrigger count={2}>Type</FilterTrigger>);
+        expect(await axe(container)).toHaveNoViolations();
+        expect(screen.getByRole('button', { name: /Type.*2/ })).toBeTruthy();
+    });
+});

@@ -37,6 +37,8 @@ export function ContentDispositionButton({ onUpdate }: Readonly<ContentDispositi
             variant="outline"
             onClick={updateView}
             title={isGridView ? t('misc.tableView') : t('misc.thumbnailView')}
+            // Icon-only: square, the height of the toolbar's other controls.
+            className="size-9 px-0"
         >
             {isGridView ? <TableProperties /> : <LayoutGrid />}
         </Button>

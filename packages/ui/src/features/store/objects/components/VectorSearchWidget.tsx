@@ -4,22 +4,12 @@ import {
     SearchTypes,
     SupportedEmbeddingTypes,
 } from '@vertesia/common';
-import {
-    Button,
-    Checkbox,
-    Input,
-    Label,
-    Modal,
-    ModalBody,
-    ModalFooter,
-    ModalTitle,
-    NumberInput,
-    useToast,
-} from '@vertesia/ui/core';
+import { Button, cn, Input, useToast } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { Settings } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { SearchSettingsMenu } from './SearchSettingsMenu';
 
 interface VectorSearchWidgetProps {
     onChange: (query?: ComplexSearchQuery) => void;
@@ -31,7 +21,10 @@ interface VectorSearchWidgetProps {
 }
 
 const allTypes = Object.values(SearchTypes);
+/** A full object id (24 hex digits); a word never matches it. */
+const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;
 const embeddingTypes = Object.values(SupportedEmbeddingTypes);
+const DEFAULT_LIMIT = 100;
 
 export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }: VectorSearchWidgetProps) {
     const { client, project } = useUserSession();
@@ -44,11 +37,12 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     const [status, setStatus] = useState<string | undefined>(undefined);
     const refreshRef = useRef(refresh);
     const previousSearchTextRef = useRef<string | undefined>(undefined);
+    /** A search is on screen (fired, and its text not cleared): a change of settings runs it again. */
+    const activeSearchRef = useRef(false);
 
-    const [showSettings, setShowSettings] = useState(false);
     // Default to all types, or use prop if provided
     const [selectedTypes, setSelectedTypes] = useState<(keyof typeof SearchTypes)[]>(searchTypes || allTypes);
-    const [limit, setLimit] = useState<number>(100);
+    const [limit, setLimit] = useState<number>(DEFAULT_LIMIT);
     useEffect(() => {
         if (searchTypes) setSelectedTypes(searchTypes);
     }, [searchTypes]);
@@ -94,12 +88,21 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
         previousSearchTextRef.current = searchText;
 
         if (previousSearchText && (!searchText || searchText.length === 0)) {
+            activeSearchRef.current = false;
             onChange(undefined);
         }
     }, [onChange, searchText]);
 
     const fireSearch = () => {
-        if (!isReady || !searchText) return;
+        if (!searchText) return;
+        // An object id finds that object, whatever the search settings: neither full text nor vectors
+        // search ids. This needs no embeddings, so it also works before the project has any.
+        const objectId = searchText.trim();
+        if (OBJECT_ID_PATTERN.test(objectId)) {
+            onChange({ id: objectId });
+            return;
+        }
+        if (!isReady) return;
         const query: ComplexSearchQuery = {
             vector: vectorSearchEnabled
                 ? {
@@ -111,6 +114,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
             limit: limit,
         };
         onChange(query);
+        activeSearchRef.current = true;
         setStatus('Searching...');
     };
 
@@ -120,85 +124,62 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
         }
     };
 
-    // Modal state for search type selection
-    const handleCheckboxChange = (type: keyof typeof SearchTypes) => (checked: boolean) => {
-        if (checked) {
-            setSelectedTypes((prev) => Array.from(new Set([...prev, type])));
-        } else {
-            setSelectedTypes((prev) => prev.filter((t) => t !== type));
-        }
+    const toggleType = (type: keyof typeof SearchTypes, checked: boolean) => {
+        setSelectedTypes((prev) =>
+            checked ? Array.from(new Set([...prev, type])) : prev.filter((current) => current !== type),
+        );
+    };
+    const resetSettings = () => {
+        setSelectedTypes(searchTypes || allTypes);
+        setLimit(DEFAULT_LIMIT);
     };
 
+    // A change of settings applies at once to the search on screen: no "Apply" step.
+    const fireSearchRef = useRef(fireSearch);
+    fireSearchRef.current = fireSearch;
+    const settingsKey = `${selectedTypes.join(',')}|${limit}`;
+    const previousSettingsKey = useRef(settingsKey);
+    useEffect(() => {
+        if (previousSettingsKey.current === settingsKey) return;
+        previousSettingsKey.current = settingsKey;
+        if (activeSearchRef.current) fireSearchRef.current();
+    }, [settingsKey]);
+
     return (
-        <div className="flex gap-1 items-center">
-            <Input
-                placeholder={t('store.searchPlaceholder')}
-                value={searchText}
-                onChange={setSearchText}
-                onKeyDown={handleKeyPress}
-                className="min-w-[200px]"
-            />
-            <Button
-                variant="ghost"
-                onClick={() => setShowSettings(true)}
-                title={t('store.semanticSearchSettings')}
-                className="ms-1"
+        // One control: the field with its settings button inside, on the right, and the submit button attached.
+        // Grows up to max-w-lg; below min-w-64 the filters next to it wrap to the next line instead.
+        <div data-slot="search-field" className="flex w-full max-w-lg min-w-64 flex-1 items-center">
+            <div
+                className={cn(
+                    'relative min-w-0 flex-1',
+                    // Room for the settings button, and for the input's clear button next to it once there is text.
+                    searchText ? '[&_input]:pe-16' : '[&_input]:pe-10',
+                    '[&_[data-action=clear]]:inset-e-8',
+                )}
             >
-                <Settings size={18} />
-            </Button>
-            <Modal isOpen={showSettings} onClose={() => setShowSettings(false)}>
-                <ModalTitle>{t('store.searchTypes')}</ModalTitle>
-                <ModalBody>
-                    <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                            <Checkbox
-                                id="search-type-full_text"
-                                checked={selectedTypes.includes(SearchTypes.full_text)}
-                                onCheckedChange={(checked) =>
-                                    handleCheckboxChange(SearchTypes.full_text)(checked === true)
-                                }
-                            />
-                            <Label htmlFor="search-type-full_text">{t('store.fullText')}</Label>
-                        </div>
-                        <div className="font-semibold mt-2 mb-1">{t('store.embeddings')}</div>
-                        {embeddingTypes.map((type) => (
-                            <div key={type} className="flex items-center gap-2">
-                                <Checkbox
-                                    id={`search-type-${type}`}
-                                    checked={selectedTypes.includes(type)}
-                                    onCheckedChange={(checked) => handleCheckboxChange(type)(checked === true)}
-                                />
-                                <Label htmlFor={`search-type-${type}`}>
-                                    {type.charAt(0).toUpperCase() + type.slice(1)}
-                                </Label>
-                            </div>
-                        ))}
-                        <div className="mt-3">
-                            <span className="me-2">{t('store.limit')}</span>
-                            <NumberInput
-                                type="number"
-                                min={1}
-                                value={limit}
-                                onChange={(v) => setLimit(Number(v ?? 100))}
-                                style={{ width: 80 }}
-                            />
-                        </div>
-                    </div>
-                </ModalBody>
-                <ModalFooter>
-                    <Button variant="outline" onClick={() => setShowSettings(false)}>
-                        {t('store.close')}
-                    </Button>
-                </ModalFooter>
-            </Modal>
+                <Input
+                    placeholder={t('store.searchPlaceholder')}
+                    aria-label={t('store.search')}
+                    value={searchText}
+                    onChange={setSearchText}
+                    onKeyDown={handleKeyPress}
+                    className="h-9 min-w-[200px] rounded-e-none"
+                />
+                <SearchSettingsMenu
+                    selectedTypes={selectedTypes}
+                    onToggleType={toggleType}
+                    limit={limit}
+                    onLimitChange={setLimit}
+                    onReset={resetSettings}
+                />
+            </div>
             <Button
-                variant="secondary"
-                isLoading={isLoading}
                 onClick={fireSearch}
-                isDisabled={!isReady}
-                title={t('store.semanticSearch')}
+                isDisabled={(!isReady && !OBJECT_ID_PATTERN.test(searchText?.trim() ?? '')) || isLoading}
+                aria-label={t('store.search')}
+                className="h-9 w-9 shrink-0 rounded-s-none px-0"
             >
-                {t('store.search')}
+                {isLoading ? <Loader2 className="animate-spin" /> : <Search />}
             </Button>
         </div>
     );

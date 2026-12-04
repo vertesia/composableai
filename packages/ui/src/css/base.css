@@ -20,6 +20,73 @@
         height: 100%;
     }
 
+    /*
+     * Checkboxes, native and Radix (`Checkbox`): drawn here rather than by the browser, so every one has the
+     * same light border, slightly rounded corners, and the primary buttons' blue when checked. Size, margin
+     * and visibility stay with the utilities, which outrank this layer.
+     *
+     * The app's `@tailwindcss/forms` styles native boxes too, with more specific selectors: a checked box
+     * takes `currentColor` as its background on hover and focus, hence `color` is the primary blue here, and
+     * its focus ring (a box-shadow) is dropped for the outline below.
+     */
+    input[type="checkbox"],
+    button[role="checkbox"],
+    [data-slot="dropdown-menu-checkbox-item-indicator"] {
+        appearance: none;
+        flex-shrink: 0;
+        width: 1rem;
+        height: 1rem;
+        margin: 0;
+        padding: 0;
+        border: 1px solid color-mix(in oklab, var(--color-muted) 60%, var(--color-background));
+        border-radius: 4px;
+        background-color: var(--color-background);
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: 100% 100%;
+        color: var(--color-primary);
+        cursor: pointer;
+    }
+
+    input[type="checkbox"]:hover:not(:disabled),
+    button[role="checkbox"]:hover:not(:disabled) {
+        border-color: var(--color-muted);
+    }
+
+    input[type="checkbox"]:checked,
+    input[type="checkbox"]:indeterminate,
+    button[role="checkbox"][data-state="checked"],
+    button[role="checkbox"][data-state="indeterminate"],
+    [data-state="checked"] > [data-slot="dropdown-menu-checkbox-item-indicator"] {
+        border-color: var(--color-primary);
+        background-color: var(--color-primary);
+    }
+
+    /* The mark of a native box (the Radix one renders its own icon). White, as on the primary buttons. */
+    input[type="checkbox"]:checked {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5'/%3E%3C/svg%3E");
+    }
+
+    input[type="checkbox"]:indeterminate {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4.5 8h7'/%3E%3C/svg%3E");
+    }
+
+    input[type="checkbox"]:focus {
+        box-shadow: none;
+    }
+
+    input[type="checkbox"]:focus-visible,
+    button[role="checkbox"]:focus-visible {
+        outline: 2px solid var(--color-ring);
+        outline-offset: 2px;
+    }
+
+    input[type="checkbox"]:disabled,
+    button[role="checkbox"]:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+
     .no-scrollbar::-webkit-scrollbar {
         display: none;
     }

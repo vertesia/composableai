@@ -1,0 +1,34 @@
+import type { ReactNode } from 'react';
+
+interface DataTableProps {
+    children: ReactNode;
+}
+
+/**
+ * A table of records: one row per item, one column per field. Made of `DataTableHeader`
+ * (`DataTableRow` › `DataTableHead`), `DataTableBody` (`DataTableRow` › `DataTableCell`), and for a
+ * selectable list `DataTableSelectHead` / `DataTableSelectCell`.
+ *
+ * The parts style themselves: no `className` to pass. A table that cannot be written with them shows
+ * a missing part, not a missing option. The page places it (in a scrolling box, the header sticks).
+ *
+ * Laid out from its header (`table-layout: fixed`): each header sets its column's width by what it holds,
+ * the main column (`fill`) takes the rest, and no row loaded or sorted can move the columns.
+ *
+ * Replaces `Table` / `THead` / `TBody` / `TR`, which style their cells from the root and cannot be
+ * mixed with these parts.
+ */
+export function DataTable({ children }: DataTableProps) {
+    return (
+        <table
+            data-slot="data-table"
+            className={
+                // Row selection boxes show on row hover or focus, and all of them while any is ticked.
+                // min-w: the main column never shrinks to nothing; a narrower box scrolls the table sideways.
+                'w-full min-w-[54rem] table-fixed border-collapse text-sm [&:has([data-slot=row-select]:checked)_[data-slot=row-select]]:opacity-100'
+            }
+        >
+            {children}
+        </table>
+    );
+}

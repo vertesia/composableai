@@ -16,6 +16,7 @@
     --color-popover-foreground: var(--popover-foreground);
 
     --color-tooltips: var(--tooltips);
+    --color-tooltips-foreground: var(--tooltips-foreground);
 
     --color-primary: var(--primary);
     --color-primary-foreground: var(--primary-foreground);
@@ -80,6 +81,8 @@
     --font-sans:
         Inter, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
         "Noto Color Emoji";
+    /* Headings (`font-heading`): the text's font unless the app sets its own. */
+    --font-heading: var(--font-sans);
     --font-mono:
         Fira mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }

@@ -1,9 +1,19 @@
 import type { ContentObjectTypeCatalogEntry } from '@vertesia/common';
-import { Button, Popover, PopoverContent, PopoverTrigger, SelectList } from '@vertesia/ui/core';
+import {
+    Button,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import clsx from 'clsx';
-import { EllipsisVertical, X } from 'lucide-react';
-import { useState } from 'react';
+import { Ellipsis, Upload, X } from 'lucide-react';
+import { type ComponentPropsWithoutRef, forwardRef, useState } from 'react';
 import { type DocumentSelection, useDocumentSelection } from '../DocumentSelectionProvider.js';
 import { DocumentUploadModal } from '../upload/DocumentUploadModal.js';
 import { ExportPropertiesAction } from './actions/ExportPropertiesAction';
@@ -22,12 +32,18 @@ interface SelectionActionsProps {
      * separate from `allowMutations`.
      */
     allowWorkflowRun?: boolean;
+    /**
+     * Entries the page adds at the top of the menu, for this selection (e.g. "Replace file" in an object
+     * preview): `DropdownMenuItem`s. They show even when the library has no action to offer.
+     */
+    menuItems?: React.ReactNode;
 }
 export function SelectionActions({
     type,
     allowMutations = true,
     allowDelete = true,
     allowWorkflowRun = false,
+    menuItems,
 }: SelectionActionsProps) {
     const selection = useDocumentSelection();
     const size = selection.size();
@@ -53,20 +69,15 @@ export function SelectionActions({
                         </Button>
                     </div>
                 )}
-                <SelectionActionsPopover
+                <SelectionActionsMenu
                     selection={selection}
                     allowMutations={allowMutations}
                     allowDelete={allowDelete}
                     allowWorkflowRun={allowWorkflowRun}
+                    menuItems={menuItems}
                 >
-                    {(actions) =>
-                        actions.length > 0 ? (
-                            <Button variant="ghost" title="More action" size="sm">
-                                <EllipsisVertical size={16} />
-                            </Button>
-                        ) : null
-                    }
-                </SelectionActionsPopover>
+                    {(actions) => (actions.length > 0 || menuItems ? <MoreActionsButton /> : null)}
+                </SelectionActionsMenu>
             </div>
         </ObjectsActionContextProvider>
     );
@@ -90,13 +101,15 @@ export function UploadObjectsButton({
 
     return (
         <>
-            <Button onClick={() => setIsOpen(true)}>{t('store.upload')}</Button>
+            <Button onClick={() => setIsOpen(true)}>
+                <Upload />
+                {t('upload.uploadFiles')}
+            </Button>
             <DocumentUploadModal
                 collectionId={collectionId ?? ''}
                 isOpen={isOpen}
                 onClose={onClose}
                 files={files}
-                title="Upload Files"
                 onUploadComplete={(result) => {
                     if (result?.success) {
                         setFiles([]);
@@ -108,27 +121,19 @@ export function UploadObjectsButton({
     );
 }
 
-function optionLayout(option: ObjectsActionSpec) {
-    return {
-        label: option.name,
-        className: clsx(
-            'flex-1 px-2 py-2 hover:bg-muted whitespace-nowrap',
-            option.destructive ? 'text-destructive' : '',
-        ),
-    };
-}
-
-interface SelectionActionsPopoverProps {
+interface SelectionActionsMenuProps {
     children: (actions: ObjectsActionSpec[]) => React.ReactNode;
     selection: DocumentSelection;
+    menuItems?: React.ReactNode;
 }
-function SelectionActionsPopover({
+function SelectionActionsMenu({
     selection,
     children,
     allowMutations = true,
     allowDelete = true,
     allowWorkflowRun = false,
-}: SelectionActionsPopoverProps &
+    menuItems,
+}: SelectionActionsMenuProps &
     Required<Pick<SelectionActionsProps, 'allowMutations' | 'allowDelete' | 'allowWorkflowRun'>>) {
     const context = useObjectsActionContext();
     const executeAction = (action: ObjectsActionSpec) => {
@@ -145,35 +150,39 @@ function SelectionActionsPopover({
         return null;
     }
 
+    // Destructive actions (delete…) come last, after a separator.
+    const regular = actions.filter((action) => !action.destructive);
+    const destructive = actions.filter((action) => action.destructive);
+    const renderItem = (action: ObjectsActionSpec) => (
+        <DropdownMenuItem
+            key={action.id}
+            variant={action.destructive ? 'destructive' : 'default'}
+            onSelect={() => executeAction(action)}
+            className="px-3 py-2"
+        >
+            {/* Every item has the same room for an icon, so the names line up. */}
+            {action.icon ? <action.icon aria-hidden="true" /> : <span className="size-4 shrink-0" aria-hidden="true" />}
+            {action.name}
+        </DropdownMenuItem>
+    );
+
+    // A menu opened on click (or Enter, Space, Arrow down): arrow keys move between items, Escape
+    // closes it and gives the focus back to the button. Hovering does nothing, so there is no gap
+    // between the button and the menu for the pointer to fall into.
     return (
-        <Popover hover>
-            <PopoverTrigger>{trigger}</PopoverTrigger>
-            <PopoverContent className="p-0 w-50" align="end" sideOffset={6}>
-                <PopoverBody executeAction={executeAction} actions={actions} />
-            </PopoverContent>
-        </Popover>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={8} className="min-w-56 p-1">
+                {menuItems}
+                {regular.map(renderItem)}
+                {(menuItems || regular.length > 0) && destructive.length > 0 && <DropdownMenuSeparator />}
+                {destructive.map(renderItem)}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 
-interface PopoverBodyProps {
-    executeAction: (action: ObjectsActionSpec) => void;
-    actions: ObjectsActionSpec[];
-}
-function PopoverBody({ executeAction, actions }: PopoverBodyProps) {
-    const _executeAction = (action: ObjectsActionSpec) => {
-        executeAction(action);
-    };
-
-    return (
-        <div className="rounded-md shadow-md py-2">
-            <div className="px-1 text-sm">
-                <SelectList options={actions} optionLayout={optionLayout} onChange={_executeAction} noCheck />
-            </div>
-        </div>
-    );
-}
-
-function getAvailableActions(
+export function getAvailableActions(
     actions: ObjectsActionSpec[],
     selection: DocumentSelection,
     permissions: Required<Pick<SelectionActionsProps, 'allowMutations' | 'allowDelete' | 'allowWorkflowRun'>>,
@@ -198,3 +207,46 @@ function getAvailableActions(
         return true;
     });
 }
+
+/**
+ * The "More actions" button, with its name in a tooltip on hover only: the focus comes back to the button when
+ * its menu closes, and the tooltip must not pop up then (as on the toolbar's filters). A `title` would not do: it
+ * wraps the button in a tooltip that keeps the menu trigger from reaching it.
+ */
+const MoreActionsButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
+    ({ onPointerEnter, onPointerLeave, onPointerDown, ...props }, ref) => {
+        const [hovered, setHovered] = useState(false);
+        return (
+            <TooltipProvider delayDuration={300}>
+                <Tooltip open={hovered}>
+                    <TooltipTrigger asChild>
+                        <Button
+                            ref={ref}
+                            variant="outline"
+                            aria-label="More actions"
+                            className="aspect-square px-0"
+                            {...props}
+                            onPointerEnter={(event) => {
+                                onPointerEnter?.(event);
+                                setHovered(true);
+                            }}
+                            onPointerLeave={(event) => {
+                                onPointerLeave?.(event);
+                                setHovered(false);
+                            }}
+                            onPointerDown={(event) => {
+                                onPointerDown?.(event);
+                                // The menu opens: the tooltip would cover it.
+                                setHovered(false);
+                            }}
+                        >
+                            <Ellipsis />
+                        </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">More actions</TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+        );
+    },
+);
+MoreActionsButton.displayName = 'MoreActionsButton';
