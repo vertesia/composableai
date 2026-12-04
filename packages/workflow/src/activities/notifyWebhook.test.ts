@@ -10,8 +10,9 @@ import {
     PrincipalType,
     type WebHookSpec,
 } from '@vertesia/common';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setOutboundFetch } from '../security/ssrf.js';
+import { getVertesiaClient } from '../utils/client.js';
 import {
     setWebhookDeliverySigner,
     type WebhookDeliverySigner,
@@ -152,6 +153,39 @@ const createTestPayload = (
 };
 
 describe('Webhook should be notified', () => {
+    it("reads the completed interaction run with the activity's own client, which carries the run's headers", async () => {
+        const withApiVersion = vi.fn();
+        const get = vi.fn().mockResolvedValue({ id: 'run-1', status: 'completed', result: { answer: 42 } });
+        withApiVersion.mockReturnValue({ runs: { get } });
+        const client = vi.mocked(getVertesiaClient);
+        const defaultClient = client.getMockImplementation();
+        client.mockImplementation(
+            () => ({ apps: { validateUrl: mockValidateUrl }, withApiVersion }) as unknown as VertesiaClient,
+        );
+        onTestFinished(() => {
+            if (defaultClient) client.mockImplementation(defaultClient);
+        });
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: defaultParams.webhook,
+            headers: new Headers(),
+        } as Response);
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                workflow_type: 'ExecuteInteractionWorkflow',
+                event_name: 'workflow_completed',
+                detail: { run_id: 'run-1' },
+            }),
+        );
+
+        expect(withApiVersion).toHaveBeenCalledWith(null);
+        expect(get).toHaveBeenCalledWith('run-1');
+    });
+
     it.each([
         defaultParams.webhook,
         { url: defaultParams.webhook },

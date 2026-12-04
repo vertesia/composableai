@@ -1,5 +1,5 @@
 import { ApplicationFailure, Context, log } from '@temporalio/activity';
-import { decodeJWT, VertesiaClient } from '@vertesia/client';
+import { decodeJWT } from '@vertesia/client';
 import {
     ApiVersions,
     type DSLActivityExecutionPayload,
@@ -11,7 +11,7 @@ import {
 import { setupActivity } from '../dsl/setup/ActivityContext.js';
 import { WorkflowParamNotFoundError } from '../errors.js';
 import { safeFetch, URLValidationError } from '../security/ssrf.js';
-import { getVertesiaClientOptions } from '../utils/client.js';
+import { getVertesiaClient } from '../utils/client.js';
 import {
     getWebhookDeliverySigner,
     signWebhookRequest,
@@ -451,8 +451,8 @@ function getVersionedVertesiaClient(
     payload: WorkflowExecutionBaseParams<unknown>,
     version: string | number | undefined | null,
 ) {
-    // set the api version header
-    return new VertesiaClient(getVertesiaClientOptions(payload)).withApiVersion(version ? String(version) : null);
+    // The activity's client, with the headers its run adds (its workload proof), then the api version header
+    return getVertesiaClient(payload).withApiVersion(version ? String(version) : null);
 }
 
 // ----------------- Compatibility code -----------------
