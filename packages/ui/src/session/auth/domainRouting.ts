@@ -5,7 +5,7 @@ export { clearCentralAuthRoundTripMarker, markCentralAuthRoundTripStarted } from
 import { Env } from '@vertesia/ui/env';
 import { generateAuthState } from './authState';
 import { gatewayLoginUrl, usesGatewaySession } from './gateway';
-import { stashInviteLinkSecret } from './inviteLink';
+import { markOAuthInvitationHandoff, stashInviteLinkSecret } from './inviteLink';
 import { getAppOAuthToken, usesAppOAuth } from './oauth';
 import { usesOidcSignIn } from './oidc';
 
@@ -131,8 +131,8 @@ export function buildCentralAuthRedirectUrl(
  * and {@link isCentralAuthRedirectPending}'s counterpart inside `UserSessionProvider` cannot drift
  * into producing different `redirect_uri` / `state` / `sts` values for the same page load.
  */
-export function redirectToCentralAuth(selection: AuthSelection = {}): void {
-    if (usesAppOAuth()) {
+export function redirectToCentralAuth(selection: AuthSelection = {}, activateInvitation = false): void {
+    if (usesAppOAuth() && !activateInvitation) {
         void getAppOAuthToken().catch((error: unknown) => Env.logger.error('Application OAuth sign-in failed', error));
         return;
     }
@@ -140,11 +140,14 @@ export function redirectToCentralAuth(selection: AuthSelection = {}): void {
         window.location.replace(gatewayLoginUrl());
         return;
     }
+    const returnUrl = authReturnUrl();
+    const state = generateAuthState();
+    if (activateInvitation) markOAuthInvitationHandoff(state);
     const url = buildCentralAuthRedirectUrl(
         centralAuthUrl(),
         Env.endpoints.sts ?? 'https://sts.vertesia.io',
-        authReturnUrl(),
-        generateAuthState(),
+        returnUrl,
+        state,
         selection,
     );
     markCentralAuthRoundTripStarted();

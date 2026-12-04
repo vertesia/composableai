@@ -10908,6 +10908,7 @@ export type IssueTokenForbiddenResponse = {
         | 'no_accessible_account'
         | 'restricted_environment'
         | 'token_issuance_forbidden';
+    invite_link_required?: boolean | undefined;
 };
 export type IssueTokenUnavailableResponse = {
     error: string;

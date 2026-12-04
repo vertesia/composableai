@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { takeAuthReturnHash } from './auth/authState';
 import {
     AuthenticationServiceError,
+    activateInvitationForOAuth,
     CredentialError,
     getComposableToken,
     InviteRequiredError,
@@ -18,7 +19,12 @@ import { buildCentralAuthRedirectUrl, redirectToCentralAuth, shouldRedirectToCen
 import { getFederatedToken, setFederatedProject, usesFederatedAuth } from './auth/federated';
 import { getFirebaseAuth } from './auth/firebase';
 import { usesGatewaySession } from './auth/gateway';
-import { getAppOAuthToken, usesAppOAuth } from './auth/oauth';
+import {
+    finishOAuthInvitationHandoff,
+    readOAuthInvitationProof,
+    stashInviteLinkSecretFromPage,
+} from './auth/inviteLink';
+import { clearAppOAuth, getAppOAuthToken, usesAppOAuth } from './auth/oauth';
 import { completeOidcSignIn, getOidcIdToken, usesOidcSignIn } from './auth/oidc';
 import { useAuthState } from './auth/useAuthState';
 import { UserSession, UserSessionContext } from './UserSession';
@@ -187,7 +193,16 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
             };
         }
 
-        if (usesGatewaySession() || usesAppOAuth()) {
+        const appOAuth = usesAppOAuth();
+        const inviteSecret = appOAuth && Env.oauth?.activateInvitations ? readOAuthInvitationProof() : undefined;
+        const authSelection = { accountId: selectedAccount, projectId: selectedProject };
+        if (inviteSecret && !(token && state)) {
+            // Keep the invitation proof at this origin, including during the broker and identity-provider redirects.
+            stashInviteLinkSecretFromPage();
+            redirectToCentralAuth(authSelection, true);
+            return;
+        }
+        if (usesGatewaySession() || (appOAuth && !inviteSecret)) {
             let cancelled = false;
             session.setSession = setSession;
             const initialize = usesGatewaySession()
@@ -223,26 +238,39 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
                 });
                 clearState();
                 clearAuthHash();
-                redirectToCentralAuth({ accountId: selectedAccount, projectId: selectedProject });
+                redirectToCentralAuth(authSelection, !!inviteSecret);
                 return;
             } else {
                 clearState();
             }
-            getComposableToken(selectedAccount, selectedProject, token, false, shouldRedirectToCentralAuth())
-                .then((res) => {
-                    return session.login(res.rawToken, { loadOnboardingStatus }).then(() => {
-                        setSession(session.clone());
-                        clearAuthHash();
-                    });
+            if (inviteSecret) finishOAuthInvitationHandoff();
+            const signIn = inviteSecret
+                ? activateInvitationForOAuth(token, inviteSecret).then(async () => {
+                      clearAuthHash();
+                      clearAppOAuth();
+                      const oauthToken = await getAppOAuthToken();
+                      return session.login(oauthToken, { loadOnboardingStatus, authMethod: 'oauth' });
+                  })
+                : getComposableToken(
+                      selectedAccount,
+                      selectedProject,
+                      token,
+                      false,
+                      shouldRedirectToCentralAuth(),
+                  ).then((res) => session.login(res.rawToken, { loadOnboardingStatus }));
+            void signIn
+                .then(() => {
+                    setSession(session.clone());
+                    if (!inviteSecret) clearAuthHash();
                 })
                 .catch((err) => {
                     if (surfaceAuthError(err, true)) return;
                     // Studio declined to create this user. Central auth would hand back the same identity, so a
                     // redirect would loop: show the invite-required screen instead.
-                    if (err instanceof InviteRequiredError) {
+                    if (inviteSecret || err instanceof InviteRequiredError) {
                         clearAuthHash();
                         session.isLoading = false;
-                        session.authError = err;
+                        session.authError = err instanceof Error ? err : new Error(String(err));
                         setSession(session.clone());
                         return;
                     }

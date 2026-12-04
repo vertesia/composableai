@@ -162,6 +162,48 @@ function canUseVertesiaTokenDirectly(token: string, accountId?: string, projectI
     return true;
 }
 
+function ensureUserForSignIn(idToken: string, inviteSecret?: string, requireInviteLink = false): Promise<Response> {
+    return fetch(`${Env.endpoints.studio}/auth/ensure-user`, {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${idToken}`,
+            'Content-Type': 'application/json',
+        },
+        ...(inviteSecret
+            ? {
+                  body: JSON.stringify({
+                      invite_secret: inviteSecret,
+                      ...(requireInviteLink ? { require_invite_link: true } : {}),
+                  }),
+              }
+            : {}),
+    });
+}
+
+/** Prove the invitation to Studio before starting the configured OAuth session. */
+export async function activateInvitationForOAuth(idToken: string, inviteSecret: string): Promise<void> {
+    const result = await ensureUserForSignIn(idToken, inviteSecret, true);
+    if (result.status === 403) throw inviteLinkRequired(idToken);
+    if (!result.ok) {
+        throw new AuthenticationServiceError('The invitation could not be verified', Env.endpoints.studio, {
+            status: result.status,
+        });
+    }
+    const proof = (await result.json().catch(() => undefined)) as
+        | { invite_link_verified?: unknown; invite_link_claimed?: unknown }
+        | undefined;
+    if (proof?.invite_link_verified !== true && proof?.invite_link_claimed !== true) throw inviteLinkRequired(idToken);
+    clearInviteLinkSecret();
+}
+
+function inviteLinkRequired(idToken: string): InviteRequiredError {
+    return new InviteRequiredError(
+        'Customer-domain user requires an invite to join',
+        jwtDecode<{ email?: string }>(idToken).email,
+        true,
+    );
+}
+
 export async function fetchComposableToken(
     getIdToken: () => Promise<string | null | undefined>,
     accountId?: string,
@@ -223,9 +265,26 @@ export async function fetchComposableToken(
             });
         });
 
-        if (idToken && stsRes?.status === 404) {
-            // User not found in token-server - call ensure-user endpoint
-            Env.logger.debug('404: User not found - calling ensure-user endpoint', {
+        const forbidden =
+            stsRes.status === 403
+                ? ((await stsRes.json().catch(() => undefined)) as
+                      | { errorCode?: string; message?: string; invite_link_required?: unknown }
+                      | undefined)
+                : undefined;
+        const needsActivation = forbidden?.invite_link_required === true;
+        if (stsRes.status === 404 || needsActivation) {
+            const inviteSecret = readInviteLinkSecret();
+            if (needsActivation && (!inviteSecret || retryCount > 0)) throw inviteLinkRequired(idToken);
+            if (retryCount > 0) {
+                throw new AuthenticationServiceError(
+                    'The authentication service could not resolve the user',
+                    stsEndpoint,
+                    {
+                        status: 404,
+                    },
+                );
+            }
+            Env.logger.debug('Calling ensure-user for sign-in', {
                 vertesia: {
                     account_id: accountId,
                     project_id: projectId,
@@ -233,16 +292,7 @@ export async function fetchComposableToken(
                 },
             });
 
-            const inviteSecret = readInviteLinkSecret();
-            const ensureResponse = await fetch(`${Env.endpoints.studio}/auth/ensure-user`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${idToken}`,
-                    'Content-Type': 'application/json',
-                },
-                // An older Studio reads no body and applies its provider rule alone.
-                ...(inviteSecret ? { body: JSON.stringify({ invite_secret: inviteSecret }) } : {}),
-            });
+            const ensureResponse = await ensureUserForSignIn(idToken, inviteSecret);
 
             if (ensureResponse.status === 412) {
                 // No invite - trigger signup
@@ -317,7 +367,7 @@ export async function fetchComposableToken(
                     project_id: projectId,
                 },
             });
-            return fetchComposableToken(getIdToken, accountId, projectId, ttl, retryCount);
+            return fetchComposableToken(getIdToken, accountId, projectId, ttl, retryCount + 1);
         }
 
         if (idToken && stsRes?.status === 412) {
@@ -353,9 +403,7 @@ export async function fetchComposableToken(
         }
 
         if (stsRes.status === 403) {
-            const body = (await stsRes.json().catch(() => undefined)) as
-                | { errorCode?: string; message?: string }
-                | undefined;
+            const body = forbidden;
             const identity = identityFromAcceptedToken(idToken);
             if (body?.errorCode === RESTRICTED_ENVIRONMENT_ERROR_CODE) {
                 Env.logger.warn('403: User lacks early-access for this restricted environment', {
@@ -435,13 +483,13 @@ export async function fetchComposableToken(
         if (
             error instanceof UserNotFoundError ||
             error instanceof STSError ||
-            error instanceof RestrictedEnvironmentError
+            error instanceof RestrictedEnvironmentError ||
+            error instanceof InviteRequiredError
         ) {
             // Re-throw typed auth errors to be handled separately in the caller
             throw error;
         }
 
-        if (error instanceof Error && error.message === 'Customer-domain user requires an invite to join') throw error;
         console.error('Failed to get composable token from STS', error);
         Env.logger.error('Failed to get composable token from STS', {
             vertesia: {

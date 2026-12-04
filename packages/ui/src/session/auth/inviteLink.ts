@@ -11,6 +11,7 @@
  * proves the mailbox it was sent to.
  */
 const STORAGE_KEY = 'vertesia.invite_link_secret';
+const OAUTH_HANDOFF_KEY = 'vertesia.oauth_invitation_state';
 const PARAM = 'invite';
 
 /**
@@ -71,6 +72,37 @@ export function readInviteLinkSecret(href: string = window.location.href): strin
         return undefined;
     }
     return takeInviteParam(url) ?? readStash();
+}
+
+/** Force activation only on an actual invitation visit or its matching broker return. */
+export function readOAuthInvitationProof(href: string = window.location.href): string | undefined {
+    try {
+        const url = new URL(href);
+        const secret = takeInviteParam(url);
+        if (secret) return secret;
+        const fragment = new URLSearchParams(url.hash.slice(1));
+        const state = fragment.get('state');
+        if (fragment.has('token') && state && sessionStorage.getItem(OAUTH_HANDOFF_KEY) === state) return readStash();
+    } catch {
+        // Storage may be disabled.
+    }
+    return undefined;
+}
+
+export function markOAuthInvitationHandoff(state: string): void {
+    try {
+        sessionStorage.setItem(OAUTH_HANDOFF_KEY, state);
+    } catch {
+        // Without tab storage the broker return uses the usual sign-in path.
+    }
+}
+
+export function finishOAuthInvitationHandoff(): void {
+    try {
+        sessionStorage.removeItem(OAUTH_HANDOFF_KEY);
+    } catch {
+        // Nothing was stored.
+    }
 }
 
 /** Forgets the stashed secret once the server has answered for it. */
