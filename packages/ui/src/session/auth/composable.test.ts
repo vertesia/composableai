@@ -461,6 +461,44 @@ describe('getComposableToken', () => {
         }
     });
 
+    it.each(['activated', 'concurrent activation', 'older Studio', 'missing link'])(
+        'handles an IAM sign-in with %s',
+        async (outcome) => {
+            const identityToken = makeJwt({ email: 'jb@example.com' });
+            if (outcome !== 'missing link') history.replaceState({}, '', '/#invite=link-secret');
+            const confirmed = outcome === 'activated';
+            const needsInvitation = () =>
+                Response.json({ errorCode: 'token_issuance_forbidden', invite_link_required: true }, { status: 403 });
+            const fetchMock = vi
+                .fn()
+                .mockResolvedValueOnce(needsInvitation())
+                .mockResolvedValueOnce(
+                    Response.json({ action: 'user_exists', ...(confirmed ? { invite_link_claimed: true } : {}) }),
+                )
+                .mockResolvedValueOnce(
+                    outcome === 'older Studio' ? needsInvitation() : Response.json({ token: 'signed-session' }),
+                );
+            vi.stubGlobal('fetch', fetchMock);
+            try {
+                const { fetchComposableToken, InviteRequiredError } = await importComposableAuth();
+                const result = fetchComposableToken(async () => identityToken);
+                if (confirmed || outcome === 'concurrent activation') {
+                    await expect(result).resolves.toBe('signed-session');
+                    expect(fetchMock).toHaveBeenCalledTimes(3);
+                    expect(fetchMock.mock.calls[1][1].body).toBe(JSON.stringify({ invite_secret: 'link-secret' }));
+                } else {
+                    const error = await result.catch((caught) => caught);
+                    expect(error).toBeInstanceOf(InviteRequiredError);
+                    expect(error).toMatchObject({ inviteLinkRequired: true, email: 'jb@example.com' });
+                    expect(fetchMock).toHaveBeenCalledTimes(outcome === 'older Studio' ? 3 : 1);
+                }
+            } finally {
+                history.replaceState({}, '', '/');
+                sessionStorage.clear();
+            }
+        },
+    );
+
     it("falls back to the token's email claim when Studio sends no address", async () => {
         const identityToken = makeJwt({ email: 'leon@example.com', name: 'Leon' });
         vi.stubGlobal(

@@ -156,6 +156,10 @@ export const IssueTokenForbiddenResponseSchema = z
         error: z.string(),
         message: z.string(),
         errorCode: z.enum(ISSUE_TOKEN_FORBIDDEN_ERROR_CODES),
+        invite_link_required: z
+            .boolean()
+            .optional()
+            .describe('Open the invitation from the provisioning account before retrying a first social sign-in.'),
     })
     .meta({
         id: 'IssueTokenForbiddenResponse',

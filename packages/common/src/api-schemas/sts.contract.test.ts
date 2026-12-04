@@ -103,6 +103,14 @@ describe('STS canonical contracts', () => {
         expect(
             validateApiResponse('IssueTokenForbiddenResponse', {
                 error: 'Forbidden',
+                message: 'Open the invitation link from the account that provisioned your user.',
+                errorCode: 'token_issuance_forbidden',
+                invite_link_required: true,
+            }).valid,
+        ).toBe(true);
+        expect(
+            validateApiResponse('IssueTokenForbiddenResponse', {
+                error: 'Forbidden',
                 message: 'No',
                 errorCode: 'resource_not_found',
             }).valid,

@@ -51,6 +51,8 @@ export interface EnvProps {
          */
         useClientDefaultScopes?: boolean;
         offlineAccess?: boolean;
+        /** Verify emailed invitations through the first-party broker before starting OAuth. */
+        activateInvitations?: boolean;
         /** Logical authorization server, optionally including a tenant path; defaults to endpoints.sts. */
         issuer?: string;
         /** RFC 8707 audience, independent of the logical issuer; defaults to the discovered issuer. */

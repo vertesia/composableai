@@ -38,7 +38,13 @@ function jwt(
 }
 async function setup(
     offlineAccess = false,
-    overrides: { issuer?: string; resource?: string; accountId?: string; projectId?: string } = {},
+    overrides: {
+        issuer?: string;
+        resource?: string;
+        accountId?: string;
+        projectId?: string;
+        activateInvitations?: boolean;
+    } = {},
 ) {
     vi.resetModules();
     const { Env } = await import('../../env');
@@ -115,6 +121,28 @@ beforeEach(() => {
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+});
+
+it('leaves both invitation handoff legs to the first-party session provider at startup', async () => {
+    const oauth = await setup(false, { activateInvitations: true });
+    expect(oauth.isAppOAuthLoginPending()).toBe(true);
+
+    browser.location.href = `${origin}/app#invite=emailed-link`;
+    expect(oauth.usesAppOAuth()).toBe(true);
+    expect(oauth.isAppOAuthLoginPending()).toBe(false);
+
+    const { finishOAuthInvitationHandoff, markOAuthInvitationHandoff, stashInviteLinkSecret } = await import(
+        './inviteLink'
+    );
+    stashInviteLinkSecret(new URL(browser.location.href));
+    markOAuthInvitationHandoff('broker');
+    browser.location.href = `${origin}/app#token=${jwt('https://securetoken.google.com/test')}&state=broker`;
+    expect(oauth.usesAppOAuth()).toBe(true);
+    expect(oauth.isAppOAuthLoginPending()).toBe(false);
+
+    finishOAuthInvitationHandoff();
+    browser.location.href = `${origin}/app`;
+    expect(oauth.isAppOAuthLoginPending()).toBe(true);
 });
 
 it('uses CIMD and PKCE, exchanges the callback once and restores the app deep link', async () => {

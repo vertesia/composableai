@@ -163,8 +163,7 @@ const buildGoogleProvider: ProviderBuilder = (email, redirectTo) => {
 
 const buildGithubProvider: ProviderBuilder = (email) => {
     const p = new GithubAuthProvider();
-    p.addScope('profile');
-    p.addScope('email');
+    p.addScope('user:email');
     if (email) p.setCustomParameters({ login: email });
     return p;
 };

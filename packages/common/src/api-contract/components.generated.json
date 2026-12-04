@@ -31250,6 +31250,10 @@
           "restricted_environment",
           "token_issuance_forbidden"
         ]
+      },
+      "invite_link_required": {
+        "type": "boolean",
+        "description": "Open the invitation from the provisioning account before retrying a first social sign-in."
       }
     },
     "required": [

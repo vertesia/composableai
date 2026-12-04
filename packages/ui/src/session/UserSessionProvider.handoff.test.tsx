@@ -5,7 +5,8 @@ import { useEffect } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { generateAuthState } from './auth/authState';
 import { getComposableToken } from './auth/composable';
-import { usesAppOAuth } from './auth/oauth';
+import { markOAuthInvitationHandoff, readInviteLinkSecret, stashInviteLinkSecret } from './auth/inviteLink';
+import { getAppOAuthToken, usesAppOAuth } from './auth/oauth';
 import { useUserSession } from './UserSession';
 import { UserSessionProvider } from './UserSessionProvider';
 
@@ -15,9 +16,13 @@ vi.mock('./auth/composable', async (original) => ({
     ...(await original<typeof import('./auth/composable')>()),
     getComposableToken: vi.fn(),
 }));
+vi.mock('./auth/oauth', async (original) => {
+    const oauth = await original<typeof import('./auth/oauth')>();
+    return { ...oauth, getAppOAuthToken: vi.fn(oauth.getAppOAuthToken) };
+});
 afterEach(() => {
     cleanup();
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     vi.unstubAllGlobals();
     window.history.replaceState(null, '', '/');
     sessionStorage.clear();
@@ -26,7 +31,7 @@ afterEach(() => {
 
 it.each(
     ['/oauth/device?user_code=ABCD-EFGH', '/oauth/authorize/request-id', '/cli'].flatMap((path) =>
-        ['token', 'oauth'].map((method) => ({ path, method })),
+        ['token', 'oauth', 'invite'].map((method) => ({ path, method })),
     ),
 )('keeps the $method session API callback on $path', async ({ path, method }) => {
     const issuer = 'https://sts.dev1.vertesia.io';
@@ -35,7 +40,7 @@ it.each(
         sub: 'user',
         user_id: 'user',
         name: 'Test User',
-        type: method === 'oauth' ? PrincipalType.OAuthAccess : PrincipalType.User,
+        type: method === 'token' ? PrincipalType.User : PrincipalType.OAuthAccess,
         iss: issuer,
         apps: [],
         accounts: [],
@@ -56,6 +61,7 @@ it.each(
         oauth: {
             clientId,
             redirectUri: `${window.location.origin}/oauth/callback`,
+            activateInvitations: method === 'invite',
         },
     });
     const url = new URL(path, window.location.origin);
@@ -76,6 +82,20 @@ it.each(
             }),
         );
         vi.mocked(getComposableToken).mockRejectedValue(new Error('OAuth must not use the legacy exchange'));
+    }
+    const ensureUser = vi.fn().mockResolvedValue(Response.json({ action: 'user_exists', invite_link_claimed: true }));
+    const firebaseToken = `e30.${btoa(JSON.stringify({ iss: 'https://securetoken.google.com/test', email: 'user@example.com' }))}.signature`;
+    if (method === 'invite') {
+        stashInviteLinkSecret(new URL('/#invite=emailed-link', window.location.origin));
+        const state = generateAuthState();
+        markOAuthInvitationHandoff(state);
+        url.hash = `token=${firebaseToken}&state=${state}`;
+        vi.stubGlobal('fetch', ensureUser);
+        vi.mocked(getAppOAuthToken).mockImplementationOnce(async () => {
+            expect(sessionStorage.getItem('vertesia.oauth.access')).toBeNull();
+            sessionStorage.setItem('vertesia.oauth.access', JSON.stringify({ token, issuer, clientId }));
+            return token;
+        });
     }
     window.history.replaceState(null, '', url.toString());
     const received = vi.fn();
@@ -98,7 +118,15 @@ it.each(
     expect(usesAppOAuth()).toBe(true);
     await waitFor(() => expect(received).toHaveBeenCalledWith(`Bearer ${token}`));
     expect(failed).not.toHaveBeenCalled();
-    if (method === 'oauth') expect(getComposableToken).not.toHaveBeenCalled();
+    if (method !== 'token') expect(getComposableToken).not.toHaveBeenCalled();
+    if (method === 'invite') {
+        expect(ensureUser).toHaveBeenCalledWith('https://api.dev1.vertesia.io/auth/ensure-user', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${firebaseToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ invite_secret: 'emailed-link', require_invite_link: true }),
+        });
+        expect(readInviteLinkSecret()).toBeUndefined();
+    }
     expect(sessionStorage.getItem('vertesia.oauth.transaction')).toBeNull();
 });
 

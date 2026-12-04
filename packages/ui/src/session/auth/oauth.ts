@@ -5,6 +5,7 @@ import { forgetRejectedScopeSelection, resolveAuthSelection, type ScopeSelection
 import { markCentralAuthRoundTripStarted } from './authRoundTrip';
 import { verifyAuthState } from './authState';
 import { usesGatewaySession } from './gateway';
+import { readOAuthInvitationProof } from './inviteLink';
 import { isStsTokenIssuer } from './tokenIssuer';
 import { isLoopbackHostname } from './vertesiaHosts';
 
@@ -423,7 +424,8 @@ export function getAppOAuthToken(forceRefresh = false): Promise<string> {
 }
 
 export function isAppOAuthLoginPending(): boolean {
-    return usesAppOAuth();
+    // The session provider must verify the link on both legs of the first-party broker handoff.
+    return usesAppOAuth() && !(Env.oauth?.activateInvitations && readOAuthInvitationProof());
 }
 export const startAppOAuthLogin = getAppOAuthToken;
 
