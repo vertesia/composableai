@@ -243,6 +243,32 @@ describe('development-tasks start', () => {
         expect(requests.some((request) => request.path === '/api/v1/apps/site/development-tasks/blog/runs')).toBe(true);
     });
 
+    it('starts the run in the approval mode given, and in the platform default without one', async () => {
+        const start = [
+            'start',
+            'site',
+            'blog',
+            '--prompt',
+            'More posts',
+            '-e',
+            'env-1',
+            '-m',
+            'model-1',
+            '--no-follow',
+        ];
+        const runRequest = () => requests.findLast((request) => request.path.endsWith('/blog/runs'))?.body;
+        await command(...start, '--approval-mode', 'auto_review');
+        expect(runRequest()).toMatchObject({ tool_approval_mode: 'auto_review' });
+        await command(...start);
+        expect(runRequest()).not.toHaveProperty('tool_approval_mode');
+    });
+
+    it('refuses an approval mode the platform does not know', async () => {
+        const start = ['start', 'site', 'blog', '--prompt', 'More posts', '--no-follow'];
+        await expect(command(...start, '--approval-mode', 'approve_for_me')).rejects.toThrow(/Allowed choices/);
+        expect(requests.some((request) => request.path.endsWith('/runs'))).toBe(false);
+    });
+
     it('refuses a new task without a starting point, with the choices', async () => {
         const message = await command(
             'start',

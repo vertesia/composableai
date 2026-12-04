@@ -15,6 +15,7 @@ import {
     type AgentMessage,
     AgentMessageType,
     type AgentRunStatus,
+    type AgentToolApprovalMode,
     type AppBuildProgress,
     type AppDevelopmentTaskDetails,
     type AppDevelopmentTaskOutcome,
@@ -82,6 +83,7 @@ export type DevelopmentTaskOptions = CliOptions<{
     env?: string;
     model?: string;
     buildVersion?: boolean;
+    approvalMode?: AgentToolApprovalMode;
     follow?: boolean;
 }>;
 
@@ -561,6 +563,7 @@ export async function startDevelopmentTask(
             environment,
             model,
             build_version: options.buildVersion ?? false,
+            ...(options.approvalMode && { tool_approval_mode: options.approvalMode }),
         })
         .catch((error: unknown) => {
             if (!created) throw error;

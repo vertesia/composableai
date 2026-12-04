@@ -468,3 +468,32 @@ describe('agents inspect output', () => {
         expect(printed).toContain('Still building the scores table');
     });
 });
+
+describe('agents start approval mode', () => {
+    async function start(...options: string[]) {
+        mocks.start.mockResolvedValue({ id: '0123456789abcdef01234567', run_kind: 'agent', status: 'created' });
+        const program = new Command().exitOverride().configureOutput({ writeErr: () => undefined });
+        registerAgentsCommand(program);
+        await program.parseAsync(['agents', 'start', 'my-agent', '--no-stream', '--json', ...options], {
+            from: 'user',
+        });
+    }
+
+    it('starts the run in the approval mode given', async () => {
+        await start('--approval-mode', 'ask');
+        expect(mocks.start).toHaveBeenLastCalledWith(
+            expect.objectContaining({ interaction: 'my-agent', interactive: true, tool_approval_mode: 'ask' }),
+        );
+    });
+
+    it('leaves the mode to the platform default when none is given', async () => {
+        await start();
+        expect(mocks.start.mock.lastCall?.[0]).not.toHaveProperty('tool_approval_mode');
+    });
+
+    it('refuses an approval mode the platform does not know, and one on a process run', async () => {
+        await expect(start('--approval-mode', 'approve_for_me')).rejects.toThrow(/Allowed choices/);
+        await expect(start('--approval-mode', 'ask', '--process-id', 'process-1')).rejects.toThrow(/cannot be used/);
+        expect(mocks.start).not.toHaveBeenCalled();
+    });
+});
