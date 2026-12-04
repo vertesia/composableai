@@ -520,6 +520,11 @@ export async function resolveDevelopmentTaskRuntime(
     return { environment, model };
 }
 
+/** The choices of a task start that a retry has to repeat to start the same run. */
+function retryFlags(options: Pick<DevelopmentTaskOptions, 'buildVersion' | 'approvalMode'>): string {
+    return `${options.buildVersion ? ' --build-version' : ''}${options.approvalMode ? ` --approval-mode ${options.approvalMode}` : ''}`;
+}
+
 /** Why agent/<taskId> cannot be started as it is (the server's 404), or undefined when it exists. */
 async function missingTaskBranch(client: VertesiaClient, appId: string, taskId: string): Promise<string | undefined> {
     try {
@@ -572,7 +577,7 @@ export async function startDevelopmentTask(
             throw new Error(
                 `${reason}\nThe task's branch ${created.name} was created at ${created.commit.slice(0, 12)} and ` +
                     'no run has started on it. To start it, start it without --from or --source-ref: ' +
-                    `apps development-tasks start ${appId} ${taskId} --prompt ${shellWord(prompt)}`,
+                    `apps development-tasks start ${appId} ${taskId}${retryFlags(options)} --prompt ${shellWord(prompt)}`,
                 { cause: error },
             );
         });

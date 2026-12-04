@@ -320,6 +320,24 @@ describe('development-tasks start', () => {
         );
     });
 
+    it('repeats the build and approval choices in the command it gives to start the task again', async () => {
+        startFails = true;
+        const message = await command(
+            'start',
+            'site',
+            'footer',
+            '--from',
+            'live',
+            '--build-version',
+            '--approval-mode',
+            'ask',
+            ...startArgs,
+        ).catch((error: Error) => error.message);
+        expect(message).toContain(
+            "apps development-tasks start site footer --build-version --approval-mode ask --prompt 'Add a $HOME footer'",
+        );
+    });
+
     // The same start again, after one that failed once its branch was created: the unused branch is the task's.
     it('starts a task whose branch is unused at the same commit, as a retry of a failed start', async () => {
         startedTasks = [];
