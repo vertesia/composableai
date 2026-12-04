@@ -1,9 +1,15 @@
 import { ApiTopic, type ClientBase } from '@vertesia/api-fetch-client';
-import type { CreateUserPayload, DeleteByIdResult, UpdateUserPayload, User } from '@vertesia/common';
+import type {
+    BindIamUserFederationIdentityPayload,
+    CreateUserPayload,
+    DeleteByIdResult,
+    UpdateUserPayload,
+    User,
+} from '@vertesia/common';
 
 export default class UsersApi extends ApiTopic {
     constructor(parent: ClientBase) {
-        super(parent, '/api/v1/users');
+        super(parent, '/api/v1/iam/users');
     }
 
     /**
@@ -21,6 +27,11 @@ export default class UsersApi extends ApiTopic {
 
     update(userId: string, payload: UpdateUserPayload): Promise<User> {
         return this.put(`/${userId}`, { payload });
+    }
+
+    /** Bind an existing IAM-provisioned user to a federation connection in the current account. */
+    bindFederationIdentity(userId: string, payload: BindIamUserFederationIdentityPayload): Promise<User> {
+        return this.put(`/${userId}/federation-identity`, { payload });
     }
 
     delete(userId: string): Promise<DeleteByIdResult> {
