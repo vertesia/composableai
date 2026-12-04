@@ -615,7 +615,8 @@
       "policy_hash",
       "expires_at"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "description": "Deprecated: the platform creates a schedule’s grant when the schedule is saved. Removed in the next release."
   },
   "DelegationGrant": {
     "type": "object",

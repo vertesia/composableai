@@ -4055,6 +4055,7 @@ export type DataColumnUpdate = {
     semantic_type?: SemanticColumnType | undefined;
     examples?: string[] | undefined;
 };
+/** The payload of the deprecated `DelegationGrantsApi.create`; removed with it in the next release. */
 export type CreateDelegationGrantPayload = {
     schedule_id: string;
     subject: string;
