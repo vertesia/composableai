@@ -978,6 +978,7 @@ export type StartAppDevelopmentTaskRequest = {
     model?: string | undefined;
     build_version?: boolean | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    tool_approval_mode?: AgentToolApprovalMode | undefined;
 };
 export type AppScaffoldProgressStatus =
     | 'queued'

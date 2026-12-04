@@ -24680,6 +24680,10 @@
       "budget": {
         "$ref": "#/components/schemas/AgentBudgetConfiguration",
         "description": "Token budget for the whole task, shared by the App Builder run and every step of its development process. Field-wise it overrides the project's `configuration.agent.budget`; `limit_tokens` <= 0 runs the task without a budget."
+      },
+      "tool_approval_mode": {
+        "$ref": "#/components/schemas/AgentToolApprovalMode",
+        "description": "How the App Builder run approves side-effecting tool actions. Defaults to the platform default for interactive runs; it can be changed while the run is open."
       }
     },
     "required": [

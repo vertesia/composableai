@@ -9,6 +9,7 @@ import {
     MCPToolAnnotationsSchema,
 } from './apps.js';
 import { EventCategorySchema } from './audit-trail.js';
+import { AgentToolApprovalModeSchema } from './interaction.js';
 import { AgentBudgetConfigurationSchema } from './project-configuration.js';
 import { OPTIONAL_OBJECT_ID_PATTERN, PageCountSchema } from './schema-primitives.js';
 
@@ -739,6 +740,11 @@ export const StartAppDevelopmentTaskRequestSchema = z
         budget: AgentBudgetConfigurationSchema.meta({
             description:
                 "Token budget for the whole task, shared by the App Builder run and every step of its development process. Field-wise it overrides the project's `configuration.agent.budget`; `limit_tokens` <= 0 runs the task without a budget.",
+        }).optional(),
+        tool_approval_mode: AgentToolApprovalModeSchema.meta({
+            description:
+                'How the App Builder run approves side-effecting tool actions. Defaults to the platform default for ' +
+                'interactive runs; it can be changed while the run is open.',
         }).optional(),
     })
     .meta({ id: 'StartAppDevelopmentTaskRequest' });
