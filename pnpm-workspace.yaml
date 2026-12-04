@@ -117,7 +117,9 @@ overrides:
   "brace-expansion@>=2.0.0 <2.1.7": 2.1.7
   "brace-expansion@>=3.0.0 <5.0.12": 5.0.12
   diff@>=6.0.0 <8.0.3: ^8.0.3
-  dompurify@<=3.4.15: ^3.4.16
+  # GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j: SAFE_FOR_TEMPLATES bypasses (fixed in 3.5.0).
+  # monaco-editor pins an exact 3.4.x, so the override is what moves it.
+  dompurify@<3.5.0: ^3.5.0
   # GHSA-7p8r-x3mc-p8w7, GHSA-5jgf-p345-68v8, GHSA-f65p-4m7j-42xc,
   # GHSA-fph4-wmhf-6fwf, GHSA-jqff-g426-hqxp, GHSA-qw65-cvwx-89v3, GHSA-58mr-gqgx-xq4g,
   # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp, and GHSA-xhq7-xmqj-769h.
