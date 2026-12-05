@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import { join } from 'node:path';
 import { hasErrorCode } from '../utils/options.js';
-import { readJsonFile, writeJsonFile } from '../utils/stdio.js';
+import { readJsonFile } from '../utils/stdio.js';
 import type { OnResultCallback } from './commands.js';
 import {
     deleteAuthBundle,
@@ -16,6 +16,7 @@ import {
 } from './keyring.js';
 import { canUseOAuthProfile, discoverCliConfiguration, OAuthUnavailableError, startOAuthSession } from './oauth.js';
 import { type ConfigPayload, type ConfigResult, startConfigSession } from './server/index.js';
+import { signInWarnings } from './sign-in-warnings.js';
 import { readInlineTokenExpiry, readResultAccessTokenExpiry, readResultRefreshTokenExpiry } from './token-expiry.js';
 
 export function getConfigFile(path?: string) {
@@ -29,7 +30,7 @@ export function getConfigFile(path?: string) {
 
 export type Region = 'us1' | 'eu1' | 'jp1' | 'dev1';
 export const DEFAULT_REGION: Region = 'us1';
-export const AVAILABLE_REGIONS: Region[] = ['us1', 'eu1', 'jp1'];
+export const AVAILABLE_REGIONS: readonly Region[] = ['us1', 'eu1', 'jp1'];
 
 /**
  * Adds `dev1`, our own cluster rather than a customer deployment. Offered only in dev mode
@@ -37,7 +38,7 @@ export const AVAILABLE_REGIONS: Region[] = ['us1', 'eu1', 'jp1'];
  * choices use. The URL templates below already resolve it (`cloud.dev1`, `api.dev1`,
  * `sts.dev1`).
  */
-export const DEV_REGIONS: Region[] = [...AVAILABLE_REGIONS, 'dev1'];
+export const DEV_REGIONS: readonly Region[] = [...AVAILABLE_REGIONS, 'dev1'];
 
 export type ConfigUrlRef = 'local' | 'dev-main' | 'preview' | 'prod' | string;
 export function getConfigUrl(value: ConfigUrlRef, region: Region = DEFAULT_REGION): string {
@@ -244,6 +245,7 @@ export class ConfigureProfile {
         if (options.logCompletion) {
             console.log('\n');
             console.log('Authentication completed.');
+            for (const warning of signInWarnings(result)) console.warn(`Warning: ${warning}`);
         }
         if (options.exitOnComplete) {
             process.exit(0);
@@ -294,16 +296,21 @@ export class Config {
     profiles: Profile[];
     isDevMode = false;
     explicitProfile = false;
+    /** The default written to profiles.json. A per-command `--profile` changes `current` but never this. */
+    private defaultName?: string;
+    /** The profile a `--profile` override selected; it survives the remove/add of a token refresh. */
+    private overrideName?: string;
 
     constructor(data?: ProfilesData) {
         this.profiles = data?.profiles || [];
         if (data?.default) {
             this.current = this.profiles.find((p) => p.name === data.default);
+            this.defaultName = this.current?.name;
         }
     }
 
     hasProfile(name: string) {
-        return !!this.profiles.find((p) => p.name === name);
+        return this.profiles.some((p) => p.name === name);
     }
 
     getProfile(name: string) {
@@ -317,16 +324,23 @@ export class Config {
             process.exit(1);
         }
         this.explicitProfile = Boolean(options.explicit);
+        if (this.explicitProfile) {
+            this.overrideName = name;
+        } else {
+            this.defaultName = name;
+            this.overrideName = undefined;
+        }
         return this;
     }
 
     add(profile: Profile) {
-        if (this.profiles.find((p) => p.name === profile.name)) {
+        if (this.profiles.some((p) => p.name === profile.name)) {
             console.error(`A configuration named ${profile.name} already exists`);
         } else {
             this.profiles.push(profile);
         }
-        this.use(profile.name);
+        // Keep a `--profile` override per-command: re-adding the refreshed override must not make it the default.
+        this.use(profile.name, { explicit: this.overrideName === profile.name });
         return this;
     }
 
@@ -355,13 +369,25 @@ export class Config {
             if (this.current?.name === name) {
                 this.current = undefined;
             }
+            if (this.defaultName === name) {
+                this.defaultName = undefined;
+            }
         }
         return this;
     }
 
-    createProfile(name: string, target: ConfigUrlRef, region: Region = DEFAULT_REGION) {
+    createProfile(
+        name: string,
+        target: ConfigUrlRef,
+        region: Region = DEFAULT_REGION,
+        refs: Partial<Pick<Profile, 'account' | 'project'>> = {},
+    ) {
         const config_url = getConfigUrl(target, region);
-        return new ConfigureProfile(this, { name, config_url, region, ...readKnownServerUrls(target, region) }, true);
+        const data: Partial<Profile> = { name, config_url, region, ...readKnownServerUrls(target, region) };
+        // `--account` / `--project` pick what the sign-in authorizes; unset, the sign-in result supplies them.
+        if (refs.account) data.account = refs.account;
+        if (refs.project) data.project = refs.project;
+        return new ConfigureProfile(this, data, true);
     }
 
     updateProfile(name: string) {
@@ -394,13 +420,8 @@ export class Config {
     }
 
     async save() {
-        const dir = getConfigFile();
-        if (!existsSync(dir)) {
-            mkdirSync(dir, { recursive: true });
-        }
-        const file = getConfigFile('profiles.json');
-        writeJsonFile(file, {
-            default: this.current?.name,
+        writePrivateJsonFile(getConfigFile('profiles.json'), {
+            default: this.defaultName,
             profiles: await Promise.all(
                 this.profiles.map(async (profile) => {
                     if (profile.apikey && !(await hasStoredAccessToken(profile.name))) {
@@ -460,6 +481,7 @@ export class Config {
             } else {
                 this.current = undefined;
             }
+            this.defaultName = this.current?.name;
             if (needsSave) {
                 await this.save();
             }
@@ -470,6 +492,21 @@ export class Config {
         }
         return this;
     }
+}
+
+/**
+ * profiles.json can hold a bearer token (the fallback when no native credential store is available), so the
+ * configuration directory and the file are owner-only. The modes are enforced on every write, not only on creation,
+ * so that a file or directory created by an older CLI under a permissive umask is tightened before a token lands.
+ */
+function writePrivateJsonFile(file: string, data: object) {
+    const dir = getConfigFile();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    chmodSync(dir, 0o700);
+    if (existsSync(file)) {
+        chmodSync(file, 0o600);
+    }
+    writeFileSync(file, JSON.stringify(data, null, 4), { encoding: 'utf8', mode: 0o600 });
 }
 
 export class ProfileAlreadyExistsError extends Error {

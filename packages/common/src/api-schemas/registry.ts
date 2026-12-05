@@ -5,6 +5,8 @@ import {
     AIModelArraySchema,
     AIModelSchema,
     AIModelStatusSchema,
+    AvailableAIModelArraySchema,
+    AvailableAIModelSchema,
     CompletionResultSchema,
     DataSourceSchema,
     EmbeddingOutputSchema,
@@ -32,9 +34,10 @@ import {
     VideoResultSchema,
 } from '@llumiverse/common/schemas';
 import type { z } from 'zod';
-import type { ApiComponentType } from '../api-contract/types.js';
+import type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
+import * as WorkflowUsageSchemas from './workflow-usage.js';
 
-export type { ApiComponentType } from '../api-contract/types.js';
+export type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
 
 import {
     ACECreatePayloadSchema,
@@ -82,11 +85,16 @@ import {
     AppBuildProgressSchema,
     AppBuildProgressStatusSchema,
     AppBuildTriggerSchema,
+    AppDeleteQuerySchema,
     AppDeleteSummarySchema,
     AppDeploymentAliasSchema,
     AppDevelopmentTaskDetailsSchema,
     AppDevelopmentTaskListSchema,
+    AppDevelopmentTaskOutcomeSchema,
+    AppDevelopmentTaskOutcomeStateSchema,
+    AppDevelopmentTaskRetrySchema,
     AppDevelopmentTaskSchema,
+    AppDevelopmentTaskVersionSchema,
     AppGithubAccountSchema,
     AppGithubBranchStateSchema,
     AppGithubConfigurationSchema,
@@ -114,12 +122,17 @@ import {
     AppPackageScopeSchema,
     AppRepoBranchSchema,
     AppRepoCommitSchema,
+    AppRepoCommitsQuerySchema,
     AppRepoCommitsSchema,
     AppRepoDocumentCommitSchema,
+    AppRepoFileQuerySchema,
     AppRepoRefSchema,
     AppRepoRefsSchema,
     AppRepoTreeEntrySchema,
+    AppRepoTreeQuerySchema,
     AppRepoTreeSchema,
+    AppScaffoldDevelopmentTaskRequestSchema,
+    AppScaffoldDevelopmentTaskSchema,
     AppScaffoldModuleSchema,
     AppScaffoldProgressSchema,
     AppScaffoldProgressStatusSchema,
@@ -140,6 +153,7 @@ import {
     AppVersionUrlsSchema,
     ContentObjectTypeRefSchema,
     ConversationActivityStateSchema,
+    CreateAppRepoBranchRequestSchema,
     CreateAppVersionLaunchRequestSchema,
     CreateAppVersionLaunchResponseSchema,
     DeleteAppVersionResponseSchema,
@@ -163,6 +177,7 @@ import {
     SystemPackageQuerySchema,
     UpdateAppInstallationOAuthApprovalPayloadSchema,
     UpdateAppInstallationToolAllowlistPayloadSchema,
+    UpdateAppInstallationToolPermissionsPayloadSchema,
     UpsertAppVersionRequestSchema,
     ValidateUrlRequestSchema,
     ValidateUrlResponseSchema,
@@ -175,16 +190,22 @@ import {
     AppManifestSourceSchema,
     AppSourceConfigSchema,
     AppUIConfigSchema,
+    AuthorizeRemoteMcpConnectionQuerySchema,
     MCPToolAnnotationsSchema,
     McpApiKeyStatusSchema,
     McpOAuthConnectResponseSchema,
     McpOAuthDisconnectResponseSchema,
+    McpOAuthExchangePayloadSchema,
     McpOAuthTokenRequestSchema,
     McpOAuthTokenResponseSchema,
+    McpStepUpOutcomeSchema,
+    McpStepUpScopeModeSchema,
     OAuthAuthorizeResponseSchema,
     OAuthAuthStatusArraySchema,
     OAuthAuthStatusSchema,
     OAuthMetadataResponseSchema,
+    ReportMcpStepUpOutcomeRequestSchema,
+    ReportMcpStepUpOutcomeResponseSchema,
     SetMcpApiKeyRequestSchema,
     ToolCollectionObjectSchema,
 } from './apps.js';
@@ -198,6 +219,8 @@ import {
     AuditAdoptionProjectSchema,
     AuditAdoptionQuerySchema,
     AuditAdoptionResponseSchema,
+    AuditAggregationBatchQuerySchema,
+    AuditAggregationBatchResponseSchema,
     AuditAggregationDetailFieldSchema,
     AuditAggregationDetailFilterSchema,
     AuditAggregationDimensionMapSchema,
@@ -239,6 +262,7 @@ import {
 } from './commands.js';
 import * as ContentSchemas from './content.js';
 import * as ContentQuerySchemas from './content-query.js';
+import * as ContentSourceSchemas from './content-sources.js';
 import {
     CostAnalyticsQuerySchema,
     CostAnalyticsResponseSchema,
@@ -249,22 +273,50 @@ import {
     CostRunPriceResponseSchema,
     CostSummarySchema,
     CostTimeSeriesPointSchema,
+    InferenceBudgetSettingsSchema,
+    IntakeCostByContentNatureSchema,
+    IntakeCostByContentTypeSchema,
+    IntakeCostByOutcomeSchema,
+    IntakeCostDocumentSchema,
+    IntakeCostPerPageSchema,
+    IntakeCostSummaryQuerySchema,
+    IntakeCostSummaryResponseSchema,
+    IntakeCostTimePointSchema,
+    IntakeCostTotalsSchema,
+    IntakeCostVersionSchema,
+    IntakeRunCostSchema,
     ModelPriceComparisonResponseSchema,
     ModelPriceComparisonSchema,
     ModelPricingSchema,
+    ObjectIntakeCostQuerySchema,
+    ObjectIntakeCostResponseSchema,
     PricingSyncDayResultSchema,
     PricingSyncPayloadSchema,
     PricingSyncResultSchema,
+    UpdateInferenceBudgetSchema,
 } from './cost-analytics.js';
+import {
+    CreateCustomRolePayloadSchema,
+    CustomRoleDefinitionArraySchema,
+    CustomRoleDefinitionSchema,
+    PermissionArraySchema,
+    UpdateCustomRolePayloadSchema,
+} from './custom-roles.js';
 import {
     CreateDashboardPayloadSchema,
     CreateDashboardSnapshotPayloadSchema,
     DashboardArchiveResultSchema,
     DashboardBulkArchiveResultSchema,
     DashboardBulkDeleteResultSchema,
+    DashboardBulkIdsPayloadSchema,
     DashboardDataSourceSchema,
+    DashboardElasticsearchAggregationBucketsMappingSchema,
     DashboardElasticsearchDslSchema,
+    DashboardElasticsearchHitsMappingSchema,
     DashboardElasticsearchResultMappingSchema,
+    DashboardExportErrorSchema,
+    DashboardExportSchema,
+    DashboardExportStatusSchema,
     DashboardItemArraySchema,
     DashboardItemSchema,
     DashboardLayoutSchema,
@@ -280,16 +332,27 @@ import {
     DashboardVersioningPayloadSchema,
     DashboardVersioningStatusResponseSchema,
     DashboardVersionSchema,
+    ExportDashboardPayloadSchema,
+    ExportDashboardPreviewPayloadSchema,
+    ListDashboardsQuerySchema,
+    ListDashboardVersionsQuerySchema,
     PromoteDashboardVersionPayloadSchema,
     StringArrayMapSchema,
     UpdateDashboardPayloadSchema,
 } from './dashboard.js';
 import {
+    AlterTableAddColumnOperationSchema,
+    AlterTableAddForeignKeyOperationSchema,
+    AlterTableDropColumnOperationSchema,
+    AlterTableDropForeignKeyOperationSchema,
+    AlterTableModifyColumnOperationSchema,
     AlterTableOperationSchema,
     AlterTablePayloadSchema,
+    AlterTableRenameColumnOperationSchema,
     BatchQueryPayloadSchema,
     BatchQueryResultItemSchema,
     BatchQueryResultSchema,
+    CreateDataStoreDownloadUrlQuerySchema,
     CreateDataStorePayloadSchema,
     CreateSnapshotPayloadSchema,
     CreateTablePayloadSchema,
@@ -308,6 +371,7 @@ import {
     DataSchemaForAISchema,
     DataSchemaSchema,
     DataStoreArchiveResultSchema,
+    DataStoreDataWriteVersioningSchema,
     DataStoreDownloadInfoSchema,
     DataStoreFullSchemaResponseSchema,
     DataStoreItemArraySchema,
@@ -317,9 +381,12 @@ import {
     DataStoreSchema,
     DataStoreSchemaResponseSchema,
     DataStoreStatusSchema,
+    DataStoreStorageFormatArraySchema,
+    DataStoreStorageFormatSchema,
     DataStoreTableDetailSchema,
     DataStoreTableDropResultSchema,
     DataStoreVersionArraySchema,
+    DataStoreVersioningSchema,
     DataStoreVersionSchema,
     DataStoreVersionTableStateMapSchema,
     DataStoreVersionTableStateSchema,
@@ -330,6 +397,7 @@ import {
     DataTableSemanticTypeSchema,
     DataTableSummaryArraySchema,
     DataTableSummarySchema,
+    GetDataStoreSchemaQuerySchema,
     GetDataStoreTableQuerySchema,
     ImportDataFormatSchema,
     ImportDataPayloadSchema,
@@ -338,6 +406,7 @@ import {
     ImportStatusSchema,
     ImportTableDataMapSchema,
     ImportTableDataSchema,
+    ListDataStoreSchemaHistoryQuerySchema,
     ListDataStoreVersionsQuerySchema,
     QueryPayloadSchema,
     QueryResultColumnSchema,
@@ -346,6 +415,7 @@ import {
     QueryValidationPayloadSchema,
     QueryValidationResultSchema,
     SemanticColumnTypeSchema,
+    UpdateDataStorePayloadSchema,
     UpdateSchemaPayloadSchema,
 } from './data-store.js';
 import { CreateDelegationGrantPayloadSchema, DelegationGrantArraySchema, DelegationGrantSchema } from './delegation.js';
@@ -413,19 +483,27 @@ import {
     MediatorEnvConfigSchema,
     MigrateInteractionsPayloadSchema,
     MigrateInteractionsResultSchema,
+    OpenAICompatibleApiSchema,
     SupportedProvidersSchema,
     VirtualEnvEntrySchema,
 } from './environment.js';
 import * as EventSchemas from './events.js';
 import {
+    AbortUploadSessionPayloadSchema,
+    AbortUploadSessionResponseSchema,
+    AzureBlockBlobUploadSessionSchema,
     BucketCreateAccessQuerySchema,
     BucketCreateAccessStatusResponseSchema,
     BucketReadAccessQuerySchema,
     BucketReadAccessStatusResponseSchema,
     BulkUploadUrlsPayloadSchema,
     BulkUploadUrlsResponseSchema,
+    CompletedUploadPartSchema,
+    CompleteUploadSessionPayloadSchema,
+    CompleteUploadSessionResponseSchema,
     CopyFilePayloadSchema,
     CopyFileResponseSchema,
+    CreateUploadSessionPayloadSchema,
     DeleteFileResultSchema,
     EnsureBucketCreateAccessPayloadSchema,
     EnsureBucketCreateAccessResponseSchema,
@@ -438,11 +516,17 @@ import {
     FileMetadataQuerySchema,
     FileMetadataResponseSchema,
     FileMetadataUpdateResultSchema,
+    GcsResumableUploadSessionSchema,
     GetFileUrlPayloadSchema,
     GetFileUrlResponseSchema,
+    GetUploadPartUrlsPayloadSchema,
     GetUploadUrlPayloadSchema,
+    S3MultipartUploadSessionSchema,
     SetFileMetadataPayloadSchema,
     StringValueMapSchema,
+    UploadPartUrlSchema,
+    UploadPartUrlsResponseSchema,
+    UploadSessionSchema,
 } from './files.js';
 import * as GraphSchemas from './graph.js';
 import {
@@ -465,6 +549,7 @@ import {
 import {
     CreateInferenceProfilePayloadSchema,
     InferenceProfileIdSchema,
+    InferenceProfileInvocationSchema,
     InferenceProfileNameSchema,
     InferenceProfileRecordArraySchema,
     InferenceProfileRecordSchema,
@@ -481,6 +566,7 @@ import {
 } from './inference-profile.js';
 import * as IntegrationSchemas from './integrations.js';
 import {
+    AgentA2AOptionsSchema,
     AgentResourceActionSchema,
     AgentResourceReferenceSchema,
     AgentResourceTypeSchema,
@@ -495,9 +581,15 @@ import {
     AsyncExecutionResultSchema,
     AsyncInteractionExecutionPayloadSchema,
     CachePolicySchema,
+    CatalogAgentSearchQuerySchema,
+    CatalogCallSearchQuerySchema,
     CatalogInteractionRefArraySchema,
     CatalogInteractionRefSchema,
+    CatalogSearchInteractionRefSchema,
+    CatalogSearchResultSchema,
+    CatalogTagCountSchema,
     CatalogTagQuerySchema,
+    CompactConversationOptionsSchema,
     ComputedFacetResponseSchema,
     ComputeInteractionFacetPayloadSchema,
     ComputeRunFacetPayloadSchema,
@@ -505,6 +597,7 @@ import {
     ConversationStateSchema,
     ConversationStripOptionsSchema,
     ConversationVisibilitySchema,
+    DeleteInteractionQuerySchema,
     EmailChannelSchema,
     ExecuteInteractionByEndpointHeadersSchema,
     ExecuteInteractionByEndpointQuerySchema,
@@ -523,17 +616,11 @@ import {
     FacetSpecSchema,
     FindRunResultArraySchema,
     FindRunResultSchema,
-    GeneratedInteractionDefinitionArraySchema,
-    GeneratedInteractionDefinitionSchema,
-    GeneratedInteractionPromptSegmentSchema,
-    GeneratedInteractionPromptTemplateSchema,
     GeneratedTestDataRecordArraySchema,
     GeneratedTestDataRecordSchema,
-    GenerateInteractionPayloadSchema,
     GenerateTestDataPayloadSchema,
     GetRunQuerySchema,
-    ImprovePromptPayloadConfigSchema,
-    ImprovePromptPayloadSchema,
+    HeldMcpReconnectSchema,
     InCodeInteractionSchema,
     InCodePromptSchema,
     InitialToolCallSchema,
@@ -546,6 +633,7 @@ import {
     InteractionExecutionPayloadSchema,
     InteractionExecutionResultSchema,
     InteractionForkPayloadSchema,
+    InteractionListQuerySchema,
     InteractionNameArraySchema,
     InteractionNameSchema,
     InteractionPromptSegmentInputSchema,
@@ -575,7 +663,6 @@ import {
     PlanSchema,
     PlanTaskSchema,
     PopulatedExecutionRunResultSchema,
-    PromptImprovementResponseSchema,
     PromptModalitiesSchema,
     PromptSegmentDefSchema,
     PromptSegmentDefTypeSchema,
@@ -632,6 +719,8 @@ import {
     OnboardingProgressSchema,
     UserInviteTokenArraySchema,
 } from './invites.js';
+import * as NotificationSigningSchemas from './notification-signing.js';
+import * as NotificationSchemas from './notifications.js';
 import {
     CreateOAuthProviderPayloadSchema,
     OAuthProviderAccessTokenResponseSchema,
@@ -640,6 +729,7 @@ import {
     OAuthProviderAuthStatusSchema,
     OAuthProviderExchangePayloadSchema,
     OAuthProviderSchema,
+    OAuthProviderTokenRequestSchema,
     SuccessResponseSchema,
     UpdateOAuthProviderPayloadSchema,
 } from './oauth.js';
@@ -674,7 +764,9 @@ import {
     OAuthGrantStatusSchema,
     OAuthGrantTypeSchema,
     OAuthLoginDecisionResponseSchema,
+    OAuthLoginNotFoundResponseSchema,
     OAuthLoginPayloadSchema,
+    OAuthLoginRequestNotFoundResponseSchema,
     OAuthLoginUserNotFoundResponseSchema,
     OAuthProjectBindingModeSchema,
     OAuthRegistrationSourceSchema,
@@ -690,6 +782,7 @@ import {
     UpdateOAuthClientPayloadSchema,
     UpdateOAuthClientStatusPayloadSchema,
 } from './oauth-server.js';
+import * as PathParameterSchemas from './path-parameters.js';
 import * as ProcessSchemas from './process.js';
 import {
     CountResultSchema,
@@ -730,6 +823,8 @@ import {
 import { QuotaStandingResponseSchema, QuotaTierResponseSchema } from './quota.js';
 import * as RunBudgetSchemas from './run-budget.js';
 import * as SecretSchemas from './secrets.js';
+import * as SharePointLibrarySchemas from './sharepoint-libraries.js';
+import * as SharePointEntry from './sharepoint-onboarding.js';
 import {
     ColumnLayoutSchema,
     ContentObjectTypeCatalogEntryArraySchema,
@@ -785,7 +880,10 @@ import {
     ValidateToolNamesResponseSchema,
 } from './tools.js';
 import {
+    BindIamUserFederationIdentityPayloadSchema,
+    CreateUserPayloadSchema,
     DeleteByIdResultSchema,
+    IamFederationIdentitySchema,
     PrincipalIdentitySchema,
     SignupDataSchema,
     SignupPayloadSchema,
@@ -858,22 +956,19 @@ import * as WorkflowRunSchemas from './workflow-runs.js';
  * The adapter hoists those references into the same canonical component graph.
  */
 /**
- * The registry, in groups, because the compiler cannot serialize it as one object.
+ * The registry, in groups that follow API domains so ownership stays visible. Adding a component
+ * means placing it in its domain group; `mergeComponentGroups` rejects a name registered twice.
  *
- * At 200 entries `tsc` began refusing the declaration emit with TS7056 — "the inferred type of this
- * node exceeds the maximum length the compiler will serialize". `ApiComponentName` and
- * `ApiComponentType` are both derived from the object, so its full inferred type has to be written
- * into `lib/*.d.ts`, and a Zod schema's type is deeply structural: two hundred of them is the limit.
- * So the object is declared in groups small enough to serialize, and `ApiSchemaMap` puts them back
- * together as an intersection — which the compiler emits as the type expression it was written as,
- * with no inferred node to serialize. A name is still one of these keys and
- * `ApiComponentType<'Account'>` is still `z.infer<typeof AccountSchema>`.
- *
- * Groups follow API domains so ownership stays visible while satisfying the compiler limit. Adding a
- * component means placing it in its domain group and adding a new, specifically named group if that
- * group approaches the proven-safe size.
+ * No exported type is derived from these objects. `ApiComponentName` and `ApiComponentType` come
+ * from the plain types `gen:schemas` writes, so the groups' inferred Zod types are never written into
+ * `lib/*.d.ts` and their size is not bounded by what the compiler can serialize (TS7056).
  */
 const IAM_AND_ACCOUNT_SCHEMAS = {
+    CustomRoleDefinition: CustomRoleDefinitionSchema,
+    CustomRoleDefinitionArray: CustomRoleDefinitionArraySchema,
+    CreateCustomRolePayload: CreateCustomRolePayloadSchema,
+    UpdateCustomRolePayload: UpdateCustomRolePayloadSchema,
+    PermissionArray: PermissionArraySchema,
     Account: AccountSchema,
     UpdateAccountPayload: UpdateAccountPayloadSchema,
     StripeBillingStatusResponse: StripeBillingStatusResponseSchema,
@@ -883,6 +978,9 @@ const IAM_AND_ACCOUNT_SCHEMAS = {
     User: UserSchema,
     UserArray: UserArraySchema,
     UpdateUserPayload: UpdateUserPayloadSchema,
+    CreateUserPayload: CreateUserPayloadSchema,
+    IamFederationIdentity: IamFederationIdentitySchema,
+    BindIamUserFederationIdentityPayload: BindIamUserFederationIdentityPayloadSchema,
     DeleteByIdResult: DeleteByIdResultSchema,
     PrincipalIdentity: PrincipalIdentitySchema,
     SignupData: SignupDataSchema,
@@ -933,31 +1031,7 @@ const IAM_AND_ACCOUNT_SCHEMAS = {
     RenderingTemplateDefinitionRef: RenderingTemplateDefinitionRefSchema,
 } as const satisfies Record<string, z.ZodType>;
 
-const PROJECT_AND_APP_SCHEMAS: {
-    readonly ProjectModelDefaults: typeof ProjectModelDefaultsSchema;
-    readonly ResourceVisibility: typeof ResourceVisibilitySchema;
-    readonly ProjectIndexingConfiguration: typeof ProjectIndexingConfigurationSchema;
-    readonly ProjectConfigurationEmbedding: typeof ProjectConfigurationEmbeddingSchema;
-    readonly BrowserUseProjectConfiguration: typeof BrowserUseProjectConfigurationSchema;
-    readonly ProjectIntakeSniffConfiguration: typeof ProjectIntakeSniffConfigurationSchema;
-    readonly JSONSchema: typeof JSONSchemaSchema;
-    readonly ModelOptions: typeof ModelOptionsSchema;
-    readonly HttpTimeoutOptions: typeof HttpTimeoutOptionsSchema;
-    readonly ContentTypeIntakePolicy: typeof ContentTypeIntakePolicySchema;
-    readonly ContentTypeMemoryPolicy: typeof ContentTypeMemoryPolicySchema;
-    readonly ProjectIntakeConfiguration: typeof ProjectIntakeConfigurationSchema;
-    readonly ProjectConfiguration: typeof ProjectConfigurationSchema;
-    readonly Project: typeof ProjectSchema;
-    readonly UpdateProjectPayload: typeof UpdateProjectPayloadSchema;
-    readonly UpdateProjectConfigurationPayload: typeof UpdateProjectConfigurationPayloadSchema;
-    readonly ToolCollectionObject: typeof ToolCollectionObjectSchema;
-    readonly AppUIConfig: typeof AppUIConfigSchema;
-    readonly AppCapabilities: typeof AppCapabilitiesSchema;
-    readonly AppAccessControl: typeof AppAccessControlSchema;
-    readonly AppSourceConfig: typeof AppSourceConfigSchema;
-    readonly AppGitSourceProvider: typeof AppGitSourceProviderSchema;
-    readonly AppManifestSource: typeof AppManifestSourceSchema;
-} = {
+const PROJECT_AND_APP_SCHEMAS = {
     // Leaves of the ProjectConfiguration closure. Each is hoisted by `ProjectConfiguration` rather
     // than named by an endpoint, so only the roots that nothing else here references are listed;
     // `ModelDefault`, the two search enums, `ProjectSearchPropertyMapping(+Map)` and the two
@@ -983,7 +1057,52 @@ const PROJECT_AND_APP_SCHEMAS: {
     // The roots of the Project closure, registered last because every leaf above is a `$ref` target
     // of one of them.
     ProjectConfiguration: ProjectConfigurationSchema,
+    ManagedSharePointLibrary: SharePointLibrarySchemas.ManagedSharePointLibrarySchema,
+    SharePointLibraryPathParams: SharePointLibrarySchemas.SharePointLibraryPathParamsSchema,
+    BeginSharePointOrganizationLinkPayload: SharePointEntry.BeginSharePointOrganizationLinkPayloadSchema,
+    CompleteSharePointOrganizationLinkPayload: SharePointEntry.CompleteSharePointOrganizationLinkPayloadSchema,
+    SharePointOrganizationLinkAttempt: SharePointEntry.SharePointOrganizationLinkAttemptSchema,
+    SharePointOrganization: SharePointEntry.SharePointOrganizationSchema,
+    ConfigureSharePointOrganizationReaderPayload: SharePointEntry.ConfigureSharePointOrganizationReaderPayloadSchema,
+    SharePointOrganizationReader: SharePointEntry.SharePointOrganizationReaderSchema,
+    SharePointOnboardingCapabilities: SharePointEntry.SharePointOnboardingCapabilitiesSchema,
+    SharePointTrialAuthorizeUrlQuery: SharePointEntry.SharePointTrialAuthorizeUrlQuerySchema,
+    SharePointTrialAuthorizeUrlResponse: SharePointEntry.SharePointTrialAuthorizeUrlResponseSchema,
+    SharePointTrialExchangePayload: SharePointEntry.SharePointTrialExchangePayloadSchema,
+    SharePointTrialSession: SharePointEntry.SharePointTrialSessionSchema,
+    SharePointTrialSitesQuery: SharePointEntry.SharePointTrialSitesQuerySchema,
+    SharePointTrialSite: SharePointEntry.SharePointTrialSiteSchema,
+    SharePointTrialSitesResponse: SharePointEntry.SharePointTrialSitesResponseSchema,
+    SharePointTrialLibrariesQuery: SharePointEntry.SharePointTrialLibrariesQuerySchema,
+    SharePointTrialLibrary: SharePointEntry.SharePointTrialLibrarySchema,
+    SharePointTrialLibrariesResponse: SharePointEntry.SharePointTrialLibrariesResponseSchema,
+    SharePointTrialBootstrapPayload: SharePointEntry.SharePointTrialBootstrapPayloadSchema,
+    SharePointTrialBootstrapResponse: SharePointEntry.SharePointTrialBootstrapResponseSchema,
+    SharePointDiscoveredTypeCount: SharePointEntry.SharePointDiscoveredTypeCountSchema,
+    SharePointEntryLibraryStatus: SharePointEntry.SharePointEntryLibraryStatusSchema,
+    SharePointLibraryQuickSearchPayload: SharePointEntry.SharePointLibraryQuickSearchPayloadSchema,
+    SharePointLibraryQuickSearchHit: SharePointEntry.SharePointLibraryQuickSearchHitSchema,
+    SharePointLibraryQuickSearchResponse: SharePointEntry.SharePointLibraryQuickSearchResponseSchema,
+    CompleteInteractiveSharePointLinkPayload: SharePointEntry.CompleteInteractiveSharePointLinkPayloadSchema,
+    SharePointSiteGrantCommandsQuery: SharePointEntry.SharePointSiteGrantCommandsQuerySchema,
+    SharePointSiteGrantCommands: SharePointEntry.SharePointSiteGrantCommandsSchema,
+    SharePointGrantSiteAccessPayload: SharePointEntry.SharePointGrantSiteAccessPayloadSchema,
+    SharePointGrantSiteAccessResponse: SharePointEntry.SharePointGrantSiteAccessResponseSchema,
+    SharePointOrganizations: SharePointEntry.SharePointOrganizationsSchema,
+    SharePointRegion: SharePointEntry.SharePointRegionSchema,
+    SharePointLibraryContext: SharePointEntry.SharePointLibraryContextSchema,
+    SharePointLibraryReceipt: SharePointEntry.SharePointLibraryReceiptSchema,
+    SharePointLibraryRequest: SharePointEntry.SharePointLibraryRequestSchema,
+    SharePointLibraryRequests: SharePointEntry.SharePointLibraryRequestsSchema,
+    SharePointLibraryRequestsQuery: SharePointEntry.SharePointLibraryRequestsQuerySchema,
+    SharePointRequestProject: SharePointEntry.SharePointRequestProjectSchema,
     Project: ProjectSchema,
+    ApproveSharePointLibraryPayload: SharePointLibrarySchemas.ApproveSharePointLibraryPayloadSchema,
+    ConfigureSharePointLibraryReaderPayload: SharePointLibrarySchemas.ConfigureSharePointLibraryReaderPayloadSchema,
+    SharePointLibraryApproval: SharePointLibrarySchemas.SharePointLibraryApprovalSchema,
+    SharePointLibraryConnection: SharePointLibrarySchemas.SharePointLibraryConnectionSchema,
+    SharePointLibraryConnectionArray: SharePointLibrarySchemas.SharePointLibraryConnectionArraySchema,
+    ProjectSharePointLibraryResponse: SharePointLibrarySchemas.ProjectSharePointLibraryResponseSchema,
     // The two explicitly named update payloads derived from the corresponding response schemas.
     UpdateProjectPayload: UpdateProjectPayloadSchema,
     UpdateProjectConfigurationPayload: UpdateProjectConfigurationPayloadSchema,
@@ -1003,9 +1122,6 @@ const PROJECT_AND_APP_SCHEMAS: {
 /**
  * The studio OAuth surface: providers, clients, grants.
  *
- * A group of its own because thirty-one components is near TypeScript's declaration-emit
- * serialization limit for this registry shape.
- *
  * The token server's authorize, token, device-code, and consent contracts live in its own group.
  */
 const OAUTH_SCHEMAS = {
@@ -1019,6 +1135,7 @@ const OAUTH_SCHEMAS = {
     OAuthProviderAuthorizeResponse: OAuthProviderAuthorizeResponseSchema,
     OAuthProviderAccessTokenResponse: OAuthProviderAccessTokenResponseSchema,
     OAuthProviderExchangePayload: OAuthProviderExchangePayloadSchema,
+    OAuthProviderTokenRequest: OAuthProviderTokenRequestSchema,
     // The client and grant enums. Each is published as a component today because it has a
     // TypeScript name, so each is registered rather than inlined — dropping one would rewrite every
     // `$ref` that points at it into an inline enum.
@@ -1043,6 +1160,8 @@ const OAUTH_SCHEMAS = {
     OAuthAuthorizationRequestGeneratedApp: OAuthAuthorizationRequestGeneratedAppSchema,
     OAuthLoginPayload: OAuthLoginPayloadSchema,
     OAuthLoginUserNotFoundResponse: OAuthLoginUserNotFoundResponseSchema,
+    OAuthLoginRequestNotFoundResponse: OAuthLoginRequestNotFoundResponseSchema,
+    OAuthLoginNotFoundResponse: OAuthLoginNotFoundResponseSchema,
     OAuthLoginDecisionResponse: OAuthLoginDecisionResponseSchema,
     ApproveOAuthAuthorizationRequestPayload: ApproveOAuthAuthorizationRequestPayloadSchema,
     OAuthGrantableScopesResponse: OAuthGrantableScopesResponseSchema,
@@ -1078,9 +1197,6 @@ const OAUTH_SCHEMAS = {
 /**
  * The studio execution environments, and everything the twenty slots across `/environments` name.
  *
- * A fifth group, for the same reason the fourth exists: the declaration emit refuses a group much
- * past thirty entries, and this is thirty-six.
- *
  * Half of it is llumiverse's rather than Vertesia's. `AIModel` and the embedding results describe
  * what a driver produces, so their schemas live in `@llumiverse/common/schemas` and are registered
  * from there — the same arrangement `ModelOptions` and `JSONSchema` already use. Registering them
@@ -1094,6 +1210,7 @@ const ENVIRONMENT_SCHEMAS = {
     ExecutionEnvironment: ExecutionEnvironmentSchema,
     ExecutionEnvironmentArray: ExecutionEnvironmentArraySchema,
     ExecutionEnvironmentSettings: ExecutionEnvironmentSettingsSchema,
+    OpenAICompatibleApi: OpenAICompatibleApiSchema,
     ExecutionEnvironmentCreatePayload: ExecutionEnvironmentCreatePayloadSchema,
     ExecutionEnvironmentUpdatePayload: ExecutionEnvironmentUpdatePayloadSchema,
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayloadSchema,
@@ -1111,6 +1228,8 @@ const ENVIRONMENT_SCHEMAS = {
     AIModel: AIModelSchema,
     AIModelArray: AIModelArraySchema,
     AIModelStatus: AIModelStatusSchema,
+    AvailableAIModel: AvailableAIModelSchema,
+    AvailableAIModelArray: AvailableAIModelArraySchema,
     ModelType: ModelTypeSchema,
     ModelSearchPayload: ModelSearchPayloadSchema,
     // Run analytics, shared with the project-level `/analytics` endpoint.
@@ -1145,9 +1264,8 @@ const ENVIRONMENT_SCHEMAS = {
  * reaches the agent plan, the channels and the tool-approval types. A canonical component may not
  * `$ref` a TypeScript-derived one, so the closure holds together or not at all.
  *
- * A hundred and twenty-nine components is far past what one group serializes, so it is five, split
- * along the lines the closure already has. The split is still only a compiler accommodation:
- * nothing reads a component's group.
+ * A hundred and twenty-nine components, so it is five groups, split along the lines the closure
+ * already has. Nothing reads a component's group.
  *
  * The completion group is llumiverse's. A prompt segment, a tool call and a completion result are
  * llumiverse types, so their schemas live in `@llumiverse/common/schemas` beside the types they
@@ -1189,6 +1307,7 @@ const INTERACTION_SCHEMAS = {
     InferenceProfileId: InferenceProfileIdSchema,
     InferenceProfileName: InferenceProfileNameSchema,
     InferenceProfile: InferenceProfileSchema,
+    InferenceProfileInvocation: InferenceProfileInvocationSchema,
     InferenceProfileSnapshot: InferenceProfileSnapshotSchema,
     ProjectInferenceProfiles: ProjectInferenceProfilesSchema,
     // The interaction definition and the prompt tree under it.
@@ -1233,7 +1352,9 @@ const INTERACTION_SCHEMAS = {
     InteractionForkPayload: InteractionForkPayloadSchema,
     InteractionsExportPayload: InteractionsExportPayloadSchema,
     InteractionSearchQuery: InteractionSearchQuerySchema,
+    InteractionListQuery: InteractionListQuerySchema,
     ResolveInteractionQuery: ResolveInteractionQuerySchema,
+    DeleteInteractionQuery: DeleteInteractionQuerySchema,
     // The catalog — in-code interactions an app or the system provides, alongside stored ones.
     CatalogInteractionRef: CatalogInteractionRefSchema,
     CatalogInteractionRefArray: CatalogInteractionRefArraySchema,
@@ -1241,6 +1362,12 @@ const INTERACTION_SCHEMAS = {
     ResolvedCatalogInteraction: ResolvedCatalogInteractionSchema,
     CatalogTagQuery: CatalogTagQuerySchema,
     StoredCatalogInteractionsQuery: StoredCatalogInteractionsQuerySchema,
+    // What `GET /interactions/catalog/agents` and `/calls` take and answer with.
+    CatalogAgentSearchQuery: CatalogAgentSearchQuerySchema,
+    CatalogCallSearchQuery: CatalogCallSearchQuerySchema,
+    CatalogSearchInteractionRef: CatalogSearchInteractionRefSchema,
+    CatalogTagCount: CatalogTagCountSchema,
+    CatalogSearchResult: CatalogSearchResultSchema,
     // What `GET /interactions/resolve/:nameOrId` answers with.
     ModelSource: ModelSourceSchema,
     ResolvedEnvironmentInfo: ResolvedEnvironmentInfoSchema,
@@ -1253,29 +1380,23 @@ const INTERACTION_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const INTERACTION_AUTHORING_SCHEMAS = {
-    // Prompt improvement, and the two generators behind the authoring screens.
-    ImprovePromptPayloadConfig: ImprovePromptPayloadConfigSchema,
-    ImprovePromptPayload: ImprovePromptPayloadSchema,
-    PromptImprovementResponse: PromptImprovementResponseSchema,
+    // The test-data generator behind the authoring screens.
     GenerateTestDataPayload: GenerateTestDataPayloadSchema,
     GeneratedTestDataRecord: GeneratedTestDataRecordSchema,
     GeneratedTestDataRecordArray: GeneratedTestDataRecordArraySchema,
-    GenerateInteractionPayload: GenerateInteractionPayloadSchema,
-    GeneratedInteractionDefinition: GeneratedInteractionDefinitionSchema,
-    GeneratedInteractionDefinitionArray: GeneratedInteractionDefinitionArraySchema,
-    GeneratedInteractionPromptTemplate: GeneratedInteractionPromptTemplateSchema,
-    GeneratedInteractionPromptSegment: GeneratedInteractionPromptSegmentSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const AGENT_CONVERSATION_SCHEMAS = {
     // How an agent run is configured.
     AgentRunnerOptions: AgentRunnerOptionsSchema,
+    AgentA2AOptions: AgentA2AOptionsSchema,
     AgentSearchScope: AgentSearchScopeSchema,
     AgentSearchScope_Collection: AgentSearchScope_CollectionSchema,
     SkillContextTriggers: SkillContextTriggersSchema,
     InitialToolCall: InitialToolCallSchema,
     ConversationVisibility: ConversationVisibilitySchema,
     ConversationStripOptions: ConversationStripOptionsSchema,
+    CompactConversationOptions: CompactConversationOptionsSchema,
     StreamingOptions: StreamingOptionsSchema,
     StreamingTelemetryContext: StreamingTelemetryContextSchema,
     ResolvedRuntimeConfig: ResolvedRuntimeConfigSchema,
@@ -1298,6 +1419,7 @@ const AGENT_CONVERSATION_SCHEMAS = {
     AgentResourceType: AgentResourceTypeSchema,
     AgentResourceReference: AgentResourceReferenceSchema,
     PendingMcpConnection: PendingMcpConnectionSchema,
+    HeldMcpReconnect: HeldMcpReconnectSchema,
     // The conversation itself, and what it accumulates.
     UsedSkill: UsedSkillSchema,
     PlanTask: PlanTaskSchema,
@@ -1307,28 +1429,7 @@ const AGENT_CONVERSATION_SCHEMAS = {
     ConversationState: ConversationStateSchema,
 } as const satisfies Record<string, z.ZodType>;
 
-// Reference schema types by name to keep declaration output bounded without erasing payload types.
-type ExecutionRunSchemaMap = {
-    ExecutionRunStatus: typeof ExecutionRunStatusSchema;
-    RunSourceTypes: typeof RunSourceTypesSchema;
-    RunSource: typeof RunSourceSchema;
-    ExecutionRunDocRef: typeof ExecutionRunDocRefSchema;
-    ExecutionRunWorkflow: typeof ExecutionRunWorkflowSchema;
-    ExecutionRunInteraction: typeof ExecutionRunInteractionSchema;
-    ExecutionRun: typeof ExecutionRunSchema;
-    ExecutionRunRef: typeof ExecutionRunRefSchema;
-    ExecutionRunRefArray: typeof ExecutionRunRefArraySchema;
-    UpdateExecutionRunPayload: typeof UpdateExecutionRunPayloadSchema;
-    RunCreatePayload: typeof RunCreatePayloadSchema;
-    GetRunQuery: typeof GetRunQuerySchema;
-    SortOrder: typeof SortOrderSchema;
-    SortOption: typeof SortOptionSchema;
-    RunSearchQuery: typeof RunSearchQuerySchema;
-    RunListQuery: typeof RunListQuerySchema;
-    RunSearchPayload: typeof RunSearchPayloadSchema;
-};
-
-const EXECUTION_RUN_SCHEMAS: ExecutionRunSchemaMap = {
+const EXECUTION_RUN_SCHEMAS = {
     // A run: what was executed, by whom, and how it ended.
     ExecutionRunStatus: ExecutionRunStatusSchema,
     RunSourceTypes: RunSourceTypesSchema,
@@ -1445,6 +1546,19 @@ const FILE_STORAGE_SCHEMAS = {
     BucketCreateAccessStatusResponse: BucketCreateAccessStatusResponseSchema,
     EnsureBucketCreateAccessPayload: EnsureBucketCreateAccessPayloadSchema,
     EnsureBucketCreateAccessResponse: EnsureBucketCreateAccessResponseSchema,
+    AbortUploadSessionPayload: AbortUploadSessionPayloadSchema,
+    AbortUploadSessionResponse: AbortUploadSessionResponseSchema,
+    AzureBlockBlobUploadSession: AzureBlockBlobUploadSessionSchema,
+    CompletedUploadPart: CompletedUploadPartSchema,
+    CompleteUploadSessionPayload: CompleteUploadSessionPayloadSchema,
+    CompleteUploadSessionResponse: CompleteUploadSessionResponseSchema,
+    CreateUploadSessionPayload: CreateUploadSessionPayloadSchema,
+    GcsResumableUploadSession: GcsResumableUploadSessionSchema,
+    GetUploadPartUrlsPayload: GetUploadPartUrlsPayloadSchema,
+    S3MultipartUploadSession: S3MultipartUploadSessionSchema,
+    UploadPartUrl: UploadPartUrlSchema,
+    UploadPartUrlsResponse: UploadPartUrlsResponseSchema,
+    UploadSession: UploadSessionSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const DURABLE_TASK_SCHEMAS = {
@@ -1460,25 +1574,32 @@ const DURABLE_TASK_SCHEMAS = {
     ListTasksQuery: ListTasksQuerySchema,
 } as const satisfies Record<string, z.ZodType>;
 
-// Keep declaration emit from expanding the nested content-type schemas.
-const CONTENT_TYPE_CATALOG_SCHEMAS: {
-    readonly ColumnLayout: typeof ColumnLayoutSchema;
-    readonly ContentTypeEditingPolicy: typeof ContentTypeEditingPolicySchema;
-    readonly ContentObjectTypeStatus: typeof ContentObjectTypeStatusSchema;
-    readonly ContentObjectTypeNature: typeof ContentObjectTypeNatureSchema;
-    readonly RelationshipEndpointConstraint: typeof RelationshipEndpointConstraintSchema;
-    readonly RelationshipTypeConfiguration: typeof RelationshipTypeConfigurationSchema;
-    readonly SchemaCandidateEvidence: typeof SchemaCandidateEvidenceSchema;
-    readonly SchemaCandidate: typeof SchemaCandidateSchema;
-    readonly ProposeSchemaCandidatePayload: typeof ProposeSchemaCandidatePayloadSchema;
-    readonly ListSchemaCandidatesResponse: typeof ListSchemaCandidatesResponseSchema;
-    readonly GenerateSchemaCandidateDraftResponse: typeof GenerateSchemaCandidateDraftResponseSchema;
-    readonly DeleteSchemaCandidateResponse: typeof DeleteSchemaCandidateResponseSchema;
-    readonly ContentObjectTypeItem: typeof ContentObjectTypeItemSchema;
-    readonly ContentObjectTypeItemArray: typeof ContentObjectTypeItemArraySchema;
-    readonly ContentObjectTypeCatalogEntry: typeof ContentObjectTypeCatalogEntrySchema;
-    readonly ContentObjectTypeCatalogEntryArray: typeof ContentObjectTypeCatalogEntryArraySchema;
-} = {
+const NOTIFICATION_SCHEMAS = {
+    NotificationKind: NotificationSchemas.NotificationKindSchema,
+    NotificationCategory: NotificationSchemas.NotificationCategorySchema,
+    NotificationChannel: NotificationSchemas.NotificationChannelSchema,
+    NotificationRef: NotificationSchemas.NotificationRefSchema,
+    NotificationOccurrenceAck: NotificationSchemas.NotificationOccurrenceAckSchema,
+    NotificationPayload: NotificationSchemas.NotificationPayloadSchema,
+    Notification: NotificationSchemas.NotificationSchema,
+    ListNotificationsQuery: NotificationSchemas.ListNotificationsQuerySchema,
+    ListNotificationsResponse: NotificationSchemas.ListNotificationsResponseSchema,
+    NotificationCounts: NotificationSchemas.NotificationCountsSchema,
+    MarkNotificationsReadPayload: NotificationSchemas.MarkNotificationsReadPayloadSchema,
+    MarkAllNotificationsReadPayload: NotificationSchemas.MarkAllNotificationsReadPayloadSchema,
+    ArchiveNotificationsPayload: NotificationSchemas.ArchiveNotificationsPayloadSchema,
+    NotificationUpdateResult: NotificationSchemas.NotificationUpdateResultSchema,
+    NotificationChannelPreferences: NotificationSchemas.NotificationChannelPreferencesSchema,
+    NotificationPreferences: NotificationSchemas.NotificationPreferencesSchema,
+    NotificationStreamEvent: NotificationSchemas.NotificationStreamEventSchema,
+} as const satisfies Record<string, z.ZodType>;
+
+const NOTIFICATION_SIGNING_SCHEMAS = {
+    NotificationSigning: NotificationSigningSchemas.NotificationSigningSchema,
+    NotificationSigningMutationResponse: NotificationSigningSchemas.NotificationSigningMutationResponseSchema,
+} as const satisfies Record<string, z.ZodType>;
+
+const CONTENT_TYPE_CATALOG_SCHEMAS = {
     ColumnLayout: ColumnLayoutSchema,
     ContentTypeEditingPolicy: ContentTypeEditingPolicySchema,
     ContentObjectTypeStatus: ContentObjectTypeStatusSchema,
@@ -1514,6 +1635,8 @@ const MIGRATION_COMMAND_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const DASHBOARD_SCHEMAS = {
+    DashboardElasticsearchHitsMapping: DashboardElasticsearchHitsMappingSchema,
+    DashboardElasticsearchAggregationBucketsMapping: DashboardElasticsearchAggregationBucketsMappingSchema,
     DashboardElasticsearchResultMapping: DashboardElasticsearchResultMappingSchema,
     DashboardElasticsearchDsl: DashboardElasticsearchDslSchema,
     DashboardSqlDataSource: DashboardSqlDataSourceSchema,
@@ -1530,8 +1653,11 @@ const DASHBOARD_SCHEMAS = {
     CreateDashboardSnapshotPayload: CreateDashboardSnapshotPayloadSchema,
     DashboardBulkArchiveResult: DashboardBulkArchiveResultSchema,
     StringArrayMap: StringArrayMapSchema,
+    DashboardBulkIdsPayload: DashboardBulkIdsPayloadSchema,
     DashboardStoreElasticsearchDataSource: DashboardStoreElasticsearchDataSourceSchema,
     DashboardVersionItemArray: DashboardVersionItemArraySchema,
+    ListDashboardsQuery: ListDashboardsQuerySchema,
+    ListDashboardVersionsQuery: ListDashboardVersionsQuerySchema,
     DashboardItem: DashboardItemSchema,
     DashboardPanel: DashboardPanelSchema,
     DashboardDataSource: DashboardDataSourceSchema,
@@ -1540,6 +1666,11 @@ const DASHBOARD_SCHEMAS = {
     Dashboard: DashboardSchema,
     CreateDashboardPayload: CreateDashboardPayloadSchema,
     UpdateDashboardPayload: UpdateDashboardPayloadSchema,
+    ExportDashboardPayload: ExportDashboardPayloadSchema,
+    ExportDashboardPreviewPayload: ExportDashboardPreviewPayloadSchema,
+    DashboardExportStatus: DashboardExportStatusSchema,
+    DashboardExportError: DashboardExportErrorSchema,
+    DashboardExport: DashboardExportSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const DATA_STORE_CORE_SCHEMAS = {
@@ -1547,6 +1678,9 @@ const DATA_STORE_CORE_SCHEMAS = {
     QueryValidationPayload: QueryValidationPayloadSchema,
     ListDataStoreVersionsQuery: ListDataStoreVersionsQuerySchema,
     GetDataStoreTableQuery: GetDataStoreTableQuerySchema,
+    GetDataStoreSchemaQuery: GetDataStoreSchemaQuerySchema,
+    ListDataStoreSchemaHistoryQuery: ListDataStoreSchemaHistoryQuerySchema,
+    CreateDataStoreDownloadUrlQuery: CreateDataStoreDownloadUrlQuerySchema,
     DataTableSemanticType: DataTableSemanticTypeSchema,
     DataIndex: DataIndexSchema,
     DataForeignKey: DataForeignKeySchema,
@@ -1563,6 +1697,10 @@ const DATA_STORE_CORE_SCHEMAS = {
     DataTableSummary: DataTableSummarySchema,
     DataStoreVersionTableState: DataStoreVersionTableStateSchema,
     DataStoreStatus: DataStoreStatusSchema,
+    DataStoreStorageFormat: DataStoreStorageFormatSchema,
+    DataStoreStorageFormatArray: DataStoreStorageFormatArraySchema,
+    DataStoreDataWriteVersioning: DataStoreDataWriteVersioningSchema,
+    DataStoreVersioning: DataStoreVersioningSchema,
     ImportDataFormat: ImportDataFormatSchema,
     ImportDataSource: ImportDataSourceSchema,
     DataRelationshipForAI: DataRelationshipForAISchema,
@@ -1574,11 +1712,18 @@ const DATA_STORE_CORE_SCHEMAS = {
     CreateSnapshotPayload: CreateSnapshotPayloadSchema,
     DataStoreDownloadInfo: DataStoreDownloadInfoSchema,
     CreateDataStorePayload: CreateDataStorePayloadSchema,
+    UpdateDataStorePayload: UpdateDataStorePayloadSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const DATA_STORE_SCHEMA_SCHEMAS = {
     QueryValidationResult: QueryValidationResultSchema,
     DataColumn: DataColumnSchema,
+    AlterTableAddColumnOperation: AlterTableAddColumnOperationSchema,
+    AlterTableDropColumnOperation: AlterTableDropColumnOperationSchema,
+    AlterTableRenameColumnOperation: AlterTableRenameColumnOperationSchema,
+    AlterTableModifyColumnOperation: AlterTableModifyColumnOperationSchema,
+    AlterTableAddForeignKeyOperation: AlterTableAddForeignKeyOperationSchema,
+    AlterTableDropForeignKeyOperation: AlterTableDropForeignKeyOperationSchema,
     AlterTableOperation: AlterTableOperationSchema,
     DataRelationship: DataRelationshipSchema,
     CreateTablePayload: CreateTablePayloadSchema,
@@ -1612,6 +1757,8 @@ const DATA_STORE_SCHEMA_SCHEMAS = {
 
 const COST_ANALYTICS_SCHEMAS = {
     CostAnalyticsQuery: CostAnalyticsQuerySchema,
+    InferenceBudgetSettings: InferenceBudgetSettingsSchema,
+    UpdateInferenceBudget: UpdateInferenceBudgetSchema,
     CostRunPriceQuery: CostRunPriceQuerySchema,
     CostModelPricesQuery: CostModelPricesQuerySchema,
     CostExportQuery: CostExportQuerySchema,
@@ -1623,6 +1770,19 @@ const COST_ANALYTICS_SCHEMAS = {
     ModelPriceComparisonResponse: ModelPriceComparisonResponseSchema,
     CostAnalyticsResponse: CostAnalyticsResponseSchema,
     CostRunPriceResponse: CostRunPriceResponseSchema,
+    ObjectIntakeCostQuery: ObjectIntakeCostQuerySchema,
+    IntakeRunCost: IntakeRunCostSchema,
+    IntakeCostVersion: IntakeCostVersionSchema,
+    ObjectIntakeCostResponse: ObjectIntakeCostResponseSchema,
+    IntakeCostSummaryQuery: IntakeCostSummaryQuerySchema,
+    IntakeCostTotals: IntakeCostTotalsSchema,
+    IntakeCostTimePoint: IntakeCostTimePointSchema,
+    IntakeCostPerPage: IntakeCostPerPageSchema,
+    IntakeCostByContentType: IntakeCostByContentTypeSchema,
+    IntakeCostByContentNature: IntakeCostByContentNatureSchema,
+    IntakeCostByOutcome: IntakeCostByOutcomeSchema,
+    IntakeCostDocument: IntakeCostDocumentSchema,
+    IntakeCostSummaryResponse: IntakeCostSummaryResponseSchema,
     PricingSyncPayload: PricingSyncPayloadSchema,
     PricingSyncDayResult: PricingSyncDayResultSchema,
     PricingSyncResult: PricingSyncResultSchema,
@@ -1776,6 +1936,10 @@ const CONTENT_OBJECT_SCHEMAS = {
     UpsertContentObjectDomainPayload: ContentSchemas.UpsertContentObjectDomainPayloadSchema,
     ContentObjectReadQuery: ContentSchemas.ContentObjectReadQuerySchema,
     GenerationRunMetadata: ContentSchemas.GenerationRunMetadataSchema,
+    ExtractionReport: ContentSchemas.ExtractionReportSchema,
+    ExtractionNormalization: ContentSchemas.ExtractionNormalizationSchema,
+    ExtractionValidationError: ContentSchemas.ExtractionValidationErrorSchema,
+    ExtractionRepair: ContentSchemas.ExtractionRepairSchema,
     ContentObjectUserPermissions: ContentSchemas.ContentObjectUserPermissionsSchema,
     ContentSource: ContentSchemas.ContentSourceSchema,
     ContentObjectStatus: ContentSchemas.ContentObjectStatusSchema,
@@ -1842,6 +2006,8 @@ const CONTENT_SEARCH_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const EVENT_SUBSCRIPTION_SCHEMAS = {
+    IntakeMediaAnalysisOverride: EventSchemas.IntakeMediaAnalysisOverrideSchema,
+    IntakeMediaAnalysisOverrides: EventSchemas.IntakeMediaAnalysisOverridesSchema,
     EventPriority: EventSchemas.EventPrioritySchema,
     WorkflowRuleInputType: EventSchemas.WorkflowRuleInputTypeSchema,
     WorkflowRuleItem: EventSchemas.WorkflowRuleItemSchema,
@@ -1852,6 +2018,21 @@ const EVENT_SUBSCRIPTION_SCHEMAS = {
     WorkflowRuleItemArray: EventSchemas.WorkflowRuleItemArraySchema,
     EventSubscriptionFilter: EventSchemas.EventSubscriptionFilterSchema,
     ListEventDeliveriesResponse: EventSchemas.ListEventDeliveriesResponseSchema,
+    EventFeedType: EventSchemas.EventFeedTypeSchema,
+    DocumentIntakeFinishedEventData: EventSchemas.DocumentIntakeFinishedEventDataSchema,
+    AgentRunCompletedEventData: EventSchemas.AgentRunCompletedEventDataSchema,
+    DataImportFinishedEventData: EventSchemas.DataImportFinishedEventDataSchema,
+    DashboardExportFinishedEventData: EventSchemas.DashboardExportFinishedEventDataSchema,
+    DocumentIntakeFinishedFeedItem: EventSchemas.DocumentIntakeFinishedFeedItemSchema,
+    AgentRunCompletedFeedItem: EventSchemas.AgentRunCompletedFeedItemSchema,
+    AgentRunFeedStatus: EventSchemas.AgentRunFeedStatusSchema,
+    AgentRunStatusChangedEventData: EventSchemas.AgentRunStatusChangedEventDataSchema,
+    AgentRunStatusChangedFeedItem: EventSchemas.AgentRunStatusChangedFeedItemSchema,
+    DataImportFinishedFeedItem: EventSchemas.DataImportFinishedFeedItemSchema,
+    DashboardExportFinishedFeedItem: EventSchemas.DashboardExportFinishedFeedItemSchema,
+    EventFeedItem: EventSchemas.EventFeedItemSchema,
+    PollEventFeedPayload: EventSchemas.PollEventFeedPayloadSchema,
+    PollEventFeedResponse: EventSchemas.PollEventFeedResponseSchema,
     CreateEventSubscriptionPayload: EventSchemas.CreateEventSubscriptionPayloadSchema,
     EventSubscription: EventSchemas.EventSubscriptionSchema,
     EventSubscriptionArray: EventSchemas.EventSubscriptionArraySchema,
@@ -1960,10 +2141,70 @@ const EVENT_INGEST_SCHEMAS = {
     EventIngestChannelArray: EventSchemas.EventIngestChannelArraySchema,
 } as const satisfies Record<string, z.ZodType>;
 
+const CONTENT_SOURCE_SCHEMAS = {
+    ContentSourceSyncSettings: ContentSourceSchemas.ContentSourceSyncSettingsSchema,
+    ContentSourcePermissionSettings: ContentSourceSchemas.ContentSourcePermissionSettingsSchema,
+    ContentSourceNotificationStatus: ContentSourceSchemas.ContentSourceNotificationStatusSchema,
+    ContentSourcePermissionStatus: ContentSourceSchemas.ContentSourcePermissionStatusSchema,
+    SharePointContentSource: ContentSourceSchemas.SharePointContentSourceSchema,
+    GoogleDriveContentSourcePermissions: ContentSourceSchemas.GoogleDriveContentSourcePermissionsSchema,
+    SingleGoogleDriveSelection: ContentSourceSchemas.SingleGoogleDriveSelectionSchema,
+    AllGoogleDrivesSelection: ContentSourceSchemas.AllGoogleDrivesSelectionSchema,
+    SharePointPermissionOptions: ContentSourceSchemas.SharePointPermissionOptionsSchema,
+    GoogleDrivePermissionOptions: ContentSourceSchemas.GoogleDrivePermissionOptionsSchema,
+    GoogleDriveSelection: ContentSourceSchemas.GoogleDriveSelectionSchema,
+    GoogleDriveReaderConfig: ContentSourceSchemas.GoogleDriveReaderConfigSchema,
+    GoogleDriveReader: ContentSourceSchemas.GoogleDriveReaderSchema,
+    GoogleDriveContentSource: ContentSourceSchemas.GoogleDriveContentSourceSchema,
+    CreateGoogleDriveContentSourcePayload: ContentSourceSchemas.CreateGoogleDriveContentSourcePayloadSchema,
+    BoxContentSource: ContentSourceSchemas.BoxContentSourceSchema,
+    ExternalContentSource: ContentSourceSchemas.ExternalContentSourceSchema,
+    ExternalContentSourceArray: ContentSourceSchemas.ExternalContentSourceArraySchema,
+    CreateSharePointContentSourcePayload: ContentSourceSchemas.CreateSharePointContentSourcePayloadSchema,
+    CreateBoxContentSourcePayload: ContentSourceSchemas.CreateBoxContentSourcePayloadSchema,
+    CreateContentSourcePayload: ContentSourceSchemas.CreateContentSourcePayloadSchema,
+    UpdateContentSourcePayload: ContentSourceSchemas.UpdateContentSourcePayloadSchema,
+    SyncContentSourcePayload: ContentSourceSchemas.SyncContentSourcePayloadSchema,
+    ContentSourceSyncCounts: ContentSourceSchemas.ContentSourceSyncCountsSchema,
+    ContentSourceSyncRound: ContentSourceSchemas.ContentSourceSyncRoundSchema,
+    ContentSourceStatus: ContentSourceSchemas.ContentSourceStatusSchema,
+    ContentSourceRoundSummary: ContentSourceSchemas.ContentSourceRoundSummarySchema,
+    ContentSourceSummary: ContentSourceSchemas.ContentSourceSummarySchema,
+    ContentSourceSummaryArray: ContentSourceSchemas.ContentSourceSummaryArraySchema,
+    ContentSourceReportAction: ContentSourceSchemas.ContentSourceReportActionSchema,
+    ContentSourceReportEntry: ContentSourceSchemas.ContentSourceReportEntrySchema,
+    ContentSourceReportQuery: ContentSourceSchemas.ContentSourceReportQuerySchema,
+    ContentSourceReport: ContentSourceSchemas.ContentSourceReportSchema,
+    DiscoverContentSourceSitePayload: ContentSourceSchemas.DiscoverContentSourceSitePayloadSchema,
+    DiscoverContentSourceSchemaPayload: ContentSourceSchemas.DiscoverContentSourceSchemaPayloadSchema,
+    DiscoverContentSourceSamplePayload: ContentSourceSchemas.DiscoverContentSourceSamplePayloadSchema,
+    DiscoverContentSourceFoldersPayload: ContentSourceSchemas.DiscoverContentSourceFoldersPayloadSchema,
+    InspectContentSourceFoldersPayload: ContentSourceSchemas.InspectContentSourceFoldersPayloadSchema,
+    InspectContentSourceSchemaPayload: ContentSourceSchemas.InspectContentSourceSchemaPayloadSchema,
+    InspectContentSourceSamplePayload: ContentSourceSchemas.InspectContentSourceSamplePayloadSchema,
+    DiscoverContentSourceFilePayload: ContentSourceSchemas.DiscoverContentSourceFilePayloadSchema,
+    InspectContentSourceFilePayload: ContentSourceSchemas.InspectContentSourceFilePayloadSchema,
+    ContentSourceFileDownload: ContentSourceSchemas.ContentSourceFileDownloadSchema,
+    ContentSourceRoot: ContentSourceSchemas.ContentSourceRootSchema,
+    ContentSourceRootsDiscovery: ContentSourceSchemas.ContentSourceRootsDiscoverySchema,
+    ContentSourceFolder: ContentSourceSchemas.ContentSourceFolderSchema,
+    ContentSourceFoldersDiscovery: ContentSourceSchemas.ContentSourceFoldersDiscoverySchema,
+    ContentSourceLibrary: ContentSourceSchemas.ContentSourceLibrarySchema,
+    ContentSourceSiteDiscovery: ContentSourceSchemas.ContentSourceSiteDiscoverySchema,
+    ContentSourceColumnType: ContentSourceSchemas.ContentSourceColumnTypeSchema,
+    ContentSourceColumn: ContentSourceSchemas.ContentSourceColumnSchema,
+    ContentSourceContentType: ContentSourceSchemas.ContentSourceContentTypeSchema,
+    ContentSourceSchemaDiscovery: ContentSourceSchemas.ContentSourceSchemaDiscoverySchema,
+    ContentSourceSampleFile: ContentSourceSchemas.ContentSourceSampleFileSchema,
+    ContentSourceContentTypeCount: ContentSourceSchemas.ContentSourceContentTypeCountSchema,
+    ContentSourceSampleDiscovery: ContentSourceSchemas.ContentSourceSampleDiscoverySchema,
+} as const satisfies Record<string, z.ZodType>;
+
 const COLLECTION_SCHEMAS = {
     CollectionSecuritySettingsResponse: ContentSchemas.CollectionSecuritySettingsResponseSchema,
     CollectionMembersUpdateResult: ContentSchemas.CollectionMembersUpdateResultSchema,
     CollectionMembersUpdatePayload: ContentSchemas.CollectionMembersUpdatePayloadSchema,
+    CollectionPermissionsPayload: ContentSchemas.CollectionPermissionsPayloadSchema,
     CollectionChildrenUpdateResult: ContentSchemas.CollectionChildrenUpdateResultSchema,
     CollectionChildrenUpdatePayload: ContentSchemas.CollectionChildrenUpdatePayloadSchema,
     CollectionStatus: ContentSchemas.CollectionStatusSchema,
@@ -1989,6 +2230,7 @@ const AGENT_ARTIFACT_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const AGENT_RUN_SCHEMAS = {
+    TerminateAgentRunQuery: AgentRunSchemas.TerminateAgentRunQuerySchema,
     TerminateAgentRunResponse: AgentRunSchemas.TerminateAgentRunResponseSchema,
     SignalAgentPayload: AgentRunSchemas.SignalAgentPayloadSchema,
     PostAgentRunUpdateResponse: AgentRunSchemas.PostAgentRunUpdateResponseSchema,
@@ -2034,6 +2276,9 @@ const AGENT_RUN_SCHEMAS = {
     EvaluationSeverity: AgentRunSchemas.EvaluationSeveritySchema,
     TurnEvaluationFlag: AgentRunSchemas.TurnEvaluationFlagSchema,
     ToolErrorClass: AgentRunSchemas.ToolErrorClassSchema,
+    ToolApprovalOrigin: AgentRunSchemas.ToolApprovalOriginSchema,
+    ToolApprovalReviewerOutcome: AgentRunSchemas.ToolApprovalReviewerOutcomeSchema,
+    ToolApprovalRiskLevel: AgentRunSchemas.ToolApprovalRiskLevelSchema,
     EvaluationGateReason: AgentRunSchemas.EvaluationGateReasonSchema,
     EvaluationOutcome: AgentRunSchemas.EvaluationOutcomeSchema,
     EvaluationVerdict: AgentRunSchemas.EvaluationVerdictSchema,
@@ -2056,9 +2301,14 @@ const WORKFLOW_RUN_SCHEMAS = {
     WorkflowDefinitionRefArray: WorkflowRunSchemas.WorkflowDefinitionRefArraySchema,
     ListWorkflowRunsResponse: WorkflowRunSchemas.ListWorkflowRunsResponseSchema,
     WorkflowRunEvent: WorkflowRunSchemas.WorkflowRunEventSchema,
+    WorkflowObjectIdsInput: WorkflowRunSchemas.WorkflowObjectIdsInputSchema,
+    WorkflowFilesInput: WorkflowRunSchemas.WorkflowFilesInputSchema,
     WorkflowInput: WorkflowRunSchemas.WorkflowInputSchema,
     WorkflowRunUpdatesResponse: WorkflowRunSchemas.WorkflowRunUpdatesResponseSchema,
     ExecuteWorkflowPayload: WorkflowRunSchemas.ExecuteWorkflowPayloadSchema,
+    WorkflowEventsHistory: WorkflowRunSchemas.WorkflowEventsHistorySchema,
+    WorkflowTasksHistory: WorkflowRunSchemas.WorkflowTasksHistorySchema,
+    WorkflowAgentHistory: WorkflowRunSchemas.WorkflowAgentHistorySchema,
     WorkflowHistory: WorkflowRunSchemas.WorkflowHistorySchema,
     WorkflowRunWithDetails: WorkflowRunSchemas.WorkflowRunWithDetailsSchema,
     BindRunWorkflowPayload: WorkflowRunSchemas.BindRunWorkflowPayloadSchema,
@@ -2069,6 +2319,8 @@ const WORKFLOW_RUN_SCHEMAS = {
     ActivityPropertyDefinition: WorkflowRunSchemas.ActivityPropertyDefinitionSchema,
     ActivityDefinition: WorkflowRunSchemas.ActivityDefinitionSchema,
     ActivityCatalog: WorkflowRunSchemas.ActivityCatalogSchema,
+    SubscriptionWorkflowDefinition: WorkflowRunSchemas.SubscriptionWorkflowDefinitionSchema,
+    SubscriptionWorkflowCatalog: WorkflowRunSchemas.SubscriptionWorkflowCatalogSchema,
     WorkflowInteractionVars: WorkflowRunSchemas.WorkflowInteractionVarsSchema,
     ListWorkflowInteractionsResponse: WorkflowRunSchemas.ListWorkflowInteractionsResponseSchema,
 } as const satisfies Record<string, z.ZodType>;
@@ -2173,8 +2425,15 @@ const REMOTE_MCP_SCHEMAS = {
     OAuthMetadataResponse: OAuthMetadataResponseSchema,
     McpOAuthDisconnectResponse: McpOAuthDisconnectResponseSchema,
     McpOAuthConnectResponse: McpOAuthConnectResponseSchema,
+    McpOAuthExchangePayload: McpOAuthExchangePayloadSchema,
     OAuthAuthorizeResponse: OAuthAuthorizeResponseSchema,
     OAuthAuthStatusArray: OAuthAuthStatusArraySchema,
+    // Asking the user to grant a scope a server refused a call for (`insufficient_scope`).
+    McpStepUpScopeMode: McpStepUpScopeModeSchema,
+    AuthorizeRemoteMcpConnectionQuery: AuthorizeRemoteMcpConnectionQuerySchema,
+    McpStepUpOutcome: McpStepUpOutcomeSchema,
+    ReportMcpStepUpOutcomeRequest: ReportMcpStepUpOutcomeRequestSchema,
+    ReportMcpStepUpOutcomeResponse: ReportMcpStepUpOutcomeResponseSchema,
     // The static-key alternative to that handshake: the key itself is write-only, so only the
     // setter payload and the configured/hint projection are published.
     SetMcpApiKeyRequest: SetMcpApiKeyRequestSchema,
@@ -2215,6 +2474,8 @@ const AUDIT_TRAIL_SCHEMAS = {
     AuditAggregationFilter: AuditAggregationFilterSchema,
     AuditTrailResponse: AuditTrailResponseSchema,
     AuditAggregationQuery: AuditAggregationQuerySchema,
+    AuditAggregationBatchQuery: AuditAggregationBatchQuerySchema,
+    AuditAggregationBatchResponse: AuditAggregationBatchResponseSchema,
     AuditTrailQuery: AuditTrailQuerySchema,
 } as const satisfies Record<string, z.ZodType>;
 
@@ -2283,6 +2544,7 @@ const APP_LIFECYCLE_SCHEMAS = {
     // development tasks, installations and inspection.
     UpdateAppInstallationOAuthApprovalPayload: UpdateAppInstallationOAuthApprovalPayloadSchema,
     UpdateAppInstallationToolAllowlistPayload: UpdateAppInstallationToolAllowlistPayloadSchema,
+    UpdateAppInstallationToolPermissionsPayload: UpdateAppInstallationToolPermissionsPayloadSchema,
     ValidateUrlResponse: ValidateUrlResponseSchema,
     ValidateUrlRequest: ValidateUrlRequestSchema,
     AppVersionUrls: AppVersionUrlsSchema,
@@ -2293,6 +2555,8 @@ const APP_LIFECYCLE_SCHEMAS = {
     AppDeploymentAlias: AppDeploymentAliasSchema,
     AppDeploymentAliasTarget: AppRuntimeSchemas.AppDeploymentAliasTargetSchema,
     StartAppScaffoldResponse: StartAppScaffoldResponseSchema,
+    AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTaskSchema,
+    AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequestSchema,
     AppScaffoldModule: AppScaffoldModuleSchema,
     AppBuildTrigger: AppBuildTriggerSchema,
     Extract_AppVersionGitRefType_branch_tag_commit: Extract_AppVersionGitRefType_branch_tag_commitSchema,
@@ -2318,8 +2582,12 @@ const APP_LIFECYCLE_SCHEMAS = {
     RunType: RunTypeSchema,
     AppBuildProgressStatus: AppBuildProgressStatusSchema,
     DeleteAppVersionResponse: DeleteAppVersionResponseSchema,
+    AppDeleteQuery: AppDeleteQuerySchema,
     AppDeleteSummary: AppDeleteSummarySchema,
     AppRepoBranch: AppRepoBranchSchema,
+    CreateAppRepoBranchRequest: CreateAppRepoBranchRequestSchema,
+    AppRepoFileQuery: AppRepoFileQuerySchema,
+    AppRepoTreeQuery: AppRepoTreeQuerySchema,
     AppRepoDocumentCommit: AppRepoDocumentCommitSchema,
     AppVersionGitSource: AppVersionGitSourceSchema,
     AppGithubConfiguration: AppGithubConfigurationSchema,
@@ -2350,6 +2618,7 @@ const APP_LIFECYCLE_SCHEMAS = {
     AppRepoTree: AppRepoTreeSchema,
     AppRepoRefs: AppRepoRefsSchema,
     AppRepoCommits: AppRepoCommitsSchema,
+    AppRepoCommitsQuery: AppRepoCommitsQuerySchema,
     ContentObjectTypeRef: ContentObjectTypeRefSchema,
     AppVersionLaunchTarget: AppVersionLaunchTargetSchema,
     AppVersionLaunchTargetArray: AppVersionLaunchTargetArraySchema,
@@ -2366,6 +2635,10 @@ const APP_LIFECYCLE_SCHEMAS = {
     AppInstallationPayload: AppInstallationPayloadSchema,
     AppInstanceAvailability: AppInstanceAvailabilitySchema,
     AppDevelopmentTaskDetails: AppDevelopmentTaskDetailsSchema,
+    AppDevelopmentTaskOutcome: AppDevelopmentTaskOutcomeSchema,
+    AppDevelopmentTaskOutcomeState: AppDevelopmentTaskOutcomeStateSchema,
+    AppDevelopmentTaskRetry: AppDevelopmentTaskRetrySchema,
+    AppDevelopmentTaskVersion: AppDevelopmentTaskVersionSchema,
     AppVersionRecordArray: AppVersionRecordArraySchema,
     AppToolCollectionArray: AppToolCollectionArraySchema,
     AppInstallationKind: AppInstallationKindSchema,
@@ -2384,6 +2657,12 @@ const SECRET_SCHEMAS = {
     WebsiteCredentialCapability: SecretSchemas.WebsiteCredentialCapabilitySchema,
     WebsiteCredentialWebsite: SecretSchemas.WebsiteCredentialWebsiteSchema,
     SecretKind: SecretSchemas.SecretKindSchema,
+    ToolSecretName: SecretSchemas.ToolSecretNameSchema,
+    ToolSecretApprovalTarget: SecretSchemas.ToolSecretApprovalTargetSchema,
+    ToolSecretApprovalTargetsResponse: SecretSchemas.ToolSecretApprovalTargetsResponseSchema,
+    ToolSecretDetails: SecretSchemas.ToolSecretDetailsSchema,
+    CreateToolSecret: SecretSchemas.CreateToolSecretSchema,
+    UpdateToolSecret: SecretSchemas.UpdateToolSecretSchema,
     WebsiteCredentialRecord: SecretSchemas.WebsiteCredentialRecordSchema,
     WebsiteCredentialFillResponse: SecretSchemas.WebsiteCredentialFillResponseSchema,
     WebsiteCredentialFillRequest: SecretSchemas.WebsiteCredentialFillRequestSchema,
@@ -2457,6 +2736,7 @@ const APP_MANIFEST_SCHEMAS = {
     AppWidgetInfo: AppRuntimeSchemas.AppWidgetInfoSchema,
     AppDashboardDefinition: AppRuntimeSchemas.AppDashboardDefinitionSchema,
     AppOAuthClientConfig: AppRuntimeSchemas.AppOAuthClientConfigSchema,
+    AppMcpProfile: AppRuntimeSchemas.AppMcpProfileSchema,
     AppManifestData: AppRuntimeSchemas.AppManifestDataSchema,
     UpdateAppPayload: AppRuntimeSchemas.UpdateAppPayloadSchema,
     AppManifest: AppRuntimeSchemas.AppManifestSchema,
@@ -2484,6 +2764,9 @@ const APP_INSTALLATION_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const STS_SCHEMAS = {
+    TokenUpgradeRequest: StsSchemas.TokenUpgradeRequestSchema,
+    TokenUpgradeResponse: StsSchemas.TokenUpgradeResponseSchema,
+    TokenUpgradeErrorResponse: StsSchemas.TokenUpgradeErrorResponseSchema,
     SigningAlgorithm: StsSchemas.SigningAlgorithmSchema,
     ApiKeyTokenRequest: StsSchemas.ApiKeyTokenRequestSchema,
     UserTokenRequest: StsSchemas.UserTokenRequestSchema,
@@ -2512,6 +2795,7 @@ const AGENT_COMMUNICATION_SCHEMAS = {
     ForwardEmailRequest: AgentCommunicationSchemas.ForwardEmailRequestSchema,
     ForwardEmailResponse: AgentCommunicationSchemas.ForwardEmailResponseSchema,
     PendingAskStatus: AgentCommunicationSchemas.PendingAskStatusSchema,
+    PendingAskDelivery: AgentCommunicationSchemas.PendingAskDeliverySchema,
     PendingAskData: AgentCommunicationSchemas.PendingAskDataSchema,
     RegisterPendingAskRequest: AgentCommunicationSchemas.RegisterPendingAskRequestSchema,
     RegisterPendingAskResponse: AgentCommunicationSchemas.RegisterPendingAskResponseSchema,
@@ -2593,8 +2877,37 @@ const RUN_BUDGET_SCHEMAS = {
     RunBudgetCapability: RunBudgetSchemas.RunBudgetCapabilitySchema,
     RunBudgetCapabilityQuery: RunBudgetSchemas.RunBudgetCapabilityQuerySchema,
 };
+const PATH_PARAMETER_SCHEMAS = {
+    DashboardPathParams: PathParameterSchemas.DashboardPathParamsSchema,
+    DataStoreImportPathParams: PathParameterSchemas.DataStoreImportPathParamsSchema,
+    DataStoreVersionPathParams: PathParameterSchemas.DataStoreVersionPathParamsSchema,
+    ContentObjectExportPathParams: PathParameterSchemas.ContentObjectExportPathParamsSchema,
+    ProcessTestRunPathParams: PathParameterSchemas.ProcessTestRunPathParamsSchema,
+    ProcessPathParams: PathParameterSchemas.ProcessPathParamsSchema,
+    TaskPathParams: PathParameterSchemas.TaskPathParamsSchema,
+    AgentRunPathParams: PathParameterSchemas.AgentRunPathParamsSchema,
+    WorkflowRunActionPathParams: PathParameterSchemas.WorkflowRunActionPathParamsSchema,
+    AppVersionPathParams: PathParameterSchemas.AppVersionPathParamsSchema,
+    AppInstallationPathParams: PathParameterSchemas.AppInstallationPathParamsSchema,
+    InteractionConfigurationPathParams: PathParameterSchemas.InteractionConfigurationPathParamsSchema,
+    DelegationGrantPathParams: PathParameterSchemas.DelegationGrantPathParamsSchema,
+    OAuthProviderPathParams: PathParameterSchemas.OAuthProviderPathParamsSchema,
+    UserGroupPathParams: PathParameterSchemas.UserGroupPathParamsSchema,
+    ProjectAppCapabilityPathParams: PathParameterSchemas.ProjectAppCapabilityPathParamsSchema,
+    EmbeddingTypePathParams: PathParameterSchemas.EmbeddingTypePathParamsSchema,
+    ToolPathParams: PathParameterSchemas.ToolPathParamsSchema,
+    NotificationPathParams: PathParameterSchemas.NotificationPathParamsSchema,
+    ContentSourceRoundPathParams: PathParameterSchemas.ContentSourceRoundPathParamsSchema,
+};
+const WORKFLOW_USAGE_SCHEMAS = {
+    WorkflowUsageQuery: WorkflowUsageSchemas.WorkflowUsageQuerySchema,
+    WorkflowUsageClass: WorkflowUsageSchemas.WorkflowUsageClassSchema,
+    WorkflowUsageStanding: WorkflowUsageSchemas.WorkflowUsageStandingSchema,
+} as const;
 const API_SCHEMA_GROUPS = [
+    WORKFLOW_USAGE_SCHEMAS,
     RUN_BUDGET_SCHEMAS,
+    PATH_PARAMETER_SCHEMAS,
     DELEGATION_SCHEMAS,
     IAM_AND_ACCOUNT_SCHEMAS,
     PROJECT_AND_APP_SCHEMAS,
@@ -2624,6 +2937,8 @@ const API_SCHEMA_GROUPS = [
     GRAPH_SCHEMAS,
     FILE_STORAGE_SCHEMAS,
     DURABLE_TASK_SCHEMAS,
+    NOTIFICATION_SCHEMAS,
+    NOTIFICATION_SIGNING_SCHEMAS,
     CONTENT_TYPE_CATALOG_SCHEMAS,
     CONTENT_TYPE_AUTHORING_SCHEMAS,
     MIGRATION_COMMAND_SCHEMAS,
@@ -2638,6 +2953,7 @@ const API_SCHEMA_GROUPS = [
     PROCESS_RUNTIME_SCHEMAS,
     EVENT_DELIVERY_SCHEMAS,
     EVENT_INGEST_SCHEMAS,
+    CONTENT_SOURCE_SCHEMAS,
     COLLECTION_SCHEMAS,
     AGENT_ARTIFACT_SCHEMAS,
     AGENT_RUN_SCHEMAS,
@@ -2656,76 +2972,7 @@ const API_SCHEMA_GROUPS = [
     COMMAND_SCHEMAS,
 ];
 
-/**
- * The registry as one type: the groups intersected, which is what a single object literal would
- * have inferred to. `mergeComponentGroups` rejects a name declared by two groups, so no key is ever
- * intersected with a second schema.
- */
-type ApiSchemaMap = typeof RUN_BUDGET_SCHEMAS &
-    typeof DELEGATION_SCHEMAS &
-    typeof IAM_AND_ACCOUNT_SCHEMAS &
-    typeof PROJECT_AND_APP_SCHEMAS &
-    typeof OAUTH_SCHEMAS &
-    typeof ENVIRONMENT_SCHEMAS &
-    typeof LLM_COMPLETION_SCHEMAS &
-    typeof INTERACTION_SCHEMAS &
-    typeof INTERACTION_AUTHORING_SCHEMAS &
-    typeof AGENT_CONVERSATION_SCHEMAS &
-    typeof EXECUTION_RUN_SCHEMAS &
-    typeof EXECUTION_REQUEST_SCHEMAS &
-    typeof PROMPT_AUTHORING_SCHEMAS &
-    typeof PROJECT_TOOL_SCHEMAS &
-    typeof REMOTE_MCP_SCHEMAS &
-    typeof AUDIT_TRAIL_SCHEMAS &
-    typeof VIEW_EXPERIENCE_SCHEMAS &
-    typeof APP_LIFECYCLE_SCHEMAS &
-    typeof SECRET_SCHEMAS &
-    typeof INTEGRATION_SCHEMAS &
-    typeof COMPOSITE_APP_SCHEMAS &
-    typeof APP_MANIFEST_SCHEMAS &
-    typeof APP_INSTALLATION_SCHEMAS &
-    typeof STS_SCHEMAS &
-    typeof AGENT_COMMUNICATION_SCHEMAS &
-    typeof CONTENT_QUERY_SCHEMAS &
-    typeof GRAPH_SCHEMAS &
-    typeof FILE_STORAGE_SCHEMAS &
-    typeof DURABLE_TASK_SCHEMAS &
-    typeof CONTENT_TYPE_CATALOG_SCHEMAS &
-    typeof CONTENT_TYPE_AUTHORING_SCHEMAS &
-    typeof MIGRATION_COMMAND_SCHEMAS &
-    typeof PROCESS_DSL_SCHEMAS &
-    typeof AGENT_MESSAGE_SCHEMAS &
-    typeof PROCESS_DEFINITION_SCHEMAS &
-    typeof PROCESS_SCRIPT_SCHEMAS &
-    typeof CONTENT_OBJECT_SCHEMAS &
-    typeof CONTENT_EXPORT_SCHEMAS &
-    typeof CONTENT_SEARCH_SCHEMAS &
-    typeof EVENT_SUBSCRIPTION_SCHEMAS &
-    typeof PROCESS_RUNTIME_SCHEMAS &
-    typeof EVENT_DELIVERY_SCHEMAS &
-    typeof EVENT_INGEST_SCHEMAS &
-    typeof COLLECTION_SCHEMAS &
-    typeof AGENT_ARTIFACT_SCHEMAS &
-    typeof AGENT_RUN_SCHEMAS &
-    typeof WORKFLOW_RUN_SCHEMAS &
-    typeof WORKFLOW_TASK_SCHEMAS &
-    typeof VIEW_EXECUTION_SCHEMAS &
-    typeof DASHBOARD_SCHEMAS &
-    typeof DATA_STORE_CORE_SCHEMAS &
-    typeof DATA_STORE_SCHEMA_SCHEMAS &
-    typeof COST_ANALYTICS_SCHEMAS &
-    typeof BULK_CONTENT_OPERATION_SCHEMAS &
-    typeof DOCUMENT_PROCESSING_SCHEMAS &
-    typeof INDEXING_SCHEMAS &
-    typeof EMBEDDING_ADMIN_SCHEMAS &
-    typeof COMMAND_SCHEMAS;
-
-export type ApiComponentName = keyof ApiSchemaMap;
-
-const API_SCHEMAS: Readonly<Record<ApiComponentName, z.ZodType>> = mergeComponentGroups(API_SCHEMA_GROUPS) as Record<
-    ApiComponentName,
-    z.ZodType
->;
+const API_SCHEMAS: Readonly<Record<string, z.ZodType>> = mergeComponentGroups(API_SCHEMA_GROUPS);
 
 /**
  * Components that reject undeclared properties.
@@ -2802,6 +3049,103 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ListSchemaCandidatesResponse',
     'GenerateSchemaCandidateDraftResponse',
     'DeleteSchemaCandidateResponse',
+    'TokenUpgradeRequest',
+    'TokenUpgradeResponse',
+    'TokenUpgradeErrorResponse',
+    'BeginSharePointOrganizationLinkPayload',
+    'CompleteSharePointOrganizationLinkPayload',
+    'SharePointOrganizationLinkAttempt',
+    'SharePointOrganization',
+    'ConfigureSharePointOrganizationReaderPayload',
+    'SharePointOrganizationReader',
+    'SharePointOnboardingCapabilities',
+    'SharePointTrialAuthorizeUrlQuery',
+    'SharePointTrialAuthorizeUrlResponse',
+    'SharePointTrialExchangePayload',
+    'SharePointTrialSession',
+    'SharePointTrialSitesQuery',
+    'SharePointTrialSite',
+    'SharePointTrialSitesResponse',
+    'SharePointTrialLibrariesQuery',
+    'SharePointTrialLibrary',
+    'SharePointTrialLibrariesResponse',
+    'SharePointTrialBootstrapPayload',
+    'SharePointTrialBootstrapResponse',
+    'SharePointDiscoveredTypeCount',
+    'SharePointEntryLibraryStatus',
+    'SharePointLibraryQuickSearchPayload',
+    'SharePointLibraryQuickSearchHit',
+    'SharePointLibraryQuickSearchResponse',
+    'CompleteInteractiveSharePointLinkPayload',
+    'SharePointSiteGrantCommandsQuery',
+    'SharePointSiteGrantCommands',
+    'SharePointGrantSiteAccessPayload',
+    'SharePointGrantSiteAccessResponse',
+    'SharePointOrganizations',
+    'SharePointRegion',
+    'SharePointLibraryContext',
+    'SharePointLibraryReceipt',
+    'SharePointLibraryRequest',
+    'SharePointLibraryRequests',
+    'SharePointLibraryRequestsQuery',
+    'SharePointRequestProject',
+    'ConfigureSharePointLibraryReaderPayload',
+    'ManagedSharePointLibrary',
+    'InferenceBudgetSettings',
+    'UpdateInferenceBudget',
+    'ContentSourceSyncSettings',
+    'ProjectContentSourcePermissions',
+    'SharePointContentSourcePermissions',
+    'ContentSourceNotificationStatus',
+    'ContentSourcePermissionStatus',
+    'SharePointContentSource',
+    'SingleGoogleDriveSelection',
+    'AllGoogleDrivesSelection',
+    'GoogleDriveContentSourcePermissions',
+    'GoogleDriveReaderConfig',
+    'GoogleDriveReader',
+    'GoogleDriveContentSource',
+    'CreateGoogleDriveContentSourcePayload',
+    'BoxContentSource',
+    'CreateSharePointContentSourcePayload',
+    'CreateBoxContentSourcePayload',
+    'UpdateContentSourcePayload',
+    'SyncContentSourcePayload',
+    'ContentSourceSyncCounts',
+    'ContentSourceSyncRound',
+    'ContentSourceStatus',
+    'ContentSourceRoundSummary',
+    'ContentSourceSummary',
+    'ContentSourceReportEntry',
+    'ContentSourceReportQuery',
+    'ContentSourceReport',
+    'DiscoverContentSourceSitePayload',
+    'DiscoverContentSourceSchemaPayload',
+    'DiscoverContentSourceSamplePayload',
+    'DiscoverContentSourceFoldersPayload',
+    'InspectContentSourceFoldersPayload',
+    'InspectContentSourceSchemaPayload',
+    'InspectContentSourceSamplePayload',
+    'DiscoverContentSourceFilePayload',
+    'InspectContentSourceFilePayload',
+    'ContentSourceFileDownload',
+    'ContentSourceRoot',
+    'ContentSourceRootsDiscovery',
+    'ContentSourceFolder',
+    'ContentSourceFoldersDiscovery',
+    'ContentSourceLibrary',
+    'ContentSourceSiteDiscovery',
+    'ContentSourceColumn',
+    'ContentSourceContentType',
+    'ContentSourceSchemaDiscovery',
+    'ContentSourceSampleFile',
+    'ContentSourceContentTypeCount',
+    'ContentSourceSampleDiscovery',
+    'CustomRoleDefinition',
+    'CreateCustomRolePayload',
+    'UpdateCustomRolePayload',
+    'IntakeMediaAnalysisOverride',
+    'IntakeMediaAnalysisOverrides',
     'OidcFederationConnectionPayload',
     'OidcFederationConnection',
     'OAuthTokenExchangeRequest',
@@ -2883,6 +3227,9 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // so it has no component of its own to list.
     'User',
     'UpdateUserPayload',
+    'CreateUserPayload',
+    'IamFederationIdentity',
+    'BindIamUserFederationIdentityPayload',
     'DeleteByIdResult',
     'PrincipalIdentity',
     'SignupData',
@@ -3006,6 +3353,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // Derive membership so new provider schemas inherit this enforcement check automatically.
     'OpenAiImageGenerationOptions',
     'OpenAiImageGenerationMask',
+    'OpenAiImageSvgOptions',
     ...ModelOptionsSchema.options.map((schema) => {
         const id = schema.meta()?.id;
         if (!id) throw new Error('Model option schemas must declare a component id');
@@ -3046,6 +3394,18 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'FileMetadataQuery',
     'FileListQuery',
     'FileDeleteQuery',
+    'AbortUploadSessionPayload',
+    'AbortUploadSessionResponse',
+    'AzureBlockBlobUploadSession',
+    'CompletedUploadPart',
+    'CompleteUploadSessionPayload',
+    'CompleteUploadSessionResponse',
+    'CreateUploadSessionPayload',
+    'GcsResumableUploadSession',
+    'GetUploadPartUrlsPayload',
+    'S3MultipartUploadSession',
+    'UploadPartUrl',
+    'UploadPartUrlsResponse',
     'TaskSource',
     'TaskField',
     'Task',
@@ -3056,6 +3416,20 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // components. Listed because the strict policy is what an endpoint opting into
     // `rejectUndeclaredQuery` rejects against; `GET /tasks` does not opt in today.
     'ListTasksQuery',
+    'NotificationRef',
+    'NotificationOccurrenceAck',
+    'NotificationPayload',
+    'Notification',
+    'ListNotificationsQuery',
+    'ListNotificationsResponse',
+    'NotificationCounts',
+    'MarkNotificationsReadPayload',
+    'MarkAllNotificationsReadPayload',
+    'ArchiveNotificationsPayload',
+    'NotificationUpdateResult',
+    'NotificationChannelPreferences',
+    'NotificationPreferences',
+    'NotificationStreamEvent',
     'ColumnLayout',
     'ContentTypeEditingPolicy',
     'ContentObjectTypeItem',
@@ -3078,6 +3452,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'DashboardVersioningPayload',
     'PromoteDashboardVersionPayload',
     'DashboardVersionItem',
+    'ListDashboardsQuery',
+    'ListDashboardVersionsQuery',
     'DashboardLayout',
     'DashboardPanelPosition',
     'DashboardQuery',
@@ -3092,12 +3468,19 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'Dashboard',
     'CreateDashboardPayload',
     'UpdateDashboardPayload',
+    'ExportDashboardPayload',
+    'ExportDashboardPreviewPayload',
+    'DashboardExportError',
+    'DashboardExport',
     // Data stores. Map, array, enum and discriminated-union components carry no component-level
     // additionalProperties policy; every named object below is already closed in the published spec.
     'QueryValidationError',
     'QueryValidationPayload',
     'ListDataStoreVersionsQuery',
     'GetDataStoreTableQuery',
+    'GetDataStoreSchemaQuery',
+    'ListDataStoreSchemaHistoryQuery',
+    'CreateDataStoreDownloadUrlQuery',
     'DataIndex',
     'DataForeignKey',
     'DataColumnUpdate',
@@ -3117,6 +3500,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CreateSnapshotPayload',
     'DataStoreDownloadInfo',
     'CreateDataStorePayload',
+    'UpdateDataStorePayload',
+    'DataStoreVersioning',
     'QueryValidationResult',
     'DataColumn',
     'DataRelationship',
@@ -3191,6 +3576,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ProcessContextDefinition',
     'ProcessScriptInlineSource',
     'GenerationRunMetadata',
+    'ExtractionReport',
+    'ExtractionNormalization',
+    'ExtractionValidationError',
+    'ExtractionRepair',
     'ContentObjectUserPermissions',
     'RevisionInfo',
     'ContentSource',
@@ -3207,6 +3596,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CollectionChildrenUpdatePayload',
     'UpdateAgentArtifactContentResponse',
     'UpdateAgentArtifactContentPayload',
+    'TerminateAgentRunQuery',
     'TerminateAgentRunResponse',
     'AgentRunFeedbackPayload',
     'AgentRunFeedbackResponse',
@@ -3318,6 +3708,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ConversationFile',
     'Collection',
     'EventIngestChannel',
+    'NotificationSigning',
+    'NotificationSigningMutationResponse',
     'ContentObjectExportArtifact',
     // `ProcessState` is deliberately absent: the process engine round-trips five `_`-prefixed
     // bookkeeping fields (`_current_node`, `_previous_node`, `_transition_count`, `_node_entries`,
@@ -3335,6 +3727,19 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'SignalTask',
     'ChildWorkflowTask',
     'ActivityTask',
+    'DashboardElasticsearchHitsMapping',
+    'DashboardElasticsearchAggregationBucketsMapping',
+    'WorkflowObjectIdsInput',
+    'WorkflowFilesInput',
+    'WorkflowEventsHistory',
+    'WorkflowTasksHistory',
+    'WorkflowAgentHistory',
+    'AlterTableAddColumnOperation',
+    'AlterTableDropColumnOperation',
+    'AlterTableRenameColumnOperation',
+    'AlterTableModifyColumnOperation',
+    'AlterTableAddForeignKeyOperation',
+    'AlterTableDropForeignKeyOperation',
     'WorkflowRunEvent',
     'ViewNavigationResult',
     'ViewExecutionQueryPlan',
@@ -3378,6 +3783,18 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ViewHit',
     'ProcessResourcesDefinition',
     'ListEventDeliveriesResponse',
+    'DocumentIntakeFinishedEventData',
+    'AgentRunCompletedEventData',
+    'DataImportFinishedEventData',
+    'DashboardExportFinishedEventData',
+    'DocumentIntakeFinishedFeedItem',
+    'AgentRunCompletedFeedItem',
+    'AgentRunStatusChangedEventData',
+    'AgentRunStatusChangedFeedItem',
+    'DataImportFinishedFeedItem',
+    'DashboardExportFinishedFeedItem',
+    'PollEventFeedPayload',
+    'PollEventFeedResponse',
     'ObjectSearchResponse',
     'WorkflowRunWithDetails',
     'ViewSelectionConfiguration',
@@ -3423,6 +3840,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'OAuthProviderAuthorizeResponse',
     'OAuthProviderAccessTokenResponse',
     'OAuthProviderExchangePayload',
+    'OAuthProviderTokenRequest',
     'OAuthClientDisplayMetadata',
     'OAuthAuthorizeQuery',
     'CreateOAuthAuthorizationRequestPayload',
@@ -3430,6 +3848,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'OAuthAuthorizationRequestGeneratedApp',
     'OAuthLoginPayload',
     'OAuthLoginUserNotFoundResponse',
+    'OAuthLoginRequestNotFoundResponse',
     'OAuthLoginDecisionResponse',
     'ApproveOAuthAuthorizationRequestPayload',
     'OAuthGrantableScopesResponse',
@@ -3464,6 +3883,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'LoadBalancingEnvEntryConfig',
     'MediatorEnvConfig',
     'AIModel',
+    'AvailableAIModel',
     'RunAnalyticsQuery',
     'RunAnalyticsResult',
     'AnalyticsAxis',
@@ -3538,18 +3958,13 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ResolvedInteractionExecutionInfo',
     'FacetSpec',
     'ComputeInteractionFacetPayload',
-    'ImprovePromptPayloadConfig',
-    'ImprovePromptPayload',
-    'PromptImprovementResponse',
     'GenerateTestDataPayload',
-    'GenerateInteractionPayload',
-    'GeneratedInteractionDefinition',
-    'GeneratedInteractionPromptTemplate',
-    'GeneratedInteractionPromptSegment',
     'AgentRunnerOptions',
+    'AgentA2AOptions',
     'SkillContextTriggers',
     'InitialToolCall',
     'ConversationStripOptions',
+    'CompactConversationOptions',
     'StreamingOptions',
     'StreamingTelemetryContext',
     'ResolvedRuntimeConfig',
@@ -3562,6 +3977,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'PendingToolApprovalResults',
     'AgentResourceReference',
     'PendingMcpConnection',
+    'HeldMcpReconnect',
     'UsedSkill',
     'PlanTask',
     'Plan',
@@ -3597,7 +4013,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'RunListQuery',
     'CatalogTagQuery',
     'StoredCatalogInteractionsQuery',
+    'CatalogAgentSearchQuery',
+    'CatalogCallSearchQuery',
     'ResolveInteractionQuery',
+    'DeleteInteractionQuery',
     'ExecuteNamedInteractionQuery',
     'GetRunQuery',
     'ExecuteInteractionByEndpointQuery',
@@ -3627,7 +4046,11 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'OAuthMetadataResponse',
     'McpOAuthDisconnectResponse',
     'McpOAuthConnectResponse',
+    'McpOAuthExchangePayload',
     'OAuthAuthorizeResponse',
+    'AuthorizeRemoteMcpConnectionQuery',
+    'ReportMcpStepUpOutcomeRequest',
+    'ReportMcpStepUpOutcomeResponse',
     'SetMcpApiKeyRequest',
     'McpApiKeyStatus',
     'AuditMeter',
@@ -3641,6 +4064,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'AuditAggregationFilter',
     'AuditTrailResponse',
     'AuditAggregationQuery',
+    'AuditAggregationBatchQuery',
+    'AuditAggregationBatchResponse',
     'AuditAdoptionActiveDays',
     'AuditAdoptionBucket',
     'AuditAdoptionFilter',
@@ -3686,6 +4111,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'AuditTrailQuery',
     'ViewExperienceListQuery',
     'UpdateAppInstallationToolAllowlistPayload',
+    'UpdateAppInstallationToolPermissionsPayload',
     'UpdateAppInstallationOAuthApprovalPayload',
     'ValidateUrlResponse',
     'ValidateUrlRequest',
@@ -3695,6 +4121,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CreateAppVersionLaunchRequest',
     'CreateAppVersionLaunchResponse',
     'StartAppScaffoldResponse',
+    'AppScaffoldDevelopmentTask',
+    'AppScaffoldDevelopmentTaskRequest',
     'StartAppBuildResponse',
     'AppDevelopmentTask',
     'AppInstallationProviderBinding',
@@ -3709,8 +4137,13 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'InCodeTypeRef',
     'StoredTypeRef',
     'DeleteAppVersionResponse',
+    'AppDeleteQuery',
     'AppDeleteSummary',
     'AppRepoBranch',
+    'CreateAppRepoBranchRequest',
+    'AppRepoCommitsQuery',
+    'AppRepoFileQuery',
+    'AppRepoTreeQuery',
     'AppRepoDocumentCommit',
     'AppVersionGitSource',
     'StartAppScaffoldRequest',
@@ -3734,6 +4167,9 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'AppInstanceAvailability',
     'AppOAuthClientConfig',
     'AppDevelopmentTaskDetails',
+    'AppDevelopmentTaskOutcome',
+    'AppDevelopmentTaskRetry',
+    'AppDevelopmentTaskVersion',
     'AppInstallationsQuery',
     'AppsQuery',
     'AppInstallationProjectsQuery',
@@ -3769,7 +4205,11 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'WebsiteCredentialFillResponse',
     'WebsiteCredentialFillRequest',
     'DeleteSecretResponse',
+    'ToolSecretDetails',
+    'CreateToolSecret',
+    'UpdateToolSecret',
     'WebsiteCredentialMetadata',
+    'AppMcpProfile',
     'AppManifestData',
     'UpdateAppPayload',
     'WebsiteCredentialMetadataUpdate',
@@ -3824,6 +4264,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ActivityPropertyDefinition',
     'ActivityDefinition',
     'ActivityCatalog',
+    'SubscriptionWorkflowDefinition',
+    'SubscriptionWorkflowCatalog',
     'WorkflowInteractionVars',
     'ListWorkflowInteractionsResponse',
 ]);

@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { AgentMessageType } from '@vertesia/common';
+import { AgentMessageType, type McpConnectUxConfig } from '@vertesia/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from '../../../__tests__/axe-helper.js';
 import { renderWithProviders } from '../../../__tests__/test-utils.js';
 import { AgentRequestInputOverlay } from './AgentRequestInputOverlay';
 import type { RequestInputMessageWithUx } from './ModernAgentOutput/requestInputMessages';
@@ -23,6 +24,14 @@ vi.mock('../../oauth/RemoteMcpConnectionButton.js', () => ({
     RemoteMcpConnectionButton: ({ onAuthChange }: { onAuthChange: () => void }) => (
         <button type="button" onClick={onAuthChange}>
             Connect
+        </button>
+    ),
+}));
+
+vi.mock('../../oauth/McpStepUpButton.js', () => ({
+    McpStepUpButton: ({ onGranted, requiredScope }: { onGranted: () => void; requiredScope: string }) => (
+        <button type="button" onClick={onGranted}>
+            Grant {requiredScope}
         </button>
     ),
 }));
@@ -195,6 +204,25 @@ describe('AgentRequestInputOverlay', () => {
         });
     });
 
+    it('asks a connected user to grant the refused scope, and resumes once they reconnect', () => {
+        const onMcpConnected = vi.fn();
+        const message = createMcpRequestMessage();
+        const ux = (message.details as { ux: { mcp_connect: McpConnectUxConfig } }).ux;
+        ux.mcp_connect = { ...ux.mcp_connect, required_scope: 'write:jira-work', refused_tool: 'jira__create_issue' };
+
+        renderWithProviders(
+            <AgentRequestInputOverlay message={message} onSendMessage={vi.fn()} onMcpConnected={onMcpConnected} />,
+        );
+
+        expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Grant write:jira-work' }));
+
+        expect(mocks.getCollectionStatus).not.toHaveBeenCalled();
+        expect(onMcpConnected).toHaveBeenCalledWith(expect.objectContaining({ required_scope: 'write:jira-work' }), {
+            request_input_response: { request_id: 'request-mcp-1' },
+        });
+    });
+
     it('sends a commented tool approval denial with structured metadata', () => {
         const onSendMessage = vi.fn();
 
@@ -263,5 +291,126 @@ describe('AgentRequestInputOverlay', () => {
 
         expect(screen.getByText('Approve Write Artifact: quotes.md?')).not.toBeNull();
         expect(screen.queryByText('Approve Write Artifact: name quotes.md?')).toBeNull();
+    });
+
+    it('shows a tool approval to a read-only viewer without any way to answer it', () => {
+        renderWithProviders(<AgentRequestInputOverlay message={createToolApprovalRequestMessage()} readOnly />);
+
+        expect(screen.getByText('Approve Write Artifact: quotes.md?')).not.toBeNull();
+        expect(
+            screen.getByText('The agent is waiting for a response from someone allowed to act on this run.'),
+        ).not.toBeNull();
+        expect(screen.queryAllByRole('button')).toHaveLength(0);
+        expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    });
+
+    it('shows an MCP connection request to a read-only viewer without the connect or decline controls', () => {
+        renderWithProviders(<AgentRequestInputOverlay message={createMcpRequestMessage()} readOnly />);
+
+        expect(screen.getByText('Connect to Jira to continue.')).not.toBeNull();
+        expect(screen.queryAllByRole('button')).toHaveLength(0);
+    });
+
+    describe('tool call arguments', () => {
+        function createUpdateTypeMessage(): RequestInputMessageWithUx {
+            const message = createToolApprovalRequestMessage();
+            message.message = 'Approve Content Types: Create or Update Type: Policy Directive?';
+            message.details.tool_approval = {
+                tool_name: 'create_or_update_type',
+                tool_title: 'Content Types: Create or Update Type',
+                target: 'name:Policy Directive',
+                approval_key: 'create_or_update_type:name:Policy Directive',
+                input: {
+                    name: 'Policy Directive',
+                    description: `Rewritten description. ${'More words. '.repeat(30)}`,
+                    api_key: '[REDACTED]',
+                    tags: ['policy', 'directive'],
+                    object_schema: {
+                        type: 'object',
+                        properties: { title: { type: 'string' }, status: { type: 'string', enum: ['draft', 'final'] } },
+                    },
+                    is_chunkable: false,
+                    notes: null,
+                },
+            };
+            return message;
+        }
+
+        it('shows the arguments without opening the editor, the rest behind a toggle', () => {
+            renderWithProviders(
+                <AgentRequestInputOverlay message={createUpdateTypeMessage()} onSendMessage={vi.fn()} />,
+            );
+
+            const section = screen.getByRole('region', { name: 'Arguments of this call' });
+            expect(section.textContent).toContain('Policy Directive');
+            expect(section.textContent).toContain('Rewritten description.');
+            expect(section.textContent).toContain('Redacted');
+            expect(section.textContent).not.toContain('[REDACTED]');
+            expect(screen.queryByText('Schema with 2 properties')).toBeNull();
+
+            const toggle = screen.getByRole('button', { name: 'Show all 7 arguments' });
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            fireEvent.click(toggle);
+
+            expect(screen.getByText('Schema with 2 properties')).not.toBeNull();
+            expect(screen.getByText(/one of draft, final/)).not.toBeNull();
+            expect(screen.getByText('2 items')).not.toBeNull();
+            expect(screen.getByRole('button', { name: 'Show fewer arguments' }).getAttribute('aria-expanded')).toBe(
+                'true',
+            );
+        });
+
+        it('clamps a long text until the reader expands it', () => {
+            renderWithProviders(
+                <AgentRequestInputOverlay message={createUpdateTypeMessage()} onSendMessage={vi.fn()} />,
+            );
+
+            const more = screen.getByRole('button', { name: 'Show more' });
+            const text = document.getElementById(more.getAttribute('aria-controls') ?? '');
+            expect(text?.className).toContain('line-clamp-3');
+            fireEvent.click(more);
+            expect(text?.className).not.toContain('line-clamp-3');
+        });
+
+        it('titles the prompt with the summary the tool declares', () => {
+            const message = createToolApprovalRequestMessage();
+            message.details.tool_approval = {
+                tool_name: 'content_source_set_sample',
+                tool_title: 'Content Source: Set Sample',
+                action_summary: 'Content Source: Set Sample: sync a sample of about 10% of the files',
+                summary: 'sync a sample of about 10% of the files',
+                approval_key: 'content_source_set_sample:abc',
+                input: { content_source_id: 'cs1', sample_percent: 10 },
+            };
+
+            renderWithProviders(<AgentRequestInputOverlay message={message} onSendMessage={vi.fn()} />);
+
+            expect(
+                screen.getByText('Approve Content Source: Set Sample: sync a sample of about 10% of the files?'),
+            ).not.toBeNull();
+            expect(screen.getByText('Content source ID')).not.toBeNull();
+        });
+
+        it('drops the placeholder older prompts carry in their title', () => {
+            const message = createToolApprovalRequestMessage();
+            message.details.tool_approval = {
+                tool_name: 'run_intake',
+                action_summary: 'Run Intake: tool action',
+                approval_key: 'run_intake:abc',
+            };
+
+            renderWithProviders(<AgentRequestInputOverlay message={message} onSendMessage={vi.fn()} />);
+
+            expect(screen.getByText('Approve Run Intake?')).not.toBeNull();
+        });
+
+        it('has no accessibility violations', async () => {
+            const { container } = renderWithProviders(
+                <AgentRequestInputOverlay message={createUpdateTypeMessage()} onSendMessage={vi.fn()} />,
+            );
+            fireEvent.click(screen.getByRole('button', { name: 'Show all 7 arguments' }));
+
+            expect(await axe(container)).toHaveNoViolations();
+        });
     });
 });

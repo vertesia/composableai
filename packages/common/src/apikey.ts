@@ -1,6 +1,6 @@
 import type { PropertyConditions } from './access-control.js';
 import type { UserGroupRef } from './group.js';
-import type { ProjectRef, SystemRoles } from './project.js';
+import type { ProjectRef } from './project.js';
 import type { AccountRef } from './user.js';
 import type * as Wire from './wire-types.generated.js';
 
@@ -73,6 +73,11 @@ export type AuthTokenResponse = Wire.AuthTokenResponse;
 export type ApiKeyListQuery = Wire.ApiKeyListQuery;
 
 export interface AuthTokenPayload {
+    /**
+     * JWT contract version. Newly issued access tokens include the issuer's current JWT_VERSION.
+     * Version 0 is the initial contract; the field remains optional for older tokens, where absence means 0.
+     */
+    version?: number;
     credential_scope?: 'project' | 'account';
     credential_profile?: 'account_admin_v1';
     delegation?: import('./delegation.js').DelegationTokenClaim;
@@ -84,11 +89,13 @@ export interface AuthTokenPayload {
     type: PrincipalType;
     account: AccountRef;
 
-    account_roles: SystemRoles[];
+    /** Assigned built-in names or c:<name> references. Authorization uses account_permissions. */
+    account_roles: string[];
     accounts: AccountRef[];
 
     project?: ProjectRef;
-    project_roles?: SystemRoles[];
+    /** Assigned built-in names or c:<name> references. Authorization uses permissions. */
+    project_roles?: string[];
 
     /**
      * The app names enabled for this token. Defaults to an empty array if no apps are enabled.
@@ -135,8 +142,11 @@ export interface AuthTokenPayload {
      * @deprecated Read `abac` first and fall back to this field.
      */
     content_security?: ContentSecurity;
-    /** Scoped ABAC conditions keyed by operation. */
-    abac?: ContentSecurity;
+    /**
+     * Scoped ABAC conditions keyed by operation, or an opaque reference to conditions stored by STS.
+     * Resource servers resolve references after verifying the JWT and before constructing a principal.
+     */
+    abac?: ContentSecurity | string;
 
     /**
      * API endpoints information to be used with this token.
@@ -157,8 +167,22 @@ export interface AuthTokenPayload {
     exp: number; //expires in (EPOC seconds)
     tags?: string[]; //tags
 
-    permissions?: string[]; //permissions
-    scopes?: string[]; //scopes
+    /**
+     * Final effective platform permissions, after role expansion and any credential/OAuth limits.
+     * New access tokens always include this together with `account_permissions`. Older OAuth
+     * tokens carry only `permissions`, where it is a scope cap rather than resolved authority.
+     */
+    permissions?: string[];
+    /**
+     * Effective permissions backed by account-level grants, always a subset of `permissions`.
+     * Its presence identifies the normalized permission contract; an empty array grants no
+     * account-level authority. Legacy access tokens (issued before permission normalization)
+     * lack this claim, so consumers must resolve their roles and apply any OAuth permission cap.
+     * Raw issuer payloads also omit it until mint-time permission resolution is complete.
+     */
+    account_permissions?: string[];
+    /** Standard OAuth space-delimited scope claim. */
+    scope?: string;
 
     /**
      * Service caller information for agent and service account tokens.

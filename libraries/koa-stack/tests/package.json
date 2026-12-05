@@ -12,18 +12,18 @@
     },
     "keywords": [],
     "author": "stefanescu.bogdan@gmail.com",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "dependencies": {
         "@koa-stack/body": "workspace:*",
         "@koa-stack/router": "workspace:*",
         "@koa-stack/server": "workspace:*",
-        "koa": "^3.2.1"
+        "koa": "^3.3.0"
     },
     "devDependencies": {
         "@types/koa": "^3.0.3",
         "@types/supertest": "^7.2.1",
         "@vertesia/tsconfig": "workspace:*",
-        "supertest": "^7.3.1",
+        "supertest": "^7.3.2",
         "typescript": "catalog:",
         "vitest": "catalog:"
     }

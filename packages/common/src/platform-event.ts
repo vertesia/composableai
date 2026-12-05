@@ -142,8 +142,8 @@ export interface EventSubscription {
     updated_at?: string;
     migrated_from_workflow_rule_id?: string;
     /**
-     * System subscription ID replaced by this stored subscription. Set only for
-     * tenant-specific system overrides created by migrations or platform code.
+     * System subscription ID fully replaced by this stored project subscription.
+     * Disabling the replacement keeps the default suppressed; deleting it restores the default.
      */
     overrides_system_subscription_id?: string;
     /**
@@ -152,7 +152,12 @@ export interface EventSubscription {
     customer_override?: boolean;
 }
 
+export type IntakeMediaAnalysisOverride = Wire.IntakeMediaAnalysisOverride;
+export type IntakeMediaAnalysisOverrides = Wire.IntakeMediaAnalysisOverrides;
+
 export interface CreateEventSubscriptionPayload {
+    /** Fully replaces a code-defined system subscription in this project. Immutable after creation. */
+    overrides_system_subscription_id?: string;
     name: string;
     description?: string;
     scope?: 'account' | 'project';
@@ -191,6 +196,39 @@ export type ListEventDeliveriesPayload = Wire.ListEventDeliveriesPayload;
 export type ListEventDeliveriesResponse = Wire.ListEventDeliveriesResponse;
 
 export type StreamEventDeliveriesQuery = Wire.StreamEventDeliveriesQuery;
+
+/** An event type of the project event feed. */
+export type EventFeedType = Wire.EventFeedType;
+
+/** What the feed tells of a document whose intake ended. */
+export type DocumentIntakeFinishedEventData = Wire.DocumentIntakeFinishedEventData;
+
+/** What the feed tells of a completed agent run. */
+export type AgentRunCompletedEventData = Wire.AgentRunCompletedEventData;
+
+/** What the feed tells of a data store import that ended. */
+export type DataImportFinishedEventData = Wire.DataImportFinishedEventData;
+
+/** What the feed tells of a dashboard render that ended. */
+export type DashboardExportFinishedEventData = Wire.DashboardExportFinishedEventData;
+
+export type DocumentIntakeFinishedFeedItem = Wire.DocumentIntakeFinishedFeedItem;
+
+export type AgentRunCompletedFeedItem = Wire.AgentRunCompletedFeedItem;
+export type AgentRunFeedStatus = Wire.AgentRunFeedStatus;
+export type AgentRunStatusChangedEventData = Wire.AgentRunStatusChangedEventData;
+export type AgentRunStatusChangedFeedItem = Wire.AgentRunStatusChangedFeedItem;
+
+export type DataImportFinishedFeedItem = Wire.DataImportFinishedFeedItem;
+
+export type DashboardExportFinishedFeedItem = Wire.DashboardExportFinishedFeedItem;
+
+/** One event of the project event feed, with only the details a reader of its resource may see. */
+export type EventFeedItem = Wire.EventFeedItem;
+
+export type PollEventFeedPayload = Wire.PollEventFeedPayload;
+
+export type PollEventFeedResponse = Wire.PollEventFeedResponse;
 
 export interface EventDeliveryStreamItem {
     cursor: string;

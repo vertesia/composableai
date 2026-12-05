@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type * as Wire from '../wire-types.generated.js';
+import { OBJECT_ID_PATTERN, OPTIONAL_OBJECT_ID_PATTERN } from './schema-primitives.js';
 
 /**
  * Runtime API schemas for the IAM user-group endpoints.
@@ -76,9 +77,26 @@ export const ListUserGroupsQuerySchema = z
         tags: z.array(z.string()).optional(),
         limit: z.number().optional(),
         offset: z.number().optional(),
-        project: z.string().optional(),
+        // Cast to an ObjectId, so any other value is refused with a 400; an empty one is no filter.
+        project: z.string().regex(OPTIONAL_OBJECT_ID_PATTERN).optional(),
     })
     .meta({ id: 'ListUserGroupsQuery' });
+
+/**
+ * What both payloads write into the group, where the model stores tags as required strings and projects as ObjectIds:
+ * an empty tag or a project that is not an ObjectId is refused with a 400.
+ */
+const groupPayloadFields = {
+    tags: z.array(z.string().min(1)),
+    allowed_projects: z
+        .array(z.string().regex(OBJECT_ID_PATTERN))
+        .optional()
+        .meta({
+            description:
+                'Projects this group is allowed to be used in, as project IDs. When empty or absent the group is ' +
+                'org-wide.',
+        }),
+};
 
 /**
  * Both payloads are picked from {@link UserGroupSchema}, for the same reason `UserRef` is: they are
@@ -103,12 +121,13 @@ const UserGroupWritableSchema = UserGroupSchema.pick({
  * request semantics differ (a `null` that clears a value, a coercion, a request-only bound) has to be
  * overridden the same way instead of inherited.
  */
-export const CreateUserGroupPayloadSchema = UserGroupWritableSchema.partial({ tags: true })
+export const CreateUserGroupPayloadSchema = UserGroupWritableSchema.extend({ tags: groupPayloadFields.tags })
+    .partial({ tags: true })
     .extend({
-        allowed_projects: z
-            .array(z.string())
-            .optional()
-            .meta({ description: 'Restrict the new group to the given projects (empty/absent = org-wide).' }),
+        name: z.string().min(1),
+        allowed_projects: groupPayloadFields.allowed_projects.meta({
+            description: 'Restrict the new group to the given projects (empty/absent = org-wide).',
+        }),
     })
     .meta({ id: 'CreateUserGroupPayload' });
 
@@ -130,7 +149,10 @@ export const UpdateUserGroupPayloadSchema = UserGroupSchema.pick({
     compartments: true,
     allowed_projects: true,
 })
+    .extend(groupPayloadFields)
     .partial({ tags: true })
+    // Only the payloads refuse an empty name: the `UserGroup` response keeps whatever is stored.
+    .extend({ name: z.string().min(1) })
     .meta({ id: 'UpdateUserGroupPayload' });
 
 /**
@@ -139,12 +161,12 @@ export const UpdateUserGroupPayloadSchema = UserGroupSchema.pick({
  *
  * Picked from {@link UserGroupSchema} for the same reason the payloads are — it is a subset of the
  * group, not a parallel shape — and the subset is decided by what an authorization decision needs:
- * identity (`id`, `name`), the dynamic-matching input (`tags`, `properties`) and the BLP inputs
- * (`clearance`, `compartments`, `allowed_projects`). `account` and the audit fields are deliberately
- * out: a token is not a place to restate who edited a group.
+ * identity (`id`, `name`), dynamic properties and the BLP inputs (`clearance`, `compartments`,
+ * `allowed_projects`). `account` and the audit fields are deliberately out: a token is not a place
+ * to restate who edited a group.
  *
- * `tags` is optional here while the group always has them, matching the payloads: the token mapper
- * omits an empty list rather than emitting one.
+ * `tags` remains optional for compatibility with older tokens. Current token producers use tags
+ * while resolving principal sets at mint time, then omit them from the signed payload.
  *
  * This is NOT the Mongoose projection that feeds it. The projection is a `select()` string that lives
  * beside its query — token-server has one, studio-server's resource-reference endpoint has a

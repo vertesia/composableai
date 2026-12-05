@@ -22,13 +22,23 @@ import {
 import { PromptSegmentDefType, PromptStatus, TemplateType } from '../prompt.js';
 import { AgentToolApprovalModes } from '../store/agent-approval.js';
 import { LlmCallType } from '../workflow-analytics.js';
+import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { ProjectRefSchema } from './apikey.js';
 import { ExecutionEnvironmentRefSchema } from './environment.js';
 import { InferenceProfileIdSchema, InferenceProfileSnapshotSchema } from './inference-profile.js';
 import { AccountRefSchema } from './invites.js';
 import { ProcessAgentExecutionPolicySchema } from './process-agent-policy.js';
 import { AgentBudgetConfigurationSchema, AgentCheckpointConfigurationSchema } from './project-configuration.js';
-import { EditRevisionSchema, ExpectedEditRevisionSchema, PageCountSchema } from './schema-primitives.js';
+import {
+    EditRevisionSchema,
+    ExpectedEditRevisionSchema,
+    MONGO_FACETS_DESCRIPTION,
+    mongoFacetsRule,
+    OBJECT_ID_PATTERN,
+    OPTIONAL_OBJECT_ID_PATTERN,
+    PageCountSchema,
+    positiveHttpTimeoutRule,
+} from './schema-primitives.js';
 import { InteractionExecutionConfigurationSchema, RunDataStorageLevelSchema } from './store.js';
 
 /**
@@ -77,12 +87,39 @@ export const PendingMcpConnectionSchema = z
             .meta({ description: 'Manifest description of what the server provides (used for discovery).' })
             .optional(),
         namespace: z.string().meta({ description: 'Tool-name prefix for this collection.' }).optional(),
+        required_scope: z
+            .string()
+            .meta({
+                description:
+                    'The scope the server refused a tool call for (`insufficient_scope`): reconnecting asks for it too.',
+            })
+            .optional(),
+        refused_tool: z.string().meta({ description: 'The tool the server refused for `required_scope`.' }).optional(),
     })
     .meta({
         id: 'PendingMcpConnection',
         description:
             "An MCP server the user can connect to but hasn't yet (active + accessible, no OAuth token). Built at tool-discovery time and stored on the conversation state so the agent can discover it (by description) and ask the user to connect.",
     });
+
+export const HeldMcpReconnectSchema = PendingMcpConnectionSchema.extend({
+    held_at: z
+        .string()
+        .meta({
+            format: 'date-time',
+            description: 'When the hold was made: only an answer from the user after this time releases it.',
+        })
+        .optional(),
+    answered: z
+        .boolean()
+        .meta({ description: 'Whether the user has answered since the hold was made, so it can be offered again.' })
+        .optional(),
+}).meta({
+    id: 'HeldMcpReconnect',
+    description:
+        "A reconnect held for the user's answer after an MCP server refused a tool's scope again following a " +
+        'reconnect.',
+});
 
 export const ModelSourceSchema = z
     .enum(ModelSource)
@@ -170,6 +207,14 @@ export const UsedSkillSchema = z
         system_packages: z
             .array(z.string())
             .meta({ description: 'System-level packages to install via sudo apt-get (e.g., ["poppler-utils"])' })
+            .optional(),
+        content_digest: z
+            .string()
+            .meta({
+                description:
+                    'Digest of the instructions the skill returned when it was first loaded in the run, to tell ' +
+                    'skill versions apart. Absent on skills tracked before the digest existed.',
+            })
             .optional(),
     })
     .meta({ id: 'UsedSkill', description: 'Skill metadata tracked when a skill is used' });
@@ -353,6 +398,16 @@ export const SchemaRefSchema = z
 export const RateLimitRequestResponseSchema = z
     .strictObject({
         delay_ms: z.number(),
+        rate_limit_grant: z
+            .string()
+            .meta({
+                description:
+                    'Opaque token for the slot this request holds: admitted when `delay_ms` is 0, otherwise queued ' +
+                    'until the caller asks again after the delay. Once admitted, send it back unchanged as ' +
+                    '`workflow.rate_limit_id` when executing, so completion releases exactly this slot. Absent when ' +
+                    'the request holds no slot.',
+            })
+            .optional(),
     })
     .meta({ id: 'RateLimitRequestResponse' });
 
@@ -398,7 +453,7 @@ export const InteractionsExportPayloadSchema = z
             })
             .optional(),
         tags: z.array(z.string()).optional(),
-        versions: z.array(z.union([z.number(), z.literal('draft'), z.literal('latest')])).optional(),
+        versions: z.array(z.union([z.number(), z.literal('draft')])).optional(),
     })
     .meta({ id: 'InteractionsExportPayload' });
 
@@ -449,6 +504,12 @@ const SERVER_OWNED_PROMPT_FIELD_KEYS = Object.fromEntries(
     SERVER_OWNED_PROMPT_FIELDS.map((field) => [field, true as const]),
 ) as Record<(typeof SERVER_OWNED_PROMPT_FIELDS)[number], true>;
 
+// A payload's `parent` is stored as a reference to another prompt, so anything but an ObjectId fails the cast.
+const promptParentIdSchema = z
+    .string()
+    .regex(/^[a-fA-F0-9]{24}$/)
+    .meta({ description: 'The ID of the prompt this one derives from, as 24 hexadecimal characters.' });
+
 // Keep the published property order stable. OpenAPI Generator uses it for required Go constructor
 // arguments. Zod's `.pick()` builds the projected shape in mask order, whereas `.omit()` preserves
 // the full response model's order and would change this constructor when that model is reorganized.
@@ -464,11 +525,26 @@ export const PromptTemplateCreatePayloadSchema = PromptTemplateSchema.pick({
     content: true,
     content_type: true,
     inputSchema: true,
-}).meta({ id: 'PromptTemplateCreatePayload' });
+})
+    // The stored prompt requires both, so an empty one is refused. `extend` keeps each field's position, which
+    // the Go constructor follows.
+    .extend({
+        name: z.string().min(1),
+        parent: promptParentIdSchema.optional(),
+        content: z.string().min(1),
+    })
+    .meta({ id: 'PromptTemplateCreatePayload' });
 
 export const PromptTemplateUpdatePayloadSchema = PromptTemplateSchema.omit(SERVER_OWNED_PROMPT_FIELD_KEYS)
     .partial()
-    .extend({ expected_edit_revision: ExpectedEditRevisionSchema })
+    // An update writes only what it carries, but a name or content it carries keeps the create bounds: the stored
+    // prompt requires both.
+    .extend({
+        name: z.string().min(1).optional(),
+        content: z.string().min(1).optional(),
+        parent: promptParentIdSchema.optional(),
+        expected_edit_revision: ExpectedEditRevisionSchema,
+    })
     .meta({ id: 'PromptTemplateUpdatePayload' });
 
 export const CachePolicySchema = z
@@ -492,7 +568,14 @@ export const InteractionForkPayloadSchema = z
         newName: z.string().optional(),
         keepTags: z.boolean().optional(),
         forkPrompts: z.boolean().optional(),
-        targetProject: z.string().optional(),
+        targetProject: z
+            .string()
+            .regex(OBJECT_ID_PATTERN)
+            .meta({
+                description:
+                    'The project to fork into, as its 24-hexadecimal-character ID. Defaults to the current one.',
+            })
+            .optional(),
     })
     .meta({ id: 'InteractionForkPayload' });
 
@@ -536,38 +619,7 @@ export const InteractionEndpointQuerySchema = z
     })
     .meta({ id: 'InteractionEndpointQuery', description: 'The payload to query the interaction endpoints' });
 
-export const ImprovePromptPayloadConfigSchema = z
-    .strictObject({
-        config: InteractionExecutionConfigurationSchema,
-    })
-    .meta({ id: 'ImprovePromptPayloadConfig' });
-
-export const ImprovePromptPayloadSchema = z
-    .strictObject({
-        config: InteractionExecutionConfigurationSchema,
-        interaction_name: z.string(),
-        context: z.string().optional(),
-        prompt: z.array(
-            z.strictObject({
-                name: z.string(),
-                content: z.string(),
-            }),
-        ),
-        result_schema: JSONSchemaSchema.optional(),
-    })
-    .meta({ id: 'ImprovePromptPayload' });
-
 export const GeneratedTestDataRecordSchema = z.object({}).catchall(z.unknown()).meta({ id: 'GeneratedTestDataRecord' });
-
-export const GeneratedInteractionPromptTemplateSchema = z
-    .strictObject({
-        role: z.enum(['safety', 'system', 'user']),
-        name: z.string(),
-        content: z.string(),
-        content_type: z.literal('jst'),
-        inputSchema: JSONSchemaSchema,
-    })
-    .meta({ id: 'GeneratedInteractionPromptTemplate' });
 
 export const GenerateTestDataPayloadSchema = z
     .strictObject({
@@ -575,14 +627,7 @@ export const GenerateTestDataPayloadSchema = z
         count: z.number().optional(),
         config: InteractionExecutionConfigurationSchema,
     })
-    .meta({ id: 'GenerateTestDataPayload' });
-
-export const GenerateInteractionPayloadSchema = z
-    .strictObject({
-        description: z.string(),
-        config: InteractionExecutionConfigurationSchema,
-    })
-    .meta({ id: 'GenerateInteractionPayload' });
+    .meta({ id: 'GenerateTestDataPayload', ...positiveHttpTimeoutRule });
 
 export const InteractionSearchQuerySchema = z
     .strictObject({
@@ -602,6 +647,40 @@ export const InteractionSearchQuerySchema = z
         is_sub_agent: z.boolean().optional(),
     })
     .meta({ id: 'InteractionSearchQuery' });
+
+// The list routes split each `status` occurrence on commas, trim every item and drop the blank ones; each item left
+// must be an interaction status. The pattern states that reading of one occurrence.
+const INTERACTION_STATUS_ITEM = `\\s*(?:(?:${Object.values(InteractionStatus).join('|')})\\s*)?`;
+const INTERACTION_STATUS_FILTER_PATTERN = new RegExp(`^${INTERACTION_STATUS_ITEM}(?:,${INTERACTION_STATUS_ITEM})*$`);
+
+// The query of the interaction list routes, which refuse a page that is not a whole number or a size below one. The
+// facet payload carries InteractionSearchQuery and ignores its page and status rule, so the bounds are the list
+// routes' alone.
+export const InteractionListQuerySchema = InteractionSearchQuerySchema.extend({
+    status: z
+        .array(z.string().regex(INTERACTION_STATUS_FILTER_PATTERN))
+        .meta({
+            description:
+                `Filter by status: ${Object.values(InteractionStatus).join(', ')}. ` +
+                'Each value may list several, separated by commas.',
+        })
+        .optional(),
+    // The routes read the version with parseInt, which takes leading whitespace and a sign and ignores what follows
+    // the digits; an empty value is no filter. Anything else is refused, so the pattern states exactly that.
+    version: z
+        .string()
+        .regex(/^(?:\s*[+-]?\d[\s\S]*)?$/)
+        .meta({ description: 'Filter by version number. Must start with an integer.' })
+        .optional(),
+    // The routes cast a non-empty environment to an ObjectId, and an empty one applies no filter.
+    environment: z
+        .string()
+        .regex(OPTIONAL_OBJECT_ID_PATTERN)
+        .meta({ description: 'Environment ID, as 24 hexadecimal characters. An empty string applies no filter.' })
+        .optional(),
+    limit: z.number().min(1).max(Number.MAX_SAFE_INTEGER).multipleOf(1).optional(),
+    offset: z.number().min(0).max(Number.MAX_SAFE_INTEGER).multipleOf(1).optional(),
+}).meta({ id: 'InteractionListQuery' });
 
 export const AsyncExecutionResultSchema = z
     .strictObject({
@@ -654,7 +733,11 @@ export const RunSearchQuerySchema = z
         limit: z.number().optional(),
         offset: z.number().optional(),
         interaction: z.string().optional(),
-        environment: z.string().optional(),
+        environment: z
+            .string()
+            .regex(/^(?:[a-fA-F0-9]{24})?$/)
+            .meta({ description: 'Environment id, as 24 hexadecimal characters. An empty string applies no filter.' })
+            .optional(),
         model: z.string().optional(),
         tags: z.array(z.string()).optional(),
         exclude_tags: z
@@ -666,7 +749,14 @@ export const RunSearchQuerySchema = z
             .optional(),
         query: z.string().optional(),
         default_query_path: z.string().optional(),
-        parent: z.array(z.string()).optional(),
+        parent: z
+            .array(z.string().regex(/^(?:[a-fA-F0-9]{24}|false)$/))
+            .meta({
+                description:
+                    'Parent run ids, as 24 hexadecimal characters. The legacy value `false` selects root runs, like ' +
+                    '`is_root`; it cannot be combined with a parent id.',
+            })
+            .optional(),
         is_root: z.boolean().optional(),
         object: z.string().optional(),
         start: z.string().optional(),
@@ -675,7 +765,10 @@ export const RunSearchQuerySchema = z
         created_by: z.string().optional(),
         workflow_run_ids: z.array(z.string()).optional(),
         workflow_ids: z.array(z.string()).optional(),
-        run_ids: z.array(z.string()).optional(),
+        run_ids: z
+            .array(z.string().regex(/^[a-fA-F0-9]{24}$/))
+            .meta({ description: 'Run ids, as 24 hexadecimal characters.' })
+            .optional(),
         is_agent: z.boolean().optional(),
     })
     .meta({ id: 'RunSearchQuery' });
@@ -699,6 +792,16 @@ export const RunSearchQuerySchema = z
  * applied them, so publishing them would restate the same kind of promise this component exists to
  * remove. They are still accepted and ignored, exactly as before.
  */
+// The list route splits each `parent` occurrence on commas, trims every item and drops the blank ones; each item left
+// is cast to an ObjectId, except the legacy `false`.
+const RUN_PARENT_FILTER_ITEM = '\\s*(?:(?:[0-9a-fA-F]{24}|false)\\s*)?';
+const RUN_PARENT_FILTER_PATTERN = new RegExp(`^${RUN_PARENT_FILTER_ITEM}(?:,${RUN_PARENT_FILTER_ITEM})*$`);
+// `environment` is split the same way, and each item left is cast to an ObjectId.
+const RUN_ENVIRONMENT_FILTER_ITEM = '\\s*(?:[0-9a-fA-F]{24}\\s*)?';
+const RUN_ENVIRONMENT_FILTER_PATTERN = new RegExp(
+    `^${RUN_ENVIRONMENT_FILTER_ITEM}(?:,${RUN_ENVIRONMENT_FILTER_ITEM})*$`,
+);
+
 export const RunListQuerySchema = z
     .strictObject({
         // Already published as `integer`, so these keep that type and only gain the lower bound a find
@@ -710,12 +813,24 @@ export const RunListQuerySchema = z
             .meta({ description: 'Interaction ids, or in-code interaction names, to filter by.' })
             .optional(),
         model: z.array(z.string()).meta({ description: 'Model ids to filter by.' }).optional(),
-        environment: z.array(z.string()).meta({ description: 'Environment ids to filter by.' }).optional(),
+        environment: z
+            .array(z.string().regex(RUN_ENVIRONMENT_FILTER_PATTERN))
+            .meta({
+                description:
+                    'Environment ids to filter by, as 24 hexadecimal characters; each value may list several, ' +
+                    'separated by commas.',
+            })
+            .optional(),
         status: z.array(ExecutionRunStatusSchema).meta({ description: 'Run statuses to filter by.' }).optional(),
         tag: z.array(z.string()).meta({ description: 'Run tags to filter by.' }).optional(),
         parent: z
-            .array(z.string())
-            .meta({ description: 'Parent run ids to filter by. Mutually exclusive with `is_root=true`.' })
+            .array(z.string().regex(RUN_PARENT_FILTER_PATTERN))
+            .meta({
+                description:
+                    'Parent run ids to filter by, as 24 hexadecimal characters; each value may list several, ' +
+                    'separated by commas. The legacy value `false` selects root runs. Mutually exclusive with ' +
+                    '`is_root=true`.',
+            })
             .optional(),
         is_root: z
             .boolean()
@@ -751,6 +866,8 @@ export const ResolvedRuntimeConfigSchema = z
         model_options: ModelOptionsSchema.optional(),
     })
     .meta({ id: 'ResolvedRuntimeConfig', description: 'Resolved runtime configuration for an interaction' });
+
+export { AgentA2AOptionsSchema };
 
 export const AgentRunnerOptionsSchema = z
     .strictObject({
@@ -811,6 +928,10 @@ export const AgentRunnerOptionsSchema = z
         budget: AgentBudgetConfigurationSchema.meta({
             description:
                 "Per-agent token budget. Field-wise it overrides the project's `configuration.agent.budget`; the per-run `budget` wins over both.",
+        }).optional(),
+        a2a: AgentA2AOptionsSchema.meta({
+            description:
+                'A2A exposure of this agent. Only used when is_agent is true. An agent is not exposed unless `a2a.enabled` is true.',
         }).optional(),
     })
     .meta({
@@ -890,7 +1011,7 @@ export const InCodePromptSchema = z
 
 export const RateLimitRequestPayloadSchema = z
     .strictObject({
-        interaction: z.string(),
+        interaction: z.string().min(1),
         environment_id: z.string().optional(),
         inference_profile: InferenceProfileIdSchema.nullable().optional(),
         inherit_model_config: z.boolean().optional(),
@@ -989,11 +1110,20 @@ export const InteractionCreatePayloadSchema = z
         cache_policy: CachePolicySchema.optional(),
         prompts: z.array(InteractionPromptSegmentInputSchema),
         last_published_at: z.string().meta({ format: 'date-time' }).optional(),
-        name: z.string(),
+        name: z.string().min(1),
         description: z.string().optional(),
         agent_runner_options: AgentRunnerOptionsSchema.optional(),
         result_schema: z.union([JSONSchemaSchema, SchemaRefSchema]).optional(),
-        environment: z.union([z.string(), ExecutionEnvironmentRefSchema]).optional(),
+        environment: z
+            .union([
+                // An empty ID is no environment: the project's default is used.
+                z
+                    .string()
+                    .regex(OPTIONAL_OBJECT_ID_PATTERN)
+                    .meta({ description: 'The environment ID, as 24 hexadecimal characters.' }),
+                ExecutionEnvironmentRefSchema,
+            ])
+            .optional(),
         model: z.string().optional(),
         model_options: ModelOptionsSchema.optional(),
         inference_profile: InferenceProfileIdSchema.nullable().optional(),
@@ -1051,19 +1181,12 @@ export const GeneratedTestDataRecordArraySchema = z
     .array(GeneratedTestDataRecordSchema)
     .meta({ id: 'GeneratedTestDataRecordArray' });
 
-export const GeneratedInteractionPromptSegmentSchema = z
-    .strictObject({
-        type: z.literal('template'),
-        template: GeneratedInteractionPromptTemplateSchema,
-    })
-    .meta({ id: 'GeneratedInteractionPromptSegment' });
-
 export const ComputeInteractionFacetPayloadSchema = z
     .strictObject({
         facets: z.array(FacetSpecSchema),
         query: InteractionSearchQuerySchema.optional(),
     })
-    .meta({ id: 'ComputeInteractionFacetPayload' });
+    .meta({ id: 'ComputeInteractionFacetPayload', description: MONGO_FACETS_DESCRIPTION, ...mongoFacetsRule });
 
 export const CatalogInteractionRefSchema = z
     .strictObject({
@@ -1181,6 +1304,14 @@ export const ResolvedInteractionExecutionInfoSchema = z
                 "Agent runner configuration (tool_names opt-ins, is_agent, is_tool, etc.). Included on resolve so non-UI callers (worker activities) can pick up the interaction's defaults without a second retrieve round-trip — and so in-code interactions (sys:, app:) which have no Mongo document work the same as stored ones.",
         }).optional(),
         resolved: ResolvedRuntimeConfigSchema.meta({ description: 'The resolved runtime configuration' }),
+        prompt_hash: z
+            .string()
+            .meta({
+                description:
+                    "Digest of the interaction's prompt segments and their template content. It changes whenever " +
+                    'what the model is told changes, including on a draft whose version number stays the same.',
+            })
+            .optional(),
     })
     .meta({
         id: 'ResolvedInteractionExecutionInfo',
@@ -1211,12 +1342,6 @@ export const ToolResultMetaSchema = z
             'Metadata a tool executor may attach to its result. Kept as an open record for forward compatibility while typing the fields the runtime interprets.',
     });
 
-export const PromptImprovementResponseSchema = z
-    .strictObject({
-        result: z.array(CompletionResultSchema),
-    })
-    .meta({ id: 'PromptImprovementResponse' });
-
 export const PromptSegmentRef_PromptTemplateRefSchema = z
     .strictObject({
         id: z.string(),
@@ -1229,15 +1354,11 @@ export const PromptSegmentRef_PromptTemplateRefSchema = z
 export const InteractionUpdatePayloadSchema = z
     .strictObject({
         expected_edit_revision: ExpectedEditRevisionSchema,
-        status: InteractionStatusSchema.optional(),
-        parent: z.string().optional(),
         visibility: InteractionVisibilitySchema.optional(),
-        version: z.number().optional(),
         test_data: JSONObjectSchema.optional(),
         interaction_schema: z.union([JSONSchemaSchema, SchemaRefSchema]).optional(),
         cache_policy: CachePolicySchema.optional(),
         prompts: z.array(InteractionPromptSegmentInputSchema).optional(),
-        last_published_at: z.string().meta({ format: 'date-time' }).optional(),
         name: z.string().optional(),
         endpoint: z.string().optional(),
         description: z.string().optional(),
@@ -1263,18 +1384,6 @@ export const InteractionEndpointArraySchema = z
     .meta({ id: 'InteractionEndpointArray' });
 
 export const InteractionArraySchema = z.array(InteractionSchema).meta({ id: 'InteractionArray' });
-
-export const GeneratedInteractionDefinitionSchema = z
-    .strictObject({
-        name: z.string(),
-        description: z.string(),
-        temperature: z.number(),
-        prompts: z.array(GeneratedInteractionPromptSegmentSchema),
-        max_tokens: z.number().optional(),
-        result_schema: JSONSchemaSchema,
-        tags: z.array(z.enum(['generated', 'agent'])),
-    })
-    .meta({ id: 'GeneratedInteractionDefinition' });
 
 export const CatalogInteractionRefArraySchema = z
     .array(CatalogInteractionRefSchema)
@@ -1402,10 +1511,6 @@ export const InteractionRefWithSchemaArraySchema = z
     .array(InteractionRefWithSchemaSchema)
     .meta({ id: 'InteractionRefWithSchemaArray' });
 
-export const GeneratedInteractionDefinitionArraySchema = z
-    .array(GeneratedInteractionDefinitionSchema)
-    .meta({ id: 'GeneratedInteractionDefinitionArray' });
-
 export const PendingToolApprovalResultsSchema = z
     .strictObject({
         results: z.array(ToolResultSchema),
@@ -1488,6 +1593,77 @@ export const ExecutionRunSchema: z.ZodType = z
     .meta({ id: 'ExecutionRun' });
 
 export const InteractionTagsArraySchema = z.array(InteractionTagsSchema).meta({ id: 'InteractionTagsArray' });
+
+export const CatalogAgentSearchQuerySchema = InteractionSearchQuerySchema.pick({
+    name: true,
+    tags: true,
+    model: true,
+    prompt: true,
+    is_sub_agent: true,
+}).meta({
+    id: 'CatalogAgentSearchQuery',
+    description:
+        'Filters for the agent catalog. `name` is a case-insensitive substring match, `tags` requires every ' +
+        'listed tag, and `is_sub_agent` keeps only agents that can also be called as a tool. `model` and ' +
+        '`prompt` only match stored interactions, so either one excludes the system interactions.',
+});
+
+export const CatalogCallSearchQuerySchema = InteractionSearchQuerySchema.pick({
+    name: true,
+    tags: true,
+    model: true,
+    prompt: true,
+    is_basic: true,
+    is_tool: true,
+    is_skill: true,
+}).meta({
+    id: 'CatalogCallSearchQuery',
+    description:
+        'Filters for the call catalog: interactions that are not agents. `name`, `tags`, `model` and `prompt` ' +
+        'match as in `CatalogAgentSearchQuery`. `is_basic` (neither tool nor skill), `is_tool` and `is_skill` ' +
+        'each select a kind of call; several of them select any of those kinds, and none selects every call.',
+});
+
+export const CatalogSearchInteractionRefSchema = CatalogInteractionRefSchema.extend({
+    model: z.string().meta({ description: 'Only applies for stored interactions. The default model.' }).optional(),
+    prompts: z
+        .array(PromptSegmentRef_PromptTemplateRefSchema)
+        .meta({ description: 'Only applies for stored interactions. The prompt segments.' })
+        .optional(),
+    updated_at: z
+        .string()
+        .meta({ format: 'date-time', description: 'Only applies for stored interactions. The last update time.' })
+        .optional(),
+    inference_profile: InferenceProfileIdSchema.meta({
+        description:
+            'Only applies for in-code interactions. The inference profile the interaction pins; runs of one that ' +
+            'pins none use the project default.',
+    }).optional(),
+}).meta({
+    id: 'CatalogSearchInteractionRef',
+    description: 'An interaction found by a catalog search: a stored, a system or an app interaction.',
+});
+
+export const CatalogTagCountSchema = z
+    .strictObject({
+        tag: z.string(),
+        count: z.number().int().meta({ description: 'The number of matching interactions that carry the tag.' }),
+    })
+    .meta({ id: 'CatalogTagCount' });
+
+export const CatalogSearchResultSchema = z
+    .strictObject({
+        total: z.number().int().meta({ description: 'The number of matching interactions.' }),
+        tags: z.array(CatalogTagCountSchema).meta({
+            description: 'The tags of the matching interactions with their counts, most frequent first.',
+        }),
+        interactions: z.array(CatalogSearchInteractionRefSchema).meta({
+            description:
+                'The matching interactions. Stored interactions are listed most recently updated first; in-code ' +
+                'interactions in the order their source defines them.',
+        }),
+    })
+    .meta({ id: 'CatalogSearchResult' });
 
 export const InteractionExecutionResultSchema = z
     .strictObject({
@@ -1845,6 +2021,16 @@ export const ConversationStateSchema = z
                     'MCP servers that are active (not disabled) and accessible to the user but not yet OAuth-connected. Surfaced to the agent (via discover_tools) so it can offer to connect.',
             })
             .optional(),
+        held_mcp_reconnects: z
+            .array(HeldMcpReconnectSchema)
+            .meta({
+                description:
+                    'MCP reconnects held after a server refused a tool (`refused_tool`) again although the user ' +
+                    'reconnected to grant `required_scope`; the agent asked the user whether to reconnect, continue ' +
+                    'without it, or stop. Until the user answers, that tool does not run again and its server is not ' +
+                    'offered for reconnection; once they answer, the hold is offered as a reconnect.',
+            })
+            .optional(),
         active_activity_group_id: z
             .string()
             .meta({
@@ -1855,6 +2041,15 @@ export const ConversationStateSchema = z
         finish_reason: z
             .string()
             .meta({ description: 'LLM stop reason from the latest call (e.g., "stop", "length", "tool_use")' })
+            .optional(),
+        llm_attempt: z
+            .number()
+            .int()
+            .meta({
+                description:
+                    'Attempt number of the activity that made the latest LLM call. Above 1, the call was retried ' +
+                    'after a failed attempt.',
+            })
             .optional(),
         agent_run_id: z
             .string()
@@ -1884,16 +2079,20 @@ export const ConversationStateSchema = z
             'Conversation state passed between workflow activities: the activity-safe, per-turn dynamic subset of a multi-turn agent conversation. Rides every conversation activity payload, so it deliberately excludes anything large or fetchable — the conversation history and tool definitions live in artifact storage (referenced via `tool_reference` / the conversation storage id), and catalog/activation data lives in the workflow-memory  {@link  ConversationCatalogState }  (persisted as catalog.json).',
     });
 
+// The run stores `parent`, `environment` and `interaction` as ObjectIds, and an update casts each value to one: the
+// populated references a read returns cannot be written back, so each is published as the ID it stores.
+const runReferenceIdSchema = (description: string) =>
+    z
+        .string()
+        .regex(OBJECT_ID_PATTERN)
+        .meta({ description: `${description}, as 24 hexadecimal characters.` });
+
 export const UpdateExecutionRunPayloadSchema = z
     .strictObject({
         id: z.string().optional(),
-        parent: z
-            .union([z.string(), ExecutionRunSchema])
-            .meta({
-                description:
-                    'Only used by runs that were created by a virtual run to point toward the virtual run parent',
-            })
-            .optional(),
+        parent: runReferenceIdSchema(
+            'Only used by runs that were created by a virtual run to point toward the virtual run parent. The parent run ID',
+        ).optional(),
         evaluation: z
             .strictObject({
                 score: z.number().optional(),
@@ -1902,9 +2101,7 @@ export const UpdateExecutionRunPayloadSchema = z
             })
             .optional(),
         tags: z.array(z.string()).optional(),
-        environment: ExecutionEnvironmentRefSchema.meta({
-            description: 'Environment reference - populated with full object in API responses',
-        }).optional(),
+        environment: runReferenceIdSchema('The environment ID').optional(),
         modelId: z.string().optional(),
         result_schema: JSONSchemaSchema.optional(),
         ttl: z.number().optional(),
@@ -1933,7 +2130,7 @@ export const UpdateExecutionRunPayloadSchema = z
             description:
                 'The Vertesia Workflow related to this Interaction Run.\n\nThis is only set when the interaction is executed as part of a workflow.',
         }).optional(),
-        interaction: InteractionRefSchema.optional(),
+        interaction: runReferenceIdSchema('The interaction ID').optional(),
     })
     .meta({ id: 'UpdateExecutionRunPayload' });
 
@@ -1992,7 +2189,8 @@ export const NamedInteractionExecutionPayloadSchema = z
             .unknown()
             .meta({
                 description:
-                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping.',
+                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping. ' +
+                    'Must be a JSON object; null is the same as no data.',
             })
             .optional(),
         config: InteractionExecutionConfigurationSchema.optional(),
@@ -2025,12 +2223,12 @@ export const NamedInteractionExecutionPayloadSchema = z
             description:
                 'Options for async completion and/or streaming LLM response chunks to Redis. Used by agent workflows for async activity completion and real-time streaming.',
         }).optional(),
-        interaction: z.string().meta({
+        interaction: z.string().min(1).meta({
             description:
                 'The interaction name and suffixed by an optional tag or version separated from the name using a @ character If no version/tag part is specified then the latest version is used. Example: ReviewContract, ReviewContract@draft, ReviewContract@1, ReviewContract@some-tag',
         }),
     })
-    .meta({ id: 'NamedInteractionExecutionPayload' });
+    .meta({ id: 'NamedInteractionExecutionPayload', ...positiveHttpTimeoutRule });
 
 export const InteractionExecutionPayloadSchema = z
     .strictObject({
@@ -2038,7 +2236,8 @@ export const InteractionExecutionPayloadSchema = z
             .unknown()
             .meta({
                 description:
-                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping.',
+                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping. ' +
+                    'Must be a JSON object; null is the same as no data.',
             })
             .optional(),
         config: InteractionExecutionConfigurationSchema.optional(),
@@ -2072,11 +2271,11 @@ export const InteractionExecutionPayloadSchema = z
                 'Options for async completion and/or streaming LLM response chunks to Redis. Used by agent workflows for async activity completion and real-time streaming.',
         }).optional(),
     })
-    .meta({ id: 'InteractionExecutionPayload' });
+    .meta({ id: 'InteractionExecutionPayload', ...positiveHttpTimeoutRule });
 
 export const AsyncInteractionExecutionPayloadSchema = z
     .object({
-        interaction: z.string().meta({
+        interaction: z.string().min(1).meta({
             description:
                 'The interaction name and suffixed by an optional tag or version separated from the name using a @ character If no version/tag part is specified then the latest version is used. Example: ReviewContract, ReviewContract@draft, ReviewContract@1, ReviewContract@some-tag',
         }),
@@ -2141,7 +2340,7 @@ export const AgentRunIdempotencyKeySchema = z
         description:
             'Client-chosen key, unique per intended run, that makes this request safe to retry. A repeat of ' +
             'the request with the same key and the same body returns the agent run the first request started ' +
-            'instead of starting another. Reusing a key with a different body is rejected with 409, and a ' +
+            'instead of starting another. Reusing a key with a different body is rejected with 422, and a ' +
             'repeat that arrives while the first request is still starting the run may be answered with 503 ' +
             'and `Retry-After`. Keys are scoped to the project and stay bound to their run for as long as it ' +
             'exists; once the run is deleted, the same key starts a new one.',
@@ -2172,7 +2371,7 @@ export const ConversationEnrichmentFields = {
 
 export const AsyncConversationExecutionPayloadSchema = z
     .object({
-        interaction: z.string().meta({
+        interaction: z.string().min(1).meta({
             description:
                 'The interaction name and suffixed by an optional tag or version separated from the name using a @ character If no version/tag part is specified then the latest version is used. Example: ReviewContract, ReviewContract@draft, ReviewContract@1, ReviewContract@some-tag',
         }),
@@ -2189,7 +2388,8 @@ export const AsyncConversationExecutionPayloadSchema = z
             .unknown()
             .meta({
                 description:
-                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping.',
+                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping. ' +
+                    'Must be a JSON object: it is passed to the agent run as its input.',
             })
             .optional(),
         config: InteractionExecutionConfigurationSchema.optional(),
@@ -2397,7 +2597,7 @@ export const RunCreatePayloadSchema = z
             .unknown()
             .meta({
                 description:
-                    'If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping.',
+                    'The input data, which must be a JSON object. If a `@memory` property exists on the input data then the value will be used as the value of a memory pack location. and the other properties of the data will contain the memory pack mapping.',
             })
             .optional(),
         config: InteractionExecutionConfigurationSchema.optional(),
@@ -2430,13 +2630,14 @@ export const RunCreatePayloadSchema = z
             description:
                 'Options for async completion and/or streaming LLM response chunks to Redis. Used by agent workflows for async activity completion and real-time streaming.',
         }).optional(),
-        interaction: z.string().meta({
+        interaction: z.string().min(1).meta({
             description:
                 'The interaction name and suffixed by an optional tag or version separated from the name using a @ character If no version/tag part is specified then the latest version is used. Example: ReviewContract, ReviewContract@draft, ReviewContract@1, ReviewContract@some-tag',
         }),
     })
     .meta({
         id: 'RunCreatePayload',
+        ...positiveHttpTimeoutRule,
         description:
             'Interaction execution payload for creating a new run It uses interaction field (from NamedInteractionExecutionPayload) to pass the interaction ID to run',
     });
@@ -2497,6 +2698,19 @@ export const ExecuteInteractionByEndpointHeadersSchema = z
     })
     .meta({ id: 'ExecuteInteractionByEndpointHeaders' });
 
+export const DeleteInteractionQuerySchema = z
+    .strictObject({
+        cascade: z
+            .boolean()
+            .meta({
+                description:
+                    "Set to true on a draft to also delete its published versions. A cascade never deletes a version's " +
+                    'draft, sibling versions, or forks.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'DeleteInteractionQuery' });
+
 export const ResolveInteractionQuerySchema = z
     .strictObject({
         environment: z.string().optional(),
@@ -2544,6 +2758,26 @@ const resumeConversationFields = {
     asyncCompletion: AsyncCompletionOptionsSchema.optional(),
 };
 
+export const CompactConversationOptionsSchema = z
+    .strictObject({
+        instructions: z
+            .string()
+            .meta({
+                description:
+                    "Summarization prompt that replaces the provider's own. Claude only: OpenAI's compaction has no " +
+                    'prompt, so it is left out there.',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'CompactConversationOptions',
+        description:
+            "Compact the conversation with the provider's server-side compaction instead of answering it. The run " +
+            "continues from the compacted conversation: Claude's compaction block, or OpenAI's compacted items. " +
+            'The response reports `finish_reason: compaction`; its result is the summary text on Claude and empty ' +
+            'on OpenAI, whose summary is encrypted.',
+    });
+
 export const ToolResultsPayloadSchema = z
     .strictObject({ ...resumeConversationFields, results: z.array(ToolResultSchema) })
     .meta({ id: 'ToolResultsPayload' });
@@ -2551,7 +2785,12 @@ export const ToolResultsPayloadSchema = z
 export const UserMessagePayloadSchema = z
     .strictObject({
         ...resumeConversationFields,
-        message: z.string(),
+        message: z.string().meta({
+            description:
+                'The user message. It may be empty when `compact_conversation` is set: a non-empty message is ' +
+                'added to the conversation before it is compacted.',
+        }),
+        compact_conversation: CompactConversationOptionsSchema.optional(),
         /**
          * Tool results still owed to the model when the user message is sent.
          *

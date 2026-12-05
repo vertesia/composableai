@@ -20,6 +20,12 @@ describe('apiServerPlugin runtime configuration marker', () => {
         expect(() => injectRuntimeConfigMarker('<head></head>', 'typo')).toThrow('VITE_AUTH_MODE');
     });
 
+    it('records no gateway auth mode for a federated app', () => {
+        const result = injectRuntimeConfigMarker('<head></head>', 'federated');
+        expect(result).toContain('<meta name="vertesia-runtime-config" content="v1" />');
+        expect(result).not.toContain('data-auth-mode');
+    });
+
     it('updates an existing marker with the build mode without duplicating it', () => {
         const html = '<head><meta name="vertesia-runtime-config" content="v1" /></head>';
         const result = injectRuntimeConfigMarker(html, 'firebase');

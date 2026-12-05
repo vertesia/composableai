@@ -3,6 +3,7 @@ export type {
     OpenAiAudioOptions,
     OpenAiImageGenerationMask,
     OpenAiImageGenerationOptions,
+    OpenAiImageSvgOptions,
     OpenAiSpeechOptions,
     OpenAiTranscriptionOptions,
     VertexAIGeminiOmniVideoOptions,
@@ -29,7 +30,9 @@ export * from './audit-trail.js';
 export * from './browser-credentials.js';
 export * from './common.js';
 export * from './content-query.js';
+export * from './content-sources.js';
 export * from './cost-analytics.js';
+export * from './custom-roles.js';
 export * from './data-platform.js';
 export type {
     CreateDelegationGrantPayload,
@@ -47,6 +50,7 @@ export type {
     CreateInferenceProfilePayload,
     InferenceProfile,
     InferenceProfileId,
+    InferenceProfileInvocation,
     InferenceProfileName,
     InferenceProfileRecord,
     InferenceProfileRecordArray,
@@ -66,6 +70,8 @@ export * from './json.js';
 export * from './json-schema.js';
 export * from './meters.js';
 export * from './model_utility.js';
+export * from './notification-signing.js';
+export * from './notifications.js';
 export * from './oauth.js';
 export * from './oauth-scopes.js';
 export * from './oauth-server.js';
@@ -86,6 +92,8 @@ export type {
 export * from './runs.js';
 export * from './schema-for-extraction.js';
 export * from './secrets.js';
+export * from './sharepoint-libraries.js';
+export * from './sharepoint-onboarding.js';
 export * from './skill.js';
 export * from './store/index.js';
 export * from './store/rendering.js';
@@ -115,14 +123,20 @@ export type {
 export * from './sts-errors.js';
 export * from './sts-token-types.js';
 export * from './tenant.js';
+export * from './token-version.js';
 export * from './tool-execution.js';
+export { containsSecretValue, isScreenableSecret } from './tool-secret-echo.js';
 export * from './tools.js';
 export * from './training.js';
 export * from './transient-tokens.js';
 export * from './user.js';
 export * from './utils/auth.js';
+export * from './utils/log-redaction.js';
 export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';
 export * from './views.js';
+export * from './webhook-delivery.js';
 export * from './workflow-analytics.js';
+
+export type { WorkflowUsageClass, WorkflowUsageQuery, WorkflowUsageStanding } from './workflow-usage.js';

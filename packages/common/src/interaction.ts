@@ -31,6 +31,9 @@ export type InteractionExecutionError = Wire.InteractionExecutionError;
  */
 export type ConversationStripOptions = Wire.ConversationStripOptions;
 
+/** On-demand compaction of a resumed conversation (`UserMessagePayload.compact_conversation`). */
+export type CompactConversationOptions = Wire.CompactConversationOptions;
+
 // ------------------ in code interactions -----------------
 /**
  * Reference to an interaction in the catalog.
@@ -39,6 +42,14 @@ export type ConversationStripOptions = Wire.ConversationStripOptions;
  * If no prefix is used it fallback on `oid:`.
  */
 export type CatalogInteractionRef = Wire.CatalogInteractionRef;
+
+export type CatalogAgentSearchQuery = Wire.CatalogAgentSearchQuery;
+export type CatalogCallSearchQuery = Wire.CatalogCallSearchQuery;
+/** An interaction found by a catalog search: a system or app interaction, or a stored one with its model, prompts and update time. */
+export type CatalogSearchInteractionRef = Wire.CatalogSearchInteractionRef;
+export type CatalogTagCount = Wire.CatalogTagCount;
+/** A catalog search result: the matching interactions, their tag counts and the total. */
+export type CatalogSearchResult = Wire.CatalogSearchResult;
 
 export interface CatalogTagQuery {
     tag?: string;
@@ -60,6 +71,8 @@ export interface ExecuteInteractionByEndpointHeaders {
 }
 
 export type ResolveInteractionQuery = Wire.ResolveInteractionQuery;
+
+export type DeleteInteractionQuery = Wire.DeleteInteractionQuery;
 
 export type InCodePrompt = Wire.InCodePrompt;
 export type InCodeInteraction = Wire.InCodeInteraction;
@@ -165,6 +178,7 @@ export type SkillContextTriggers = Wire.SkillContextTriggers;
  * These options control how interactions are exposed and executed in the Agent Runner.
  */
 export type AgentRunnerOptions = Wire.AgentRunnerOptions;
+export type AgentA2AOptions = Wire.AgentA2AOptions;
 
 // ================= User Communication Channels ====================
 // Import for local use
@@ -429,23 +443,9 @@ export type ExecutionRunRef = Wire.ExecutionRunRef;
 
 export type InteractionExecutionConfiguration = Wire.InteractionExecutionConfiguration;
 
-export type GenerateInteractionPayload = Wire.GenerateInteractionPayload;
-
 export type GenerateTestDataPayload = Wire.GenerateTestDataPayload;
 
 export type GeneratedTestDataRecord = Wire.GeneratedTestDataRecord;
-
-export type ImprovePromptPayloadConfig = Wire.ImprovePromptPayloadConfig;
-
-export type ImprovePromptPayload = Wire.ImprovePromptPayload;
-
-export type GeneratedInteractionPromptTemplate = Wire.GeneratedInteractionPromptTemplate;
-
-export type GeneratedInteractionPromptSegment = Wire.GeneratedInteractionPromptSegment;
-
-export type GeneratedInteractionDefinition = Wire.GeneratedInteractionDefinition;
-
-export type PromptImprovementResponse = Wire.PromptImprovementResponse;
 
 export type RateLimitRequestPayload = Wire.RateLimitRequestPayload;
 

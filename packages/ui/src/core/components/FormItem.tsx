@@ -71,6 +71,9 @@ export function FormItem({
     const isSingleFragment = singleChild?.type === Fragment;
     const canWireChild = !!singleChild && !isSingleFragment;
     let wired = false;
+    // The id the control actually carries: its own `id` wins over the generated one, and the label
+    // must point at that, or clicking the label does nothing.
+    let controlId = inputId;
 
     let renderedChildren: ReactNode = children;
     if (canWireChild && singleChild) {
@@ -82,8 +85,9 @@ export function FormItem({
             error ? errorId : undefined,
         );
         const ariaInvalid = childProps['aria-invalid'] ?? (error ? true : undefined);
+        controlId = (childProps.id as string | undefined) ?? inputId;
         renderedChildren = cloneElement(child, {
-            id: (childProps.id as string | undefined) ?? inputId,
+            id: controlId,
             'aria-describedby': mergedDescribedBy,
             'aria-invalid': ariaInvalid,
         });
@@ -101,7 +105,7 @@ export function FormItem({
     // Only set htmlFor when the label actually points at a real control:
     // either we wired the child (so it received `inputId`) or the consumer
     // provided `childrenId` and wired their input themselves.
-    const labelHtmlFor = wired || childrenId ? inputId : undefined;
+    const labelHtmlFor = wired || childrenId ? controlId : undefined;
 
     return (
         <div
@@ -115,10 +119,10 @@ export function FormItem({
                       : 'flex-col',
             )}
         >
-            <div className={clsx('flex items-center gap-1 mb-0', fullWidthLabel && 'w-full')}>
+            <div className={clsx('flex items-center gap-1 mb-1', fullWidthLabel && 'w-full')}>
                 <label
                     htmlFor={labelHtmlFor}
-                    className={`text-sm font-medium mb-1 ${disabled ? 'text-muted' : ''} ${fullWidthLabel && 'flex-1'}`}
+                    className={`text-sm font-medium ${disabled ? 'text-muted' : ''} ${fullWidthLabel && 'flex-1'}`}
                 >
                     {label}
                     {required ? <span className="text-destructive -mt-4 ms-1">*</span> : ''}

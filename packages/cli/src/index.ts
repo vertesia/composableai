@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { registerAgentsCommand } from './agents/index.js';
 import { registerAppsCommand } from './apps/index.js';
 import { registerArtifactsCommand } from './artifacts/index.js';
+import { registerContentSourcesCommand } from './content-sources/index.js';
 import { registerDataCommand } from './data/index.js';
 import { registerEnvsCommand } from './envs/index.js';
 import { registerEventsCommand } from './events/index.js';
@@ -9,6 +10,9 @@ import { registerExportCommand } from './export/index.js';
 import { registerIamCommand } from './iam/index.js';
 import { registerInferenceProfilesCommand } from './inference-profiles/index.js';
 import { listInteractions } from './interactions/index.js';
+import { registerLicensesCommand } from './licenses/index.js';
+import { registerNotificationSigningCommand } from './notification-signing/index.js';
+import { registerNotificationsCommand } from './notifications/index.js';
 import { registerObjectsCommand } from './objects/index.js';
 import { registerOidcFederationCommand } from './oidc-federation/index.js';
 import { getVersion, upgrade } from './package.js';
@@ -31,10 +35,12 @@ import {
 } from './profiles/commands.js';
 import { configureGitAuth, serveGitCredential } from './profiles/git.js';
 import { AVAILABLE_REGIONS, config, DEFAULT_REGION, getConfigFile } from './profiles/index.js';
-import { listProjects, useProject } from './projects/index.js';
+import { listProjects, projectInferenceBudget, useProject } from './projects/index.js';
 import { registerQuotaCommand } from './quota/index.js';
 import runInteraction from './run/index.js';
-import { runHistory } from './runs/index.js';
+import { registerRunsCommand } from './runs/index.js';
+import { registerSharePointLibrariesCommand } from './sharepoint-libraries/index.js';
+import { registerSharePointOnboardingCommand } from './sharepoint-onboarding/index.js';
 import { errorMessage, getBooleanOption, hasStatus } from './utils/options.js';
 import { registerWorkflowsCommand } from './workflows/index.js';
 
@@ -67,9 +73,17 @@ const projectsRoot = program
 projectsRoot
     .command('use [project]')
     .description('Switch the current profile to a project without running a browser OAuth flow')
-    .option('-p, --project <project>', 'The project ID to use')
+    .option('--project <project>', 'The project ID to use')
     .action((project: string | undefined, options: { project?: string }) =>
         useProject(program, options.project || project),
+    );
+
+projectsRoot
+    .command('inference-budget [usd]')
+    .description('Read or set the current project’s daily inference budget in USD')
+    .option('--disable', 'Disable the alert')
+    .action((amount: string | undefined, options: { disable?: boolean }) =>
+        projectInferenceBudget(program, amount, options.disable),
     );
 
 const authRoot = program.command('auth').description('Manage authentication');
@@ -85,9 +99,10 @@ authRoot
         '-r, --region <region>',
         `Deployment region for a new profile: ${AVAILABLE_REGIONS.join(', ')}. Defaults to ${DEFAULT_REGION}. Only applies to preview and prod targets.`,
     )
-    .option('-p, --project <project>', 'Authenticate for the given project ID')
+    .option('--project <project>', 'Authenticate for the given project ID')
     .option('-a, --account <account>', 'The account ID to use when creating a profile')
-    .action(async (profile: string | undefined, options: CreateProfileOptions) => {
+    .option('--no-browser', 'Only renew the stored sign-in: fail instead of opening a browser sign-in')
+    .action(async (profile: string | undefined, options: CreateProfileOptions & { browser?: boolean }) => {
         await loginProfile(profile, options);
     });
 
@@ -116,8 +131,9 @@ authRoot
 authRoot
     .command('refresh')
     .description("Refresh the auth token used by the current profile. An alias to 'vertesia profiles refresh'.")
-    .option('-p, --project <project>', 'Refresh the current profile token for the given project ID')
-    .action((options: { project?: string }) => updateCurrentProfile(undefined, undefined, options));
+    .option('--project <project>', 'Refresh the current profile token for the given project ID')
+    .option('--no-browser', 'Only renew the stored sign-in: fail instead of opening a browser sign-in')
+    .action((options: { project?: string; browser?: boolean }) => updateCurrentProfile(undefined, undefined, options));
 
 const authGit = authRoot
     .command('git')
@@ -138,7 +154,10 @@ authGit
 
 registerEnvsCommand(program);
 registerInferenceProfilesCommand(program);
+registerNotificationSigningCommand(program);
 registerOidcFederationCommand(program);
+registerSharePointLibrariesCommand(program);
+registerSharePointOnboardingCommand(program);
 program
     .command('interactions [interaction]')
     .description('List the interactions available in the current project')
@@ -191,30 +210,14 @@ program
     )
     .option('--by-id', 'When used, the interaction is selected by ID instead of by name')
     .action((interaction: string, options: Record<string, unknown>) => runInteraction(program, interaction, options));
-program
-    .command('runs [interactionId]')
-    .description('Search the run history for specific execution runs')
-    .option('-t, --tags [tags]', 'A comma separated list of tags to filter the run history')
-    .option('--status [status]', 'A status to filter on')
-    .option('-e, --env [environmentId]', 'Filter by environment')
-    .option('--inference-profile <id>', 'Use this inference profile for this run only')
-    .option('-m, --model [model]', 'Filter by model')
-    .option('-q, --query [query]', 'A lucene query')
-    .option('-l, --limit [limit]', 'The maximum number of runs to return in a page', '100')
-    .option('-P, --page [page]', 'The page number to return (starting from 0)', '0')
-    .option('-f, --format [format]', 'The output format: json, jsonl or csv.', 'json')
-    .option('-o, --output [file]', 'The output file if any. If not specified it will print to stdout')
-    .option('--before [date]', 'Filter runs before the given date. The date must be in ISO format')
-    .option('--after [date]', 'Filter runs after the given date. The date must be in ISO format')
-    .action((interactionId: string | undefined, options: Record<string, unknown>) =>
-        runHistory(program, interactionId, options),
-    );
+registerRunsCommand(program);
 
 registerAppsCommand(program);
 registerAgentsCommand(program);
 registerArtifactsCommand(program);
 registerDataCommand(program);
 registerEventsCommand(program);
+registerContentSourcesCommand(program);
 registerExportCommand(program);
 registerIamCommand(program);
 
@@ -255,7 +258,7 @@ profilesRoot
         `Deployment region: ${AVAILABLE_REGIONS.join(', ')}. Defaults to ${DEFAULT_REGION}. Only applies to preview and prod targets.`,
     )
     .option('-k, --apikey <key>', 'The API key or auth token to use for the profile')
-    .option('-p, --project <project>', 'The project ID to use for the profile')
+    .option('--project <project>', 'The project ID to use for the profile')
     .option('-a, --account <account>', 'The account ID to use for the profile')
     .description('Create a new configuration profile')
     .action(async (name: string | undefined, options: CreateProfileOptions) => {
@@ -271,8 +274,9 @@ profilesRoot
 profilesRoot
     .command('refresh')
     .description('Refresh token for the current configuration profile')
-    .option('-p, --project <project>', 'Refresh the current profile token for the given project ID')
-    .action(async (options: { project?: string }) => {
+    .option('--project <project>', 'Refresh the current profile token for the given project ID')
+    .option('--no-browser', 'Only renew the stored sign-in: fail instead of opening a browser sign-in')
+    .action(async (options: { project?: string; browser?: boolean }) => {
         await updateCurrentProfile(undefined, undefined, options);
     });
 profilesRoot
@@ -292,6 +296,8 @@ registerObjectsCommand(program);
 registerProcessTestsCommand(program);
 registerWorkflowsCommand(program);
 registerQuotaCommand(program);
+registerNotificationsCommand(program);
+registerLicensesCommand(program);
 
 program.parseAsync(process.argv).catch((err) => {
     // Fetch-client errors may retain a complete Request with authorization headers. Print only

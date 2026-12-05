@@ -9,7 +9,9 @@ import {
     MCPToolAnnotationsSchema,
 } from './apps.js';
 import { EventCategorySchema } from './audit-trail.js';
+import { AgentToolApprovalModeSchema } from './interaction.js';
 import { AgentBudgetConfigurationSchema } from './project-configuration.js';
+import { OPTIONAL_OBJECT_ID_PATTERN, PageCountSchema } from './schema-primitives.js';
 
 // The app lifecycle contracts: versions, builds, scaffolds, git repositories, development tasks,
 // installations and inspection. `./apps.js` holds the manifest itself and the tool-collection
@@ -42,11 +44,38 @@ const nullableToolAllowlistSchema: z.ZodType<string[] | null> = z
     .any()
     .meta({ type: ['array', 'null'], items: { type: 'string' } });
 
+// An allowlist is either `null`, for no restriction, or names at least one tool: an empty list would block every
+// tool, which the server refuses. `minItems` applies to the array branch only.
+const nonEmptyNullableToolAllowlistSchema: z.ZodType<string[] | null> = z
+    .any()
+    .meta({ type: ['array', 'null'], items: { type: 'string' }, minItems: 1 });
+
 export const UpdateAppInstallationToolAllowlistPayloadSchema = z
     .strictObject({
-        tool_allowlist: nullableToolAllowlistSchema,
+        tool_allowlist: nonEmptyNullableToolAllowlistSchema.meta({
+            description: 'Tool names agents may use. An empty list is refused: send null to remove the restriction.',
+        }),
     })
     .meta({ id: 'UpdateAppInstallationToolAllowlistPayload' });
+
+export const UpdateAppInstallationToolPermissionsPayloadSchema = z
+    .strictObject({
+        tool_allowlist: nonEmptyNullableToolAllowlistSchema.optional().meta({
+            description:
+                'Tool names agents may use, at least one. Null removes the restriction; omit to leave the allowlist unchanged.',
+        }),
+        tools_requiring_approval: nullableToolAllowlistSchema.optional().meta({
+            description:
+                'Tool names that always require human approval before an agent runs them. Null clears the list; omit to leave it unchanged.',
+        }),
+    })
+    .meta({
+        id: 'UpdateAppInstallationToolPermissionsPayload',
+        // An empty body changes nothing, so the contract refuses it rather than accept it as a no-op write.
+        minProperties: 1,
+        description:
+            'Updates the tool allowlist and the tools requiring approval of an app installation in one atomic write.',
+    });
 
 export const UpdateAppInstallationOAuthApprovalPayloadSchema = z
     .strictObject({ approved_scopes: z.array(z.string().min(1)).max(200) })
@@ -63,7 +92,7 @@ export const ValidateUrlResponseSchema = z
 
 export const ValidateUrlRequestSchema = z
     .strictObject({
-        url: z.string(),
+        url: z.string().min(1),
     })
     .meta({ id: 'ValidateUrlRequest' });
 
@@ -93,6 +122,57 @@ export const AppDeploymentAliasSchema = z.string().regex(APP_DEPLOYMENT_ALIAS_PA
         'Stable, lowercase deployment alias for an immutable app version, such as `production`, `preview`, or `customer-demo`.',
 });
 
+export const AppScaffoldDevelopmentTaskRequestSchema = z
+    .strictObject({
+        environment: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Execution environment id of the development task. Defaults to the project's agent default, as " +
+                    'Studio and the CLI choose it.',
+            }),
+        model: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Model id of the development task. Defaults to the project's agent default model, or to the default " +
+                    'model of the environment given.',
+            }),
+        prompt: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    'What the development task builds, as its request. Defaults to the description of the app. The App ' +
+                    'Builder sees the description of the app either way, so a prompt adds to it.',
+            }),
+    })
+    .meta({
+        id: 'AppScaffoldDevelopmentTaskRequest',
+        description:
+            'Starts the first development task of the app once its source is pushed, from the app description, and ' +
+            'builds a version when that task completes.',
+    });
+
+export const AppScaffoldDevelopmentTaskSchema = z
+    .strictObject({
+        task_id: z.string().meta({ description: 'Development task id: read it with the development task API.' }),
+        branch: z.string().meta({ description: 'Git branch of the development task.' }),
+        agent_run_id: z.string().optional().meta({ description: 'App Builder run of the task, once started.' }),
+        error: z.string().optional().meta({
+            description: 'Why the task did not start. The app exists; start the task with the development task API.',
+        }),
+    })
+    .meta({
+        id: 'AppScaffoldDevelopmentTask',
+        description: 'The first development task of a scaffolded app, started from its description.',
+    });
+
 export const StartAppScaffoldResponseSchema = z
     .strictObject({
         workflow_id: z.string(),
@@ -101,6 +181,21 @@ export const StartAppScaffoldResponseSchema = z
         app_record_id: z.string().optional(),
         git_url: z.string().optional(),
         create_version: z.boolean(),
+        development_task: AppScaffoldDevelopmentTaskSchema.optional().meta({
+            description: 'The development task this scaffold starts once its source is pushed, when one was requested.',
+        }),
+        oauth_scopes: z
+            .array(z.string())
+            .optional()
+            .meta({ description: 'The permissions the app is allowed (its OAuth scopes), as it was created.' }),
+        permissions_note: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'Set when the app was created without a permission it is allowed by default: which one, why, and ' +
+                    'how its owner allows it in Studio.',
+            }),
     })
     .meta({ id: 'StartAppScaffoldResponse' });
 
@@ -383,6 +478,33 @@ export const AppDeleteSummarySchema = z
             'shape comes back with `deleted: false` describing what the cascade would remove.',
     });
 
+export const AppDeleteQuerySchema = z
+    .strictObject({
+        confirm: z
+            .boolean()
+            .meta({
+                description:
+                    'Set to true to delete the app. When omitted or false this is a dry run: nothing is removed, ' +
+                    'and the response describes what the cascade would remove.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'AppDeleteQuery' });
+
+export const CreateAppRepoBranchRequestSchema = z
+    .strictObject({
+        // Both are trimmed, and a blank one is refused.
+        name: z.string().regex(/\S/).meta({ description: 'The new branch name.' }),
+        source_ref: z
+            .string()
+            .regex(/\S/)
+            .meta({ description: 'The existing branch, tag or commit the new branch starts from.' }),
+    })
+    .meta({
+        id: 'CreateAppRepoBranchRequest',
+        description: 'Request to create a branch from an existing branch, tag, or commit.',
+    });
+
 export const AppRepoBranchSchema = z
     .strictObject({
         name: z.string(),
@@ -451,7 +573,14 @@ export const StartAppScaffoldRequestSchema = z
         oauth_scopes: z
             .array(z.string())
             .optional()
-            .meta({ description: 'App permissions declared in generated source. Defaults to sign-in only.' }),
+            .meta({
+                description:
+                    'The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults ' +
+                    'to sign-in only (openid, profile, offline_access), plus content:read when the ' +
+                    'app is built from a description or a development task and the caller may allow it: only a ' +
+                    'Studio session of a user who holds content:read can. The response says which scopes the app ' +
+                    'got. Existing apps keep theirs.',
+            }),
         appgen_package_spec: z
             .string()
             .regex(APPGEN_PACKAGE_SPEC_PATTERN)
@@ -466,6 +595,11 @@ export const StartAppScaffoldRequestSchema = z
                 description: 'Start an initial app version build after the source has been pushed. Defaults to true.',
             })
             .optional(),
+        development_task: AppScaffoldDevelopmentTaskRequestSchema.optional().meta({
+            description:
+                'Start the first development task once the source is pushed, building what the description asks ' +
+                'for. Omit to only scaffold the template.',
+        }),
         source_mode: AppScaffoldSourceModeSchema.optional().meta({
             description:
                 'Explicit source setup behavior for external repositories. Omit to retain the legacy automatic behavior.',
@@ -577,9 +711,28 @@ export const AppGithubRepositorySetupSchema = z
 
 export const StartAppDevelopmentTaskRequestSchema = z
     .strictObject({
-        prompt: z.string().min(1).meta({ description: 'Development request passed to the App Builder parent.' }),
-        environment: z.string().min(1).meta({ description: 'Execution environment id for the App Builder run.' }),
-        model: z.string().min(1).meta({ description: 'Model id for the App Builder run.' }),
+        prompt: z.string().min(1).meta({
+            description:
+                'Development request passed to the App Builder parent. It also sees the description of the app.',
+        }),
+        environment: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Execution environment id for the App Builder run. Defaults to the project's agent default, as " +
+                    'Studio and the CLI choose it.',
+            }),
+        model: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Model id for the App Builder run. Defaults to the project's agent default model, or to the default " +
+                    'model of the environment given.',
+            }),
         build_version: z
             .boolean()
             .meta({ description: 'Create one immutable app version after validation. Defaults to false.' })
@@ -587,6 +740,11 @@ export const StartAppDevelopmentTaskRequestSchema = z
         budget: AgentBudgetConfigurationSchema.meta({
             description:
                 "Token budget for the whole task, shared by the App Builder run and every step of its development process. Field-wise it overrides the project's `configuration.agent.budget`; `limit_tokens` <= 0 runs the task without a budget.",
+        }).optional(),
+        tool_approval_mode: AgentToolApprovalModeSchema.meta({
+            description:
+                'How the App Builder run approves side-effecting tool actions. Defaults to the platform default for ' +
+                'interactive runs; it can be changed while the run is open.',
         }).optional(),
     })
     .meta({ id: 'StartAppDevelopmentTaskRequest' });
@@ -655,6 +813,15 @@ export const AgentToolDefinitionSchema = z
             description:
                 'Approval classification used by interactive agent approval modes. Use `requires_confirmation` for actions that must prompt even in full-control mode.',
         }).optional(),
+        required_secrets: z
+            .array(z.string())
+            .meta({
+                description:
+                    'Names of the project tool secrets this tool reads from `metadata.secrets`. Only these are sent ' +
+                    'to it, and a call is refused before it is sent while one of them is missing or not shared with ' +
+                    'the app.',
+            })
+            .optional(),
     })
     .meta({
         id: 'AgentToolDefinition',
@@ -735,8 +902,16 @@ export const AppScaffoldProgressSchema = z
         git_url: z.string().optional(),
         files: z.number().optional(),
         initial_version_build: StartAppBuildResponseSchema.optional(),
+        development_task: AppScaffoldDevelopmentTaskSchema.optional(),
         error: z.string().optional(),
         error_details: z.array(z.string()).optional(),
+        next_step: z
+            .string()
+            .meta({
+                description:
+                    'When the scaffold failed: whether it can be retried and how, in plain words. Absent from older servers.',
+            })
+            .optional(),
         updated_at: z.string(),
     })
     .meta({ id: 'AppScaffoldProgress' });
@@ -907,7 +1082,23 @@ export const AppVersionRecordSchema = z
         source_file_count: z.number().optional(),
         screenshot_artifact: z.string().optional(),
         checks: z.array(z.string()).optional(),
-        created_by: z.string().optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    "Who recorded the version, as a principal reference. For a build an agent ran on a user's " +
+                    "behalf, that user. Older versions may hold the build agent's token ref " +
+                    'instead, which names that user after its fourth `:`.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the version record (a promotion, for example), as a principal reference. ' +
+                    'Absent when no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         built_at: z.string().optional(),
@@ -1005,14 +1196,20 @@ export const AgentRunSearchHitSchema = z
 
 export const UpsertAppVersionRequestSchema = z
     .strictObject({
+        // The route casts it to an ObjectId; an empty value is no record.
         record_id: z
             .string()
-            .meta({ description: 'Existing version record to update in place, used by reproducible rebuilds.' })
+            .regex(OPTIONAL_OBJECT_ID_PATTERN)
+            .meta({
+                description:
+                    'Existing version record to update in place, used by reproducible rebuilds, as 24 hexadecimal characters.',
+            })
             .optional(),
         app: z.string().optional(),
-        app_id: z.string(),
+        // Both are trimmed and refused when blank, so a whitespace-only value is refused here too.
+        app_id: z.string().regex(/\S/),
         app_name: z.string().optional(),
-        version_id: z.string(),
+        version_id: z.string().regex(/\S/),
         kind: AppVersionKindSchema,
         state: AppVersionStateSchema.optional(),
         target: AppVersionTargetSchema.optional(),
@@ -1108,6 +1305,87 @@ export const AppInstallationPayloadSchema = z
     })
     .meta({ id: 'AppInstallationPayload' });
 
+export const AppDevelopmentTaskOutcomeStateSchema = z
+    .enum(['in_progress', 'done', 'blocked', 'failed', 'cancelled'])
+    .meta({
+        id: 'AppDevelopmentTaskOutcomeState',
+        description:
+            'Whether the work of a development task is done, as opposed to whether a run ended. `blocked`: the work stopped before it passed its checks. `failed`: the platform ended the work with an error. Clients should show an unknown value as it is.',
+    });
+
+export const AppDevelopmentTaskVersionSchema = z
+    .strictObject({
+        id: z.string().meta({ description: 'Version record id, as used by `versions launch` and `versions promote`.' }),
+        version_id: z.string(),
+        source_commit: z.string().meta({ description: 'Commit the version was built from.' }).optional(),
+        app_url: z.string().meta({ description: 'Where this version can be opened.' }).optional(),
+        promoted: z.boolean().meta({ description: 'True when end users get this version.' }).optional(),
+    })
+    .meta({
+        id: 'AppDevelopmentTaskVersion',
+        description: "The version built from a development task's work.",
+    });
+
+export const AppDevelopmentTaskRetrySchema = z
+    .strictObject({
+        prompt: z
+            .string()
+            .meta({ description: 'The request the run was started with, to start it again unchanged.' })
+            .optional(),
+        build_version: z.boolean().meta({ description: 'Whether the run was asked to build a version.' }),
+    })
+    .meta({
+        id: 'AppDevelopmentTaskRetry',
+        description: 'How to start a development task again as it was, when the platform stopped its work.',
+    });
+
+export const AppDevelopmentTaskOutcomeSchema = z
+    .strictObject({
+        state: AppDevelopmentTaskOutcomeStateSchema,
+        summary: z.string().meta({
+            description:
+                'In plain words, whether a version holds the work and where the work is saved. `state`, `reason` and `now` say the rest.',
+        }),
+        reason: z
+            .string()
+            .meta({ description: 'Why the work stopped. Always set when the state is `blocked` or `failed`.' })
+            .optional(),
+        now: z.string().meta({ description: 'What the work is doing now, while it is in progress.' }).optional(),
+        left: z
+            .array(z.string())
+            .meta({ description: 'What is left before the work is done, in order, while it is in progress.' })
+            .optional(),
+        failed_checks: z
+            .array(z.string())
+            .meta({ description: 'Checks that failed the last time the checks ran, when they explain the state.' })
+            .optional(),
+        retry_same_request: AppDevelopmentTaskRetrySchema.meta({
+            description:
+                'Present when the work stopped because of the platform, not because of the request or the work (for example no workspace could be started): the task can be started again with the same request, unchanged.',
+        }).optional(),
+        work_commit: z
+            .string()
+            .meta({ description: 'The latest commit of the task branch that holds work of this task.' })
+            .optional(),
+        version: AppDevelopmentTaskVersionSchema.meta({
+            description: 'The newest version built from `work_commit`. Absent when no version holds the latest work.',
+        }).optional(),
+        process_run_id: z.string().meta({ description: 'The run doing the work.' }),
+        process_run_status: AgentRunStatusSchema.meta({
+            description:
+                'Lifecycle of the run doing the work. It says only whether that run ended, not whether the work was done: read `state` for that.',
+        }),
+        process_run_activity_state: ConversationActivityStateSchema.meta({
+            description:
+                'Whether the run doing the work, while it runs, is working or idle. An idle interactive run is waiting for the next message of the user, with its conversation open. Absent when it is not known, and from older servers.',
+        }).optional(),
+        updated_at: z.string().meta({ description: 'When the run doing the work last changed.' }).optional(),
+    })
+    .meta({
+        id: 'AppDevelopmentTaskOutcome',
+        description: "Whether a development task's work is done, read from the run that does the work.",
+    });
+
 export const AppDevelopmentTaskDetailsSchema = z
     .strictObject({
         id: z.string().meta({ description: 'Task slug derived from the branch name.' }),
@@ -1115,7 +1393,12 @@ export const AppDevelopmentTaskDetailsSchema = z
         source_commit: z.string().meta({ description: 'Commit currently at the branch head.' }),
         commit_date: z.string().meta({ description: 'Branch-head commit date, when available.' }).optional(),
         agent_run: AgentRunSearchHitSchema.meta({
-            description: 'Latest App Builder parent run started for this task branch.',
+            description:
+                'Latest App Builder parent run started for this task branch. It is the conversation about the task, and can stay open after the work ended: read `task_outcome` for the work.',
+        }).optional(),
+        task_outcome: AppDevelopmentTaskOutcomeSchema.meta({
+            description:
+                'Whether the work of the latest run is done. Absent before the first run, and from older servers.',
         }).optional(),
     })
     .meta({
@@ -1162,16 +1445,55 @@ export const AppInstallationsQuerySchema = z
     })
     .meta({ id: 'AppInstallationsQuery' });
 
+export const AppRepoTreeQuerySchema = z
+    .strictObject({
+        prefix: z
+            .string()
+            .meta({ description: 'Directory to list, relative to the repository root. Defaults to the root.' })
+            .optional(),
+        ref: z.string().meta({ description: 'Branch, tag or commit. Defaults to the default branch.' }).optional(),
+    })
+    .meta({ id: 'AppRepoTreeQuery' });
+
+export const AppRepoCommitsQuerySchema = z
+    .strictObject({
+        path: z
+            .string()
+            .meta({ description: 'Only list commits that changed this file, relative to the repository root.' })
+            .optional(),
+        ref: z
+            .string()
+            .meta({ description: 'Branch, tag or commit to start from. Defaults to the default branch.' })
+            .optional(),
+        limit: PageCountSchema.meta({ description: 'Maximum number of commits in the page.' }).optional(),
+        cursor: z.string().meta({ description: 'The `next_cursor` of the previous page.' }).optional(),
+    })
+    .meta({ id: 'AppRepoCommitsQuery' });
+
+export const AppRepoFileQuerySchema = z
+    .strictObject({
+        // Trimmed, and refused when blank.
+        path: z.string().regex(/\S/).meta({ description: 'Path of the file, relative to the repository root.' }),
+        ref: z.string().meta({ description: 'Branch, tag or commit. Defaults to the default branch.' }).optional(),
+    })
+    .meta({ id: 'AppRepoFileQuery' });
+
 export const AppInstallationProjectsQuerySchema = z
     .strictObject({
-        name: z.string().meta({ description: 'App manifest name. One of `name` or `id` is required.' }).optional(),
-        id: z.string().meta({ description: 'App manifest id. One of `name` or `id` is required.' }).optional(),
+        name: z
+            .string()
+            .meta({ description: 'App manifest name. At least one of `name` or `id` is required.' })
+            .optional(),
+        id: z
+            .string()
+            .meta({ description: 'App manifest id. At least one of `name` or `id` is required; it wins over `name`.' })
+            .optional(),
     })
     .meta({
         id: 'AppInstallationProjectsQuery',
         description:
-            'Exactly one of `name` or `id` identifies the app. Neither is required by the component ' +
-            'because the endpoint answers 400 for the empty case with a message naming both.',
+            'At least one of `name` or `id` identifies the app, and `id` takes precedence when both are given. ' +
+            'Query parameters cannot state that rule, so the endpoint answers 400 when neither is set.',
     });
 
 export const SystemPackageQuerySchema = z

@@ -1,3 +1,4 @@
+import { ApplicationFailure } from '@temporalio/activity';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import type { VertesiaClient } from '@vertesia/client';
 import {
@@ -78,6 +79,7 @@ async function mockSetup(
         contentType?: string;
         renditions?: Rendition[];
         text?: string;
+        objectType?: { id: string; name: string };
     } = {},
 ) {
     const { setupActivity } = await import('../dsl/setup/ActivityContext.js');
@@ -88,6 +90,7 @@ async function mockSetup(
             content: { type: options.contentType ?? 'text/plain' },
             metadata: { renditions: options.renditions },
             text: options.text ?? 'Document text',
+            ...(options.objectType ? { type: options.objectType } : {}),
         }),
     );
     const listTypes = vi.fn(() => Promise.resolve(types));
@@ -133,11 +136,36 @@ describe('generateOrAssignContentType', () => {
                     properties: {
                         document_type: expect.objectContaining({ enum: ['Invoice', 'other'] }),
                     },
+                    additionalProperties: false,
                 }),
             }),
             expect.anything(),
         );
         expect(update).toHaveBeenCalledWith('object-1', { type: 'type-invoice-first' }, { suppressWorkflows: true });
+    });
+
+    it('skips an object that already has a type', async () => {
+        await mockSetup([typeItem('Invoice', 'active')], { objectType: { id: 'type-invoice', name: 'Invoice' } });
+
+        const result = await testEnv.run(generateOrAssignContentType, payload({ allowNewContentTypes: false }));
+
+        expect(result).toMatchObject({ status: 'skipped' });
+        expect(executeInteractionFromActivity).not.toHaveBeenCalled();
+    });
+
+    it('selects the type again for an object whose type is listed as replaceable', async () => {
+        const invoice = { ...typeItem('Invoice', 'active'), id: 'type-invoice' };
+        const { update } = await mockSetup([invoice], {
+            objectType: { id: 'sys:GenericDocument', name: 'GenericDocument' },
+        });
+        mockSelectionResult('Invoice');
+
+        await testEnv.run(
+            generateOrAssignContentType,
+            payload({ allowNewContentTypes: false, replaceableTypeIds: ['sys:GenericDocument'] }),
+        );
+
+        expect(update).toHaveBeenCalledWith('object-1', { type: 'type-invoice' }, { suppressWorkflows: true });
     });
 
     it('assigns an app-contributed type instead of generating a duplicate', async () => {
@@ -243,6 +271,88 @@ describe('generateOrAssignContentType', () => {
             id: 'type-MarketPresentation',
             isNew: false,
             name: 'MarketPresentation',
+        });
+    });
+
+    describe('selection failure log level', () => {
+        type TestLogger = NonNullable<NonNullable<ConstructorParameters<typeof MockActivityEnvironment>[1]>['logger']>;
+
+        function capturingEnv(attempt: number) {
+            const logger = {
+                log: vi.fn(),
+                trace: vi.fn(),
+                debug: vi.fn(),
+                info: vi.fn(),
+                warn: vi.fn(),
+                error: vi.fn(),
+            };
+            const env = new MockActivityEnvironment(
+                { attempt, retryPolicy: { maximumAttempts: 15 } },
+                { logger: logger as unknown as TestLogger },
+            );
+            return { env, logger };
+        }
+
+        function loggedWith(fn: ReturnType<typeof vi.fn>, message: string): boolean {
+            return fn.mock.calls.some((call) => call[0] === message);
+        }
+
+        it('logs a failure at warn while Temporal will retry the activity', async () => {
+            await mockSetup([typeItem('Invoice', 'active')]);
+            const failure = new Error('503 - Error executing interaction sys:SelectDocumentType');
+            vi.mocked(executeInteractionFromActivity).mockRejectedValue(failure);
+            const { env, logger } = capturingEnv(2);
+
+            await expect(env.run(generateOrAssignContentType, payload({ allowNewContentTypes: false }))).rejects.toBe(
+                failure,
+            );
+
+            expect(loggedWith(logger.warn, 'Failed to select document type')).toBe(true);
+            expect(loggedWith(logger.error, 'Failed to select document type')).toBe(false);
+        });
+
+        it('logs the last attempt of a server failure at error', async () => {
+            await mockSetup([typeItem('Invoice', 'active')]);
+            vi.mocked(executeInteractionFromActivity).mockRejectedValue(
+                Object.assign(new Error('500 - execution failed'), { status: 500 }),
+            );
+            const { env, logger } = capturingEnv(15);
+
+            await expect(
+                env.run(generateOrAssignContentType, payload({ allowNewContentTypes: false })),
+            ).rejects.toThrow('500 - execution failed');
+
+            expect(loggedWith(logger.error, 'Failed to select document type')).toBe(true);
+            expect(loggedWith(logger.warn, 'Failed to select document type')).toBe(false);
+        });
+
+        it.each([502, 503, 504])('logs an execution API %s at warn even on the last attempt', async (status) => {
+            await mockSetup([typeItem('Invoice', 'active')]);
+            vi.mocked(executeInteractionFromActivity).mockRejectedValue(
+                Object.assign(new Error(`${status} - provider unavailable`), { status }),
+            );
+            const { env, logger } = capturingEnv(15);
+
+            await expect(
+                env.run(generateOrAssignContentType, payload({ allowNewContentTypes: false })),
+            ).rejects.toThrow('provider unavailable');
+
+            expect(loggedWith(logger.warn, 'Failed to select document type')).toBe(true);
+            expect(loggedWith(logger.error, 'Failed to select document type')).toBe(false);
+        });
+
+        it('logs a non-retryable failure at error on an early attempt', async () => {
+            await mockSetup([typeItem('Invoice', 'active')]);
+            vi.mocked(executeInteractionFromActivity).mockRejectedValue(
+                ApplicationFailure.nonRetryable('interaction not found'),
+            );
+            const { env, logger } = capturingEnv(1);
+
+            await expect(
+                env.run(generateOrAssignContentType, payload({ allowNewContentTypes: false })),
+            ).rejects.toThrow('interaction not found');
+
+            expect(loggedWith(logger.error, 'Failed to select document type')).toBe(true);
         });
     });
 });

@@ -4,6 +4,7 @@ import type {
     ListSecretsQuery,
     SecretKind,
     SecretRecord,
+    ToolSecretApprovalTargetsResponse,
     UpdateSecretRequest,
     WebsiteCredentialFillRequest,
     WebsiteCredentialFillResponse,
@@ -18,6 +19,10 @@ export default class SecretsApi extends ApiTopic {
         return this.get<{ secrets: SecretRecord[] }>('/', { query: { ...query, project_id: projectId } }).then(
             (res) => res.secrets,
         );
+    }
+
+    listToolSecretApprovalTargets(projectId: string): Promise<ToolSecretApprovalTargetsResponse> {
+        return this.get('/tool-secret-targets', { query: { project_id: projectId } });
     }
 
     retrieve(projectId: string, secretId: string, query?: { kind?: SecretKind }): Promise<SecretRecord | undefined> {

@@ -1,4 +1,4 @@
-import { ExecutionRunStatus } from '@vertesia/common';
+import { ApiVersions, ExecutionRunStatus } from '@vertesia/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
 import { executeInteractionByName } from './execute.js';
@@ -22,7 +22,13 @@ class TestEventSource extends EventTarget {
 afterEach(() => {
     TestEventSource.instances = [];
     vi.unstubAllGlobals();
+    vi.useRealTimers();
 });
+
+/** A run as Studio answers it. */
+function runResponse(status: ExecutionRunStatus, extra: Record<string, unknown> = {}) {
+    return new Response(JSON.stringify({ id: 'run', status, ...extra }));
+}
 
 describe('interaction streaming completion', () => {
     it('rejects a terminal stream error instead of hanging', async () => {
@@ -31,9 +37,7 @@ describe('interaction streaming completion', () => {
             serverUrl: 'https://api.example.com',
             storeUrl: 'https://api.example.com',
             apikey: 'test-token',
-            fetch: vi
-                .fn()
-                .mockResolvedValue(new Response(JSON.stringify({ id: 'run', status: ExecutionRunStatus.created }))),
+            fetch: vi.fn(async () => runResponse(ExecutionRunStatus.created)),
         });
         const promise = client.interactions.execute('image-interaction', {}, vi.fn());
         const rejected = expect(promise).rejects.toThrow('stream closed before completion');
@@ -45,49 +49,182 @@ describe('interaction streaming completion', () => {
         expect(sse.close).toHaveBeenCalledOnce();
     });
     it.each(['execute', 'executeByName'] as const)(
-        'completes after a transient stream error through %s',
+        'reads the run, never streaming it again, after a transient error before open through %s',
         async (method) => {
+            vi.useFakeTimers();
             vi.stubGlobal('EventSource', TestEventSource);
+            // The stream request reached Studio, which starts the run, but the browser never saw `open`.
+            const statuses = [ExecutionRunStatus.created, ExecutionRunStatus.processing];
             const client = new VertesiaClient({
                 serverUrl: 'https://api.example.com',
                 storeUrl: 'https://api.example.com',
                 apikey: 'test-token',
-                fetch: vi
-                    .fn()
-                    .mockResolvedValue(new Response(JSON.stringify({ id: 'run', status: ExecutionRunStatus.created }))),
+                fetch: vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+                    const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+                    if (method !== 'GET') return runResponse(ExecutionRunStatus.created);
+                    return runResponse(statuses.shift() ?? ExecutionRunStatus.completed, {
+                        result: [{ type: 'image', value: 's3://bucket/image.jpg' }],
+                    });
+                }),
             });
             const onChunk = vi.fn();
             const promise = client.interactions[method]('image-interaction', {}, onChunk);
             await vi.waitFor(() => expect(TestEventSource.instances).toHaveLength(1));
-            const sse = TestEventSource.instances[0];
-            sse.readyState = TestEventSource.CONNECTING;
-            sse.dispatchEvent(new Event('error'));
-            expect(sse.close).not.toHaveBeenCalled();
-
-            sse.readyState = TestEventSource.OPEN;
-            sse.emit('message', 'resumed chunk');
-            sse.emit('close', {
-                id: 'run',
-                status: ExecutionRunStatus.completed,
-                result: [{ type: 'image', value: 's3://bucket/image.jpg' }],
-            });
+            const first = TestEventSource.instances[0];
+            first.readyState = TestEventSource.CONNECTING;
+            first.dispatchEvent(new Event('error'));
+            // The browser's own reconnect is stopped: a second stream request could reach an older Studio revision.
+            expect(first.close).toHaveBeenCalledOnce();
+            await vi.advanceTimersByTimeAsync(10_000);
 
             const result = await promise;
             expect(result.status).toBe(ExecutionRunStatus.completed);
             expect(result.result.images()).toEqual(['s3://bucket/image.jpg']);
-            expect(onChunk).toHaveBeenCalledExactlyOnceWith('resumed chunk');
-            expect(sse.close).toHaveBeenCalledOnce();
+            expect(TestEventSource.instances).toHaveLength(1);
+            expect(onChunk).not.toHaveBeenCalled();
         },
     );
+    it('reads the run instead of streaming it again after an opened stream is lost', async () => {
+        vi.stubGlobal('EventSource', TestEventSource);
+        const runReads: string[] = [];
+        const runVersions: (string | null)[] = [];
+        const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+            const url = String(input instanceof Request ? input.url : input);
+            if ((init?.method ?? 'GET') === 'GET' && url.includes('/runs/run')) {
+                runReads.push(url);
+                runVersions.push(
+                    (input instanceof Request ? input.headers : new Headers(init?.headers)).get('x-api-version'),
+                );
+                const status = runReads.length < 2 ? ExecutionRunStatus.processing : ExecutionRunStatus.completed;
+                return new Response(
+                    JSON.stringify({ id: 'run', status, result: [{ type: 'image', value: 's3://bucket/image.jpg' }] }),
+                );
+            }
+            return new Response(JSON.stringify({ id: 'run', status: ExecutionRunStatus.created }));
+        });
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://api.example.com',
+            apikey: 'test-token',
+            fetch,
+        });
+        // An app pinned to the blob-storage version would otherwise read stored media URIs, not the stream's.
+        client.withApiVersion(ApiVersions.MEDIA_BLOB_STORAGE_V1);
+        const onChunk = vi.fn();
+        const promise = client.interactions.execute('image-interaction', {}, onChunk);
+        await vi.waitFor(() => expect(TestEventSource.instances).toHaveLength(1));
+        const sse = TestEventSource.instances[0];
+        sse.dispatchEvent(new Event('open'));
+        sse.emit('message', 'first chunk');
+        sse.readyState = TestEventSource.CONNECTING;
+        sse.dispatchEvent(new Event('error'));
+
+        const result = await promise;
+        expect(sse.close).toHaveBeenCalledOnce();
+        // The server refuses to stream a started run twice, and its refusal used to fail the run.
+        expect(TestEventSource.instances).toHaveLength(1);
+        expect(runReads).toHaveLength(2);
+        expect(runVersions).toEqual([
+            String(ApiVersions.COMPLETION_RESULT_V1),
+            String(ApiVersions.COMPLETION_RESULT_V1),
+        ]);
+        expect(result.status).toBe(ExecutionRunStatus.completed);
+        expect(result.result.images()).toEqual(['s3://bucket/image.jpg']);
+        expect(onChunk).toHaveBeenCalledExactlyOnceWith('first chunk');
+    }, 10_000);
+    it.each([
+        ['a lost connection', TestEventSource.CONNECTING],
+        ['a refused second stream', TestEventSource.CLOSED],
+    ])(
+        'reads a run the server already started after %s before open, instead of streaming it again',
+        async (_case, state) => {
+            vi.stubGlobal('EventSource', TestEventSource);
+            const runStatuses = [
+                ExecutionRunStatus.processing,
+                ExecutionRunStatus.processing,
+                ExecutionRunStatus.completed,
+            ];
+            const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+                const url = String(input instanceof Request ? input.url : input);
+                const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+                if (method === 'GET' && url.includes('/runs/run')) {
+                    const status = runStatuses.shift() ?? ExecutionRunStatus.completed;
+                    return new Response(
+                        JSON.stringify({ id: 'run', status, result: [{ type: 'text', value: 'done' }] }),
+                    );
+                }
+                return new Response(JSON.stringify({ id: 'run', status: ExecutionRunStatus.created }));
+            });
+            const client = new VertesiaClient({
+                serverUrl: 'https://api.example.com',
+                storeUrl: 'https://api.example.com',
+                apikey: 'test-token',
+                fetch,
+            });
+            const promise = client.interactions.execute('text-interaction', {}, vi.fn());
+            await vi.waitFor(() => expect(TestEventSource.instances).toHaveLength(1));
+            // Studio accepted the stream and started the run, but the browser never saw `open`.
+            const sse = TestEventSource.instances[0];
+            sse.readyState = state;
+            sse.dispatchEvent(new Event('error'));
+
+            const result = await promise;
+            expect(result.status).toBe(ExecutionRunStatus.completed);
+            expect(TestEventSource.instances).toHaveLength(1);
+        },
+        10_000,
+    );
+    it('never reopens the stream of a run that is still created', async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal('EventSource', TestEventSource);
+        const statuses = [ExecutionRunStatus.created, ExecutionRunStatus.created, ExecutionRunStatus.processing];
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://api.example.com',
+            apikey: 'test-token',
+            fetch: vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+                const method = input instanceof Request ? input.method : (init?.method ?? 'GET');
+                if (method !== 'GET') return runResponse(ExecutionRunStatus.created);
+                return runResponse(statuses.shift() ?? ExecutionRunStatus.completed, {
+                    result: [{ type: 'text', value: 'done' }],
+                });
+            }),
+        });
+        const promise = client.interactions.execute('text-interaction', {}, vi.fn());
+        await vi.waitFor(() => expect(TestEventSource.instances).toHaveLength(1));
+        const sse = TestEventSource.instances[0];
+        sse.readyState = TestEventSource.CONNECTING;
+        sse.dispatchEvent(new Event('error'));
+        // The first request reaches Studio late and starts the run: its result is read, nothing reopened.
+        await vi.advanceTimersByTimeAsync(10_000);
+        await expect(promise).resolves.toMatchObject({ status: ExecutionRunStatus.completed });
+        expect(TestEventSource.instances).toHaveLength(1);
+    });
+    it('fails, without a second stream, when nothing starts the run', async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal('EventSource', TestEventSource);
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://api.example.com',
+            apikey: 'test-token',
+            fetch: vi.fn(async () => runResponse(ExecutionRunStatus.created)),
+        });
+        const promise = client.interactions.execute('text-interaction', {}, vi.fn());
+        const rejected = expect(promise).rejects.toThrow('closed before the run started');
+        await vi.waitFor(() => expect(TestEventSource.instances).toHaveLength(1));
+        TestEventSource.instances[0].readyState = TestEventSource.CONNECTING;
+        TestEventSource.instances[0].dispatchEvent(new Event('error'));
+        await vi.advanceTimersByTimeAsync(30_000);
+        await rejected;
+        expect(TestEventSource.instances).toHaveLength(1);
+    });
     it.each(['execute', 'executeByName'] as const)('returns enhanced image results through %s', async (method) => {
         vi.stubGlobal('EventSource', TestEventSource);
         const client = new VertesiaClient({
             serverUrl: 'https://api.example.com',
             storeUrl: 'https://api.example.com',
             apikey: 'test-token',
-            fetch: vi
-                .fn()
-                .mockResolvedValue(new Response(JSON.stringify({ id: 'run', status: ExecutionRunStatus.created }))),
+            fetch: vi.fn(async () => runResponse(ExecutionRunStatus.created)),
         });
         const onChunk = vi.fn();
         const promise = client.interactions[method]('image-interaction', {}, onChunk);
@@ -113,9 +250,7 @@ describe('interaction streaming completion', () => {
             serverUrl: 'https://api.example.com',
             storeUrl: 'https://api.example.com',
             apikey: 'test-token',
-            fetch: vi
-                .fn()
-                .mockResolvedValue(new Response(JSON.stringify({ id: 'run', status: ExecutionRunStatus.created }))),
+            fetch: vi.fn(async () => runResponse(ExecutionRunStatus.created)),
         });
         const promise = client.interactions[method]('image-interaction', {}, vi.fn());
         await vi.waitFor(() => expect(TestEventSource.instances).toHaveLength(1));
@@ -200,13 +335,13 @@ describe('executeInteractionByName request options', () => {
 
 describe('executeInteractionAsync retries', () => {
     /** A client whose own policy retries POST; the server fails the first attempt with a retryable 503. */
-    function createRetryingClient(bodies: string[]) {
+    function createRetryingClient(bodies: string[], idempotencyKeys = false) {
         let attempt = 0;
         return new VertesiaClient({
             serverUrl: 'https://api.example.com',
             storeUrl: 'https://api.example.com',
             apikey: 'test-token',
-            retryPolicy: { attempts: 3, methods: ['POST'], baseDelayMs: 0, jitter: false },
+            retryPolicy: { attempts: 3, methods: ['POST'], baseDelayMs: 0, jitter: false, idempotencyKeys },
             fetch: vi.fn(async (input: RequestInfo) => {
                 bodies.push(input instanceof Request ? await input.text() : '');
                 attempt++;
@@ -238,6 +373,16 @@ describe('executeInteractionAsync retries', () => {
         });
         expect(bodies).toHaveLength(2);
         expect(bodies[1]).toBe(bodies[0]);
+    });
+
+    it('keys and retries an unkeyed conversation when the policy sends idempotency keys', async () => {
+        const bodies: string[] = [];
+        const client = createRetryingClient(bodies, true);
+
+        await client.interactions.executeAsync({ type: 'conversation', interaction: 'sys:GeneralAgent' });
+        expect(bodies).toHaveLength(2);
+        expect(bodies[1]).toBe(bodies[0]);
+        expect(JSON.parse(bodies[0] ?? '{}').idempotency_key).toMatch(/^[0-9a-f-]{36}$/);
     });
 
     it('keeps the client policy for an interaction execution', async () => {

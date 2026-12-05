@@ -66,6 +66,29 @@ test('Playwright client fixture uses the required non-empty destructured fixture
     assert.doesNotMatch(fixture, /vertesiaClient:\s*async \(_fixtures, use\) =>/);
 });
 
+test('in-repo template typechecks through typecheck:test, not a prebuild hook', () => {
+    // The workspace build no longer lints or typechecks the template; CI's `typecheck:test` run is the only gate.
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(templateRoot, 'package.json'), 'utf8'));
+    assert.equal(scripts.prebuild, undefined);
+    assert.equal(scripts['typecheck:test'], 'pnpm run typecheck');
+});
+
+test('dev codegen without cleanup keeps the in-repo template free of the generated prebuild', () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-template-codegen-'));
+    try {
+        copyTemplateInputs(tmpRoot);
+        const contextPath = path.join(tmpRoot, '.create-plugin-context.json');
+        fs.writeFileSync(contextPath, `${JSON.stringify({ modules: ['dev'], cleanup: false }, null, 2)}\n`);
+        execFileSync(process.execPath, [codegenScript, '--context', contextPath], { cwd: tmpRoot, stdio: 'pipe' });
+
+        const { scripts } = JSON.parse(fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8'));
+        assert.equal(scripts.prebuild, undefined);
+        assert.equal(scripts['typecheck:test'], 'pnpm run typecheck');
+    } finally {
+        fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+});
+
 test('dev module codegen matches checked-in generated files', () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'plugin-template-codegen-'));
     try {
@@ -103,6 +126,8 @@ test('default module codegen keeps only the app module', () => {
         assert.equal(packageJson.scripts['codegen:dev'], undefined);
         assert.equal(packageJson.scripts.pretest, undefined);
         assert.equal(packageJson.scripts['test:codegen'], undefined);
+        assert.equal(packageJson.scripts['typecheck:test'], undefined);
+        assert.equal(packageJson.scripts.prebuild, 'biome lint src && tsc --build --noEmit');
         assert.equal(packageJson.scripts.test, undefined);
         assert.equal(packageJson.scripts['test:unit'], undefined);
         assert.equal(packageJson.scripts['test:e2e'], undefined);
@@ -206,8 +231,15 @@ test('appgen Playwright support keeps authenticated output safe and transient ou
 
     assert.match(playwrightConfig, /VERTESIA_TOKEN/);
     assert.match(playwrightConfig, /hasVertesiaAuth \? 'off' : 'retain-on-failure'/);
+    // The suite must start Chromium in a container that refuses the browser's zygote.
+    assert.match(playwrightConfig, /args: \['--no-zygote', '--disable-gpu'\]/);
     assert.match(playwrightFixture, /__VERTESIA_AUTH_TOKEN__/);
     assert.match(playwrightFixture, /headers\.authorization = `Bearer \$\{token\}`/);
+    // Signed in by the platform as a user of the app, the token stays with the page under test, and the app's own
+    // requests to Vertesia keep the sign-in they carry.
+    assert.match(playwrightFixture, /process\.env\.VERTESIA_APP_ORIGIN/);
+    assert.match(playwrightFixture, /if \(window\.location\.origin !== origin\) return;/);
+    assert.match(playwrightFixture, /\(url\) => url\.origin === appOrigin/);
     assert.match(playwrightFixture, /createVertesiaClient\(/);
     assert.match(playwrightFixture, /PLAYWRIGHT_APP_VERSION/);
     // Client construction lives only in the shared factory; a second hand-rolled call site is how

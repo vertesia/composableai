@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { VertesiaClient } from '@vertesia/client';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +24,8 @@ let directory: string;
 let installations: object[];
 let responseError: number | undefined;
 let connectionSuccess: boolean;
+let appList: object[];
+let resolvedRefs: object[];
 async function command(...args: string[]) {
     const program = new Command().exitOverride().configureOutput({ writeErr: () => undefined });
     registerAppsCommand(program);
@@ -49,6 +52,8 @@ beforeEach(async () => {
     installations = [legacy, installation];
     responseError = undefined;
     connectionSuccess = true;
+    appList = [];
+    resolvedRefs = [];
     const client = new VertesiaClient({
         serverUrl: 'https://api.example.test',
         storeUrl: 'https://store.example.test',
@@ -58,6 +63,8 @@ beforeEach(async () => {
                 return Response.json({ message: 'Namespace cannot be changed' }, { status: responseError });
             const url = route(requests.length - 1);
             if (url.endsWith('/aces')) return Response.json([]);
+            if (url.endsWith('/apps')) return Response.json(appList);
+            if (url.endsWith('/refs/resolve')) return Response.json(resolvedRefs);
             if (url.endsWith('/installations')) return Response.json(installations);
             if (url.includes('/name/')) return Response.json(legacy);
             if (url.includes('/api-key')) return Response.json({ configured: true, hint: '…last' });
@@ -72,6 +79,122 @@ beforeEach(async () => {
 afterEach(async () => {
     vi.restoreAllMocks();
     await rm(directory, { recursive: true, force: true });
+});
+
+describe('scaffolds create help', () => {
+    it('explains what each scaffold module adds', () => {
+        const program = new Command();
+        registerAppsCommand(program);
+        const apps = program.commands.find((c) => c.name() === 'apps');
+        const scaffolds = apps?.commands.find((c) => c.name() === 'scaffolds');
+        const create = scaffolds?.commands.find((c) => c.name() === 'create');
+        const description = create?.options.find((o) => o.long === '--modules')?.description ?? '';
+        for (const module of ['service', 'assistant', 'content-app', 'examples']) {
+            expect(description).toMatch(new RegExp(`${module} \\(`));
+        }
+    });
+});
+
+describe('development-tasks help', () => {
+    it('says the task branch must exist before start, and how to create it', () => {
+        const program = new Command();
+        registerAppsCommand(program);
+        const apps = program.commands.find((c) => c.name() === 'apps');
+        const tasks = apps?.commands.find((c) => c.name() === 'development-tasks');
+        const start = tasks?.commands.find((c) => c.name() === 'start');
+        const description = start?.description() ?? '';
+        expect(description).toMatch(/branch must exist/);
+        expect(description).toMatch(/run "create" first/);
+        const sourceRef = start?.options.find((o) => o.long === '--source-ref')?.description ?? '';
+        expect(sourceRef).toMatch(/fails if the branch exists/);
+    });
+
+    // A customer with two finished tasks found no way, in the help, to get both changes into one version.
+    it("says how to put two tasks' work into one app", () => {
+        const program = new Command();
+        registerAppsCommand(program);
+        const apps = program.commands.find((c) => c.name() === 'apps');
+        const tasks = apps?.commands.find((c) => c.name() === 'development-tasks');
+        const start = tasks?.commands.find((c) => c.name() === 'start');
+        for (const command of [tasks, start]) {
+            let help = '';
+            command?.configureOutput({ writeOut: (text) => (help += text) });
+            command?.outputHelp();
+            expect(help).toMatch(/To put the work of two tasks into one app/);
+            expect(help).toMatch(/agents message <runId> "Bring in the work of task <otherTaskId>/);
+            expect(help).toMatch(/The other task's branch is not changed/);
+        }
+    });
+});
+
+describe('apps list', () => {
+    const stdoutIsTTY = process.stdout.isTTY;
+    function setTerminal(isTTY: boolean | undefined) {
+        Object.defineProperty(process.stdout, 'isTTY', { value: isTTY, configurable: true, writable: true });
+    }
+    beforeEach(() => setTerminal(true));
+    afterEach(() => setTerminal(stdoutIsTTY));
+
+    function printed() {
+        return vi
+            .mocked(console.log)
+            .mock.calls.map((call) => stripVTControlCharacters(call.join(' ')))
+            .join('\n');
+    }
+
+    it('says who created each app, by name when the user resolves', async () => {
+        appList = [
+            { id: 'app-1', name: 'reviews', description: 'Bike reviews', created_by: 'user:u1' },
+            { id: 'app-2', name: 'catalog', created_by: 'apikey:k1' },
+            { id: 'app-3', name: 'legacy' },
+        ];
+        resolvedRefs = [{ id: 'u1', name: 'Ada Lovelace', type: 'User' }];
+
+        await command('list');
+
+        const output = printed();
+        expect(output).toMatch(/reviews \[app-1\]\n {2}.*Bike reviews.*\n {2}Created by Ada Lovelace/);
+        expect(output).toMatch(/catalog \[app-2\]\n {2}Created by apikey:k1/);
+        expect(output).toContain('legacy [app-3]');
+        expect(output).not.toMatch(/legacy \[app-3\]\n {2}Created by/);
+    });
+
+    it('prints the manifests as JSON when piped or with --json', async () => {
+        appList = [{ id: 'app-1', name: 'reviews' }];
+        for (const [isTTY, args] of [
+            [false, []],
+            [true, ['--json']],
+        ] as const) {
+            vi.mocked(console.log).mockClear();
+            setTerminal(isTTY);
+            await command('list', ...args);
+            expect(JSON.parse(String(vi.mocked(console.log).mock.calls[0][0]))).toEqual(appList);
+        }
+    });
+});
+
+describe('apps get and update', () => {
+    beforeEach(() => {
+        appList = [{ id: '0123456789abcdef01234567', name: 'reviews', edit_revision: 3 }];
+    });
+
+    it('finds the app by its record id as by its name', async () => {
+        await command('get', 'reviews');
+        await command('get', '0123456789abcdef01234567', '--json');
+        const shown = vi.mocked(console.log).mock.calls.map(([line]) => JSON.parse(String(line)).name);
+        expect(shown).toEqual(['reviews', 'reviews']);
+    });
+
+    it('refuses an app that is neither, instead of printing nothing found as a success', async () => {
+        await expect(command('get', 'no-such-app')).rejects.toThrow('No app found with ID or name: no-such-app');
+    });
+
+    it('updates the app named by its name, at the revision it read', async () => {
+        await command('update', 'reviews', '--manifest', JSON.stringify({ title: 'Reviews' }));
+        const update = requests.find((request) => request.method === 'PUT');
+        expect(new URL(update?.url ?? '').pathname).toBe('/api/v1/apps/0123456789abcdef01234567');
+        expect(await update?.clone().json()).toEqual({ title: 'Reviews', expected_edit_revision: 3 });
+    });
 });
 
 describe('instance selection', () => {
@@ -340,6 +463,15 @@ describe('installation-scoped credentials', () => {
         expect(await payload()).toEqual({ code: 'secret-code', state: 'state-eu' });
         expect(vi.mocked(console.log).mock.calls.flat().join('\n')).not.toContain('secret-code');
     });
+    it('forwards the RFC 9207 iss of a callback response file', async () => {
+        await command(
+            'connections',
+            'exchange',
+            '--response-file',
+            await inputFile({ code: 'secret-code', state: 'state-eu', iss: 'https://auth.example.com' }),
+        );
+        expect(await payload()).toEqual({ code: 'secret-code', state: 'state-eu', iss: 'https://auth.example.com' });
+    });
     it.each(['connect', 'disconnect', 'exchange'])(
         'does not report a failed OAuth %s as success',
         async (operation) => {
@@ -355,6 +487,17 @@ describe('installation-scoped credentials', () => {
     it('rejects an invalid OAuth callback before requesting an exchange', async () => {
         await expect(
             command('connections', 'exchange', '--response-file', await inputFile({ code: 'secret-code' })),
+        ).rejects.toThrow('code and state');
+        expect(mocks.getClient).not.toHaveBeenCalled();
+    });
+    it('rejects a callback response file whose iss is not a nonempty string', async () => {
+        await expect(
+            command(
+                'connections',
+                'exchange',
+                '--response-file',
+                await inputFile({ code: 'secret-code', state: 'state-eu', iss: '' }),
+            ),
         ).rejects.toThrow('code and state');
         expect(mocks.getClient).not.toHaveBeenCalled();
     });

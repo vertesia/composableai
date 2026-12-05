@@ -1,4 +1,4 @@
-import { ApiTopic, type ClientBase } from '@vertesia/api-fetch-client';
+import { ApiTopic, type ClientBase, type IRequestParams } from '@vertesia/api-fetch-client';
 import {
     type ActiveWorkstreamsQueryResult,
     type AgentArtifactContentResponse,
@@ -57,8 +57,22 @@ import {
 } from '@vertesia/common';
 import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
+import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
+
+/** Request options for agent-run reads: extra headers, a caller abort signal, and a timeout. */
+export type AgentRunReadOptions = Pick<IRequestParams, 'headers' | 'signal' | 'timeoutMs'>;
+
+/**
+ * The read methods are also passed as callbacks (`ids.map(agents.retrieve.bind(agents))`), where the
+ * extra arguments are an index and an array. Only a plain object is read as options.
+ */
+function readOptions(options: unknown): AgentRunReadOptions | undefined {
+    return options && typeof options === 'object' && !Array.isArray(options)
+        ? (options as AgentRunReadOptions)
+        : undefined;
+}
 
 export interface AgentRunStreamMessagesOptions {
     /** Resolve the stream when the root conversation becomes idle. Headless followers should opt in. */
@@ -101,8 +115,10 @@ export class AgentsApi extends ApiTopic {
         // retry policy explicitly rather than relying on POST being absent from its method list.
         // Rate-limiter pacing retries are unaffected: those happen before the request reaches the
         // handler. Process starts take no key and keep the client's policy.
-        const unkeyedAgentStart = 'interaction' in payload && !payload.idempotency_key;
-        return this.post('/', { payload, retryPolicy: unkeyedAgentStart ? false : undefined });
+        // A client whose policy sends idempotency keys gives the run a generated key instead.
+        const keyedPayload = 'interaction' in payload ? withIdempotencyKey(this.client, payload) : payload;
+        const unkeyedAgentStart = 'interaction' in keyedPayload && !keyedPayload.idempotency_key;
+        return this.post('/', { payload: keyedPayload, retryPolicy: unkeyedAgentStart ? false : undefined });
     }
 
     /**
@@ -126,8 +142,11 @@ export class AgentsApi extends ApiTopic {
     /**
      * Get agent run by id.
      */
-    retrieve<TData = Record<string, unknown>>(id: string): Promise<AgentRun<TData>> {
-        return this.get(`/${id}`);
+    retrieve<TData = Record<string, unknown>>(id: string, options?: AgentRunReadOptions): Promise<AgentRun<TData>>;
+    // Last, so it is the signature inferred from a one-argument callback such as `Array.map`.
+    retrieve<TData = Record<string, unknown>>(id: string): Promise<AgentRun<TData>>;
+    retrieve<TData = Record<string, unknown>>(id: string, options?: AgentRunReadOptions): Promise<AgentRun<TData>> {
+        return this.get(`/${id}`, readOptions(options));
     }
 
     /**
@@ -181,6 +200,9 @@ export class AgentsApi extends ApiTopic {
         if (query?.evaluation_flag?.length) params.evaluation_flag = query.evaluation_flag.join(',');
         if (query?.feedback_rating) params.feedback_rating = query.feedback_rating;
         if (query?.contradicted !== undefined) params.contradicted = String(query.contradicted);
+        if (query?.tags?.length) params.tags = query.tags.join(',');
+        if (query?.updated_since) params.updated_since = query.updated_since;
+        if (query?.activity_state) params.activity_state = query.activity_state;
         return params;
     }
 
@@ -329,9 +351,15 @@ export class AgentsApi extends ApiTopic {
      * Retrieve stored messages for an agent run.
      * Returns gzip-compressed responses for large payloads.
      */
-    async retrieveMessages(id: string, since?: number): Promise<AgentMessage[]> {
+    retrieveMessages(id: string, since?: number, options?: AgentRunReadOptions): Promise<AgentMessage[]>;
+    // Last, so it is the signature inferred from a callback such as `Array.map`.
+    retrieveMessages(id: string, since?: number): Promise<AgentMessage[]>;
+    async retrieveMessages(id: string, since?: number, options?: AgentRunReadOptions): Promise<AgentMessage[]> {
         const query = since ? { since } : undefined;
-        const response = (await this.get(`/${id}/updates`, { query })) as AgentRunUpdatesResponse;
+        const response = (await this.get(`/${id}/updates`, {
+            ...readOptions(options),
+            query,
+        })) as AgentRunUpdatesResponse;
         return response.messages.map((m) => toAgentMessage(parseMessage(m), id));
     }
 
@@ -822,8 +850,11 @@ export class AgentsApi extends ApiTopic {
     /**
      * List child workflows for an agent or process run.
      */
-    listChildren(id: string): Promise<ListWorkflowRunsResponse> {
-        return this.get(`/${id}/children`);
+    listChildren(id: string, options?: AgentRunReadOptions): Promise<ListWorkflowRunsResponse>;
+    // Last, so it is the signature inferred from a one-argument callback such as `Array.map`.
+    listChildren(id: string): Promise<ListWorkflowRunsResponse>;
+    listChildren(id: string, options?: AgentRunReadOptions): Promise<ListWorkflowRunsResponse> {
+        return this.get(`/${id}/children`, readOptions(options));
     }
 
     /**

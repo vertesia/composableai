@@ -42,12 +42,34 @@ export interface EnvProps {
     oauth?: {
         clientId: string;
         redirectUri: string;
+        /** The scopes to request. Defaults to `openid profile`, or to the `scope` of a client ID metadata document. */
         scopes?: string[];
+        /**
+         * Without `scopes`, request none, so the authorization server grants the client's registered default scopes
+         * (RFC 6749 §3.3). Only for a registered client ID whose registration sets them, such as an installed app's
+         * client. A client ID metadata document URL ignores it.
+         */
+        useClientDefaultScopes?: boolean;
         offlineAccess?: boolean;
         /** Logical authorization server, optionally including a tenant path; defaults to endpoints.sts. */
         issuer?: string;
         /** RFC 8707 audience, independent of the logical issuer; defaults to the discovered issuer. */
         resource?: string;
+    };
+    /**
+     * The environment's own OpenID Connect user identity provider, used instead of Firebase when set:
+     * a dedicated deployment whose users all sign in through one directory (Entra ID, Okta,
+     * Keycloak). The page is a public PKCE client of the provider; see `session/auth/oidc`.
+     */
+    oidc?: {
+        /** The provider's issuer, exactly as its ID tokens carry it. */
+        issuer: string;
+        /** This page's client ID at the provider. */
+        clientId: string;
+        /** Defaults to `openid email profile`. */
+        scopes?: string[];
+        /** The provider's name on the sign-in button, such as `Agency SSO`. */
+        label?: string;
     };
     firebase?: {
         apiKey: string;
@@ -57,10 +79,17 @@ export interface EnvProps {
         providerType?: string;
         /** Fixed Identity Platform tenant, preserved throughout sign-in. */
         tenantId?: string;
+        /** `false` keeps Firebase Analytics off while Firebase still signs users in. */
+        analytics?: boolean;
     };
     /** Default workspace selection when the URL does not explicitly select an account or project. */
     defaultAuthSelection?: { accountId?: string; projectId?: string };
     region?: string;
+    /**
+     * This application's own public URL, on a deployment with no production site under vertesia.io.
+     * The restricted-environment sign-in step sends a user there instead of deriving a site from `region`.
+     */
+    publicUrl?: string;
     datadogRum?: boolean;
     datadogLogs?: boolean;
     /**
@@ -77,6 +106,12 @@ export interface EnvProps {
      * Standalone generated apps use the gateway cookie session instead.
      */
     authTokenProvider?: () => Promise<string | undefined>;
+    /**
+     * Sign users in with the app's own identity provider and flow, then exchange the provider's token
+     * through the organization's OIDC federation connection. With this set, Vertesia's sign-in (central
+     * auth, Firebase, OIDC) is never started.
+     */
+    federation?: FederationConfig;
     logger?: {
         info: (msg: string, ...args: unknown[]) => void;
         warn: (msg: string, ...args: unknown[]) => void;
@@ -85,6 +120,40 @@ export interface EnvProps {
     };
     onLogin?: (token: AuthTokenPayload) => void;
     onLogout?: () => void;
+}
+
+/** A Vertesia token from an OIDC federation exchange, with its expiry in milliseconds of this machine's clock. */
+export interface FederatedSessionToken {
+    access_token: string;
+    /** Compute it from `expires_in` and the time the exchange answered, never from the token's `exp`. */
+    expires_at: number;
+}
+
+export interface FederationConfig {
+    /**
+     * Return a Vertesia token for the project. Called before a request when the cached token has less than
+     * 30 seconds left, after a 401 with `forceRefresh`, and on a project change. It renews the identity
+     * provider's token silently when needed. Reject with an error whose `requiresSignIn` is `true` (as
+     * `FederatedTokenExchangeError` from `@vertesia/client` does for `invalid_grant`) when the user must sign
+     * in again.
+     */
+    getToken(projectId: string | undefined, opts: { forceRefresh?: boolean }): Promise<FederatedSessionToken>;
+    /**
+     * Start the app's own sign-in, for example a redirect to the identity provider. Called when the session ends
+     * (at most once every five minutes, so a provider that signs the user straight back in to a refused exchange
+     * cannot loop) and by the sign-in screen's button. Never redirect to Vertesia's sign-in.
+     *
+     * Resolve once the user is signed in without leaving the page (a popup, or an SDK that signs in in place):
+     * the sign-in screen then exchanges the new provider token and logs in. A redirect leaves the page, so return
+     * a promise that does not settle, or the screen would try to exchange before the provider answers.
+     */
+    signIn?: (reason?: unknown) => void | Promise<void>;
+    /**
+     * Called on sign-out, after the session's Vertesia token is dropped. End the provider session here, and reject
+     * when it could not end, or when its end was not confirmed (a lost answer): the signed-out page then says so and
+     * offers to sign out again.
+     */
+    onSignOut?: () => void | Promise<void>;
 }
 
 export type VertesiaRuntimeConfig = (
@@ -97,6 +166,12 @@ export type VertesiaRuntimeConfig = (
               projectId: string;
               appId: string;
           };
+      }
+    | {
+          /** Sign in on the application's own page through the environment's OIDC provider. */
+          authMode: 'oidc';
+          allowLegacyIframeAuth?: boolean;
+          oidc: NonNullable<EnvProps['oidc']>;
       }
     | {
           authMode: 'central';
@@ -118,7 +193,7 @@ export type VertesiaRuntimeConfig = (
 
 declare global {
     interface Window {
-        AUTH_MODE?: 'firebase' | 'central';
+        AUTH_MODE?: 'firebase' | 'central' | 'oidc';
         __VERTESIA_RUNTIME_CONFIG__?: VertesiaRuntimeConfig;
     }
 }
@@ -127,6 +202,12 @@ function injectedRuntimeConfig(): VertesiaRuntimeConfig | undefined {
     if (typeof window === 'undefined') return undefined;
     const runtimeConfig = window.__VERTESIA_RUNTIME_CONFIG__;
     if (runtimeConfig?.authMode === 'central') return runtimeConfig;
+    if (runtimeConfig?.authMode === 'oidc') {
+        const oidc = runtimeConfig.oidc;
+        return typeof oidc?.issuer === 'string' && oidc.issuer && typeof oidc.clientId === 'string' && oidc.clientId
+            ? runtimeConfig
+            : undefined;
+    }
     if (runtimeConfig?.authMode !== 'firebase') return undefined;
 
     const firebase = runtimeConfig.firebase;
@@ -148,11 +229,12 @@ function buildRuntimeConfig(env?: AppBuildEnvironment): VertesiaRuntimeConfig | 
     if (!env) return undefined;
     const value = (name: string) => (typeof env[name] === 'string' ? env[name].trim() : '');
     const mode = value('VITE_AUTH_MODE');
-    if (mode && mode !== 'firebase' && mode !== 'central') {
-        throw new Error('VITE_AUTH_MODE must be firebase or central');
+    if (mode && mode !== 'firebase' && mode !== 'central' && mode !== 'federated') {
+        throw new Error('VITE_AUTH_MODE must be firebase, central or federated');
     }
-    // Firebase build settings are only consumed after an explicit opt-in.
-    if (!mode) return undefined;
+    // Firebase build settings are only consumed after an explicit opt-in. A federated app signs users in
+    // itself and selects that through `federation` in its props, so it has no runtime auth mode.
+    if (!mode || mode === 'federated') return undefined;
     if (mode === 'central') return { authMode: 'central' };
     const fields = {
         apiKey: 'VITE_FIREBASE_API_KEY',
@@ -183,6 +265,9 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
         const runtimeConfig = injectedRuntimeConfig() ?? buildRuntimeConfig(buildEnv);
         const runtimeFirebase = runtimeConfig?.authMode === 'firebase' ? runtimeConfig.firebase : undefined;
         this._props = props && runtimeFirebase && !props.firebase ? { ...props, firebase: runtimeFirebase } : props;
+        if (this._props && runtimeConfig?.authMode === 'oidc' && !this._props.oidc) {
+            this._props = { ...this._props, oidc: runtimeConfig.oidc };
+        }
         const authUrl = runtimeConfig?.authMode === 'central' ? runtimeConfig.authUrl?.trim() : undefined;
         if (this._props && authUrl && isTrustedAuthBrokerUrl(authUrl, { allowLoopback: this._props.isLocalDev })) {
             this._props = { ...this._props, endpoints: { ...this._props.endpoints, auth: authUrl } };
@@ -275,6 +360,10 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
         return this._props?.region;
     }
 
+    get publicUrl() {
+        return this._props?.publicUrl;
+    }
+
     /**
      * @deprecated Use datadogRum and datadogLogs instead for more granular control. This will be removed in a future release. Is an alias for DatadogRUM
      *
@@ -307,8 +396,16 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
         return this._props?.oauth;
     }
 
+    get oidc() {
+        return this._props?.oidc;
+    }
+
     get authTokenProvider() {
         return this._props?.authTokenProvider;
+    }
+
+    get federation() {
+        return this._props?.federation;
     }
 
     get logger() {

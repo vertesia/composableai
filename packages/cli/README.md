@@ -3,11 +3,11 @@
 This is a command line application that can be used to access your Vertesia projects.
 It was designed to fulfil the following main use cases:
 
-* List and switch between your Vertesia projects
-* List the existing interactions and execution environments
-* Run interactions once or multiple times over a set of different data inputs.
-* Generate data inputs to run the interactions against.
-* Search through the history of runs to inspect detailed results.
+- List and switch between your Vertesia projects
+- List the existing interactions and execution environments
+- Run interactions once or multiple times over a set of different data inputs.
+- Generate data inputs to run the interactions against.
+- Search through the history of runs to inspect detailed results.
 
 ## Requirements
 
@@ -151,6 +151,33 @@ Uninstall uses the installation ID and leaves siblings installed:
 vertesia apps uninstall INSTALLATION_ID
 ```
 
+## App Builder development tasks
+
+A development task works on its own `agent/<taskId>` branch. A new task says where it starts, by name with
+`--from` or by raw git ref with `--source-ref`; one of them is required, and the CLI prints the commit it chose
+(piped or with `--json`, `create` prints the branch as JSON on stdout and that line on stderr):
+
+```bash
+vertesia apps development-tasks start my-app footer --from live --build-version --prompt "Add a footer"
+vertesia apps development-tasks create my-app reviews --from task:footer
+```
+
+| `--from`              | Starts at                                                          |
+| --------------------- | ------------------------------------------------------------------ |
+| `live`                | the source of the promoted version, what end users get             |
+| `task:<taskId>`       | the latest saved work of that task, promoted or not                |
+| `version:<versionId>` | the source of that version (`vertesia apps versions list my-app`)  |
+| `template`            | the empty scaffold the app was created from, without any task work |
+
+To continue an app, start from `live`, or from `task:<taskId>` to carry on with work not promoted yet. The app's
+default branch holds only the template. Run `create` without `--from` to list the app's starting points, each with
+its version or branch, commit and date. If the task exists already, `create` and `start --from` fail and say how to
+continue it: start it without `--from`.
+
+`apps versions list`, `apps development-tasks get`, `apps scaffolds status` and `apps development-tasks create` print
+readable lines in a terminal: what the result means and what to do next. Piped or redirected, or with `--json`, stdout
+is only the JSON, so scripts can read it with tools such as `jq`, and the readable lines go to stderr.
+
 ## OIDC federation
 
 Account administrators can manage trust policies for users already provisioned through SCIM:
@@ -180,10 +207,12 @@ vertesia oidc-federation exchange \
   --sts-url "$VERTESIA_STS_URL" \
   --connection <connection-id> \
   --project <project-id> \
-  --resource <vertesia-api-audience> \
   --scope 'content:read' \
   --subject-token-file /path/to/idp-token
 ```
+
+Omit `--resource` to use the deployment's API audience once the STS supports defaulting. Pass
+`--resource <uri>` to select an explicit audience or to use an older STS.
 
 Use `--subject-token-file -` for stdin and `--subject-token-type` when the policy uses a type other
 than `urn:ietf:params:oauth:token-type:jwt`. The JSON response on stdout contains a short-lived

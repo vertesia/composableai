@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ISSUE_TOKEN_FORBIDDEN_ERROR_CODES } from '../sts-errors.js';
+import { ISSUE_TOKEN_FORBIDDEN_ERROR_CODES, TOKEN_UPGRADE_ERROR_CODES } from '../sts-errors.js';
 import { SystemRolesSchema } from './apikey.js';
 
 const ALGORITHM_DESCRIPTION = 'Signing algorithm - defaults to ES256. Use RS256 for Azure AD compatibility.';
@@ -17,7 +17,7 @@ export const ApiKeyTokenRequestSchema = z
     .strictObject({
         type: z.literal('apikey'),
         ...baseTokenRequestShape,
-        key: z.string(),
+        key: z.string().min(1),
     })
     .meta({ id: 'ApiKeyTokenRequest', required: ['key', 'type'] });
 
@@ -37,7 +37,7 @@ export const ProjectTokenRequestSchema = z
     .strictObject({
         type: z.literal('project'),
         ...baseTokenRequestShape,
-        project_id: z.string(),
+        project_id: z.string().min(1),
         account_id: z.string(),
     })
     .meta({ id: 'ProjectTokenRequest', required: ['account_id', 'project_id', 'type'] });
@@ -46,10 +46,10 @@ export const EnvironmentTokenRequestSchema = z
     .strictObject({
         type: z.literal('environment'),
         ...baseTokenRequestShape,
-        environment_id: z.string(),
-        environment_name: z.string(),
-        project_id: z.string(),
-        account_id: z.string(),
+        environment_id: z.string().min(1),
+        environment_name: z.string().min(1),
+        project_id: z.string().min(1),
+        account_id: z.string().min(1),
     })
     .meta({
         id: 'EnvironmentTokenRequest',
@@ -63,12 +63,20 @@ export const AgentTokenRequestSchema = z
         delegation_policy_hash: z.string().optional(),
         continuation_token: z.string().optional(),
         ...baseTokenRequestShape,
-        account_id: z.string(),
-        project_id: z.string(),
+        account_id: z.string().min(1),
+        project_id: z.string().min(1),
         name: z.string().optional(),
-        on_behalf_of: z.string().meta({
+        on_behalf_of: z.string().min(1).meta({
             description:
                 'User information.\n\nThe value of this field can be either:   - a signed Vertesia token used to verify the user context   - a user ID prefixed with `user:` to indicate the user on behalf of whom the agent is     acting.',
+        }),
+        ttl_seconds: z.number().int().min(60).max(3600).optional().meta({
+            description:
+                'Shortens the lifetime of the issued token to this many seconds. It never extends it: the token expires at the earliest of this lifetime, the default lifetime and, when `on_behalf_of` is a signed token, the expiry of that token.',
+        }),
+        app_name: z.string().min(1).optional().meta({
+            description:
+                "Issues, instead of an agent token, the session token that this account's app of that name gets when the same user signs in to it: limited to the permissions the app is allowed and the user holds. It is never wider than the agent token. Requires `on_behalf_of` to be a signed token that is not delegated.",
         }),
     })
     .meta({
@@ -82,8 +90,8 @@ export const ServiceAccountTokenRequestSchema = z
     .strictObject({
         type: z.literal('service_account'),
         ...baseTokenRequestShape,
-        account_id: z.string(),
-        project_id: z.string(),
+        account_id: z.string().min(1),
+        project_id: z.string().min(1),
         roles: z.array(SystemRolesSchema).optional(),
         name: z.string().optional(),
         email: z.string().optional(),
@@ -108,6 +116,40 @@ export const IssueTokenResponseSchema = z
         expires_in: z.number().optional(),
     })
     .meta({ id: 'IssueTokenResponse' });
+
+export const TokenUpgradeRequestSchema = z.strictObject({}).meta({
+    id: 'TokenUpgradeRequest',
+    description:
+        "For migrations and JWT feature upgrades only. Optional empty body. The bearer JWT is the token to upgrade; the target is always this STS's current JWT version. This is not lifetime renewal.",
+});
+
+export const TokenUpgradeResponseSchema = z
+    .strictObject({
+        token: z.string().min(1).meta({
+            description:
+                'The original JWT when already current, or a replacement from a supported converter. Never extends the original expiration.',
+        }),
+        token_type: z.literal('Bearer'),
+        expires_in: z
+            .number()
+            .int()
+            .min(1)
+            .meta({ description: 'Remaining lifetime in seconds, not a renewed lifetime.' }),
+        jwt_version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).meta({
+            description:
+                'Current JWT contract. An unchanged legacy token may omit its version claim; omission means 0.',
+        }),
+    })
+    .meta({ id: 'TokenUpgradeResponse' });
+
+export const TokenUpgradeErrorResponseSchema = z
+    .strictObject({
+        error: z.string(),
+        message: z.string(),
+        errorCode: z.enum(TOKEN_UPGRADE_ERROR_CODES),
+        jwt_version: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+    })
+    .meta({ id: 'TokenUpgradeErrorResponse' });
 
 export const IssueTokenForbiddenResponseSchema = z
     .strictObject({

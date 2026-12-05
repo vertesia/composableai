@@ -2,10 +2,12 @@ import { REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { onAuthStateChanged } from 'firebase/auth';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { takeAuthReturnHash } from './auth/authState';
 import {
     AuthenticationServiceError,
     CredentialError,
     getComposableToken,
+    InviteRequiredError,
     NoAccessibleAccountError,
     RequestedScopeUnavailableError,
     RestrictedEnvironmentError,
@@ -13,16 +15,22 @@ import {
     UserNotFoundError,
 } from './auth/composable';
 import { buildCentralAuthRedirectUrl, redirectToCentralAuth, shouldRedirectToCentralAuth } from './auth/domainRouting';
+import { getFederatedToken, setFederatedProject, usesFederatedAuth } from './auth/federated';
 import { getFirebaseAuth } from './auth/firebase';
 import { usesGatewaySession } from './auth/gateway';
 import { getAppOAuthToken, usesAppOAuth } from './auth/oauth';
+import { completeOidcSignIn, getOidcIdToken, usesOidcSignIn } from './auth/oidc';
 import { useAuthState } from './auth/useAuthState';
 import { UserSession, UserSessionContext } from './UserSession';
 
+/** Removes the `#token=…&state=…` handoff, putting back the hash of the page that started the round-trip. */
 function clearAuthHash() {
     const url = new URL(window.location.href);
-    url.hash = '';
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
+    const returnHash = takeAuthReturnHash();
+    url.hash = returnHash ? `#${returnHash}` : '';
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    // Tabs that already read the (handoff) hash pick their tab up from this.
+    if (returnHash) window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 // Re-exported from its new home in ./auth/domainRouting, which the token layer can import without
@@ -155,6 +163,30 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
             return;
         }
 
+        if (usesFederatedAuth()) {
+            // The app signed the user in with its own identity provider; its token provider exchanges that
+            // provider's token. Vertesia's own sign-in is never started, even when the exchange fails.
+            let cancelled = false;
+            session.setSession = setSession;
+            session.federatedLoginOptions = { loadOnboardingStatus, authMethod: 'federated' };
+            setFederatedProject(selectedProject);
+            void getFederatedToken()
+                .then((token) => session.login(token, session.federatedLoginOptions))
+                .then(() => {
+                    if (!cancelled) setSession(session.clone());
+                })
+                .catch((error: unknown) => {
+                    if (cancelled) return;
+                    session.isLoading = false;
+                    session.authError = error instanceof Error ? error : new Error(String(error));
+                    setSession(session.clone());
+                });
+            return () => {
+                cancelled = true;
+                hasInitiatedAuthRef.current = false;
+            };
+        }
+
         if (usesGatewaySession() || usesAppOAuth()) {
             let cancelled = false;
             session.setSession = setSession;
@@ -205,6 +237,15 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
                 })
                 .catch((err) => {
                     if (surfaceAuthError(err, true)) return;
+                    // Studio declined to create this user. Central auth would hand back the same identity, so a
+                    // redirect would loop: show the invite-required screen instead.
+                    if (err instanceof InviteRequiredError) {
+                        clearAuthHash();
+                        session.isLoading = false;
+                        session.authError = err;
+                        setSession(session.clone());
+                        return;
+                    }
 
                     console.error('Failed to fetch user token from studio, redirecting to central auth', err);
                     Env.logger.error('Failed to fetch user token from studio, redirecting to central auth', {
@@ -219,6 +260,42 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
 
         let cancelled = false;
         let unsubscribe: (() => void) | undefined;
+
+        // The page signs in through the environment's OIDC provider (Env.oidc), served by App Gateway on
+        // an application's own host: the shared sign-in screen sends the user there, and the provider
+        // returns to OIDC_CALLBACK_PATH on this origin.
+        const startOidcAuth = () => {
+            session.setSession = setSession;
+            void completeOidcSignIn()
+                .then(async (completed) => {
+                    if (cancelled) return;
+                    if (completed) {
+                        // The router has already read the callback URL; load the page the sign-in
+                        // started from, which finds the ID token this tab now holds.
+                        location.replace(window.location.href);
+                        return;
+                    }
+                    const idToken = getOidcIdToken();
+                    if (!idToken) {
+                        session.client.withAuthCallback(undefined);
+                        session.logout();
+                        setSession(session.clone());
+                        return;
+                    }
+                    const res = await getComposableToken(selectedAccount, selectedProject, idToken, false, false);
+                    await session.login(res.rawToken, { loadOnboardingStatus });
+                    if (!cancelled) setSession(session.clone());
+                })
+                .catch((err: unknown) => {
+                    if (cancelled || surfaceAuthError(err)) return;
+                    Env.logger.warn('OIDC sign-in failed', {
+                        vertesia: { account_id: selectedAccount, project_id: selectedProject, error: err },
+                    });
+                    session.isLoading = false;
+                    session.authError = err instanceof Error ? err : new Error(String(err));
+                    setSession(session.clone());
+                });
+        };
 
         const startFirebaseOrCentralAuth = () => {
             if (cancelled) return;
@@ -255,6 +332,11 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
                         project_id: selectedProject,
                     },
                 });
+            }
+
+            if (usesOidcSignIn()) {
+                startOidcAuth();
+                return;
             }
 
             unsubscribe = onAuthStateChanged(getFirebaseAuth(), async (firebaseUser) => {

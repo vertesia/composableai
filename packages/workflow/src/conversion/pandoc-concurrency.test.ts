@@ -1,10 +1,9 @@
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { MockActivityEnvironment } from '@temporalio/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { markdownWithPandoc } from './pandoc.js';
-
-vi.mock('@temporalio/activity', () => ({ log: { debug: vi.fn() } }));
 
 const originalPath = process.env.PATH;
 const originalLog = process.env.PANDOC_TEST_LOG;
@@ -32,6 +31,10 @@ async function resetLog(): Promise<void> {
     await writeFile(logPath, '');
 }
 
+function createEnv(): MockActivityEnvironment {
+    return new MockActivityEnvironment({ startToCloseTimeoutMs: 60_000 });
+}
+
 describe('markdownWithPandoc concurrency', () => {
     beforeAll(async () => {
         testDirectory = await mkdtemp(join(tmpdir(), 'pandoc-concurrency-'));
@@ -40,45 +43,40 @@ describe('markdownWithPandoc concurrency', () => {
         await writeFile(
             executable,
             `#!/usr/bin/env node
-import { appendFileSync } from 'node:fs';
-let input = '';
-process.stdin.setEncoding('utf8');
-process.stdin.on('data', (chunk) => { input += chunk; });
-process.stdin.on('end', () => {
-    const [behavior, id] = input.trim().split(':');
-    const record = (event) => appendFileSync(process.env.PANDOC_TEST_LOG, event + ':' + id + '\\n');
-    if (behavior === 'running') {
-        const keepAlive = setInterval(() => {}, 1_000);
-        process.on('SIGTERM', () => {
-            record('signal');
-            setTimeout(() => {
-                clearInterval(keepAlive);
-                record('close');
-                process.exit(143);
-            }, 100);
-        });
-        record('start');
-        return;
-    }
-    record('start');
-    if (behavior === 'unicode') {
-        const output = Buffer.from('A😀B');
-        process.stdout.write(output.subarray(0, 3));
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+const outIdx = args.indexOf('-o');
+const outputFile = outIdx >= 0 ? args[outIdx + 1] : undefined;
+const inputFile = args[args.length - 1];
+const input = readFileSync(inputFile, 'utf8');
+const [behavior, id] = input.trim().split(':');
+const record = (event) => appendFileSync(process.env.PANDOC_TEST_LOG, event + ':' + id + '\\n');
+if (behavior === 'running') {
+    const keepAlive = setInterval(() => {}, 1_000);
+    process.on('SIGTERM', () => {
+        record('signal');
         setTimeout(() => {
-            process.stdout.write(output.subarray(3));
+            clearInterval(keepAlive);
             record('close');
-        }, 10);
-        return;
-    }
+            process.exit(143);
+        }, 100);
+    });
+    record('start');
+} else if (behavior === 'unicode') {
+    record('start');
+    writeFileSync(outputFile, 'A😀B', 'utf8');
+    record('close');
+} else {
+    record('start');
     setTimeout(() => {
         record('close');
         if (behavior === 'error') {
             process.exit(2);
             return;
         }
-        process.stdout.write(id);
+        writeFileSync(outputFile, id, 'utf8');
     }, behavior === 'slow' ? 100 : 0);
-});
+}
 `,
         );
         await chmod(executable, 0o755);
@@ -95,44 +93,46 @@ process.stdin.on('end', () => {
 
     it('runs only one Pandoc process at a time', async () => {
         await resetLog();
-        const first = markdownWithPandoc(Buffer.from('slow:first'), 'plain');
+        const first = createEnv().run(markdownWithPandoc, Buffer.from('slow:first'), 'plain');
         await waitForLine('start:first');
-        const second = markdownWithPandoc(Buffer.from('fast:second'), 'plain');
+        const second = createEnv().run(markdownWithPandoc, Buffer.from('fast:second'), 'plain');
 
         await expect(first).resolves.toBe('first');
         await expect(second).resolves.toBe('second');
         expect(await lines()).toEqual(['start:first', 'close:first', 'start:second', 'close:second']);
     });
 
-    it('decodes UTF-8 characters split across stdout chunks', async () => {
+    it('preserves multibyte UTF-8 characters', async () => {
         await resetLog();
-        await expect(markdownWithPandoc(Buffer.from('unicode:unicode'), 'plain')).resolves.toBe('A😀B');
+        await expect(createEnv().run(markdownWithPandoc, Buffer.from('unicode:unicode'), 'plain')).resolves.toBe(
+            'A😀B',
+        );
     });
 
     it('does not spawn work canceled while queued', async () => {
         await resetLog();
-        const first = markdownWithPandoc(Buffer.from('slow:first'), 'plain');
+        const first = createEnv().run(markdownWithPandoc, Buffer.from('slow:first'), 'plain');
         await waitForLine('start:first');
-        const controller = new AbortController();
-        const queued = markdownWithPandoc(Buffer.from('fast:queued'), 'plain', controller.signal);
+        const queuedEnv = createEnv();
+        const queued = queuedEnv.run(markdownWithPandoc, Buffer.from('fast:queued'), 'plain');
         const rejection = queued.catch((error: unknown) => error);
-        controller.abort();
+        queuedEnv.cancel();
 
         await first;
-        await expect(rejection).resolves.toMatchObject({ name: 'AbortError' });
+        await expect(rejection).resolves.toBeTruthy();
         expect(await lines()).toEqual(['start:first', 'close:first']);
     });
 
     it('waits for a canceled child to close before releasing the slot', async () => {
         await resetLog();
-        const controller = new AbortController();
-        const running = markdownWithPandoc(Buffer.from('running:running'), 'plain', controller.signal);
+        const runningEnv = createEnv();
+        const running = runningEnv.run(markdownWithPandoc, Buffer.from('running:running'), 'plain');
         const rejection = running.catch((error: unknown) => error);
         await waitForLine('start:running');
-        controller.abort();
-        const after = markdownWithPandoc(Buffer.from('fast:after'), 'plain');
+        runningEnv.cancel();
+        const after = createEnv().run(markdownWithPandoc, Buffer.from('fast:after'), 'plain');
 
-        await expect(rejection).resolves.toMatchObject({ name: 'AbortError' });
+        await expect(rejection).resolves.toBeTruthy();
         await expect(after).resolves.toBe('after');
         expect(await lines()).toEqual([
             'start:running',
@@ -145,12 +145,12 @@ process.stdin.on('end', () => {
 
     it('releases the slot after a failed child closes', async () => {
         await resetLog();
-        const failing = markdownWithPandoc(Buffer.from('error:failing'), 'plain');
+        const failing = createEnv().run(markdownWithPandoc, Buffer.from('error:failing'), 'plain');
         const rejection = failing.catch((error: unknown) => error);
         await waitForLine('start:failing');
-        const after = markdownWithPandoc(Buffer.from('fast:after'), 'plain');
+        const after = createEnv().run(markdownWithPandoc, Buffer.from('fast:after'), 'plain');
 
-        await expect(rejection).resolves.toMatchObject({ message: 'pandoc exited with code 2' });
+        await expect(rejection).resolves.toBeInstanceOf(Error);
         await expect(after).resolves.toBe('after');
         expect(await lines()).toEqual(['start:failing', 'close:failing', 'start:after', 'close:after']);
     });

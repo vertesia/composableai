@@ -1,4 +1,10 @@
-import { ConnectionError, type RateLimitMetadata, type RequestError, ServerError } from './errors.js';
+import {
+    ConnectionError,
+    type RateLimitMetadata,
+    type RequestError,
+    ResponseReadError,
+    ServerError,
+} from './errors.js';
 import { type ServerSentEvent, sse } from './sse/index.js';
 import { buildQueryString, join, removeTrailingSlash } from './utils.js';
 
@@ -6,6 +12,10 @@ export type FETCH_FN = (input: RequestInfo, init?: RequestInit) => Promise<Respo
 type IPrimitives = string | number | boolean | null | undefined | string[] | number[] | boolean[];
 
 export interface IRequestRetryPolicy {
+    /** Stable create-operation key provider for durable callers; requires idempotencyKeys. */
+    idempotencyKey?: (operationPayload?: unknown) => string;
+    /** Stable ObjectId provider for durable data imports; requires idempotencyKeys. */
+    importId?: (operationPayload?: unknown) => string;
     /**
      * Total attempts, including the first request. Defaults to 3 when a retry policy is enabled.
      */
@@ -34,13 +44,36 @@ export interface IRequestRetryPolicy {
      */
     baseDelayMs?: number;
     /**
-     * Maximum backoff delay in milliseconds. Defaults to 4000.
+     * Maximum client-computed backoff in milliseconds. Server retry floors may exceed this.
+     * Defaults to 4000.
      */
     maxDelayMs?: number;
     /**
-     * Use full jitter for backoff delays. Defaults to true.
+     * Use full jitter for client-computed backoff. Server floors get up to 10% additional jitter,
+     * capped at 1000 ms, and are never shortened. Defaults to true.
      */
     jitter?: boolean;
+    /**
+     * Have SDK methods whose request body accepts an `idempotency_key` generate one when the caller
+     * set none, so this policy can retry those POSTs without the server repeating them: a retry with
+     * the same key returns what the first attempt created. Every attempt of a call reuses its key.
+     * Other POSTs are unaffected. Defaults to false.
+     */
+    idempotencyKeys?: boolean;
+}
+
+/** Generate a fresh idempotency key (a random UUID). */
+export function generateIdempotencyKey(): string {
+    const cryptoImpl = globalThis.crypto;
+    if (typeof cryptoImpl.randomUUID === 'function') {
+        return cryptoImpl.randomUUID();
+    }
+    // Browsers expose `randomUUID` only in secure contexts; `getRandomValues` is always there.
+    const bytes = cryptoImpl.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 type NormalizedRetryPolicy = {
@@ -76,6 +109,8 @@ type NormalizedPacingPolicy = { maxWaitMs: number; attempts: number };
 
 const DEFAULT_PACING_MAX_WAIT_MS = 3000;
 const DEFAULT_PACING_ATTEMPTS = 2;
+// setTimeout overflows above this value and would otherwise turn a long server floor into 1 ms.
+const MAX_RETRY_TIMER_MS = 2_147_483_647;
 const RATELIMIT_REASON_HEADER = 'x-ratelimit-reason';
 const RATELIMIT_RETRY_MS_HEADER = 'x-ratelimit-retry-ms';
 
@@ -102,6 +137,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface IRequestParams {
+    /** Disable a client's authentication/admission recovery for this request (for example the recovery call itself). */
+    recoverResponse?: boolean;
     query?: Record<string, IPrimitives> | null;
     headers?: Record<string, string> | null;
     /*
@@ -147,8 +184,14 @@ export interface IRequestParamsWithPayload extends IRequestParams {
     payload?: object | BodyInit | null;
 }
 
+/** A retry authorized by a client-specific pre-handler refusal, independently of ordinary HTTP retry policy. */
+export interface ResponseRecovery {
+    headers?: Record<string, string>;
+    delayMs?: number;
+}
+
 export function fetchPromise(fetchImpl?: FETCH_FN | Promise<FETCH_FN>) {
-    if (fetchImpl) {
+    if (fetchImpl !== undefined) {
         return Promise.resolve(fetchImpl);
     } else if (typeof globalThis.fetch === 'function') {
         return Promise.resolve(globalThis.fetch);
@@ -199,50 +242,51 @@ function normalizeRetryPolicy(policy: IRequestRetryPolicy): NormalizedRetryPolic
 }
 
 function retryAfterDelayMs(res: Response): number | undefined {
-    const exact = res.headers.get('x-retry-after-ms');
-    if (exact) {
-        const exactMs = Number(exact);
-        if (Number.isFinite(exactMs) && exactMs >= 0) {
-            return exactMs;
+    let minimum: number | undefined;
+    for (const header of ['x-retry-after-ms', RATELIMIT_RETRY_MS_HEADER]) {
+        const raw = res.headers.get(header);
+        if (!raw) continue;
+        const value = Number(raw);
+        if (Number.isFinite(value) && value >= 0) {
+            minimum = Math.max(minimum ?? 0, value);
         }
     }
     const retryAfter = res.headers.get('retry-after');
-    if (!retryAfter) {
-        return undefined;
+    if (retryAfter) {
+        const seconds = Number(retryAfter);
+        if (Number.isFinite(seconds)) {
+            if (seconds >= 0) minimum = Math.max(minimum ?? 0, seconds * 1000);
+        } else {
+            const retryAt = Date.parse(retryAfter);
+            if (!Number.isNaN(retryAt)) minimum = Math.max(minimum ?? 0, retryAt - Date.now());
+        }
     }
-    const seconds = Number(retryAfter);
-    if (Number.isFinite(seconds) && seconds >= 0) {
-        return seconds * 1000;
-    }
-    const retryAt = Date.parse(retryAfter);
-    if (!Number.isNaN(retryAt)) {
-        return Math.max(0, retryAt - Date.now());
-    }
-    return undefined;
+    return minimum;
 }
 
 function pacingDelayMs(res: Response, pacing: NormalizedPacingPolicy): number | undefined {
     if (res.status !== 429 || res.headers.get(RATELIMIT_REASON_HEADER) !== 'pacing') {
         return undefined;
     }
-    // Treat an absent/empty header as "no hint" — Number(null) and Number('') are 0, which
-    // would otherwise turn a pacing 429 carrying only Retry-After into an immediate retry.
-    const rawRetryMs = res.headers.get(RATELIMIT_RETRY_MS_HEADER);
-    const retryMs = rawRetryMs ? Number(rawRetryMs) : Number.NaN;
-    const delay = Number.isFinite(retryMs) && retryMs >= 0 ? retryMs : retryAfterDelayMs(res);
-    if (delay === undefined || delay > pacing.maxWaitMs) {
+    const delay = pacingRetryAfterDelayMs(res);
+    if (delay === undefined || delay > pacing.maxWaitMs || delay > MAX_RETRY_TIMER_MS) {
         return undefined;
     }
     return delay;
 }
 
+function pacingRetryAfterDelayMs(res: Response): number | undefined {
+    // Recognised pacing responses define this as the authoritative hint, already jittered by
+    // the server. Retry-After is its rounded compatibility fallback for ordinary HTTP clients.
+    const raw = res.headers.get(RATELIMIT_RETRY_MS_HEADER)?.trim();
+    const exact = raw ? Number(raw) : Number.NaN;
+    return Number.isFinite(exact) && exact >= 0 ? exact : retryAfterDelayMs(res);
+}
+
 function rateLimitMetadata(res: Response): RateLimitMetadata | undefined {
-    if (res.status !== 429) return undefined;
     const reason = res.headers.get(RATELIMIT_REASON_HEADER);
-    if (reason !== 'pacing' && reason !== 'quota') return undefined;
-    const exact = res.headers.get(RATELIMIT_RETRY_MS_HEADER);
-    const exactMs = exact ? Number(exact) : Number.NaN;
-    const retryAfterMs = Number.isFinite(exactMs) && exactMs >= 0 ? exactMs : retryAfterDelayMs(res);
+    if (res.status !== 429 || (reason !== 'pacing' && reason !== 'quota')) return undefined;
+    const retryAfterMs = reason === 'pacing' ? pacingRetryAfterDelayMs(res) : retryAfterDelayMs(res);
     if (retryAfterMs === undefined) return undefined;
     return {
         reason,
@@ -252,18 +296,53 @@ function rateLimitMetadata(res: Response): RateLimitMetadata | undefined {
     };
 }
 
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Wait `ms` milliseconds, or less: it resolves as soon as `signal` aborts (at once if it already has),
+ * and clears its timer and listener either way. The caller checks the signal afterwards.
+ */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve();
+    return new Promise((resolve) => {
+        const done = () => {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', done);
+            resolve();
+        };
+        const timer = setTimeout(done, ms);
+        signal?.addEventListener('abort', done, { once: true });
+    });
+}
+
+/** The error a fetch rejects with for an aborted signal: its reason, or an `AbortError` when it has none. */
+function abortReason(signal: AbortSignal): Error {
+    return signal.reason === undefined
+        ? new DOMException('This operation was aborted', 'AbortError')
+        : toError(signal.reason);
 }
 
 function retryDelayMs(policy: NormalizedRetryPolicy, attempt: number, res?: Response): number {
     const retryAfter = res ? retryAfterDelayMs(res) : undefined;
-    const delay = retryAfter ?? Math.min(policy.maxDelayMs, policy.baseDelayMs * 2 ** attempt);
+    if (retryAfter !== undefined) {
+        const jitterRange = Math.min(retryAfter * 0.1, 1000, Math.max(0, MAX_RETRY_TIMER_MS - retryAfter));
+        return retryAfter + (policy.jitter ? Math.floor(Math.random() * jitterRange) : 0);
+    }
+    const delay = Math.min(policy.maxDelayMs, policy.baseDelayMs * 2 ** attempt);
     return policy.jitter ? Math.floor(Math.random() * delay) : delay;
 }
 
 function toError(err: unknown): Error {
     return err instanceof Error ? err : new Error(String(err));
+}
+
+/**
+ * A 2xx response whose body could not be read, e.g. because the page navigated away mid-download.
+ * There is no result to hand back, so it fails like a connection error instead.
+ */
+class ResponseBodyError extends Error {
+    constructor(err: unknown) {
+        super(`Unable to load response content: ${toError(err).message}`);
+        this.name = 'ResponseBodyError';
+    }
 }
 
 /**
@@ -281,13 +360,17 @@ function isAbortError(err: unknown): boolean {
 }
 
 /**
- * True only for a CALLER abort — `controller.abort()` on the signal they supplied, which surfaces as
- * `AbortError`. Our own `timeoutMs` surfaces as `TimeoutError` and is deliberately excluded: a
- * timeout is a transient failure, and `createRequestInit()` mints a fresh timeout signal per attempt,
- * so retrying one is both meaningful and intended. A caller's signal stays aborted across attempts,
- * so retrying that can only burn the budget.
+ * True only for a CALLER abort — `controller.abort()` on the signal they supplied. The runtime rejects
+ * with the signal's reason, which is an `AbortError` only when the caller gave none: a signal aborted
+ * with a reason rejects with that reason, whatever its type. So the caller's own signal is checked as
+ * well as the error name. Our own `timeoutMs` surfaces as `TimeoutError` and
+ * never aborts the caller's signal, so it is deliberately excluded: a timeout is a transient failure,
+ * and `createRequestInit()` mints a fresh timeout signal per attempt, so retrying one is both
+ * meaningful and intended. A caller's signal stays aborted across attempts, so retrying that can only
+ * burn the budget.
  */
-function isCallerAbortError(err: unknown): boolean {
+function isCallerAbortError(err: unknown, callerSignal: AbortSignal | undefined): boolean {
+    if (callerSignal?.aborted) return true;
     return typeof err === 'object' && err !== null && 'name' in err && (err as { name: unknown }).name === 'AbortError';
 }
 
@@ -339,6 +422,9 @@ async function discardBody(res: Response) {
     }
 }
 
+/** Synchronous logical-call identity, captured before authentication and reused by transport retries. */
+export type RequestIdentityProvider = (request: { url: string; method: string; body?: BodyInit }) => string | undefined;
+
 export abstract class ClientBase {
     _fetch: Promise<FETCH_FN>;
     baseUrl: string;
@@ -346,6 +432,7 @@ export abstract class ClientBase {
     verboseErrors = true;
     retryPolicy?: IRequestRetryPolicy;
     pacingRetry?: IPacingRetryPolicy | false;
+    requestIdentity?: RequestIdentityProvider;
     defaultTimeoutMs?: number;
 
     abstract get headers(): Record<string, string>;
@@ -458,16 +545,36 @@ export abstract class ClientBase {
      * @param init
      * @returns
      */
-    createRequest(url: string, init: RequestInit): Promise<Request> {
+    /** `previous` is the request's earlier attempt, when this one is a retry or a replay. */
+    createRequest(url: string, init: RequestInit, _previous?: Request): Promise<Request> {
         return Promise.resolve(new Request(url, init));
     }
 
     /** Override at the caller boundary when handled transport failures have their own logging. */
     handleConnectionError(error: ConnectionError): void {
-        console.error(`Failed to connect to ${error.request.url}`, error.payload);
+        console.error(error.message, error.payload);
     }
 
     handleFetchResponse(_req: Request, _res: Response): void {}
+
+    /**
+     * Called once per request when the server answers 401 and `recoverResponse` did not recognize it. Resolve
+     * `true` when the credential was renewed, so the request is sent again with a fresh authorization header;
+     * `false` (the default) returns the 401.
+     */
+    handleUnauthorized(_req: Request): Promise<boolean> {
+        return Promise.resolve(false);
+    }
+
+    /** Return false for a recognized refusal that must surface; undefined leaves ordinary retry policy unchanged. */
+    async recoverResponse(
+        _req: Request,
+        _res: Response,
+        _attempt: number,
+        _signal?: AbortSignal,
+    ): Promise<ResponseRecovery | false | undefined> {
+        return undefined;
+    }
 
     createServerError(req: Request, res: Response, payload: unknown): RequestError {
         const status = res.status;
@@ -486,15 +593,23 @@ export abstract class ClientBase {
                 }
             }
         }
-        return new ServerError(
+        const rateLimit = rateLimitMetadata(res);
+        const error = new ServerError(
             message,
             req,
             res.status,
             payload,
             this.verboseErrors,
-            rateLimitMetadata(res),
-            retryAfterDelayMs(res),
+            rateLimit,
+            rateLimit?.retryAfterMs ?? retryAfterDelayMs(res),
         );
+        if (
+            res.status === 503 &&
+            res.headers.get(RATELIMIT_REASON_HEADER) === 'dependency_unavailable' &&
+            error.retryAfterMs !== undefined
+        )
+            error.dependencyUnavailable = { retryAfterMs: error.retryAfterMs };
+        return error;
     }
 
     async readJSONPayload(res: Response) {
@@ -522,6 +637,10 @@ export abstract class ClientBase {
                 if (isAbortError(err)) {
                     throw err;
                 }
+                // Same for a successful response: the error payload would be returned as the result.
+                if (res.ok) {
+                    throw new ResponseBodyError(err);
+                }
                 return {
                     status: res.status,
                     error: 'Unable to load response content',
@@ -547,11 +666,24 @@ export abstract class ClientBase {
             }
         } else {
             return this.readJSONPayload(res).then((payload) => {
-                if (res.ok) {
-                    return payload as T;
-                } else {
+                if (!res.ok) {
                     this.throwError(this.createServerError(req, res, payload));
                 }
+                // A non-JSON success body (e.g. an HTML page from a proxy) is not a result. Like an
+                // unreadable body, it fails with status 0 so it is never relayed or read as a 2xx answer;
+                // the 2xx is kept on `responseStatus` and the text on `payload.text`. Endpoints that
+                // return text should pass a `reader`.
+                if (isInvalidJsonPayload(payload)) {
+                    const contentType = res.headers.get('content-type') || 'no content-type';
+                    const error = new ResponseReadError(
+                        req,
+                        new Error(`response is not JSON (${contentType})`),
+                        res.status,
+                    );
+                    error.payload = payload;
+                    this.throwError(error);
+                }
+                return payload as T;
             });
         }
     }
@@ -586,6 +718,8 @@ export abstract class ClientBase {
         }
 
         const normalizedMethod = method.toUpperCase();
+        const identity = this.requestIdentity?.({ url, method: normalizedMethod, body });
+        if (identity) headers['x-request-id'] = identity;
         // Resolved once; createRequestInit() then mints a FRESH timeout signal per attempt so each
         // retry gets its own deadline. The signal is set on the Request, so it bounds the connection,
         // the wait for response headers, AND body consumption (handleResponse reads res.text()).
@@ -613,9 +747,12 @@ export abstract class ClientBase {
         // own independent budget and exact server-provided wait.
         let attempt = 0;
         let pacingAttemptsUsed = 0;
+        let recoveryAttempts = 0;
+        // A request is replayed at most once with a renewed credential; a second 401 is the answer.
+        let renewedAuthorization = false;
         let lastReq: Request | undefined;
         while (true) {
-            const req = await this.createRequest(url, createRequestInit());
+            const req = await this.createRequest(url, createRequestInit(), lastReq);
             lastReq = req;
             let res: Response;
             try {
@@ -625,7 +762,7 @@ export abstract class ClientBase {
                 // retrying cannot help: their signal stays aborted, so each further attempt rejects at
                 // once. A TIMEOUT is not included — it is transient, and each attempt gets a fresh
                 // timeout signal, so it retries as before. Still thrown, wrapping the original.
-                const aborted = isCallerAbortError(err);
+                const aborted = isCallerAbortError(err, params?.signal);
                 if (
                     aborted ||
                     !retryPolicy ||
@@ -635,25 +772,65 @@ export abstract class ClientBase {
                     if (!aborted) this.handleConnectionError(connectionError);
                     this.throwError(connectionError);
                 }
-                await this.waitBeforeRetry(retryPolicy, attempt);
+                await this.waitBeforeRetry(req, params?.signal, retryDelayMs(retryPolicy, attempt));
                 attempt++;
                 continue;
             }
             this.handleFetchResponse(req, res);
+            let recovery: ResponseRecovery | false | undefined;
+            if (!res.ok && replayableBody && params?.recoverResponse !== false) {
+                try {
+                    recovery = await this.recoverResponse(req, res, recoveryAttempts, req.signal);
+                } catch (error) {
+                    await discardBody(res);
+                    throw error;
+                }
+                if (recovery && recoveryAttempts < 3) {
+                    const delay = recovery.delayMs ?? 0;
+                    if (Number.isFinite(delay) && delay >= 0 && delay <= 60_000) {
+                        await discardBody(res);
+                        await this.waitBeforeRetry(req, params?.signal, delay);
+                        Object.assign(headers, recovery.headers);
+                        recoveryAttempts++;
+                        continue;
+                    }
+                }
+                if (recovery !== undefined) {
+                    // A recognized refusal remains an error even for SSE/custom readers after recovery is exhausted.
+                    this.throwError(this.createServerError(req, res, await this.readJSONPayload(res)));
+                }
+                if (
+                    res.status === 401 &&
+                    !renewedAuthorization &&
+                    // A renewal that fails leaves the caller with the server's own 401.
+                    (await this.handleUnauthorized(req).catch(() => false))
+                ) {
+                    renewedAuthorization = true;
+                    await discardBody(res);
+                    continue;
+                }
+            }
             if (pacing && pacingAttemptsUsed < pacing.attempts && replayableBody) {
                 const delay = pacingDelayMs(res, pacing);
                 if (delay !== undefined) {
                     await discardBody(res);
-                    await sleep(delay);
+                    await this.waitBeforeRetry(req, params?.signal, delay);
                     pacingAttemptsUsed++;
                     continue;
                 }
             }
-            if (retryPolicy && this.shouldRetryResponse(retryPolicy, normalizedMethod, attempt, replayableBody, res)) {
-                await discardBody(res);
-                await this.waitBeforeRetry(retryPolicy, attempt, res);
-                attempt++;
-                continue;
+            if (
+                recovery === undefined &&
+                retryPolicy &&
+                this.shouldRetryResponse(retryPolicy, normalizedMethod, attempt, replayableBody, res)
+            ) {
+                const delay = retryDelayMs(retryPolicy, attempt, res);
+                if (delay <= MAX_RETRY_TIMER_MS) {
+                    await discardBody(res);
+                    await this.waitBeforeRetry(req, params?.signal, delay);
+                    attempt++;
+                    continue;
+                }
             }
             if (retryPolicy && attempt >= retryPolicy.attempts) {
                 break;
@@ -661,11 +838,11 @@ export abstract class ClientBase {
             try {
                 return await this.handleResponse<T>(req, res, params);
             } catch (err: unknown) {
-                // Body consumption can time out after fetch has returned the headers. Preserve
+                // Body consumption can time out or break after fetch has returned the headers. Preserve
                 // HTTP/custom-reader errors, and do not replay a request already accepted upstream.
-                if (!isAbortError(err)) throw err;
-                const connectionError = new ConnectionError(req, toError(err));
-                if (!isCallerAbortError(err)) this.handleConnectionError(connectionError);
+                if (!isAbortError(err) && !(err instanceof ResponseBodyError)) throw err;
+                const connectionError = new ResponseReadError(req, toError(err), res.status);
+                if (!isCallerAbortError(err, params?.signal)) this.handleConnectionError(connectionError);
                 this.throwError(connectionError);
             }
         }
@@ -720,9 +897,16 @@ export abstract class ClientBase {
         );
     }
 
-    private waitBeforeRetry(policy: NormalizedRetryPolicy, attempt: number, res?: Response) {
-        const delay = retryDelayMs(policy, attempt, res);
-        return new Promise<void>((resolve) => setTimeout(resolve, delay));
+    /**
+     * Wait before the next attempt. A caller abort ends the wait at once and rejects the request the
+     * same way an aborted fetch does: a ConnectionError for `req`, not reported, and not retried. The
+     * per-attempt timeout signal is not involved, since there is no attempt in flight to time out.
+     */
+    private async waitBeforeRetry(req: Request, callerSignal: AbortSignal | undefined, delayMs: number) {
+        await sleep(delayMs, callerSignal);
+        if (callerSignal?.aborted) {
+            this.throwError(new ConnectionError(req, abortReason(callerSignal)));
+        }
     }
 
     /**

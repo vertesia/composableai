@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { getClient } from '../client.js';
 import {
     cancelWorkflowRun,
     createOrUpdateWorkflowDefinition,
@@ -11,16 +12,33 @@ import {
     transpileWorkflow,
 } from './commands.js';
 import { streamRun } from './streams.js';
+import { registerWorkflowUsage } from './usage.js';
 
 export function registerWorkflowsCommand(program: Command) {
     const workflows = program.command('workflows');
+    registerWorkflowUsage(program, workflows);
+    workflows
+        .command('catalog')
+        .description(
+            'List packaged workflows supported as event subscription targets, with variable schemas and templates',
+        )
+        .option('--json', 'Print the full catalog as JSON')
+        .action(async (options: { json?: boolean }) => {
+            const client = await getClient(program);
+            const catalog = await client.store.workflows.getSubscriptionWorkflowCatalog();
+            if (options.json) console.log(JSON.stringify(catalog, null, 2));
+            else
+                console.table(
+                    catalog.workflows.map(({ endpoint, title, description }) => ({ endpoint, title, description })),
+                );
+        });
 
     workflows
         .command('execute <workflowName>')
         .description('Execute a workflow by name')
         .option('-o, --objectId [objectIds...]', 'Optional object to execute the workflow on.')
         .option('-v, --vars [vars]', 'The workflow vars as an inline JSON.')
-        .option('--queue [queue]', 'The task queue name. Defaults to zeno-content', 'zeno-content')
+        .option('--queue [queue]', "The task queue name. Defaults to the file's task_queue, else zeno-content")
         .option('-f, --file [file]', 'A file containing workflow execution payload.')
         .option('-s, --stream', 'Stream the execution')
         .option('-i, --interactive', 'Enable interactive mode to send messages during workflow execution', false)
@@ -33,7 +51,7 @@ export function registerWorkflowsCommand(program: Command) {
             console.debug('Executing workflow', workflowName, 'with options', options);
             await executeWorkflowByName(program, workflowName, options);
         });
-    const definitions = workflows.command('definitions');
+    const definitions = workflows.command('definitions').description('Manage workflow definitions (deprecated).');
 
     workflows
         .command('stream <workflowId> <runId>')

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = join(SCRIPT_DIR, '..');
 const REPO_ROOT = join(PACKAGE_ROOT, '..', '..');
-// Keep generated docs beside the package entrypoint so Turbo's existing lib/** output captures
-// them on cache writes and restores. Consumers resolve this directory through appgenDocsRoot.
+// Keep generated docs beside the package entrypoint, where consumers resolve them through
+// appgenDocsRoot. The build:docs task (turbo.json) caches and restores them as its output.
 const DOCS_ROOT = join(PACKAGE_ROOT, 'lib', 'docs');
 const TOOL_SERVER_RESOURCE_REFERENCE_PATH = join(
     REPO_ROOT,
@@ -20,7 +20,7 @@ const TOOL_SERVER_RESOURCE_REFERENCE_PATH = join(
     'REFERENCE.md',
 );
 
-// Turbo builds these workspace dependencies before this package. Generating from their local
+// Turbo builds these workspace dependencies before build:docs. Generating from their local
 // outputs keeps one composableai snapshot internally consistent and avoids requiring an earlier
 // npm publication before the documentation package can be built.
 const UI_TYPES_ROOT = join(REPO_ROOT, 'packages', 'ui', 'lib');
@@ -556,6 +556,147 @@ export function InteractionCatalog() {
 - The session client is already scoped to the signed-in user's current project. Do not construct another client in
   browser code and do not hardcode a project id.
 - For schemas, use \`client.interactions.export({})\`; for the normal catalog, use \`list()\`.
+`;
+}
+
+function generateProjectContentRecipe() {
+    return `# Project Content Recipe
+
+This recipe is generated with the installed \`@vertesia/client\` and \`@vertesia/common\` versions. Use it when the
+app shows records that are already in the project: a content type such as \`FieldObservation\`, or a folder such
+as \`Research/FieldObservation\`.
+
+## Rule
+
+Records the customer says are in their project are read by the app when the page opens, through
+\`useUserSession().client\`. Never copy their text into the source: a copy is not their data, it does not change when
+they add or edit a record, and it misses what you did not read. What the app adds to a record (a map position, a
+colour) lives in code keyed by a record field, while the records themselves come from the platform.
+
+## Read the records of a content type
+
+\`\`\`tsx
+import type { ContentObjectItem } from '@vertesia/common';
+import { useFetch } from '@vertesia/ui/core';
+import { useUserSession } from '@vertesia/ui/session';
+
+interface Sighting {
+    date: string;
+    place: string;
+    certainty: number;
+    photo?: string; // the id of another object: a reference property
+}
+
+export function useSightings() {
+    const { client } = useUserSession();
+    return useFetch<ContentObjectItem<Sighting>[]>(
+        async () => {
+            // A project type is found by its name; its id is what a query takes.
+            const type = await client.types.getTypeByName('FieldObservation');
+            return client.objects.list<Sighting>({ query: { type: type.id }, limit: 200 });
+        },
+        { deps: [client], defaultValue: [] },
+    );
+}
+\`\`\`
+
+- A record's data is its \`properties\`, typed by its content type's schema (\`object_schema\`). Its \`name\`,
+  \`location\` (the folder) and \`id\` are beside them. Do not parse the record's text to get fields its properties
+  already hold.
+- A query by type takes the type's id: \`{ type: 'FieldObservation' }\` fails with "Unknown type namespace".
+  Resolve the id from the name with \`client.types.getTypeByName(name)\` at runtime rather than writing the id in the
+  source. A type the app itself packages is the in-code string \`app:<app-name>:<local>\` instead (see
+  \`store-objects.md\`).
+- A folder is \`query.location\` with its leading slash: \`{ location: '/Research/FieldObservation' }\`. Prefer
+  the type when there is one: records added later may sit in another folder.
+- \`client.objects.list<T>(...)\` returns the records themselves, typed by \`T\`. Use \`client.objects.search\` (it
+  returns \`{ results, facets }\`) only for a full-text search (\`query.full_text\`).
+
+## Follow a reference property
+
+A property that holds another object's id (its schema describes it, for example "Object id of a photo") points at
+that object. Read it with \`client.objects.retrieve(id)\`; a missing or deleted target throws, so show the record
+without it.
+
+## Show an object's image
+
+\`\`\`tsx
+import { useFetch } from '@vertesia/ui/core';
+import { useUserSession } from '@vertesia/ui/session';
+
+export function ObjectImage({ objectId, alt }: { objectId: string; alt: string }) {
+    const { client } = useUserSession();
+    // A missing or deleted object fails the request: \`data\` stays undefined and the record shows without it.
+    const { data } = useFetch(() => client.objects.getContentSource(objectId), { deps: [client, objectId] });
+    if (!data?.type?.startsWith('image/')) return null;
+    return <img src={data.source} alt={alt} className="max-w-full rounded" />;
+}
+\`\`\`
+
+- \`client.objects.getContentSource(id)\` returns \`{ source, type, name, etag }\`: \`source\` is a signed URL of the
+  object's file that expires, so fetch it when the page shows the image and never store it or write it in the source.
+- \`type\` is the file's media type (\`image/jpeg\`): render an \`<img>\` only when it starts with \`image/\`.
+- The object's \`description\` and \`properties\` often carry the alt text and the credit of a photo: read them with
+  \`client.objects.retrieve(id)\` when the page shows them.
+- Requests for objects (lists, \`retrieve\`, \`getContentSource\`) are what the platform's browser check counts as
+  the page reading the project's content; the type lookup is not one.
+
+## Add data the records lack
+
+When the customer wants the page to show something the records do not hold (a field none of them has, or a record
+that is missing), the data goes into the project, where the page already reads it. It never goes into the source.
+Use only values the customer gave or agreed to. Write them once, as you, with a short script run from the app's
+folder. It is not part of the app, so it is not saved in its source:
+
+\`\`\`js
+// Reads VERTESIA_TOKEN and the endpoints the run exports.
+import { createVertesiaClient } from './scripts/vertesia-client.ts';
+
+const client = await createVertesiaClient();
+const type = await client.types.getTypeByName('FieldObservation');
+
+// 1. A new field: add it to the type's schema. Send only \`object_schema\`; the rest of the type stays as it is.
+const schema = type.object_schema ?? { type: 'object', properties: {} };
+if (!schema.properties?.weather) {
+    await client.types.update(type.id, {
+        object_schema: {
+            ...schema,
+            properties: { ...schema.properties, weather: { type: 'string', description: 'Weather at the sighting' } },
+        },
+    });
+}
+
+// 2. Set it on each record, keyed by the record's name. The properties you send are merged into the record's:
+// the others keep their values.
+const weather = { 'The old mill': 'Fog', 'Harbour wall': 'Light rain' };
+const records = await client.objects.list({ query: { type: type.id }, limit: 200 });
+for (const record of records) {
+    if (weather[record.name]) await client.objects.update(record.id, { properties: { weather: weather[record.name] } });
+}
+
+// 3. A missing record: create it beside the others, with the same properties they carry.
+await client.objects.create({
+    name: 'The pier',
+    type: type.id,
+    location: '/Research/FieldObservation',
+    properties: { date: '2026-03-03', place: 'The pier', certainty: 3, weather: 'Sunny' },
+});
+\`\`\`
+
+- An app made before \`scripts/vertesia-client.ts\` existed has no such file: build the client with
+  \`VertesiaClient.fromAuthToken(token, undefined, { studio, store })\` from \`@vertesia/client\`, reading the token
+  and the endpoints from \`VERTESIA_TOKEN\`, \`VERTESIA_SERVER_URL\` and \`VERTESIA_STORE_URL\`.
+- Changing a type's schema needs a project admin. When \`types.update\` is refused, still set the field on the
+  records (a record keeps properties its type does not list) and tell the customer the type does not list it yet.
+- Node runs the \`.ts\` import as it is, and a script given on standard input resolves its imports from the folder
+  it runs in, so run it from the app's folder.
+- Print what each call returned, then read the records back to confirm every value is there.
+
+## Tests
+
+Unit tests mock the client calls above. The app's own browser tests run signed in against the project's real
+records, which the customer can add to: assert that the page shows at least one record, and find a record's page from
+the list it shows, rather than on a fixed count or on text you copied.
 `;
 }
 
@@ -1446,6 +1587,7 @@ async function main() {
     await mkdir(join(DOCS_ROOT, 'recipes'), { recursive: true });
     await writeFile(join(DOCS_ROOT, 'recipes', 'ui-components.md'), generateUiComponentsRecipe(), 'utf8');
     await writeFile(join(DOCS_ROOT, 'recipes', 'client-interactions.md'), generateClientInteractionsRecipe(), 'utf8');
+    await writeFile(join(DOCS_ROOT, 'recipes', 'project-content.md'), generateProjectContentRecipe(), 'utf8');
     await writeFile(join(DOCS_ROOT, 'handlebars-prompts.md'), generateHandlebarsPrompts(), 'utf8');
     await writeFile(join(DOCS_ROOT, 'app-package-patterns.md'), generateAppPackagePatterns(), 'utf8');
     await writeFile(join(DOCS_ROOT, 'package-types.md'), generatePackageTypes(), 'utf8');

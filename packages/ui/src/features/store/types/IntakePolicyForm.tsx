@@ -1,5 +1,7 @@
 import type {
+    CatalogInteractionRef,
     ContentTypeIntakePolicy,
+    InferenceProfileRecord,
     IntakePageRanges,
     IntakeVisionDetail,
     InteractionExecutionConfiguration,
@@ -19,11 +21,13 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { SelectEnvironment, SelectModel } from '../../environment/SelectEnvironment.js';
+import { IntakeModelOptions } from './IntakeModelOptions.js';
 import {
     type IntakePolicyPath,
     replaceIntakeRange,
     updateExecutionEnvironment,
     updateExecutionModel,
+    updateExecutionProfile,
     updateIntakePolicy,
 } from './intake-policy-editor.logic.js';
 
@@ -32,14 +36,29 @@ export type IntakePolicyFormSection =
     | 'conversion'
     | 'extraction'
     | 'grounding'
+    | 'media'
     | 'memory'
     | 'output';
+
+export interface IntakeProfileChoices {
+    items: InferenceProfileRecord[];
+    loading?: boolean;
+    error?: boolean;
+}
+
+export interface IntakeInteractionChoices {
+    items: CatalogInteractionRef[];
+    loading?: boolean;
+    error?: boolean;
+}
 
 interface IntakePolicyFormProps {
     policy: ContentTypeIntakePolicy;
     section: IntakePolicyFormSection;
     onChange: (policy: ContentTypeIntakePolicy) => void;
     readonly?: boolean;
+    profileOptions?: IntakeProfileChoices;
+    interactionOptions?: IntakeInteractionChoices;
 }
 
 interface SelectOption<T extends string | number> {
@@ -47,9 +66,53 @@ interface SelectOption<T extends string | number> {
     label: string;
 }
 
-export function IntakePolicyForm({ policy, section, onChange, readonly = false }: IntakePolicyFormProps) {
+export function IntakePolicyForm({
+    policy,
+    section,
+    onChange,
+    readonly = false,
+    profileOptions = { items: [] },
+    interactionOptions = { items: [] },
+}: IntakePolicyFormProps) {
     const { t } = useUITranslation();
     const setValue = (path: IntakePolicyPath, value: unknown) => onChange(updateIntakePolicy(policy, path, value));
+
+    if (section === 'media') {
+        const media = [
+            { kind: 'image', title: t('intakePolicy.field.imageAnalysis'), fallback: 'sys:ExtractInformation' },
+            { kind: 'audio', title: t('intakePolicy.field.audioAnalysis'), fallback: 'sys:AnalyzeAudio' },
+            { kind: 'video', title: t('intakePolicy.field.videoAnalysis'), fallback: 'sys:AnalyzeVideo' },
+        ] as const;
+        return (
+            <FormSurface>
+                {media.map(({ kind, title, fallback }, index) => (
+                    <FormSection
+                        key={kind}
+                        title={title}
+                        description={index === 0 ? t('intakePolicy.help.section.media') : undefined}
+                        last={index === media.length - 1}
+                    >
+                        <InteractionField
+                            title={title}
+                            fallback={fallback}
+                            value={policy.media_analysis?.[kind]?.interaction}
+                            onChange={(value) => setValue(['media_analysis', kind, 'interaction'], value)}
+                            choices={interactionOptions}
+                            readonly={readonly}
+                        />
+                        <ModelConfigFields
+                            title={title}
+                            hideTitle
+                            config={policy.media_analysis?.[kind]?.config}
+                            onChange={(value) => setValue(['media_analysis', kind, 'config'], value)}
+                            readonly={readonly}
+                            profileOptions={profileOptions}
+                        />
+                    </FormSection>
+                ))}
+            </FormSurface>
+        );
+    }
 
     if (section === 'classification') {
         return (
@@ -205,6 +268,7 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                     description={t('intakePolicy.help.section.conversionModel')}
                 >
                     <ModelConfigFields
+                        profileOptions={profileOptions}
                         title={t('intakePolicy.field.model')}
                         config={policy.text_conversion?.config}
                         onChange={(value) => setValue(['text_conversion', 'config'], value)}
@@ -218,8 +282,9 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                         description={t('intakePolicy.help.section.customConversion')}
                     >
                         <div className="grid gap-4 md:grid-cols-2">
-                            <InputField
-                                label={t('intakePolicy.field.interaction')}
+                            <InteractionField
+                                title={t('intakePolicy.section.customConversion')}
+                                choices={interactionOptions}
                                 value={policy.text_conversion.custom?.interaction}
                                 onChange={(value) => setValue(['text_conversion', 'custom', 'interaction'], value)}
                                 readonly={readonly}
@@ -288,8 +353,9 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                             readonly={readonly}
                         />
                     </div>
-                    <InputField
-                        label={t('intakePolicy.field.interaction')}
+                    <InteractionField
+                        title={t('intakePolicy.tab.extraction')}
+                        choices={interactionOptions}
                         description={t('intakePolicy.help.extractionInteraction')}
                         value={policy.extraction?.interaction}
                         onChange={(value) => setValue(['extraction', 'interaction'], value)}
@@ -313,6 +379,7 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                     description={t('intakePolicy.help.section.extractionModel')}
                 >
                     <ModelConfigFields
+                        profileOptions={profileOptions}
                         title={t('intakePolicy.field.model')}
                         config={policy.extraction?.config}
                         onChange={(value) => setValue(['extraction', 'config'], value)}
@@ -459,8 +526,9 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                             onChange={(value) => setValue(['extraction', 'grounding', 'window_pages'], value)}
                             readonly={readonly}
                         />
-                        <InputField
-                            label={t('intakePolicy.field.interaction')}
+                        <InteractionField
+                            title={t('intakePolicy.tab.grounding')}
+                            choices={interactionOptions}
                             value={grounding?.interaction}
                             onChange={(value) => setValue(['extraction', 'grounding', 'interaction'], value)}
                             readonly={readonly}
@@ -510,12 +578,14 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                     description={t('intakePolicy.help.section.models')}
                 >
                     <ModelConfigFields
+                        profileOptions={profileOptions}
                         title={t('intakePolicy.field.primaryModel')}
                         config={grounding?.config}
                         onChange={(value) => setValue(['extraction', 'grounding', 'config'], value)}
                         readonly={readonly}
                     />
                     <ModelConfigFields
+                        profileOptions={profileOptions}
                         title={t('intakePolicy.field.hardModel')}
                         config={grounding?.hard_config}
                         onChange={(value) => setValue(['extraction', 'grounding', 'hard_config'], value)}
@@ -587,6 +657,7 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                         />
                     </div>
                     <ModelConfigFields
+                        profileOptions={profileOptions}
                         title={t('intakePolicy.field.reviewModel')}
                         config={review?.config}
                         onChange={(value) => setValue(['extraction', 'grounding', 'review', 'config'], value)}
@@ -626,6 +697,7 @@ export function IntakePolicyForm({ policy, section, onChange, readonly = false }
                         readonly={readonly}
                     />
                     <ModelConfigFields
+                        profileOptions={profileOptions}
                         title={t('intakePolicy.field.model')}
                         config={policy.memory?.config}
                         onChange={(value) => setValue(['memory', 'config'], value)}
@@ -1004,46 +1076,157 @@ function PageRangesField({
 
 function ModelConfigFields({
     title,
+    hideTitle = false,
     config,
     onChange,
     readonly,
+    profileOptions,
 }: {
     title: string;
+    hideTitle?: boolean;
     config?: InteractionExecutionConfiguration;
     onChange: (value: InteractionExecutionConfiguration | undefined) => void;
     readonly: boolean;
+    profileOptions: IntakeProfileChoices;
 }) {
     const { t } = useUITranslation();
+    const inherit = '__inherit__';
+    const bypass = '__bypass__';
+    // Older policies specified manual routing before profile selection was exposed.
+    const adHoc =
+        config?.inference_profile === null ||
+        (config?.inference_profile === undefined && !!(config?.environment || config?.model));
+    const selected = adHoc ? bypass : (config?.inference_profile ?? inherit);
+    const profileIds = profileOptions.items.map((item) => item.id);
+    if (selected !== inherit && selected !== bypass && !profileIds.includes(selected)) profileIds.push(selected);
+
+    const profileLabel = (id: string) =>
+        id === inherit
+            ? t('intakePolicy.option.inherit')
+            : id === bypass
+              ? t('intakePolicy.option.noInferenceProfile')
+              : (profileOptions.items.find((item) => item.id === id)?.name ?? id);
 
     return (
         <div>
-            <div className="mb-2 text-xs font-medium text-muted">{title}</div>
-            <div className="grid gap-4 md:grid-cols-2">
-                <FormItem label={t('intakePolicy.field.environment')}>
-                    <SelectEnvironment
-                        selectedEnvId={config?.environment}
-                        onChange={(environment) => onChange(updateExecutionEnvironment(config, environment?.id))}
-                        isClearable
-                        disabled={readonly}
-                    />
-                </FormItem>
-                <FormItem label={t('intakePolicy.field.model')}>
-                    <SelectModel
-                        envId={config?.environment}
-                        selectedModelId={config?.model}
-                        onChange={(model) => onChange(updateExecutionModel(config, model?.id))}
-                        isClearable
-                        disabled={readonly || !config?.environment}
-                    />
-                </FormItem>
-            </div>
+            {!hideTitle && <div className="mb-2 text-xs font-medium text-muted">{title}</div>}
+            <FormItem
+                className="w-full md:max-w-sm"
+                label={t('intakePolicy.field.inferenceProfile')}
+                description={t('intakePolicy.help.inferenceProfile')}
+                helpText={profileOptions.error ? t('intakePolicy.error.loadProfiles') : undefined}
+            >
+                <SelectBox
+                    aria-label={`${title}: ${t('intakePolicy.field.inferenceProfile')}`}
+                    value={selected}
+                    options={[inherit, bypass, ...profileIds]}
+                    optionLabel={profileLabel}
+                    filterBy={(id) => `${profileLabel(id)} ${id}`}
+                    onChange={(id) =>
+                        onChange(
+                            updateExecutionProfile(
+                                config,
+                                id === inherit || id === undefined ? undefined : id === bypass ? null : id,
+                            ),
+                        )
+                    }
+                    isLoading={profileOptions.loading}
+                    disabled={readonly}
+                />
+            </FormItem>
+            {adHoc && (
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                    <FormItem label={t('intakePolicy.field.environment')}>
+                        <SelectEnvironment
+                            selectedEnvId={config?.environment}
+                            onChange={(environment) => onChange(updateExecutionEnvironment(config, environment?.id))}
+                            isClearable
+                            disabled={readonly || !adHoc}
+                        />
+                    </FormItem>
+                    <FormItem label={t('intakePolicy.field.model')}>
+                        <SelectModel
+                            envId={config?.environment}
+                            selectedModelId={config?.model}
+                            onChange={(model) => onChange(updateExecutionModel(config, model?.id))}
+                            isClearable
+                            disabled={readonly || !adHoc || !config?.environment}
+                        />
+                    </FormItem>
+                </div>
+            )}
+            {adHoc && config?.environment && config?.model && (
+                <IntakeModelOptions config={config} onChange={onChange} readonly={readonly} />
+            )}
         </div>
     );
 }
 
-function options<T extends string>(
-    t: (key: string, values?: Record<string, unknown>) => string,
-    values: readonly T[],
-): SelectOption<T>[] {
+function InteractionField({
+    title,
+    fallback,
+    description,
+    value,
+    choices,
+    onChange,
+    readonly,
+}: {
+    title: string;
+    fallback?: string;
+    description?: string;
+    value?: string;
+    choices: IntakeInteractionChoices;
+    onChange: (value: string | undefined) => void;
+    readonly: boolean;
+}) {
+    const { t } = useUITranslation();
+    const inherit = '__inherit__';
+    const entries = new Map<string, { value: string; label: string; group: string }>();
+    entries.set(inherit, { value: inherit, label: t('intakePolicy.option.inherit'), group: '' });
+    for (const item of choices.items) {
+        const stored = item.type === 'stored' || item.type === 'draft';
+        const reference = stored ? `${item.name}${item.type === 'draft' ? '@draft' : ''}` : item.id;
+        const group = t(stored ? 'intakePolicy.option.databaseInteraction' : 'intakePolicy.option.codeInteraction');
+        entries.set(reference, { value: reference, label: `${item.title ?? item.name} (${reference})`, group });
+        if (stored && item.published && item.version !== undefined) {
+            const version = `${item.name}@${item.version}`;
+            entries.set(version, { value: version, label: `${item.title ?? item.name} (${version})`, group });
+        }
+        for (const tag of stored ? (item.tags ?? []) : []) {
+            const tagged = `${item.name}@${tag}`;
+            entries.set(tagged, { value: tagged, label: `${item.title ?? item.name} (${tagged})`, group });
+        }
+    }
+    if (value && !entries.has(value)) entries.set(value, { value, label: value, group: '' });
+    const options = [...entries.values()].sort((a, b) =>
+        a.value === inherit ? -1 : b.value === inherit ? 1 : a.label.localeCompare(b.label),
+    );
+    return (
+        <FormItem
+            className="w-full md:max-w-sm"
+            label={t('intakePolicy.field.interaction')}
+            description={
+                description ??
+                (fallback ? t('intakePolicy.help.mediaInteraction', { interaction: fallback }) : undefined)
+            }
+            helpText={choices.error ? t('intakePolicy.error.loadInteractions') : undefined}
+        >
+            <SelectBox
+                aria-label={`${title}: ${t('intakePolicy.field.interaction')}`}
+                options={options}
+                value={entries.get(value ?? inherit)}
+                by="value"
+                optionLabel={(item) => item.label}
+                groupBy={(item) => item.group}
+                filterBy={(item) => `${item.label} ${item.value}`}
+                onChange={(item) => onChange(item && item.value !== inherit ? item.value : undefined)}
+                isLoading={choices.loading}
+                disabled={readonly}
+            />
+        </FormItem>
+    );
+}
+
+function options<T extends string>(t: (key: string) => string, values: readonly T[]): SelectOption<T>[] {
     return values.map((value) => ({ value, label: t(`intakePolicy.option.${value}`) }));
 }

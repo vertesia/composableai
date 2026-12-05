@@ -78,6 +78,9 @@ export const SYSTEM_INTERACTION_CATEGORIES: Record<string, SystemInteractionCate
     // or model of its own, so without a category it resolves to the project BASE default rather
     // than the agent default, and a task started on a chosen model ran its sub-agents on another.
     AppDevelopmentOrchestrator: SystemInteractionCategory.agent,
+    // The single App Builder agent of a development task: the server resolves a task started without a model
+    // for it, so it takes the agent default too, the one the CLI and Studio choose.
+    AppBuilder: SystemInteractionCategory.agent,
     AppSolutionArchitect: SystemInteractionCategory.agent,
     AppDesigner: SystemInteractionCategory.agent,
     AppDeveloper: SystemInteractionCategory.agent,

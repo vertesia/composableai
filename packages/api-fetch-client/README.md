@@ -107,7 +107,9 @@ for await (const event of stream) {
 
 ## Custom Response Readers
 
-Provide a custom reader function for non-JSON responses:
+Without a reader, the response body is parsed as JSON. An empty body resolves to `undefined`. A 2xx
+body that is not JSON rejects with a `ResponseReadError` (`status` 0, the 2xx on `responseStatus`, the
+body text on `error.payload.text`). Provide a custom reader function for non-JSON responses:
 
 ```typescript
 // Read as text
@@ -284,37 +286,38 @@ console.log('Headers:', client.response?.headers.get('X-Custom-Header'));
 
 The main client class for making HTTP requests.
 
-| Method | Description |
-|--------|-------------|
-| `get(path, params?)` | Make a GET request |
-| `post(path, params?)` | Make a POST request |
-| `put(path, params?)` | Make a PUT request |
-| `delete(path, params?)` | Make a DELETE request |
-| `withAuthCallback(cb)` | Set authentication callback |
-| `withHeaders(headers)` | Add default headers |
-| `withLang(locale)` | Set Accept-Language header |
-| `withErrorFactory(factory)` | Set custom error factory |
+| Method                      | Description                 |
+| --------------------------- | --------------------------- |
+| `get(path, params?)`        | Make a GET request          |
+| `post(path, params?)`       | Make a POST request         |
+| `put(path, params?)`        | Make a PUT request          |
+| `delete(path, params?)`     | Make a DELETE request       |
+| `withAuthCallback(cb)`      | Set authentication callback |
+| `withHeaders(headers)`      | Add default headers         |
+| `withLang(locale)`          | Set Accept-Language header  |
+| `withErrorFactory(factory)` | Set custom error factory    |
 
 ### Request Parameters
 
-| Option | Type | Description |
-|--------|------|-------------|
-| `query` | `Record<string, primitive>` | Query string parameters |
-| `headers` | `Record<string, string>` | Request headers |
-| `payload` | `object \| BodyInit` | Request body |
-| `reader` | `'sse' \| function` | Custom response reader |
-| `jsonPayload` | `boolean` | Auto-serialize payload as JSON (default: true) |
-| `retryPolicy` | `IRequestRetryPolicy \| false` | Per-request retry policy; `false` disables the client default |
-| `timeoutMs` | `number \| false \| null` | Per-request timeout (ms). Positive sets it; `false`/`null`/`0` disables; omitted uses the client default |
-| `signal` | `AbortSignal` | Caller abort signal, merged with the timeout signal |
+| Option        | Type                           | Description                                                                                              |
+| ------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `query`       | `Record<string, primitive>`    | Query string parameters                                                                                  |
+| `headers`     | `Record<string, string>`       | Request headers                                                                                          |
+| `payload`     | `object \| BodyInit`           | Request body                                                                                             |
+| `reader`      | `'sse' \| function`            | Custom response reader                                                                                   |
+| `jsonPayload` | `boolean`                      | Auto-serialize payload as JSON (default: true)                                                           |
+| `retryPolicy` | `IRequestRetryPolicy \| false` | Per-request retry policy; `false` disables the client default                                            |
+| `timeoutMs`   | `number \| false \| null`      | Per-request timeout (ms). Positive sets it; `false`/`null`/`0` disables; omitted uses the client default |
+| `signal`      | `AbortSignal`                  | Caller abort signal, merged with the timeout signal                                                      |
 
 ### Error Classes
 
-| Class | Description |
-|-------|-------------|
-| `RequestError` | Base class for all request errors |
-| `ServerError` | HTTP error responses (4xx, 5xx) |
-| `ConnectionError` | Network/connection failures |
+| Class               | Description                                                        |
+| ------------------- | ------------------------------------------------------------------ |
+| `RequestError`      | Base class for all request errors                                  |
+| `ServerError`       | HTTP error responses (4xx, 5xx)                                    |
+| `ConnectionError`   | Network/connection failures                                        |
+| `ResponseReadError` | Body unreadable, or a 2xx body not JSON; extends `ConnectionError` |
 
 ## License
 

@@ -62,6 +62,11 @@ const tools = new ToolCollection({
 });
 ```
 
+Declare a tool's project secrets in `required_secrets` and read their values from
+`payload.metadata.secrets`. The registry rejects calls missing a declared secret before
+running the tool handler. HTTP discovery includes declarations when the request sets
+the `vertesia-tool-secret-discovery: true` header.
+
 ### Skill Collections
 
 Define skills that can be executed by agents:

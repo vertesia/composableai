@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type * as Wire from '../wire-types.generated.js';
+import { OBJECT_ID_PATTERN } from './schema-primitives.js';
 
 /**
  * Runtime API schemas for the IAM user endpoints.
@@ -158,6 +159,72 @@ export const UpdateUserPayloadSchema = UserSchema.pick({
 })
     .partial()
     .meta({ id: 'UpdateUserPayload' });
+
+const federationExternalIdSchema = z.string().max(1024).regex(/\S/);
+
+export const IamFederationIdentitySchema = z
+    .strictObject({
+        connection_id: z.string().regex(OBJECT_ID_PATTERN).meta({
+            description: 'ID of an OIDC federation connection in the current account.',
+        }),
+        external_id: federationExternalIdSchema.meta({
+            description:
+                "Exact, case-sensitive value of the connection's claim in the signed IDP token, up to 1024 UTF-16 code units.",
+        }),
+    })
+    .meta({ id: 'IamFederationIdentity', description: 'A connection-scoped identity for an IAM-provisioned user.' });
+
+export const BindIamUserFederationIdentityPayloadSchema = IamFederationIdentitySchema.extend({
+    previous_external_id: federationExternalIdSchema.optional().meta({
+        description: 'Exact current value when correcting a binding. Requires an organization administrator session.',
+    }),
+}).meta({
+    id: 'BindIamUserFederationIdentityPayload',
+    description: 'Binds an IAM federation identity or corrects it when the previous value still matches.',
+});
+
+/**
+ * The request to add a user to the current account without an invitation email and without a SCIM
+ * directory: the record is created as a SCIM-provisioned one would be, and joins the account as a
+ * `member`. Project roles are granted separately, through ACEs.
+ *
+ * `username` and `externalId` stay with SCIM. Federation uses a separate connection-scoped identity.
+ * Authorization attributes are picked from {@link UserSchema} so they mean the same as on `User`.
+ */
+export const CreateUserPayloadSchema = UserSchema.pick({
+    name: true,
+    language: true,
+    phone: true,
+    properties: true,
+    clearance: true,
+    compartments: true,
+})
+    .partial()
+    .extend({
+        // `format: 'email'` rather than `z.email()`: the latter also publishes Zod's own address
+        // regex as a `pattern`, which every generated client would then enforce on its own terms.
+        email: z.string().meta({
+            format: 'email',
+            description:
+                'The address the user signs in with. Matched case-insensitively against existing users, so ' +
+                'repeating a request returns the same user.',
+        }),
+        // The server refuses an ID that is not an ObjectId with a 400.
+        groups: z
+            .array(z.string().regex(OBJECT_ID_PATTERN))
+            .optional()
+            .meta({ description: 'IDs of groups of the current account to add the user to.' }),
+        federation_identity: IamFederationIdentitySchema.optional(),
+    })
+    .meta({
+        id: 'CreateUserPayload',
+        description:
+            'Adds a user to the current account. When no user has this address, the user is created and can ' +
+            "sign in through the account's identity providers. When one exists, it is added to the account " +
+            'and its profile is left unchanged. Authorization attributes (`properties`, `clearance`, ' +
+            '`compartments`) apply to every account the user belongs to, so they are refused for a user ' +
+            'who also belongs to another account: assign groups instead.',
+    });
 
 /**
  * Shared by eight studio delete endpoints.

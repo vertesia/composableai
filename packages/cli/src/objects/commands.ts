@@ -52,6 +52,7 @@ type CreateObjectOptions = CliOptions<{
     name?: string;
     type?: string;
     path?: string;
+    mime?: string;
     recursive?: boolean;
 }>;
 
@@ -62,7 +63,6 @@ type DownloadObjectOptions = CliOptions<{
 interface TypeChoice {
     name: string;
     value: string;
-    id?: string;
 }
 
 interface TypePromptState {
@@ -116,116 +116,87 @@ async function listFilesInDirectory(dir: string, recursive = false): Promise<str
 export async function createObject(program: Command, files: string[], options: CreateObjectOptions) {
     if (files.length === 0) {
         return 'No files specified';
-    } else if (files.length > 1) {
-        const types = await listTypes(program);
-        const questions = [];
-        if (!options.type) {
-            questions.push({
-                type: 'select',
-                name: 'type',
-                message: 'Select a Type',
-                choices: types,
-                limit: 10,
-                result(this: TypePromptState) {
-                    return this.focused.value;
-                },
-            });
-            const response = await prompt<{ type: string }>(questions);
-            options.type = response.type;
-        } else {
-            const searchedType = findTypeValue(types, options.type);
-            if (searchedType === TYPE_SELECTION_ERROR) {
-                console.error(`${options.type} is not an existing type`);
-                process.exit(2);
-            }
-            options.type = searchedType;
-        }
-
-        if (options.type === AUTOMATIC_TYPE_SELECTION) {
-            delete options.type;
-        }
-        return await createObjectFromFiles(program, files, options);
-    } else {
-        let file = files[0];
-        if (file.indexOf('*') > -1) {
-            const files = await glob(file);
-            return await createObjectFromFiles(program, files, options);
-        } else if (file.includes('://')) {
-            return await createObjectFromExternalSource(await getClient(program), file, options);
-        } else {
-            file = resolve(file);
-            let stats: Stats;
-            try {
-                stats = await stat(file);
-            } catch (err: unknown) {
-                if (hasErrorCode(err, 'ENOENT')) {
-                    console.error('No such file or directory: ', file);
-                    process.exit(2);
-                }
-                console.error(err);
-                process.exit(2);
-            }
-
-            const types = await listTypes(program);
-            const questions = [];
-            if (stats.isFile()) {
-                if (!options.type) {
-                    questions.push({
-                        type: 'select',
-                        name: 'type',
-                        message: 'Select a Type',
-                        choices: types,
-                        limit: 10,
-                        result(this: TypePromptState) {
-                            return this.focused.value;
-                        },
-                    });
-                    const response = await prompt<{ type: string }>(questions);
-                    options.type = response.type;
-                } else {
-                    const searchedType = findTypeValue(types, options.type);
-                    if (searchedType === TYPE_SELECTION_ERROR) {
-                        console.error(`${options.type} is not an existing type`);
-                        process.exit(2);
-                    }
-                    options.type = searchedType;
-                }
-
-                if (options.type === AUTOMATIC_TYPE_SELECTION) {
-                    delete options.type;
-                }
-
-                return await createObjectFromFile(program, file, options);
-            } else if (stats.isDirectory()) {
-                questions.push({
-                    type: 'select',
-                    name: 'type',
-                    message: 'Select a Type (the type will be used for all the files in the directory)',
-                    choices: types,
-                    limit: 10,
-                    result(this: TypePromptState) {
-                        return this.focused.value;
-                    },
-                });
-                const response = await prompt<{ type: string }>(questions);
-                options.type = response.type;
-
-                if (options.type === AUTOMATIC_TYPE_SELECTION) {
-                    delete options.type;
-                }
-
-                const files = await listFilesInDirectory(file, options.recursive ?? false);
-                return await createObjectFromFiles(program, files, options);
-            }
-        }
     }
+    const file = files[0];
+    if (files.length > 1) {
+        options.type = await resolveObjectType(program, options.type, 'Select a Type');
+        return await createObjectFromFiles(program, files, options);
+    }
+    if (file.indexOf('*') > -1 || file.includes('://')) {
+        // No prompt here, as before; an explicit --type still has to be resolved to a type id.
+        if (options.type) {
+            options.type = await resolveObjectType(program, options.type);
+        }
+        if (file.includes('://')) {
+            return await createObjectFromExternalSource(await getClient(program), file, options);
+        }
+        return await createObjectFromFiles(program, await glob(file), options);
+    }
+
+    const path = resolve(file);
+    let stats: Stats;
+    try {
+        stats = await stat(path);
+    } catch (err: unknown) {
+        if (hasErrorCode(err, 'ENOENT')) {
+            console.error('No such file or directory: ', path);
+            process.exit(2);
+        }
+        console.error(err);
+        process.exit(2);
+    }
+    if (stats.isFile()) {
+        options.type = await resolveObjectType(program, options.type, 'Select a Type');
+        return await createObjectFromFile(program, path, options);
+    }
+    if (stats.isDirectory()) {
+        options.type = await resolveObjectType(
+            program,
+            options.type,
+            'Select a Type (the type will be used for all the files in the directory)',
+        );
+        const dirFiles = await listFilesInDirectory(path, options.recursive ?? false);
+        return await createObjectFromFiles(program, dirFiles, options);
+    }
+}
+
+/**
+ * Resolves `--type` (a type name, a type id or "auto") to a type id, or prompts when it is not given.
+ * Returns undefined for "auto", which lets the server pick the type.
+ */
+async function resolveObjectType(program: Command, type: string | undefined, promptMessage?: string) {
+    const types = await listTypes(program);
+    let value: string;
+    if (type) {
+        value = findTypeValue(types, type);
+        if (value === TYPE_SELECTION_ERROR) {
+            console.error(`${type} is not an existing type`);
+            process.exit(2);
+        }
+    } else if (promptMessage) {
+        // `limit` is a select option enquirer's typings omit, so pass the question as a variable.
+        const question = {
+            type: 'select',
+            name: 'type',
+            message: promptMessage,
+            choices: types,
+            limit: 10,
+            result(this: TypePromptState) {
+                return this.focused.value;
+            },
+        };
+        value = (await prompt<{ type: string }>(question)).type;
+    } else {
+        return undefined;
+    }
+    return value === AUTOMATIC_TYPE_SELECTION ? undefined : value;
 }
 
 export async function createObjectFromFiles(program: Command, files: string[], options: CreateObjectOptions) {
     if (!options) options = {};
     // split in 10 chunks
     const chunks = splitInChunks(files, 10);
-    void Promise.all(
+    await Promise.all(
         chunks.map(async (chunk) => {
             for (const file of chunk) {
                 await createObjectFromFile(program, file, options);
@@ -251,7 +222,7 @@ export async function createObjectFromLocalFile(client: VertesiaClient, file: st
     const stream = createReadStream(file);
 
     const content = new NodeStreamSource(stream, fileName);
-    const mime_type = mime.getType(file);
+    const mime_type = getStringOption(options.mime) || mime.getType(file);
     if (mime_type) {
         content.type = mime_type;
     }
@@ -313,6 +284,114 @@ export async function getObjectText(program: Command, objectId: string, options:
         return;
     }
     console.log(text.text);
+}
+
+interface IntakeCostOptions extends JsonOutputOptions {
+    limit?: string;
+}
+
+function formatUsd(amount: number): string {
+    return `$${amount.toFixed(amount < 0.01 ? 6 : 4)}`;
+}
+
+export async function getObjectIntakeCost(program: Command, objectId: string, options: IntakeCostOptions) {
+    const limit = options.limit === undefined ? undefined : Number(options.limit);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 200)) {
+        throw new Error('Invalid limit: expected an integer from 1 to 200');
+    }
+    const client = await getClient(program);
+    const cost = await client.objects.getIntakeCost(objectId, limit === undefined ? undefined : { limit });
+    if (options.json) {
+        printJson(cost);
+        return;
+    }
+    const unpriced = cost.unpriced_calls ? `, ${cost.unpriced_calls} unpriced` : '';
+    const acrossVersions = cost.versions.length > 1;
+    const versions = acrossVersions ? ` across ${cost.versions.length} versions` : '';
+    console.log(
+        `${formatUsd(cost.cost_usd)} over ${cost.run_count} intake run(s)${versions}, ` +
+            `${cost.priced_calls} priced call(s)${unpriced}`,
+    );
+    if (cost.versions.length === 1 && !cost.versions[0].head) {
+        console.log('An earlier version: only its own runs. The latest version covers all of them.');
+    }
+    for (const run of cost.runs) {
+        const type = run.content_type_name ?? run.content_type_id ?? '-';
+        const outcome = run.outcome ?? 'not reported';
+        const version = acrossVersions ? `  ${run.object_id}` : '';
+        console.log(
+            `${run.started_at}  ${outcome.padEnd(12)} ${formatUsd(run.cost_usd).padStart(11)}  ${type}${version}`,
+        );
+    }
+}
+
+interface IntakeCostSummaryOptions extends JsonOutputOptions {
+    from?: string;
+    to?: string;
+    resolution?: string;
+    contentType?: string;
+}
+
+const INTAKE_COST_RESOLUTIONS = ['hour', 'day', 'week', 'month'] as const;
+
+export async function getIntakeCostSummary(program: Command, options: IntakeCostSummaryOptions) {
+    const resolution = options.resolution;
+    if (resolution !== undefined && !INTAKE_COST_RESOLUTIONS.some((value) => value === resolution)) {
+        throw new Error(`Invalid resolution: expected one of ${INTAKE_COST_RESOLUTIONS.join(', ')}`);
+    }
+    const client = await getClient(program);
+    const summary = await client.store.cost.getIntakeCostSummary({
+        ...(options.from ? { from: options.from } : {}),
+        ...(options.to ? { to: options.to } : {}),
+        ...(resolution ? { resolution: resolution as (typeof INTAKE_COST_RESOLUTIONS)[number] } : {}),
+        ...(options.contentType ? { content_type_id: options.contentType } : {}),
+    });
+    if (options.json) {
+        printJson(summary);
+        return;
+    }
+    const { totals } = summary;
+    const unpriced = totals.unpriced_calls ? `, ${totals.unpriced_calls} unpriced` : '';
+    console.log(`Intake cost from ${summary.from} to ${summary.to}`);
+    console.log(
+        `${formatUsd(totals.cost_usd)} over ${totals.run_count} intake run(s) on ${totals.document_count} document(s), ` +
+            `${totals.priced_calls} priced call(s)${unpriced}`,
+    );
+    if (summary.per_page) {
+        const page = summary.per_page;
+        console.log(
+            `Per page: ${formatUsd(page.average_usd)} on average, median ${formatUsd(page.median_usd)}, ` +
+                `p95 ${formatUsd(page.p95_usd)} (${page.page_count} page(s) over ${page.run_count} run(s))`,
+        );
+    }
+    if (summary.by_content_nature.length > 0) {
+        console.log('\nBy kind of content:');
+        for (const group of summary.by_content_nature) {
+            const perDocument = formatUsd(group.cost_usd / group.document_count);
+            const perMinute =
+                group.cost_per_minute_usd === undefined ? '' : `, ${formatUsd(group.cost_per_minute_usd)} per minute`;
+            console.log(
+                `  ${formatUsd(group.cost_usd).padStart(11)}  ${group.content_nature ?? '(unknown)'}: ` +
+                    `${group.document_count} document(s), ${perDocument} each${perMinute}`,
+            );
+        }
+    }
+    if (summary.by_content_type.length > 0) {
+        console.log('\nBy content type:');
+        for (const group of summary.by_content_type) {
+            const type = group.content_type_name ?? group.content_type_id ?? '(no type)';
+            console.log(
+                `  ${formatUsd(group.cost_usd).padStart(11)}  ${String(group.run_count).padStart(6)} run(s)  ${type}`,
+            );
+        }
+    }
+    if (summary.top_documents.length > 0) {
+        console.log('\nMost expensive documents:');
+        for (const document of summary.top_documents) {
+            const name = document.name ?? '(no access)';
+            console.log(`  ${formatUsd(document.cost_usd).padStart(11)}  ${document.object_id}  ${name}`);
+        }
+    }
 }
 
 export async function listObjects(program: Command, folderPath: string | undefined, options: ListObjectsOptions) {
@@ -378,7 +457,8 @@ export async function listTypes(program: Command): Promise<TypeChoice[]> {
 }
 
 export function findTypeValue(types: TypeChoice[], name: string) {
-    const type = types.find((type) => type.name === name || type.id === name);
+    // `value` is the type id, or "auto" for the automatic choice.
+    const type = types.find((type) => type.name === name || type.value === name);
     return type ? type.value : TYPE_SELECTION_ERROR;
 }
 
@@ -394,17 +474,9 @@ export async function downloadObjectContent(program: Command, objectId: string, 
         process.exit(1);
     }
 
-    // Get download URL and stream content
-    const { url } = await client.files.getDownloadUrl(contentSource.source);
-    const response = await fetch(url);
-
-    if (!response.ok || !response.body) {
-        console.error(`Failed to download: ${response.statusText}`);
-        process.exit(1);
-    }
-
+    const body = await client.files.downloadFile(contentSource.source);
     const outputPath = getStringOption(options.output) || object.name;
-    const nodeStream = Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>);
+    const nodeStream = Readable.fromWeb(body as NodeReadableStream<Uint8Array>);
     const writeStream = createWriteStream(outputPath);
     await pipeline(nodeStream, writeStream);
 

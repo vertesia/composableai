@@ -41,6 +41,14 @@ export const MediatorEnvConfigSchema = z
     })
     .meta({ id: 'MediatorEnvConfig' });
 
+export const OpenAICompatibleApiSchema = z.enum(['responses', 'chat_completions']).meta({
+    id: 'OpenAICompatibleApi',
+    description:
+        'The OpenAI API the environment calls: `responses` or `chat_completions`. Supported by OpenAI-compatible, ' +
+        'OpenRouter, Groq, Together AI and xAI environments. When omitted, OpenAI-compatible and xAI environments ' +
+        'call `responses`, and OpenRouter, Groq and Together AI environments call `chat_completions`.',
+});
+
 /**
  * `z.object().catchall()`, not `strictObject`: the component publishes `additionalProperties: {}`,
  * because the interface carried an index signature. Driver-specific settings are passed straight
@@ -51,6 +59,7 @@ export const ExecutionEnvironmentSettingsSchema = z
         default_headers: StringValueMapSchema.meta({
             description: 'Custom HTTP headers sent by OpenAI-compatible environments.',
         }).optional(),
+        openai_api: OpenAICompatibleApiSchema.optional(),
     })
     .catchall(z.unknown())
     .meta({ id: 'ExecutionEnvironmentSettings' });
@@ -58,6 +67,12 @@ export const ExecutionEnvironmentSettingsSchema = z
 const environmentSettingsDescription =
     'Additional provider-specific settings passed through to the driver. For example, custom ' +
     'headers for Apigee-proxied endpoints.';
+
+const environmentManagedDescription =
+    'True when Vertesia manages this environment and supplies its inference credential. Only Vertesia ' +
+    'staff can change its name, description, provider, endpoint or credential, or delete it, and its ' +
+    'configuration and settings are locked; account administrators can still change its default model, ' +
+    'enabled models and allowed projects. Absent on every other environment.';
 
 /**
  * The fields a caller may both send and read back. Create adds nothing; update makes them all
@@ -112,6 +127,7 @@ export const ExecutionEnvironmentSchema = z
         settings: ExecutionEnvironmentSettingsSchema.meta({ description: environmentSettingsDescription }).optional(),
         account: z.string(),
         allowed_projects: z.array(z.string()).optional(),
+        managed: z.boolean().meta({ description: environmentManagedDescription }).optional(),
         created_by: z.string(),
         updated_by: z.string(),
         created_at: z.string(),
@@ -140,6 +156,7 @@ export const ExecutionEnvironmentRefSchema = z
         default_model: z.string().optional(),
         endpoint_url: z.string().optional(),
         allowed_projects: z.array(z.string()).optional(),
+        managed: z.boolean().meta({ description: environmentManagedDescription }).optional(),
         account: z.string(),
         created_by: z.string(),
         updated_by: z.string(),

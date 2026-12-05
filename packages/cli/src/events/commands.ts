@@ -45,8 +45,17 @@ function readPayload(file: string): Record<string, unknown> {
 }
 
 function toCreatePayload(value: Record<string, unknown>): CreateEventSubscriptionPayload {
+    if (
+        value.overrides_system_subscription_id !== undefined &&
+        typeof value.overrides_system_subscription_id !== 'string'
+    ) {
+        throw new Error('overrides_system_subscription_id must be a string');
+    }
     const payload: CreateEventSubscriptionPayload = {
         name: value.name as string,
+        ...(typeof value.overrides_system_subscription_id === 'string'
+            ? { overrides_system_subscription_id: value.overrides_system_subscription_id }
+            : {}),
         ...(typeof value.description === 'string' ? { description: value.description } : {}),
         ...(value.scope === 'account' || value.scope === 'project' ? { scope: value.scope } : {}),
         filter: value.filter as CreateEventSubscriptionPayload['filter'],
@@ -164,6 +173,35 @@ export async function applyEventSubscription(
     console.log('Created event subscription', response.subscription.id);
     if (response.webhook_signing_secret) {
         console.log('Webhook signing secret', response.webhook_signing_secret);
+    }
+}
+
+/**
+ * Rotates the signing secret of a signed webhook subscription: sends its current target back with
+ * `rotate_signing_secret`, then prints the new secret, which the server returns once. The previous secret keeps
+ * signing beside it until `previous_secret_until`.
+ */
+export async function rotateEventSubscriptionSecret(program: Command, subscriptionId: string) {
+    const client = await getClient(program);
+    const subscription = await client.store.events.subscriptions.retrieve(subscriptionId);
+    const target = subscription.target;
+    if (target.type !== 'webhook' || !(target.has_secret || target.signing_mode === 'signed')) {
+        throw new Error(
+            `Event subscription ${subscriptionId} is not a signed webhook: set target.signing_mode to "signed" ` +
+                'with update to give it a signing secret.',
+        );
+    }
+    const response = await client.store.events.subscriptions.update(subscriptionId, {
+        target: { ...target, rotate_signing_secret: true },
+    });
+    if (!response.webhook_signing_secret) {
+        throw new Error(`The server returned no new signing secret for event subscription ${subscriptionId}.`);
+    }
+    console.log('Rotated the signing secret of event subscription', response.subscription.id);
+    console.log('Webhook signing secret', response.webhook_signing_secret);
+    const updated = response.subscription.target;
+    if (updated.type === 'webhook' && updated.previous_secret_until) {
+        console.log('The previous secret also signs until', updated.previous_secret_until);
     }
 }
 

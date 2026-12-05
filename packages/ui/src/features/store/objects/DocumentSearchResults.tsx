@@ -150,7 +150,6 @@ export function DocumentSearchResults({
 
     //TODO _setRefreshTrigger state not used
     const [refreshTrigger, _setRefreshTrigger] = useState(0);
-    const [loaded, setLoaded] = useState(0);
     const [isGridView, setIsGridView] = useState(
         localStorage.getItem(ContentDispositionButton.LAST_DISPLAYED_VIEW) === 'grid',
     );
@@ -181,7 +180,6 @@ export function DocumentSearchResults({
         }
 
         setIsReady(false);
-        setLoaded(0);
         void search
             .search()
             .catch((err: unknown) => {
@@ -200,16 +198,12 @@ export function DocumentSearchResults({
         };
     }, [search]);
 
-    useEffect(() => {
-        if (objects.length < loaded) {
-            setLoaded(objects.length);
-        }
-    }, [objects.length, loaded]);
-
+    // The sentinel renders only while `hasMore`, and the observer reports only transitions, so it is
+    // re-attached whenever a load settles: a sentinel still in view after a short page fires again.
     useIntersectionObserver(
         loadMoreRef,
         () => {
-            if (isReady && objects.length > 0 && objects.length !== loaded) {
+            if (isReady && hasMore && !isLoading && !error) {
                 setIsReady(false);
                 void search
                     .loadMore()
@@ -217,27 +211,18 @@ export function DocumentSearchResults({
                         console.error('Failed to load more search results:', err);
                     })
                     .finally(() => {
-                        setLoaded(objects.length);
                         setIsReady(true);
                     });
             }
         },
-        { deps: [isReady, objects.length] },
+        { threshold: 0.1, deps: [isReady, hasMore, isLoading, error] },
     );
 
     // Handler for vector search widget
     const handleVectorSearch = (query?: ComplexSearchQuery) => {
         if (query?.vector) {
-            search.query.vector = query.vector;
-            search.query.full_text = query.full_text;
-            search.query.weights = query.weights;
-            search.query.score_aggregation = query.score_aggregation;
-            search.query.dynamic_scaling = query.dynamic_scaling;
-            if (query.limit !== undefined) {
-                search.limit = query.limit;
-                search.query.limit = query.limit;
-            }
-            if (!actualLayout.find((c) => c.name === 'Search Score')) {
+            search.setScoredSearchQuery(query);
+            if (!actualLayout.some((c) => c.name === 'Search Score')) {
                 const layout = [
                     ...actualLayout,
                     {
@@ -250,11 +235,7 @@ export function DocumentSearchResults({
             }
             settleSearch(search.search(), 'Vector search failed:');
         } else if (query?.full_text) {
-            search.query.full_text = query.full_text;
-            if (query.limit !== undefined) {
-                search.limit = query.limit;
-                search.query.limit = query.limit;
-            }
+            search.setScoredSearchQuery(query);
             settleSearch(search.search(), 'Text search failed:');
         } else if (query === undefined) {
             // Only clear search if this is a user-initiated clear (not initialization)

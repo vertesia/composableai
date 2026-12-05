@@ -4,21 +4,32 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     AuthenticationServiceError,
     CredentialError,
+    InviteRequiredError,
     NoAccessibleAccountError,
     RequestedScopeUnavailableError,
     RestrictedEnvironmentError,
     UserNotFoundError,
+    usesFederatedAuth,
+    usesOidcSignIn,
     useUserSession,
     useUXTracking,
 } from '@vertesia/ui/session';
 import { type ComponentType, type ReactNode, useCallback, useEffect } from 'react';
+import { FederatedSignInStep } from './FederatedSignInStep';
+import { OidcSignInStep } from './OidcSignInStep';
 import { type SignInFlowController, SignInFlowSteps, useSignInFlow } from './SignInFlow';
 import { SignInPageShell } from './SignInPageShell';
 import SignInRecoveryStep, { type SignInRecoveryKind } from './SignInRecoveryStep';
 import SignInRestrictedEnvStep from './SignInRestrictedEnvStep';
 import SignInTenantBlockedStep from './SignInTenantBlockedStep';
 import SignupForm from './SignupForm';
-import { isInviteRequiredError, isTenantSignIn, readPendingSignin, resetSignInState } from './signInUtils';
+import {
+    isInviteLinkRequiredError,
+    isInviteRequiredError,
+    isTenantSignIn,
+    readPendingSignin,
+    resetSignInState,
+} from './signInUtils';
 
 /** Presentation only: the shared screen still owns session gating and recovery transitions. */
 export interface SignInScreenViewProps {
@@ -169,8 +180,10 @@ function SigninScreenImpl({
         } else if (authError instanceof AuthenticationServiceError) {
             setMode('serviceFailure');
         } else if (isInviteRequiredError(authError)) {
-            const pending = readPendingSignin();
-            if (pending) setEmail(pending.email);
+            // After a central-auth sign-in this origin recorded no pending sign-in; the error carries the address.
+            const email =
+                readPendingSignin()?.email ?? (authError instanceof InviteRequiredError ? authError.email : undefined);
+            if (email) setEmail(email);
             setMode('blocked');
         }
     }, [authError, setEmail, setMode]);
@@ -232,11 +245,15 @@ function SigninScreenImpl({
     if (isLoading || user || shouldHideTransientAuthError) return null;
 
     let content: React.ReactNode = null;
-    if (mode === 'blocked') {
+    if (usesFederatedAuth()) {
+        // The app signs users in with its own identity provider: none of Vertesia's sign-in steps apply.
+        content = <FederatedSignInStep error={authError} />;
+    } else if (mode === 'blocked') {
         content = (
             <SignInTenantBlockedStep
                 email={email || storedSession?.email || ''}
                 tenantName={tenant?.label || tenant?.name || storedSession?.tenantName || undefined}
+                inviteLinkRequired={isInviteLinkRequiredError(authError)}
                 onBack={startOver}
             />
         );
@@ -286,16 +303,32 @@ function SigninScreenImpl({
             />
         );
     } else if (mode === 'signup' && !isTenantSignIn()) {
-        content = <SignupForm onSignup={onSignup} goBack={startOver} />;
+        const notFound = authError instanceof UserNotFoundError ? authError : undefined;
+        content = (
+            <SignupForm
+                onSignup={onSignup}
+                goBack={startOver}
+                idToken={notFound?.idToken}
+                identity={
+                    notFound?.idToken ? { email: notFound.email, displayName: notFound.displayName ?? null } : undefined
+                }
+            />
+        );
     } else {
         // Every remaining mode is a core one; an unmatched recovery mode falls through to the
-        // email step, exactly as it did when this chain owned all twelve branches.
-        content = <SignInFlowSteps flow={flow} />;
+        // email step, exactly as it did when this chain owned all twelve branches. A page whose
+        // users all come from one OIDC provider has no email step: only the hand-off to it.
+        content = usesOidcSignIn() ? (
+            <OidcSignInStep hasError={authError !== undefined} />
+        ) : (
+            <SignInFlowSteps flow={flow} />
+        );
     }
 
-    const notice = authError && !isDedicatedAuthError(authError) && !isInviteRequiredError(authError) && (
-        <SignInErrorNotice />
-    );
+    const notice = authError &&
+        !usesFederatedAuth() &&
+        !isDedicatedAuthError(authError) &&
+        !isInviteRequiredError(authError) && <SignInErrorNotice />;
 
     if (View) {
         return (

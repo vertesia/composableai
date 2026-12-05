@@ -12,7 +12,12 @@ import {
 } from '@vertesia/common';
 import { type ActivityContext, setupActivity } from '../dsl/setup/ActivityContext.js';
 import { type TruncateSpec, truncByMaxTokens } from '../utils/tokens.js';
-import { executeInteractionFromActivity, type InteractionExecutionParams } from './executeInteraction.js';
+import {
+    executeInteractionFromActivity,
+    type InteractionExecutionParams,
+    InteractionRunFailedError,
+    interactionFailureLogLevel,
+} from './executeInteraction.js';
 
 const INT_SELECT_DOCUMENT_TYPE = 'sys:SelectDocumentType';
 const INT_GENERATE_METADATA_MODEL = 'sys:GenerateMetadataModel';
@@ -37,6 +42,20 @@ interface GeneratedDocumentTypeResult {
     metadata_schema?: CreateContentObjectTypePayload['object_schema'];
     is_chunkable?: boolean;
     table_layout?: CreateContentObjectTypePayload['table_layout'];
+}
+
+/**
+ * A 502/503/504 answered by the execution API. The server that called the model provider logs and classifies
+ * that request itself (a provider outage at warn, its own failure at error), so this activity's copy is a warn.
+ */
+function isUnavailableResponse(error: unknown): boolean {
+    const status = (error as { status?: unknown } | undefined)?.status;
+    return status === 502 || status === 503 || status === 504;
+}
+
+/** Warn for a provider outage; otherwise the level for whoever has to act on the failure. */
+function failureLogLevel(error: unknown): 'warn' | 'error' {
+    return isUnavailableResponse(error) ? 'warn' : interactionFailureLogLevel(error);
 }
 
 function toRetryableError(error: unknown): RetryableError {
@@ -73,6 +92,12 @@ export interface GenerateOrAssignContentTypeParams extends InteractionExecutionP
      * project; falls back to sys:GenericDocument if unset or unresolvable.
      */
     fallbackTypeId?: string;
+
+    /**
+     * Type ids the object may already carry and still have its type selected again, typically the fallback type it
+     * received when no type matched. Any other type on the object makes the activity skip.
+     */
+    replaceableTypeIds?: string[];
 }
 
 export interface GenerateOrAssignContentType extends DSLActivitySpec<GenerateOrAssignContentTypeParams> {
@@ -117,7 +142,8 @@ export async function generateOrAssignContentType(
 
     const interactionName = params.interactionNames?.selectDocumentType ?? INT_SELECT_DOCUMENT_TYPE;
 
-    log.debug(`SelectDocumentType for object: ${objectId}`, { payload });
+    // Not the payload itself: it carries the run's auth token.
+    log.debug(`SelectDocumentType for object: ${objectId}`, { interactionName });
 
     const object = await client.objects.retrieve(objectId, '+text +metadata +content');
 
@@ -125,7 +151,7 @@ export async function generateOrAssignContentType(
     //User initiated Content Type change via the Composable UI,
     //sets object.type to null when they let Composable choose for them.
     //sets object.type to chosen type (thus non-null) when user picks a type.
-    if (object.type) {
+    if (object.type && !params.replaceableTypeIds?.includes(object.type.id)) {
         log.warn(`Object ${objectId} has already a type. Skipping type creation.`);
         return {
             status: 'skipped',
@@ -195,7 +221,8 @@ export async function generateOrAssignContentType(
     }));
 
     // Closed-world output: constrain the result to the eligible type names + 'other', which
-    // removes the exact-string-match fragility on the model's answer.
+    // removes the exact-string-match fragility on the model's answer. `additionalProperties: false`
+    // lets drivers that support it enforce the schema natively instead of only describing it in the prompt.
     const selectionResultSchema: JSONSchema = {
         type: 'object',
         properties: {
@@ -206,6 +233,7 @@ export async function generateOrAssignContentType(
             },
         },
         required: ['document_type'],
+        additionalProperties: false,
     };
 
     log.debug('Selecting document type from catalog', { objectId, candidateCount: existing_types.length });
@@ -224,7 +252,13 @@ export async function generateOrAssignContentType(
         );
     } catch (error: unknown) {
         const selectionError = toRetryableError(error);
-        log.error(`Failed to select document type`, { error: selectionError, retryable: selectionError.retryable });
+        // A failed run was already logged by executeInteractionFromActivity.
+        if (!(error instanceof InteractionRunFailedError)) {
+            log[failureLogLevel(error)](`Failed to select document type`, {
+                error: selectionError,
+                retryable: selectionError.retryable,
+            });
+        }
 
         const isRetryable = selectionError.retryable !== undefined ? selectionError.retryable !== false : undefined;
 
@@ -350,10 +384,13 @@ async function generateNewType(
         });
     } catch (error: unknown) {
         const generationError = toRetryableError(error);
-        log.error(`Failed to generate new document type`, {
-            error: generationError,
-            retryable: generationError.retryable,
-        });
+        // A failed run was already logged by executeInteractionFromActivity.
+        if (!(error instanceof InteractionRunFailedError)) {
+            log[failureLogLevel(error)](`Failed to generate new document type`, {
+                error: generationError,
+                retryable: generationError.retryable,
+            });
+        }
 
         const isRetryable = generationError.retryable !== undefined ? generationError.retryable !== false : undefined;
 

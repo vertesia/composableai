@@ -331,14 +331,19 @@ export const RenderMarkdownStatusResponseSchema = z
         download_url: z.string().meta({ description: 'Download URL for completed output' }).optional(),
         file_uri: z.string().meta({ description: 'File URI in storage for completed output' }).optional(),
         error: z.string().meta({ description: 'Error details for failed/terminated runs' }).optional(),
+        warnings: z
+            .array(z.string())
+            .meta({ description: 'Content left out of a completed output, such as an image that was not embedded' })
+            .optional(),
     })
     .meta({
         id: 'RenderMarkdownStatusResponse',
         description: 'Polled status response for markdown rendering workflow.',
     });
 
-/** Query components validate declared fields without rejecting unrelated query parameters. */
-export const RenderMarkdownStatusQuerySchema = z.looseObject({
+// A plain `object`, like every other query component: a query that is not listed as strict already
+// accepts unrelated parameters, so `looseObject` would only publish an openness nobody chose.
+export const RenderMarkdownStatusQuerySchema = z.object({
     workflow_id: z.string(),
     workflow_run_id: z.string(),
 });

@@ -71,6 +71,10 @@ export type AppListScope = Wire.AppListScope;
 
 export type AppsQuery = Wire.AppsQuery;
 
+export type AppDeleteQuery = Wire.AppDeleteQuery;
+
+export type AppRepoCommitsQuery = Wire.AppRepoCommitsQuery;
+
 export type ToolCollectionAuthType = Wire.ToolCollectionAuthType;
 
 export type MCPOAuthConfig = Wire.MCPOAuthConfig;
@@ -302,6 +306,10 @@ export type AppScaffoldSourceMode = Wire.AppScaffoldSourceMode;
 export type StartAppScaffoldRequest = Wire.StartAppScaffoldRequest;
 
 export type StartAppScaffoldResponse = Wire.StartAppScaffoldResponse;
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = Wire.AppScaffoldDevelopmentTaskRequest;
+/** The first development task of a scaffolded app, as the scaffold started it. */
+export type AppScaffoldDevelopmentTask = Wire.AppScaffoldDevelopmentTask;
 
 export type AppGithubConfiguration = Wire.AppGithubConfiguration;
 export type StartAppGithubAuthorizationResponse = Wire.StartAppGithubAuthorizationResponse;
@@ -350,6 +358,8 @@ export type AppAccessControl = Wire.AppAccessControl;
 // in `@llumiverse/common`, not one to work around here.
 //
 // Everything this interface REFERENCES converted: the fields below now carry canonical components.
+/** The set of tools an app exposes to an external integration through the platform MCP server. */
+export type AppMcpProfile = Wire.AppMcpProfile;
 export type AppManifestData = Wire.AppManifestData;
 export type UpdateAppPayload = Wire.UpdateAppPayload;
 
@@ -434,11 +444,20 @@ export type AppDevelopmentTaskList = Wire.AppDevelopmentTaskList;
 /** Development task details, including the latest parent assistant run when one exists. */
 export type AppDevelopmentTaskDetails = Wire.AppDevelopmentTaskDetails;
 
+/** Whether the work of a development task is done, as opposed to whether a run ended. */
+export type AppDevelopmentTaskOutcomeState = Wire.AppDevelopmentTaskOutcomeState;
+
+/** Whether a development task's work is done, read from the run that does the work. */
+export type AppDevelopmentTaskOutcome = Wire.AppDevelopmentTaskOutcome;
+
+/** The version built from a development task's work. */
+export type AppDevelopmentTaskVersion = Wire.AppDevelopmentTaskVersion;
+
+/** How to start a development task again as it was, when the platform stopped its work. */
+export type AppDevelopmentTaskRetry = Wire.AppDevelopmentTaskRetry;
+
 /** Request to create a branch from an existing branch, tag, or commit. */
-export interface CreateAppRepoBranchRequest {
-    name: string;
-    source_ref: string;
-}
+export type CreateAppRepoBranchRequest = Wire.CreateAppRepoBranchRequest;
 
 /** A newly created app repository branch. */
 export type AppRepoBranch = Wire.AppRepoBranch;
@@ -542,6 +561,8 @@ export type AppInstallationPayload = Wire.AppInstallationPayload;
 
 export type UpdateAppInstallationToolAllowlistPayload = Wire.UpdateAppInstallationToolAllowlistPayload;
 
+export type UpdateAppInstallationToolPermissionsPayload = Wire.UpdateAppInstallationToolPermissionsPayload;
+
 export type AppInstallationKind = Wire.AppInstallationKind;
 
 /**
@@ -580,7 +601,22 @@ export type McpOAuthTokenResponse = Wire.McpOAuthTokenResponse;
 
 export type McpOAuthConnectResponse = Wire.McpOAuthConnectResponse;
 
+export type McpOAuthExchangePayload = Wire.McpOAuthExchangePayload;
+
 export type McpOAuthDisconnectResponse = Wire.McpOAuthDisconnectResponse;
+
+/** Which scope a step-up authorization asks for. */
+export type McpStepUpScopeMode = Wire.McpStepUpScopeMode;
+
+/** Optional step-up parameters for authorizing a remote MCP connection again. */
+export type AuthorizeRemoteMcpConnectionQuery = Wire.AuthorizeRemoteMcpConnectionQuery;
+
+/** What became of a step-up recorded on a user's remote MCP grant. */
+export type McpStepUpOutcome = Wire.McpStepUpOutcome;
+
+export type ReportMcpStepUpOutcomeRequest = Wire.ReportMcpStepUpOutcomeRequest;
+
+export type ReportMcpStepUpOutcomeResponse = Wire.ReportMcpStepUpOutcomeResponse;
 
 /**
  * Response from OAuth metadata endpoint
@@ -691,6 +727,12 @@ export interface CompositeAppMenuNavItem {
     description?: string | null;
     /** When true, this item is excluded from the Composite App dashboard cards */
     hideFromDashboard?: boolean;
+    /**
+     * When true, this item navigates to the App Portal form of the URL
+     * (`/apps/<appName><route>`) instead of the Composite App form (`/app/<appName><route>`),
+     * so the app is opened standalone rather than inside the Composite App shell.
+     */
+    openInAppPortal?: boolean;
     /** Optional access control settings for this nav item */
     permissions?: CompositeAppNavItemPermissions;
     /** Ordered child nav-items */

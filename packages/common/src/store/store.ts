@@ -195,6 +195,22 @@ export enum ContentNature {
     Other = 'other',
 }
 
+/** Video containers registered under `application/*` rather than `video/*`: MXF (RFC 4539). */
+const APPLICATION_VIDEO_CONTENT_TYPES = new Set(['application/mxf']);
+
+/**
+ * Whether a MIME type is a video: any `video/*` type, or a video container registered under `application/*`.
+ * Types that may hold audio only, such as `application/mp4` and `application/ogg`, are not counted. MIME types are
+ * case-insensitive and may carry parameters (`application/MXF; foo=bar`), so both are ignored.
+ */
+export function isVideoContentType(contentType: string | undefined): boolean {
+    const essence = contentType?.split(';')[0].trim().toLowerCase();
+    if (!essence) {
+        return false;
+    }
+    return essence.startsWith('video/') || APPLICATION_VIDEO_CONTENT_TYPES.has(essence);
+}
+
 export interface Dimensions {
     width: number;
     height: number;
@@ -206,6 +222,10 @@ export interface Location {
 }
 
 export type GenerationRunMetadata = Wire.GenerationRunMetadata;
+export type ExtractionReport = Wire.ExtractionReport;
+export type ExtractionNormalization = Wire.ExtractionNormalization;
+export type ExtractionValidationError = Wire.ExtractionValidationError;
+export type ExtractionRepair = Wire.ExtractionRepair;
 
 // Base rendition interface for document and audio
 export interface Rendition {
@@ -223,6 +243,67 @@ export const AUDIO_RENDITION_NAME = 'Audio';
 export const WEB_VIDEO_RENDITION_NAME = 'Web';
 export const PDF_RENDITION_NAME = 'PDF';
 
+/**
+ * Request header sent by a workflow that can wait for media renditions still being generated. With it,
+ * the execute endpoint answers 412 and lists the pending objects instead of rendering a media input from
+ * its original source.
+ */
+export const RENDITION_WAIT_HEADER = 'x-vertesia-rendition-wait';
+
+/**
+ * Renditions that intake has started but not stored yet. `etag` is the key the renditions are stored under (the
+ * content etag, or the object id when the content has none), so a marker left from earlier content does not apply to
+ * the current content.
+ */
+export interface PendingRenditionNames {
+    etag: string;
+    names: string[];
+}
+
+/** A media input whose rendition is still being generated. */
+export interface PendingRendition {
+    object_id: string;
+    kind: 'video' | 'image';
+}
+
+/** A user of the external system a content source reads, as that system reports them. */
+export interface ContentSourcePerson {
+    /** The system's own ID for the user. */
+    id?: string;
+    name?: string;
+    email?: string;
+}
+
+/**
+ * The widest audience a file's sharing links reach: anyone with the link, everyone in the organization, or specific
+ * people. `none` when the file has no sharing link. Permissions granted without a link are not reflected.
+ */
+export type ContentSourceSharing = 'none' | 'anonymous' | 'organization' | 'users';
+
+/** What the external system reports about a synced file, kept at `metadata.source`. */
+export interface ContentSourceItemMetadata {
+    /** The system the file is in, such as `sharepoint` or `box`. */
+    provider: string;
+    /** The file's ID in that system, stable across renames and moves. */
+    item_id: string;
+    /** The ID of the folder that holds the file. */
+    folder_id?: string;
+    /** Opens the file in the system. */
+    web_url?: string;
+    /** Bytes, as the system reports them. */
+    size?: number;
+    /** ISO 8601. */
+    created_at?: string;
+    /** ISO 8601: the last change the system recorded, to the bytes or to the file's metadata. */
+    modified_at?: string;
+    created_by?: ContentSourcePerson;
+    modified_by?: ContentSourcePerson;
+    /** Absent when the system did not report it. */
+    sharing?: ContentSourceSharing;
+    /** Changes whenever another field changes: the sync rewrites the block only then. */
+    digest: string;
+}
+
 export interface ContentMetadata {
     // Common fields for all media types
     type?: ContentNature;
@@ -234,11 +315,18 @@ export interface ContentMetadata {
     /** ETag of text materialized from object properties by intake rendering. */
     rendered_text_etag?: string;
     renditions?: Rendition[];
+    /** Renditions still being generated for the current content. Each name is removed once it is stored or abandoned. */
+    pending_renditions?: PendingRenditionNames;
     /**
      * Embedded/technical metadata harvested from the source file by intake
      * (office docProps, PDF docinfo). Free-form, nature-appropriate keys.
      */
     embedded?: Record<string, unknown>;
+    /**
+     * What the external system a content source synced the object from reports about the file. Written only by the
+     * sync; an update through the objects API keeps the stored value.
+     */
+    source?: ContentSourceItemMetadata;
     /** Type-detection provenance recorded by the intake sniff pipeline. */
     type_detection?: TypeDetectionMetadata;
     /** Locate-pass provenance: which pages the document map found relevant. */
@@ -614,6 +702,8 @@ const RENDITION_COMPATIBILITY: Record<string, RenditionFormat[]> = {
     'image/*': [ImageRenditionFormat.jpeg, ImageRenditionFormat.png, ImageRenditionFormat.webp],
     // Video formats can generate: jpeg, png (thumbnails)
     'video/*': [ImageRenditionFormat.jpeg, ImageRenditionFormat.png],
+    // MXF, a video container registered as application/mxf
+    'application/mxf': [ImageRenditionFormat.jpeg, ImageRenditionFormat.png],
     // PDF can generate: jpeg, png, webp (page images)
     'application/pdf': [ImageRenditionFormat.jpeg, ImageRenditionFormat.png, ImageRenditionFormat.webp],
     // Markdown can generate: pdf, docx (NOT jpeg/png)
@@ -654,11 +744,7 @@ export function canGenerateRendition(contentType: string | undefined, format: Re
     const [category] = contentType.split('/');
     const wildcardKey = `${category}/*`;
     const wildcardMatch = RENDITION_COMPATIBILITY[wildcardKey];
-    if (wildcardMatch?.some((f) => f === formatStr)) {
-        return true;
-    }
-
-    return false;
+    return !!wildcardMatch?.some((f) => f === formatStr);
 }
 
 export type GetUploadUrlPayload = Wire.GetUploadUrlPayload;
@@ -688,6 +774,32 @@ export type FileMetadataUpdateResult = Wire.FileMetadataUpdateResult;
 export type BulkUploadUrlsPayload = Wire.BulkUploadUrlsPayload;
 
 export type BulkUploadUrlsResponse = Wire.BulkUploadUrlsResponse;
+
+export type CreateUploadSessionPayload = Wire.CreateUploadSessionPayload;
+
+export type GcsResumableUploadSession = Wire.GcsResumableUploadSession;
+
+export type AzureBlockBlobUploadSession = Wire.AzureBlockBlobUploadSession;
+
+export type S3MultipartUploadSession = Wire.S3MultipartUploadSession;
+
+export type UploadSession = Wire.UploadSession;
+
+export type GetUploadPartUrlsPayload = Wire.GetUploadPartUrlsPayload;
+
+export type UploadPartUrl = Wire.UploadPartUrl;
+
+export type UploadPartUrlsResponse = Wire.UploadPartUrlsResponse;
+
+export type CompletedUploadPart = Wire.CompletedUploadPart;
+
+export type CompleteUploadSessionPayload = Wire.CompleteUploadSessionPayload;
+
+export type CompleteUploadSessionResponse = Wire.CompleteUploadSessionResponse;
+
+export type AbortUploadSessionPayload = Wire.AbortUploadSessionPayload;
+
+export type AbortUploadSessionResponse = Wire.AbortUploadSessionResponse;
 
 export type FileBucketResponse = Wire.FileBucketResponse;
 

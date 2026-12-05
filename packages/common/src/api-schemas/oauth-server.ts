@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { OPTIONAL_OBJECT_ID_PATTERN } from './schema-primitives.js';
 
 /**
  * The contracts for Vertesia's OWN OAuth server: the clients registered against it and the grants
@@ -161,6 +162,14 @@ export const OAuthGrantableScopesResponseSchema = z
         requested_permission_scopes: z.array(z.string()),
         grantable_permission_scopes: z.array(z.string()),
         unavailable_permission_scopes: z.array(z.string()),
+        optional_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Permissions the client did not request but may be granted, which the user holds in this project. A consent screen offers them unselected; a grant made without one never includes them.',
+        }),
+        default_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Requested permissions, among the grantable ones, that a consent screen selects by default. Absent or empty: it selects none.',
+        }),
     })
     .meta({ id: 'OAuthGrantableScopesResponse' });
 
@@ -274,11 +283,26 @@ export const OAuthClientScopeMetadataSchema = z
     })
     .meta({ id: 'OAuthClientScopeMetadata' });
 
+/**
+ * A redirect URI a client registers. The server parses it as a URL and applies RFC 8252: `https`, `http` on a
+ * loopback host only, or a reverse-domain private-use scheme (`com.example.app:/callback`), with no fragment. Only the
+ * wildcard ban is a pattern: the rest depends on how a URL parser reads the value, which no pattern states exactly.
+ */
+const RedirectUriSchema = z
+    .string()
+    .regex(/^[^*]*$/)
+    .meta({
+        description:
+            'An absolute URI: `https`, `http` on `localhost`, `127.0.0.1` or `[::1]` only, or a reverse-domain ' +
+            'private-use scheme such as `com.example.app:/callback`. Wildcards (`*`) and fragments are refused.',
+    });
+
 export const CreateOAuthClientPayloadSchema = z
     .strictObject({
         client_name: z.string(),
         client_type: OAuthClientTypeSchema.optional(),
-        redirect_uris: z.array(z.string()),
+        // Every client registers at least one redirect URI, which the server checks on create and on update.
+        redirect_uris: z.array(RedirectUriSchema).min(1),
         grant_types: z.array(OAuthGrantTypeSchema).optional(),
         response_types: z.array(OAuthResponseTypeSchema).optional(),
         token_endpoint_auth_method: OAuthTokenEndpointAuthMethodSchema.optional(),
@@ -302,7 +326,7 @@ export const CreateOAuthClientPayloadSchema = z
 export const UpdateOAuthClientPayloadSchema = z
     .strictObject({
         client_name: z.string().optional(),
-        redirect_uris: z.array(z.string()).optional(),
+        redirect_uris: z.array(RedirectUriSchema).min(1).optional(),
         grant_types: z.array(OAuthGrantTypeSchema).optional(),
         response_types: z.array(OAuthResponseTypeSchema).optional(),
         token_endpoint_auth_method: OAuthTokenEndpointAuthMethodSchema.optional(),
@@ -366,9 +390,10 @@ const OAuthGrantStatusFilterSchema = z.enum(['active', 'revoked', 'expired', 'al
  * preview the caller looked at.
  */
 const oauthGrantFilterFields = {
-    account_id: z.string().optional(),
-    project_id: z.string().optional(),
-    user_id: z.string().optional(),
+    // Each ID is cast to an ObjectId, so any other value is refused with a 400; an empty one is no filter.
+    account_id: z.string().regex(OPTIONAL_OBJECT_ID_PATTERN).optional(),
+    project_id: z.string().regex(OPTIONAL_OBJECT_ID_PATTERN).optional(),
+    user_id: z.string().regex(OPTIONAL_OBJECT_ID_PATTERN).optional(),
     client_id: z.string().optional(),
     resource: z.string().optional(),
     status: OAuthGrantStatusFilterSchema.optional(),
@@ -378,7 +403,15 @@ const oauthGrantFilterFields = {
     sort_order: OAuthGrantSortOrderSchema.optional(),
 };
 
-export const ListOAuthGrantsQuerySchema = z.strictObject(oauthGrantFilterFields).meta({ id: 'ListOAuthGrantsQuery' });
+// The listing refuses a negative page. Its cap on `limit` is a clamp, not a refusal, so it is not published. The bulk
+// revoke payload shares the filter fields but ignores the page, so the bound is the listing's alone.
+export const ListOAuthGrantsQuerySchema = z
+    .strictObject({
+        ...oauthGrantFilterFields,
+        limit: z.number().min(0).optional(),
+        offset: z.number().min(0).optional(),
+    })
+    .meta({ id: 'ListOAuthGrantsQuery' });
 
 export const RevokeOAuthGrantQuerySchema = z
     .strictObject({
@@ -431,6 +464,25 @@ export const OAuthLoginUserNotFoundResponseSchema = z
     })
     .meta({ id: 'OAuthLoginUserNotFoundResponse' });
 
+export const OAuthLoginRequestNotFoundResponseSchema = z
+    .strictObject({
+        error: z.literal('not_found'),
+        message: z.string(),
+    })
+    .meta({
+        id: 'OAuthLoginRequestNotFoundResponse',
+        description:
+            'The authorization request, or the client it was issued for, does not exist or is no longer available.',
+    });
+
+export const OAuthLoginNotFoundResponseSchema = z
+    .discriminatedUnion('error', [OAuthLoginUserNotFoundResponseSchema, OAuthLoginRequestNotFoundResponseSchema])
+    .meta({
+        id: 'OAuthLoginNotFoundResponse',
+        description:
+            'Why a login could not complete: `user_not_found` when the user must be provisioned before retrying, `not_found` when the authorization request cannot be completed.',
+    });
+
 const federationId = z.string().regex(/^[a-fA-F0-9]{24}$/);
 export const OidcFederationConnectionPayloadSchema = z
     .strictObject({
@@ -469,6 +521,10 @@ export const OidcFederationConnectionPayloadSchema = z
             description:
                 'Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant.',
         }),
+        app_name: z.string().min(1).max(200).nullable().optional().meta({
+            description:
+                'Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one.',
+        }),
         max_token_ttl_seconds: z.number().int().min(30).max(300),
         max_subject_token_age_seconds: z.number().int().min(30).max(86400).optional().meta({
             description:
@@ -478,6 +534,10 @@ export const OidcFederationConnectionPayloadSchema = z
     })
     .meta({ id: 'OidcFederationConnectionPayload' });
 export const OidcFederationConnectionSchema = OidcFederationConnectionPayloadSchema.extend({
+    app_name: z.string().min(1).max(200).optional().meta({
+        description:
+            'The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app.',
+    }),
     id: federationId,
     account_id: federationId,
     max_subject_token_age_seconds: z.number().int().min(30).max(86400),
@@ -497,7 +557,10 @@ export const OAuthTokenExchangeRequestSchema = z
         client_assertion: z.string().min(1).max(16384).optional(),
         client_assertion_type: z.literal('urn:ietf:params:oauth:client-assertion-type:jwt-bearer').optional(),
         project_id: federationId,
-        resource: z.string().min(1),
+        resource: z.string().min(1).optional().meta({
+            description:
+                "Target OAuth resource. Defaults to the deployment's API base URL or the OAuth tenant's resource.",
+        }),
         scope: z.string().min(1).max(4096).optional().meta({
             description:
                 'Optional space-separated permission subset. Omit to use current user permissions within the connection policy.',

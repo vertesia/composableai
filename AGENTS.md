@@ -22,21 +22,34 @@ This Git repository is a mono-repository built on top of pnpm.
 - TypeScript strict mode with `noUnusedLocals`/`noUnusedParameters` enabled
 - ESM modules with node-next resolution
 - Async patterns:
-  - Use async/await with proper error handling
-  - No floating promises allowed
-  - Always catch and handle exceptions appropriately
+    - Use async/await with proper error handling
+    - No floating promises allowed
+    - Always catch and handle exceptions appropriately
 - Objects: use shorthand notation where applicable
 - Naming conventions:
-  - Unused variables prefix: `_` (e.g., `_unused`)
-  - Line length: 120 characters maximum
-  - Use 4-space indentation
-  - Use single quotes for strings
+    - Unused variables prefix: `_` (e.g., `_unused`)
+    - Line length: 120 characters maximum
+    - Use 4-space indentation
+    - Use single quotes for strings
 - Component patterns: follow existing naming, directory structure and import patterns
 - Type safety:
-  - Always use proper typing - avoid `any` when possible
-  - Use TypeScript utility types where appropriate
+    - Always use proper typing - avoid `any` when possible
+    - Use TypeScript utility types where appropriate
 - Error handling: use proper error types and propagation, especially with async code
 - Formatting: follows `biome.json` in this repository
+
+# Compatibility
+
+Packages published from this repository run next to versions that are not their own:
+
+- Applications bundle a fixed version of `@vertesia/client`, `@vertesia/common` and `@vertesia/ui`, and
+  are not always rebuilt when a new version is published.
+- A published client can talk to a server one release older or newer than itself.
+
+So keep wire changes additive: add optional fields, accept unknown fields and enum values in
+responses, and keep exported types and fields until a release has deprecated them. A feature that
+needs a newer server must fail clearly, or degrade, against an older one. When a change cannot meet
+this, say so in the pull request, including the order in which packages and servers must be released.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/cli",
-    "version": "1.6.0-dev.20261022.120426Z",
+    "version": "1.8.0-dev",
     "description": "The Vertesia command-line interface (CLI) provides a set of commands to manage and interact with the Vertesia Platform.",
     "type": "module",
     "bin": {
@@ -31,44 +31,45 @@
         "typecheck:test": "tsc --checkers 1 -p tsconfig.test.json --noEmit",
         "clean:lib": "rimraf ./lib ./tsconfig.tsbuildinfo",
         "build": "pnpm run clean:lib && tsc --checkers 1 -p tsconfig.json",
-        "build:native:macos": "bun build ./src/index.ts --compile --target=bun-darwin-arm64 --define VERTESIA_CLI_RUNTIME='\"native darwin-arm64\"' --outfile ../cli-darwin-arm64/bin/vertesia && bun build ./src/index.ts --compile --target=bun-darwin-x64 --define VERTESIA_CLI_RUNTIME='\"native darwin-x64\"' --outfile ../cli-darwin-x64/bin/vertesia",
+        "build:native:macos": "bun build ./src/index.ts --compile --metafile=lib/native.metafile.json --target=bun-darwin-arm64 --define VERTESIA_CLI_RUNTIME='\"native darwin-arm64\"' --outfile ../cli-darwin-arm64/bin/vertesia && bun build ./src/index.ts --compile --target=bun-darwin-x64 --define VERTESIA_CLI_RUNTIME='\"native darwin-x64\"' --outfile ../cli-darwin-x64/bin/vertesia && node scripts/write-native-notices.mjs lib/native.metafile.json ../cli-darwin-arm64 ../cli-darwin-x64",
         "clean": "rimraf ./node_modules ./lib ./tsconfig.tsbuildinfo"
     },
     "dependencies": {
         "@llumiverse/common": "workspace:*",
         "@vertesia/client": "workspace:*",
         "@vertesia/common": "workspace:*",
-        "@vertesia/workflow": "workspace:*",
         "ansi-colors": "^4.1.3",
         "ansi-escapes": "^7.3.0",
         "boxen": "^9.0.0",
         "chalk": "^6.0.1",
         "cli-spinners": "^3.4.0",
         "cli-table3": "^0.6.5",
-        "commander": "^15.0.0",
+        "commander": "^15.1.0",
         "enquirer": "^2.4.1",
         "figures": "^6.1.0",
-        "glob": "^13.0.6",
+        "glob": "^14.0.6",
         "gradient-string": "^3.0.0",
         "jsonwebtoken": "^9.0.3",
         "log-symbols": "^7.0.1",
         "log-update": "^8.0.0",
-        "mime": "^4.1.1",
+        "mime": "^4.1.2",
         "open": "^11.0.4",
-        "ora": "^9.4.1",
-        "readline": "^1.3.0",
+        "ora": "^10.0.0",
         "seedrandom": "^3.0.5",
+        "shell-quote": "^1.12.0",
         "signal-exit": "^4.1.0",
         "typescript": "catalog:",
         "typescript-legacy": "catalog:"
     },
     "optionalDependencies": {
-        "@napi-rs/keyring": "^2.1.1",
+        "@napi-rs/keyring": "^2.1.2",
         "@vertesia/cli-darwin-arm64": "workspace:*",
         "@vertesia/cli-darwin-x64": "workspace:*"
     },
     "devDependencies": {
         "@types/jsonwebtoken": "^9.0.10",
+        "@types/shell-quote": "^1.7.5",
+        "@vertesia/build-tools": "workspace:*",
         "@vertesia/tsconfig": "workspace:*",
         "vitest": "catalog:"
     },
@@ -77,10 +78,10 @@
         "url": "https://github.com/vertesia/composableai.git",
         "directory": "packages/cli"
     },
-    "gitHead": "bcaa7879b601ce9ccc394bcd3257822da13869cd",
+    "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",
     "releaseIdentity": {
-        "source_sha": "bcaa7879b601ce9ccc394bcd3257822da13869cd",
-        "dependency_sha": "93466e47b06db23ac3c800e248d170afe65e5006",
-        "lock_sha256": "117e1c8068aa07d59117323a51ceccfc96cab543e50c03eb7efc19709d6f5e6b"
+        "source_sha": "633363d64293cb0ed55c87e9e0dee8c282158d01",
+        "dependency_sha": "e7693308271a1b9b327c374215f3b90ba9a092eb",
+        "lock_sha256": "fbd9e8bc5cd567fe10397180c9894ef8e438221448f9956cae87a82e57d88710"
     }
 }

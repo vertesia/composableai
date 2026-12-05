@@ -124,6 +124,42 @@ export const DataStoreStatus = {
 export type DataStoreStatus = Wire.DataStoreStatus;
 
 /**
+ * How a data store keeps its data. Chosen when the store is created; a store keeps its format.
+ */
+export const DataStoreStorageFormat = {
+    /** One DuckDB database file per version. The default. */
+    DUCKDB: 'duckdb',
+    /** A DuckLake catalog over Parquet files, for large stores. It keeps no versions: no snapshots, no rollback. */
+    DUCKLAKE: 'ducklake',
+} as const;
+
+export type DataStoreStorageFormat = Wire.DataStoreStorageFormat;
+export type DataStoreStorageFormatArray = Wire.DataStoreStorageFormatArray;
+
+/**
+ * Whether a write that changes a store's data, an import or a row mutation, is kept as a version. Writes that change
+ * the schema, rollbacks and snapshots are always kept.
+ */
+export const DataStoreDataWriteVersioning = {
+    /** Each data write is a version, kept within the version retention. The default. */
+    KEEP: 'keep',
+    /** A data write becomes current without being kept: once replaced, it is neither listed nor restorable. */
+    SKIP: 'skip',
+} as const;
+
+export type DataStoreDataWriteVersioning = Wire.DataStoreDataWriteVersioning;
+
+/**
+ * The versioning settings of a data store.
+ */
+export type DataStoreVersioning = Wire.DataStoreVersioning;
+
+/**
+ * Payload for changing the settings of a data store.
+ */
+export type UpdateDataStorePayload = Wire.UpdateDataStorePayload;
+
+/**
  * Summary view of a data store (for listings).
  */
 export type DataStoreItem = Wire.DataStoreItem;
@@ -150,6 +186,16 @@ export type DataStoreVersion = Wire.DataStoreVersion;
 export type ListDataStoreVersionsQuery = Wire.ListDataStoreVersionsQuery;
 
 export type GetDataStoreTableQuery = Wire.GetDataStoreTableQuery;
+
+export type GetDataStoreSchemaQuery = Wire.GetDataStoreSchemaQuery;
+
+export type ListDataStoreSchemaHistoryQuery = Wire.ListDataStoreSchemaHistoryQuery;
+
+export type CreateDataStoreDownloadUrlQuery = Wire.CreateDataStoreDownloadUrlQuery;
+
+export type ListDashboardsQuery = Wire.ListDashboardsQuery;
+
+export type ListDashboardVersionsQuery = Wire.ListDashboardVersionsQuery;
 
 // ============================================================================
 // Import Types
@@ -195,6 +241,13 @@ export type CreateTablesPayload = Wire.CreateTablesPayload;
 export type QueryValidationPayload = Wire.QueryValidationPayload;
 
 export type BatchQueryPayload = Wire.BatchQueryPayload;
+
+export type AlterTableAddColumnOperation = Wire.AlterTableAddColumnOperation;
+export type AlterTableDropColumnOperation = Wire.AlterTableDropColumnOperation;
+export type AlterTableRenameColumnOperation = Wire.AlterTableRenameColumnOperation;
+export type AlterTableModifyColumnOperation = Wire.AlterTableModifyColumnOperation;
+export type AlterTableAddForeignKeyOperation = Wire.AlterTableAddForeignKeyOperation;
+export type AlterTableDropForeignKeyOperation = Wire.AlterTableDropForeignKeyOperation;
 
 /**
  * Schema change operation types.
@@ -290,6 +343,8 @@ export type DataStoreTableDetail = Wire.DataStoreTableDetail;
 export type DataStoreTableDropResult = Wire.DataStoreTableDropResult;
 
 export type DashboardArchiveResult = Wire.DashboardArchiveResult;
+
+export type DashboardBulkIdsPayload = Wire.DashboardBulkIdsPayload;
 
 export type DashboardBulkArchiveResult = Wire.DashboardBulkArchiveResult;
 
@@ -416,6 +471,9 @@ export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayout = {
  */
 export type DashboardElasticsearchDsl = Wire.DashboardElasticsearchDsl;
 
+export type DashboardElasticsearchHitsMapping = Wire.DashboardElasticsearchHitsMapping;
+export type DashboardElasticsearchAggregationBucketsMapping = Wire.DashboardElasticsearchAggregationBucketsMapping;
+
 /**
  * How an Elasticsearch DSL result should be converted into Vega rows.
  */
@@ -476,6 +534,40 @@ export type CreateDashboardPayload = Wire.CreateDashboardPayload;
  * Payload for updating a dashboard.
  */
 export type UpdateDashboardPayload = Wire.UpdateDashboardPayload;
+
+/**
+ * Options for exporting a saved dashboard as an image.
+ */
+export type ExportDashboardPayload = Wire.ExportDashboardPayload;
+
+/**
+ * An unsaved dashboard (SQL query and Vega-Lite spec) to render as an image.
+ */
+export type ExportDashboardPreviewPayload = Wire.ExportDashboardPreviewPayload;
+
+/**
+ * Status of a dashboard export.
+ */
+export const DashboardExportStatus = {
+    /** The image is being rendered */
+    RUNNING: 'running',
+    /** The image is ready to download */
+    COMPLETED: 'completed',
+    /** The export failed; its `error` says why */
+    FAILED: 'failed',
+} as const;
+
+export type DashboardExportStatus = Wire.DashboardExportStatus;
+
+/**
+ * Why a dashboard export failed.
+ */
+export type DashboardExportError = Wire.DashboardExportError;
+
+/**
+ * A dashboard export: `running` until it is `completed`, with a signed download URL, or `failed`.
+ */
+export type DashboardExport = Wire.DashboardExport;
 
 /**
  * Options for rendering a dashboard.

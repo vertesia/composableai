@@ -73,7 +73,7 @@ export function Overlay({
                         className={`${positionClasses} ${overlayClassName}`}
                     >
                         {showCloseButton && (
-                            <div className="absolute top-2 end-2 z-10">
+                            <div className="absolute top-2 inset-e-2 z-10">
                                 <Button onClick={handleClose} variant="primary">
                                     <X />
                                 </Button>
@@ -109,7 +109,7 @@ function getAnimationProps(position: string) {
 }
 
 function getPositionClasses(position: string, width?: string, height?: string) {
-    const baseClasses = 'fixed bg-white shadow-lg p-4 relative';
+    const baseClasses = 'fixed bg-background text-foreground shadow-lg p-4 relative';
 
     // `position` is a PHYSICAL prop ('left' | 'right' | 'top' | 'bottom' |
     // 'center'), and the framer-motion animation x/y values above use physical

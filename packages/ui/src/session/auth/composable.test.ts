@@ -343,6 +343,141 @@ describe('getComposableToken', () => {
         });
     });
 
+    it('signs up with the address Studio resolved, which may not be in the email claim', async () => {
+        // Entra ID without the optional `email` claim: the environment reads `preferred_username`.
+        const identityToken = makeJwt({ preferred_username: 'jane@agency.gov', name: 'Jane' });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+            .mockResolvedValueOnce(
+                Response.json(
+                    { action: 'signup_required', email: 'jane@agency.gov', name: 'Jane Doe' },
+                    { status: 412 },
+                ),
+            );
+        vi.stubGlobal('fetch', fetchMock);
+
+        const { fetchComposableToken, UserNotFoundError } = await importComposableAuth();
+        const error = await fetchComposableToken(async () => identityToken).catch((caught) => caught);
+
+        expect(fetchMock.mock.calls[1]?.[0]).toBe(
+            'https://studio-server-dev-feat-appgen.api.dev1.vertesia.io/auth/ensure-user',
+        );
+        expect(error).toBeInstanceOf(UserNotFoundError);
+        expect(error).toMatchObject({ email: 'jane@agency.gov', idToken: identityToken, displayName: 'Jane Doe' });
+    });
+
+    it('reports an invite-required refusal with the address from the token', async () => {
+        const identityToken = makeJwt({ email: 'sam@example.gov', name: 'Sam' });
+        vi.stubGlobal(
+            'fetch',
+            vi
+                .fn()
+                .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+                .mockResolvedValueOnce(new Response('Self-service signup is disabled', { status: 403 })),
+        );
+
+        const { fetchComposableToken, InviteRequiredError } = await importComposableAuth();
+        const error = await fetchComposableToken(async () => identityToken).catch((caught) => caught);
+
+        expect(error).toBeInstanceOf(InviteRequiredError);
+        // SigninScreen and the Firebase sign-in path still recognise it by this message.
+        expect(error).toMatchObject({
+            message: 'Customer-domain user requires an invite to join',
+            email: 'sam@example.gov',
+            inviteLinkRequired: false,
+        });
+    });
+
+    it.each([
+        ['an invitation this sign-in cannot claim', { errorCode: 'invite_link_required' }, true],
+        ['no invitation', { errorCode: undefined }, false],
+    ])('tells %s apart by the error code of the 403', async (_label, body, inviteLinkRequired) => {
+        const identityToken = makeJwt({ email: 'jb@example.com' });
+        vi.stubGlobal(
+            'fetch',
+            vi
+                .fn()
+                .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+                .mockResolvedValueOnce(Response.json({ status: 403, ...body }, { status: 403 })),
+        );
+
+        const { fetchComposableToken, InviteRequiredError } = await importComposableAuth();
+        const error = await fetchComposableToken(async () => identityToken).catch((caught) => caught);
+
+        expect(error).toBeInstanceOf(InviteRequiredError);
+        expect(error).toMatchObject({
+            message: 'Customer-domain user requires an invite to join',
+            email: 'jb@example.com',
+            inviteLinkRequired,
+        });
+    });
+
+    it.each([
+        ['/?a=account-id#invite=link-secret', JSON.stringify({ invite_secret: 'link-secret' })],
+        ['/?a=account-id', undefined],
+    ])('sends the invitation link secret of %s to ensure-user', async (path, expectedBody) => {
+        history.replaceState({}, '', path);
+        const identityToken = makeJwt({ email: 'jb@example.com' });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+            .mockResolvedValueOnce(new Response('Self-service signup is disabled', { status: 403 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const { fetchComposableToken } = await importComposableAuth();
+            await fetchComposableToken(async () => identityToken).catch(() => undefined);
+        } finally {
+            history.replaceState({}, '', '/');
+        }
+
+        const [url, init] = fetchMock.mock.calls[1] ?? [];
+        expect(url).toBe('https://studio-server-dev-feat-appgen.api.dev1.vertesia.io/auth/ensure-user');
+        expect((init as RequestInit | undefined)?.body).toBe(expectedBody);
+    });
+
+    it.each([
+        ['keeps', { action: 'created' }, 'link-secret'],
+        ['forgets', { action: 'created', invite_link_claimed: true }, undefined],
+    ])('%s the stashed link secret after ensure-user answers %j', async (_verb, answer, remaining) => {
+        const identityToken = makeJwt({ email: 'jb@example.com' });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+            .mockResolvedValueOnce(new Response(JSON.stringify(answer), { status: 201 }))
+            .mockResolvedValue(new Response('unavailable', { status: 503 }));
+        vi.stubGlobal('fetch', fetchMock);
+
+        try {
+            const { fetchComposableToken } = await importComposableAuth();
+            const { readInviteLinkSecret, stashInviteLinkSecret } = await import('./inviteLink');
+            stashInviteLinkSecret(new URL('https://cloud.test/?a=account-id#invite=link-secret'));
+            await fetchComposableToken(async () => identityToken).catch(() => undefined);
+
+            expect(readInviteLinkSecret('https://cloud.test/')).toBe(remaining);
+        } finally {
+            sessionStorage.clear();
+        }
+    });
+
+    it("falls back to the token's email claim when Studio sends no address", async () => {
+        const identityToken = makeJwt({ email: 'leon@example.com', name: 'Leon' });
+        vi.stubGlobal(
+            'fetch',
+            vi
+                .fn()
+                .mockResolvedValueOnce(new Response('User not found', { status: 404 }))
+                .mockResolvedValueOnce(Response.json({ message: 'User not found - signup required' }, { status: 412 })),
+        );
+
+        const { fetchComposableToken, UserNotFoundError } = await importComposableAuth();
+        const error = await fetchComposableToken(async () => identityToken).catch((caught) => caught);
+
+        expect(error).toBeInstanceOf(UserNotFoundError);
+        expect(error).toMatchObject({ email: 'leon@example.com', displayName: 'Leon' });
+    });
+
     it.each([
         { status: 401, errorName: 'CredentialError' },
         { status: 500, errorName: 'AuthenticationServiceError' },

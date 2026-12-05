@@ -1,16 +1,16 @@
 import { cn } from '@vertesia/ui/core';
-import type { HTMLAttributes } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import { AskUserWidget, type AskUserWidgetProps } from './AskUserWidget';
 
 /** Placement shared by the prompts that take the composer's place while the run waits on the user. */
 const COMPOSER_OVERLAY_CLASS = cn(
-    'flex-shrink-0 border-t border-border/70 bg-background/95 backdrop-blur',
-    'fixed bottom-0 end-0 start-0 z-20 lg:sticky lg:start-auto lg:end-auto',
+    'shrink-0 border-t border-border/70 bg-background/95 backdrop-blur',
+    'fixed bottom-0 inset-e-0 inset-s-0 z-20 lg:sticky lg:inset-s-auto lg:inset-e-auto',
     'pb-safe-area',
 );
 
 /** The bar that takes the composer's place while the run waits on the user. */
-export function ComposerOverlay({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+export function ComposerOverlay({ className, ...props }: ComponentPropsWithRef<'div'>) {
     return <div className={cn(COMPOSER_OVERLAY_CLASS, className)} {...props} />;
 }
 

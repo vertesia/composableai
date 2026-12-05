@@ -1,4 +1,4 @@
-import { ApiTopic, type ClientBase } from '@vertesia/api-fetch-client';
+import type { ClientBase } from '@vertesia/api-fetch-client';
 import {
     type AlterTablePayload,
     type BatchQueryResult,
@@ -14,6 +14,7 @@ import {
     type DataStoreItem,
     type DataStoreMutateRowsPayload,
     type DataStoreMutateRowsResult,
+    type DataStoreStorageFormatArray,
     type DataStoreTableDetail,
     type DataStoreTableDropResult,
     type DataStoreVersion,
@@ -24,9 +25,12 @@ import {
     type QueryPayload,
     type QueryResult,
     type QueryValidationResult,
+    type UpdateDataStorePayload,
     type UpdateSchemaPayload,
 } from '@vertesia/common';
+import { withImportId } from '../idempotency-key.js';
 import { DashboardApi } from './DashboardApi.js';
+import { DataServerTopic } from './DataServerTopic.js';
 
 /**
  * Client API for managing versioned analytical data stores.
@@ -36,10 +40,15 @@ import { DashboardApi } from './DashboardApi.js';
  * - Multi-table atomic imports
  * - Version history and rollback
  * - Named snapshots
+ *
+ * Every call goes to the data server (see `dataServerBaseUrl`), which answers the query calls and forwards the
+ * rest to zeno-server.
+ * A development environment older than the data server answers them from zeno-server
+ * (see `DataServerTopic`).
  */
-export class DataApi extends ApiTopic {
+export class DataApi extends DataServerTopic {
     constructor(parent: ClientBase) {
-        super(parent, '/api/v1/data');
+        super(parent);
     }
 
     /**
@@ -59,6 +68,11 @@ export class DataApi extends ApiTopic {
      */
     list(): Promise<DataStoreItem[]> {
         return this.get('/');
+    }
+
+    /** Storage formats this environment accepts when creating a store. */
+    listStorageFormats(): Promise<DataStoreStorageFormatArray> {
+        return this.get('/capabilities/storage-formats');
     }
 
     /**
@@ -87,6 +101,24 @@ export class DataApi extends ApiTopic {
      */
     retrieve(id: string): Promise<DataStore> {
         return this.get(`/${id}`, { headers: this.storeHeaders(id) });
+    }
+
+    /**
+     * Change the settings of a data store. A field left out keeps its current value, and the change applies to the
+     * writes that start after it.
+     *
+     * @param id - Data store ID
+     * @param payload - The settings to change
+     * @returns The updated data store
+     *
+     * @example
+     * ```typescript
+     * // Imports and row mutations no longer keep a version unless they ask for one.
+     * await client.data.update(storeId, { versioning: { data_writes: 'skip' } });
+     * ```
+     */
+    update(id: string, payload: UpdateDataStorePayload): Promise<DataStore> {
+        return this.put(`/${id}`, { payload, headers: this.storeHeaders(id) });
     }
 
     /**
@@ -279,7 +311,10 @@ export class DataApi extends ApiTopic {
      * the moment 1.5 is deployed, not at their next upgrade.
      */
     import(id: string, payload: ImportDataPayload): Promise<ImportJob> {
-        return this.post(`/${id}/import`, { payload, headers: this.storeHeaders(id) });
+        return this.post(`/${id}/import`, {
+            payload: withImportId(this.client, payload),
+            headers: this.storeHeaders(id),
+        });
     }
 
     /**
@@ -315,7 +350,7 @@ export class DataApi extends ApiTopic {
      * Named snapshots are kept indefinitely (not subject to 30-day cleanup).
      *
      * @param id - Data store ID
-     * @param payload - Snapshot name and optional message
+     * @param payload - Snapshot name and message, both non-empty
      * @returns The created version/snapshot
      *
      * @example
@@ -487,21 +522,21 @@ export class DataApi extends ApiTopic {
      * // List dashboards
      * const dashboards = await client.data.dashboards(storeId).list();
      *
-     * // Preview a dashboard before creating
-     * const preview = await client.data.dashboards(storeId).preview({
-     *   queries: [{ name: 'sales', sql: 'SELECT * FROM sales' }],
-     *   panels: [{ title: 'Sales', dataSources: ['sales'], ... }]
+     * // Preview a dashboard before creating it
+     * const preview = await client.data.dashboards(storeId).exportPreview({
+     *   query: 'SELECT region, SUM(amount) AS total FROM sales GROUP BY region',
+     *   spec: { mark: 'bar', encoding: { ... } },
      * });
      *
      * // Create a dashboard
      * const dashboard = await client.data.dashboards(storeId).create({
      *   name: 'Sales Overview',
-     *   queries: [...],
-     *   panels: [...]
+     *   query: 'SELECT region, SUM(amount) AS total FROM sales GROUP BY region',
+     *   spec: { mark: 'bar', encoding: { ... } },
      * });
      *
-     * // Render dashboard to PNG
-     * const result = await client.data.dashboards(storeId).render(dashboardId);
+     * // Export the dashboard as a PNG (signed download URL)
+     * const { url } = await client.data.dashboards(storeId).export(dashboard.id);
      * ```
      */
     dashboards(storeId: string): DashboardApi {

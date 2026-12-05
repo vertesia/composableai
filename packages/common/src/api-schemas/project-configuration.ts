@@ -182,13 +182,14 @@ export const ProjectIndexingConfigurationSchema = z
             }),
         search_tier: ProjectSearchTierSchema.optional().meta({
             description:
-                'Search tier for this project. standard uses the regional hosted Elasticsearch deployment. ' +
+                "Search tier for this project. standard uses the region's default Elasticsearch backend. " +
                 'performance uses the regional serverless Elasticsearch project. Defaults to standard when omitted.',
         }),
         backend: ElasticsearchBackendSchema.optional().meta({
             description:
-                'Elasticsearch backend override for this project. Prefer search_tier for project configuration ' +
-                'unless an explicit backend override is needed.',
+                'Elasticsearch backend override for this project. serverless moves the project to the regional ' +
+                "serverless Elasticsearch project; hosted is ignored and the project keeps the region's default " +
+                'backend. Prefer search_tier for project configuration unless an explicit backend override is needed.',
         }),
         property_mappings: ProjectSearchPropertyMappingMapSchema.optional().meta({
             description:
@@ -394,7 +395,7 @@ export const ProjectIntakeConfigurationSchema = z
             .meta({ description: 'Controls ephemeral schema candidate creation. Absent means disabled.' }),
         default_policy: ContentTypeIntakePolicySchema.optional().meta({
             description:
-                "Project-level intake policy defaults. Same shape as the per-content-type policy; a type's " +
+                "Project-level intake policy defaults. The same processing fields are used by workflow overrides and type policy. A type's " +
                 '`intake` block wins field-by-field over these defaults, which in turn win over the legacy flat ' +
                 'fields below. `identification` is type-specific and ignored here.',
         }),
@@ -462,6 +463,14 @@ export const ProjectConfigurationSchema = z
         inference: ProjectInferenceProfilesSchema.optional(),
         default_visibility: ResourceVisibilitySchema.optional(),
         sync_content_properties: z.boolean().optional(),
+        shared_content_enabled: z
+            .boolean()
+            .optional()
+            .meta({
+                description:
+                    'Enable Shared Content for this project: sharing its documents and collections with other ' +
+                    'projects in the account, and browsing content they share. Defaults to false if not specified.',
+            }),
         embeddings: z.strictObject({
             text: ProjectConfigurationEmbeddingSchema.optional(),
             image: ProjectConfigurationEmbeddingSchema.optional(),

@@ -1,8 +1,10 @@
-import { log, workflowInfo } from '@temporalio/workflow';
-import type { WebHookSpec, WorkflowExecutionPayload } from '@vertesia/common';
+import { ActivityFailure, ApplicationFailure, isCancellation, log, workflowInfo } from '@temporalio/workflow';
+import { type WebHookSpec, type WorkflowExecutionPayload, withWorkflowNotificationDeliveryId } from '@vertesia/common';
 import type * as activities from '../activities/notifyWebhook.js';
 import { dslProxyActivities } from '../dsl/dslProxyActivities.js';
 import { WF_NON_RETRYABLE_ERRORS } from '../errors.js';
+import type { WebhookSigningReference } from '../utils/webhookDeliverySigner.js';
+import { webhookLogTarget } from '../utils/webhookLogTarget.js';
 
 const { notifyWebhook } = dslProxyActivities<typeof activities>('notifyWebhookWorkflow', {
     startToCloseTimeout: '5 minute',
@@ -14,6 +16,9 @@ const { notifyWebhook } = dslProxyActivities<typeof activities>('notifyWebhookWo
         nonRetryableErrorTypes: WF_NON_RETRYABLE_ERRORS,
     },
 });
+
+/** Failure type of a run in which at least one notification failed. The first failure is its `cause`. */
+export const WEBHOOK_NOTIFICATIONS_FAILED = 'WebhookNotificationsFailed';
 
 export interface NotifyWebhookWorfklowParams {
     workflow_type?: string;
@@ -29,6 +34,8 @@ export interface NotifyWebhookRequest {
     timeout_ms?: number;
     /** Authenticate a trusted app-hook request with the workflow token. */
     auth_mode?: 'vertesia';
+    /** The secret generations of a signed event-bus subscription, signed by the activity on every attempt. */
+    signing?: WebhookSigningReference;
 }
 
 export async function notifyWebhookWorkflow(
@@ -37,6 +44,7 @@ export async function notifyWebhookWorkflow(
     const info = workflowInfo();
     const { objectIds, vars } = payload;
     const notifications = [];
+    const targets: string[] = [];
     const legacyVars = vars as NotifyWebhookWorfklowParams & {
         webhooks?: (string | WebHookSpec)[];
         webhook_data?: Record<string, unknown>;
@@ -55,7 +63,14 @@ export async function notifyWebhookWorkflow(
         return { notifications: [], message: 'No webhooks to notify' };
     }
 
+    // The activity signs each notification with the delivery id of the run and event; the second and later ones of
+    // this batch get their position in it, so a receiver does not drop them as retries of the first.
+    const withDeliveryId = (headers: Record<string, string> | undefined) =>
+        withWorkflowNotificationDeliveryId(headers, workflowRunId, eventName, notifications.length);
+
     for (const request of requests) {
+        const target = webhookLogTarget(request.url);
+        targets.push(target);
         const n = notifyWebhook(payload, {
             webhook: request.url,
             method: 'POST',
@@ -64,17 +79,22 @@ export async function notifyWebhookWorkflow(
             workflow_run_id: workflowRunId,
             event_name: eventName,
             body: request.body,
-            headers: request.headers,
+            headers: withDeliveryId(request.headers),
             timeout_ms: request.timeout_ms,
             auth_mode: request.auth_mode,
+            // A request without a signing reference is an unsigned subscription's delivery: never signed with the
+            // project's notification secret.
+            ...(request.signing ? { signing: request.signing } : { unsigned: true }),
         }).then((res) => {
-            log.info(`Webhook notified at ${request.url} with response code: ${res.status}`, { res });
+            log.info(`Webhook notified at ${target} with response code: ${res.status}`, { status: res.status });
             return res;
         });
         notifications.push(n);
     }
 
     for (const ep of endpoints) {
+        const target = webhookLogTarget(typeof ep === 'string' ? ep : ep.url);
+        targets.push(target);
         const n = notifyWebhook(payload, {
             webhook: ep,
             method: 'POST',
@@ -82,19 +102,50 @@ export async function notifyWebhookWorkflow(
             workflow_id: workflowId,
             workflow_run_id: workflowRunId,
             event_name: eventName,
+            headers: withDeliveryId(undefined),
             detail: {
                 object_ids: objectIds,
                 data,
             },
         }).then((res) => {
-            log.info(`Webhook notified at ${ep} with response code: ${res.status}`, { res });
+            log.info(`Webhook notified at ${target} with response code: ${res.status}`, { status: res.status });
             return res;
         });
         notifications.push(n);
     }
 
-    const res = await Promise.all(notifications);
+    // Wait for every notification, so that one receiver's failure doesn't abandon the others while they retry.
+    const results = await Promise.allSettled(notifications);
+    const res: Awaited<ReturnType<typeof notifyWebhook>>[] = [];
+    const failures: { target: string; error: unknown }[] = [];
+    results.forEach((result, i) => {
+        if (result.status === 'fulfilled') {
+            res.push(result.value);
+        } else {
+            failures.push({ target: targets[i], error: result.reason });
+        }
+    });
+    // Rethrow a cancellation as it is, so that a cancelled run still ends as cancelled.
+    const cancellation = failures.find(({ error }) => isCancellation(error));
+    if (cancellation) {
+        throw cancellation.error;
+    }
+    if (failures.length > 0) {
+        const detail = failures.map(({ target, error }) => `${target}: ${failureMessage(error)}`).join('; ');
+        const cause = failures[0].error;
+        throw ApplicationFailure.create({
+            message: `${failures.length} of ${results.length} webhook notifications failed: ${detail}`,
+            type: WEBHOOK_NOTIFICATIONS_FAILED,
+            cause: cause instanceof Error ? cause : undefined,
+        });
+    }
     log.info(`Webhooks notified`);
 
     return { notifications: res, message: 'Webhooks notified' };
+}
+
+/** The activity's own message: an `ActivityFailure` only says that the activity failed. */
+function failureMessage(error: unknown): string {
+    const failure = error instanceof ActivityFailure && error.cause ? error.cause : error;
+    return failure instanceof Error ? failure.message : String(failure);
 }

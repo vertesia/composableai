@@ -32,13 +32,19 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { useImageLightbox } from '../ImageLightbox';
+import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
+import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
 import { ThinkingMessages } from '../WaitingMessages';
 import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
 import { AttachmentPreviewList, parseUserMessageAttachments } from './AttachmentPreview';
 import { MessageDeliveryStatus } from './MessageDeliveryStatus';
 import { processContentForMarkdown } from './processContentForMarkdown';
-import { getToolApprovalResponseMetadata, sendRequestInputResponse } from './requestInputMessages';
+import {
+    getToolApprovalResponseMetadata,
+    isToolApprovalRequestInput,
+    sendRequestInputResponse,
+} from './requestInputMessages';
 import { getWorkstreamId } from './utils';
 
 /** className overrides for MessageItem — single source of truth for all className overrides. */
@@ -457,7 +463,7 @@ function MessageItemComponent({
         return (
             <div
                 className={cn(
-                    'vprose prose  prose-p:leading-relaxed prose-p:my-3 prose-headings:font-semibold prose-headings:tracking-normal prose-headings:mt-6 prose-headings:mb-3 prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-li:my-1 prose-ul:my-3 prose-ol:my-3 prose-table:my-5 prose-pre:my-4 prose-hr:my-6 max-w-none text-[15px] break-words',
+                    'vprose prose  prose-p:leading-relaxed prose-p:my-3 prose-headings:font-semibold prose-headings:tracking-normal prose-headings:mt-6 prose-headings:mb-3 prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-li:my-1 prose-ul:my-3 prose-ol:my-3 prose-table:my-5 prose-pre:my-4 prose-hr:my-6 max-w-none overflow-x-auto text-[15px] wrap-break-word',
                     resolvedStyle.proseClassName,
                 )}
                 style={{ overflowWrap: 'anywhere' }}
@@ -671,6 +677,14 @@ function MessageItemComponent({
                                     askUserUx.free_response?.metadata,
                                 )
                             }
+                            body={toolApprovalArgumentsFor(message)}
+                            extraActions={toolApprovalEditActionFor(
+                                message,
+                                onSendMessage
+                                    ? (text, metadata) =>
+                                          sendRequestInputResponse(onSendMessage, message, text, metadata)
+                                    : undefined,
+                            )}
                             hideBorder
                             compact
                             answered={requestInputAnswered}
@@ -680,7 +694,7 @@ function MessageItemComponent({
                     ) : (
                         visibleMessageContent && (
                             <div
-                                className="message-content break-words w-full"
+                                className="message-content wrap-break-word w-full"
                                 style={{ overflowWrap: 'anywhere', wordBreak: 'break-word' }}
                             >
                                 {renderContent(processedContent || visibleMessageContent)}
@@ -764,8 +778,10 @@ function MessageItemComponent({
                         </div>
                     )}
 
-                    {/* Optional details section */}
-                    {message.details && (
+                    {/* Optional details section. Not on a tool approval prompt: the card shows the call's arguments,
+                        and the rest of its details is the run's context-window usage, which says nothing to an
+                        approver. */}
+                    {message.details && !isToolApprovalRequestInput(message) && (
                         <div className={cn('mt-2 print:hidden', resolvedStyle.detailsClassName)}>
                             <Button
                                 variant="unstyled"

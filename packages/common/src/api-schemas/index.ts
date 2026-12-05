@@ -20,6 +20,7 @@ export { EventCategorySchema } from './audit-trail.js';
 export * from './bulk-operation.js';
 export * from './content.js';
 export * from './content-query.js';
+export * from './content-sources.js';
 export * from './cost-analytics.js';
 export * from './dashboard.js';
 export * from './data-store.js';
@@ -30,6 +31,14 @@ export * from './events.js';
 export * from './graph.js';
 export * from './indexing.js';
 export * from './integrations.js';
+// Published components that contracts outside this package embed.
+export {
+    AsyncCompletionOptionsSchema,
+    ConversationStripOptionsSchema,
+    ExecutionRunDocRefSchema,
+    ToolResultSchema,
+} from './interaction.js';
+export * from './notification-signing.js';
 export * from './oauth-server.js';
 export * from './parameters.js';
 export * from './process.js';
@@ -38,6 +47,8 @@ export * from './quota.js';
 export * from './registry.js';
 export * from './run-budget.js';
 export * from './secrets.js';
+export * from './sharepoint-onboarding.js';
 export { CreateContentObjectTypePayloadSchema, InteractionExecutionConfigurationSchema } from './store.js';
 export * from './view-execution.js';
 export * from './workflow-runs.js';
+export * from './workflow-usage.js';

@@ -69,18 +69,64 @@ export const TurnEvaluationFlagSchema = z
         'circuit_breaker',
         'no_visible_answer',
         'answer_in_tool_preamble',
+        'response_cut_off',
+        'llm_retried',
+        'unknown_tool',
+        'invalid_tool_arguments',
+        'context_near_full',
+        'checkpoint_forced',
     ])
     .meta({ id: 'TurnEvaluationFlag', description: 'Reason behind an evaluation severity.' });
 
 export const ToolErrorClassSchema = z
-    .enum(['schema', 'platform', 'config', 'environment', 'other'])
-    .meta({ id: 'ToolErrorClass', description: 'Coarse class of a tool error, derived from the error text.' });
+    .enum(['schema', 'unknown_tool', 'platform', 'config', 'environment', 'unknown_outcome', 'other'])
+    .meta({
+        id: 'ToolErrorClass',
+        description:
+            'Coarse class of a tool error, derived from the error text. `unknown_tool` is a call to a tool that ' +
+            'does not exist; `schema` is a call to a real tool with arguments that failed validation. ' +
+            '`unknown_outcome` is a side-effecting call whose request was sent but whose reply was lost, so the ' +
+            'action may or may not have taken effect.',
+    });
+
+export const ToolApprovalOriginSchema = z
+    .enum([
+        'not_required',
+        'unattended',
+        'run_grant',
+        'reviewer_allowed',
+        'reviewer_denied',
+        'user_allowed',
+        'user_allowed_for_run',
+        'user_denied',
+        'user_denied_with_feedback',
+        'user_interrupted',
+        'mode_change',
+        'timeout',
+        'unattended_denied',
+    ])
+    .meta({
+        id: 'ToolApprovalOrigin',
+        description: 'How a tool call came to run, or not to run, under the tool approval policy.',
+    });
+
+export const ToolApprovalReviewerOutcomeSchema = z
+    .enum(['allow', 'ask_user', 'deny'])
+    .meta({ id: 'ToolApprovalReviewerOutcome', description: "The approval reviewer's verdict on a tool call." });
+
+export const ToolApprovalRiskLevelSchema = z
+    .enum(['low', 'medium', 'high'])
+    .meta({ id: 'ToolApprovalRiskLevel', description: 'The risk level the approval reviewer gave a tool call.' });
 
 const ToolErrorClassCountsSchema = z.strictObject({
     schema: z.number().int().min(0),
+    /** Absent on events from producers that predate the class. */
+    unknown_tool: z.number().int().min(0).optional(),
     platform: z.number().int().min(0),
     config: z.number().int().min(0),
     environment: z.number().int().min(0),
+    // Optional: producers released before this class omit it, and the recorder only sends it once non-zero.
+    unknown_outcome: z.number().int().min(0).optional(),
     other: z.number().int().min(0),
 });
 
@@ -337,6 +383,7 @@ const AgentRunCompletedEventSchema = z.strictObject({
             reason: z.string().optional(),
         })
         .optional(),
+    agentConfigHash: z.string().optional(),
 });
 
 const LlmCallEventSchema = z.strictObject({
@@ -385,6 +432,17 @@ const ToolCallEventSchema = z.strictObject({
     errorClass: ToolErrorClassSchema.optional(),
     signatureHash: z.string().optional(),
     workstreamId: z.string().optional(),
+    skillDigest: z.string().optional(),
+    // Strings, not an enum: a worker on a newer release may send a code this server does not know yet, and a
+    // rejected event loses the whole call. The known codes are `ToolResultChecks`.
+    resultChecks: z.array(z.string().max(64)).max(16).optional(),
+    // A string for the same reason; the known values are `ToolOutputSchemaCheck`.
+    outputSchemaCheck: z.string().max(64).optional(),
+    approvalOrigin: ToolApprovalOriginSchema.optional(),
+    approvalReviewerOutcome: ToolApprovalReviewerOutcomeSchema.optional(),
+    approvalReviewerRiskLevel: ToolApprovalRiskLevelSchema.optional(),
+    approvalReviewerRationale: z.string().optional(),
+    approvalReviewerShadow: z.boolean().optional(),
 });
 
 const TurnToolObservationSchema = z.strictObject({
@@ -396,6 +454,13 @@ const TurnToolObservationSchema = z.strictObject({
     errorClass: ToolErrorClassSchema.optional(),
     sig: z.string(),
     durationMs: z.number(),
+});
+
+const TurnCheckSchema = z.strictObject({
+    name: TurnEvaluationFlagSchema,
+    state: z.enum(['fired', 'fine', 'not_checked']),
+    toolUseId: z.string().optional(),
+    facts: z.record(z.string(), z.union([z.number(), z.string(), z.boolean()])).optional(),
 });
 
 const TurnEvaluationEventSchema = z.strictObject({
@@ -442,9 +507,16 @@ const TurnEvaluationEventSchema = z.strictObject({
     /** Absent on events from producers that predate the answer counters. */
     answerChars: z.number().int().optional(),
     finalToolCallTextChars: z.number().int().optional(),
+    /** Absent on events from producers that predate schema version 2. */
+    cutOffResponses: z.number().int().optional(),
+    retriedLlmCalls: z.number().int().optional(),
+    peakContextRatio: z.number().optional(),
+    forcedCheckpoints: z.number().int().optional(),
     followupAfterAnswer: z.boolean(),
     severity: EvaluationSeveritySchema,
     flags: z.array(TurnEvaluationFlagSchema),
+    checks: z.array(TurnCheckSchema).optional(),
+    agentConfigHash: z.string().optional(),
     terminalErrorClass: z.string().optional(),
     tools: z.array(TurnToolObservationSchema),
     toolsTruncated: z.number().int(),
@@ -492,6 +564,17 @@ const StallBreakerEventSchema = z.strictObject({
     workstreamId: z.string(),
 });
 
+const RunFailureStreakEventSchema = z.strictObject({
+    ...agentEventBase,
+    eventType: z.literal(AgentEventType.RunFailureStreak),
+    source: z.enum(['schedule', 'process']),
+    sourceId: z.string(),
+    streakLength: z.number().int().min(1),
+    threshold: z.number().int().min(1),
+    failedRunIds: z.array(z.string()),
+    ownerNotified: z.boolean(),
+});
+
 export const AgentEventSchema: z.ZodType<AgentEvent> = z
     .discriminatedUnion('eventType', [
         AgentRunStartedEventSchema,
@@ -502,6 +585,7 @@ export const AgentEventSchema: z.ZodType<AgentEvent> = z
         FeedbackEventSchema,
         TurnLlmEvaluationEventSchema,
         StallBreakerEventSchema,
+        RunFailureStreakEventSchema,
     ])
     .meta({ id: 'AgentEvent' });
 
@@ -556,9 +640,22 @@ export const UpdateAgentArtifactContentResponseSchema = z
 export const UpdateAgentArtifactContentPayloadSchema = z
     .strictObject({
         content: z.string(),
-        generation: z.string(),
+        // The update is conditional on this token, so an empty one cannot name the generation it expects.
+        generation: z
+            .string()
+            .min(1)
+            .meta({ description: 'The blob generation the content was read at, as returned by the read.' }),
     })
     .meta({ id: 'UpdateAgentArtifactContentPayload', description: 'Conditional text update for an agent artifact.' });
+
+export const TerminateAgentRunQuerySchema = z
+    .strictObject({
+        reason: z
+            .string()
+            .meta({ description: 'Why the run is being terminated. Takes precedence over a `reason` in the body.' })
+            .optional(),
+    })
+    .meta({ id: 'TerminateAgentRunQuery' });
 
 export const TerminateAgentRunResponseSchema = z
     .strictObject({
@@ -792,8 +889,22 @@ export const AutonomousRunResponseSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -946,8 +1057,22 @@ export const AgentRunSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -995,7 +1120,7 @@ export const AgentRunSchema = z
 
 export const CreateAgentRunPayloadSchema = z
     .strictObject({
-        interaction: z.string().meta({ description: 'Interaction ID or code (e.g. "sys:generic_question").' }),
+        interaction: z.string().min(1).meta({ description: 'Interaction ID or code (e.g. "sys:generic_question").' }),
         ...ConversationEnrichmentFields,
         evaluate: AgentEvaluateRequestSchema,
         data: z.looseObject({}).meta({ description: 'Input parameters, typed per interaction' }).optional(),
@@ -1092,7 +1217,14 @@ export const CreateAgentRunPayloadSchema = z
             .optional(),
         idempotency_key: AgentRunIdempotencyKeySchema.optional(),
     })
-    .meta({ id: 'CreateAgentRunPayload', description: 'Payload to create and start a new agent run.' });
+    .meta({
+        id: 'CreateAgentRunPayload',
+        description:
+            'Payload to create and start a new agent run. A linked `content_type` needs a non-empty `name`: the run ' +
+            'stores it.',
+        // Stated here rather than on the shared `ContentObjectTypeRef`, whose other uses do not require a name.
+        allOf: [{ properties: { content_type: { properties: { name: { minLength: 1 } } } } }],
+    });
 
 /**
  * The other shape `POST /agents` accepts — a process run rather than an agent run.
@@ -1234,6 +1366,15 @@ export const CompactMessageSchema = z
             })
             .optional(),
         ts: z.number().meta({ description: 'Timestamp (only for stored/persisted messages)' }).optional(),
+        seq: z
+            .number()
+            .int()
+            .meta({
+                description:
+                    'Position of the message in its run, from 1, in the order the messages were stored. Only on ' +
+                    'messages stored since it was introduced; never on streaming chunks.',
+            })
+            .optional(),
         i: z
             .string()
             .meta({ description: 'Activity ID for deduplication between streaming chunks and final messages' })
@@ -1464,6 +1605,22 @@ export const ListAgentRunsQuerySchema = z
             .boolean()
             .meta({ description: 'Only runs whose feedback or LLM evaluation contradicts the detectors' })
             .optional(),
+        tags: z
+            .array(z.string().min(1).max(256))
+            .max(10)
+            .meta({
+                description:
+                    'Only return runs that carry every one of these tags. A tag that contains a comma cannot be named',
+            })
+            .optional(),
+        updated_since: z
+            .string()
+            .meta({ description: 'Only return runs updated at or after this date', format: 'date-time' })
+            .optional(),
+        activity_state: ConversationActivityStateSchema.meta({
+            description:
+                'Filter by activity state: `idle` selects runs that wait for user input, `working` every other run',
+        }).optional(),
     })
     .meta({ id: 'ListAgentRunsQuery' });
 
@@ -1494,8 +1651,15 @@ export const SearchAgentRunsQuerySchema = z
             .string()
             .meta({ description: 'Only return runs started at or before this date', format: 'date-time' })
             .optional(),
-        limit: z.number().meta({ description: 'Maximum number of results (default: 50)' }).optional(),
-        offset: z.number().meta({ description: 'Offset for pagination' }).optional(),
+        limit: z.number().min(0).meta({ description: 'Maximum number of results (default: 50)' }).optional(),
+        offset: z
+            .number()
+            .min(0)
+            .meta({
+                description:
+                    'Offset for pagination. `offset` plus `limit` (capped at 200, 50 when omitted) must be at most 10000.',
+            })
+            .optional(),
         sort: z
             .array(z.string())
             .meta({
@@ -1508,6 +1672,16 @@ export const SearchAgentRunsQuerySchema = z
 
 export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
     skipHistory: z.boolean().optional(),
+    since_seq: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
+                'Messages without a `seq` are still filtered by `since`.',
+        })
+        .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z
@@ -1565,7 +1739,13 @@ export const AgentRunInternalsSchema = z
         run_type: RunTypeSchema.optional(),
         interaction: z.string().optional(),
         interaction_name: z.string().optional(),
-        config: InteractionExecutionConfigurationSchema.optional(),
+        config: z
+            .union([InteractionExecutionConfigurationSchema, ProcessRunConfigSchema])
+            .meta({
+                description:
+                    'Execution configuration of the run: an `InteractionExecutionConfiguration` for an agent run, a `ProcessRunConfig` for a process run (see `run_kind`).',
+            })
+            .optional(),
         interactive: z.boolean().optional(),
         process_id: z.string().optional(),
         process_definition_snapshot: ProcessDefinitionBodySchema.optional(),

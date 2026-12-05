@@ -3,9 +3,12 @@ import { Button, VTooltip } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { ChevronDown, ChevronUp, XIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
+import { McpStepUpButton } from '../../oauth/McpStepUpButton.js';
 import { RemoteMcpConnectionButton } from '../../oauth/RemoteMcpConnectionButton.js';
 import { ComposerOverlay, ComposerOverlayQuestion } from './ComposerOverlay';
+import { getRequestInputOccurrence } from './ModernAgentOutput/notificationAcknowledgement.js';
 import {
     getRequestInputDisplayText,
     getRequestInputResolutionKey,
@@ -14,6 +17,8 @@ import {
     type RequestInputMessageWithUx,
     sendRequestInputResponse,
 } from './ModernAgentOutput/requestInputMessages';
+import { toolApprovalArgumentsFor } from './ToolApprovalArguments';
+import { toolApprovalEditActionFor } from './ToolApprovalEditAction';
 
 export interface AgentRequestInputOverlayProps {
     message?: RequestInputMessageWithUx;
@@ -22,7 +27,15 @@ export interface AgentRequestInputOverlayProps {
     onMcpConnected?: (cfg: McpConnectUxConfig, metadata?: Record<string, unknown>) => void;
     isLoading?: boolean;
     disabled?: boolean;
+    /**
+     * Show the pending question without any way to answer it, for a viewer who may read the run but
+     * not signal it. Unlike `disabled`, which greys the controls out while the run cannot take input
+     * right now, this renders no options, text field or connect button at all.
+     */
+    readOnly?: boolean;
     className?: string;
+    /** The agent run asking, so a store mounted by the host app can mark the question's notification read. */
+    agentRunId?: string;
 }
 
 interface McpRequestInputControlsProps {
@@ -35,6 +48,32 @@ interface McpRequestInputControlsProps {
 function McpRequestInputControls({ mcpConnect, onMcpConnected, onDecline, disabled }: McpRequestInputControlsProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
+
+    const decline = (
+        <Button variant="ghost" size="sm" onClick={onDecline} disabled={disabled}>
+            <XIcon className="size-4" />
+            <span>{t('mcpOAuth.decline')}</span>
+        </Button>
+    );
+
+    // A step-up: the user is connected, so the agent resumes once the reconnect completes, whether or not the
+    // authorization server granted the scope. The agent learns which on its next call.
+    if (mcpConnect.required_scope) {
+        return (
+            <div className="flex shrink-0 items-center justify-end gap-2">
+                <McpStepUpButton
+                    appId={mcpConnect.app_install_id}
+                    collectionId={mcpConnect.collection_id}
+                    collectionName={mcpConnect.name}
+                    requiredScope={mcpConnect.required_scope}
+                    refusedTool={mcpConnect.refused_tool}
+                    onGranted={() => onMcpConnected?.(mcpConnect)}
+                    disabled={disabled}
+                />
+                {decline}
+            </div>
+        );
+    }
 
     return (
         <div className="flex shrink-0 items-center justify-end gap-2">
@@ -57,10 +96,7 @@ function McpRequestInputControls({ mcpConnect, onMcpConnected, onDecline, disabl
                 }}
                 readOnly={disabled}
             />
-            <Button variant="ghost" size="sm" onClick={onDecline} disabled={disabled}>
-                <XIcon className="size-4" />
-                <span>{t('mcpOAuth.decline')}</span>
-            </Button>
+            {decline}
         </div>
     );
 }
@@ -83,9 +119,13 @@ function PendingRequestInputOverlay({
     onMcpConnected,
     isLoading = false,
     disabled = false,
+    readOnly = false,
     className,
+    agentRunId,
 }: AgentRequestInputOverlayProps & { message: RequestInputMessageWithUx }) {
     const { t } = useUITranslation();
+    const overlayRef = useRef<HTMLDivElement>(null);
+    useAcknowledgeOnRender(getRequestInputOccurrence(agentRunId, message), overlayRef);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const contentId = useId();
     const toggleLabel = isCollapsed ? t('agent.showQuestions') : t('agent.hideQuestions');
@@ -121,8 +161,21 @@ function PendingRequestInputOverlay({
         </VTooltip>
     );
 
+    if (readOnly) {
+        return (
+            <ComposerOverlay ref={overlayRef} className={className} data-agent-request-input-overlay>
+                <ComposerOverlayQuestion
+                    question={displayText}
+                    description={t('agent.requestInputReadOnly')}
+                    variant={uxConfig.variant}
+                    body={toolApprovalArgumentsFor(message)}
+                />
+            </ComposerOverlay>
+        );
+    }
+
     return (
-        <ComposerOverlay className={className} data-agent-request-input-overlay>
+        <ComposerOverlay ref={overlayRef} className={className} data-agent-request-input-overlay>
             {mcpConnect ? (
                 <div className="mx-auto w-full max-w-3xl px-3 py-3">
                     <div className="flex items-start gap-2">
@@ -150,6 +203,8 @@ function PendingRequestInputOverlay({
                     onSelect={(optionId) => send(optionId, getToolApprovalResponseMetadata(message, optionId))}
                     onMultiSelect={(optionIds) => send(optionIds.join(', '))}
                     onSubmit={(value) => send(value, freeResponse?.metadata)}
+                    body={toolApprovalArgumentsFor(message)}
+                    extraActions={toolApprovalEditActionFor(message, send, isDisabled)}
                     isLoading={isDisabled}
                     headerAction={collapseButton}
                     responseControlsId={contentId}

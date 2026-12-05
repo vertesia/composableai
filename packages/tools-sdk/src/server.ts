@@ -17,6 +17,7 @@ import { createToolsRoute } from './server/tools.js';
 import type { ToolContext, ToolServerConfig } from './server/types.js';
 import { createViewsRoute } from './server/views.js';
 import { createWidgetsRoute } from './server/widgets.js';
+import { TokenVersionHTTPException } from './token-version.js';
 import type { ToolExecutionPayload } from './types.js';
 
 // Schema for tool execution payload
@@ -129,6 +130,7 @@ export function createToolServer(config: ToolServerConfig): Hono {
 
     // Global error handler - returns ToolExecutionResponseError format
     app.onError((err, c) => {
+        if (err instanceof TokenVersionHTTPException) return err.getResponse();
         const ctx = c as unknown as ToolContext;
         const status = err instanceof HTTPException ? err.status : 500;
         const errorMessage = err instanceof HTTPException ? err.message : 'Internal Server Error';

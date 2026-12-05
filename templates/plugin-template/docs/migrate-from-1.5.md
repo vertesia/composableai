@@ -1,4 +1,4 @@
-# Migrating a release/1.5 template app to 1.6
+# Migrating a release/1.5 template app to 1.6 and later
 
 Audience: apps generated with `npm create @vertesia/plugin` from the release/1.5 template line
 (`@vertesia/ui` 1.5.x). This guide covers configurable authentication, app-owned branding, loading
@@ -6,6 +6,9 @@ screens, and development workspace selection. Apps that Vertesia hosts through A
 [the sandboxed service runtime](#appgen-apps-hosted-by-vertesia-the-sandboxed-service-runtime).
 It is a focused template migration, not a complete SDK breaking-change inventory. Apps still on 1.4 should first
 follow [the 1.4 migration](migrate-from-1.4.md).
+
+The changes below arrived in 1.6 and still apply on later releases. Migrate straight to your platform's
+current release: there is no need to stop at 1.6 first.
 
 ## Background: what changed
 
@@ -17,6 +20,8 @@ follow [the 1.4 migration](migrate-from-1.4.md).
   Full component replacements are an explicit opt-in.
 - Account and project environment defaults select the development workspace before authentication,
   avoiding manual selection when the user has access.
+- The app's OAuth permissions are declared once, as `oauth_scopes` on its app record in Vertesia, not in
+  its code. Changing them needs no rebuild, and installing the app needs no admin approval.
 
 The migration requires a one-time update to template wiring. Afterward, keep your customizations in
 `src/modules/app/branding/` when upgrading the template. Preserve your app routes, resources, identity,
@@ -26,13 +31,15 @@ and deployment settings; do not replace the entire app with a fresh scaffold.
 
 ### 1. Upgrade dependencies together
 
-Upgrade the app's `@vertesia/*` dependencies and dev dependencies to the same published 1.6 release
-cohort, including `@vertesia/ui`, `@vertesia/tools-admin-ui`, `@vertesia/client`, `@vertesia/common`,
-`@vertesia/tools-sdk`, `@vertesia/build-tools`, and `@vertesia/plugin-builder`.
+Upgrade the app's `@vertesia/*` dependencies and dev dependencies to the same published release
+cohort (1.6 or later), including `@vertesia/ui`, `@vertesia/tools-admin-ui`, `@vertesia/client`,
+`@vertesia/common`, `@vertesia/tools-sdk`, `@vertesia/build-tools`, and `@vertesia/plugin-builder`, and
+`@llumiverse/common` to the version that cohort pins. If Vertesia's App Builder maintains the app, use the versions a new app
+of your Vertesia platform gets today, which the App Builder reads from its current template.
 
 The new template imports exports that older packages do not provide. In particular, the updated admin
-UI requires `BrandedLoadingIndicator` from the matching UI package. Use a published 1.6 prerelease if
-testing before the stable release is available; upgrading template files alone is insufficient.
+UI requires `BrandedLoadingIndicator` from the matching UI package. Use a published prerelease of that
+cohort if testing before its stable release is available; upgrading template files alone is insufficient.
 
 ### 2. Add the app-owned branding directory
 
@@ -55,9 +62,13 @@ export default defineAppBranding({
 Add those assets beside the configuration. Paths resolve relative to this file and are embedded by
 the Vite adapter, including for first paint and gateway version paths. Missing local assets fail the
 build. To retain the template's Vertesia appearance, copy its branding configuration: it references
-`@vertesia/ui/assets/*`, which the adapter embeds from the installed UI package. Remove the old
-`public/logo-light.png`, `public/logo-dark.png`, `public/icon.svg`, and `public/favicon.ico` copies once
-no custom code references them. Remove the hardcoded favicon link from `index.html`; the configured
+`@vertesia/ui/assets/*`, which the adapter embeds from the installed UI package.
+
+The 1.5 template kept the app's logos and icon in `public/logo-light.png`, `public/logo-dark.png`,
+`public/icon.svg`, and `public/favicon.ico`. If the app replaced any of them with its own, they are the
+app's branding: move them into `src/modules/app/branding/assets/` and point `logo`, `loadingIcon` and
+`favicon` at them before anything else, so the app keeps its look. Then remove the `public/` copies once
+no custom code references them, and remove the hardcoded favicon link from `index.html`; the configured
 `favicon` now supplies it.
 
 Create `src/modules/app/branding/screens.ts`:
@@ -132,8 +143,30 @@ Pass them to the existing shell, preserving its children and other props:
 ```
 
 For the service module, apply the same change to `src/modules/service/ui/AppEntry.tsx`, importing
-screens from `../../app/branding/screens`. Preserve `authToken={runtimeAuthToken}` and the runtime
-configuration setup. Do not edit generated `src/ui/app-ui-entry.tsx` to select a different entry.
+screens from `../../app/branding/screens`. Do not edit generated `src/ui/app-ui-entry.tsx` to select a
+different entry.
+
+The 1.5 service entry passes only the build-time development token (`authToken={devAuthToken}`). A host
+that signs the page in before it loads defines `window.__VERTESIA_AUTH_TOKEN__` instead: Vertesia's App
+Builder checks and test browsers do. Read that token first, so those browsers reach the app rather than
+a sign-in page:
+
+```tsx
+const globalValues = globalThis as Record<string, unknown>;
+const injectedAuthToken =
+    typeof globalValues.__VERTESIA_AUTH_TOKEN__ === 'string' ? globalValues.__VERTESIA_AUTH_TOKEN__ : undefined;
+const devAuthToken = import.meta.env.DEV ? import.meta.env.VITE_VERTESIA_AUTH_TOKEN : undefined;
+const runtimeAuthToken = injectedAuthToken ?? devAuthToken;
+
+// Replaces `devAuthToken ? AppRoot : ProtectedAppRoot`.
+const GatewayAppRoot = runtimeAuthToken ? AppRoot : ProtectedAppRoot;
+
+// In AppEntry, in place of authToken={devAuthToken}:
+<VertesiaShell branding={branding} authScreens={appAuthScreens} authToken={runtimeAuthToken} preserveSignInPath>
+```
+
+Keep the rest of the entry: its routes, `AppVersionScope` and runtime configuration setup. The complete
+working version is [the template service entry](../src/modules/service/ui/AppEntry.tsx).
 
 In `src/ui/env.ts`, import the virtual branding and use `branding.title ?? branding.name` for the
 document title and `Env.init` name. Keep the existing required Studio, Zeno, and STS endpoints and
@@ -154,6 +187,11 @@ and default workspace settings below. No environment values should be hardcoded 
 
 ### 5. Choose authentication and development defaults
 
+If Vertesia's App Builder maintains the app, skip the region choice and the localhost OAuth client
+below: the platform knows the app's environment. The App Builder sets `.env.app`'s endpoint and sign-in
+settings to those a new app of the platform gets, and versions that Vertesia hosts sign their users in
+through the app gateway, whose configuration takes precedence over these build settings.
+
 Central authentication is the default. The 1.6 bootstrap CLI asks for your region and writes
 `VITE_AUTH_SERVER_URL` alongside the Studio, Zeno, and STS URLs in `.env.app`.
 Newly generated apps need no manual authentication URL setup. Local browser sign-in additionally
@@ -163,9 +201,9 @@ legacy fragment-token broker flow on localhost.
 For an existing 1.5 app, add the regional auth setting to its existing `.env.app` when adopting this
 wiring (the CLI does not rewrite an already generated app):
 
-| Region | `VITE_AUTH_SERVER_URL` |
-| --- | --- |
-| US (`us1`) | `https://auth.us1.vertesia.io/` |
+| Region         | `VITE_AUTH_SERVER_URL`          |
+| -------------- | ------------------------------- |
+| US (`us1`)     | `https://auth.us1.vertesia.io/` |
 | Europe (`eu1`) | `https://auth.eu1.vertesia.io/` |
 
 The CLI's development mode uses `https://auth.dev1.vertesia.io/` with its development API endpoints.
@@ -187,7 +225,7 @@ host-token authentication.
 
 For localhost, ask an account admin to create a public OAuth client in **Apps Accessing Vertesia**
 on the selected STS environment, with authorization code + PKCE and `token_endpoint_auth_method=none`.
-Allow the app's requested scopes and register its callback. Configure `.env.app.local`:
+Allow the app's permissions and register its callback. Configure `.env.app.local`:
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=my-app-development
@@ -201,6 +239,22 @@ same-origin callback. No client secret belongs in the browser. See the README's 
 authentication section for the complete hosting matrix, scope settings and preview callback rules.
 
 Keep the required `VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, and `VITE_VERTESIA_STS_URL`.
+
+Declare the app's permissions as `oauth_scopes` on its app record, not in code. Sign-in then works this way:
+
+- A registered client ID with no `VITE_OAUTH_SCOPES` asks for its client's registered default scopes
+  (`useClientDefaultScopes` in `src/ui/env.ts`). For an installed app's client these follow the app record. A
+  development client registered with no default scopes signs people in with no project data access, so set its
+  default scopes to the app's permissions.
+- The public CIMD endpoint (`api/oauth-client.ts`) requests sign-in and session renewal only, unless its
+  deployment sets `APP_OAUTH_SCOPES`.
+- Set `VITE_OAUTH_SCOPES` only to request fewer scopes than the record allows.
+
+If your app was generated from an earlier 1.6 template and has `src/app-permissions.ts`, delete it and take
+the template's `vite.config.ts`, `src/ui/env.ts`, `src/ui/oauth-scope-override.ts`, `src/tool-server/config.ts`
+and `api/oauth-client.ts` wiring. Copy the scopes it declared to the app record first: until you do, a scope it
+declares beyond the record is granted only to installations where someone approved it earlier, and dropped at
+sign-in everywhere else.
 
 To skip manual workspace selection during development, add:
 
@@ -263,6 +317,7 @@ against the deployment under test. Check these cases manually as well:
 - Standalone Firebase: the branded login appears locally and after deployment; provider sign-in returns
   successfully and STS accepts the token.
 - Embedded: the host handshake still authenticates without an unnecessary standalone redirect.
+- Permissions: a signed-in user's token carries the permissions on the app record, limited to the user's own.
 - Workspace defaults: a fresh browser session enters the configured accessible project; explicit URL
   selections win, and inaccessible projects still show recovery rather than granting access.
 - Loading: boot, authentication, permissions, and admin resource pages show the configured branding.
@@ -310,7 +365,8 @@ ignores that flag, and the build fails because `lib/server-sandbox.js` is missin
    `--sandbox` mode bundles `src/tool-server/server.ts` for the browser platform and swaps
    `@vertesia/tools-sdk` for `@vertesia/tools-sdk/sandbox`.
 2. Add the script and the pinned workerd. No template command runs workerd: `build:sandbox` only
-   bundles. The pin keeps the version you install the same as the one the sandbox runtime uses.
+   bundles. The pin keeps the version you install the same as the one the sandbox runtime uses: take
+   the version [the template's package.json](../package.json) pins, which the example below may lag.
 
 ```json
 {
@@ -330,16 +386,16 @@ Without the dev dependency the publish build provisions the same workerd version
 Everything reachable from `src/tool-server/server.ts` is bundled into the sandbox. `server-node.ts`
 remains the Node entry for local and self-hosted serving and is not part of that bundle.
 
-| 1.5 pattern | 1.6 replacement |
-| --- | --- |
-| `node:fs`, `node:os` `tmpdir()`, or temp files | `context.scratch` (S4) |
-| `Buffer` | `Uint8Array`, `TextEncoder`/`TextDecoder`, `btoa`/`atob` |
-| `node:crypto` | Web Crypto: `crypto.subtle`, `crypto.getRandomValues`, `crypto.randomUUID` |
-| `eval` or `new Function` | Explicit parsing; code generation from strings is disabled. See the template's [calculator tool](../src/modules/examples/resources/tools/calculator/calculator.ts) |
-| `loadToolsFromDirectory`, `loadSkillsFromDirectory` | Static imports and `?skills` imports, as the template's resource indexes do |
-| Forwarding `context.token`, or building a `VertesiaClient` from it | `await context.getClient()`; in the sandbox `context.token` is a placeholder, not a credential |
-| `process.env` values | Compile non-secret constants into the bundle. Secret credentials are not yet available in the service runtime: keep a tool that needs one on a self-hosted tool server for now |
-| Node-only npm packages | Packages that bundle for the browser platform |
+| 1.5 pattern                                                        | 1.6 replacement                                                                                                                                                                |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `node:fs`, `node:os` `tmpdir()`, or temp files                     | `context.scratch` (S4)                                                                                                                                                         |
+| `Buffer`                                                           | `Uint8Array`, `TextEncoder`/`TextDecoder`, `btoa`/`atob`                                                                                                                       |
+| `node:crypto`                                                      | Web Crypto: `crypto.subtle`, `crypto.getRandomValues`, `crypto.randomUUID`                                                                                                     |
+| `eval` or `new Function`                                           | Explicit parsing; code generation from strings is disabled. See the template's [calculator tool](../src/modules/examples/resources/tools/calculator/calculator.ts)             |
+| `loadToolsFromDirectory`, `loadSkillsFromDirectory`                | Static imports and `?skills` imports, as the template's resource indexes do                                                                                                    |
+| Forwarding `context.token`, or building a `VertesiaClient` from it | `await context.getClient()`; in the sandbox `context.token` is a placeholder, not a credential                                                                                 |
+| `process.env` values                                               | Compile non-secret constants into the bundle. Secret credentials are not yet available in the service runtime: keep a tool that needs one on a self-hosted tool server for now |
+| Node-only npm packages                                             | Packages that bundle for the browser platform                                                                                                                                  |
 
 `pnpm build:sandbox` fails on an unresolvable Node import; the publish-time validation also rejects
 a bundle that cannot load in workerd.
@@ -408,7 +464,7 @@ project does not have the app installed or the current user lacks access.
 
 **Does my Vercel, self-hosted, or localhost tool server need the service runtime changes?**
 No. The sandboxed runtime only hosts AppGen service versions on Vertesia. Self-hosted tool servers run
-on Node with the regular SDK; upgrading to 1.6 there is only needed for `context.scratch`.
+on Node with the regular SDK; upgrading to 1.6 or later there is only needed for `context.scratch`.
 
 **Why does my existing Vertesia-hosted service version return 422?**
 It was built without the sandbox bundle. Follow [the service runtime steps](#appgen-apps-hosted-by-vertesia-the-sandboxed-service-runtime) and republish.

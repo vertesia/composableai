@@ -230,6 +230,26 @@ export const CompositeAppCardOverridesSchema = z
             'Card display overrides for the CompositeApp in the App Portal. Similar to AppManifest display properties, but specific to the CompositeApp card. Allows customers to customize the app portal card (not otherwise possible if using a shared, Vertesia-managed manifest across accounts).',
     });
 
+export const AppMcpProfileSchema = z
+    .strictObject({
+        builtin_tools: z.array(z.string().min(1)).min(1).max(50).meta({
+            description:
+                'Names of the platform MCP server tools the profile lists, e.g. `search_documents`. A name the server does not know is ignored.',
+        }),
+        scopes: z
+            .array(z.string())
+            .meta({
+                description:
+                    'The permission scopes the listed tools need. Register the integration\u2019s OAuth client with these scopes and no more: they, not the tool list, limit what its tokens can do.',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'AppMcpProfile',
+        description:
+            'An MCP profile: the set of tools the app exposes to an external integration, such as an assistant in another product. The platform MCP server serves it at `/apps/<app name>` for the projects where the app is installed, and lists only the tools declared here.',
+    });
+
 export const MCPOAuthConfigMapSchema = z.object({}).catchall(MCPOAuthConfigSchema).meta({ id: 'MCPOAuthConfigMap' });
 
 export const InCodeViewDefinitionSchema = z
@@ -308,6 +328,13 @@ export const AppInstallationSchema = z
                     'Admin-managed allowlist of tool names permitted for this installation. When undefined, all tools from the app are permitted. When set, only listed tool names are available for agent configuration and execution.',
             })
             .optional(),
+        tools_requiring_approval: z
+            .array(z.string())
+            .meta({
+                description:
+                    "Admin-managed list of tool names from this installation that always require human approval before an agent runs them, regardless of the run's tool approval mode. When undefined, the default approval behavior applies.",
+            })
+            .optional(),
         oauth_bindings: z
             .array(AppInstallationOAuthBindingSchema)
             .meta({
@@ -326,6 +353,22 @@ export const AppInstallationSchema = z
             description:
                 "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies.",
         }).optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by ' +
+                    'the server. Absent for installations created before it was recorded.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the installation, as a principal reference. Set by the server. Absent when ' +
+                    'no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
     })
@@ -399,7 +442,7 @@ export const AppManifestDataSchema = z
             })
             .optional(),
         oauth_client: AppOAuthClientConfigSchema.optional(),
-        name: z.string().meta({
+        name: z.string().min(1).meta({
             description: 'The name of the app, used as the id in the system. Must be in kebab case (e.g. my-app).',
         }),
         visibility: z.enum(['public', 'private', 'vertesia']).meta({
@@ -436,6 +479,7 @@ export const AppManifestDataSchema = z
             description:
                 'The UI configuration of the app. If not specified and the app "ui" is in the app capabilities then the ui configuration will be fetched from the endpoint property.',
         }).optional(),
+        mcp_profile: AppMcpProfileSchema.optional(),
         tool_collections: z
             .array(ToolCollectionObjectSchema)
             .meta({
@@ -499,6 +543,9 @@ export const AppManifestDataSchema = z
 
 export const UpdateAppPayloadSchema = AppManifestDataSchema.extend({
     expected_edit_revision: ExpectedEditRevisionSchema,
+    // Create fills an empty publisher from the name's scope; an update stores the manifest as sent, and a stored
+    // manifest requires one.
+    publisher: z.string().min(1).meta({ description: 'The publisher of the app. Must not be empty.' }),
 }).meta({ id: 'UpdateAppPayload' });
 
 export const CompositeAppMenuNavItemSchema: z.ZodType<CompositeAppMenuNavItem> = z
@@ -522,6 +569,13 @@ export const CompositeAppMenuNavItemSchema: z.ZodType<CompositeAppMenuNavItem> =
         hideFromDashboard: z
             .boolean()
             .meta({ description: 'When true, this item is excluded from the Composite App dashboard cards' })
+            .optional(),
+        openInAppPortal: z
+            .boolean()
+            .meta({
+                description:
+                    'When true, this item navigates to the App Portal form of the URL (`/apps/<appName><route>`) instead of the Composite App form (`/app/<appName><route>`), so the app is opened standalone rather than inside the Composite App shell.',
+            })
             .optional(),
         permissions: CompositeAppNavItemPermissionsSchema.meta({
             description: 'Optional access control settings for this nav item',
@@ -626,6 +680,7 @@ export const AppManifestSchema = z
             description:
                 'The UI configuration of the app. If not specified and the app "ui" is in the app capabilities then the ui configuration will be fetched from the endpoint property.',
         }).optional(),
+        mcp_profile: AppMcpProfileSchema.optional(),
         tool_collections: z
             .array(ToolCollectionObjectSchema)
             .meta({
@@ -694,6 +749,27 @@ export const AppManifestSchema = z
             .string()
             .meta({ description: 'The owning account. Undefined for apps imported from a master region.' })
             .optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an ' +
+                    "agent created it on a user's behalf, this is that user. Set by the server when the app is " +
+                    'created and never changed: it is not part of a create or update request, and a request that ' +
+                    'sends it is rejected. Absent for apps whose creator was not recorded, and for apps the ' +
+                    "caller's account does not own.",
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the app record (its manifest, a promotion or a deployment alias), as a ' +
+                    'principal reference such as `user:<id>` or `apikey:<id>`. Set by the server: it is not part ' +
+                    'of a create or update request. Absent when no change was attributed, and for apps the ' +
+                    "caller's account does not own.",
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
     })
@@ -734,6 +810,13 @@ export const AppInstallationWithManifestSchema = z
                     'Admin-managed allowlist of tool names permitted for this installation. When undefined, all tools from the app are permitted. When set, only listed tool names are available for agent configuration and execution.',
             })
             .optional(),
+        tools_requiring_approval: z
+            .array(z.string())
+            .meta({
+                description:
+                    "Admin-managed list of tool names from this installation that always require human approval before an agent runs them, regardless of the run's tool approval mode. When undefined, the default approval behavior applies.",
+            })
+            .optional(),
         oauth_bindings: z
             .array(AppInstallationOAuthBindingSchema)
             .meta({
@@ -752,6 +835,22 @@ export const AppInstallationWithManifestSchema = z
             description:
                 "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies.",
         }).optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by ' +
+                    'the server. Absent for installations created before it was recorded.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the installation, as a principal reference. Set by the server. Absent when ' +
+                    'no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         manifest: AppManifestSchema,
@@ -792,6 +891,13 @@ export const AppInstallationListEntrySchema = z
                     'Admin-managed allowlist of tool names permitted for this installation. When undefined, all tools from the app are permitted. When set, only listed tool names are available for agent configuration and execution.',
             })
             .optional(),
+        tools_requiring_approval: z
+            .array(z.string())
+            .meta({
+                description:
+                    "Admin-managed list of tool names from this installation that always require human approval before an agent runs them, regardless of the run's tool approval mode. When undefined, the default approval behavior applies.",
+            })
+            .optional(),
         oauth_bindings: z
             .array(AppInstallationOAuthBindingSchema)
             .meta({
@@ -810,6 +916,22 @@ export const AppInstallationListEntrySchema = z
             description:
                 "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies.",
         }).optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by ' +
+                    'the server. Absent for installations created before it was recorded.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the installation, as a principal reference. Set by the server. Absent when ' +
+                    'no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         manifest: z.union([AppManifestSchema, z.null()]),

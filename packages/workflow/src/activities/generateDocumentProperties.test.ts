@@ -11,7 +11,7 @@ import {
 } from '@vertesia/common';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActivityContext } from '../dsl/setup/ActivityContext.js';
-import { executeInteractionFromActivity } from './executeInteraction.js';
+import { executeInteractionFromActivity, InteractionRunFailedError } from './executeInteraction.js';
 import {
     computeExtractionFingerprint,
     type GenerateDocumentPropertiesParams,
@@ -83,11 +83,15 @@ async function mockSetup(options: {
     renditions?: Rendition[];
     properties?: Record<string, unknown>;
     generationRuns?: GenerationRunMetadata[];
+    name?: string;
+    location?: string;
 }) {
     const { setupActivity } = await import('../dsl/setup/ActivityContext.js');
     const update = vi.fn(async () => ({}));
     const retrieveObject = vi.fn(async () => ({
         id: 'object-1',
+        name: options.name,
+        location: options.location,
         text: options.text,
         text_etag: 'source-etag',
         properties: options.properties,
@@ -161,6 +165,37 @@ describe('generateDocumentProperties', () => {
         } satisfies Partial<ApplicationFailure>);
     });
 
+    it('does not log a failed run that executeInteractionFromActivity already logged', async () => {
+        await mockSetup({ text: 'source text', contentType: 'text/plain' });
+        const logger = { log: vi.fn(), trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+        const env = new MockActivityEnvironment({}, { logger });
+        const error = new InteractionRunFailedError(
+            'Interaction Execution failed sys:ExtractInformation: /processing_hint: must be object',
+            'validation_error',
+        );
+        vi.mocked(executeInteractionFromActivity).mockRejectedValue(error);
+
+        await expect(env.run(generateDocumentProperties, payload({}))).rejects.toBe(error);
+        const messages = [...logger.warn.mock.calls, ...logger.error.mock.calls].map(([message]) => message);
+        expect(messages).not.toContain('Failed to extract document properties for object-1');
+    });
+
+    it('logs a 4xx rejection of the extraction request at warn', async () => {
+        await mockSetup({ text: 'source text', contentType: 'text/plain' });
+        const logger = { log: vi.fn(), trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+        const env = new MockActivityEnvironment({}, { logger });
+        vi.mocked(executeInteractionFromActivity).mockRejectedValue(
+            Object.assign(new Error('model not found'), { statusCode: 404 }),
+        );
+
+        await expect(env.run(generateDocumentProperties, payload({}))).rejects.toThrow('model not found');
+        expect(logger.warn).toHaveBeenCalledWith(
+            'Failed to extract document properties for object-1',
+            expect.any(Object),
+        );
+        expect(logger.error).not.toHaveBeenCalled();
+    });
+
     it('does not execute extraction when no text or supported vision source is available', async () => {
         await mockSetup({
             contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -173,6 +208,29 @@ describe('generateDocumentProperties', () => {
 
         expect(result).toEqual({ status: 'failed', error: 'no-source' });
         expect(executeInteractionFromActivity).not.toHaveBeenCalled();
+    });
+
+    it('passes the file name and location to extraction as context', async () => {
+        await mockSetup({
+            text: 'Schedule 16 (Security)',
+            contentType: 'text/plain',
+            name: 'Mid-Tier_Schedule_16__Security.docx',
+            location: '/sharepoint/library/Legal/Templates',
+        });
+        mockExtractionResult({ title: 'Schedule 16' });
+
+        await testEnv.run(generateDocumentProperties, payload({ source: 'text' }));
+
+        expect(executeInteractionFromActivity).toHaveBeenCalledWith(
+            expect.anything(),
+            'sys:ExtractInformation',
+            expect.anything(),
+            expect.objectContaining({
+                file_name: 'Mid-Tier_Schedule_16__Security.docx',
+                location: '/sharepoint/library/Legal/Templates',
+            }),
+            false,
+        );
     });
 
     it('uses a PDF rendition as vision evidence for non-visual source documents', async () => {
@@ -406,6 +464,61 @@ describe('generateDocumentProperties', () => {
             );
         });
 
+        it('invalidates extraction when the file name or folder changes', () => {
+            const base = { source: 'text' as const, interactionName: 'sys:ExtractInformation', text_etag: 't1' };
+            const named = computeExtractionFingerprint({
+                ...base,
+                file_context: { file_name: 'Mid-Tier_Schedule_16.docx', location: '/sp/Legal/Templates' },
+            });
+            expect(named).not.toBe(computeExtractionFingerprint(base));
+            expect(
+                computeExtractionFingerprint({
+                    ...base,
+                    file_context: { file_name: 'MSC_Schedule_16.docx', location: '/sp/Legal/Templates' },
+                }),
+            ).not.toBe(named);
+            expect(
+                computeExtractionFingerprint({
+                    ...base,
+                    file_context: { file_name: 'Mid-Tier_Schedule_16.docx', location: '/sp/Legal/Archive' },
+                }),
+            ).not.toBe(named);
+            // Callers that pass no file context keep the hashes they stored before.
+            expect(computeExtractionFingerprint({ ...base, file_context: undefined })).toBe(
+                computeExtractionFingerprint(base),
+            );
+        });
+
+        it('invalidates extraction when the inference profile changes', () => {
+            const base = { source: 'vision' as const, interactionName: 'sys:ExtractInformation' };
+            const fingerprint = computeExtractionFingerprint({ ...base, config: { inference_profile: 'profile-1' } });
+            expect(computeExtractionFingerprint({ ...base, config: { inference_profile: 'profile-2' } })).not.toBe(
+                fingerprint,
+            );
+            expect(computeExtractionFingerprint({ ...base, config: { inference_profile: null } })).not.toBe(
+                fingerprint,
+            );
+            expect(computeExtractionFingerprint({ ...base, config: undefined })).toBe(
+                computeExtractionFingerprint(base),
+            );
+        });
+
+        it('normalizes configuration key order and treats empty overrides as absent', () => {
+            const base = { source: 'vision' as const, interactionName: 'sys:ExtractInformation' };
+            expect(computeExtractionFingerprint({ ...base, config: {} })).toBe(computeExtractionFingerprint(base));
+            expect(
+                computeExtractionFingerprint({
+                    ...base,
+                    config: { environment: 'env', model_options: { temperature: 0.2, max_tokens: 100 } },
+                }),
+            ).toBe(
+                computeExtractionFingerprint({
+                    ...base,
+                    config: { model_options: { max_tokens: 100, temperature: 0.2 }, environment: 'env' },
+                }),
+            );
+        });
+
         it('folds the evidence refs into the extraction fingerprint (absent = legacy hash)', () => {
             const base = {
                 content_etag: 'etag-1',
@@ -543,6 +656,54 @@ describe('generateDocumentProperties', () => {
             expect(update).not.toHaveBeenCalled();
         });
 
+        it('keeps pre-existing fingerprints fresh when a legacy run config is present', async () => {
+            await mockSetup(freshSetupOptions());
+            const result: GenerateDocumentPropertiesResult = await testEnv.run(
+                generateDocumentProperties,
+                payload({
+                    skip_if_fresh: true,
+                    config: { inference_profile: 'existing-profile', environment: 'env', model: 'model' },
+                }),
+            );
+            expect(result.status).toBe('skipped');
+            expect(executeInteractionFromActivity).not.toHaveBeenCalled();
+        });
+
+        it('hits the cache for a previously stored explicit media override', async () => {
+            const config = { inference_profile: 'media-profile' };
+            const fingerprint = computeExtractionFingerprint({
+                content_etag: CONTENT_ETAG,
+                type_id: 'type-1',
+                source: 'auto',
+                interactionName: 'sys:ExtractInformation',
+                object_schema: DEFAULT_OBJECT_SCHEMA,
+                text_etag: 'source-etag',
+                config,
+            });
+            await mockSetup(
+                freshSetupOptions({
+                    generationRuns: [
+                        {
+                            id: 'run-media',
+                            date: '2026-01-01T00:00:00.000Z',
+                            model: 'model-1',
+                            extraction_fingerprint: fingerprint,
+                        },
+                    ],
+                }),
+            );
+            const result: GenerateDocumentPropertiesResult = await testEnv.run(
+                generateDocumentProperties,
+                payload({
+                    skip_if_fresh: true,
+                    config,
+                    fingerprint_config: config,
+                }),
+            );
+            expect(result.status).toBe('skipped');
+            expect(executeInteractionFromActivity).not.toHaveBeenCalled();
+        });
+
         it('scans backwards past generation runs written without a fingerprint', async () => {
             await mockSetup(
                 freshSetupOptions({
@@ -669,6 +830,173 @@ describe('generateDocumentProperties', () => {
                 }),
                 { suppressWorkflows: true },
             );
+        });
+    });
+    describe('schema validation of the extracted properties', () => {
+        const AGREEMENT_SCHEMA = {
+            type: 'object',
+            properties: {
+                agreement_type: { type: 'string', enum: ['reimbursable', 'non_reimbursable'] },
+                signature_date: { type: 'string', format: 'date' },
+                effective_date: {
+                    type: 'string',
+                    format: 'date',
+                    description: 'Effective date. If not stated, the signature date.',
+                },
+            },
+        };
+
+        function mockRuns(...outputs: Record<string, unknown>[]) {
+            outputs.forEach((output, index) => {
+                vi.mocked(executeInteractionFromActivity).mockResolvedValueOnce({
+                    id: `run-${index + 1}`,
+                    modelId: 'model-1',
+                    result: { object: vi.fn(() => output) },
+                } as unknown as Awaited<ReturnType<typeof executeInteractionFromActivity>>);
+            });
+        }
+
+        it('stores an enum near-miss as the allowed value and empty values as absent, with no extra call', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns({ agreement_type: 'nonreimbursable', signature_date: null, effective_date: '' });
+
+            const result = await testEnv.run(generateDocumentProperties, payload({}));
+
+            expect(executeInteractionFromActivity).toHaveBeenCalledTimes(1);
+            const report = { normalized: [{ path: 'agreement_type', rule: 'enum' }] };
+            expect(result).toEqual({ status: 'completed', report });
+            expect(update).toHaveBeenCalledWith(
+                'object-1',
+                {
+                    properties: { agreement_type: 'non_reimbursable' },
+                    generation_run_info: expect.objectContaining({ id: 'run-1', extraction_report: report }),
+                },
+                { suppressWorkflows: true },
+            );
+        });
+
+        it('re-asks once, for the derivable field only, and records the repair', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns(
+                { agreement_type: 'reimbursable', signature_date: '2025-09-10' },
+                { effective_date: '2025-09-10' },
+            );
+
+            const result = await testEnv.run(generateDocumentProperties, payload({ instructions: 'Type rules.' }));
+
+            expect(executeInteractionFromActivity).toHaveBeenCalledTimes(2);
+            const repairCall = vi.mocked(executeInteractionFromActivity).mock.calls[1];
+            expect(repairCall[1]).toBe('sys:ExtractInformation');
+            expect(repairCall[2]).toMatchObject({
+                include_previous_error: false,
+                result_schema: { type: 'object', properties: { effective_date: expect.any(Object) } },
+            });
+            expect(Object.keys((repairCall[2].result_schema as { properties: object }).properties)).toEqual([
+                'effective_date',
+            ]);
+            expect(repairCall[3]).toMatchObject({
+                content: 'agreement',
+                extraction_instructions: expect.stringContaining('`effective_date`: left empty'),
+            });
+            expect(result).toMatchObject({
+                status: 'completed',
+                report: { repair: { fields: ['effective_date'], filled: ['effective_date'] } },
+            });
+            expect(update).toHaveBeenCalledWith(
+                'object-1',
+                expect.objectContaining({
+                    properties: {
+                        agreement_type: 'reimbursable',
+                        signature_date: '2025-09-10',
+                        effective_date: '2025-09-10',
+                    },
+                    // The first run stays the generation run of record.
+                    generation_run_info: expect.objectContaining({ id: 'run-1' }),
+                }),
+                { suppressWorkflows: true },
+            );
+        });
+
+        it('never stores an off-schema value: cleared and recorded when the repair does not fix it', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns({ agreement_type: 'grant' }, { agreement_type: 'grant' });
+
+            const result = await testEnv.run(generateDocumentProperties, payload({}));
+
+            expect(result).toMatchObject({
+                status: 'completed',
+                report: {
+                    cleared: [{ path: 'agreement_type', error: expect.stringContaining('"grant"') }],
+                    repair: { fields: ['agreement_type'], filled: [] },
+                },
+            });
+            expect(update).toHaveBeenCalledWith('object-1', expect.objectContaining({ properties: {} }), {
+                suppressWorkflows: true,
+            });
+        });
+
+        it('keeps the first extraction when the repair call fails', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns({ agreement_type: 'grant', signature_date: '2025-09-10', effective_date: '2025-09-10' });
+            vi.mocked(executeInteractionFromActivity).mockRejectedValueOnce(new Error('model down'));
+
+            const result = await testEnv.run(generateDocumentProperties, payload({}));
+
+            expect(result).toMatchObject({ report: { repair: { failed: true, filled: [] } } });
+            expect(update).toHaveBeenCalledWith(
+                'object-1',
+                expect.objectContaining({
+                    properties: { signature_date: '2025-09-10', effective_date: '2025-09-10' },
+                }),
+                { suppressWorkflows: true },
+            );
+        });
+
+        it('sends no extraction report when the output conforms as returned', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns({ agreement_type: 'reimbursable' });
+
+            const result = await testEnv.run(generateDocumentProperties, payload({}));
+
+            expect(result).toEqual({ status: 'completed' });
+            expect(update).toHaveBeenCalledWith(
+                'object-1',
+                expect.objectContaining({
+                    generation_run_info: expect.not.objectContaining({ extraction_report: expect.anything() }),
+                }),
+                { suppressWorkflows: true },
+            );
+        });
+
+        it('stores the properties without the report when an older server rejects the field', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns({ agreement_type: 'Reimbursable' });
+            update.mockRejectedValueOnce(
+                new ServerError('unknown field extraction_report', new Request('https://zeno.test/api'), 400, {}),
+            );
+
+            const result = await testEnv.run(generateDocumentProperties, payload({}));
+
+            expect(result).toMatchObject({ status: 'completed' });
+            expect(update).toHaveBeenCalledTimes(2);
+            expect(update).toHaveBeenLastCalledWith(
+                'object-1',
+                {
+                    properties: { agreement_type: 'reimbursable' },
+                    generation_run_info: expect.not.objectContaining({ extraction_report: expect.anything() }),
+                },
+                { suppressWorkflows: true },
+            );
+        });
+
+        it('does not retry the update on other errors', async () => {
+            const { update } = await mockSetup({ text: 'agreement', objectSchema: AGREEMENT_SCHEMA });
+            mockRuns({ agreement_type: 'Reimbursable' });
+            const error = new ServerError('boom', new Request('https://zeno.test/api'), 500, {});
+            update.mockRejectedValueOnce(error);
+
+            await expect(testEnv.run(generateDocumentProperties, payload({}))).rejects.toBe(error);
+            expect(update).toHaveBeenCalledTimes(1);
         });
     });
 });

@@ -220,6 +220,10 @@ export type TimerTask = Wire.TimerTask;
 // Union type for all processed tasks
 export type WorkflowTask = Wire.WorkflowTask;
 
+export type WorkflowEventsHistory = Wire.WorkflowEventsHistory;
+export type WorkflowTasksHistory = Wire.WorkflowTasksHistory;
+export type WorkflowAgentHistory = Wire.WorkflowAgentHistory;
+
 // History format discriminated union
 export type WorkflowHistory = Wire.WorkflowHistory;
 
@@ -298,6 +302,11 @@ export interface AgentMessage {
     message: string;
     details?: AgentMessageDetails;
     workstream_id?: string;
+    /**
+     * The message's position in its run, from 1, in the order the messages were stored. Assigned by the server when
+     * it stores the message; absent on messages stored before it was introduced and on streaming chunks.
+     */
+    seq?: number;
 }
 
 export enum AgentMessageType {
@@ -481,6 +490,7 @@ export function toCompactMessage(legacy: LegacyAgentMessage): CompactMessage {
     if (legacy.message) compact.m = legacy.message;
     if (legacy.workstream_id && legacy.workstream_id !== 'main') compact.w = legacy.workstream_id;
     if (legacy.timestamp) compact.ts = legacy.timestamp;
+    if (typeof legacy.seq === 'number') compact.seq = legacy.seq;
 
     // Handle legacy streaming chunk details
     if (compact.t === AgentMessageType.STREAMING_CHUNK && legacy.details) {
@@ -689,6 +699,8 @@ export type PlanTask = Wire.PlanTask;
 
 export type Plan = Wire.Plan;
 
+/** Route explicitly to the environment's regular worker pool. */
+export const NORMAL_PRIORITY_TASK_QUEUE = 'normal_priority';
 export const LOW_PRIORITY_TASK_QUEUE = 'low_priority';
 
 /**

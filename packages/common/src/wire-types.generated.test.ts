@@ -300,6 +300,14 @@ interface Checks {
     >;
     AppListScope: Same<W.AppListScope, z.infer<typeof import('./api-schemas/app-lifecycle.js').AppListScopeSchema>>;
     AppsQuery: Same<W.AppsQuery, z.infer<typeof import('./api-schemas/app-lifecycle.js').AppsQuerySchema>>;
+    AppDeleteQuery: Same<
+        W.AppDeleteQuery,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDeleteQuerySchema>
+    >;
+    AppRepoCommitsQuery: Same<
+        W.AppRepoCommitsQuery,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoCommitsQuerySchema>
+    >;
     ToolCollectionAuthType: Same<
         W.ToolCollectionAuthType,
         z.infer<typeof import('./api-schemas/apps.js').ToolCollectionAuthTypeSchema>
@@ -436,6 +444,14 @@ interface Checks {
         W.StartAppScaffoldResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
     >;
+    AppScaffoldDevelopmentTaskRequest: Same<
+        W.AppScaffoldDevelopmentTaskRequest,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskRequestSchema>
+    >;
+    AppScaffoldDevelopmentTask: Same<
+        W.AppScaffoldDevelopmentTask,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
     AppGithubConfiguration: Same<
         W.AppGithubConfiguration,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
@@ -501,6 +517,7 @@ interface Checks {
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldProgressSchema>
     >;
     AppAccessControl: Same<W.AppAccessControl, z.infer<typeof import('./api-schemas/apps.js').AppAccessControlSchema>>;
+    AppMcpProfile: Same<W.AppMcpProfile, z.infer<typeof import('./api-schemas/app-runtime.js').AppMcpProfileSchema>>;
     AppManifestData: Same<
         W.AppManifestData,
         z.infer<typeof import('./api-schemas/app-runtime.js').AppManifestDataSchema>
@@ -545,6 +562,26 @@ interface Checks {
     AppDevelopmentTaskDetails: Same<
         W.AppDevelopmentTaskDetails,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
+    >;
+    AppDevelopmentTaskOutcomeState: Same<
+        W.AppDevelopmentTaskOutcomeState,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    AppDevelopmentTaskOutcome: Same<
+        W.AppDevelopmentTaskOutcome,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    AppDevelopmentTaskVersion: Same<
+        W.AppDevelopmentTaskVersion,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
+    >;
+    AppDevelopmentTaskRetry: Same<
+        W.AppDevelopmentTaskRetry,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
+    >;
+    CreateAppRepoBranchRequest: Same<
+        W.CreateAppRepoBranchRequest,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').CreateAppRepoBranchRequestSchema>
     >;
     AppRepoBranch: Same<W.AppRepoBranch, z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoBranchSchema>>;
     AppPackageEventHook: Same<
@@ -642,6 +679,10 @@ interface Checks {
         W.UpdateAppInstallationToolAllowlistPayload,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationToolAllowlistPayloadSchema>
     >;
+    UpdateAppInstallationToolPermissionsPayload: Same<
+        W.UpdateAppInstallationToolPermissionsPayload,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationToolPermissionsPayloadSchema>
+    >;
     AppInstallationKind: Same<
         W.AppInstallationKind,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppInstallationKindSchema>
@@ -673,9 +714,30 @@ interface Checks {
         W.McpOAuthConnectResponse,
         z.infer<typeof import('./api-schemas/apps.js').McpOAuthConnectResponseSchema>
     >;
+    McpOAuthExchangePayload: Same<
+        W.McpOAuthExchangePayload,
+        z.infer<typeof import('./api-schemas/apps.js').McpOAuthExchangePayloadSchema>
+    >;
     McpOAuthDisconnectResponse: Same<
         W.McpOAuthDisconnectResponse,
         z.infer<typeof import('./api-schemas/apps.js').McpOAuthDisconnectResponseSchema>
+    >;
+    McpStepUpScopeMode: Same<
+        W.McpStepUpScopeMode,
+        z.infer<typeof import('./api-schemas/apps.js').McpStepUpScopeModeSchema>
+    >;
+    AuthorizeRemoteMcpConnectionQuery: Same<
+        W.AuthorizeRemoteMcpConnectionQuery,
+        z.infer<typeof import('./api-schemas/apps.js').AuthorizeRemoteMcpConnectionQuerySchema>
+    >;
+    McpStepUpOutcome: Same<W.McpStepUpOutcome, z.infer<typeof import('./api-schemas/apps.js').McpStepUpOutcomeSchema>>;
+    ReportMcpStepUpOutcomeRequest: Same<
+        W.ReportMcpStepUpOutcomeRequest,
+        z.infer<typeof import('./api-schemas/apps.js').ReportMcpStepUpOutcomeRequestSchema>
+    >;
+    ReportMcpStepUpOutcomeResponse: Same<
+        W.ReportMcpStepUpOutcomeResponse,
+        z.infer<typeof import('./api-schemas/apps.js').ReportMcpStepUpOutcomeResponseSchema>
     >;
     OAuthMetadataResponse: Same<
         W.OAuthMetadataResponse,
@@ -842,6 +904,14 @@ interface Checks {
         W.AuditAggregationResponse,
         z.infer<typeof import('./api-schemas/audit-trail.js').AuditAggregationResponseSchema>
     >;
+    AuditAggregationBatchQuery: Same<
+        W.AuditAggregationBatchQuery,
+        z.infer<typeof import('./api-schemas/audit-trail.js').AuditAggregationBatchQuerySchema>
+    >;
+    AuditAggregationBatchResponse: Same<
+        W.AuditAggregationBatchResponse,
+        z.infer<typeof import('./api-schemas/audit-trail.js').AuditAggregationBatchResponseSchema>
+    >;
     AuditAdoptionFilter: Same<
         W.AuditAdoptionFilter,
         z.infer<typeof import('./api-schemas/audit-trail.js').AuditAdoptionFilterSchema>
@@ -990,6 +1060,238 @@ interface Checks {
         W.ContentQueryResult,
         z.infer<typeof import('./api-schemas/content-query.js').ContentQueryResultSchema>
     >;
+    ExternalContentSource: Same<
+        W.ExternalContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').ExternalContentSourceSchema>
+    >;
+    SharePointContentSource: Same<
+        W.SharePointContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').SharePointContentSourceSchema>
+    >;
+    GoogleDriveContentSourcePermissions: Same<
+        W.GoogleDriveContentSourcePermissions,
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveContentSourcePermissionsSchema>
+    >;
+    SingleGoogleDriveSelection: Same<
+        W.SingleGoogleDriveSelection,
+        z.infer<typeof import('./api-schemas/content-sources.js').SingleGoogleDriveSelectionSchema>
+    >;
+    AllGoogleDrivesSelection: Same<
+        W.AllGoogleDrivesSelection,
+        z.infer<typeof import('./api-schemas/content-sources.js').AllGoogleDrivesSelectionSchema>
+    >;
+    GoogleDrivePermissionOptions: Same<
+        W.GoogleDrivePermissionOptions,
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDrivePermissionOptionsSchema>
+    >;
+    SharePointPermissionOptions: Same<
+        W.SharePointPermissionOptions,
+        z.infer<typeof import('./api-schemas/content-sources.js').SharePointPermissionOptionsSchema>
+    >;
+    GoogleDriveSelection: Same<
+        W.GoogleDriveSelection,
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveSelectionSchema>
+    >;
+    GoogleDriveReaderConfig: Same<
+        W.GoogleDriveReaderConfig,
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveReaderConfigSchema>
+    >;
+    GoogleDriveReader: Same<
+        W.GoogleDriveReader,
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveReaderSchema>
+    >;
+    GoogleDriveContentSource: Same<
+        W.GoogleDriveContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveContentSourceSchema>
+    >;
+    CreateGoogleDriveContentSourcePayload: Same<
+        W.CreateGoogleDriveContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateGoogleDriveContentSourcePayloadSchema>
+    >;
+    BoxContentSource: Same<
+        W.BoxContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').BoxContentSourceSchema>
+    >;
+    ContentSourcePermissionSettings: Same<
+        W.ContentSourcePermissionSettings,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourcePermissionSettingsSchema>
+    >;
+    ContentSourcePermissionStatus: Same<
+        W.ContentSourcePermissionStatus,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourcePermissionStatusSchema>
+    >;
+    ProjectContentSourcePermissions: Same<
+        W.ProjectContentSourcePermissions,
+        z.infer<typeof import('./api-schemas/content-sources.js').ProjectContentSourcePermissionsSchema>
+    >;
+    SharePointContentSourcePermissions: Same<
+        W.SharePointContentSourcePermissions,
+        z.infer<typeof import('./api-schemas/content-sources.js').SharePointContentSourcePermissionsSchema>
+    >;
+    ContentSourceSyncSettings: Same<
+        W.ContentSourceSyncSettings,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSyncSettingsSchema>
+    >;
+    CreateContentSourcePayload: Same<
+        W.CreateContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateContentSourcePayloadSchema>
+    >;
+    CreateSharePointContentSourcePayload: Same<
+        W.CreateSharePointContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateSharePointContentSourcePayloadSchema>
+    >;
+    CreateBoxContentSourcePayload: Same<
+        W.CreateBoxContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateBoxContentSourcePayloadSchema>
+    >;
+    UpdateContentSourcePayload: Same<
+        W.UpdateContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').UpdateContentSourcePayloadSchema>
+    >;
+    SyncContentSourcePayload: Same<
+        W.SyncContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').SyncContentSourcePayloadSchema>
+    >;
+    ContentSourceStatus: Same<
+        W.ContentSourceStatus,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceStatusSchema>
+    >;
+    ContentSourceNotificationStatus: Same<
+        W.ContentSourceNotificationStatus,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceNotificationStatusSchema>
+    >;
+    ContentSourceSyncRound: Same<
+        W.ContentSourceSyncRound,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSyncRoundSchema>
+    >;
+    ContentSourceSyncCounts: Same<
+        W.ContentSourceSyncCounts,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSyncCountsSchema>
+    >;
+    ContentSourceSummary: Same<
+        W.ContentSourceSummary,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSummarySchema>
+    >;
+    ContentSourceRoundSummary: Same<
+        W.ContentSourceRoundSummary,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceRoundSummarySchema>
+    >;
+    ContentSourceReport: Same<
+        W.ContentSourceReport,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportSchema>
+    >;
+    ContentSourceReportEntry: Same<
+        W.ContentSourceReportEntry,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportEntrySchema>
+    >;
+    ContentSourceReportAction: Same<
+        W.ContentSourceReportAction,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportActionSchema>
+    >;
+    ContentSourceReportQuery: Same<
+        W.ContentSourceReportQuery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportQuerySchema>
+    >;
+    DiscoverContentSourceSitePayload: Same<
+        W.DiscoverContentSourceSitePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceSitePayloadSchema>
+    >;
+    DiscoverContentSourceSchemaPayload: Same<
+        W.DiscoverContentSourceSchemaPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceSchemaPayloadSchema>
+    >;
+    DiscoverContentSourceSamplePayload: Same<
+        W.DiscoverContentSourceSamplePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceSamplePayloadSchema>
+    >;
+    DiscoverContentSourceFoldersPayload: Same<
+        W.DiscoverContentSourceFoldersPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceFoldersPayloadSchema>
+    >;
+    InspectContentSourceFoldersPayload: Same<
+        W.InspectContentSourceFoldersPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceFoldersPayloadSchema>
+    >;
+    InspectContentSourceSchemaPayload: Same<
+        W.InspectContentSourceSchemaPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceSchemaPayloadSchema>
+    >;
+    InspectContentSourceSamplePayload: Same<
+        W.InspectContentSourceSamplePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceSamplePayloadSchema>
+    >;
+    DiscoverContentSourceFilePayload: Same<
+        W.DiscoverContentSourceFilePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceFilePayloadSchema>
+    >;
+    InspectContentSourceFilePayload: Same<
+        W.InspectContentSourceFilePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceFilePayloadSchema>
+    >;
+    ContentSourceFileDownload: Same<
+        W.ContentSourceFileDownload,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFileDownloadSchema>
+    >;
+    ContentSourceRoot: Same<
+        W.ContentSourceRoot,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceRootSchema>
+    >;
+    ContentSourceRootsDiscovery: Same<
+        W.ContentSourceRootsDiscovery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceRootsDiscoverySchema>
+    >;
+    ContentSourceSiteDiscovery: Same<
+        W.ContentSourceSiteDiscovery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSiteDiscoverySchema>
+    >;
+    ContentSourceLibrary: Same<
+        W.ContentSourceLibrary,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceLibrarySchema>
+    >;
+    ContentSourceFoldersDiscovery: Same<
+        W.ContentSourceFoldersDiscovery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFoldersDiscoverySchema>
+    >;
+    ContentSourceFolder: Same<
+        W.ContentSourceFolder,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFolderSchema>
+    >;
+    ContentSourceSchemaDiscovery: Same<
+        W.ContentSourceSchemaDiscovery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSchemaDiscoverySchema>
+    >;
+    ContentSourceContentType: Same<
+        W.ContentSourceContentType,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceContentTypeSchema>
+    >;
+    ContentSourceColumn: Same<
+        W.ContentSourceColumn,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceColumnSchema>
+    >;
+    ContentSourceColumnType: Same<
+        W.ContentSourceColumnType,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceColumnTypeSchema>
+    >;
+    ContentSourceSampleDiscovery: Same<
+        W.ContentSourceSampleDiscovery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSampleDiscoverySchema>
+    >;
+    ContentSourceSampleFile: Same<
+        W.ContentSourceSampleFile,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSampleFileSchema>
+    >;
+    ContentSourceContentTypeCount: Same<
+        W.ContentSourceContentTypeCount,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceContentTypeCountSchema>
+    >;
+    InferenceBudgetSettings: Same<
+        W.InferenceBudgetSettings,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').InferenceBudgetSettingsSchema>
+    >;
+    UpdateInferenceBudget: Same<
+        W.UpdateInferenceBudget,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').UpdateInferenceBudgetSchema>
+    >;
     CostAnalyticsQuery: Same<
         W.CostAnalyticsQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostAnalyticsQuerySchema>
@@ -1032,6 +1334,79 @@ interface Checks {
         W.CostRunPriceResponse,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostRunPriceResponseSchema>
     >;
+    ObjectIntakeCostQuery: Same<
+        W.ObjectIntakeCostQuery,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').ObjectIntakeCostQuerySchema>
+    >;
+    IntakeRunCost: Same<W.IntakeRunCost, z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeRunCostSchema>>;
+    IntakeCostVersion: Same<
+        W.IntakeCostVersion,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostVersionSchema>
+    >;
+    ObjectIntakeCostResponse: Same<
+        W.ObjectIntakeCostResponse,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').ObjectIntakeCostResponseSchema>
+    >;
+    IntakeCostSummaryQuery: Same<
+        W.IntakeCostSummaryQuery,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostSummaryQuerySchema>
+    >;
+    IntakeCostTotals: Same<
+        W.IntakeCostTotals,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostTotalsSchema>
+    >;
+    IntakeCostTimePoint: Same<
+        W.IntakeCostTimePoint,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostTimePointSchema>
+    >;
+    IntakeCostPerPage: Same<
+        W.IntakeCostPerPage,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostPerPageSchema>
+    >;
+    IntakeCostByContentType: Same<
+        W.IntakeCostByContentType,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostByContentTypeSchema>
+    >;
+    IntakeCostByContentNature: Same<
+        W.IntakeCostByContentNature,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostByContentNatureSchema>
+    >;
+    IntakeCostByOutcome: Same<
+        W.IntakeCostByOutcome,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostByOutcomeSchema>
+    >;
+    IntakeCostDocument: Same<
+        W.IntakeCostDocument,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostDocumentSchema>
+    >;
+    IntakeCostSummaryResponse: Same<
+        W.IntakeCostSummaryResponse,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostSummaryResponseSchema>
+    >;
+    CustomRoleDefinition: Same<
+        W.CustomRoleDefinition,
+        z.infer<typeof import('./api-schemas/custom-roles.js').CustomRoleDefinitionSchema>
+    >;
+    CustomRoleDefinitionArray: Same<
+        W.CustomRoleDefinitionArray,
+        z.infer<typeof import('./api-schemas/custom-roles.js').CustomRoleDefinitionArraySchema>
+    >;
+    PermissionArray: Same<
+        W.PermissionArray,
+        z.infer<typeof import('./api-schemas/custom-roles.js').PermissionArraySchema>
+    >;
+    CreateCustomRolePayload: Same<
+        W.CreateCustomRolePayload,
+        z.infer<typeof import('./api-schemas/custom-roles.js').CreateCustomRolePayloadSchema>
+    >;
+    UpdateCustomRolePayload: Same<
+        W.UpdateCustomRolePayload,
+        z.infer<typeof import('./api-schemas/custom-roles.js').UpdateCustomRolePayloadSchema>
+    >;
+    AssignableRoleName: Same<
+        W.AssignableRoleName,
+        z.infer<typeof import('./api-schemas/apikey.js').AssignableRoleNameSchema>
+    >;
     DataColumnType: Same<W.DataColumnType, z.infer<typeof import('./api-schemas/data-store.js').DataColumnTypeSchema>>;
     SemanticColumnType: Same<
         W.SemanticColumnType,
@@ -1066,6 +1441,26 @@ interface Checks {
         W.DataStoreStatus,
         z.infer<typeof import('./api-schemas/data-store.js').DataStoreStatusSchema>
     >;
+    DataStoreStorageFormat: Same<
+        W.DataStoreStorageFormat,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatSchema>
+    >;
+    DataStoreStorageFormatArray: Same<
+        W.DataStoreStorageFormatArray,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatArraySchema>
+    >;
+    DataStoreDataWriteVersioning: Same<
+        W.DataStoreDataWriteVersioning,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreDataWriteVersioningSchema>
+    >;
+    DataStoreVersioning: Same<
+        W.DataStoreVersioning,
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreVersioningSchema>
+    >;
+    UpdateDataStorePayload: Same<
+        W.UpdateDataStorePayload,
+        z.infer<typeof import('./api-schemas/data-store.js').UpdateDataStorePayloadSchema>
+    >;
     DataStoreItem: Same<W.DataStoreItem, z.infer<typeof import('./api-schemas/data-store.js').DataStoreItemSchema>>;
     DataStore: Same<W.DataStore, z.infer<typeof import('./api-schemas/data-store.js').DataStoreSchema>>;
     DataStoreVersionTableState: Same<
@@ -1083,6 +1478,26 @@ interface Checks {
     GetDataStoreTableQuery: Same<
         W.GetDataStoreTableQuery,
         z.infer<typeof import('./api-schemas/data-store.js').GetDataStoreTableQuerySchema>
+    >;
+    GetDataStoreSchemaQuery: Same<
+        W.GetDataStoreSchemaQuery,
+        z.infer<typeof import('./api-schemas/data-store.js').GetDataStoreSchemaQuerySchema>
+    >;
+    ListDataStoreSchemaHistoryQuery: Same<
+        W.ListDataStoreSchemaHistoryQuery,
+        z.infer<typeof import('./api-schemas/data-store.js').ListDataStoreSchemaHistoryQuerySchema>
+    >;
+    CreateDataStoreDownloadUrlQuery: Same<
+        W.CreateDataStoreDownloadUrlQuery,
+        z.infer<typeof import('./api-schemas/data-store.js').CreateDataStoreDownloadUrlQuerySchema>
+    >;
+    ListDashboardsQuery: Same<
+        W.ListDashboardsQuery,
+        z.infer<typeof import('./api-schemas/dashboard.js').ListDashboardsQuerySchema>
+    >;
+    ListDashboardVersionsQuery: Same<
+        W.ListDashboardVersionsQuery,
+        z.infer<typeof import('./api-schemas/dashboard.js').ListDashboardVersionsQuerySchema>
     >;
     ImportStatus: Same<W.ImportStatus, z.infer<typeof import('./api-schemas/data-store.js').ImportStatusSchema>>;
     ImportJob: Same<W.ImportJob, z.infer<typeof import('./api-schemas/data-store.js').ImportJobSchema>>;
@@ -1105,6 +1520,30 @@ interface Checks {
     BatchQueryPayload: Same<
         W.BatchQueryPayload,
         z.infer<typeof import('./api-schemas/data-store.js').BatchQueryPayloadSchema>
+    >;
+    AlterTableAddColumnOperation: Same<
+        W.AlterTableAddColumnOperation,
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableAddColumnOperationSchema>
+    >;
+    AlterTableDropColumnOperation: Same<
+        W.AlterTableDropColumnOperation,
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableDropColumnOperationSchema>
+    >;
+    AlterTableRenameColumnOperation: Same<
+        W.AlterTableRenameColumnOperation,
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableRenameColumnOperationSchema>
+    >;
+    AlterTableModifyColumnOperation: Same<
+        W.AlterTableModifyColumnOperation,
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableModifyColumnOperationSchema>
+    >;
+    AlterTableAddForeignKeyOperation: Same<
+        W.AlterTableAddForeignKeyOperation,
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableAddForeignKeyOperationSchema>
+    >;
+    AlterTableDropForeignKeyOperation: Same<
+        W.AlterTableDropForeignKeyOperation,
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableDropForeignKeyOperationSchema>
     >;
     AlterTableOperation: Same<
         W.AlterTableOperation,
@@ -1192,6 +1631,10 @@ interface Checks {
         W.DashboardArchiveResult,
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardArchiveResultSchema>
     >;
+    DashboardBulkIdsPayload: Same<
+        W.DashboardBulkIdsPayload,
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardBulkIdsPayloadSchema>
+    >;
     DashboardBulkArchiveResult: Same<
         W.DashboardBulkArchiveResult,
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardBulkArchiveResultSchema>
@@ -1243,6 +1686,14 @@ interface Checks {
         W.DashboardElasticsearchDsl,
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchDslSchema>
     >;
+    DashboardElasticsearchHitsMapping: Same<
+        W.DashboardElasticsearchHitsMapping,
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchHitsMappingSchema>
+    >;
+    DashboardElasticsearchAggregationBucketsMapping: Same<
+        W.DashboardElasticsearchAggregationBucketsMapping,
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchAggregationBucketsMappingSchema>
+    >;
     DashboardElasticsearchResultMapping: Same<
         W.DashboardElasticsearchResultMapping,
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchResultMappingSchema>
@@ -1272,6 +1723,26 @@ interface Checks {
     UpdateDashboardPayload: Same<
         W.UpdateDashboardPayload,
         z.infer<typeof import('./api-schemas/dashboard.js').UpdateDashboardPayloadSchema>
+    >;
+    ExportDashboardPayload: Same<
+        W.ExportDashboardPayload,
+        z.infer<typeof import('./api-schemas/dashboard.js').ExportDashboardPayloadSchema>
+    >;
+    ExportDashboardPreviewPayload: Same<
+        W.ExportDashboardPreviewPayload,
+        z.infer<typeof import('./api-schemas/dashboard.js').ExportDashboardPreviewPayloadSchema>
+    >;
+    DashboardExportStatus: Same<
+        W.DashboardExportStatus,
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardExportStatusSchema>
+    >;
+    DashboardExportError: Same<
+        W.DashboardExportError,
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardExportErrorSchema>
+    >;
+    DashboardExport: Same<
+        W.DashboardExport,
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardExportSchema>
     >;
     DashboardVersion: Same<
         W.DashboardVersion,
@@ -1479,6 +1950,10 @@ interface Checks {
         W.ExecutionEnvironmentSettings,
         z.infer<typeof import('./api-schemas/environment.js').ExecutionEnvironmentSettingsSchema>
     >;
+    OpenAICompatibleApi: Same<
+        W.OpenAICompatibleApi,
+        z.infer<typeof import('./api-schemas/environment.js').OpenAICompatibleApiSchema>
+    >;
     ExecutionEnvironment: Same<
         W.ExecutionEnvironment,
         z.infer<typeof import('./api-schemas/environment.js').ExecutionEnvironmentSchema>
@@ -1541,6 +2016,10 @@ interface Checks {
     InferenceProfile: Same<
         W.InferenceProfile,
         z.infer<typeof import('./api-schemas/inference-profile.js').InferenceProfileSchema>
+    >;
+    InferenceProfileInvocation: Same<
+        W.InferenceProfileInvocation,
+        z.infer<typeof import('./api-schemas/inference-profile.js').InferenceProfileInvocationSchema>
     >;
     InferenceProfileSnapshot: Same<
         W.InferenceProfileSnapshot,
@@ -1670,9 +2149,33 @@ interface Checks {
         W.ConversationStripOptions,
         z.infer<typeof import('./api-schemas/interaction.js').ConversationStripOptionsSchema>
     >;
+    CompactConversationOptions: Same<
+        W.CompactConversationOptions,
+        z.infer<typeof import('./api-schemas/interaction.js').CompactConversationOptionsSchema>
+    >;
     CatalogInteractionRef: Same<
         W.CatalogInteractionRef,
         z.infer<typeof import('./api-schemas/interaction.js').CatalogInteractionRefSchema>
+    >;
+    CatalogAgentSearchQuery: Same<
+        W.CatalogAgentSearchQuery,
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogAgentSearchQuerySchema>
+    >;
+    CatalogCallSearchQuery: Same<
+        W.CatalogCallSearchQuery,
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogCallSearchQuerySchema>
+    >;
+    CatalogSearchInteractionRef: Same<
+        W.CatalogSearchInteractionRef,
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogSearchInteractionRefSchema>
+    >;
+    CatalogTagCount: Same<
+        W.CatalogTagCount,
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogTagCountSchema>
+    >;
+    CatalogSearchResult: Same<
+        W.CatalogSearchResult,
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogSearchResultSchema>
     >;
     ExecuteNamedInteractionQuery: Same<
         W.ExecuteNamedInteractionQuery,
@@ -1686,6 +2189,10 @@ interface Checks {
     ResolveInteractionQuery: Same<
         W.ResolveInteractionQuery,
         z.infer<typeof import('./api-schemas/interaction.js').ResolveInteractionQuerySchema>
+    >;
+    DeleteInteractionQuery: Same<
+        W.DeleteInteractionQuery,
+        z.infer<typeof import('./api-schemas/interaction.js').DeleteInteractionQuerySchema>
     >;
     InCodePrompt: Same<W.InCodePrompt, z.infer<typeof import('./api-schemas/interaction.js').InCodePromptSchema>>;
     InCodeInteraction: Same<
@@ -1763,6 +2270,10 @@ interface Checks {
     AgentRunnerOptions: Same<
         W.AgentRunnerOptions,
         z.infer<typeof import('./api-schemas/interaction.js').AgentRunnerOptionsSchema>
+    >;
+    AgentA2AOptions: Same<
+        W.AgentA2AOptions,
+        z.infer<typeof import('./api-schemas/agent-a2a.js').AgentA2AOptionsSchema>
     >;
     InitialToolCall: Same<
         W.InitialToolCall,
@@ -1847,10 +2358,6 @@ interface Checks {
         W.InteractionExecutionConfiguration,
         z.infer<typeof import('./api-schemas/store.js').InteractionExecutionConfigurationSchema>
     >;
-    GenerateInteractionPayload: Same<
-        W.GenerateInteractionPayload,
-        z.infer<typeof import('./api-schemas/interaction.js').GenerateInteractionPayloadSchema>
-    >;
     GenerateTestDataPayload: Same<
         W.GenerateTestDataPayload,
         z.infer<typeof import('./api-schemas/interaction.js').GenerateTestDataPayloadSchema>
@@ -1858,30 +2365,6 @@ interface Checks {
     GeneratedTestDataRecord: Same<
         W.GeneratedTestDataRecord,
         z.infer<typeof import('./api-schemas/interaction.js').GeneratedTestDataRecordSchema>
-    >;
-    ImprovePromptPayloadConfig: Same<
-        W.ImprovePromptPayloadConfig,
-        z.infer<typeof import('./api-schemas/interaction.js').ImprovePromptPayloadConfigSchema>
-    >;
-    ImprovePromptPayload: Same<
-        W.ImprovePromptPayload,
-        z.infer<typeof import('./api-schemas/interaction.js').ImprovePromptPayloadSchema>
-    >;
-    GeneratedInteractionPromptTemplate: Same<
-        W.GeneratedInteractionPromptTemplate,
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionPromptTemplateSchema>
-    >;
-    GeneratedInteractionPromptSegment: Same<
-        W.GeneratedInteractionPromptSegment,
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionPromptSegmentSchema>
-    >;
-    GeneratedInteractionDefinition: Same<
-        W.GeneratedInteractionDefinition,
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionDefinitionSchema>
-    >;
-    PromptImprovementResponse: Same<
-        W.PromptImprovementResponse,
-        z.infer<typeof import('./api-schemas/interaction.js').PromptImprovementResponseSchema>
     >;
     RateLimitRequestPayload: Same<
         W.RateLimitRequestPayload,
@@ -1918,6 +2401,79 @@ interface Checks {
     StripeBillingDisabled: Same<
         W.StripeBillingDisabled,
         z.infer<typeof import('./api-schemas/account.js').StripeBillingDisabledSchema>
+    >;
+    NotificationSigning: Same<
+        W.NotificationSigning,
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningSchema>
+    >;
+    NotificationSigningMutationResponse: Same<
+        W.NotificationSigningMutationResponse,
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningMutationResponseSchema>
+    >;
+    NotificationKind: Same<
+        W.NotificationKind,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationKindSchema>
+    >;
+    NotificationCategory: Same<
+        W.NotificationCategory,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationCategorySchema>
+    >;
+    NotificationChannel: Same<
+        W.NotificationChannel,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationChannelSchema>
+    >;
+    NotificationRef: Same<
+        W.NotificationRef,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationRefSchema>
+    >;
+    NotificationOccurrenceAck: Same<
+        W.NotificationOccurrenceAck,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationOccurrenceAckSchema>
+    >;
+    NotificationPayload: Same<
+        W.NotificationPayload,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationPayloadSchema>
+    >;
+    Notification: Same<W.Notification, z.infer<typeof import('./api-schemas/notifications.js').NotificationSchema>>;
+    ListNotificationsQuery: Same<
+        W.ListNotificationsQuery,
+        z.infer<typeof import('./api-schemas/notifications.js').ListNotificationsQuerySchema>
+    >;
+    ListNotificationsResponse: Same<
+        W.ListNotificationsResponse,
+        z.infer<typeof import('./api-schemas/notifications.js').ListNotificationsResponseSchema>
+    >;
+    NotificationCounts: Same<
+        W.NotificationCounts,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationCountsSchema>
+    >;
+    MarkNotificationsReadPayload: Same<
+        W.MarkNotificationsReadPayload,
+        z.infer<typeof import('./api-schemas/notifications.js').MarkNotificationsReadPayloadSchema>
+    >;
+    MarkAllNotificationsReadPayload: Same<
+        W.MarkAllNotificationsReadPayload,
+        z.infer<typeof import('./api-schemas/notifications.js').MarkAllNotificationsReadPayloadSchema>
+    >;
+    ArchiveNotificationsPayload: Same<
+        W.ArchiveNotificationsPayload,
+        z.infer<typeof import('./api-schemas/notifications.js').ArchiveNotificationsPayloadSchema>
+    >;
+    NotificationUpdateResult: Same<
+        W.NotificationUpdateResult,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationUpdateResultSchema>
+    >;
+    NotificationChannelPreferences: Same<
+        W.NotificationChannelPreferences,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationChannelPreferencesSchema>
+    >;
+    NotificationPreferences: Same<
+        W.NotificationPreferences,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationPreferencesSchema>
+    >;
+    NotificationStreamEvent: Same<
+        W.NotificationStreamEvent,
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationStreamEventSchema>
     >;
     OAuthClientType: Same<
         W.OAuthClientType,
@@ -2073,6 +2629,14 @@ interface Checks {
         W.OAuthLoginUserNotFoundResponse,
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginUserNotFoundResponseSchema>
     >;
+    OAuthLoginRequestNotFoundResponse: Same<
+        W.OAuthLoginRequestNotFoundResponse,
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginRequestNotFoundResponseSchema>
+    >;
+    OAuthLoginNotFoundResponse: Same<
+        W.OAuthLoginNotFoundResponse,
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginNotFoundResponseSchema>
+    >;
     OidcFederationConnectionPayload: Same<
         W.OidcFederationConnectionPayload,
         z.infer<typeof import('./api-schemas/oauth-server.js').OidcFederationConnectionPayloadSchema>
@@ -2122,6 +2686,10 @@ interface Checks {
         W.OAuthProviderExchangePayload,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderExchangePayloadSchema>
     >;
+    OAuthProviderTokenRequest: Same<
+        W.OAuthProviderTokenRequest,
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderTokenRequestSchema>
+    >;
     SortOrder: Same<W.SortOrder, z.infer<typeof import('./api-schemas/interaction.js').SortOrderSchema>>;
     SortOption: Same<W.SortOption, z.infer<typeof import('./api-schemas/interaction.js').SortOptionSchema>>;
     RunSearchPayload: Same<
@@ -2159,6 +2727,10 @@ interface Checks {
     PendingAskStatus: Same<
         W.PendingAskStatus,
         z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskStatusSchema>
+    >;
+    PendingAskDelivery: Same<
+        W.PendingAskDelivery,
+        z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskDeliverySchema>
     >;
     PendingAskData: Same<
         W.PendingAskData,
@@ -2271,6 +2843,14 @@ interface Checks {
         W.AppEventDeliveryTargetInput,
         z.infer<typeof import('./api-schemas/events.js').AppEventDeliveryTargetInputSchema>
     >;
+    IntakeMediaAnalysisOverride: Same<
+        W.IntakeMediaAnalysisOverride,
+        z.infer<typeof import('./api-schemas/events.js').IntakeMediaAnalysisOverrideSchema>
+    >;
+    IntakeMediaAnalysisOverrides: Same<
+        W.IntakeMediaAnalysisOverrides,
+        z.infer<typeof import('./api-schemas/events.js').IntakeMediaAnalysisOverridesSchema>
+    >;
     EventDeliveryIntentSummary: Same<
         W.EventDeliveryIntentSummary,
         z.infer<typeof import('./api-schemas/events.js').EventDeliveryIntentSummarySchema>
@@ -2294,6 +2874,60 @@ interface Checks {
     StreamEventDeliveriesQuery: Same<
         W.StreamEventDeliveriesQuery,
         z.infer<typeof import('./api-schemas/events.js').StreamEventDeliveriesQuerySchema>
+    >;
+    EventFeedType: Same<W.EventFeedType, z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>>;
+    DocumentIntakeFinishedEventData: Same<
+        W.DocumentIntakeFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    AgentRunCompletedEventData: Same<
+        W.AgentRunCompletedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    DataImportFinishedEventData: Same<
+        W.DataImportFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
+    >;
+    DashboardExportFinishedEventData: Same<
+        W.DashboardExportFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
+    DocumentIntakeFinishedFeedItem: Same<
+        W.DocumentIntakeFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    AgentRunCompletedFeedItem: Same<
+        W.AgentRunCompletedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    AgentRunFeedStatus: Same<
+        W.AgentRunFeedStatus,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    AgentRunStatusChangedEventData: Same<
+        W.AgentRunStatusChangedEventData,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    AgentRunStatusChangedFeedItem: Same<
+        W.AgentRunStatusChangedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
+    DataImportFinishedFeedItem: Same<
+        W.DataImportFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    DashboardExportFinishedFeedItem: Same<
+        W.DashboardExportFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
+    >;
+    EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
+    PollEventFeedPayload: Same<
+        W.PollEventFeedPayload,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    PollEventFeedResponse: Same<
+        W.PollEventFeedResponse,
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
     >;
     EventDeliveryQueueSortField: Same<
         W.EventDeliveryQueueSortField,
@@ -2665,6 +3299,27 @@ interface Checks {
         z.infer<typeof import('./api-schemas/interaction.js').ComputeRunFacetsResponseSchema>
     >;
     SecretKind: Same<W.SecretKind, z.infer<typeof import('./api-schemas/secrets.js').SecretKindSchema>>;
+    ToolSecretName: Same<W.ToolSecretName, z.infer<typeof import('./api-schemas/secrets.js').ToolSecretNameSchema>>;
+    ToolSecretApprovalTarget: Same<
+        W.ToolSecretApprovalTarget,
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetSchema>
+    >;
+    ToolSecretApprovalTargetsResponse: Same<
+        W.ToolSecretApprovalTargetsResponse,
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetsResponseSchema>
+    >;
+    ToolSecretDetails: Same<
+        W.ToolSecretDetails,
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretDetailsSchema>
+    >;
+    CreateToolSecret: Same<
+        W.CreateToolSecret,
+        z.infer<typeof import('./api-schemas/secrets.js').CreateToolSecretSchema>
+    >;
+    UpdateToolSecret: Same<
+        W.UpdateToolSecret,
+        z.infer<typeof import('./api-schemas/secrets.js').UpdateToolSecretSchema>
+    >;
     SecretProjectQuery: Same<
         W.SecretProjectQuery,
         z.infer<typeof import('./api-schemas/secrets.js').SecretProjectQuerySchema>
@@ -2693,6 +3348,196 @@ interface Checks {
     DeleteSecretResponse: Same<
         W.DeleteSecretResponse,
         z.infer<typeof import('./api-schemas/secrets.js').DeleteSecretResponseSchema>
+    >;
+    ManagedSharePointLibrary: Same<
+        W.ManagedSharePointLibrary,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ManagedSharePointLibrarySchema>
+    >;
+    SharePointLibraryPathParams: Same<
+        W.SharePointLibraryPathParams,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryPathParamsSchema>
+    >;
+    ApproveSharePointLibraryPayload: Same<
+        W.ApproveSharePointLibraryPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ApproveSharePointLibraryPayloadSchema>
+    >;
+    ConfigureSharePointLibraryReaderPayload: Same<
+        W.ConfigureSharePointLibraryReaderPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ConfigureSharePointLibraryReaderPayloadSchema>
+    >;
+    SharePointLibraryApproval: Same<
+        W.SharePointLibraryApproval,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryApprovalSchema>
+    >;
+    SharePointLibraryConnection: Same<
+        W.SharePointLibraryConnection,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryConnectionSchema>
+    >;
+    SharePointLibraryConnectionArray: Same<
+        W.SharePointLibraryConnectionArray,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryConnectionArraySchema>
+    >;
+    ProjectSharePointLibraryResponse: Same<
+        W.ProjectSharePointLibraryResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ProjectSharePointLibraryResponseSchema>
+    >;
+    BeginSharePointOrganizationLinkPayload: Same<
+        W.BeginSharePointOrganizationLinkPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').BeginSharePointOrganizationLinkPayloadSchema>
+    >;
+    CompleteSharePointOrganizationLinkPayload: Same<
+        W.CompleteSharePointOrganizationLinkPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteSharePointOrganizationLinkPayloadSchema>
+    >;
+    SharePointOrganizationLinkAttempt: Same<
+        W.SharePointOrganizationLinkAttempt,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationLinkAttemptSchema>
+    >;
+    SharePointOrganizations: Same<
+        W.SharePointOrganizations,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationsSchema>
+    >;
+    SharePointOrganization: Same<
+        W.SharePointOrganization,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationSchema>
+    >;
+    ConfigureSharePointOrganizationReaderPayload: Same<
+        W.ConfigureSharePointOrganizationReaderPayload,
+        z.infer<
+            typeof import('./api-schemas/sharepoint-onboarding.js').ConfigureSharePointOrganizationReaderPayloadSchema
+        >
+    >;
+    SharePointOrganizationReader: Same<
+        W.SharePointOrganizationReader,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationReaderSchema>
+    >;
+    SharePointOnboardingCapabilities: Same<
+        W.SharePointOnboardingCapabilities,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOnboardingCapabilitiesSchema>
+    >;
+    SharePointTrialAuthorizeUrlQuery: Same<
+        W.SharePointTrialAuthorizeUrlQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlQuerySchema>
+    >;
+    SharePointTrialAuthorizeUrlResponse: Same<
+        W.SharePointTrialAuthorizeUrlResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlResponseSchema>
+    >;
+    SharePointTrialExchangePayload: Same<
+        W.SharePointTrialExchangePayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialExchangePayloadSchema>
+    >;
+    SharePointTrialSession: Same<
+        W.SharePointTrialSession,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSessionSchema>
+    >;
+    SharePointTrialSitesQuery: Same<
+        W.SharePointTrialSitesQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesQuerySchema>
+    >;
+    SharePointTrialSite: Same<
+        W.SharePointTrialSite,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSiteSchema>
+    >;
+    SharePointTrialSitesResponse: Same<
+        W.SharePointTrialSitesResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesResponseSchema>
+    >;
+    SharePointTrialLibrariesQuery: Same<
+        W.SharePointTrialLibrariesQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesQuerySchema>
+    >;
+    SharePointTrialLibrary: Same<
+        W.SharePointTrialLibrary,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrarySchema>
+    >;
+    SharePointTrialLibrariesResponse: Same<
+        W.SharePointTrialLibrariesResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesResponseSchema>
+    >;
+    SharePointTrialBootstrapPayload: Same<
+        W.SharePointTrialBootstrapPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapPayloadSchema>
+    >;
+    SharePointTrialBootstrapResponse: Same<
+        W.SharePointTrialBootstrapResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapResponseSchema>
+    >;
+    SharePointDiscoveredTypeCount: Same<
+        W.SharePointDiscoveredTypeCount,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointDiscoveredTypeCountSchema>
+    >;
+    SharePointEntryLibraryStatus: Same<
+        W.SharePointEntryLibraryStatus,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointEntryLibraryStatusSchema>
+    >;
+    SharePointLibraryQuickSearchPayload: Same<
+        W.SharePointLibraryQuickSearchPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchPayloadSchema>
+    >;
+    SharePointLibraryQuickSearchHit: Same<
+        W.SharePointLibraryQuickSearchHit,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchHitSchema>
+    >;
+    SharePointLibraryQuickSearchResponse: Same<
+        W.SharePointLibraryQuickSearchResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchResponseSchema>
+    >;
+    CompleteInteractiveSharePointLinkPayload: Same<
+        W.CompleteInteractiveSharePointLinkPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteInteractiveSharePointLinkPayloadSchema>
+    >;
+    SharePointSiteGrantCommandsQuery: Same<
+        W.SharePointSiteGrantCommandsQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsQuerySchema>
+    >;
+    SharePointSiteGrantCommands: Same<
+        W.SharePointSiteGrantCommands,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsSchema>
+    >;
+    SharePointGrantSiteAccessPayload: Same<
+        W.SharePointGrantSiteAccessPayload,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessPayloadSchema>
+    >;
+    SharePointGrantSiteAccessResponse: Same<
+        W.SharePointGrantSiteAccessResponse,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessResponseSchema>
+    >;
+    SharePointRegion: Same<
+        W.SharePointRegion,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointRegionSchema>
+    >;
+    SharePointLibraryContext: Same<
+        W.SharePointLibraryContext,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryContextSchema>
+    >;
+    SharePointLibraryReceipt: Same<
+        W.SharePointLibraryReceipt,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryReceiptSchema>
+    >;
+    SharePointLibraryRequest: Same<
+        W.SharePointLibraryRequest,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryRequestSchema>
+    >;
+    SharePointLibraryRequests: Same<
+        W.SharePointLibraryRequests,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryRequestsSchema>
+    >;
+    SharePointLibraryRequestsQuery: Same<
+        W.SharePointLibraryRequestsQuery,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryRequestsQuerySchema>
+    >;
+    SharePointRequestProject: Same<
+        W.SharePointRequestProject,
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointRequestProjectSchema>
+    >;
+    SubscriptionWorkflowDefinition: Same<
+        W.SubscriptionWorkflowDefinition,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').SubscriptionWorkflowDefinitionSchema>
+    >;
+    SubscriptionWorkflowCatalog: Same<
+        W.SubscriptionWorkflowCatalog,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').SubscriptionWorkflowCatalogSchema>
     >;
     AgentToolApprovalMode: Same<
         W.AgentToolApprovalMode,
@@ -2725,6 +3570,10 @@ interface Checks {
     BindRunWorkflowPayload: Same<
         W.BindRunWorkflowPayload,
         z.infer<typeof import('./api-schemas/workflow-runs.js').BindRunWorkflowPayloadSchema>
+    >;
+    TerminateAgentRunQuery: Same<
+        W.TerminateAgentRunQuery,
+        z.infer<typeof import('./api-schemas/agent-runs.js').TerminateAgentRunQuerySchema>
     >;
     TerminateAgentRunResponse: Same<
         W.TerminateAgentRunResponse,
@@ -2903,6 +3752,10 @@ interface Checks {
         W.CollectionMembersUpdatePayload,
         z.infer<typeof import('./api-schemas/content.js').CollectionMembersUpdatePayloadSchema>
     >;
+    CollectionPermissionsPayload: Same<
+        W.CollectionPermissionsPayload,
+        z.infer<typeof import('./api-schemas/content.js').CollectionPermissionsPayloadSchema>
+    >;
     CollectionChildrenUpdatePayload: Same<
         W.CollectionChildrenUpdatePayload,
         z.infer<typeof import('./api-schemas/content.js').CollectionChildrenUpdatePayloadSchema>
@@ -2931,6 +3784,10 @@ interface Checks {
     PendingMcpConnection: Same<
         W.PendingMcpConnection,
         z.infer<typeof import('./api-schemas/interaction.js').PendingMcpConnectionSchema>
+    >;
+    HeldMcpReconnect: Same<
+        W.HeldMcpReconnect,
+        z.infer<typeof import('./api-schemas/interaction.js').HeldMcpReconnectSchema>
     >;
     UsedSkill: Same<W.UsedSkill, z.infer<typeof import('./api-schemas/interaction.js').UsedSkillSchema>>;
     DocumentPrepOptions: Same<
@@ -2961,6 +3818,14 @@ interface Checks {
     WorkflowInputFile: Same<
         W.WorkflowInputFile,
         z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowInputFileSchema>
+    >;
+    WorkflowObjectIdsInput: Same<
+        W.WorkflowObjectIdsInput,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowObjectIdsInputSchema>
+    >;
+    WorkflowFilesInput: Same<
+        W.WorkflowFilesInput,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowFilesInputSchema>
     >;
     WorkflowInput: Same<W.WorkflowInput, z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowInputSchema>>;
     DSLActivityOptions: Same<
@@ -3384,6 +4249,22 @@ interface Checks {
         W.GenerationRunMetadata,
         z.infer<typeof import('./api-schemas/content.js').GenerationRunMetadataSchema>
     >;
+    ExtractionReport: Same<
+        W.ExtractionReport,
+        z.infer<typeof import('./api-schemas/content.js').ExtractionReportSchema>
+    >;
+    ExtractionNormalization: Same<
+        W.ExtractionNormalization,
+        z.infer<typeof import('./api-schemas/content.js').ExtractionNormalizationSchema>
+    >;
+    ExtractionValidationError: Same<
+        W.ExtractionValidationError,
+        z.infer<typeof import('./api-schemas/content.js').ExtractionValidationErrorSchema>
+    >;
+    ExtractionRepair: Same<
+        W.ExtractionRepair,
+        z.infer<typeof import('./api-schemas/content.js').ExtractionRepairSchema>
+    >;
     Transcript: Same<W.Transcript, z.infer<typeof import('./api-schemas/content.js').TranscriptSchema>>;
     TranscriptSegment: Same<
         W.TranscriptSegment,
@@ -3580,6 +4461,52 @@ interface Checks {
         W.BulkUploadUrlsResponse,
         z.infer<typeof import('./api-schemas/files.js').BulkUploadUrlsResponseSchema>
     >;
+    CreateUploadSessionPayload: Same<
+        W.CreateUploadSessionPayload,
+        z.infer<typeof import('./api-schemas/files.js').CreateUploadSessionPayloadSchema>
+    >;
+    GcsResumableUploadSession: Same<
+        W.GcsResumableUploadSession,
+        z.infer<typeof import('./api-schemas/files.js').GcsResumableUploadSessionSchema>
+    >;
+    AzureBlockBlobUploadSession: Same<
+        W.AzureBlockBlobUploadSession,
+        z.infer<typeof import('./api-schemas/files.js').AzureBlockBlobUploadSessionSchema>
+    >;
+    S3MultipartUploadSession: Same<
+        W.S3MultipartUploadSession,
+        z.infer<typeof import('./api-schemas/files.js').S3MultipartUploadSessionSchema>
+    >;
+    UploadSession: Same<W.UploadSession, z.infer<typeof import('./api-schemas/files.js').UploadSessionSchema>>;
+    GetUploadPartUrlsPayload: Same<
+        W.GetUploadPartUrlsPayload,
+        z.infer<typeof import('./api-schemas/files.js').GetUploadPartUrlsPayloadSchema>
+    >;
+    UploadPartUrl: Same<W.UploadPartUrl, z.infer<typeof import('./api-schemas/files.js').UploadPartUrlSchema>>;
+    UploadPartUrlsResponse: Same<
+        W.UploadPartUrlsResponse,
+        z.infer<typeof import('./api-schemas/files.js').UploadPartUrlsResponseSchema>
+    >;
+    CompletedUploadPart: Same<
+        W.CompletedUploadPart,
+        z.infer<typeof import('./api-schemas/files.js').CompletedUploadPartSchema>
+    >;
+    CompleteUploadSessionPayload: Same<
+        W.CompleteUploadSessionPayload,
+        z.infer<typeof import('./api-schemas/files.js').CompleteUploadSessionPayloadSchema>
+    >;
+    CompleteUploadSessionResponse: Same<
+        W.CompleteUploadSessionResponse,
+        z.infer<typeof import('./api-schemas/files.js').CompleteUploadSessionResponseSchema>
+    >;
+    AbortUploadSessionPayload: Same<
+        W.AbortUploadSessionPayload,
+        z.infer<typeof import('./api-schemas/files.js').AbortUploadSessionPayloadSchema>
+    >;
+    AbortUploadSessionResponse: Same<
+        W.AbortUploadSessionResponse,
+        z.infer<typeof import('./api-schemas/files.js').AbortUploadSessionResponseSchema>
+    >;
     FileBucketResponse: Same<
         W.FileBucketResponse,
         z.infer<typeof import('./api-schemas/files.js').FileBucketResponseSchema>
@@ -3662,6 +4589,18 @@ interface Checks {
     SignalTask: Same<W.SignalTask, z.infer<typeof import('./api-schemas/workflow-runs.js').SignalTaskSchema>>;
     TimerTask: Same<W.TimerTask, z.infer<typeof import('./api-schemas/workflow-runs.js').TimerTaskSchema>>;
     WorkflowTask: Same<W.WorkflowTask, z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowTaskSchema>>;
+    WorkflowEventsHistory: Same<
+        W.WorkflowEventsHistory,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowEventsHistorySchema>
+    >;
+    WorkflowTasksHistory: Same<
+        W.WorkflowTasksHistory,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowTasksHistorySchema>
+    >;
+    WorkflowAgentHistory: Same<
+        W.WorkflowAgentHistory,
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowAgentHistorySchema>
+    >;
     WorkflowHistory: Same<
         W.WorkflowHistory,
         z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowHistorySchema>
@@ -3761,6 +4700,18 @@ interface Checks {
         W.IssueTokenRequest,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenRequestSchema>
     >;
+    TokenUpgradeRequest: Same<
+        W.TokenUpgradeRequest,
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeRequestSchema>
+    >;
+    TokenUpgradeResponse: Same<
+        W.TokenUpgradeResponse,
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeResponseSchema>
+    >;
+    TokenUpgradeErrorResponse: Same<
+        W.TokenUpgradeErrorResponse,
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeErrorResponseSchema>
+    >;
     IssueTokenResponse: Same<
         W.IssueTokenResponse,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenResponseSchema>
@@ -3824,6 +4775,18 @@ interface Checks {
     UpdateUserPayload: Same<
         W.UpdateUserPayload,
         z.infer<typeof import('./api-schemas/user.js').UpdateUserPayloadSchema>
+    >;
+    CreateUserPayload: Same<
+        W.CreateUserPayload,
+        z.infer<typeof import('./api-schemas/user.js').CreateUserPayloadSchema>
+    >;
+    IamFederationIdentity: Same<
+        W.IamFederationIdentity,
+        z.infer<typeof import('./api-schemas/user.js').IamFederationIdentitySchema>
+    >;
+    BindIamUserFederationIdentityPayload: Same<
+        W.BindIamUserFederationIdentityPayload,
+        z.infer<typeof import('./api-schemas/user.js').BindIamUserFederationIdentityPayloadSchema>
     >;
     UserRef: Same<W.UserRef, z.infer<typeof import('./api-schemas/user.js').UserRefSchema>>;
     Account: Same<W.Account, z.infer<typeof import('./api-schemas/account.js').AccountSchema>>;
@@ -4063,6 +5026,18 @@ interface Checks {
         W.ViewExecutionResult,
         z.infer<typeof import('./api-schemas/view-execution.js').ViewExecutionResultSchema>
     >;
+    WorkflowUsageQuery: Same<
+        W.WorkflowUsageQuery,
+        z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageQuerySchema>
+    >;
+    WorkflowUsageClass: Same<
+        W.WorkflowUsageClass,
+        z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageClassSchema>
+    >;
+    WorkflowUsageStanding: Same<
+        W.WorkflowUsageStanding,
+        z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageStandingSchema>
+    >;
     AgentRunWire: Same<W.AgentRunWire, z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunSchema>>;
     CreateAgentRunPayloadWire: Same<
         W.CreateAgentRunPayloadWire,
@@ -4168,6 +5143,10 @@ interface Checks {
         W.InteractionEndpointArray,
         z.infer<typeof import('./api-schemas/interaction.js').InteractionEndpointArraySchema>
     >;
+    InteractionListQuery: Same<
+        W.InteractionListQuery,
+        z.infer<typeof import('./api-schemas/interaction.js').InteractionListQuerySchema>
+    >;
     CatalogInteractionRefArray: Same<
         W.CatalogInteractionRefArray,
         z.infer<typeof import('./api-schemas/interaction.js').CatalogInteractionRefArraySchema>
@@ -4185,10 +5164,6 @@ interface Checks {
     GeneratedTestDataRecordArray: Same<
         W.GeneratedTestDataRecordArray,
         z.infer<typeof import('./api-schemas/interaction.js').GeneratedTestDataRecordArraySchema>
-    >;
-    GeneratedInteractionDefinitionArray: Same<
-        W.GeneratedInteractionDefinitionArray,
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionDefinitionArraySchema>
     >;
     AgentSearchScopeWire: Same<
         W.AgentSearchScopeWire,
@@ -4518,6 +5493,14 @@ interface Checks {
         W.EventIngestChannelArray,
         z.infer<typeof import('./api-schemas/events.js').EventIngestChannelArraySchema>
     >;
+    ExternalContentSourceArray: Same<
+        W.ExternalContentSourceArray,
+        z.infer<typeof import('./api-schemas/content-sources.js').ExternalContentSourceArraySchema>
+    >;
+    ContentSourceSummaryArray: Same<
+        W.ContentSourceSummaryArray,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSummaryArraySchema>
+    >;
     CollectionStatusWire: Same<
         W.CollectionStatusWire,
         z.infer<typeof import('./api-schemas/content.js').CollectionStatusSchema>
@@ -4586,6 +5569,18 @@ interface Checks {
     ToolErrorClassWire: Same<
         W.ToolErrorClassWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').ToolErrorClassSchema>
+    >;
+    ToolApprovalOriginWire: Same<
+        W.ToolApprovalOriginWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolApprovalOriginSchema>
+    >;
+    ToolApprovalReviewerOutcomeWire: Same<
+        W.ToolApprovalReviewerOutcomeWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolApprovalReviewerOutcomeSchema>
+    >;
+    ToolApprovalRiskLevelWire: Same<
+        W.ToolApprovalRiskLevelWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolApprovalRiskLevelSchema>
     >;
     EvaluationGateReasonWire: Same<
         W.EvaluationGateReasonWire,
@@ -4693,6 +5688,14 @@ interface Checks {
     AppPackageScopeWire: Same<
         W.AppPackageScopeWire,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppPackageScopeSchema>
+    >;
+    AppRepoFileQuery: Same<
+        W.AppRepoFileQuery,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoFileQuerySchema>
+    >;
+    AppRepoTreeQuery: Same<
+        W.AppRepoTreeQuery,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoTreeQuerySchema>
     >;
     AppVersionLaunchTargetArray: Same<
         W.AppVersionLaunchTargetArray,
@@ -5018,6 +6021,106 @@ interface Checks {
         W.TraverseRelationshipsResponseWire,
         z.infer<typeof import('./api-schemas/graph.js').TraverseRelationshipsResponseSchema>
     >;
+    DashboardPathParams: Same<
+        W.DashboardPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').DashboardPathParamsSchema>
+    >;
+    DataStoreImportPathParams: Same<
+        W.DataStoreImportPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').DataStoreImportPathParamsSchema>
+    >;
+    DataStoreVersionPathParams: Same<
+        W.DataStoreVersionPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').DataStoreVersionPathParamsSchema>
+    >;
+    ContentObjectExportPathParams: Same<
+        W.ContentObjectExportPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').ContentObjectExportPathParamsSchema>
+    >;
+    ProcessTestRunPathParams: Same<
+        W.ProcessTestRunPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').ProcessTestRunPathParamsSchema>
+    >;
+    ProcessPathParams: Same<
+        W.ProcessPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').ProcessPathParamsSchema>
+    >;
+    TaskPathParams: Same<
+        W.TaskPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').TaskPathParamsSchema>
+    >;
+    AgentRunPathParams: Same<
+        W.AgentRunPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').AgentRunPathParamsSchema>
+    >;
+    WorkflowRunActionPathParams: Same<
+        W.WorkflowRunActionPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').WorkflowRunActionPathParamsSchema>
+    >;
+    AppVersionPathParams: Same<
+        W.AppVersionPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').AppVersionPathParamsSchema>
+    >;
+    AppInstallationPathParams: Same<
+        W.AppInstallationPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').AppInstallationPathParamsSchema>
+    >;
+    InteractionConfigurationPathParams: Same<
+        W.InteractionConfigurationPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').InteractionConfigurationPathParamsSchema>
+    >;
+    DelegationGrantPathParams: Same<
+        W.DelegationGrantPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').DelegationGrantPathParamsSchema>
+    >;
+    OAuthProviderPathParams: Same<
+        W.OAuthProviderPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').OAuthProviderPathParamsSchema>
+    >;
+    UserGroupPathParams: Same<
+        W.UserGroupPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').UserGroupPathParamsSchema>
+    >;
+    ProjectAppCapabilityPathParams: Same<
+        W.ProjectAppCapabilityPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').ProjectAppCapabilityPathParamsSchema>
+    >;
+    EmbeddingTypePathParams: Same<
+        W.EmbeddingTypePathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').EmbeddingTypePathParamsSchema>
+    >;
+    ToolPathParams: Same<
+        W.ToolPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').ToolPathParamsSchema>
+    >;
+    NotificationPathParams: Same<
+        W.NotificationPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').NotificationPathParamsSchema>
+    >;
+    ContentSourceRoundPathParams: Same<
+        W.ContentSourceRoundPathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').ContentSourceRoundPathParamsSchema>
+    >;
+    'component:CustomRoleDefinition': Same<
+        W.ApiComponentTypes['CustomRoleDefinition'],
+        z.infer<typeof import('./api-schemas/custom-roles.js').CustomRoleDefinitionSchema>
+    >;
+    'component:CustomRoleDefinitionArray': Same<
+        W.ApiComponentTypes['CustomRoleDefinitionArray'],
+        z.infer<typeof import('./api-schemas/custom-roles.js').CustomRoleDefinitionArraySchema>
+    >;
+    'component:CreateCustomRolePayload': Same<
+        W.ApiComponentTypes['CreateCustomRolePayload'],
+        z.infer<typeof import('./api-schemas/custom-roles.js').CreateCustomRolePayloadSchema>
+    >;
+    'component:UpdateCustomRolePayload': Same<
+        W.ApiComponentTypes['UpdateCustomRolePayload'],
+        z.infer<typeof import('./api-schemas/custom-roles.js').UpdateCustomRolePayloadSchema>
+    >;
+    'component:PermissionArray': Same<
+        W.ApiComponentTypes['PermissionArray'],
+        z.infer<typeof import('./api-schemas/custom-roles.js').PermissionArraySchema>
+    >;
     'component:Account': Same<
         W.ApiComponentTypes['Account'],
         z.infer<typeof import('./api-schemas/account.js').AccountSchema>
@@ -5050,6 +6153,18 @@ interface Checks {
     'component:UpdateUserPayload': Same<
         W.ApiComponentTypes['UpdateUserPayload'],
         z.infer<typeof import('./api-schemas/user.js').UpdateUserPayloadSchema>
+    >;
+    'component:CreateUserPayload': Same<
+        W.ApiComponentTypes['CreateUserPayload'],
+        z.infer<typeof import('./api-schemas/user.js').CreateUserPayloadSchema>
+    >;
+    'component:IamFederationIdentity': Same<
+        W.ApiComponentTypes['IamFederationIdentity'],
+        z.infer<typeof import('./api-schemas/user.js').IamFederationIdentitySchema>
+    >;
+    'component:BindIamUserFederationIdentityPayload': Same<
+        W.ApiComponentTypes['BindIamUserFederationIdentityPayload'],
+        z.infer<typeof import('./api-schemas/user.js').BindIamUserFederationIdentityPayloadSchema>
     >;
     'component:DeleteByIdResult': Same<
         W.ApiComponentTypes['DeleteByIdResult'],
@@ -5291,9 +6406,191 @@ interface Checks {
         W.ApiComponentTypes['ProjectConfiguration'],
         z.infer<typeof import('./api-schemas/project-configuration.js').ProjectConfigurationSchema>
     >;
+    'component:ManagedSharePointLibrary': Same<
+        W.ApiComponentTypes['ManagedSharePointLibrary'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ManagedSharePointLibrarySchema>
+    >;
+    'component:SharePointLibraryPathParams': Same<
+        W.ApiComponentTypes['SharePointLibraryPathParams'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryPathParamsSchema>
+    >;
+    'component:BeginSharePointOrganizationLinkPayload': Same<
+        W.ApiComponentTypes['BeginSharePointOrganizationLinkPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').BeginSharePointOrganizationLinkPayloadSchema>
+    >;
+    'component:CompleteSharePointOrganizationLinkPayload': Same<
+        W.ApiComponentTypes['CompleteSharePointOrganizationLinkPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteSharePointOrganizationLinkPayloadSchema>
+    >;
+    'component:SharePointOrganizationLinkAttempt': Same<
+        W.ApiComponentTypes['SharePointOrganizationLinkAttempt'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationLinkAttemptSchema>
+    >;
+    'component:SharePointOrganization': Same<
+        W.ApiComponentTypes['SharePointOrganization'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationSchema>
+    >;
+    'component:ConfigureSharePointOrganizationReaderPayload': Same<
+        W.ApiComponentTypes['ConfigureSharePointOrganizationReaderPayload'],
+        z.infer<
+            typeof import('./api-schemas/sharepoint-onboarding.js').ConfigureSharePointOrganizationReaderPayloadSchema
+        >
+    >;
+    'component:SharePointOrganizationReader': Same<
+        W.ApiComponentTypes['SharePointOrganizationReader'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationReaderSchema>
+    >;
+    'component:SharePointOnboardingCapabilities': Same<
+        W.ApiComponentTypes['SharePointOnboardingCapabilities'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOnboardingCapabilitiesSchema>
+    >;
+    'component:SharePointTrialAuthorizeUrlQuery': Same<
+        W.ApiComponentTypes['SharePointTrialAuthorizeUrlQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlQuerySchema>
+    >;
+    'component:SharePointTrialAuthorizeUrlResponse': Same<
+        W.ApiComponentTypes['SharePointTrialAuthorizeUrlResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialAuthorizeUrlResponseSchema>
+    >;
+    'component:SharePointTrialExchangePayload': Same<
+        W.ApiComponentTypes['SharePointTrialExchangePayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialExchangePayloadSchema>
+    >;
+    'component:SharePointTrialSession': Same<
+        W.ApiComponentTypes['SharePointTrialSession'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSessionSchema>
+    >;
+    'component:SharePointTrialSitesQuery': Same<
+        W.ApiComponentTypes['SharePointTrialSitesQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesQuerySchema>
+    >;
+    'component:SharePointTrialSite': Same<
+        W.ApiComponentTypes['SharePointTrialSite'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSiteSchema>
+    >;
+    'component:SharePointTrialSitesResponse': Same<
+        W.ApiComponentTypes['SharePointTrialSitesResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialSitesResponseSchema>
+    >;
+    'component:SharePointTrialLibrariesQuery': Same<
+        W.ApiComponentTypes['SharePointTrialLibrariesQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesQuerySchema>
+    >;
+    'component:SharePointTrialLibrary': Same<
+        W.ApiComponentTypes['SharePointTrialLibrary'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrarySchema>
+    >;
+    'component:SharePointTrialLibrariesResponse': Same<
+        W.ApiComponentTypes['SharePointTrialLibrariesResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialLibrariesResponseSchema>
+    >;
+    'component:SharePointTrialBootstrapPayload': Same<
+        W.ApiComponentTypes['SharePointTrialBootstrapPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapPayloadSchema>
+    >;
+    'component:SharePointTrialBootstrapResponse': Same<
+        W.ApiComponentTypes['SharePointTrialBootstrapResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointTrialBootstrapResponseSchema>
+    >;
+    'component:SharePointDiscoveredTypeCount': Same<
+        W.ApiComponentTypes['SharePointDiscoveredTypeCount'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointDiscoveredTypeCountSchema>
+    >;
+    'component:SharePointEntryLibraryStatus': Same<
+        W.ApiComponentTypes['SharePointEntryLibraryStatus'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointEntryLibraryStatusSchema>
+    >;
+    'component:SharePointLibraryQuickSearchPayload': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchPayloadSchema>
+    >;
+    'component:SharePointLibraryQuickSearchHit': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchHit'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchHitSchema>
+    >;
+    'component:SharePointLibraryQuickSearchResponse': Same<
+        W.ApiComponentTypes['SharePointLibraryQuickSearchResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryQuickSearchResponseSchema>
+    >;
+    'component:CompleteInteractiveSharePointLinkPayload': Same<
+        W.ApiComponentTypes['CompleteInteractiveSharePointLinkPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').CompleteInteractiveSharePointLinkPayloadSchema>
+    >;
+    'component:SharePointSiteGrantCommandsQuery': Same<
+        W.ApiComponentTypes['SharePointSiteGrantCommandsQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsQuerySchema>
+    >;
+    'component:SharePointSiteGrantCommands': Same<
+        W.ApiComponentTypes['SharePointSiteGrantCommands'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointSiteGrantCommandsSchema>
+    >;
+    'component:SharePointGrantSiteAccessPayload': Same<
+        W.ApiComponentTypes['SharePointGrantSiteAccessPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessPayloadSchema>
+    >;
+    'component:SharePointGrantSiteAccessResponse': Same<
+        W.ApiComponentTypes['SharePointGrantSiteAccessResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointGrantSiteAccessResponseSchema>
+    >;
+    'component:SharePointOrganizations': Same<
+        W.ApiComponentTypes['SharePointOrganizations'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointOrganizationsSchema>
+    >;
+    'component:SharePointRegion': Same<
+        W.ApiComponentTypes['SharePointRegion'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointRegionSchema>
+    >;
+    'component:SharePointLibraryContext': Same<
+        W.ApiComponentTypes['SharePointLibraryContext'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryContextSchema>
+    >;
+    'component:SharePointLibraryReceipt': Same<
+        W.ApiComponentTypes['SharePointLibraryReceipt'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryReceiptSchema>
+    >;
+    'component:SharePointLibraryRequest': Same<
+        W.ApiComponentTypes['SharePointLibraryRequest'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryRequestSchema>
+    >;
+    'component:SharePointLibraryRequests': Same<
+        W.ApiComponentTypes['SharePointLibraryRequests'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryRequestsSchema>
+    >;
+    'component:SharePointLibraryRequestsQuery': Same<
+        W.ApiComponentTypes['SharePointLibraryRequestsQuery'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointLibraryRequestsQuerySchema>
+    >;
+    'component:SharePointRequestProject': Same<
+        W.ApiComponentTypes['SharePointRequestProject'],
+        z.infer<typeof import('./api-schemas/sharepoint-onboarding.js').SharePointRequestProjectSchema>
+    >;
     'component:Project': Same<
         W.ApiComponentTypes['Project'],
         z.infer<typeof import('./api-schemas/project.js').ProjectSchema>
+    >;
+    'component:ApproveSharePointLibraryPayload': Same<
+        W.ApiComponentTypes['ApproveSharePointLibraryPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ApproveSharePointLibraryPayloadSchema>
+    >;
+    'component:ConfigureSharePointLibraryReaderPayload': Same<
+        W.ApiComponentTypes['ConfigureSharePointLibraryReaderPayload'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ConfigureSharePointLibraryReaderPayloadSchema>
+    >;
+    'component:SharePointLibraryApproval': Same<
+        W.ApiComponentTypes['SharePointLibraryApproval'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryApprovalSchema>
+    >;
+    'component:SharePointLibraryConnection': Same<
+        W.ApiComponentTypes['SharePointLibraryConnection'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryConnectionSchema>
+    >;
+    'component:SharePointLibraryConnectionArray': Same<
+        W.ApiComponentTypes['SharePointLibraryConnectionArray'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').SharePointLibraryConnectionArraySchema>
+    >;
+    'component:ProjectSharePointLibraryResponse': Same<
+        W.ApiComponentTypes['ProjectSharePointLibraryResponse'],
+        z.infer<typeof import('./api-schemas/sharepoint-libraries.js').ProjectSharePointLibraryResponseSchema>
     >;
     'component:UpdateProjectPayload': Same<
         W.ApiComponentTypes['UpdateProjectPayload'],
@@ -5366,6 +6663,10 @@ interface Checks {
     'component:OAuthProviderExchangePayload': Same<
         W.ApiComponentTypes['OAuthProviderExchangePayload'],
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderExchangePayloadSchema>
+    >;
+    'component:OAuthProviderTokenRequest': Same<
+        W.ApiComponentTypes['OAuthProviderTokenRequest'],
+        z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderTokenRequestSchema>
     >;
     'component:OAuthClientType': Same<
         W.ApiComponentTypes['OAuthClientType'],
@@ -5446,6 +6747,14 @@ interface Checks {
     'component:OAuthLoginUserNotFoundResponse': Same<
         W.ApiComponentTypes['OAuthLoginUserNotFoundResponse'],
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginUserNotFoundResponseSchema>
+    >;
+    'component:OAuthLoginRequestNotFoundResponse': Same<
+        W.ApiComponentTypes['OAuthLoginRequestNotFoundResponse'],
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginRequestNotFoundResponseSchema>
+    >;
+    'component:OAuthLoginNotFoundResponse': Same<
+        W.ApiComponentTypes['OAuthLoginNotFoundResponse'],
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginNotFoundResponseSchema>
     >;
     'component:OAuthLoginDecisionResponse': Same<
         W.ApiComponentTypes['OAuthLoginDecisionResponse'],
@@ -5567,6 +6876,10 @@ interface Checks {
         W.ApiComponentTypes['ExecutionEnvironmentSettings'],
         z.infer<typeof import('./api-schemas/environment.js').ExecutionEnvironmentSettingsSchema>
     >;
+    'component:OpenAICompatibleApi': Same<
+        W.ApiComponentTypes['OpenAICompatibleApi'],
+        z.infer<typeof import('./api-schemas/environment.js').OpenAICompatibleApiSchema>
+    >;
     'component:ExecutionEnvironmentCreatePayload': Same<
         W.ApiComponentTypes['ExecutionEnvironmentCreatePayload'],
         z.infer<typeof import('./api-schemas/environment.js').ExecutionEnvironmentCreatePayloadSchema>
@@ -5622,6 +6935,14 @@ interface Checks {
     'component:AIModelStatus': Same<
         W.ApiComponentTypes['AIModelStatus'],
         z.infer<typeof import('@llumiverse/common/schemas').AIModelStatusSchema>
+    >;
+    'component:AvailableAIModel': Same<
+        W.ApiComponentTypes['AvailableAIModel'],
+        z.infer<typeof import('@llumiverse/common/schemas').AvailableAIModelSchema>
+    >;
+    'component:AvailableAIModelArray': Same<
+        W.ApiComponentTypes['AvailableAIModelArray'],
+        z.infer<typeof import('@llumiverse/common/schemas').AvailableAIModelArraySchema>
     >;
     'component:ModelType': Same<
         W.ApiComponentTypes['ModelType'],
@@ -5815,6 +7136,10 @@ interface Checks {
         W.ApiComponentTypes['InferenceProfile'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InferenceProfileSchema>
     >;
+    'component:InferenceProfileInvocation': Same<
+        W.ApiComponentTypes['InferenceProfileInvocation'],
+        z.infer<typeof import('./api-schemas/inference-profile.js').InferenceProfileInvocationSchema>
+    >;
     'component:InferenceProfileSnapshot': Same<
         W.ApiComponentTypes['InferenceProfileSnapshot'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InferenceProfileSnapshotSchema>
@@ -5975,9 +7300,17 @@ interface Checks {
         W.ApiComponentTypes['InteractionSearchQuery'],
         z.infer<typeof import('./api-schemas/interaction.js').InteractionSearchQuerySchema>
     >;
+    'component:InteractionListQuery': Same<
+        W.ApiComponentTypes['InteractionListQuery'],
+        z.infer<typeof import('./api-schemas/interaction.js').InteractionListQuerySchema>
+    >;
     'component:ResolveInteractionQuery': Same<
         W.ApiComponentTypes['ResolveInteractionQuery'],
         z.infer<typeof import('./api-schemas/interaction.js').ResolveInteractionQuerySchema>
+    >;
+    'component:DeleteInteractionQuery': Same<
+        W.ApiComponentTypes['DeleteInteractionQuery'],
+        z.infer<typeof import('./api-schemas/interaction.js').DeleteInteractionQuerySchema>
     >;
     'component:CatalogInteractionRef': Same<
         W.ApiComponentTypes['CatalogInteractionRef'],
@@ -6002,6 +7335,26 @@ interface Checks {
     'component:StoredCatalogInteractionsQuery': Same<
         W.ApiComponentTypes['StoredCatalogInteractionsQuery'],
         z.infer<typeof import('./api-schemas/interaction.js').StoredCatalogInteractionsQuerySchema>
+    >;
+    'component:CatalogAgentSearchQuery': Same<
+        W.ApiComponentTypes['CatalogAgentSearchQuery'],
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogAgentSearchQuerySchema>
+    >;
+    'component:CatalogCallSearchQuery': Same<
+        W.ApiComponentTypes['CatalogCallSearchQuery'],
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogCallSearchQuerySchema>
+    >;
+    'component:CatalogSearchInteractionRef': Same<
+        W.ApiComponentTypes['CatalogSearchInteractionRef'],
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogSearchInteractionRefSchema>
+    >;
+    'component:CatalogTagCount': Same<
+        W.ApiComponentTypes['CatalogTagCount'],
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogTagCountSchema>
+    >;
+    'component:CatalogSearchResult': Same<
+        W.ApiComponentTypes['CatalogSearchResult'],
+        z.infer<typeof import('./api-schemas/interaction.js').CatalogSearchResultSchema>
     >;
     'component:ModelSource': Same<
         W.ApiComponentTypes['ModelSource'],
@@ -6031,18 +7384,6 @@ interface Checks {
         W.ApiComponentTypes['ComputedFacetResponse'],
         z.infer<typeof import('./api-schemas/interaction.js').ComputedFacetResponseSchema>
     >;
-    'component:ImprovePromptPayloadConfig': Same<
-        W.ApiComponentTypes['ImprovePromptPayloadConfig'],
-        z.infer<typeof import('./api-schemas/interaction.js').ImprovePromptPayloadConfigSchema>
-    >;
-    'component:ImprovePromptPayload': Same<
-        W.ApiComponentTypes['ImprovePromptPayload'],
-        z.infer<typeof import('./api-schemas/interaction.js').ImprovePromptPayloadSchema>
-    >;
-    'component:PromptImprovementResponse': Same<
-        W.ApiComponentTypes['PromptImprovementResponse'],
-        z.infer<typeof import('./api-schemas/interaction.js').PromptImprovementResponseSchema>
-    >;
     'component:GenerateTestDataPayload': Same<
         W.ApiComponentTypes['GenerateTestDataPayload'],
         z.infer<typeof import('./api-schemas/interaction.js').GenerateTestDataPayloadSchema>
@@ -6055,29 +7396,13 @@ interface Checks {
         W.ApiComponentTypes['GeneratedTestDataRecordArray'],
         z.infer<typeof import('./api-schemas/interaction.js').GeneratedTestDataRecordArraySchema>
     >;
-    'component:GenerateInteractionPayload': Same<
-        W.ApiComponentTypes['GenerateInteractionPayload'],
-        z.infer<typeof import('./api-schemas/interaction.js').GenerateInteractionPayloadSchema>
-    >;
-    'component:GeneratedInteractionDefinition': Same<
-        W.ApiComponentTypes['GeneratedInteractionDefinition'],
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionDefinitionSchema>
-    >;
-    'component:GeneratedInteractionDefinitionArray': Same<
-        W.ApiComponentTypes['GeneratedInteractionDefinitionArray'],
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionDefinitionArraySchema>
-    >;
-    'component:GeneratedInteractionPromptTemplate': Same<
-        W.ApiComponentTypes['GeneratedInteractionPromptTemplate'],
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionPromptTemplateSchema>
-    >;
-    'component:GeneratedInteractionPromptSegment': Same<
-        W.ApiComponentTypes['GeneratedInteractionPromptSegment'],
-        z.infer<typeof import('./api-schemas/interaction.js').GeneratedInteractionPromptSegmentSchema>
-    >;
     'component:AgentRunnerOptions': Same<
         W.ApiComponentTypes['AgentRunnerOptions'],
         z.infer<typeof import('./api-schemas/interaction.js').AgentRunnerOptionsSchema>
+    >;
+    'component:AgentA2AOptions': Same<
+        W.ApiComponentTypes['AgentA2AOptions'],
+        z.infer<typeof import('./api-schemas/agent-a2a.js').AgentA2AOptionsSchema>
     >;
     'component:AgentSearchScope': Same<
         W.ApiComponentTypes['AgentSearchScope'],
@@ -6102,6 +7427,10 @@ interface Checks {
     'component:ConversationStripOptions': Same<
         W.ApiComponentTypes['ConversationStripOptions'],
         z.infer<typeof import('./api-schemas/interaction.js').ConversationStripOptionsSchema>
+    >;
+    'component:CompactConversationOptions': Same<
+        W.ApiComponentTypes['CompactConversationOptions'],
+        z.infer<typeof import('./api-schemas/interaction.js').CompactConversationOptionsSchema>
     >;
     'component:StreamingOptions': Same<
         W.ApiComponentTypes['StreamingOptions'],
@@ -6182,6 +7511,10 @@ interface Checks {
     'component:PendingMcpConnection': Same<
         W.ApiComponentTypes['PendingMcpConnection'],
         z.infer<typeof import('./api-schemas/interaction.js').PendingMcpConnectionSchema>
+    >;
+    'component:HeldMcpReconnect': Same<
+        W.ApiComponentTypes['HeldMcpReconnect'],
+        z.infer<typeof import('./api-schemas/interaction.js').HeldMcpReconnectSchema>
     >;
     'component:UsedSkill': Same<
         W.ApiComponentTypes['UsedSkill'],
@@ -6491,6 +7824,58 @@ interface Checks {
         W.ApiComponentTypes['EnsureBucketCreateAccessResponse'],
         z.infer<typeof import('./api-schemas/files.js').EnsureBucketCreateAccessResponseSchema>
     >;
+    'component:AbortUploadSessionPayload': Same<
+        W.ApiComponentTypes['AbortUploadSessionPayload'],
+        z.infer<typeof import('./api-schemas/files.js').AbortUploadSessionPayloadSchema>
+    >;
+    'component:AbortUploadSessionResponse': Same<
+        W.ApiComponentTypes['AbortUploadSessionResponse'],
+        z.infer<typeof import('./api-schemas/files.js').AbortUploadSessionResponseSchema>
+    >;
+    'component:AzureBlockBlobUploadSession': Same<
+        W.ApiComponentTypes['AzureBlockBlobUploadSession'],
+        z.infer<typeof import('./api-schemas/files.js').AzureBlockBlobUploadSessionSchema>
+    >;
+    'component:CompletedUploadPart': Same<
+        W.ApiComponentTypes['CompletedUploadPart'],
+        z.infer<typeof import('./api-schemas/files.js').CompletedUploadPartSchema>
+    >;
+    'component:CompleteUploadSessionPayload': Same<
+        W.ApiComponentTypes['CompleteUploadSessionPayload'],
+        z.infer<typeof import('./api-schemas/files.js').CompleteUploadSessionPayloadSchema>
+    >;
+    'component:CompleteUploadSessionResponse': Same<
+        W.ApiComponentTypes['CompleteUploadSessionResponse'],
+        z.infer<typeof import('./api-schemas/files.js').CompleteUploadSessionResponseSchema>
+    >;
+    'component:CreateUploadSessionPayload': Same<
+        W.ApiComponentTypes['CreateUploadSessionPayload'],
+        z.infer<typeof import('./api-schemas/files.js').CreateUploadSessionPayloadSchema>
+    >;
+    'component:GcsResumableUploadSession': Same<
+        W.ApiComponentTypes['GcsResumableUploadSession'],
+        z.infer<typeof import('./api-schemas/files.js').GcsResumableUploadSessionSchema>
+    >;
+    'component:GetUploadPartUrlsPayload': Same<
+        W.ApiComponentTypes['GetUploadPartUrlsPayload'],
+        z.infer<typeof import('./api-schemas/files.js').GetUploadPartUrlsPayloadSchema>
+    >;
+    'component:S3MultipartUploadSession': Same<
+        W.ApiComponentTypes['S3MultipartUploadSession'],
+        z.infer<typeof import('./api-schemas/files.js').S3MultipartUploadSessionSchema>
+    >;
+    'component:UploadPartUrl': Same<
+        W.ApiComponentTypes['UploadPartUrl'],
+        z.infer<typeof import('./api-schemas/files.js').UploadPartUrlSchema>
+    >;
+    'component:UploadPartUrlsResponse': Same<
+        W.ApiComponentTypes['UploadPartUrlsResponse'],
+        z.infer<typeof import('./api-schemas/files.js').UploadPartUrlsResponseSchema>
+    >;
+    'component:UploadSession': Same<
+        W.ApiComponentTypes['UploadSession'],
+        z.infer<typeof import('./api-schemas/files.js').UploadSessionSchema>
+    >;
     'component:TaskFieldType': Same<
         W.ApiComponentTypes['TaskFieldType'],
         z.infer<typeof import('./api-schemas/task.js').TaskFieldTypeSchema>
@@ -6527,6 +7912,82 @@ interface Checks {
     'component:ListTasksQuery': Same<
         W.ApiComponentTypes['ListTasksQuery'],
         z.infer<typeof import('./api-schemas/task.js').ListTasksQuerySchema>
+    >;
+    'component:NotificationKind': Same<
+        W.ApiComponentTypes['NotificationKind'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationKindSchema>
+    >;
+    'component:NotificationCategory': Same<
+        W.ApiComponentTypes['NotificationCategory'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationCategorySchema>
+    >;
+    'component:NotificationChannel': Same<
+        W.ApiComponentTypes['NotificationChannel'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationChannelSchema>
+    >;
+    'component:NotificationRef': Same<
+        W.ApiComponentTypes['NotificationRef'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationRefSchema>
+    >;
+    'component:NotificationOccurrenceAck': Same<
+        W.ApiComponentTypes['NotificationOccurrenceAck'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationOccurrenceAckSchema>
+    >;
+    'component:NotificationPayload': Same<
+        W.ApiComponentTypes['NotificationPayload'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationPayloadSchema>
+    >;
+    'component:Notification': Same<
+        W.ApiComponentTypes['Notification'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationSchema>
+    >;
+    'component:ListNotificationsQuery': Same<
+        W.ApiComponentTypes['ListNotificationsQuery'],
+        z.infer<typeof import('./api-schemas/notifications.js').ListNotificationsQuerySchema>
+    >;
+    'component:ListNotificationsResponse': Same<
+        W.ApiComponentTypes['ListNotificationsResponse'],
+        z.infer<typeof import('./api-schemas/notifications.js').ListNotificationsResponseSchema>
+    >;
+    'component:NotificationCounts': Same<
+        W.ApiComponentTypes['NotificationCounts'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationCountsSchema>
+    >;
+    'component:MarkNotificationsReadPayload': Same<
+        W.ApiComponentTypes['MarkNotificationsReadPayload'],
+        z.infer<typeof import('./api-schemas/notifications.js').MarkNotificationsReadPayloadSchema>
+    >;
+    'component:MarkAllNotificationsReadPayload': Same<
+        W.ApiComponentTypes['MarkAllNotificationsReadPayload'],
+        z.infer<typeof import('./api-schemas/notifications.js').MarkAllNotificationsReadPayloadSchema>
+    >;
+    'component:ArchiveNotificationsPayload': Same<
+        W.ApiComponentTypes['ArchiveNotificationsPayload'],
+        z.infer<typeof import('./api-schemas/notifications.js').ArchiveNotificationsPayloadSchema>
+    >;
+    'component:NotificationUpdateResult': Same<
+        W.ApiComponentTypes['NotificationUpdateResult'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationUpdateResultSchema>
+    >;
+    'component:NotificationChannelPreferences': Same<
+        W.ApiComponentTypes['NotificationChannelPreferences'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationChannelPreferencesSchema>
+    >;
+    'component:NotificationPreferences': Same<
+        W.ApiComponentTypes['NotificationPreferences'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationPreferencesSchema>
+    >;
+    'component:NotificationStreamEvent': Same<
+        W.ApiComponentTypes['NotificationStreamEvent'],
+        z.infer<typeof import('./api-schemas/notifications.js').NotificationStreamEventSchema>
+    >;
+    'component:NotificationSigning': Same<
+        W.ApiComponentTypes['NotificationSigning'],
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningSchema>
+    >;
+    'component:NotificationSigningMutationResponse': Same<
+        W.ApiComponentTypes['NotificationSigningMutationResponse'],
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningMutationResponseSchema>
     >;
     'component:ColumnLayout': Same<
         W.ApiComponentTypes['ColumnLayout'],
@@ -6632,6 +8093,14 @@ interface Checks {
         W.ApiComponentTypes['RunMigrationResponse'],
         z.infer<typeof import('./api-schemas/commands.js').RunMigrationResponseSchema>
     >;
+    'component:DashboardElasticsearchHitsMapping': Same<
+        W.ApiComponentTypes['DashboardElasticsearchHitsMapping'],
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchHitsMappingSchema>
+    >;
+    'component:DashboardElasticsearchAggregationBucketsMapping': Same<
+        W.ApiComponentTypes['DashboardElasticsearchAggregationBucketsMapping'],
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchAggregationBucketsMappingSchema>
+    >;
     'component:DashboardElasticsearchResultMapping': Same<
         W.ApiComponentTypes['DashboardElasticsearchResultMapping'],
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardElasticsearchResultMappingSchema>
@@ -6696,6 +8165,10 @@ interface Checks {
         W.ApiComponentTypes['StringArrayMap'],
         z.infer<typeof import('./api-schemas/dashboard.js').StringArrayMapSchema>
     >;
+    'component:DashboardBulkIdsPayload': Same<
+        W.ApiComponentTypes['DashboardBulkIdsPayload'],
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardBulkIdsPayloadSchema>
+    >;
     'component:DashboardStoreElasticsearchDataSource': Same<
         W.ApiComponentTypes['DashboardStoreElasticsearchDataSource'],
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardStoreElasticsearchDataSourceSchema>
@@ -6703,6 +8176,14 @@ interface Checks {
     'component:DashboardVersionItemArray': Same<
         W.ApiComponentTypes['DashboardVersionItemArray'],
         z.infer<typeof import('./api-schemas/dashboard.js').DashboardVersionItemArraySchema>
+    >;
+    'component:ListDashboardsQuery': Same<
+        W.ApiComponentTypes['ListDashboardsQuery'],
+        z.infer<typeof import('./api-schemas/dashboard.js').ListDashboardsQuerySchema>
+    >;
+    'component:ListDashboardVersionsQuery': Same<
+        W.ApiComponentTypes['ListDashboardVersionsQuery'],
+        z.infer<typeof import('./api-schemas/dashboard.js').ListDashboardVersionsQuerySchema>
     >;
     'component:DashboardItem': Same<
         W.ApiComponentTypes['DashboardItem'],
@@ -6736,6 +8217,26 @@ interface Checks {
         W.ApiComponentTypes['UpdateDashboardPayload'],
         z.infer<typeof import('./api-schemas/dashboard.js').UpdateDashboardPayloadSchema>
     >;
+    'component:ExportDashboardPayload': Same<
+        W.ApiComponentTypes['ExportDashboardPayload'],
+        z.infer<typeof import('./api-schemas/dashboard.js').ExportDashboardPayloadSchema>
+    >;
+    'component:ExportDashboardPreviewPayload': Same<
+        W.ApiComponentTypes['ExportDashboardPreviewPayload'],
+        z.infer<typeof import('./api-schemas/dashboard.js').ExportDashboardPreviewPayloadSchema>
+    >;
+    'component:DashboardExportStatus': Same<
+        W.ApiComponentTypes['DashboardExportStatus'],
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardExportStatusSchema>
+    >;
+    'component:DashboardExportError': Same<
+        W.ApiComponentTypes['DashboardExportError'],
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardExportErrorSchema>
+    >;
+    'component:DashboardExport': Same<
+        W.ApiComponentTypes['DashboardExport'],
+        z.infer<typeof import('./api-schemas/dashboard.js').DashboardExportSchema>
+    >;
     'component:QueryValidationError': Same<
         W.ApiComponentTypes['QueryValidationError'],
         z.infer<typeof import('./api-schemas/data-store.js').QueryValidationErrorSchema>
@@ -6751,6 +8252,18 @@ interface Checks {
     'component:GetDataStoreTableQuery': Same<
         W.ApiComponentTypes['GetDataStoreTableQuery'],
         z.infer<typeof import('./api-schemas/data-store.js').GetDataStoreTableQuerySchema>
+    >;
+    'component:GetDataStoreSchemaQuery': Same<
+        W.ApiComponentTypes['GetDataStoreSchemaQuery'],
+        z.infer<typeof import('./api-schemas/data-store.js').GetDataStoreSchemaQuerySchema>
+    >;
+    'component:ListDataStoreSchemaHistoryQuery': Same<
+        W.ApiComponentTypes['ListDataStoreSchemaHistoryQuery'],
+        z.infer<typeof import('./api-schemas/data-store.js').ListDataStoreSchemaHistoryQuerySchema>
+    >;
+    'component:CreateDataStoreDownloadUrlQuery': Same<
+        W.ApiComponentTypes['CreateDataStoreDownloadUrlQuery'],
+        z.infer<typeof import('./api-schemas/data-store.js').CreateDataStoreDownloadUrlQuerySchema>
     >;
     'component:DataTableSemanticType': Same<
         W.ApiComponentTypes['DataTableSemanticType'],
@@ -6816,6 +8329,22 @@ interface Checks {
         W.ApiComponentTypes['DataStoreStatus'],
         z.infer<typeof import('./api-schemas/data-store.js').DataStoreStatusSchema>
     >;
+    'component:DataStoreStorageFormat': Same<
+        W.ApiComponentTypes['DataStoreStorageFormat'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatSchema>
+    >;
+    'component:DataStoreStorageFormatArray': Same<
+        W.ApiComponentTypes['DataStoreStorageFormatArray'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreStorageFormatArraySchema>
+    >;
+    'component:DataStoreDataWriteVersioning': Same<
+        W.ApiComponentTypes['DataStoreDataWriteVersioning'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreDataWriteVersioningSchema>
+    >;
+    'component:DataStoreVersioning': Same<
+        W.ApiComponentTypes['DataStoreVersioning'],
+        z.infer<typeof import('./api-schemas/data-store.js').DataStoreVersioningSchema>
+    >;
     'component:ImportDataFormat': Same<
         W.ApiComponentTypes['ImportDataFormat'],
         z.infer<typeof import('./api-schemas/data-store.js').ImportDataFormatSchema>
@@ -6860,6 +8389,10 @@ interface Checks {
         W.ApiComponentTypes['CreateDataStorePayload'],
         z.infer<typeof import('./api-schemas/data-store.js').CreateDataStorePayloadSchema>
     >;
+    'component:UpdateDataStorePayload': Same<
+        W.ApiComponentTypes['UpdateDataStorePayload'],
+        z.infer<typeof import('./api-schemas/data-store.js').UpdateDataStorePayloadSchema>
+    >;
     'component:QueryValidationResult': Same<
         W.ApiComponentTypes['QueryValidationResult'],
         z.infer<typeof import('./api-schemas/data-store.js').QueryValidationResultSchema>
@@ -6867,6 +8400,30 @@ interface Checks {
     'component:DataColumn': Same<
         W.ApiComponentTypes['DataColumn'],
         z.infer<typeof import('./api-schemas/data-store.js').DataColumnSchema>
+    >;
+    'component:AlterTableAddColumnOperation': Same<
+        W.ApiComponentTypes['AlterTableAddColumnOperation'],
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableAddColumnOperationSchema>
+    >;
+    'component:AlterTableDropColumnOperation': Same<
+        W.ApiComponentTypes['AlterTableDropColumnOperation'],
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableDropColumnOperationSchema>
+    >;
+    'component:AlterTableRenameColumnOperation': Same<
+        W.ApiComponentTypes['AlterTableRenameColumnOperation'],
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableRenameColumnOperationSchema>
+    >;
+    'component:AlterTableModifyColumnOperation': Same<
+        W.ApiComponentTypes['AlterTableModifyColumnOperation'],
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableModifyColumnOperationSchema>
+    >;
+    'component:AlterTableAddForeignKeyOperation': Same<
+        W.ApiComponentTypes['AlterTableAddForeignKeyOperation'],
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableAddForeignKeyOperationSchema>
+    >;
+    'component:AlterTableDropForeignKeyOperation': Same<
+        W.ApiComponentTypes['AlterTableDropForeignKeyOperation'],
+        z.infer<typeof import('./api-schemas/data-store.js').AlterTableDropForeignKeyOperationSchema>
     >;
     'component:AlterTableOperation': Same<
         W.ApiComponentTypes['AlterTableOperation'],
@@ -6988,6 +8545,14 @@ interface Checks {
         W.ApiComponentTypes['CostAnalyticsQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostAnalyticsQuerySchema>
     >;
+    'component:InferenceBudgetSettings': Same<
+        W.ApiComponentTypes['InferenceBudgetSettings'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').InferenceBudgetSettingsSchema>
+    >;
+    'component:UpdateInferenceBudget': Same<
+        W.ApiComponentTypes['UpdateInferenceBudget'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').UpdateInferenceBudgetSchema>
+    >;
     'component:CostRunPriceQuery': Same<
         W.ApiComponentTypes['CostRunPriceQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostRunPriceQuerySchema>
@@ -7031,6 +8596,58 @@ interface Checks {
     'component:CostRunPriceResponse': Same<
         W.ApiComponentTypes['CostRunPriceResponse'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostRunPriceResponseSchema>
+    >;
+    'component:ObjectIntakeCostQuery': Same<
+        W.ApiComponentTypes['ObjectIntakeCostQuery'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').ObjectIntakeCostQuerySchema>
+    >;
+    'component:IntakeRunCost': Same<
+        W.ApiComponentTypes['IntakeRunCost'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeRunCostSchema>
+    >;
+    'component:IntakeCostVersion': Same<
+        W.ApiComponentTypes['IntakeCostVersion'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostVersionSchema>
+    >;
+    'component:ObjectIntakeCostResponse': Same<
+        W.ApiComponentTypes['ObjectIntakeCostResponse'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').ObjectIntakeCostResponseSchema>
+    >;
+    'component:IntakeCostSummaryQuery': Same<
+        W.ApiComponentTypes['IntakeCostSummaryQuery'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostSummaryQuerySchema>
+    >;
+    'component:IntakeCostTotals': Same<
+        W.ApiComponentTypes['IntakeCostTotals'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostTotalsSchema>
+    >;
+    'component:IntakeCostTimePoint': Same<
+        W.ApiComponentTypes['IntakeCostTimePoint'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostTimePointSchema>
+    >;
+    'component:IntakeCostPerPage': Same<
+        W.ApiComponentTypes['IntakeCostPerPage'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostPerPageSchema>
+    >;
+    'component:IntakeCostByContentType': Same<
+        W.ApiComponentTypes['IntakeCostByContentType'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostByContentTypeSchema>
+    >;
+    'component:IntakeCostByContentNature': Same<
+        W.ApiComponentTypes['IntakeCostByContentNature'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostByContentNatureSchema>
+    >;
+    'component:IntakeCostByOutcome': Same<
+        W.ApiComponentTypes['IntakeCostByOutcome'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostByOutcomeSchema>
+    >;
+    'component:IntakeCostDocument': Same<
+        W.ApiComponentTypes['IntakeCostDocument'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostDocumentSchema>
+    >;
+    'component:IntakeCostSummaryResponse': Same<
+        W.ApiComponentTypes['IntakeCostSummaryResponse'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').IntakeCostSummaryResponseSchema>
     >;
     'component:PricingSyncPayload': Same<
         W.ApiComponentTypes['PricingSyncPayload'],
@@ -7524,6 +9141,22 @@ interface Checks {
         W.ApiComponentTypes['GenerationRunMetadata'],
         z.infer<typeof import('./api-schemas/content.js').GenerationRunMetadataSchema>
     >;
+    'component:ExtractionReport': Same<
+        W.ApiComponentTypes['ExtractionReport'],
+        z.infer<typeof import('./api-schemas/content.js').ExtractionReportSchema>
+    >;
+    'component:ExtractionNormalization': Same<
+        W.ApiComponentTypes['ExtractionNormalization'],
+        z.infer<typeof import('./api-schemas/content.js').ExtractionNormalizationSchema>
+    >;
+    'component:ExtractionValidationError': Same<
+        W.ApiComponentTypes['ExtractionValidationError'],
+        z.infer<typeof import('./api-schemas/content.js').ExtractionValidationErrorSchema>
+    >;
+    'component:ExtractionRepair': Same<
+        W.ApiComponentTypes['ExtractionRepair'],
+        z.infer<typeof import('./api-schemas/content.js').ExtractionRepairSchema>
+    >;
     'component:ContentObjectUserPermissions': Same<
         W.ApiComponentTypes['ContentObjectUserPermissions'],
         z.infer<typeof import('./api-schemas/content.js').ContentObjectUserPermissionsSchema>
@@ -7752,6 +9385,14 @@ interface Checks {
         W.ApiComponentTypes['ObjectSearchResponse'],
         z.infer<typeof import('./api-schemas/content.js').ObjectSearchResponseSchema>
     >;
+    'component:IntakeMediaAnalysisOverride': Same<
+        W.ApiComponentTypes['IntakeMediaAnalysisOverride'],
+        z.infer<typeof import('./api-schemas/events.js').IntakeMediaAnalysisOverrideSchema>
+    >;
+    'component:IntakeMediaAnalysisOverrides': Same<
+        W.ApiComponentTypes['IntakeMediaAnalysisOverrides'],
+        z.infer<typeof import('./api-schemas/events.js').IntakeMediaAnalysisOverridesSchema>
+    >;
     'component:EventPriority': Same<
         W.ApiComponentTypes['EventPriority'],
         z.infer<typeof import('./api-schemas/events.js').EventPrioritySchema>
@@ -7791,6 +9432,66 @@ interface Checks {
     'component:ListEventDeliveriesResponse': Same<
         W.ApiComponentTypes['ListEventDeliveriesResponse'],
         z.infer<typeof import('./api-schemas/events.js').ListEventDeliveriesResponseSchema>
+    >;
+    'component:EventFeedType': Same<
+        W.ApiComponentTypes['EventFeedType'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedTypeSchema>
+    >;
+    'component:DocumentIntakeFinishedEventData': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedEventDataSchema>
+    >;
+    'component:AgentRunCompletedEventData': Same<
+        W.ApiComponentTypes['AgentRunCompletedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedEventDataSchema>
+    >;
+    'component:DataImportFinishedEventData': Same<
+        W.ApiComponentTypes['DataImportFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedEventDataSchema>
+    >;
+    'component:DashboardExportFinishedEventData': Same<
+        W.ApiComponentTypes['DashboardExportFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedEventDataSchema>
+    >;
+    'component:DocumentIntakeFinishedFeedItem': Same<
+        W.ApiComponentTypes['DocumentIntakeFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DocumentIntakeFinishedFeedItemSchema>
+    >;
+    'component:AgentRunCompletedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunCompletedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunCompletedFeedItemSchema>
+    >;
+    'component:AgentRunFeedStatus': Same<
+        W.ApiComponentTypes['AgentRunFeedStatus'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunFeedStatusSchema>
+    >;
+    'component:AgentRunStatusChangedEventData': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedEventDataSchema>
+    >;
+    'component:AgentRunStatusChangedFeedItem': Same<
+        W.ApiComponentTypes['AgentRunStatusChangedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').AgentRunStatusChangedFeedItemSchema>
+    >;
+    'component:DataImportFinishedFeedItem': Same<
+        W.ApiComponentTypes['DataImportFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DataImportFinishedFeedItemSchema>
+    >;
+    'component:DashboardExportFinishedFeedItem': Same<
+        W.ApiComponentTypes['DashboardExportFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
+    >;
+    'component:EventFeedItem': Same<
+        W.ApiComponentTypes['EventFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>
+    >;
+    'component:PollEventFeedPayload': Same<
+        W.ApiComponentTypes['PollEventFeedPayload'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedPayloadSchema>
+    >;
+    'component:PollEventFeedResponse': Same<
+        W.ApiComponentTypes['PollEventFeedResponse'],
+        z.infer<typeof import('./api-schemas/events.js').PollEventFeedResponseSchema>
     >;
     'component:CreateEventSubscriptionPayload': Same<
         W.ApiComponentTypes['CreateEventSubscriptionPayload'],
@@ -8180,6 +9881,230 @@ interface Checks {
         W.ApiComponentTypes['EventIngestChannelArray'],
         z.infer<typeof import('./api-schemas/events.js').EventIngestChannelArraySchema>
     >;
+    'component:ContentSourceSyncSettings': Same<
+        W.ApiComponentTypes['ContentSourceSyncSettings'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSyncSettingsSchema>
+    >;
+    'component:ContentSourcePermissionSettings': Same<
+        W.ApiComponentTypes['ContentSourcePermissionSettings'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourcePermissionSettingsSchema>
+    >;
+    'component:ContentSourceNotificationStatus': Same<
+        W.ApiComponentTypes['ContentSourceNotificationStatus'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceNotificationStatusSchema>
+    >;
+    'component:ContentSourcePermissionStatus': Same<
+        W.ApiComponentTypes['ContentSourcePermissionStatus'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourcePermissionStatusSchema>
+    >;
+    'component:SharePointContentSource': Same<
+        W.ApiComponentTypes['SharePointContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').SharePointContentSourceSchema>
+    >;
+    'component:GoogleDriveContentSourcePermissions': Same<
+        W.ApiComponentTypes['GoogleDriveContentSourcePermissions'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveContentSourcePermissionsSchema>
+    >;
+    'component:SingleGoogleDriveSelection': Same<
+        W.ApiComponentTypes['SingleGoogleDriveSelection'],
+        z.infer<typeof import('./api-schemas/content-sources.js').SingleGoogleDriveSelectionSchema>
+    >;
+    'component:AllGoogleDrivesSelection': Same<
+        W.ApiComponentTypes['AllGoogleDrivesSelection'],
+        z.infer<typeof import('./api-schemas/content-sources.js').AllGoogleDrivesSelectionSchema>
+    >;
+    'component:SharePointPermissionOptions': Same<
+        W.ApiComponentTypes['SharePointPermissionOptions'],
+        z.infer<typeof import('./api-schemas/content-sources.js').SharePointPermissionOptionsSchema>
+    >;
+    'component:GoogleDrivePermissionOptions': Same<
+        W.ApiComponentTypes['GoogleDrivePermissionOptions'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDrivePermissionOptionsSchema>
+    >;
+    'component:GoogleDriveSelection': Same<
+        W.ApiComponentTypes['GoogleDriveSelection'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveSelectionSchema>
+    >;
+    'component:GoogleDriveReaderConfig': Same<
+        W.ApiComponentTypes['GoogleDriveReaderConfig'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveReaderConfigSchema>
+    >;
+    'component:GoogleDriveReader': Same<
+        W.ApiComponentTypes['GoogleDriveReader'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveReaderSchema>
+    >;
+    'component:GoogleDriveContentSource': Same<
+        W.ApiComponentTypes['GoogleDriveContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GoogleDriveContentSourceSchema>
+    >;
+    'component:CreateGoogleDriveContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateGoogleDriveContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateGoogleDriveContentSourcePayloadSchema>
+    >;
+    'component:BoxContentSource': Same<
+        W.ApiComponentTypes['BoxContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').BoxContentSourceSchema>
+    >;
+    'component:ExternalContentSource': Same<
+        W.ApiComponentTypes['ExternalContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ExternalContentSourceSchema>
+    >;
+    'component:ExternalContentSourceArray': Same<
+        W.ApiComponentTypes['ExternalContentSourceArray'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ExternalContentSourceArraySchema>
+    >;
+    'component:CreateSharePointContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateSharePointContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateSharePointContentSourcePayloadSchema>
+    >;
+    'component:CreateBoxContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateBoxContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateBoxContentSourcePayloadSchema>
+    >;
+    'component:CreateContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateContentSourcePayloadSchema>
+    >;
+    'component:UpdateContentSourcePayload': Same<
+        W.ApiComponentTypes['UpdateContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').UpdateContentSourcePayloadSchema>
+    >;
+    'component:SyncContentSourcePayload': Same<
+        W.ApiComponentTypes['SyncContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').SyncContentSourcePayloadSchema>
+    >;
+    'component:ContentSourceSyncCounts': Same<
+        W.ApiComponentTypes['ContentSourceSyncCounts'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSyncCountsSchema>
+    >;
+    'component:ContentSourceSyncRound': Same<
+        W.ApiComponentTypes['ContentSourceSyncRound'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSyncRoundSchema>
+    >;
+    'component:ContentSourceStatus': Same<
+        W.ApiComponentTypes['ContentSourceStatus'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceStatusSchema>
+    >;
+    'component:ContentSourceRoundSummary': Same<
+        W.ApiComponentTypes['ContentSourceRoundSummary'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceRoundSummarySchema>
+    >;
+    'component:ContentSourceSummary': Same<
+        W.ApiComponentTypes['ContentSourceSummary'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSummarySchema>
+    >;
+    'component:ContentSourceSummaryArray': Same<
+        W.ApiComponentTypes['ContentSourceSummaryArray'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSummaryArraySchema>
+    >;
+    'component:ContentSourceReportAction': Same<
+        W.ApiComponentTypes['ContentSourceReportAction'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportActionSchema>
+    >;
+    'component:ContentSourceReportEntry': Same<
+        W.ApiComponentTypes['ContentSourceReportEntry'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportEntrySchema>
+    >;
+    'component:ContentSourceReportQuery': Same<
+        W.ApiComponentTypes['ContentSourceReportQuery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportQuerySchema>
+    >;
+    'component:ContentSourceReport': Same<
+        W.ApiComponentTypes['ContentSourceReport'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceReportSchema>
+    >;
+    'component:DiscoverContentSourceSitePayload': Same<
+        W.ApiComponentTypes['DiscoverContentSourceSitePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceSitePayloadSchema>
+    >;
+    'component:DiscoverContentSourceSchemaPayload': Same<
+        W.ApiComponentTypes['DiscoverContentSourceSchemaPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceSchemaPayloadSchema>
+    >;
+    'component:DiscoverContentSourceSamplePayload': Same<
+        W.ApiComponentTypes['DiscoverContentSourceSamplePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceSamplePayloadSchema>
+    >;
+    'component:DiscoverContentSourceFoldersPayload': Same<
+        W.ApiComponentTypes['DiscoverContentSourceFoldersPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceFoldersPayloadSchema>
+    >;
+    'component:InspectContentSourceFoldersPayload': Same<
+        W.ApiComponentTypes['InspectContentSourceFoldersPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceFoldersPayloadSchema>
+    >;
+    'component:InspectContentSourceSchemaPayload': Same<
+        W.ApiComponentTypes['InspectContentSourceSchemaPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceSchemaPayloadSchema>
+    >;
+    'component:InspectContentSourceSamplePayload': Same<
+        W.ApiComponentTypes['InspectContentSourceSamplePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceSamplePayloadSchema>
+    >;
+    'component:DiscoverContentSourceFilePayload': Same<
+        W.ApiComponentTypes['DiscoverContentSourceFilePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverContentSourceFilePayloadSchema>
+    >;
+    'component:InspectContentSourceFilePayload': Same<
+        W.ApiComponentTypes['InspectContentSourceFilePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').InspectContentSourceFilePayloadSchema>
+    >;
+    'component:ContentSourceFileDownload': Same<
+        W.ApiComponentTypes['ContentSourceFileDownload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFileDownloadSchema>
+    >;
+    'component:ContentSourceRoot': Same<
+        W.ApiComponentTypes['ContentSourceRoot'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceRootSchema>
+    >;
+    'component:ContentSourceRootsDiscovery': Same<
+        W.ApiComponentTypes['ContentSourceRootsDiscovery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceRootsDiscoverySchema>
+    >;
+    'component:ContentSourceFolder': Same<
+        W.ApiComponentTypes['ContentSourceFolder'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFolderSchema>
+    >;
+    'component:ContentSourceFoldersDiscovery': Same<
+        W.ApiComponentTypes['ContentSourceFoldersDiscovery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFoldersDiscoverySchema>
+    >;
+    'component:ContentSourceLibrary': Same<
+        W.ApiComponentTypes['ContentSourceLibrary'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceLibrarySchema>
+    >;
+    'component:ContentSourceSiteDiscovery': Same<
+        W.ApiComponentTypes['ContentSourceSiteDiscovery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSiteDiscoverySchema>
+    >;
+    'component:ContentSourceColumnType': Same<
+        W.ApiComponentTypes['ContentSourceColumnType'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceColumnTypeSchema>
+    >;
+    'component:ContentSourceColumn': Same<
+        W.ApiComponentTypes['ContentSourceColumn'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceColumnSchema>
+    >;
+    'component:ContentSourceContentType': Same<
+        W.ApiComponentTypes['ContentSourceContentType'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceContentTypeSchema>
+    >;
+    'component:ContentSourceSchemaDiscovery': Same<
+        W.ApiComponentTypes['ContentSourceSchemaDiscovery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSchemaDiscoverySchema>
+    >;
+    'component:ContentSourceSampleFile': Same<
+        W.ApiComponentTypes['ContentSourceSampleFile'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSampleFileSchema>
+    >;
+    'component:ContentSourceContentTypeCount': Same<
+        W.ApiComponentTypes['ContentSourceContentTypeCount'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceContentTypeCountSchema>
+    >;
+    'component:ContentSourceSampleDiscovery': Same<
+        W.ApiComponentTypes['ContentSourceSampleDiscovery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceSampleDiscoverySchema>
+    >;
     'component:CollectionSecuritySettingsResponse': Same<
         W.ApiComponentTypes['CollectionSecuritySettingsResponse'],
         z.infer<typeof import('./api-schemas/content.js').CollectionSecuritySettingsResponseSchema>
@@ -8191,6 +10116,10 @@ interface Checks {
     'component:CollectionMembersUpdatePayload': Same<
         W.ApiComponentTypes['CollectionMembersUpdatePayload'],
         z.infer<typeof import('./api-schemas/content.js').CollectionMembersUpdatePayloadSchema>
+    >;
+    'component:CollectionPermissionsPayload': Same<
+        W.ApiComponentTypes['CollectionPermissionsPayload'],
+        z.infer<typeof import('./api-schemas/content.js').CollectionPermissionsPayloadSchema>
     >;
     'component:CollectionChildrenUpdateResult': Same<
         W.ApiComponentTypes['CollectionChildrenUpdateResult'],
@@ -8267,6 +10196,10 @@ interface Checks {
     'component:AgentRunArtifactsQuery': Same<
         W.ApiComponentTypes['AgentRunArtifactsQuery'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunArtifactsQuerySchema>
+    >;
+    'component:TerminateAgentRunQuery': Same<
+        W.ApiComponentTypes['TerminateAgentRunQuery'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').TerminateAgentRunQuerySchema>
     >;
     'component:TerminateAgentRunResponse': Same<
         W.ApiComponentTypes['TerminateAgentRunResponse'],
@@ -8448,6 +10381,18 @@ interface Checks {
         W.ApiComponentTypes['ToolErrorClass'],
         z.infer<typeof import('./api-schemas/agent-runs.js').ToolErrorClassSchema>
     >;
+    'component:ToolApprovalOrigin': Same<
+        W.ApiComponentTypes['ToolApprovalOrigin'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolApprovalOriginSchema>
+    >;
+    'component:ToolApprovalReviewerOutcome': Same<
+        W.ApiComponentTypes['ToolApprovalReviewerOutcome'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolApprovalReviewerOutcomeSchema>
+    >;
+    'component:ToolApprovalRiskLevel': Same<
+        W.ApiComponentTypes['ToolApprovalRiskLevel'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolApprovalRiskLevelSchema>
+    >;
     'component:EvaluationGateReason': Same<
         W.ApiComponentTypes['EvaluationGateReason'],
         z.infer<typeof import('./api-schemas/agent-runs.js').EvaluationGateReasonSchema>
@@ -8524,6 +10469,14 @@ interface Checks {
         W.ApiComponentTypes['WorkflowRunEvent'],
         z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowRunEventSchema>
     >;
+    'component:WorkflowObjectIdsInput': Same<
+        W.ApiComponentTypes['WorkflowObjectIdsInput'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowObjectIdsInputSchema>
+    >;
+    'component:WorkflowFilesInput': Same<
+        W.ApiComponentTypes['WorkflowFilesInput'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowFilesInputSchema>
+    >;
     'component:WorkflowInput': Same<
         W.ApiComponentTypes['WorkflowInput'],
         z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowInputSchema>
@@ -8535,6 +10488,18 @@ interface Checks {
     'component:ExecuteWorkflowPayload': Same<
         W.ApiComponentTypes['ExecuteWorkflowPayload'],
         z.infer<typeof import('./api-schemas/workflow-runs.js').ExecuteWorkflowPayloadSchema>
+    >;
+    'component:WorkflowEventsHistory': Same<
+        W.ApiComponentTypes['WorkflowEventsHistory'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowEventsHistorySchema>
+    >;
+    'component:WorkflowTasksHistory': Same<
+        W.ApiComponentTypes['WorkflowTasksHistory'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowTasksHistorySchema>
+    >;
+    'component:WorkflowAgentHistory': Same<
+        W.ApiComponentTypes['WorkflowAgentHistory'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowAgentHistorySchema>
     >;
     'component:WorkflowHistory': Same<
         W.ApiComponentTypes['WorkflowHistory'],
@@ -8575,6 +10540,14 @@ interface Checks {
     'component:ActivityCatalog': Same<
         W.ApiComponentTypes['ActivityCatalog'],
         z.infer<typeof import('./api-schemas/workflow-runs.js').ActivityCatalogSchema>
+    >;
+    'component:SubscriptionWorkflowDefinition': Same<
+        W.ApiComponentTypes['SubscriptionWorkflowDefinition'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').SubscriptionWorkflowDefinitionSchema>
+    >;
+    'component:SubscriptionWorkflowCatalog': Same<
+        W.ApiComponentTypes['SubscriptionWorkflowCatalog'],
+        z.infer<typeof import('./api-schemas/workflow-runs.js').SubscriptionWorkflowCatalogSchema>
     >;
     'component:WorkflowInteractionVars': Same<
         W.ApiComponentTypes['WorkflowInteractionVars'],
@@ -8816,6 +10789,10 @@ interface Checks {
         W.ApiComponentTypes['McpOAuthConnectResponse'],
         z.infer<typeof import('./api-schemas/apps.js').McpOAuthConnectResponseSchema>
     >;
+    'component:McpOAuthExchangePayload': Same<
+        W.ApiComponentTypes['McpOAuthExchangePayload'],
+        z.infer<typeof import('./api-schemas/apps.js').McpOAuthExchangePayloadSchema>
+    >;
     'component:OAuthAuthorizeResponse': Same<
         W.ApiComponentTypes['OAuthAuthorizeResponse'],
         z.infer<typeof import('./api-schemas/apps.js').OAuthAuthorizeResponseSchema>
@@ -8823,6 +10800,26 @@ interface Checks {
     'component:OAuthAuthStatusArray': Same<
         W.ApiComponentTypes['OAuthAuthStatusArray'],
         z.infer<typeof import('./api-schemas/apps.js').OAuthAuthStatusArraySchema>
+    >;
+    'component:McpStepUpScopeMode': Same<
+        W.ApiComponentTypes['McpStepUpScopeMode'],
+        z.infer<typeof import('./api-schemas/apps.js').McpStepUpScopeModeSchema>
+    >;
+    'component:AuthorizeRemoteMcpConnectionQuery': Same<
+        W.ApiComponentTypes['AuthorizeRemoteMcpConnectionQuery'],
+        z.infer<typeof import('./api-schemas/apps.js').AuthorizeRemoteMcpConnectionQuerySchema>
+    >;
+    'component:McpStepUpOutcome': Same<
+        W.ApiComponentTypes['McpStepUpOutcome'],
+        z.infer<typeof import('./api-schemas/apps.js').McpStepUpOutcomeSchema>
+    >;
+    'component:ReportMcpStepUpOutcomeRequest': Same<
+        W.ApiComponentTypes['ReportMcpStepUpOutcomeRequest'],
+        z.infer<typeof import('./api-schemas/apps.js').ReportMcpStepUpOutcomeRequestSchema>
+    >;
+    'component:ReportMcpStepUpOutcomeResponse': Same<
+        W.ApiComponentTypes['ReportMcpStepUpOutcomeResponse'],
+        z.infer<typeof import('./api-schemas/apps.js').ReportMcpStepUpOutcomeResponseSchema>
     >;
     'component:SetMcpApiKeyRequest': Same<
         W.ApiComponentTypes['SetMcpApiKeyRequest'],
@@ -8955,6 +10952,14 @@ interface Checks {
     'component:AuditAggregationQuery': Same<
         W.ApiComponentTypes['AuditAggregationQuery'],
         z.infer<typeof import('./api-schemas/audit-trail.js').AuditAggregationQuerySchema>
+    >;
+    'component:AuditAggregationBatchQuery': Same<
+        W.ApiComponentTypes['AuditAggregationBatchQuery'],
+        z.infer<typeof import('./api-schemas/audit-trail.js').AuditAggregationBatchQuerySchema>
+    >;
+    'component:AuditAggregationBatchResponse': Same<
+        W.ApiComponentTypes['AuditAggregationBatchResponse'],
+        z.infer<typeof import('./api-schemas/audit-trail.js').AuditAggregationBatchResponseSchema>
     >;
     'component:AuditTrailQuery': Same<
         W.ApiComponentTypes['AuditTrailQuery'],
@@ -9160,6 +11165,10 @@ interface Checks {
         W.ApiComponentTypes['UpdateAppInstallationToolAllowlistPayload'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationToolAllowlistPayloadSchema>
     >;
+    'component:UpdateAppInstallationToolPermissionsPayload': Same<
+        W.ApiComponentTypes['UpdateAppInstallationToolPermissionsPayload'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationToolPermissionsPayloadSchema>
+    >;
     'component:ValidateUrlResponse': Same<
         W.ApiComponentTypes['ValidateUrlResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').ValidateUrlResponseSchema>
@@ -9199,6 +11208,14 @@ interface Checks {
     'component:StartAppScaffoldResponse': Same<
         W.ApiComponentTypes['StartAppScaffoldResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
+    >;
+    'component:AppScaffoldDevelopmentTask': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTask'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskSchema>
+    >;
+    'component:AppScaffoldDevelopmentTaskRequest': Same<
+        W.ApiComponentTypes['AppScaffoldDevelopmentTaskRequest'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppScaffoldDevelopmentTaskRequestSchema>
     >;
     'component:AppScaffoldModule': Same<
         W.ApiComponentTypes['AppScaffoldModule'],
@@ -9300,6 +11317,10 @@ interface Checks {
         W.ApiComponentTypes['DeleteAppVersionResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVersionResponseSchema>
     >;
+    'component:AppDeleteQuery': Same<
+        W.ApiComponentTypes['AppDeleteQuery'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDeleteQuerySchema>
+    >;
     'component:AppDeleteSummary': Same<
         W.ApiComponentTypes['AppDeleteSummary'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDeleteSummarySchema>
@@ -9307,6 +11328,18 @@ interface Checks {
     'component:AppRepoBranch': Same<
         W.ApiComponentTypes['AppRepoBranch'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoBranchSchema>
+    >;
+    'component:CreateAppRepoBranchRequest': Same<
+        W.ApiComponentTypes['CreateAppRepoBranchRequest'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').CreateAppRepoBranchRequestSchema>
+    >;
+    'component:AppRepoFileQuery': Same<
+        W.ApiComponentTypes['AppRepoFileQuery'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoFileQuerySchema>
+    >;
+    'component:AppRepoTreeQuery': Same<
+        W.ApiComponentTypes['AppRepoTreeQuery'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoTreeQuerySchema>
     >;
     'component:AppRepoDocumentCommit': Same<
         W.ApiComponentTypes['AppRepoDocumentCommit'],
@@ -9428,6 +11461,10 @@ interface Checks {
         W.ApiComponentTypes['AppRepoCommits'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoCommitsSchema>
     >;
+    'component:AppRepoCommitsQuery': Same<
+        W.ApiComponentTypes['AppRepoCommitsQuery'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppRepoCommitsQuerySchema>
+    >;
     'component:ContentObjectTypeRef': Same<
         W.ApiComponentTypes['ContentObjectTypeRef'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').ContentObjectTypeRefSchema>
@@ -9492,6 +11529,22 @@ interface Checks {
         W.ApiComponentTypes['AppDevelopmentTaskDetails'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskDetailsSchema>
     >;
+    'component:AppDevelopmentTaskOutcome': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcome'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeSchema>
+    >;
+    'component:AppDevelopmentTaskOutcomeState': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskOutcomeState'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskOutcomeStateSchema>
+    >;
+    'component:AppDevelopmentTaskRetry': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskRetry'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskRetrySchema>
+    >;
+    'component:AppDevelopmentTaskVersion': Same<
+        W.ApiComponentTypes['AppDevelopmentTaskVersion'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDevelopmentTaskVersionSchema>
+    >;
     'component:AppVersionRecordArray': Same<
         W.ApiComponentTypes['AppVersionRecordArray'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVersionRecordArraySchema>
@@ -9551,6 +11604,30 @@ interface Checks {
     'component:SecretKind': Same<
         W.ApiComponentTypes['SecretKind'],
         z.infer<typeof import('./api-schemas/secrets.js').SecretKindSchema>
+    >;
+    'component:ToolSecretName': Same<
+        W.ApiComponentTypes['ToolSecretName'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretNameSchema>
+    >;
+    'component:ToolSecretApprovalTarget': Same<
+        W.ApiComponentTypes['ToolSecretApprovalTarget'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetSchema>
+    >;
+    'component:ToolSecretApprovalTargetsResponse': Same<
+        W.ApiComponentTypes['ToolSecretApprovalTargetsResponse'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretApprovalTargetsResponseSchema>
+    >;
+    'component:ToolSecretDetails': Same<
+        W.ApiComponentTypes['ToolSecretDetails'],
+        z.infer<typeof import('./api-schemas/secrets.js').ToolSecretDetailsSchema>
+    >;
+    'component:CreateToolSecret': Same<
+        W.ApiComponentTypes['CreateToolSecret'],
+        z.infer<typeof import('./api-schemas/secrets.js').CreateToolSecretSchema>
+    >;
+    'component:UpdateToolSecret': Same<
+        W.ApiComponentTypes['UpdateToolSecret'],
+        z.infer<typeof import('./api-schemas/secrets.js').UpdateToolSecretSchema>
     >;
     'component:WebsiteCredentialRecord': Same<
         W.ApiComponentTypes['WebsiteCredentialRecord'],
@@ -9808,6 +11885,10 @@ interface Checks {
         W.ApiComponentTypes['AppOAuthClientConfig'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppOAuthClientConfigSchema>
     >;
+    'component:AppMcpProfile': Same<
+        W.ApiComponentTypes['AppMcpProfile'],
+        z.infer<typeof import('./api-schemas/app-runtime.js').AppMcpProfileSchema>
+    >;
     'component:AppManifestData': Same<
         W.ApiComponentTypes['AppManifestData'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppManifestDataSchema>
@@ -9891,6 +11972,18 @@ interface Checks {
     'component:BinaryFileResponse': Same<
         W.ApiComponentTypes['BinaryFileResponse'],
         z.infer<typeof import('./api-schemas/app-runtime.js').BinaryFileResponseSchema>
+    >;
+    'component:TokenUpgradeRequest': Same<
+        W.ApiComponentTypes['TokenUpgradeRequest'],
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeRequestSchema>
+    >;
+    'component:TokenUpgradeResponse': Same<
+        W.ApiComponentTypes['TokenUpgradeResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeResponseSchema>
+    >;
+    'component:TokenUpgradeErrorResponse': Same<
+        W.ApiComponentTypes['TokenUpgradeErrorResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').TokenUpgradeErrorResponseSchema>
     >;
     'component:SigningAlgorithm': Same<
         W.ApiComponentTypes['SigningAlgorithm'],
@@ -9991,6 +12084,10 @@ interface Checks {
     'component:PendingAskStatus': Same<
         W.ApiComponentTypes['PendingAskStatus'],
         z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskStatusSchema>
+    >;
+    'component:PendingAskDelivery': Same<
+        W.ApiComponentTypes['PendingAskDelivery'],
+        z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskDeliverySchema>
     >;
     'component:PendingAskData': Same<
         W.ApiComponentTypes['PendingAskData'],
@@ -10268,6 +12365,98 @@ interface Checks {
         W.ApiComponentTypes['RunBudgetCapabilityQuery'],
         z.infer<typeof import('./api-schemas/run-budget.js').RunBudgetCapabilityQuerySchema>
     >;
+    'component:DashboardPathParams': Same<
+        W.ApiComponentTypes['DashboardPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').DashboardPathParamsSchema>
+    >;
+    'component:DataStoreImportPathParams': Same<
+        W.ApiComponentTypes['DataStoreImportPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').DataStoreImportPathParamsSchema>
+    >;
+    'component:DataStoreVersionPathParams': Same<
+        W.ApiComponentTypes['DataStoreVersionPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').DataStoreVersionPathParamsSchema>
+    >;
+    'component:ContentObjectExportPathParams': Same<
+        W.ApiComponentTypes['ContentObjectExportPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').ContentObjectExportPathParamsSchema>
+    >;
+    'component:ProcessTestRunPathParams': Same<
+        W.ApiComponentTypes['ProcessTestRunPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').ProcessTestRunPathParamsSchema>
+    >;
+    'component:ProcessPathParams': Same<
+        W.ApiComponentTypes['ProcessPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').ProcessPathParamsSchema>
+    >;
+    'component:TaskPathParams': Same<
+        W.ApiComponentTypes['TaskPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').TaskPathParamsSchema>
+    >;
+    'component:AgentRunPathParams': Same<
+        W.ApiComponentTypes['AgentRunPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').AgentRunPathParamsSchema>
+    >;
+    'component:WorkflowRunActionPathParams': Same<
+        W.ApiComponentTypes['WorkflowRunActionPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').WorkflowRunActionPathParamsSchema>
+    >;
+    'component:AppVersionPathParams': Same<
+        W.ApiComponentTypes['AppVersionPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').AppVersionPathParamsSchema>
+    >;
+    'component:AppInstallationPathParams': Same<
+        W.ApiComponentTypes['AppInstallationPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').AppInstallationPathParamsSchema>
+    >;
+    'component:InteractionConfigurationPathParams': Same<
+        W.ApiComponentTypes['InteractionConfigurationPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').InteractionConfigurationPathParamsSchema>
+    >;
+    'component:DelegationGrantPathParams': Same<
+        W.ApiComponentTypes['DelegationGrantPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').DelegationGrantPathParamsSchema>
+    >;
+    'component:OAuthProviderPathParams': Same<
+        W.ApiComponentTypes['OAuthProviderPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').OAuthProviderPathParamsSchema>
+    >;
+    'component:UserGroupPathParams': Same<
+        W.ApiComponentTypes['UserGroupPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').UserGroupPathParamsSchema>
+    >;
+    'component:ProjectAppCapabilityPathParams': Same<
+        W.ApiComponentTypes['ProjectAppCapabilityPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').ProjectAppCapabilityPathParamsSchema>
+    >;
+    'component:EmbeddingTypePathParams': Same<
+        W.ApiComponentTypes['EmbeddingTypePathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').EmbeddingTypePathParamsSchema>
+    >;
+    'component:ToolPathParams': Same<
+        W.ApiComponentTypes['ToolPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').ToolPathParamsSchema>
+    >;
+    'component:NotificationPathParams': Same<
+        W.ApiComponentTypes['NotificationPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').NotificationPathParamsSchema>
+    >;
+    'component:ContentSourceRoundPathParams': Same<
+        W.ApiComponentTypes['ContentSourceRoundPathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').ContentSourceRoundPathParamsSchema>
+    >;
+    'component:WorkflowUsageQuery': Same<
+        W.ApiComponentTypes['WorkflowUsageQuery'],
+        z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageQuerySchema>
+    >;
+    'component:WorkflowUsageClass': Same<
+        W.ApiComponentTypes['WorkflowUsageClass'],
+        z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageClassSchema>
+    >;
+    'component:WorkflowUsageStanding': Same<
+        W.ApiComponentTypes['WorkflowUsageStanding'],
+        z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageStandingSchema>
+    >;
     // A group the registry parse missed would leave its components out of `ApiComponentTypes`.
     'component-names': Same<keyof W.ApiComponentTypes, ApiComponentName>;
 }
@@ -10357,6 +12546,8 @@ const checks: Checks = {
     AppInstallationsQuery: true,
     AppListScope: true,
     AppsQuery: true,
+    AppDeleteQuery: true,
+    AppRepoCommitsQuery: true,
     ToolCollectionAuthType: true,
     MCPOAuthConfig: true,
     MCPApiKeyConfig: true,
@@ -10394,6 +12585,8 @@ const checks: Checks = {
     AppScaffoldSourceMode: true,
     StartAppScaffoldRequest: true,
     StartAppScaffoldResponse: true,
+    AppScaffoldDevelopmentTaskRequest: true,
+    AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
@@ -10411,6 +12604,7 @@ const checks: Checks = {
     AppScaffoldProgressStatus: true,
     AppScaffoldProgress: true,
     AppAccessControl: true,
+    AppMcpProfile: true,
     AppManifestData: true,
     UpdateAppPayload: true,
     AppGitSourceConfig: true,
@@ -10426,6 +12620,11 @@ const checks: Checks = {
     AppDevelopmentTask: true,
     AppDevelopmentTaskList: true,
     AppDevelopmentTaskDetails: true,
+    AppDevelopmentTaskOutcomeState: true,
+    AppDevelopmentTaskOutcome: true,
+    AppDevelopmentTaskVersion: true,
+    AppDevelopmentTaskRetry: true,
+    CreateAppRepoBranchRequest: true,
     AppRepoBranch: true,
     AppPackageEventHook: true,
     AppPackageHooks: true,
@@ -10453,6 +12652,7 @@ const checks: Checks = {
     AppOAuthProviderParams: true,
     AppInstallationPayload: true,
     UpdateAppInstallationToolAllowlistPayload: true,
+    UpdateAppInstallationToolPermissionsPayload: true,
     AppInstallationKind: true,
     AppToolCollection: true,
     ProjectToolInfo: true,
@@ -10463,7 +12663,13 @@ const checks: Checks = {
     McpOAuthTokenRequest: true,
     McpOAuthTokenResponse: true,
     McpOAuthConnectResponse: true,
+    McpOAuthExchangePayload: true,
     McpOAuthDisconnectResponse: true,
+    McpStepUpScopeMode: true,
+    AuthorizeRemoteMcpConnectionQuery: true,
+    McpStepUpOutcome: true,
+    ReportMcpStepUpOutcomeRequest: true,
+    ReportMcpStepUpOutcomeResponse: true,
     OAuthMetadataResponse: true,
     CompositeAppEntry: true,
     CompositeAppLogoOverrides: true,
@@ -10506,6 +12712,8 @@ const checks: Checks = {
     AuditAggregationQuery: true,
     AuditAggregationRow: true,
     AuditAggregationResponse: true,
+    AuditAggregationBatchQuery: true,
+    AuditAggregationBatchResponse: true,
     AuditAdoptionFilter: true,
     AuditAdoptionQuery: true,
     AuditAdoptionPeriod: true,
@@ -10546,6 +12754,64 @@ const checks: Checks = {
     MigrationListResponse: true,
     ContentQueryPayload: true,
     ContentQueryResult: true,
+    ExternalContentSource: true,
+    SharePointContentSource: true,
+    GoogleDriveContentSourcePermissions: true,
+    SingleGoogleDriveSelection: true,
+    AllGoogleDrivesSelection: true,
+    GoogleDrivePermissionOptions: true,
+    SharePointPermissionOptions: true,
+    GoogleDriveSelection: true,
+    GoogleDriveReaderConfig: true,
+    GoogleDriveReader: true,
+    GoogleDriveContentSource: true,
+    CreateGoogleDriveContentSourcePayload: true,
+    BoxContentSource: true,
+    ContentSourcePermissionSettings: true,
+    ContentSourcePermissionStatus: true,
+    ProjectContentSourcePermissions: true,
+    SharePointContentSourcePermissions: true,
+    ContentSourceSyncSettings: true,
+    CreateContentSourcePayload: true,
+    CreateSharePointContentSourcePayload: true,
+    CreateBoxContentSourcePayload: true,
+    UpdateContentSourcePayload: true,
+    SyncContentSourcePayload: true,
+    ContentSourceStatus: true,
+    ContentSourceNotificationStatus: true,
+    ContentSourceSyncRound: true,
+    ContentSourceSyncCounts: true,
+    ContentSourceSummary: true,
+    ContentSourceRoundSummary: true,
+    ContentSourceReport: true,
+    ContentSourceReportEntry: true,
+    ContentSourceReportAction: true,
+    ContentSourceReportQuery: true,
+    DiscoverContentSourceSitePayload: true,
+    DiscoverContentSourceSchemaPayload: true,
+    DiscoverContentSourceSamplePayload: true,
+    DiscoverContentSourceFoldersPayload: true,
+    InspectContentSourceFoldersPayload: true,
+    InspectContentSourceSchemaPayload: true,
+    InspectContentSourceSamplePayload: true,
+    DiscoverContentSourceFilePayload: true,
+    InspectContentSourceFilePayload: true,
+    ContentSourceFileDownload: true,
+    ContentSourceRoot: true,
+    ContentSourceRootsDiscovery: true,
+    ContentSourceSiteDiscovery: true,
+    ContentSourceLibrary: true,
+    ContentSourceFoldersDiscovery: true,
+    ContentSourceFolder: true,
+    ContentSourceSchemaDiscovery: true,
+    ContentSourceContentType: true,
+    ContentSourceColumn: true,
+    ContentSourceColumnType: true,
+    ContentSourceSampleDiscovery: true,
+    ContentSourceSampleFile: true,
+    ContentSourceContentTypeCount: true,
+    InferenceBudgetSettings: true,
+    UpdateInferenceBudget: true,
     CostAnalyticsQuery: true,
     CostModelPricesQuery: true,
     CostExportQuery: true,
@@ -10558,6 +12824,25 @@ const checks: Checks = {
     CostAnalyticsResponse: true,
     CostRunPriceQuery: true,
     CostRunPriceResponse: true,
+    ObjectIntakeCostQuery: true,
+    IntakeRunCost: true,
+    IntakeCostVersion: true,
+    ObjectIntakeCostResponse: true,
+    IntakeCostSummaryQuery: true,
+    IntakeCostTotals: true,
+    IntakeCostTimePoint: true,
+    IntakeCostPerPage: true,
+    IntakeCostByContentType: true,
+    IntakeCostByContentNature: true,
+    IntakeCostByOutcome: true,
+    IntakeCostDocument: true,
+    IntakeCostSummaryResponse: true,
+    CustomRoleDefinition: true,
+    CustomRoleDefinitionArray: true,
+    PermissionArray: true,
+    CreateCustomRolePayload: true,
+    UpdateCustomRolePayload: true,
+    AssignableRoleName: true,
     DataColumnType: true,
     SemanticColumnType: true,
     DataColumn: true,
@@ -10571,12 +12856,22 @@ const checks: Checks = {
     DataSchema: true,
     DataStoreFullSchemaResponse: true,
     DataStoreStatus: true,
+    DataStoreStorageFormat: true,
+    DataStoreStorageFormatArray: true,
+    DataStoreDataWriteVersioning: true,
+    DataStoreVersioning: true,
+    UpdateDataStorePayload: true,
     DataStoreItem: true,
     DataStore: true,
     DataStoreVersionTableState: true,
     DataStoreVersion: true,
     ListDataStoreVersionsQuery: true,
     GetDataStoreTableQuery: true,
+    GetDataStoreSchemaQuery: true,
+    ListDataStoreSchemaHistoryQuery: true,
+    CreateDataStoreDownloadUrlQuery: true,
+    ListDashboardsQuery: true,
+    ListDashboardVersionsQuery: true,
     ImportStatus: true,
     ImportJob: true,
     CreateDataStorePayload: true,
@@ -10584,6 +12879,12 @@ const checks: Checks = {
     CreateTablesPayload: true,
     QueryValidationPayload: true,
     BatchQueryPayload: true,
+    AlterTableAddColumnOperation: true,
+    AlterTableDropColumnOperation: true,
+    AlterTableRenameColumnOperation: true,
+    AlterTableModifyColumnOperation: true,
+    AlterTableAddForeignKeyOperation: true,
+    AlterTableDropForeignKeyOperation: true,
     AlterTableOperation: true,
     AlterTablePayload: true,
     UpdateSchemaPayload: true,
@@ -10607,6 +12908,7 @@ const checks: Checks = {
     DataStoreTableDetail: true,
     DataStoreTableDropResult: true,
     DashboardArchiveResult: true,
+    DashboardBulkIdsPayload: true,
     DashboardBulkArchiveResult: true,
     DashboardBulkDeleteResult: true,
     DashboardVersioningStatusResponse: true,
@@ -10622,6 +12924,8 @@ const checks: Checks = {
     DashboardPanel: true,
     DashboardLayout: true,
     DashboardElasticsearchDsl: true,
+    DashboardElasticsearchHitsMapping: true,
+    DashboardElasticsearchAggregationBucketsMapping: true,
     DashboardElasticsearchResultMapping: true,
     DashboardSqlDataSource: true,
     DashboardStoreElasticsearchDataSource: true,
@@ -10631,6 +12935,11 @@ const checks: Checks = {
     Dashboard: true,
     CreateDashboardPayload: true,
     UpdateDashboardPayload: true,
+    ExportDashboardPayload: true,
+    ExportDashboardPreviewPayload: true,
+    DashboardExportStatus: true,
+    DashboardExportError: true,
+    DashboardExport: true,
     DashboardVersion: true,
     DashboardVersionItem: true,
     CreateDashboardSnapshotPayload: true,
@@ -10684,6 +12993,7 @@ const checks: Checks = {
     LoadBalancingEnvEntryConfig: true,
     MediatorEnvConfig: true,
     ExecutionEnvironmentSettings: true,
+    OpenAICompatibleApi: true,
     ExecutionEnvironment: true,
     ExecutionEnvironmentRef: true,
     ExecutionEnvironmentCreatePayload: true,
@@ -10702,6 +13012,7 @@ const checks: Checks = {
     InferenceProfileId: true,
     InferenceProfileName: true,
     InferenceProfile: true,
+    InferenceProfileInvocation: true,
     InferenceProfileSnapshot: true,
     ProjectInferenceProfiles: true,
     CreateInferenceProfilePayload: true,
@@ -10734,11 +13045,18 @@ const checks: Checks = {
     ProjectIntegrationConfigResponse: true,
     InteractionExecutionError: true,
     ConversationStripOptions: true,
+    CompactConversationOptions: true,
     CatalogInteractionRef: true,
+    CatalogAgentSearchQuery: true,
+    CatalogCallSearchQuery: true,
+    CatalogSearchInteractionRef: true,
+    CatalogTagCount: true,
+    CatalogSearchResult: true,
     ExecuteNamedInteractionQuery: true,
     GetRunQuery: true,
     ExecuteInteractionByEndpointQuery: true,
     ResolveInteractionQuery: true,
+    DeleteInteractionQuery: true,
     InCodePrompt: true,
     InCodeInteraction: true,
     ResolvedCatalogInteraction: true,
@@ -10762,6 +13080,7 @@ const checks: Checks = {
     ConversationVisibility: true,
     SkillContextTriggers: true,
     AgentRunnerOptions: true,
+    AgentA2AOptions: true,
     InitialToolCall: true,
     AsyncConversationExecutionPayload: true,
     AsyncInteractionExecutionPayload: true,
@@ -10785,15 +13104,8 @@ const checks: Checks = {
     PromptModalities: true,
     ExecutionRunRef: true,
     InteractionExecutionConfiguration: true,
-    GenerateInteractionPayload: true,
     GenerateTestDataPayload: true,
     GeneratedTestDataRecord: true,
-    ImprovePromptPayloadConfig: true,
-    ImprovePromptPayload: true,
-    GeneratedInteractionPromptTemplate: true,
-    GeneratedInteractionPromptSegment: true,
-    GeneratedInteractionDefinition: true,
-    PromptImprovementResponse: true,
     RateLimitRequestPayload: true,
     RateLimitRequestResponse: true,
     ResolvedEnvironmentInfo: true,
@@ -10803,6 +13115,25 @@ const checks: Checks = {
     StripeBillingStatusResponse: true,
     StripeBillingEnabled: true,
     StripeBillingDisabled: true,
+    NotificationSigning: true,
+    NotificationSigningMutationResponse: true,
+    NotificationKind: true,
+    NotificationCategory: true,
+    NotificationChannel: true,
+    NotificationRef: true,
+    NotificationOccurrenceAck: true,
+    NotificationPayload: true,
+    Notification: true,
+    ListNotificationsQuery: true,
+    ListNotificationsResponse: true,
+    NotificationCounts: true,
+    MarkNotificationsReadPayload: true,
+    MarkAllNotificationsReadPayload: true,
+    ArchiveNotificationsPayload: true,
+    NotificationUpdateResult: true,
+    NotificationChannelPreferences: true,
+    NotificationPreferences: true,
+    NotificationStreamEvent: true,
     OAuthClientType: true,
     OAuthClientStatus: true,
     OAuthRegistrationSource: true,
@@ -10843,6 +13174,8 @@ const checks: Checks = {
     OAuthLoginPayload: true,
     OAuthLoginDecisionResponse: true,
     OAuthLoginUserNotFoundResponse: true,
+    OAuthLoginRequestNotFoundResponse: true,
+    OAuthLoginNotFoundResponse: true,
     OidcFederationConnectionPayload: true,
     OidcFederationConnection: true,
     OidcFederationConnectionArray: true,
@@ -10856,6 +13189,7 @@ const checks: Checks = {
     OAuthProviderAuthorizeResponse: true,
     OAuthProviderAccessTokenResponse: true,
     OAuthProviderExchangePayload: true,
+    OAuthProviderTokenRequest: true,
     SortOrder: true,
     SortOption: true,
     RunSearchPayload: true,
@@ -10867,6 +13201,7 @@ const checks: Checks = {
     ExportPropertiesPayload: true,
     ExportPropertiesResponse: true,
     PendingAskStatus: true,
+    PendingAskDelivery: true,
     PendingAskData: true,
     RegisterPendingAskRequest: true,
     RegisterPendingAskResponse: true,
@@ -10897,12 +13232,29 @@ const checks: Checks = {
     WorkflowEventDeliveryTargetInput: true,
     WebhookEventDeliveryTargetInput: true,
     AppEventDeliveryTargetInput: true,
+    IntakeMediaAnalysisOverride: true,
+    IntakeMediaAnalysisOverrides: true,
     EventDeliveryIntentSummary: true,
     EventDeliverySummary: true,
     EventDeliverySortField: true,
     ListEventDeliveriesPayload: true,
     ListEventDeliveriesResponse: true,
     StreamEventDeliveriesQuery: true,
+    EventFeedType: true,
+    DocumentIntakeFinishedEventData: true,
+    AgentRunCompletedEventData: true,
+    DataImportFinishedEventData: true,
+    DashboardExportFinishedEventData: true,
+    DocumentIntakeFinishedFeedItem: true,
+    AgentRunCompletedFeedItem: true,
+    AgentRunFeedStatus: true,
+    AgentRunStatusChangedEventData: true,
+    AgentRunStatusChangedFeedItem: true,
+    DataImportFinishedFeedItem: true,
+    DashboardExportFinishedFeedItem: true,
+    EventFeedItem: true,
+    PollEventFeedPayload: true,
+    PollEventFeedResponse: true,
     EventDeliveryQueueSortField: true,
     EventDeliveryQueueSummaryPayload: true,
     EventOutboxQueueSummary: true,
@@ -11003,6 +13355,12 @@ const checks: Checks = {
     RunSearchMetaResponse: true,
     ComputeRunFacetsResponse: true,
     SecretKind: true,
+    ToolSecretName: true,
+    ToolSecretApprovalTarget: true,
+    ToolSecretApprovalTargetsResponse: true,
+    ToolSecretDetails: true,
+    CreateToolSecret: true,
+    UpdateToolSecret: true,
     SecretProjectQuery: true,
     ListSecretsQuery: true,
     SecretLookupQuery: true,
@@ -11011,6 +13369,53 @@ const checks: Checks = {
     CreateSecretRequest: true,
     UpdateSecretRequest: true,
     DeleteSecretResponse: true,
+    ManagedSharePointLibrary: true,
+    SharePointLibraryPathParams: true,
+    ApproveSharePointLibraryPayload: true,
+    ConfigureSharePointLibraryReaderPayload: true,
+    SharePointLibraryApproval: true,
+    SharePointLibraryConnection: true,
+    SharePointLibraryConnectionArray: true,
+    ProjectSharePointLibraryResponse: true,
+    BeginSharePointOrganizationLinkPayload: true,
+    CompleteSharePointOrganizationLinkPayload: true,
+    SharePointOrganizationLinkAttempt: true,
+    SharePointOrganizations: true,
+    SharePointOrganization: true,
+    ConfigureSharePointOrganizationReaderPayload: true,
+    SharePointOrganizationReader: true,
+    SharePointOnboardingCapabilities: true,
+    SharePointTrialAuthorizeUrlQuery: true,
+    SharePointTrialAuthorizeUrlResponse: true,
+    SharePointTrialExchangePayload: true,
+    SharePointTrialSession: true,
+    SharePointTrialSitesQuery: true,
+    SharePointTrialSite: true,
+    SharePointTrialSitesResponse: true,
+    SharePointTrialLibrariesQuery: true,
+    SharePointTrialLibrary: true,
+    SharePointTrialLibrariesResponse: true,
+    SharePointTrialBootstrapPayload: true,
+    SharePointTrialBootstrapResponse: true,
+    SharePointDiscoveredTypeCount: true,
+    SharePointEntryLibraryStatus: true,
+    SharePointLibraryQuickSearchPayload: true,
+    SharePointLibraryQuickSearchHit: true,
+    SharePointLibraryQuickSearchResponse: true,
+    CompleteInteractiveSharePointLinkPayload: true,
+    SharePointSiteGrantCommandsQuery: true,
+    SharePointSiteGrantCommands: true,
+    SharePointGrantSiteAccessPayload: true,
+    SharePointGrantSiteAccessResponse: true,
+    SharePointRegion: true,
+    SharePointLibraryContext: true,
+    SharePointLibraryReceipt: true,
+    SharePointLibraryRequest: true,
+    SharePointLibraryRequests: true,
+    SharePointLibraryRequestsQuery: true,
+    SharePointRequestProject: true,
+    SubscriptionWorkflowDefinition: true,
+    SubscriptionWorkflowCatalog: true,
     AgentToolApprovalMode: true,
     ToolApprovalGrant: true,
     PendingToolApprovalResults: true,
@@ -11022,6 +13427,7 @@ const checks: Checks = {
     ProcessRunType: true,
     ProcessRunConfig: true,
     BindRunWorkflowPayload: true,
+    TerminateAgentRunQuery: true,
     TerminateAgentRunResponse: true,
     AgentRunFeedbackRating: true,
     AgentRunFeedbackReasonCode: true,
@@ -11067,6 +13473,7 @@ const checks: Checks = {
     CollectionPropagationResponse: true,
     CollectionChildrenUpdateResult: true,
     CollectionMembersUpdatePayload: true,
+    CollectionPermissionsPayload: true,
     CollectionChildrenUpdatePayload: true,
     CollectionMembersQuery: true,
     UpdateCollectionPayload: true,
@@ -11075,6 +13482,7 @@ const checks: Checks = {
     ExternalizedToolInputRef: true,
     ExternalizedToolInputRefs: true,
     PendingMcpConnection: true,
+    HeldMcpReconnect: true,
     UsedSkill: true,
     DocumentPrepOptions: true,
     DocumentProcessingPhase: true,
@@ -11084,6 +13492,8 @@ const checks: Checks = {
     DocAnalyzerProgressStatus: true,
     DurationValue: true,
     WorkflowInputFile: true,
+    WorkflowObjectIdsInput: true,
+    WorkflowFilesInput: true,
     WorkflowInput: true,
     DSLActivityOptions: true,
     DSLRetryPolicy: true,
@@ -11194,6 +13604,10 @@ const checks: Checks = {
     ContentObjectApiResponse: true,
     ProjectedContentObjectApiResponse: true,
     GenerationRunMetadata: true,
+    ExtractionReport: true,
+    ExtractionNormalization: true,
+    ExtractionValidationError: true,
+    ExtractionRepair: true,
     Transcript: true,
     TranscriptSegment: true,
     ContentSource: true,
@@ -11249,6 +13663,19 @@ const checks: Checks = {
     FileMetadataUpdateResult: true,
     BulkUploadUrlsPayload: true,
     BulkUploadUrlsResponse: true,
+    CreateUploadSessionPayload: true,
+    GcsResumableUploadSession: true,
+    AzureBlockBlobUploadSession: true,
+    S3MultipartUploadSession: true,
+    UploadSession: true,
+    GetUploadPartUrlsPayload: true,
+    UploadPartUrl: true,
+    UploadPartUrlsResponse: true,
+    CompletedUploadPart: true,
+    CompleteUploadSessionPayload: true,
+    CompleteUploadSessionResponse: true,
+    AbortUploadSessionPayload: true,
+    AbortUploadSessionResponse: true,
     FileBucketResponse: true,
     FileListResponse: true,
     FileMetadataQuery: true,
@@ -11283,6 +13710,9 @@ const checks: Checks = {
     SignalTask: true,
     TimerTask: true,
     WorkflowTask: true,
+    WorkflowEventsHistory: true,
+    WorkflowTasksHistory: true,
+    WorkflowAgentHistory: true,
     WorkflowHistory: true,
     AgentTask: true,
     WorkflowRun: true,
@@ -11313,6 +13743,9 @@ const checks: Checks = {
     AgentTokenRequest: true,
     ServiceAccountTokenRequest: true,
     IssueTokenRequest: true,
+    TokenUpgradeRequest: true,
+    TokenUpgradeResponse: true,
+    TokenUpgradeErrorResponse: true,
     IssueTokenResponse: true,
     IssueTokenForbiddenResponse: true,
     IssueTokenUnavailableResponse: true,
@@ -11332,6 +13765,9 @@ const checks: Checks = {
     UserInviteTokenData: true,
     User: true,
     UpdateUserPayload: true,
+    CreateUserPayload: true,
+    IamFederationIdentity: true,
+    BindIamUserFederationIdentityPayload: true,
     UserRef: true,
     Account: true,
     AccountBilling: true,
@@ -11405,6 +13841,9 @@ const checks: Checks = {
     ViewExecutionSearchConfiguration: true,
     ViewExecutionDefinition: true,
     ViewExecutionResult: true,
+    WorkflowUsageQuery: true,
+    WorkflowUsageClass: true,
+    WorkflowUsageStanding: true,
     AgentRunWire: true,
     CreateAgentRunPayloadWire: true,
     DSLActivitySpecWire: true,
@@ -11432,13 +13871,13 @@ const checks: Checks = {
     InteractionRefWithSchemaArray: true,
     InteractionTagsArray: true,
     InteractionEndpointArray: true,
+    InteractionListQuery: true,
     CatalogInteractionRefArray: true,
     CatalogTagQueryWire: true,
     StoredCatalogInteractionsQueryWire: true,
     ModelSourceWire: true,
     NumberValueMap: true,
     GeneratedTestDataRecordArray: true,
-    GeneratedInteractionDefinitionArray: true,
     AgentSearchScopeWire: true,
     AgentSearchScope_Collection: true,
     LlmCallTypeWire: true,
@@ -11527,6 +13966,8 @@ const checks: Checks = {
     EventDeliveryTargetInputWire: true,
     ProcessEventDeliveryTargetWire: true,
     EventIngestChannelArray: true,
+    ExternalContentSourceArray: true,
+    ContentSourceSummaryArray: true,
     CollectionStatusWire: true,
     CollectionArray: true,
     AgentRunArtifactPathArray: true,
@@ -11545,6 +13986,9 @@ const checks: Checks = {
     EvaluationSeverityWire: true,
     TurnEvaluationFlagWire: true,
     ToolErrorClassWire: true,
+    ToolApprovalOriginWire: true,
+    ToolApprovalReviewerOutcomeWire: true,
+    ToolApprovalRiskLevelWire: true,
     EvaluationGateReasonWire: true,
     EvaluationOutcomeWire: true,
     EvaluationVerdictWire: true,
@@ -11574,6 +14018,8 @@ const checks: Checks = {
     ViewExperienceArray: true,
     Extract_AppVersionGitRefType_branch_tag_commit: true,
     AppPackageScopeWire: true,
+    AppRepoFileQuery: true,
+    AppRepoTreeQuery: true,
     AppVersionLaunchTargetArray: true,
     AppVersionRecordArray: true,
     AppToolCollectionArray: true,
@@ -11658,6 +14104,31 @@ const checks: Checks = {
     TraverseRelationshipsPayloadWire: true,
     GraphNodeWire: true,
     TraverseRelationshipsResponseWire: true,
+    DashboardPathParams: true,
+    DataStoreImportPathParams: true,
+    DataStoreVersionPathParams: true,
+    ContentObjectExportPathParams: true,
+    ProcessTestRunPathParams: true,
+    ProcessPathParams: true,
+    TaskPathParams: true,
+    AgentRunPathParams: true,
+    WorkflowRunActionPathParams: true,
+    AppVersionPathParams: true,
+    AppInstallationPathParams: true,
+    InteractionConfigurationPathParams: true,
+    DelegationGrantPathParams: true,
+    OAuthProviderPathParams: true,
+    UserGroupPathParams: true,
+    ProjectAppCapabilityPathParams: true,
+    EmbeddingTypePathParams: true,
+    ToolPathParams: true,
+    NotificationPathParams: true,
+    ContentSourceRoundPathParams: true,
+    'component:CustomRoleDefinition': true,
+    'component:CustomRoleDefinitionArray': true,
+    'component:CreateCustomRolePayload': true,
+    'component:UpdateCustomRolePayload': true,
+    'component:PermissionArray': true,
     'component:Account': true,
     'component:UpdateAccountPayload': true,
     'component:StripeBillingStatusResponse': true,
@@ -11667,6 +14138,9 @@ const checks: Checks = {
     'component:User': true,
     'component:UserArray': true,
     'component:UpdateUserPayload': true,
+    'component:CreateUserPayload': true,
+    'component:IamFederationIdentity': true,
+    'component:BindIamUserFederationIdentityPayload': true,
     'component:DeleteByIdResult': true,
     'component:PrincipalIdentity': true,
     'component:SignupData': true,
@@ -11727,7 +14201,52 @@ const checks: Checks = {
     'component:ContentTypeMemoryPolicy': true,
     'component:ProjectIntakeConfiguration': true,
     'component:ProjectConfiguration': true,
+    'component:ManagedSharePointLibrary': true,
+    'component:SharePointLibraryPathParams': true,
+    'component:BeginSharePointOrganizationLinkPayload': true,
+    'component:CompleteSharePointOrganizationLinkPayload': true,
+    'component:SharePointOrganizationLinkAttempt': true,
+    'component:SharePointOrganization': true,
+    'component:ConfigureSharePointOrganizationReaderPayload': true,
+    'component:SharePointOrganizationReader': true,
+    'component:SharePointOnboardingCapabilities': true,
+    'component:SharePointTrialAuthorizeUrlQuery': true,
+    'component:SharePointTrialAuthorizeUrlResponse': true,
+    'component:SharePointTrialExchangePayload': true,
+    'component:SharePointTrialSession': true,
+    'component:SharePointTrialSitesQuery': true,
+    'component:SharePointTrialSite': true,
+    'component:SharePointTrialSitesResponse': true,
+    'component:SharePointTrialLibrariesQuery': true,
+    'component:SharePointTrialLibrary': true,
+    'component:SharePointTrialLibrariesResponse': true,
+    'component:SharePointTrialBootstrapPayload': true,
+    'component:SharePointTrialBootstrapResponse': true,
+    'component:SharePointDiscoveredTypeCount': true,
+    'component:SharePointEntryLibraryStatus': true,
+    'component:SharePointLibraryQuickSearchPayload': true,
+    'component:SharePointLibraryQuickSearchHit': true,
+    'component:SharePointLibraryQuickSearchResponse': true,
+    'component:CompleteInteractiveSharePointLinkPayload': true,
+    'component:SharePointSiteGrantCommandsQuery': true,
+    'component:SharePointSiteGrantCommands': true,
+    'component:SharePointGrantSiteAccessPayload': true,
+    'component:SharePointGrantSiteAccessResponse': true,
+    'component:SharePointOrganizations': true,
+    'component:SharePointRegion': true,
+    'component:SharePointLibraryContext': true,
+    'component:SharePointLibraryReceipt': true,
+    'component:SharePointLibraryRequest': true,
+    'component:SharePointLibraryRequests': true,
+    'component:SharePointLibraryRequestsQuery': true,
+    'component:SharePointRequestProject': true,
     'component:Project': true,
+    'component:ApproveSharePointLibraryPayload': true,
+    'component:ConfigureSharePointLibraryReaderPayload': true,
+    'component:SharePointLibraryApproval': true,
+    'component:SharePointLibraryConnection': true,
+    'component:SharePointLibraryConnectionArray': true,
+    'component:ProjectSharePointLibraryResponse': true,
     'component:UpdateProjectPayload': true,
     'component:UpdateProjectConfigurationPayload': true,
     'component:ToolCollectionObject': true,
@@ -11746,6 +14265,7 @@ const checks: Checks = {
     'component:OAuthProviderAuthorizeResponse': true,
     'component:OAuthProviderAccessTokenResponse': true,
     'component:OAuthProviderExchangePayload': true,
+    'component:OAuthProviderTokenRequest': true,
     'component:OAuthClientType': true,
     'component:OAuthClientStatus': true,
     'component:OAuthRegistrationSource': true,
@@ -11766,6 +14286,8 @@ const checks: Checks = {
     'component:OAuthAuthorizationRequestGeneratedApp': true,
     'component:OAuthLoginPayload': true,
     'component:OAuthLoginUserNotFoundResponse': true,
+    'component:OAuthLoginRequestNotFoundResponse': true,
+    'component:OAuthLoginNotFoundResponse': true,
     'component:OAuthLoginDecisionResponse': true,
     'component:ApproveOAuthAuthorizationRequestPayload': true,
     'component:OAuthGrantableScopesResponse': true,
@@ -11796,6 +14318,7 @@ const checks: Checks = {
     'component:ExecutionEnvironment': true,
     'component:ExecutionEnvironmentArray': true,
     'component:ExecutionEnvironmentSettings': true,
+    'component:OpenAICompatibleApi': true,
     'component:ExecutionEnvironmentCreatePayload': true,
     'component:ExecutionEnvironmentUpdatePayload': true,
     'component:ExecutionEnvironmentConfigUpdatePayload': true,
@@ -11810,6 +14333,8 @@ const checks: Checks = {
     'component:AIModel': true,
     'component:AIModelArray': true,
     'component:AIModelStatus': true,
+    'component:AvailableAIModel': true,
+    'component:AvailableAIModelArray': true,
     'component:ModelType': true,
     'component:ModelSearchPayload': true,
     'component:RunAnalyticsQuery': true,
@@ -11858,6 +14383,7 @@ const checks: Checks = {
     'component:InferenceProfileId': true,
     'component:InferenceProfileName': true,
     'component:InferenceProfile': true,
+    'component:InferenceProfileInvocation': true,
     'component:InferenceProfileSnapshot': true,
     'component:ProjectInferenceProfiles': true,
     'component:InteractionStatus': true,
@@ -11898,13 +14424,20 @@ const checks: Checks = {
     'component:InteractionForkPayload': true,
     'component:InteractionsExportPayload': true,
     'component:InteractionSearchQuery': true,
+    'component:InteractionListQuery': true,
     'component:ResolveInteractionQuery': true,
+    'component:DeleteInteractionQuery': true,
     'component:CatalogInteractionRef': true,
     'component:CatalogInteractionRefArray': true,
     'component:InCodeInteraction': true,
     'component:ResolvedCatalogInteraction': true,
     'component:CatalogTagQuery': true,
     'component:StoredCatalogInteractionsQuery': true,
+    'component:CatalogAgentSearchQuery': true,
+    'component:CatalogCallSearchQuery': true,
+    'component:CatalogSearchInteractionRef': true,
+    'component:CatalogTagCount': true,
+    'component:CatalogSearchResult': true,
     'component:ModelSource': true,
     'component:ResolvedEnvironmentInfo': true,
     'component:ResolvedInteractionExecutionInfo': true,
@@ -11912,24 +14445,18 @@ const checks: Checks = {
     'component:NumberValueMap': true,
     'component:ComputeInteractionFacetPayload': true,
     'component:ComputedFacetResponse': true,
-    'component:ImprovePromptPayloadConfig': true,
-    'component:ImprovePromptPayload': true,
-    'component:PromptImprovementResponse': true,
     'component:GenerateTestDataPayload': true,
     'component:GeneratedTestDataRecord': true,
     'component:GeneratedTestDataRecordArray': true,
-    'component:GenerateInteractionPayload': true,
-    'component:GeneratedInteractionDefinition': true,
-    'component:GeneratedInteractionDefinitionArray': true,
-    'component:GeneratedInteractionPromptTemplate': true,
-    'component:GeneratedInteractionPromptSegment': true,
     'component:AgentRunnerOptions': true,
+    'component:AgentA2AOptions': true,
     'component:AgentSearchScope': true,
     'component:AgentSearchScope_Collection': true,
     'component:SkillContextTriggers': true,
     'component:InitialToolCall': true,
     'component:ConversationVisibility': true,
     'component:ConversationStripOptions': true,
+    'component:CompactConversationOptions': true,
     'component:StreamingOptions': true,
     'component:StreamingTelemetryContext': true,
     'component:ResolvedRuntimeConfig': true,
@@ -11950,6 +14477,7 @@ const checks: Checks = {
     'component:AgentResourceType': true,
     'component:AgentResourceReference': true,
     'component:PendingMcpConnection': true,
+    'component:HeldMcpReconnect': true,
     'component:UsedSkill': true,
     'component:PlanTask': true,
     'component:Plan': true,
@@ -12027,6 +14555,19 @@ const checks: Checks = {
     'component:BucketCreateAccessStatusResponse': true,
     'component:EnsureBucketCreateAccessPayload': true,
     'component:EnsureBucketCreateAccessResponse': true,
+    'component:AbortUploadSessionPayload': true,
+    'component:AbortUploadSessionResponse': true,
+    'component:AzureBlockBlobUploadSession': true,
+    'component:CompletedUploadPart': true,
+    'component:CompleteUploadSessionPayload': true,
+    'component:CompleteUploadSessionResponse': true,
+    'component:CreateUploadSessionPayload': true,
+    'component:GcsResumableUploadSession': true,
+    'component:GetUploadPartUrlsPayload': true,
+    'component:S3MultipartUploadSession': true,
+    'component:UploadPartUrl': true,
+    'component:UploadPartUrlsResponse': true,
+    'component:UploadSession': true,
     'component:TaskFieldType': true,
     'component:DurableTaskStatus': true,
     'component:TaskSource': true,
@@ -12037,6 +14578,25 @@ const checks: Checks = {
     'component:UpdateTaskPayload': true,
     'component:CompleteTaskPayload': true,
     'component:ListTasksQuery': true,
+    'component:NotificationKind': true,
+    'component:NotificationCategory': true,
+    'component:NotificationChannel': true,
+    'component:NotificationRef': true,
+    'component:NotificationOccurrenceAck': true,
+    'component:NotificationPayload': true,
+    'component:Notification': true,
+    'component:ListNotificationsQuery': true,
+    'component:ListNotificationsResponse': true,
+    'component:NotificationCounts': true,
+    'component:MarkNotificationsReadPayload': true,
+    'component:MarkAllNotificationsReadPayload': true,
+    'component:ArchiveNotificationsPayload': true,
+    'component:NotificationUpdateResult': true,
+    'component:NotificationChannelPreferences': true,
+    'component:NotificationPreferences': true,
+    'component:NotificationStreamEvent': true,
+    'component:NotificationSigning': true,
+    'component:NotificationSigningMutationResponse': true,
     'component:ColumnLayout': true,
     'component:ContentTypeEditingPolicy': true,
     'component:ContentObjectTypeStatus': true,
@@ -12063,6 +14623,8 @@ const checks: Checks = {
     'component:MigrationListResponse': true,
     'component:RunMigrationPayload': true,
     'component:RunMigrationResponse': true,
+    'component:DashboardElasticsearchHitsMapping': true,
+    'component:DashboardElasticsearchAggregationBucketsMapping': true,
     'component:DashboardElasticsearchResultMapping': true,
     'component:DashboardElasticsearchDsl': true,
     'component:DashboardSqlDataSource': true,
@@ -12079,8 +14641,11 @@ const checks: Checks = {
     'component:CreateDashboardSnapshotPayload': true,
     'component:DashboardBulkArchiveResult': true,
     'component:StringArrayMap': true,
+    'component:DashboardBulkIdsPayload': true,
     'component:DashboardStoreElasticsearchDataSource': true,
     'component:DashboardVersionItemArray': true,
+    'component:ListDashboardsQuery': true,
+    'component:ListDashboardVersionsQuery': true,
     'component:DashboardItem': true,
     'component:DashboardPanel': true,
     'component:DashboardDataSource': true,
@@ -12089,10 +14654,18 @@ const checks: Checks = {
     'component:Dashboard': true,
     'component:CreateDashboardPayload': true,
     'component:UpdateDashboardPayload': true,
+    'component:ExportDashboardPayload': true,
+    'component:ExportDashboardPreviewPayload': true,
+    'component:DashboardExportStatus': true,
+    'component:DashboardExportError': true,
+    'component:DashboardExport': true,
     'component:QueryValidationError': true,
     'component:QueryValidationPayload': true,
     'component:ListDataStoreVersionsQuery': true,
     'component:GetDataStoreTableQuery': true,
+    'component:GetDataStoreSchemaQuery': true,
+    'component:ListDataStoreSchemaHistoryQuery': true,
+    'component:CreateDataStoreDownloadUrlQuery': true,
     'component:DataTableSemanticType': true,
     'component:DataIndex': true,
     'component:DataForeignKey': true,
@@ -12109,6 +14682,10 @@ const checks: Checks = {
     'component:DataTableSummary': true,
     'component:DataStoreVersionTableState': true,
     'component:DataStoreStatus': true,
+    'component:DataStoreStorageFormat': true,
+    'component:DataStoreStorageFormatArray': true,
+    'component:DataStoreDataWriteVersioning': true,
+    'component:DataStoreVersioning': true,
     'component:ImportDataFormat': true,
     'component:ImportDataSource': true,
     'component:DataRelationshipForAI': true,
@@ -12120,8 +14697,15 @@ const checks: Checks = {
     'component:CreateSnapshotPayload': true,
     'component:DataStoreDownloadInfo': true,
     'component:CreateDataStorePayload': true,
+    'component:UpdateDataStorePayload': true,
     'component:QueryValidationResult': true,
     'component:DataColumn': true,
+    'component:AlterTableAddColumnOperation': true,
+    'component:AlterTableDropColumnOperation': true,
+    'component:AlterTableRenameColumnOperation': true,
+    'component:AlterTableModifyColumnOperation': true,
+    'component:AlterTableAddForeignKeyOperation': true,
+    'component:AlterTableDropForeignKeyOperation': true,
     'component:AlterTableOperation': true,
     'component:DataRelationship': true,
     'component:CreateTablePayload': true,
@@ -12152,6 +14736,8 @@ const checks: Checks = {
     'component:DataSchemaForAI': true,
     'component:DataStoreSchemaResponse': true,
     'component:CostAnalyticsQuery': true,
+    'component:InferenceBudgetSettings': true,
+    'component:UpdateInferenceBudget': true,
     'component:CostRunPriceQuery': true,
     'component:CostModelPricesQuery': true,
     'component:CostExportQuery': true,
@@ -12163,6 +14749,19 @@ const checks: Checks = {
     'component:ModelPriceComparisonResponse': true,
     'component:CostAnalyticsResponse': true,
     'component:CostRunPriceResponse': true,
+    'component:ObjectIntakeCostQuery': true,
+    'component:IntakeRunCost': true,
+    'component:IntakeCostVersion': true,
+    'component:ObjectIntakeCostResponse': true,
+    'component:IntakeCostSummaryQuery': true,
+    'component:IntakeCostTotals': true,
+    'component:IntakeCostTimePoint': true,
+    'component:IntakeCostPerPage': true,
+    'component:IntakeCostByContentType': true,
+    'component:IntakeCostByContentNature': true,
+    'component:IntakeCostByOutcome': true,
+    'component:IntakeCostDocument': true,
+    'component:IntakeCostSummaryResponse': true,
     'component:PricingSyncPayload': true,
     'component:PricingSyncDayResult': true,
     'component:PricingSyncResult': true,
@@ -12286,6 +14885,10 @@ const checks: Checks = {
     'component:UpsertContentObjectDomainPayload': true,
     'component:ContentObjectReadQuery': true,
     'component:GenerationRunMetadata': true,
+    'component:ExtractionReport': true,
+    'component:ExtractionNormalization': true,
+    'component:ExtractionValidationError': true,
+    'component:ExtractionRepair': true,
     'component:ContentObjectUserPermissions': true,
     'component:ContentSource': true,
     'component:ContentObjectStatus': true,
@@ -12343,6 +14946,8 @@ const checks: Checks = {
     'component:ComputeObjectFacetPayload': true,
     'component:ComplexSearchPayload': true,
     'component:ObjectSearchResponse': true,
+    'component:IntakeMediaAnalysisOverride': true,
+    'component:IntakeMediaAnalysisOverrides': true,
     'component:EventPriority': true,
     'component:WorkflowRuleInputType': true,
     'component:WorkflowRuleItem': true,
@@ -12353,6 +14958,21 @@ const checks: Checks = {
     'component:WorkflowRuleItemArray': true,
     'component:EventSubscriptionFilter': true,
     'component:ListEventDeliveriesResponse': true,
+    'component:EventFeedType': true,
+    'component:DocumentIntakeFinishedEventData': true,
+    'component:AgentRunCompletedEventData': true,
+    'component:DataImportFinishedEventData': true,
+    'component:DashboardExportFinishedEventData': true,
+    'component:DocumentIntakeFinishedFeedItem': true,
+    'component:AgentRunCompletedFeedItem': true,
+    'component:AgentRunFeedStatus': true,
+    'component:AgentRunStatusChangedEventData': true,
+    'component:AgentRunStatusChangedFeedItem': true,
+    'component:DataImportFinishedFeedItem': true,
+    'component:DashboardExportFinishedFeedItem': true,
+    'component:EventFeedItem': true,
+    'component:PollEventFeedPayload': true,
+    'component:PollEventFeedResponse': true,
     'component:CreateEventSubscriptionPayload': true,
     'component:EventSubscription': true,
     'component:EventSubscriptionArray': true,
@@ -12450,9 +15070,66 @@ const checks: Checks = {
     'component:CreateEventIngestChannelPayload': true,
     'component:UpdateEventIngestChannelPayload': true,
     'component:EventIngestChannelArray': true,
+    'component:ContentSourceSyncSettings': true,
+    'component:ContentSourcePermissionSettings': true,
+    'component:ContentSourceNotificationStatus': true,
+    'component:ContentSourcePermissionStatus': true,
+    'component:SharePointContentSource': true,
+    'component:GoogleDriveContentSourcePermissions': true,
+    'component:SingleGoogleDriveSelection': true,
+    'component:AllGoogleDrivesSelection': true,
+    'component:SharePointPermissionOptions': true,
+    'component:GoogleDrivePermissionOptions': true,
+    'component:GoogleDriveSelection': true,
+    'component:GoogleDriveReaderConfig': true,
+    'component:GoogleDriveReader': true,
+    'component:GoogleDriveContentSource': true,
+    'component:CreateGoogleDriveContentSourcePayload': true,
+    'component:BoxContentSource': true,
+    'component:ExternalContentSource': true,
+    'component:ExternalContentSourceArray': true,
+    'component:CreateSharePointContentSourcePayload': true,
+    'component:CreateBoxContentSourcePayload': true,
+    'component:CreateContentSourcePayload': true,
+    'component:UpdateContentSourcePayload': true,
+    'component:SyncContentSourcePayload': true,
+    'component:ContentSourceSyncCounts': true,
+    'component:ContentSourceSyncRound': true,
+    'component:ContentSourceStatus': true,
+    'component:ContentSourceRoundSummary': true,
+    'component:ContentSourceSummary': true,
+    'component:ContentSourceSummaryArray': true,
+    'component:ContentSourceReportAction': true,
+    'component:ContentSourceReportEntry': true,
+    'component:ContentSourceReportQuery': true,
+    'component:ContentSourceReport': true,
+    'component:DiscoverContentSourceSitePayload': true,
+    'component:DiscoverContentSourceSchemaPayload': true,
+    'component:DiscoverContentSourceSamplePayload': true,
+    'component:DiscoverContentSourceFoldersPayload': true,
+    'component:InspectContentSourceFoldersPayload': true,
+    'component:InspectContentSourceSchemaPayload': true,
+    'component:InspectContentSourceSamplePayload': true,
+    'component:DiscoverContentSourceFilePayload': true,
+    'component:InspectContentSourceFilePayload': true,
+    'component:ContentSourceFileDownload': true,
+    'component:ContentSourceRoot': true,
+    'component:ContentSourceRootsDiscovery': true,
+    'component:ContentSourceFolder': true,
+    'component:ContentSourceFoldersDiscovery': true,
+    'component:ContentSourceLibrary': true,
+    'component:ContentSourceSiteDiscovery': true,
+    'component:ContentSourceColumnType': true,
+    'component:ContentSourceColumn': true,
+    'component:ContentSourceContentType': true,
+    'component:ContentSourceSchemaDiscovery': true,
+    'component:ContentSourceSampleFile': true,
+    'component:ContentSourceContentTypeCount': true,
+    'component:ContentSourceSampleDiscovery': true,
     'component:CollectionSecuritySettingsResponse': true,
     'component:CollectionMembersUpdateResult': true,
     'component:CollectionMembersUpdatePayload': true,
+    'component:CollectionPermissionsPayload': true,
     'component:CollectionChildrenUpdateResult': true,
     'component:CollectionChildrenUpdatePayload': true,
     'component:CollectionStatus': true,
@@ -12472,6 +15149,7 @@ const checks: Checks = {
     'component:AgentRunArtifactUploadHeaders': true,
     'component:AgentRunArtifactQuery': true,
     'component:AgentRunArtifactsQuery': true,
+    'component:TerminateAgentRunQuery': true,
     'component:TerminateAgentRunResponse': true,
     'component:SignalAgentPayload': true,
     'component:PostAgentRunUpdateResponse': true,
@@ -12517,6 +15195,9 @@ const checks: Checks = {
     'component:EvaluationSeverity': true,
     'component:TurnEvaluationFlag': true,
     'component:ToolErrorClass': true,
+    'component:ToolApprovalOrigin': true,
+    'component:ToolApprovalReviewerOutcome': true,
+    'component:ToolApprovalRiskLevel': true,
     'component:EvaluationGateReason': true,
     'component:EvaluationOutcome': true,
     'component:EvaluationVerdict': true,
@@ -12536,9 +15217,14 @@ const checks: Checks = {
     'component:WorkflowDefinitionRefArray': true,
     'component:ListWorkflowRunsResponse': true,
     'component:WorkflowRunEvent': true,
+    'component:WorkflowObjectIdsInput': true,
+    'component:WorkflowFilesInput': true,
     'component:WorkflowInput': true,
     'component:WorkflowRunUpdatesResponse': true,
     'component:ExecuteWorkflowPayload': true,
+    'component:WorkflowEventsHistory': true,
+    'component:WorkflowTasksHistory': true,
+    'component:WorkflowAgentHistory': true,
     'component:WorkflowHistory': true,
     'component:WorkflowRunWithDetails': true,
     'component:BindRunWorkflowPayload': true,
@@ -12549,6 +15235,8 @@ const checks: Checks = {
     'component:ActivityPropertyDefinition': true,
     'component:ActivityDefinition': true,
     'component:ActivityCatalog': true,
+    'component:SubscriptionWorkflowDefinition': true,
+    'component:SubscriptionWorkflowCatalog': true,
     'component:WorkflowInteractionVars': true,
     'component:ListWorkflowInteractionsResponse': true,
     'component:RestartAgentRunPayload': true,
@@ -12609,8 +15297,14 @@ const checks: Checks = {
     'component:OAuthMetadataResponse': true,
     'component:McpOAuthDisconnectResponse': true,
     'component:McpOAuthConnectResponse': true,
+    'component:McpOAuthExchangePayload': true,
     'component:OAuthAuthorizeResponse': true,
     'component:OAuthAuthStatusArray': true,
+    'component:McpStepUpScopeMode': true,
+    'component:AuthorizeRemoteMcpConnectionQuery': true,
+    'component:McpStepUpOutcome': true,
+    'component:ReportMcpStepUpOutcomeRequest': true,
+    'component:ReportMcpStepUpOutcomeResponse': true,
     'component:SetMcpApiKeyRequest': true,
     'component:McpApiKeyStatus': true,
     'component:AuditAdoptionActiveDays': true,
@@ -12644,6 +15338,8 @@ const checks: Checks = {
     'component:AuditAggregationFilter': true,
     'component:AuditTrailResponse': true,
     'component:AuditAggregationQuery': true,
+    'component:AuditAggregationBatchQuery': true,
+    'component:AuditAggregationBatchResponse': true,
     'component:AuditTrailQuery': true,
     'component:ViewExperienceSchemaVersion': true,
     'component:ViewSortClause': true,
@@ -12695,6 +15391,7 @@ const checks: Checks = {
     'component:ViewExperienceListQuery': true,
     'component:UpdateAppInstallationOAuthApprovalPayload': true,
     'component:UpdateAppInstallationToolAllowlistPayload': true,
+    'component:UpdateAppInstallationToolPermissionsPayload': true,
     'component:ValidateUrlResponse': true,
     'component:ValidateUrlRequest': true,
     'component:AppVersionUrls': true,
@@ -12705,6 +15402,8 @@ const checks: Checks = {
     'component:AppDeploymentAlias': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
+    'component:AppScaffoldDevelopmentTask': true,
+    'component:AppScaffoldDevelopmentTaskRequest': true,
     'component:AppScaffoldModule': true,
     'component:AppBuildTrigger': true,
     'component:Extract_AppVersionGitRefType_branch_tag_commit': true,
@@ -12730,8 +15429,12 @@ const checks: Checks = {
     'component:RunType': true,
     'component:AppBuildProgressStatus': true,
     'component:DeleteAppVersionResponse': true,
+    'component:AppDeleteQuery': true,
     'component:AppDeleteSummary': true,
     'component:AppRepoBranch': true,
+    'component:CreateAppRepoBranchRequest': true,
+    'component:AppRepoFileQuery': true,
+    'component:AppRepoTreeQuery': true,
     'component:AppRepoDocumentCommit': true,
     'component:AppVersionGitSource': true,
     'component:AppGithubConfiguration': true,
@@ -12762,6 +15465,7 @@ const checks: Checks = {
     'component:AppRepoTree': true,
     'component:AppRepoRefs': true,
     'component:AppRepoCommits': true,
+    'component:AppRepoCommitsQuery': true,
     'component:ContentObjectTypeRef': true,
     'component:AppVersionLaunchTarget': true,
     'component:AppVersionLaunchTargetArray': true,
@@ -12778,6 +15482,10 @@ const checks: Checks = {
     'component:AppInstallationPayload': true,
     'component:AppInstanceAvailability': true,
     'component:AppDevelopmentTaskDetails': true,
+    'component:AppDevelopmentTaskOutcome': true,
+    'component:AppDevelopmentTaskOutcomeState': true,
+    'component:AppDevelopmentTaskRetry': true,
+    'component:AppDevelopmentTaskVersion': true,
     'component:AppVersionRecordArray': true,
     'component:AppToolCollectionArray': true,
     'component:AppInstallationKind': true,
@@ -12793,6 +15501,12 @@ const checks: Checks = {
     'component:WebsiteCredentialCapability': true,
     'component:WebsiteCredentialWebsite': true,
     'component:SecretKind': true,
+    'component:ToolSecretName': true,
+    'component:ToolSecretApprovalTarget': true,
+    'component:ToolSecretApprovalTargetsResponse': true,
+    'component:ToolSecretDetails': true,
+    'component:CreateToolSecret': true,
+    'component:UpdateToolSecret': true,
     'component:WebsiteCredentialRecord': true,
     'component:WebsiteCredentialFillResponse': true,
     'component:WebsiteCredentialFillRequest': true,
@@ -12857,6 +15571,7 @@ const checks: Checks = {
     'component:AppWidgetInfo': true,
     'component:AppDashboardDefinition': true,
     'component:AppOAuthClientConfig': true,
+    'component:AppMcpProfile': true,
     'component:AppManifestData': true,
     'component:UpdateAppPayload': true,
     'component:AppManifest': true,
@@ -12878,6 +15593,9 @@ const checks: Checks = {
     'component:AppInstallationWithManifestArray': true,
     'component:AppInstallationListEntryArray': true,
     'component:BinaryFileResponse': true,
+    'component:TokenUpgradeRequest': true,
+    'component:TokenUpgradeResponse': true,
+    'component:TokenUpgradeErrorResponse': true,
     'component:SigningAlgorithm': true,
     'component:ApiKeyTokenRequest': true,
     'component:UserTokenRequest': true,
@@ -12903,6 +15621,7 @@ const checks: Checks = {
     'component:ForwardEmailRequest': true,
     'component:ForwardEmailResponse': true,
     'component:PendingAskStatus': true,
+    'component:PendingAskDelivery': true,
     'component:PendingAskData': true,
     'component:RegisterPendingAskRequest': true,
     'component:RegisterPendingAskResponse': true,
@@ -12972,11 +15691,34 @@ const checks: Checks = {
     'component:DelegationGrantArray': true,
     'component:RunBudgetCapability': true,
     'component:RunBudgetCapabilityQuery': true,
+    'component:DashboardPathParams': true,
+    'component:DataStoreImportPathParams': true,
+    'component:DataStoreVersionPathParams': true,
+    'component:ContentObjectExportPathParams': true,
+    'component:ProcessTestRunPathParams': true,
+    'component:ProcessPathParams': true,
+    'component:TaskPathParams': true,
+    'component:AgentRunPathParams': true,
+    'component:WorkflowRunActionPathParams': true,
+    'component:AppVersionPathParams': true,
+    'component:AppInstallationPathParams': true,
+    'component:InteractionConfigurationPathParams': true,
+    'component:DelegationGrantPathParams': true,
+    'component:OAuthProviderPathParams': true,
+    'component:UserGroupPathParams': true,
+    'component:ProjectAppCapabilityPathParams': true,
+    'component:EmbeddingTypePathParams': true,
+    'component:ToolPathParams': true,
+    'component:NotificationPathParams': true,
+    'component:ContentSourceRoundPathParams': true,
+    'component:WorkflowUsageQuery': true,
+    'component:WorkflowUsageClass': true,
+    'component:WorkflowUsageStanding': true,
     'component-names': true,
 };
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(2700);
+        expect(Object.keys(checks)).toHaveLength(3253);
     });
 });

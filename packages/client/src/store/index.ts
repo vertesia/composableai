@@ -1,6 +1,8 @@
 export * from './AgentsApi.js';
 export * from './ContentApi.js';
+export * from './ContentSourcesApi.js';
 export * from './client.js';
+export * from './DashboardApi.js';
 export * from './DataApi.js';
 export * from './EmailApi.js';
 export * from './EmbeddingsApi.js';
@@ -10,6 +12,7 @@ export * from './EventsApi.js';
 export * from './errors.js';
 export * from './FilesApi.js';
 export * from './IndexingApi.js';
+export * from './NotificationsApi.js';
 export * from './ObjectsApi.js';
 export * from './PendingAsksApi.js';
 export * from './ProcessApi.js';

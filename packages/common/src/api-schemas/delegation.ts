@@ -9,7 +9,11 @@ export const CreateDelegationGrantPayloadSchema = z
         policy_hash: z.string().regex(/^[a-f0-9]{64}$/),
         expires_at: z.string().datetime().nullable(),
     })
-    .meta({ id: 'CreateDelegationGrantPayload' });
+    .meta({
+        id: 'CreateDelegationGrantPayload',
+        description:
+            'Deprecated: the platform creates a schedule’s grant when the schedule is saved. Removed in the next release.',
+    });
 export const DelegationGrantSchema = CreateDelegationGrantPayloadSchema.extend({
     id,
     account_id: id,

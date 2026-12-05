@@ -1,6 +1,14 @@
 import { z } from 'zod';
-import { DataColumnType, DataStoreStatus, ImportStatus, SemanticColumnType } from '../data-platform.js';
+import {
+    DataColumnType,
+    DataStoreDataWriteVersioning,
+    DataStoreStatus,
+    DataStoreStorageFormat,
+    ImportStatus,
+    SemanticColumnType,
+} from '../data-platform.js';
 import { NumberValueMapSchema } from './interaction.js';
+import { PageCountSchema } from './schema-primitives.js';
 
 export const QueryValidationErrorSchema = z
     .strictObject({
@@ -22,14 +30,43 @@ export const GetDataStoreTableQuerySchema = z
     })
     .meta({ id: 'GetDataStoreTableQuery' });
 
+export const GetDataStoreSchemaQuerySchema = z
+    .strictObject({
+        format: z
+            .enum(['full', 'ai'])
+            .meta({ description: '`ai` returns a condensed schema for AI context. Defaults to `full`.' })
+            .optional(),
+    })
+    .meta({ id: 'GetDataStoreSchemaQuery' });
+
+export const ListDataStoreSchemaHistoryQuerySchema = z
+    .strictObject({
+        limit: PageCountSchema.meta({
+            description: 'Maximum number of versions to return. Defaults to 50.',
+        }).optional(),
+    })
+    .meta({ id: 'ListDataStoreSchemaHistoryQuery' });
+
+export const CreateDataStoreDownloadUrlQuerySchema = z
+    .strictObject({
+        version_id: z
+            .string()
+            .meta({ description: 'The stored version or snapshot to download. Defaults to the current database.' })
+            .optional(),
+    })
+    .meta({ id: 'CreateDataStoreDownloadUrlQuery' });
+
 export const QueryValidationPayloadSchema = z
     .strictObject({
-        queries: z.array(
-            z.strictObject({
-                name: z.string(),
-                sql: z.string(),
-            }),
-        ),
+        queries: z
+            .array(
+                z.strictObject({
+                    name: z.string().min(1),
+                    sql: z.string().min(1),
+                }),
+            )
+            .min(1)
+            .max(50),
     })
     .meta({ id: 'QueryValidationPayload' });
 
@@ -93,13 +130,16 @@ export const QueryResultColumnSchema = z
 
 export const BatchQueryPayloadSchema = z
     .strictObject({
-        queries: z.array(
-            z.strictObject({
-                name: z.string(),
-                sql: z.string(),
-                limit: z.number().optional(),
-            }),
-        ),
+        queries: z
+            .array(
+                z.strictObject({
+                    name: z.string(),
+                    sql: z.string().min(1),
+                    limit: z.number().optional(),
+                }),
+            )
+            .min(1)
+            .max(20),
     })
     .meta({ id: 'BatchQueryPayload' });
 
@@ -115,12 +155,45 @@ export const QueryResultSchema = z
 
 export const QueryPayloadSchema = z
     .strictObject({
-        sql: z.string().meta({ description: 'SQL query (SELECT only)' }),
+        sql: z.string().min(1).meta({ description: 'SQL query (SELECT only)' }),
         params: z.looseObject({}).meta({ description: 'Query parameters (for prepared statements)' }).optional(),
         limit: z.number().meta({ description: 'Maximum rows to return' }).optional(),
         version_id: z.string().meta({ description: 'Query against a specific version (optional)' }).optional(),
     })
     .meta({ id: 'QueryPayload', description: 'Payload for executing a query.' });
+
+export const DataStoreDataWriteVersioningSchema = z.enum(DataStoreDataWriteVersioning).meta({
+    id: 'DataStoreDataWriteVersioning',
+    description:
+        'Whether a data write (an import or a row mutation) is kept as a version. `keep`: each data write is a ' +
+        'version, kept within the version retention. `skip`: the write becomes current without being kept; once ' +
+        'another write replaces it, it is neither listed nor restorable. Writes that change the schema, rollbacks ' +
+        'and snapshots are always kept. A store in `ducklake` format keeps no versions at all: it always reports ' +
+        '`skip`, and `keep` is refused.',
+});
+
+export const DataStoreVersioningSchema = z
+    .strictObject({
+        data_writes: DataStoreDataWriteVersioningSchema.meta({
+            description: 'Whether data writes are kept as versions when the write does not say. Defaults to `keep`.',
+        }).optional(),
+    })
+    .meta({
+        id: 'DataStoreVersioning',
+        description: 'How a data store versions its writes. A field left out keeps its default.',
+    });
+
+/** The `version` field of a data write: the per-write override of the store's `versioning.data_writes`. */
+const DATA_WRITE_VERSION_FIELD = z
+    .boolean()
+    .meta({
+        description:
+            "Keep this write as a version (`true`) or not (`false`). Defaults to the store's " +
+            '`versioning.data_writes`. A write that is not kept becomes current, but once replaced it is neither ' +
+            'listed nor restorable. `true` is refused on a store in `ducklake` format, which keeps no versions. ' +
+            'A server older than the field keeps every write.',
+    })
+    .optional();
 
 export const DataStoreMutateRowsResultSchema = z
     .strictObject({
@@ -135,12 +208,16 @@ export const DataStoreMutateRowsResultSchema = z
 
 export const DataStoreMutateRowsPayloadSchema = z
     .strictObject({
-        sql: z.string().meta({ description: 'SQL statement. Only UPDATE and DELETE statements are accepted.' }),
-        message: z.string().meta({ description: 'Commit message recorded on the resulting data store version.' }),
+        sql: z.string().min(1).meta({ description: 'SQL statement. Only UPDATE and DELETE statements are accepted.' }),
+        message: z
+            .string()
+            .min(1)
+            .meta({ description: 'Commit message recorded on the resulting data store version.' }),
         allow_full_table: z
             .boolean()
             .meta({ description: 'Allow UPDATE/DELETE statements without a WHERE clause. Defaults to false.' })
             .optional(),
+        version: DATA_WRITE_VERSION_FIELD,
     })
     .meta({
         id: 'DataStoreMutateRowsPayload',
@@ -170,6 +247,19 @@ export const DataStoreVersionTableStateSchema = z
 export const DataStoreStatusSchema = z
     .enum(DataStoreStatus)
     .meta({ id: 'DataStoreStatus', description: 'Data store lifecycle status.' });
+
+export const DataStoreStorageFormatSchema = z.enum(DataStoreStorageFormat).meta({
+    id: 'DataStoreStorageFormat',
+    description:
+        'How a data store keeps its data. `duckdb`: one DuckDB database file per version. `ducklake`: a DuckLake ' +
+        'catalog over Parquet files, for stores too large to rewrite on every change. A `ducklake` store keeps ' +
+        'no versions: each write replaces the current one, and snapshots and rollback are refused.',
+});
+
+export const DataStoreStorageFormatArraySchema = z.array(DataStoreStorageFormatSchema).meta({
+    id: 'DataStoreStorageFormatArray',
+    description: 'Storage formats available when creating a data store in this environment.',
+});
 
 export const ImportDataFormatSchema = z
     .enum(['json', 'csv', 'parquet'])
@@ -227,8 +317,8 @@ export const DataStoreArchiveResultSchema = z
 
 export const CreateSnapshotPayloadSchema = z
     .strictObject({
-        name: z.string().meta({ description: 'Snapshot name (must be unique within store)' }),
-        message: z.string().meta({ description: 'Snapshot description' }),
+        name: z.string().min(1).meta({ description: 'Snapshot name (must be unique within store)' }),
+        message: z.string().min(1).meta({ description: 'Snapshot description' }),
     })
     .meta({ id: 'CreateSnapshotPayload', description: 'Payload for creating a named snapshot.' });
 
@@ -267,8 +357,27 @@ export const CreateDataStorePayloadSchema = z
             }),
         description: z.string().meta({ description: 'Store description' }).optional(),
         tags: z.array(z.string()).meta({ description: 'Tags for organization' }).optional(),
+        storage_format: DataStoreStorageFormatSchema.meta({
+            description:
+                'Storage format of the new store. Defaults to `duckdb`. It cannot be changed afterwards, and ' +
+                '`ducklake` is refused where the environment does not offer it.',
+        }).optional(),
+        versioning: DataStoreVersioningSchema.meta({
+            description: 'How the store versions its writes. Every data write is kept by default.',
+        }).optional(),
     })
     .meta({ id: 'CreateDataStorePayload', description: 'Payload for creating a new data store.' });
+
+export const UpdateDataStorePayloadSchema = z
+    .strictObject({
+        versioning: DataStoreVersioningSchema.meta({
+            description: 'Versioning settings to change. A field left out keeps its current value.',
+        }).optional(),
+    })
+    .meta({
+        id: 'UpdateDataStorePayload',
+        description: 'Payload for changing the settings of a data store. A field left out keeps its current value.',
+    });
 
 export const QueryValidationResultSchema = z
     .strictObject({
@@ -295,39 +404,73 @@ export const DataColumnSchema = z
     })
     .meta({ id: 'DataColumn', description: 'Column definition for a data table.' });
 
+export const AlterTableAddColumnOperationSchema = z
+    .strictObject({
+        op: z.literal('add_column'),
+        column: DataColumnSchema,
+    })
+    .meta({ id: 'AlterTableAddColumnOperation', description: 'Add a column to the table.' });
+
+export const AlterTableDropColumnOperationSchema = z
+    .strictObject({
+        op: z.literal('drop_column'),
+        column: z.string(),
+    })
+    .meta({ id: 'AlterTableDropColumnOperation', description: 'Drop a column from the table.' });
+
+export const AlterTableRenameColumnOperationSchema = z
+    .strictObject({
+        op: z.literal('rename_column'),
+        from: z.string(),
+        to: z.string(),
+    })
+    .meta({ id: 'AlterTableRenameColumnOperation', description: 'Rename a column.' });
+
+export const AlterTableModifyColumnOperationSchema = z
+    .strictObject({
+        op: z.literal('modify_column'),
+        column: z.string(),
+        updates: DataColumnUpdateSchema,
+    })
+    .meta({ id: 'AlterTableModifyColumnOperation', description: "Change a column's definition." });
+
+export const AlterTableAddForeignKeyOperationSchema = z
+    .strictObject({
+        op: z.literal('add_foreign_key'),
+        foreign_key: DataForeignKeySchema,
+    })
+    .meta({ id: 'AlterTableAddForeignKeyOperation', description: 'Add a foreign key constraint.' });
+
+export const AlterTableDropForeignKeyOperationSchema = z
+    .strictObject({
+        op: z.literal('drop_foreign_key'),
+        column: z.string().meta({ description: 'Column whose foreign key is removed' }),
+    })
+    .meta({ id: 'AlterTableDropForeignKeyOperation', description: 'Remove the foreign key on a column.' });
+
 export const AlterTableOperationSchema = z
     .discriminatedUnion('op', [
-        z.strictObject({
-            op: z.literal('add_column'),
-            column: DataColumnSchema,
-        }),
-        z.strictObject({
-            op: z.literal('drop_column'),
-            column: z.string(),
-        }),
-        z.strictObject({
-            op: z.literal('rename_column'),
-            from: z.string(),
-            to: z.string(),
-        }),
-        z.strictObject({
-            op: z.literal('modify_column'),
-            column: z.string(),
-            updates: DataColumnUpdateSchema,
-        }),
-        z.strictObject({
-            op: z.literal('add_foreign_key'),
-            foreign_key: DataForeignKeySchema,
-        }),
-        z.strictObject({
-            op: z.literal('drop_foreign_key'),
-            column: z.string().meta({ description: 'Column whose foreign key is removed' }),
-        }),
+        AlterTableAddColumnOperationSchema,
+        AlterTableDropColumnOperationSchema,
+        AlterTableRenameColumnOperationSchema,
+        AlterTableModifyColumnOperationSchema,
+        AlterTableAddForeignKeyOperationSchema,
+        AlterTableDropForeignKeyOperationSchema,
     ])
     .meta({
         id: 'AlterTableOperation',
         type: 'object',
-        discriminator: { propertyName: 'op' },
+        discriminator: {
+            propertyName: 'op',
+            mapping: {
+                add_column: '#/components/schemas/AlterTableAddColumnOperation',
+                drop_column: '#/components/schemas/AlterTableDropColumnOperation',
+                rename_column: '#/components/schemas/AlterTableRenameColumnOperation',
+                modify_column: '#/components/schemas/AlterTableModifyColumnOperation',
+                add_foreign_key: '#/components/schemas/AlterTableAddForeignKeyOperation',
+                drop_foreign_key: '#/components/schemas/AlterTableDropForeignKeyOperation',
+            },
+        },
         required: ['op'],
     });
 
@@ -343,9 +486,22 @@ export const DataRelationshipSchema = z
     })
     .meta({ id: 'DataRelationship', description: 'Semantic relationship between tables for AI understanding.' });
 
+/**
+ * A table name the data store accepts for a new table: a SQL identifier of at most 64 characters, starting with a
+ * letter or underscore. The server also refuses reserved SQL keywords, which this does not state.
+ */
+const DataTableNameSchema = z
+    .string()
+    .max(64)
+    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/);
+
 export const CreateTablePayloadSchema = z
     .strictObject({
-        name: z.string().meta({ description: 'Table name' }),
+        name: DataTableNameSchema.meta({
+            description:
+                'Table name: a SQL identifier of letters, digits and underscores, starting with a letter or ' +
+                'underscore, at most 64 characters, and not a reserved SQL keyword.',
+        }),
         description: z.string().meta({ description: 'Table description' }).optional(),
         columns: z.array(DataColumnSchema).meta({ description: 'Column definitions (at least one required)' }),
         foreign_keys: z.array(DataForeignKeySchema).meta({ description: 'Foreign key constraints' }).optional(),
@@ -388,8 +544,15 @@ export const DataStoreItemSchema = z
         table_count: z.number().meta({ description: 'Number of tables' }),
         total_rows: z.number().meta({ description: 'Total rows across all tables' }),
         storage_bytes: z.number().meta({ description: 'Storage size in bytes' }),
+        storage_format: DataStoreStorageFormatSchema.meta({
+            description:
+                'How the store keeps its data. A server that does not report it keeps stores in `duckdb` format.',
+        }).optional(),
         last_import_at: z.string().meta({ description: 'Last import timestamp' }).optional(),
         version_count: z.number().meta({ description: 'Number of versions stored' }),
+        versioning: DataStoreVersioningSchema.meta({
+            description: 'How the store versions its writes. A server that does not report it keeps every write.',
+        }).optional(),
     })
     .meta({ id: 'DataStoreItem', description: 'Summary view of a data store (for listings).' });
 
@@ -442,12 +605,50 @@ export const ImportJobSchema = z
     })
     .meta({ id: 'ImportJob', description: 'Import job tracking.' });
 
+/**
+ * The column name rule of a table this request creates: the same SQL identifier as a table name. Stated here
+ * rather than on `DataColumn`, which is also the shape of the stored columns every schema response returns, and
+ * rather than on `CreateTablePayload`, whose entries in a schema update are skipped when they name an existing table.
+ */
+const NEW_TABLE_COLUMN_NAME_RULE = {
+    allOf: [
+        {
+            properties: {
+                tables: {
+                    items: {
+                        properties: {
+                            // Every new table has at least one column. Stated here, not on `CreateTablePayload`: a
+                            // schema update skips the tables it lists that already exist, whatever their columns.
+                            columns: {
+                                minItems: 1,
+                                items: {
+                                    properties: {
+                                        name: { type: 'string', pattern: '^[a-zA-Z_][a-zA-Z0-9_]*$', maxLength: 64 },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    ],
+};
+
 export const CreateTablesPayloadSchema = z
     .strictObject({
-        tables: z.array(CreateTablePayloadSchema).meta({ description: 'Table definitions to create' }),
-        message: z.string().meta({ description: 'Commit message' }),
+        tables: z.array(CreateTablePayloadSchema).min(1).meta({ description: 'Table definitions to create' }),
+        message: z.string().min(1).meta({ description: 'Commit message' }),
     })
-    .meta({ id: 'CreateTablesPayload', description: 'Payload for creating multiple tables atomically.' });
+    .meta({
+        id: 'CreateTablesPayload',
+        description:
+            'Payload for creating multiple tables atomically. Each table has at least one column, and each ' +
+            'column name is a SQL identifier of letters, ' +
+            'digits and underscores, starting with a letter or underscore, at most 64 characters, and not a ' +
+            'reserved SQL keyword.',
+        ...NEW_TABLE_COLUMN_NAME_RULE,
+    });
 
 export const DataTableSchema = z
     .strictObject({
@@ -468,19 +669,51 @@ export const DataTableSchema = z
 
 export const AlterTablePayloadSchema = z
     .strictObject({
-        changes: z.array(AlterTableOperationSchema).meta({ description: 'List of schema changes to apply' }),
+        changes: z.array(AlterTableOperationSchema).min(1).meta({ description: 'List of schema changes to apply' }),
     })
     .meta({ id: 'AlterTablePayload', description: 'Payload for altering a table schema.' });
+
+/**
+ * The stored relationship requires each name, and an empty string does not count as one. Stated on the update
+ * rather than on `DataRelationship`, which is also the shape of the relationships schema responses return.
+ */
+const RELATIONSHIP_WRITE_RULE = {
+    allOf: [
+        {
+            properties: {
+                relationships: {
+                    items: {
+                        properties: Object.fromEntries(
+                            ['name', 'from_table', 'from_column', 'to_table', 'to_column'].map((key) => [
+                                key,
+                                { type: 'string', minLength: 1 },
+                            ]),
+                        ),
+                    },
+                },
+            },
+        },
+    ],
+};
 
 export const UpdateSchemaPayloadSchema = z
     .strictObject({
         description: z.string().meta({ description: 'Updated schema description' }).optional(),
         tables: z.array(CreateTablePayloadSchema).meta({ description: 'Tables to create or update' }).optional(),
         relationships: z.array(DataRelationshipSchema).meta({ description: 'Relationships to set' }).optional(),
-        drop_tables: z.array(z.string()).meta({ description: 'Tables to drop' }).optional(),
-        message: z.string().meta({ description: 'Commit message (required)' }),
+        drop_tables: z
+            .array(z.string().min(1))
+            .meta({ description: 'Tables to drop. A name that matches no table is ignored.' })
+            .optional(),
+        message: z.string().min(1).meta({ description: 'Commit message (required)' }),
     })
-    .meta({ id: 'UpdateSchemaPayload', description: 'Payload for AI-driven bulk schema updates.' });
+    .meta({
+        id: 'UpdateSchemaPayload',
+        description:
+            'Payload for AI-driven bulk schema updates. Each relationship names its tables and columns with ' +
+            'non-empty strings.',
+        ...RELATIONSHIP_WRITE_RULE,
+    });
 
 export const BatchQueryResultSchema = z
     .strictObject({
@@ -501,6 +734,14 @@ export const DataStoreVersionSchema = z
         gcs_path_id: z.string().meta({ description: 'Timestamp-based ID used for GCS path (internal)' }).optional(),
         is_snapshot: z.boolean().meta({ description: 'Whether this is a named snapshot' }).optional(),
         snapshot_name: z.string().meta({ description: 'Snapshot name (if is_snapshot)' }).optional(),
+        retained: z
+            .boolean()
+            .meta({
+                description:
+                    'False for a data write that was not kept as a version: it is listed only while it is the ' +
+                    'current version, and cannot be restored once replaced. Absent on a kept version.',
+            })
+            .optional(),
     })
     .meta({ id: 'DataStoreVersion', description: 'A point-in-time version of a data store.' });
 
@@ -551,12 +792,13 @@ export const ImportDataPayloadSchema = z
             .regex(/^[0-9a-f]{24}$/)
             .meta({
                 description:
-                    'Optional client-generated Mongo ObjectId for idempotent retries. Generate once before submitting, then reuse with identical input. New IDs must be less than 24 hours old; existing jobs are returned without executing again. Poll GET /data/:storeId/import/:importId after a timeout.',
+                    'Optional client-generated Mongo ObjectId for idempotent retries. Generate once before submitting, then reuse with identical input. New IDs must be less than 24 hours old; existing jobs are returned without executing again, and reusing an ID with different input is rejected with 422. Poll GET /data/:storeId/import/:importId after a timeout.',
             })
             .optional(),
         tables: ImportTableDataMapSchema.meta({ description: 'Map of table name to data specification' }),
         mode: z.enum(['append', 'replace']).meta({ description: 'Import mode' }),
-        message: z.string().meta({ description: 'Commit message' }),
+        message: z.string().min(1).meta({ description: 'Commit message' }),
+        version: DATA_WRITE_VERSION_FIELD,
     })
     .meta({ id: 'ImportDataPayload', description: 'Payload for importing data into tables.' });
 
@@ -577,8 +819,22 @@ export const DataStoreSchema = z
         table_count: z.number().meta({ description: 'Number of tables' }),
         total_rows: z.number().meta({ description: 'Total rows across all tables' }),
         storage_bytes: z.number().meta({ description: 'Storage size in bytes' }),
+        storage_format: DataStoreStorageFormatSchema.meta({
+            description:
+                'How the store keeps its data. A server that does not report it keeps stores in `duckdb` format.',
+        }).optional(),
         last_import_at: z.string().meta({ description: 'Last import timestamp' }).optional(),
         version_count: z.number().meta({ description: 'Number of versions stored' }),
+        current_version: z
+            .string()
+            .meta({
+                description:
+                    'ID of the version this store serves. Automatic version records expire, so this version can be missing from the version list while its data stays readable. Absent on a store not written to since immutable versions were introduced.',
+            })
+            .optional(),
+        versioning: DataStoreVersioningSchema.meta({
+            description: 'How the store versions its writes. A server that does not report it keeps every write.',
+        }).optional(),
         schema: DataSchemaSchema.meta({ description: 'Complete schema definition' }),
         gcs_bucket: z.string().meta({ description: 'GCS bucket name' }),
         gcs_path: z.string().meta({ description: 'Path prefix within the bucket' }),

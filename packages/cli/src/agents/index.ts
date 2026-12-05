@@ -1,25 +1,39 @@
+import { randomUUID } from 'node:crypto';
+import * as readline from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
+    type AgentConversationEntry,
     type AgentMessage,
     AgentMessageType,
     type AgentRunResponse,
+    type AgentToolApprovalMode,
+    agentConversationEntry,
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
     type InteractionExecutionConfiguration,
+    lastAgentActivity,
     PROCESS_DEFINITION_FORMAT_VERSION,
     type ProcessDefinitionBody,
     type ProcessRun,
     type ProcessRunConfig,
     type ProcessRunType,
+    readAgentConversationState,
     type Task,
     type UserInputSignal,
 } from '@vertesia/common';
 import chalk from 'chalk';
 import type { Command } from 'commander';
-import * as readline from 'readline';
 import { registerArtifactsCommand } from '../artifacts/index.js';
 import { getClient } from '../client.js';
+import { approvalModeOption } from '../utils/approval-mode.js';
+import { isReadableOutput, printNotes } from '../utils/output.js';
 import { readFile, readStdin, writeFile } from '../utils/stdio.js';
+import {
+    conversationStateLine,
+    followConversation,
+    formatConversationEntry,
+    readConversationMessages,
+} from './conversation.js';
 
 type StartOptions = {
     inferenceProfile?: unknown;
@@ -41,6 +55,7 @@ type StartOptions = {
     json?: unknown;
     stream?: boolean;
     interactive?: boolean;
+    approvalMode?: AgentToolApprovalMode;
 };
 
 type StreamOptions = {
@@ -50,9 +65,22 @@ type StreamOptions = {
 
 type ReplyOptions = {
     input?: unknown;
+    /** Seconds as given, or false for --no-wait. */
+    wait?: unknown;
     json?: boolean;
     output?: unknown;
 };
+
+type MessagesOptions = {
+    last?: unknown;
+    since?: unknown;
+    wait?: unknown;
+    json?: boolean;
+    output?: unknown;
+};
+
+/** Under the two minutes a shell tool or CI step commonly allows a command, so the reply is not cut off. */
+const DEFAULT_REPLY_WAIT_SECONDS = 90;
 
 type AnswerTaskOptions = {
     data?: unknown;
@@ -63,6 +91,13 @@ type AnswerTaskOptions = {
 
 type CancelOptions = {
     reason?: unknown;
+    json?: boolean;
+    output?: unknown;
+};
+
+type AddBudgetOptions = {
+    tokens?: unknown;
+    usd?: unknown;
     json?: boolean;
     output?: unknown;
 };
@@ -88,6 +123,8 @@ type InspectOptions = {
     output?: unknown;
     limit?: unknown;
 };
+
+const AGENT_RUN_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 
 export function registerAgentsCommand(program: Command) {
     const agents = program.command('agents').description('Start, stream, and inspect durable agent runs');
@@ -116,15 +153,21 @@ export function registerAgentsCommand(program: Command) {
         .option('--no-inspect', 'Do not print a short run summary before streaming')
         .option('--json', 'Print machine-readable JSON for non-streaming output')
         .option('--interactive', 'Send UserInput signals while streaming')
+        .addOption(approvalModeOption().conflicts(['processId', 'processDefinition']))
         .action(async (interaction: string | undefined, options: StartOptions) => {
             await startAgentRun(program, interaction, options);
         });
 
     agents
         .command('stream <runId>')
-        .description('Stream the message feed for an existing agent or process run')
+        .description('Stream the raw message feed (every event) of an agent or process run; it follows until stopped')
         .option('--since <timestamp>', 'Only stream messages after this timestamp')
         .option('-i, --interactive', 'Send UserInput signals while streaming')
+        .addHelpText(
+            'after',
+            '\nThe feed holds every tool event and keeps following until the run ends or you stop it (Ctrl-C).\n' +
+                'To read what the agent said, as plain text, use "agents messages <runId>".',
+        )
         .action(async (runId: string, options: StreamOptions) => {
             await streamAgentRun(program, runId, options);
         });
@@ -132,12 +175,54 @@ export function registerAgentsCommand(program: Command) {
     agents
         .command('message <runId> [message]')
         .alias('reply')
-        .description('Send a UserInput signal to a running conversation agent or supervised process run')
-        .option('-i, --input [file]', 'Reply text file. Reads stdin when no file is provided')
-        .option('--json', 'Print machine-readable JSON')
+        .description("Send a message to a running conversation agent and print the agent's reply")
+        .option('-i, --input [file]', 'Message text file. Reads stdin when no file is provided')
+        .option(
+            '--wait <seconds>',
+            `Wait up to this many seconds for the reply, until the agent waits for you again (default: ${DEFAULT_REPLY_WAIT_SECONDS})`,
+        )
+        .option('--no-wait', 'Return as soon as the message is sent, without waiting for the reply')
+        .option('--json', 'Print machine-readable JSON, as the command does whenever its output is piped or redirected')
         .option('-o, --output <file>', 'Write JSON output to a file')
+        .addHelpText(
+            'after',
+            '\nThe reply is printed as the agent writes it, including what it tells you while it goes on working.\n' +
+                'The command returns when the agent waits for your next message or answer, or when the run ends,\n' +
+                `or after --wait seconds: ${DEFAULT_REPLY_WAIT_SECONDS} unless given, in a script too, so it never waits longer. If the\n` +
+                'agent is still working by then, the command says so, with its last step, and prints the\n' +
+                '"agents messages" command that reads the rest. --no-wait returns as soon as the message is sent.\n' +
+                "A supervised process run (not a conversation such as the App Builder's) gets the message without the\n" +
+                'wait: follow it with "agents stream <runId>".\n' +
+                'Piped, redirected or with --json, stdout is the JSON response with the replies, and the lines that\n' +
+                'say what to do next go to stderr.',
+        )
         .action(async (runId: string, message: string | undefined, options: ReplyOptions) => {
             await replyToAgentRun(program, runId, message, options);
+        });
+
+    agents
+        .command('messages <runId>')
+        .description('Print the conversation of an agent run as plain text: your messages and its replies')
+        .option(
+            '-n, --last <count>',
+            "Print only the last <count> messages, yours and the agent's (also with --since)",
+            '10',
+        )
+        .option('--since <timestamp>', 'Only messages after this timestamp (epoch ms, or an ISO date)')
+        .option(
+            '--wait <seconds>',
+            'If the agent is working, wait up to this many seconds until it waits for you again',
+        )
+        .option('--json', 'Print machine-readable JSON, as the command does whenever its output is piped or redirected')
+        .option('-o, --output <file>', 'Write JSON output to a file')
+        .addHelpText(
+            'after',
+            '\nTool events and thoughts are left out; "agents stream <runId>" shows the whole feed. The last line\n' +
+                'says whether the agent is working, waiting for your message, or has ended. Piped, redirected or\n' +
+                'with --json, stdout is the conversation as JSON instead.',
+        )
+        .action(async (runId: string, options: MessagesOptions) => {
+            await printConversation(program, runId, options);
         });
 
     const tasks = agents.command('tasks').description('List durable tasks for agent and process runs');
@@ -180,8 +265,22 @@ export function registerAgentsCommand(program: Command) {
         });
 
     agents
+        .command('add-budget <runId>')
+        .description('Add budget to a run paused because its budget ran out; the run resumes where it stopped')
+        .option(
+            '--tokens <tokens>',
+            'Weighted tokens to add (token budgets, and the fallback allowance of USD budgets)',
+        )
+        .option('--usd <dollars>', 'US dollars to add, for a run with a USD budget')
+        .option('--json', 'Print machine-readable JSON')
+        .option('-o, --output <file>', 'Write JSON output to a file')
+        .action(async (runId: string, options: AddBudgetOptions) => {
+            await addAgentRunBudget(program, runId, options);
+        });
+
+    agents
         .command('inspect <runId>')
-        .description('Inspect a durable agent or process run')
+        .description('Inspect a durable agent or process run by its agent run id (24 hex characters)')
         .option('--details', 'Include workflow details')
         .option('--from <cursor>', 'Fetch history from details.history.next_from (implies --details and --json)')
         .option('--history', 'Include process node history')
@@ -190,7 +289,21 @@ export function registerAgentsCommand(program: Command) {
         .option('-l, --limit <limit>', 'Message/task limit', '50')
         .option('--json', 'Print raw JSON')
         .option('-o, --output <file>', 'Write JSON output to a file')
-        .action(async (runId: string, options: InspectOptions) => {
+        .addHelpText(
+            'after',
+            '\nWith --messages, the printed text shows the last raw feed messages, tool events included. To read\n' +
+                'only the conversation as plain text, use "agents messages <runId>".',
+        )
+        .action(async (givenRunId: string, options: InspectOptions) => {
+            // Commands also print a run's workflow id, AgentRun:<id>; accept it as the id it names.
+            const runId = givenRunId.replace(/^AgentRun:/, '');
+            if (!AGENT_RUN_ID_PATTERN.test(runId)) {
+                throw new Error(
+                    `"${givenRunId}" is not an agent run id. Agent run ids are 24 hex characters, shown as "id" by ` +
+                        '"agents start" and "apps development-tasks start". A scaffold run_id is a Temporal run id: ' +
+                        'check it with "apps scaffolds status <workflowId> <runId>".',
+                );
+            }
             await inspectAgentRun(program, runId, options);
         });
 }
@@ -241,6 +354,7 @@ function buildAgentStartPayload(
         data,
         config: buildInteractionConfig(options),
         interactive: options.interactive !== false,
+        ...(options.approvalMode && { tool_approval_mode: options.approvalMode }),
         tool_names: readStringList(options.tools),
         collection_id: readOptionalString(options.collection),
         visibility: readVisibility(options.visibility),
@@ -334,11 +448,131 @@ async function streamAgentRun(program: Command, runId: string, options: StreamOp
 
 async function replyToAgentRun(program: Command, runId: string, message: string | undefined, options: ReplyOptions) {
     const client = await getClient(program);
-    const payload: UserInputSignal = {
-        message: await readReplyMessage(message, options),
-    };
+    const text = await readReplyMessage(message, options);
+    const waitSeconds = options.wait === false ? 0 : (readOptionalSeconds(options.wait) ?? DEFAULT_REPLY_WAIT_SECONDS);
+    const quiet = isQuiet(options);
+    // A supervised process run forwards the message to its supervisor rather than answering in its own conversation.
+    const isProcess = waitSeconds > 0 && isProcessRun(await client.agents.retrieveRun(runId));
+    if (waitSeconds === 0 || isProcess) {
+        const response = await client.agents.sendSignal(runId, 'UserInput', { message: text });
+        printCommandResult(response, quiet ? { ...options, json: true } : options);
+        printNotes({ json: quiet }, [
+            chalk.gray(
+                isProcess
+                    ? `Follow the process run with: agents stream ${runId}`
+                    : `Read the reply with: agents messages ${runId} --wait 60`,
+            ),
+        ]);
+        return;
+    }
+
+    // The reply is what the run posts after its echo of this message, found by the id the echo carries back.
+    const earlier = await readConversationMessages(client.agents, runId);
+    const since = latestTimestamp(earlier);
+    const payload: UserInputSignal = { message: text, client_message_id: randomUUID() };
     const response = await client.agents.sendSignal(runId, 'UserInput', payload);
-    printCommandResult(response, options);
+    printNotes({ json: quiet }, [
+        `Message sent to ${runId}.`,
+        chalk.gray(`Waiting up to ${waitSeconds}s for the reply (--no-wait to return at once).`),
+    ]);
+    const replies: AgentConversationEntry[] = [];
+    const result = await followConversation(client.agents, runId, {
+        since,
+        // Read so that a message to a run paused on its budget is seen to wait with it rather than start its work.
+        state: readAgentConversationState(earlier, 'running'),
+        sent: { clientMessageId: payload.client_message_id as string, text },
+        deadline: Date.now() + waitSeconds * 1000,
+        onEntry: (entry) => {
+            replies.push(entry);
+            if (!quiet) console.log(formatConversationEntry(entry));
+        },
+    });
+    if (quiet) {
+        printCommandResult(
+            {
+                ...response,
+                replies,
+                conversation_state: result.state,
+                run_status: result.runStatus,
+                since: result.cursor,
+            },
+            { ...options, json: true },
+        );
+        if (result.state === 'working') printNotes({ json: true }, [readRestLine(runId, result.cursor)]);
+        return;
+    }
+    if (!result.delivered) {
+        console.log(`The agent has not read the message yet after ${waitSeconds}s.`);
+    } else if (result.state === 'working' && !replies.some((entry) => entry.speaker !== 'User')) {
+        console.log(`The agent has not written to you yet after ${waitSeconds}s.`);
+    }
+    console.log(conversationStateLine(runId, result.state, result.runStatus, result.activity));
+    if (result.state === 'working') console.log(readRestLine(runId, result.cursor));
+}
+
+/** Where a command that prints the conversation prints JSON rather than readable lines: piped, --json or --output. */
+function isQuiet(options: { json?: boolean; output?: unknown }): boolean {
+    return !isReadableOutput(options) || readOptionalString(options.output) !== undefined;
+}
+
+function readRestLine(runId: string, cursor: number | undefined): string {
+    return `Read the rest of the reply with: agents messages ${runId} --since ${cursor ?? 0} --wait 60`;
+}
+
+function readNextLine(runId: string, cursor: number | undefined): string {
+    return `Read what comes next with: agents messages ${runId} --since ${cursor ?? 0} --wait 60`;
+}
+
+async function printConversation(program: Command, runId: string, options: MessagesOptions) {
+    const client = await getClient(program);
+    const last = readOptionalInteger(options.last) ?? 10;
+    if (last < 1) throw new Error('--last must be a positive number of messages');
+    const since = readTimestamp(options.since, '--since');
+    const waitSeconds = readOptionalSeconds(options.wait) ?? 0;
+    const quiet = isQuiet(options);
+
+    // The whole feed, even with --since: where the conversation stands is read from all of it.
+    const [messages, run] = await Promise.all([
+        readConversationMessages(client.agents, runId),
+        client.agents.retrieve(runId),
+    ]);
+    const entries = messages
+        .filter((message) => since === undefined || message.timestamp > since)
+        .map(agentConversationEntry)
+        .filter((entry): entry is AgentConversationEntry => entry !== undefined)
+        .slice(-last);
+    if (!quiet) {
+        if (!entries.length) console.log(since === undefined ? 'No messages yet.' : 'No new messages.');
+        for (const entry of entries) console.log(formatConversationEntry(entry));
+    }
+    let state = readAgentConversationState(messages, run.status);
+    let runStatus: string = run.status;
+    let cursor = latestTimestamp(messages) ?? since;
+    let activity = lastAgentActivity(messages);
+    if (state === 'working' && waitSeconds > 0) {
+        const result = await followConversation(client.agents, runId, {
+            since: cursor,
+            state,
+            deadline: Date.now() + waitSeconds * 1000,
+            onEntry: (entry) => {
+                entries.push(entry);
+                if (!quiet) console.log(formatConversationEntry(entry));
+            },
+        });
+        ({ state, runStatus, cursor } = result);
+        activity = result.activity ?? activity;
+    }
+
+    if (quiet) {
+        printCommandResult(
+            { run_id: runId, run_status: runStatus, conversation_state: state, messages: entries, since: cursor },
+            { ...options, json: true },
+        );
+        if (state === 'working') printNotes({ json: true }, [readNextLine(runId, cursor)]);
+        return;
+    }
+    console.log(conversationStateLine(runId, state, runStatus, activity));
+    if (state === 'working') console.log(readNextLine(runId, cursor));
 }
 
 async function answerTask(program: Command, taskId: string, response: string | undefined, options: AnswerTaskOptions) {
@@ -355,6 +589,19 @@ async function answerTask(program: Command, taskId: string, response: string | u
 async function cancelAgentRun(program: Command, runId: string, options: CancelOptions) {
     const client = await getClient(program);
     const response = await client.agents.terminate(runId, readOptionalString(options.reason));
+    printCommandResult(response, options);
+}
+
+async function addAgentRunBudget(program: Command, runId: string, options: AddBudgetOptions) {
+    const tokens = readPositiveAmount(options.tokens, '--tokens');
+    if (tokens !== undefined && !Number.isInteger(tokens)) throw new Error('--tokens must be a whole number');
+    const usd = readPositiveAmount(options.usd, '--usd');
+    if ((tokens === undefined) === (usd === undefined)) throw new Error('Give exactly one of --tokens or --usd');
+    const client = await getClient(program);
+    const response = await client.agents.allocateBudget(
+        runId,
+        tokens !== undefined ? { additional_tokens: tokens } : { additional_usd: usd as number },
+    );
     printCommandResult(response, options);
 }
 
@@ -413,7 +660,11 @@ async function inspectAgentRun(program: Command, runId: string, options: Inspect
 
     const result: Record<string, unknown> = { run };
     if (options.details || options.from !== undefined) {
-        result.details = await client.agents.getRunDetails(runId, { includeHistory: true, from: options.from });
+        result.details = await client.agents.getRunDetails(runId, {
+            includeHistory: true,
+            hydratePayloads: true,
+            from: options.from,
+        });
     }
     if (includeHistory && isProcessRun(run)) {
         result.history = await client.agents.getHistory(runId);
@@ -441,12 +692,35 @@ async function inspectAgentRun(program: Command, runId: string, options: Inspect
     if (Array.isArray(result.tasks)) {
         printTasks(result.tasks);
     }
+    if (Array.isArray(result.messages)) {
+        printStoredMessages(result.messages);
+    }
     if (isProcessRun(run)) {
         const state = run.process_state;
         console.log(chalk.bold('Process'));
         console.log(`  current_node: ${state.current_node}`);
         console.log(`  sequence: ${state.sequence ?? 0}`);
         console.log(`  history_entries: ${state.node_history?.length ?? 0}`);
+        const failures = (state.node_history ?? []).filter((entry) => entry.status === 'failed');
+        const failed = failures[failures.length - 1];
+        if (failed) {
+            console.log(`  failed_node: ${failed.node}`);
+            const reason = failed.context_diff?.error;
+            if (typeof reason === 'string') {
+                console.log(`  error: ${reason}`);
+            }
+        }
+    }
+}
+
+function printStoredMessages(messages: AgentMessage[]) {
+    if (!messages.length) {
+        console.log('No stored messages');
+        return;
+    }
+    console.log(chalk.bold('Messages'));
+    for (const message of messages) {
+        printAgentMessage(message);
     }
 }
 
@@ -606,6 +880,30 @@ function readOptionalInteger(value: unknown): number | undefined {
     }
     const parsed = Number.parseInt(raw, 10);
     return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function readPositiveAmount(value: unknown, label: string): number | undefined {
+    const raw = readOptionalString(value);
+    if (raw === undefined) return undefined;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || parsed <= 0) throw new Error(`${label} must be a positive number`);
+    return parsed;
+}
+
+function latestTimestamp(messages: readonly AgentMessage[]): number | undefined {
+    return messages.reduce<number | undefined>(
+        (latest, message) => (latest === undefined || message.timestamp > latest ? message.timestamp : latest),
+        undefined,
+    );
+}
+
+/** A timestamp as epoch ms, or an ISO date as the conversation prints it. */
+function readTimestamp(value: unknown, label: string): number | undefined {
+    const raw = readOptionalString(value);
+    if (!raw) return undefined;
+    const parsed = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
+    if (!Number.isFinite(parsed)) throw new Error(`${label} must be a timestamp in epoch ms or an ISO date`);
+    return parsed;
 }
 
 function readOptionalSeconds(value: unknown): number | undefined {

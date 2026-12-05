@@ -1,14 +1,18 @@
-import {
-    AbstractFetchClient,
-    type FETCH_FN,
-    type IRequestRetryPolicy,
-    type RequestError,
+import type {
+    FETCH_FN,
+    IPacingRetryPolicy,
+    IRequestRetryPolicy,
+    RequestError,
+    RequestIdentityProvider,
 } from '@vertesia/api-fetch-client';
 import { APP_VERSION_HEADER, type BulkOperationPayload, type BulkOperationResponse } from '@vertesia/common';
+import { VersionAwareFetchClient } from '../token-version-recovery.js';
 import { warnUnknownOptions } from '../unknown-options.js';
+import { clientUserAgentHeaders } from '../user-agent.js';
 import { AgentsApi } from './AgentsApi.js';
 import { CollectionsApi } from './CollectionsApi.js';
 import { ContentApi } from './ContentApi.js';
+import { ContentSourcesApi } from './ContentSourcesApi.js';
 import { CostApi } from './CostApi.js';
 import { DataApi } from './DataApi.js';
 import { EmailApi } from './EmailApi.js';
@@ -17,6 +21,7 @@ import { EventsApi } from './EventsApi.js';
 import { ZenoClientNotFoundError } from './errors.js';
 import { FilesApi } from './FilesApi.js';
 import { IndexingApi } from './IndexingApi.js';
+import { NotificationsApi } from './NotificationsApi.js';
 import { ObjectsApi } from './ObjectsApi.js';
 import { PendingAsksApi } from './PendingAsksApi.js';
 import { ProcessApi } from './ProcessApi.js';
@@ -36,9 +41,13 @@ export interface ZenoClientProps {
     serverUrl?: string;
     tokenServerUrl?: string;
     apikey?: string;
+    /** Supplies the complete Authorization header; takes precedence over apikey. */
+    authCallback?: () => Promise<string>;
+    requestIdentity?: RequestIdentityProvider;
     onRequest?: (request: Request) => void;
     onResponse?: (response: Response) => void;
     retryPolicy?: IRequestRetryPolicy;
+    pacingRetry?: IPacingRetryPolicy | false;
     timeout?: number | false | null;
     fetch?: FETCH_FN | Promise<FETCH_FN>;
 }
@@ -48,9 +57,12 @@ const KNOWN_STORE_OPTIONS: Record<keyof Required<ZenoClientProps>, true> = {
     serverUrl: true,
     tokenServerUrl: true,
     apikey: true,
+    authCallback: true,
+    requestIdentity: true,
     onRequest: true,
     onResponse: true,
     retryPolicy: true,
+    pacingRetry: true,
     timeout: true,
     fetch: true,
 };
@@ -62,19 +74,27 @@ function ensureDefined(serverUrl: string | undefined) {
     return serverUrl;
 }
 
-export class ZenoClient extends AbstractFetchClient<ZenoClient> {
+export class ZenoClient extends VersionAwareFetchClient<ZenoClient> {
     constructor(opts: ZenoClientProps = {}) {
         warnUnknownOptions('ZenoClient', opts, KNOWN_STORE_OPTIONS);
         super(ensureDefined(opts.serverUrl), opts.fetch);
-        if (opts.apikey) {
+        if (opts.tokenServerUrl) this.enableTokenVersionRecovery(opts.tokenServerUrl, [this.baseUrl]);
+        if (opts.authCallback) {
+            this.withAuthCallback(opts.authCallback);
+        } else if (opts.apikey) {
             this.withApiKey(opts.apikey);
         }
         if (opts.retryPolicy) {
             this.withRetryPolicy(opts.retryPolicy);
         }
+        if (opts.pacingRetry !== undefined) {
+            this.withPacingRetry(opts.pacingRetry);
+        }
+
         if (opts.timeout !== undefined) {
             this.withTimeout(opts.timeout);
         }
+        this.requestIdentity = opts.requestIdentity;
         this.onRequest = opts.onRequest;
         this.onResponse = opts.onResponse;
         this.errorFactory = (err: RequestError) => {
@@ -118,6 +138,7 @@ export class ZenoClient extends AbstractFetchClient<ZenoClient> {
     get initialHeaders() {
         return {
             ...super.initialHeaders,
+            ...clientUserAgentHeaders(),
             [VERSION_HEADER]: VERSION,
         };
     }
@@ -129,6 +150,7 @@ export class ZenoClient extends AbstractFetchClient<ZenoClient> {
     types = new TypesApi(this);
     workflows = new WorkflowsApi(this);
     schedules = new SchedulesApi(this);
+    contentSources = new ContentSourcesApi(this);
     processes = new ProcessApi(this);
     processTestRuns = new ProcessTestRunApi(this);
     tasks = new TaskApi(this);
@@ -140,6 +162,7 @@ export class ZenoClient extends AbstractFetchClient<ZenoClient> {
     /** @deprecated Use events.subscriptions. */
     eventSubscriptions = this.events.subscriptions;
     pendingAsks = new PendingAsksApi(this);
+    notifications = new NotificationsApi(this);
     data = new DataApi(this);
     indexing = new IndexingApi(this);
     query = new QueryApi(this);

@@ -8,8 +8,26 @@ import { ContentObjectTypeRefSchema } from './app-lifecycle.js';
 import { StringArrayMapSchema } from './dashboard.js';
 import { SubjectRelationshipContextSchema } from './graph.js';
 import { ComputedFacetResponseSchema, FacetSpecSchema, SortOptionSchema } from './interaction.js';
-import { nullableStringSchema, PageCountSchema } from './schema-primitives.js';
+import {
+    conditional,
+    MONGO_FACETS_DESCRIPTION,
+    MONGO_FIELD_PATH,
+    mongoFacetsRule,
+    mongoFilterDescription,
+    mongoFilterKeysRule,
+    nullableStringSchema,
+    OPTIONAL_OBJECT_ID_PATTERN,
+    PageCountSchema,
+    SEARCH_FACETS_DESCRIPTION,
+    searchFacetsRule,
+} from './schema-primitives.js';
 import { ColumnLayoutSchema, ContentObjectTypeSchema, EmbeddingTypeEnabledMapSchema } from './store.js';
+
+/**
+ * A MongoDB ObjectId: 24 hexadecimal characters. The server converts these identifiers with `new ObjectId()`, which
+ * refuses every other spelling.
+ */
+const OBJECT_ID_PATTERN = /^[0-9a-fA-F]{24}$/;
 
 export const scoreAggregationTypesSchema = z.enum(['rrf', 'rsf', 'smart']).meta({ id: 'scoreAggregationTypes' });
 
@@ -42,6 +60,59 @@ export const ContentObjectReadQuerySchema = z
 
 export const CostExportCsvResponseSchema = z.string().meta({ id: 'CostExportCsvResponse' });
 
+export const ExtractionNormalizationSchema = z
+    .strictObject({
+        path: z.string().meta({ description: 'Property path of the value, such as `parties[0].name`.' }),
+        rule: z.string().meta({
+            description:
+                'What was rewritten: `enum` (case, separators or accents matched an allowed value), `type` (a number, boolean or string given in another JSON type), `format` (a date or date-time rewritten to its ISO form), `pattern` (the one substring matching the pattern was kept), `wrap` (a single value wrapped in an array) or `unknown_property` (a property the schema does not allow was dropped). New rules may be added.',
+        }),
+    })
+    .meta({
+        id: 'ExtractionNormalization',
+        description: 'A deterministic rewrite applied to an extracted value so that it conforms to the schema.',
+    });
+
+export const ExtractionValidationErrorSchema = z
+    .strictObject({
+        path: z.string().meta({ description: 'Property path of the value, such as `parties[0].name`.' }),
+        error: z.string().meta({ description: 'Why the value did not conform to the schema.' }),
+    })
+    .meta({
+        id: 'ExtractionValidationError',
+        description: 'An extracted value that did not conform to the schema and was not stored.',
+    });
+
+export const ExtractionRepairSchema = z
+    .strictObject({
+        fields: z.array(z.string()).meta({ description: 'Top-level properties the repair call was asked for.' }),
+        filled: z.array(z.string()).meta({ description: 'Properties the repair call filled with a valid value.' }),
+        failed: z
+            .boolean()
+            .meta({ description: 'True when the repair call itself failed; the first extraction was kept.' })
+            .optional(),
+    })
+    .meta({
+        id: 'ExtractionRepair',
+        description:
+            'The one extra extraction call made when the first result had invalid values, or left empty a property whose description says how to derive it from properties that were filled.',
+    });
+
+export const ExtractionReportSchema = z
+    .strictObject({
+        normalized: z.array(ExtractionNormalizationSchema).optional(),
+        cleared: z
+            .array(ExtractionValidationErrorSchema)
+            .meta({ description: 'Values that still did not conform after the repair call, and were not stored.' })
+            .optional(),
+        repair: ExtractionRepairSchema.optional(),
+    })
+    .meta({
+        id: 'ExtractionReport',
+        description:
+            'How property extraction checked the model output against the content type schema. Present only when something was rewritten, repaired or dropped.',
+    });
+
 export const GenerationRunMetadataSchema = z
     .strictObject({
         id: z.string(),
@@ -55,6 +126,7 @@ export const GenerationRunMetadataSchema = z
                     'Fingerprint of the inputs used by property extraction (content etag, type + its object schema, source, instructions, interaction). Lets a later run skip re-extraction when nothing changed.',
             })
             .optional(),
+        extraction_report: ExtractionReportSchema.optional(),
     })
     .meta({ id: 'GenerationRunMetadata' });
 
@@ -84,6 +156,14 @@ export const ContentSourceSchema = z
         type: z.string().optional(),
         name: z.string().optional(),
         etag: z.string().optional(),
+        sha256: z
+            .string()
+            .regex(/^[0-9a-f]{64}$/)
+            .meta({
+                description:
+                    'Lowercase hex SHA-256 of the content bytes, as computed by the uploader. Unlike `etag`, it does not depend on how the storage provider stores the file: an S3 object encrypted with a KMS key, or uploaded in parts, has an etag that is not a hash of its bytes. Omitted when the uploader did not compute it.',
+            })
+            .optional(),
     })
     .meta({ id: 'ContentSource' });
 
@@ -91,8 +171,8 @@ export const ContentObjectStatusSchema = z.enum(ContentObjectStatus).meta({ id: 
 
 export const InheritedPropertyMetadataSchema = z
     .strictObject({
-        name: z.string().meta({ description: 'The property name that was inherited' }),
-        collection: z.string().meta({ description: 'The collection ID that provided this property' }),
+        name: z.string().min(1).meta({ description: 'The property name that was inherited' }),
+        collection: z.string().min(1).meta({ description: 'The collection ID that provided this property' }),
     })
     .meta({ id: 'InheritedPropertyMetadata', description: 'Metadata about a single inherited property.' });
 
@@ -122,6 +202,25 @@ export const CollectionSecuritySettingsResponseSchema = z
     })
     .meta({ id: 'CollectionSecuritySettingsResponse' });
 
+/**
+ * A principal on a collection ACL: `project:*`, or a user, group or role by ObjectId. The server matches the kind
+ * without regard to case, which the pattern spells out letter by letter.
+ */
+const COLLECTION_ACL_PRINCIPAL_PATTERN =
+    /^(?:project:\*|(?:[uU][sS][eE][rR]|[gG][rR][oO][uU][pP]|[rR][oO][lL][eE]):[0-9a-fA-F]{24})$/;
+
+export const CollectionPermissionsPayloadSchema = z
+    .partialRecord(
+        z.enum(['content:read', 'content:write', 'content:delete']),
+        z.array(z.string().regex(COLLECTION_ACL_PRINCIPAL_PATTERN)),
+    )
+    .meta({
+        id: 'CollectionPermissionsPayload',
+        description:
+            'The collection ACL: for each of `content:read`, `content:write` and `content:delete`, the principals ' +
+            'granted it, each `project:*`, `user:<id>`, `group:<id>` or `role:<id>`.',
+    });
+
 export const CollectionMembersUpdateResultSchema = z
     .strictObject({
         id: z.string(),
@@ -131,7 +230,10 @@ export const CollectionMembersUpdateResultSchema = z
 export const CollectionMembersUpdatePayloadSchema = z
     .strictObject({
         action: z.enum(['add', 'delete']),
-        members: z.array(z.string()),
+        members: z
+            .array(z.string().regex(OBJECT_ID_PATTERN))
+            .min(1)
+            .meta({ description: 'IDs of the content objects to add or remove, as 24 hexadecimal characters.' }),
     })
     .meta({ id: 'CollectionMembersUpdatePayload' });
 
@@ -144,7 +246,10 @@ export const CollectionChildrenUpdateResultSchema = z
 export const CollectionChildrenUpdatePayloadSchema = z
     .strictObject({
         action: z.enum(['add', 'delete']),
-        children: z.array(z.string()),
+        children: z
+            .array(z.string().regex(OBJECT_ID_PATTERN))
+            .min(1)
+            .meta({ description: 'IDs of the child collections to add or remove, as 24 hexadecimal characters.' }),
     })
     .meta({ id: 'CollectionChildrenUpdatePayload' });
 
@@ -180,7 +285,18 @@ export const ExportContentObjectsIncludeOptionsSchema = z
 
 export const ExportContentObjectsFilterSchema = z
     .strictObject({
-        types: z.array(z.string()).optional(),
+        types: z
+            .array(
+                // `Document`, a stored type's ObjectId, or an in-code type id, which always carries a namespace
+                // prefix such as `sys:` or `app:`.
+                z.string().regex(/^(?:Document|[0-9a-fA-F]{24})$|:/),
+            )
+            .meta({
+                description:
+                    'Content types to export: `Document` for untyped objects, a stored type ID (24 hexadecimal ' +
+                    'characters), or an in-code type ID such as `sys:Document`.',
+            })
+            .optional(),
         created_from: z.string().optional(),
         created_to: z.string().optional(),
         updated_from: z.string().optional(),
@@ -188,7 +304,9 @@ export const ExportContentObjectsFilterSchema = z
     })
     .meta({
         id: 'ExportContentObjectsFilter',
-        description: 'Bounded filters supported by the bulk content object export API.',
+        description:
+            'Bounded filters supported by the bulk content object export API. The date bounds are ISO date-times or ' +
+            '`YYYY-MM-DD` dates.',
     });
 
 export const SupportedEmbeddingTypesSchema = z
@@ -251,6 +369,10 @@ export const ContentObjectTextResponseSchema = z
 export const SetObjectTextPayloadSchema = z
     .strictObject({
         text: z.string().meta({ description: 'The extracted text to store for the object.' }),
+        expected_content_etag: z
+            .string()
+            .optional()
+            .meta({ description: 'Reject stale text when the current content etag differs.' }),
         etag: z
             .string()
             .meta({
@@ -388,12 +510,16 @@ const collectionPayloadFields = {
 export const CreateCollectionPayloadSchema = z
     .strictObject({
         ...collectionPayloadFields,
-        name: z.string().meta({ description: 'Name of the collection' }),
+        name: z.string().min(1).meta({ description: 'Name of the collection' }),
         dynamic: z.boolean().meta({
             description: 'When true, membership is determined by `query`; when false, members are added explicitly',
         }),
     })
-    .meta({ id: 'CreateCollectionPayload' });
+    .meta({
+        id: 'CreateCollectionPayload',
+        description: mongoFilterDescription('query'),
+        ...mongoFilterKeysRule('query'),
+    });
 
 /**
  * `PUT /collections/:id` applies whatever fields the body carries. It is not the create payload:
@@ -403,7 +529,7 @@ export const CreateCollectionPayloadSchema = z
 export const UpdateCollectionPayloadSchema = z
     .strictObject({
         ...collectionPayloadFields,
-        name: z.string().meta({ description: 'Name of the collection' }).optional(),
+        name: z.string().min(1).meta({ description: 'Name of the collection' }).optional(),
         dynamic: z
             .boolean()
             .meta({
@@ -411,7 +537,11 @@ export const UpdateCollectionPayloadSchema = z
             })
             .optional(),
     })
-    .meta({ id: 'UpdateCollectionPayload', description: 'Fields to change on a collection. All optional.' });
+    .meta({
+        id: 'UpdateCollectionPayload',
+        description: `Fields to change on a collection. All optional. ${mongoFilterDescription('query')}`,
+        ...mongoFilterKeysRule('query'),
+    });
 
 export const FindPayloadSchema = z
     .strictObject({
@@ -422,7 +552,7 @@ export const FindPayloadSchema = z
         all_revisions: z.boolean().optional(),
         from_root: z.string().optional(),
     })
-    .meta({ id: 'FindPayload' });
+    .meta({ id: 'FindPayload', description: mongoFilterDescription('query'), ...mongoFilterKeysRule('query') });
 
 export const TranscriptSchema = z
     .strictObject({
@@ -476,7 +606,20 @@ export const VectorSearchQuerySchema = z
 
 export const ComplexCollectionSearchQuerySchema = z
     .strictObject({
-        parent: nullableStringSchema.optional(),
+        // The server ignores an empty or null parent and converts any other value with `new ObjectId()`.
+        parent: z
+            .string()
+            .regex(OPTIONAL_OBJECT_ID_PATTERN)
+            .nullable()
+            .meta({
+                anyOf: undefined,
+                type: ['string', 'null'],
+                pattern: OPTIONAL_OBJECT_ID_PATTERN.source,
+                description:
+                    'Restrict the search to the children of this collection ID (24 hexadecimal characters). Empty ' +
+                    'or null searches every collection; a child search takes the parent from its path instead.',
+            })
+            .optional(),
         dynamic: z.boolean().optional(),
         status: CollectionStatusSchema.optional(),
         limit: PageCountSchema.optional(),
@@ -486,7 +629,11 @@ export const ComplexCollectionSearchQuerySchema = z
         types: z.array(z.string()).optional(),
         match: z.looseObject({}).optional(),
     })
-    .meta({ id: 'ComplexCollectionSearchQuery' });
+    .meta({
+        id: 'ComplexCollectionSearchQuery',
+        description: mongoFilterDescription('match'),
+        ...mongoFilterKeysRule('match'),
+    });
 
 export const CollectionSchema = z
     .strictObject({
@@ -589,6 +736,58 @@ export const ContentObjectExportStatusResponseSchema = z
     })
     .meta({ id: 'ContentObjectExportStatusResponse' });
 
+export const ContentObjectIdempotencyKeySchema = z
+    .string()
+    .min(1)
+    .max(256)
+    .meta({
+        description:
+            'Client-chosen key, unique per intended object, that makes this request safe to retry. A repeat of ' +
+            'the request with the same key, body, collection and processing priority returns the object the ' +
+            'first request created instead of creating another. Reusing a key with different input is rejected ' +
+            'with 409. Keys are scoped to the project and stay bound to their object for as long as it exists.',
+    });
+
+/**
+ * A content source the server reads from a cloud blob store (`gs://`, `s3://` or `az://`, then a bucket and a
+ * non-empty object path) or from a registered content source (`sharepoint://` or `box://<source_id>/<item_id>`). The server
+ * opens the file before storing the object, and refuses any other scheme, a relative path, or a bucket with no
+ * object (`gs://bucket/`).
+ */
+const CONTENT_SOURCE_URI_PATTERN = '^(?:gs|s3|az|sharepoint|box|google-drive)://[^/]+/.+';
+
+/**
+ * The server opens a non-empty `content.source` as a blob URI and stores the file with its MIME type, so the source
+ * must be a `gs://`, `s3://`, `az://`, `sharepoint://` or `box://` URI and `content.type` is required, and not empty, alongside it. An empty
+ * source is ignored. Spread into both branches of the name rule on {@link CreateContentObjectPayloadSchema} so the
+ * payload keeps a single `if`/`then`/`else`.
+ */
+const CONTENT_TYPE_WITH_SOURCE_RULE = conditional(
+    {
+        required: ['content'],
+        properties: { content: { required: ['source'], properties: { source: { minLength: 1 } } } },
+    },
+    {
+        properties: {
+            content: {
+                required: ['type'],
+                properties: {
+                    type: { minLength: 1 },
+                    source: { pattern: CONTENT_SOURCE_URI_PATTERN },
+                },
+            },
+        },
+    },
+);
+
+const CONTENT_SOURCE_DESCRIPTION =
+    'Content source information. A non-empty `source` is a `gs://`, `s3://` or `az://` URI of the file (a bucket ' +
+    'then a non-empty object path), or a `sharepoint://` or `box://` `<source_id>/<item_id>` URI of a file in a ' +
+    'registered content source, and ' +
+    '`type`, its MIME type, is then required.';
+
+const PARENT_OBJECT_ID_DESCRIPTION = 'ID of the parent object (container or folder), as 24 hexadecimal characters.';
+
 export const CreateContentObjectPayloadSchema = z
     .strictObject({
         text: z.string().optional(),
@@ -625,14 +824,14 @@ export const CreateContentObjectPayloadSchema = z
                     'Inherited properties metadata - tracks which properties were inherited from parent collections. Used to display readonly inherited properties in the UI and enable incremental sync optimization.',
             })
             .optional(),
-        parent: z.string().optional(),
+        parent: z.string().regex(OBJECT_ID_PATTERN).meta({ description: PARENT_OBJECT_ID_DESCRIPTION }).optional(),
         location: z.string().meta({ description: 'An optional path based location for the object' }).optional(),
         status: ContentObjectStatusSchema.meta({
             description:
                 'Object status.\n- created: the object was created and is being processed\n- processing: the object is being processed\n- completed: the object was processed and is ready to use\n- failed: the object processing failed\n- archived: the object was archived and is no longer available',
         }).optional(),
         content: ContentSourceSchema.meta({
-            description: 'Content source information, typically a link to an object store',
+            description: CONTENT_SOURCE_DESCRIPTION,
         }).optional(),
         external_id: z
             .string()
@@ -684,10 +883,34 @@ export const CreateContentObjectPayloadSchema = z
         id: z.string().optional(),
         type: z.string().optional(),
         generation_run_info: GenerationRunMetadataSchema.optional(),
+        idempotency_key: ContentObjectIdempotencyKeySchema.optional(),
     })
     .meta({
         id: 'CreateContentObjectPayload',
-        description: 'When creating from an uploaded file the content should be an URL to the uploaded file',
+        description:
+            'When creating from an uploaded file the content should be an URL to the uploaded file. `name` is ' +
+            'required unless `content.name` or `content.source` is given; it then defaults to the content file name. ' +
+            '`content.type`, the MIME type of the file, is required with `content.source`.',
+        // The object needs a name: its own, or one derived from the content's name or source.
+        ...conditional(
+            {
+                not: {
+                    anyOf: [
+                        { required: ['name'], properties: { name: { minLength: 1 } } },
+                        {
+                            required: ['content'],
+                            properties: { content: { required: ['name'], properties: { name: { minLength: 1 } } } },
+                        },
+                    ],
+                },
+            },
+            {
+                required: ['content'],
+                properties: { content: { required: ['source'], properties: { source: { minLength: 1 } } } },
+                ...CONTENT_TYPE_WITH_SOURCE_RULE,
+            },
+            CONTENT_TYPE_WITH_SOURCE_RULE,
+        ),
     });
 
 export const ComputeCollectionFacetPayloadSchema = z
@@ -695,7 +918,7 @@ export const ComputeCollectionFacetPayloadSchema = z
         facets: z.array(FacetSpecSchema),
         query: ComplexCollectionSearchQuerySchema.optional(),
     })
-    .meta({ id: 'ComputeCollectionFacetPayload' });
+    .meta({ id: 'ComputeCollectionFacetPayload', description: MONGO_FACETS_DESCRIPTION, ...mongoFacetsRule });
 
 export const UpdateContentObjectPayloadSchema = z
     .strictObject({
@@ -733,14 +956,14 @@ export const UpdateContentObjectPayloadSchema = z
                     'Inherited properties metadata - tracks which properties were inherited from parent collections. Used to display readonly inherited properties in the UI and enable incremental sync optimization.',
             })
             .optional(),
-        parent: z.string().optional(),
+        parent: z.string().regex(OBJECT_ID_PATTERN).meta({ description: PARENT_OBJECT_ID_DESCRIPTION }).optional(),
         location: z.string().meta({ description: 'An optional path based location for the object' }).optional(),
         status: ContentObjectStatusSchema.meta({
             description:
                 'Object status.\n- created: the object was created and is being processed\n- processing: the object is being processed\n- completed: the object was processed and is ready to use\n- failed: the object processing failed\n- archived: the object was archived and is no longer available',
         }).optional(),
         content: ContentSourceSchema.meta({
-            description: 'Content source information, typically a link to an object store',
+            description: CONTENT_SOURCE_DESCRIPTION,
         }).optional(),
         external_id: z
             .string()
@@ -795,7 +1018,10 @@ export const UpdateContentObjectPayloadSchema = z
     })
     .meta({
         id: 'UpdateContentObjectPayload',
-        description: 'When creating from an uploaded file the content should be an URL to the uploaded file',
+        description:
+            'When creating from an uploaded file the content should be an URL to the uploaded file. ' +
+            '`content.type`, the MIME type of the file, is required with a non-empty `content.source`.',
+        ...CONTENT_TYPE_WITH_SOURCE_RULE,
     });
 
 export const ContentObjectApiTypeRefSchema = ContentObjectTypeRefSchema.meta({ id: 'ContentObjectApiTypeRef' });
@@ -854,12 +1080,40 @@ export const ListContentObjectExportsResponseSchema = z
 
 export const ExportPropertiesPayloadSchema = z
     .strictObject({
-        objectIds: z.array(z.string()),
-        type: z.string(),
+        // The export casts each ID to an ObjectId; an empty list exports every readable object.
+        objectIds: z
+            .array(z.string().regex(OBJECT_ID_PATTERN))
+            .meta({ description: 'Content object IDs, as 24 hexadecimal characters. Empty exports all objects.' }),
+        // A pattern rather than an enum keeps the published type a string for existing SDK callers.
+        type: z
+            .string()
+            .regex(/^(?:JSON|CSV)$/)
+            .meta({ description: 'The export format: `JSON` or `CSV`.' }),
         query: ComplexSearchQuerySchema.optional(),
         table_layout: z.array(ColumnLayoutSchema).optional(),
     })
-    .meta({ id: 'ExportPropertiesPayload' });
+    .meta({
+        id: 'ExportPropertiesPayload',
+        description:
+            'Each `table_layout` column reads its `field` as a dotted path of non-empty field names, none starting ' +
+            'with `$`, except an `objectLink` column, which exports the object title.',
+        // The export projects each column's `field` as a Mongo path. `ColumnLayout` is also the stored layout of a
+        // content type, so the rule is stated on this request rather than on the shared component.
+        ...conditional(
+            { required: ['table_layout'] },
+            {
+                properties: {
+                    table_layout: {
+                        items: conditional(
+                            { required: ['type'], properties: { type: { const: 'objectLink' } } },
+                            {},
+                            { properties: { field: { pattern: `^${MONGO_FIELD_PATH}$` } } },
+                        ),
+                    },
+                },
+            },
+        ),
+    });
 
 export const ContentObjectApiResponseSchema = z
     .strictObject({
@@ -958,7 +1212,7 @@ export const ComputeObjectFacetPayloadSchema = z
         facets: z.array(FacetSpecSchema),
         query: ComplexSearchQuerySchema.optional(),
     })
-    .meta({ id: 'ComputeObjectFacetPayload' });
+    .meta({ id: 'ComputeObjectFacetPayload', description: SEARCH_FACETS_DESCRIPTION, ...searchFacetsRule });
 
 export const ContentObjectItemApiResponseSchema = z
     .strictObject({
@@ -1025,8 +1279,8 @@ export const ComplexSearchPayloadSchema = z
                     'If the facets should be limited to the current page of results. Defaults to false. When false, the facets are independent of the search results page.',
             })
             .optional(),
-        limit: z.number().optional(),
-        offset: z.number().optional(),
+        limit: z.number().min(0).optional(),
+        offset: z.number().min(0).optional(),
         select: z.string().optional(),
         all_revisions: z.boolean().optional(),
         from_root: z.string().optional(),
@@ -1045,7 +1299,7 @@ export const ComplexSearchPayloadSchema = z
             .optional(),
         query: ComplexSearchQuerySchema.optional(),
     })
-    .meta({ id: 'ComplexSearchPayload' });
+    .meta({ id: 'ComplexSearchPayload', description: SEARCH_FACETS_DESCRIPTION, ...searchFacetsRule });
 
 export const ContentObjectItemApiResponseArraySchema = z
     .array(ContentObjectItemApiResponseSchema)
@@ -1085,7 +1339,14 @@ export const GetObjectRenditionQuerySchema = z
 export const CollectionMembersQuerySchema = z
     .object({
         status: z.string().optional(),
-        type: z.string().optional(),
+        type: z
+            .string()
+            // Empty means no type filter.
+            .regex(/^(?:[0-9a-fA-F]{24})?$/)
+            .meta({
+                description: 'Only list members of this stored content type, by its ID (24 hexadecimal characters).',
+            })
+            .optional(),
         limit: PageCountSchema.optional(),
         offset: PageCountSchema.optional(),
     })
