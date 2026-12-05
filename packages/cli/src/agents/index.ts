@@ -6,6 +6,7 @@ import {
     type AgentMessage,
     AgentMessageType,
     type AgentRunResponse,
+    type AgentToolApprovalMode,
     agentConversationEntry,
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
@@ -24,6 +25,7 @@ import chalk from 'chalk';
 import type { Command } from 'commander';
 import { registerArtifactsCommand } from '../artifacts/index.js';
 import { getClient } from '../client.js';
+import { approvalModeOption } from '../utils/approval-mode.js';
 import { isReadableOutput, printNotes } from '../utils/output.js';
 import { readFile, readStdin, writeFile } from '../utils/stdio.js';
 import {
@@ -53,6 +55,7 @@ type StartOptions = {
     json?: unknown;
     stream?: boolean;
     interactive?: boolean;
+    approvalMode?: AgentToolApprovalMode;
 };
 
 type StreamOptions = {
@@ -150,6 +153,7 @@ export function registerAgentsCommand(program: Command) {
         .option('--no-inspect', 'Do not print a short run summary before streaming')
         .option('--json', 'Print machine-readable JSON for non-streaming output')
         .option('--interactive', 'Send UserInput signals while streaming')
+        .addOption(approvalModeOption().conflicts(['processId', 'processDefinition']))
         .action(async (interaction: string | undefined, options: StartOptions) => {
             await startAgentRun(program, interaction, options);
         });
@@ -350,6 +354,7 @@ function buildAgentStartPayload(
         data,
         config: buildInteractionConfig(options),
         interactive: options.interactive !== false,
+        ...(options.approvalMode && { tool_approval_mode: options.approvalMode }),
         tool_names: readStringList(options.tools),
         collection_id: readOptionalString(options.collection),
         visibility: readVisibility(options.visibility),
