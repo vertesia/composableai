@@ -588,6 +588,9 @@ export type ContentObjectTypeStatus = Wire.ContentObjectTypeStatus;
 export type ContentObjectTypeNature = Wire.ContentObjectTypeNature;
 export type RelationshipEndpointConstraint = Wire.RelationshipEndpointConstraint;
 export type RelationshipTypeConfiguration = Wire.RelationshipTypeConfiguration;
+export type SubjectIdentifierRule = Wire.SubjectIdentifierRule;
+export type SubjectResolutionPolicy = Wire.SubjectResolutionPolicy;
+export type SubjectTypeConfiguration = Wire.SubjectTypeConfiguration;
 export type ContentObjectDomain = Wire.ContentObjectDomain;
 export type ContentObjectDomainMap = Wire.ContentObjectDomainMap;
 export type UpsertContentObjectDomainPayload = Wire.UpsertContentObjectDomainPayload;
@@ -618,6 +621,7 @@ export type ContentTypeExtractionGroundingReviewPolicy = Wire.ContentTypeExtract
 export type ContentTypeExtractionGroundingPolicy = Wire.ContentTypeExtractionGroundingPolicy;
 
 export type ContentTypeIntakePolicy = Wire.ContentTypeIntakePolicy;
+export type ContentTypeMemoryRerankPolicy = Wire.ContentTypeMemoryRerankPolicy;
 export type ContentTypeMemoryPolicy = Wire.ContentTypeMemoryPolicy;
 
 // No TSDoc: the description is the canonical schema's, and a doc comment above a canonical alias is

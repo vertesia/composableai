@@ -1043,6 +1043,10 @@ export const ContentTypeIntakePolicySchema: JSONObject = {
                     description:
                         'Model/environment configuration for memory extraction. Defaults to the intake run config.',
                 },
+                rerank: {
+                    $ref: '#/$defs/ContentTypeMemoryRerankPolicy',
+                    description: 'Fast-model candidate post-filtering and entity disambiguation settings.',
+                },
                 scope: {
                     type: 'string',
                     minLength: 1,
@@ -1067,6 +1071,29 @@ export const ContentTypeIntakePolicySchema: JSONObject = {
                     minimum: 1000,
                     maximum: 500000,
                     description: 'Maximum document text characters sent to memory extraction. Defaults to 100000.',
+                },
+            },
+            additionalProperties: false,
+        },
+        ContentTypeMemoryRerankPolicy: {
+            type: 'object',
+            properties: {
+                enabled: {
+                    type: 'boolean',
+                    description:
+                        'Use a fast model to post-filter and disambiguate candidate subjects before relationship extraction.',
+                },
+                config: {
+                    $ref: '#/$defs/InteractionExecutionConfiguration',
+                    description:
+                        'Fast model/environment configuration for candidate reranking. Defaults to the memory extraction config.',
+                },
+                max_candidates: {
+                    type: 'integer',
+                    minimum: 5,
+                    maximum: 100,
+                    description:
+                        'Maximum verified subject candidates passed to relationship extraction. Defaults to 40.',
                 },
             },
             additionalProperties: false,

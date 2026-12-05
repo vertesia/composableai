@@ -9804,6 +9804,19 @@ export type RelationshipTypeConfiguration = {
     source?: RelationshipEndpointConstraint | undefined;
     target?: RelationshipEndpointConstraint | undefined;
 };
+export type SubjectIdentifierRule = {
+    namespace: string;
+    description?: string | undefined;
+    normalize?: 'trim' | 'uppercase' | 'lowercase' | undefined;
+};
+export type SubjectResolutionPolicy = {
+    mode?: 'identifiers_only' | 'candidate_rerank' | undefined;
+    guidance?: string | undefined;
+};
+export type SubjectTypeConfiguration = {
+    identifiers?: SubjectIdentifierRule[] | undefined;
+    resolution?: SubjectResolutionPolicy | undefined;
+};
 export type ContentObjectDomain = {
     type: ContentObjectApiTypeRef;
     version?: string | undefined;
@@ -9975,12 +9988,18 @@ export type ContentTypeIntakePolicy = {
     generate_toc?: boolean | undefined;
     default_view?: 'auto' | 'text' | 'pdf' | 'image' | 'properties' | undefined;
 };
+export type ContentTypeMemoryRerankPolicy = {
+    enabled?: boolean | undefined;
+    config?: InteractionExecutionConfiguration | undefined;
+    max_candidates?: number | undefined;
+};
 export type ContentTypeMemoryPolicy = {
     enabled?: boolean | undefined;
     link_entities?: boolean | undefined;
     discover_relationships?: boolean | undefined;
     entity_bindings?: ContentEntityBindingWire[] | undefined;
     config?: InteractionExecutionConfiguration | undefined;
+    rerank?: ContentTypeMemoryRerankPolicy | undefined;
     scope?: string | undefined;
     max_entities?: number | undefined;
     max_relationships?: number | undefined;
@@ -9997,6 +10016,7 @@ export type ContentObjectType = {
     tags?: string[] | undefined;
     nature?: ContentObjectTypeNature | undefined;
     relationship?: RelationshipTypeConfiguration | undefined;
+    subject?: SubjectTypeConfiguration | undefined;
     updated_by: string;
     created_by: string;
     created_at: string;
@@ -10021,6 +10041,7 @@ export type ContentObjectTypeItem = {
     tags?: string[] | undefined;
     nature?: ContentObjectTypeNature | undefined;
     relationship?: RelationshipTypeConfiguration | undefined;
+    subject?: SubjectTypeConfiguration | undefined;
     updated_by: string;
     created_by: string;
     created_at: string;
@@ -10044,6 +10065,7 @@ export type InCodeTypeDefinition = {
     tags?: string[] | undefined;
     nature?: ContentObjectTypeNature | undefined;
     relationship?: RelationshipTypeConfiguration | undefined;
+    subject?: SubjectTypeConfiguration | undefined;
     object_schema?:
         | {
               [k: string]: unknown;
@@ -10064,6 +10086,7 @@ export type ContentObjectTypeCatalogEntry = {
     tags?: string[] | undefined;
     nature?: ContentObjectTypeNature | undefined;
     relationship?: RelationshipTypeConfiguration | undefined;
+    subject?: SubjectTypeConfiguration | undefined;
     object_schema?:
         | {
               [k: string]: unknown;
@@ -10100,6 +10123,7 @@ export type CreateContentObjectTypePayload = {
     tags?: string[] | undefined;
     nature?: ContentObjectTypeNature | undefined;
     relationship?: RelationshipTypeConfiguration | undefined;
+    subject?: SubjectTypeConfiguration | undefined;
 };
 export type UpdateContentObjectTypePayload = {
     status?: ContentObjectTypeStatus | undefined | undefined;
@@ -10119,6 +10143,7 @@ export type UpdateContentObjectTypePayload = {
     tags?: string[] | undefined | undefined;
     nature?: ContentObjectTypeNature | undefined | undefined;
     relationship?: RelationshipTypeConfiguration | undefined | undefined;
+    subject?: SubjectTypeConfiguration | undefined | undefined;
     expected_edit_revision?: number | undefined;
 };
 export type WorkflowRuleItem = {
@@ -13292,6 +13317,7 @@ export interface ApiComponentTypes {
     ModelOptions: ModelOptions;
     HttpTimeoutOptions: HttpTimeoutOptions;
     ContentTypeIntakePolicy: ContentTypeIntakePolicy;
+    ContentTypeMemoryRerankPolicy: ContentTypeMemoryRerankPolicy;
     ContentTypeMemoryPolicy: ContentTypeMemoryPolicy;
     ProjectIntakeConfiguration: ProjectIntakeConfiguration;
     ProjectConfiguration: ProjectConfiguration;
@@ -13717,6 +13743,9 @@ export interface ApiComponentTypes {
     ContentObjectTypeNature: ContentObjectTypeNature;
     RelationshipEndpointConstraint: RelationshipEndpointConstraint;
     RelationshipTypeConfiguration: RelationshipTypeConfiguration;
+    SubjectIdentifierRule: SubjectIdentifierRule;
+    SubjectResolutionPolicy: SubjectResolutionPolicy;
+    SubjectTypeConfiguration: SubjectTypeConfiguration;
     SchemaCandidateEvidence: SchemaCandidateEvidence;
     SchemaCandidate: SchemaCandidate;
     ProposeSchemaCandidatePayload: ProposeSchemaCandidatePayload;

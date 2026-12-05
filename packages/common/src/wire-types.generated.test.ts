@@ -4297,6 +4297,18 @@ interface Checks {
         W.RelationshipTypeConfiguration,
         z.infer<typeof import('./api-schemas/store.js').RelationshipTypeConfigurationSchema>
     >;
+    SubjectIdentifierRule: Same<
+        W.SubjectIdentifierRule,
+        z.infer<typeof import('./api-schemas/store.js').SubjectIdentifierRuleSchema>
+    >;
+    SubjectResolutionPolicy: Same<
+        W.SubjectResolutionPolicy,
+        z.infer<typeof import('./api-schemas/store.js').SubjectResolutionPolicySchema>
+    >;
+    SubjectTypeConfiguration: Same<
+        W.SubjectTypeConfiguration,
+        z.infer<typeof import('./api-schemas/store.js').SubjectTypeConfigurationSchema>
+    >;
     ContentObjectDomain: Same<
         W.ContentObjectDomain,
         z.infer<typeof import('./api-schemas/content.js').ContentObjectDomainSchema>
@@ -4351,6 +4363,10 @@ interface Checks {
     ContentTypeIntakePolicy: Same<
         W.ContentTypeIntakePolicy,
         z.infer<typeof import('./api-schemas/store.js').ContentTypeIntakePolicySchema>
+    >;
+    ContentTypeMemoryRerankPolicy: Same<
+        W.ContentTypeMemoryRerankPolicy,
+        z.infer<typeof import('./api-schemas/store.js').ContentTypeMemoryRerankPolicySchema>
     >;
     ContentTypeMemoryPolicy: Same<
         W.ContentTypeMemoryPolicy,
@@ -6394,6 +6410,10 @@ interface Checks {
         W.ApiComponentTypes['ContentTypeIntakePolicy'],
         z.infer<typeof import('./api-schemas/store.js').ContentTypeIntakePolicySchema>
     >;
+    'component:ContentTypeMemoryRerankPolicy': Same<
+        W.ApiComponentTypes['ContentTypeMemoryRerankPolicy'],
+        z.infer<typeof import('./api-schemas/store.js').ContentTypeMemoryRerankPolicySchema>
+    >;
     'component:ContentTypeMemoryPolicy': Same<
         W.ApiComponentTypes['ContentTypeMemoryPolicy'],
         z.infer<typeof import('./api-schemas/store.js').ContentTypeMemoryPolicySchema>
@@ -8012,6 +8032,18 @@ interface Checks {
     'component:RelationshipTypeConfiguration': Same<
         W.ApiComponentTypes['RelationshipTypeConfiguration'],
         z.infer<typeof import('./api-schemas/store.js').RelationshipTypeConfigurationSchema>
+    >;
+    'component:SubjectIdentifierRule': Same<
+        W.ApiComponentTypes['SubjectIdentifierRule'],
+        z.infer<typeof import('./api-schemas/store.js').SubjectIdentifierRuleSchema>
+    >;
+    'component:SubjectResolutionPolicy': Same<
+        W.ApiComponentTypes['SubjectResolutionPolicy'],
+        z.infer<typeof import('./api-schemas/store.js').SubjectResolutionPolicySchema>
+    >;
+    'component:SubjectTypeConfiguration': Same<
+        W.ApiComponentTypes['SubjectTypeConfiguration'],
+        z.infer<typeof import('./api-schemas/store.js').SubjectTypeConfigurationSchema>
     >;
     'component:SchemaCandidateEvidence': Same<
         W.ApiComponentTypes['SchemaCandidateEvidence'],
@@ -13619,6 +13651,9 @@ const checks: Checks = {
     ContentObjectTypeNature: true,
     RelationshipEndpointConstraint: true,
     RelationshipTypeConfiguration: true,
+    SubjectIdentifierRule: true,
+    SubjectResolutionPolicy: true,
+    SubjectTypeConfiguration: true,
     ContentObjectDomain: true,
     ContentObjectDomainMap: true,
     UpsertContentObjectDomainPayload: true,
@@ -13635,6 +13670,7 @@ const checks: Checks = {
     ContentTypeExtractionGroundingReviewPolicy: true,
     ContentTypeExtractionGroundingPolicy: true,
     ContentTypeIntakePolicy: true,
+    ContentTypeMemoryRerankPolicy: true,
     ContentTypeMemoryPolicy: true,
     ContentTypeEditingPolicy: true,
     ContentObjectType: true,
@@ -14198,6 +14234,7 @@ const checks: Checks = {
     'component:ModelOptions': true,
     'component:HttpTimeoutOptions': true,
     'component:ContentTypeIntakePolicy': true,
+    'component:ContentTypeMemoryRerankPolicy': true,
     'component:ContentTypeMemoryPolicy': true,
     'component:ProjectIntakeConfiguration': true,
     'component:ProjectConfiguration': true,
@@ -14603,6 +14640,9 @@ const checks: Checks = {
     'component:ContentObjectTypeNature': true,
     'component:RelationshipEndpointConstraint': true,
     'component:RelationshipTypeConfiguration': true,
+    'component:SubjectIdentifierRule': true,
+    'component:SubjectResolutionPolicy': true,
+    'component:SubjectTypeConfiguration': true,
     'component:SchemaCandidateEvidence': true,
     'component:SchemaCandidate': true,
     'component:ProposeSchemaCandidatePayload': true,
@@ -15719,6 +15759,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3253);
+        expect(Object.keys(checks)).toHaveLength(3261);
     });
 });

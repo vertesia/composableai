@@ -5931,6 +5931,10 @@
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
         "description": "Model/environment configuration for memory extraction. Defaults to the intake run config."
       },
+      "rerank": {
+        "$ref": "#/components/schemas/ContentTypeMemoryRerankPolicy",
+        "description": "Fast-model candidate post-filtering and entity disambiguation settings."
+      },
       "scope": {
         "type": "string",
         "minLength": 1,
@@ -6066,6 +6070,26 @@
       "kind",
       "document_id_path"
     ],
+    "additionalProperties": false
+  },
+  "ContentTypeMemoryRerankPolicy": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Use a fast model to post-filter and disambiguate candidate subjects before relationship extraction."
+      },
+      "config": {
+        "$ref": "#/components/schemas/InteractionExecutionConfiguration",
+        "description": "Fast model/environment configuration for candidate reranking. Defaults to the memory extraction config."
+      },
+      "max_candidates": {
+        "type": "integer",
+        "minimum": 5,
+        "maximum": 100,
+        "description": "Maximum verified subject candidates passed to relationship extraction. Defaults to 40."
+      }
+    },
     "additionalProperties": false
   },
   "EmbeddingTypeEnabledMap": {
@@ -29392,6 +29416,10 @@
         "$ref": "#/components/schemas/RelationshipTypeConfiguration",
         "description": "Allowed directed endpoints when this type has relationship nature."
       },
+      "subject": {
+        "$ref": "#/components/schemas/SubjectTypeConfiguration",
+        "description": "Identity namespaces and candidate resolution rules when this type has subject nature."
+      },
       "object_schema": {
         "type": "object",
         "additionalProperties": true,
@@ -29471,6 +29499,72 @@
           "type": "string"
         },
         "description": "Allowed endpoint content type IDs."
+      }
+    },
+    "additionalProperties": false
+  },
+  "SubjectTypeConfiguration": {
+    "type": "object",
+    "properties": {
+      "identifiers": {
+        "maxItems": 32,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SubjectIdentifierRule"
+        },
+        "description": "Declared strong identifier namespaces for this subject type."
+      },
+      "resolution": {
+        "$ref": "#/components/schemas/SubjectResolutionPolicy",
+        "description": "Entity resolution and candidate reranking rules for this subject type."
+      }
+    },
+    "additionalProperties": false
+  },
+  "SubjectIdentifierRule": {
+    "type": "object",
+    "properties": {
+      "namespace": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Canonical identifier namespace accepted for cross-document identity resolution (e.g. pam_number, saa_number, directive_id, cage_code, lei)."
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 400,
+        "description": "Guidance describing what identifier format belongs in this namespace."
+      },
+      "normalize": {
+        "type": "string",
+        "enum": [
+          "trim",
+          "uppercase",
+          "lowercase"
+        ],
+        "description": "Canonical value normalization applied before resolution. Defaults to trim."
+      }
+    },
+    "required": [
+      "namespace"
+    ],
+    "additionalProperties": false
+  },
+  "SubjectResolutionPolicy": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "identifiers_only",
+          "candidate_rerank"
+        ],
+        "description": "Cross-document entity resolution strategy. identifiers_only merges on declared/grounded strong identifiers; candidate_rerank also enables fast-model matching against existing subjects of this type."
+      },
+      "guidance": {
+        "type": "string",
+        "maxLength": 1000,
+        "description": "Domain-specific disambiguation rules for candidate reranking (e.g. aliases, abbreviations, non-merge rules)."
       }
     },
     "additionalProperties": false
@@ -35836,6 +35930,10 @@
         "$ref": "#/components/schemas/RelationshipTypeConfiguration",
         "description": "Allowed directed endpoints when this type has relationship nature."
       },
+      "subject": {
+        "$ref": "#/components/schemas/SubjectTypeConfiguration",
+        "description": "Identity namespaces and candidate resolution rules when this type has subject nature."
+      },
       "updated_by": {
         "type": "string",
         "description": "Identifier of the user who last modified the object"
@@ -35928,6 +36026,10 @@
       "relationship": {
         "$ref": "#/components/schemas/RelationshipTypeConfiguration",
         "description": "Allowed directed endpoints when this type has relationship nature."
+      },
+      "subject": {
+        "$ref": "#/components/schemas/SubjectTypeConfiguration",
+        "description": "Identity namespaces and candidate resolution rules when this type has subject nature."
       },
       "object_schema": {
         "type": "object",
@@ -36057,6 +36159,10 @@
       "relationship": {
         "$ref": "#/components/schemas/RelationshipTypeConfiguration",
         "description": "Allowed directed endpoints when this type has relationship nature."
+      },
+      "subject": {
+        "$ref": "#/components/schemas/SubjectTypeConfiguration",
+        "description": "Identity namespaces and candidate resolution rules when this type has subject nature."
       }
     },
     "required": [
@@ -36120,6 +36226,10 @@
         "$ref": "#/components/schemas/RelationshipTypeConfiguration",
         "description": "Allowed directed endpoints when this type has relationship nature."
       },
+      "subject": {
+        "$ref": "#/components/schemas/SubjectTypeConfiguration",
+        "description": "Identity namespaces and candidate resolution rules when this type has subject nature."
+      },
       "expected_edit_revision": {
         "type": "integer",
         "minimum": 1,
@@ -36165,6 +36275,10 @@
       "relationship": {
         "$ref": "#/components/schemas/RelationshipTypeConfiguration",
         "description": "Allowed directed endpoints when this type has relationship nature."
+      },
+      "subject": {
+        "$ref": "#/components/schemas/SubjectTypeConfiguration",
+        "description": "Identity namespaces and candidate resolution rules when this type has subject nature."
       },
       "updated_by": {
         "type": "string",

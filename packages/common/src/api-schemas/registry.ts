@@ -839,6 +839,7 @@ import {
     ContentTypeEditingPolicySchema,
     ContentTypeIntakePolicySchema,
     ContentTypeMemoryPolicySchema,
+    ContentTypeMemoryRerankPolicySchema,
     CreateContentObjectTypePayloadSchema,
     DeleteSchemaCandidateResponseSchema,
     GenerateSchemaCandidateDraftResponseSchema,
@@ -850,6 +851,9 @@ import {
     RelationshipTypeConfigurationSchema,
     SchemaCandidateEvidenceSchema,
     SchemaCandidateSchema,
+    SubjectIdentifierRuleSchema,
+    SubjectResolutionPolicySchema,
+    SubjectTypeConfigurationSchema,
     UpdateContentObjectTypePayloadSchema,
 } from './store.js';
 import * as StsSchemas from './sts.js';
@@ -1050,6 +1054,7 @@ const PROJECT_AND_APP_SCHEMAS = {
     // The intake policy tree. Everything it reaches — InteractionExecutionConfiguration, the two
     // grounding policies, the page/vision enums and the embedding switches — is hoisted from here.
     ContentTypeIntakePolicy: ContentTypeIntakePolicySchema,
+    ContentTypeMemoryRerankPolicy: ContentTypeMemoryRerankPolicySchema,
     ContentTypeMemoryPolicy: ContentTypeMemoryPolicySchema,
     // Registered after the policy it references. `IntakeVisionProfileSettingsUpdate` and the
     // per-detail override map are hoisted from here; neither has a TypeScript name to alias.
@@ -1606,6 +1611,9 @@ const CONTENT_TYPE_CATALOG_SCHEMAS = {
     ContentObjectTypeNature: ContentObjectTypeNatureSchema,
     RelationshipEndpointConstraint: RelationshipEndpointConstraintSchema,
     RelationshipTypeConfiguration: RelationshipTypeConfigurationSchema,
+    SubjectIdentifierRule: SubjectIdentifierRuleSchema,
+    SubjectResolutionPolicy: SubjectResolutionPolicySchema,
+    SubjectTypeConfiguration: SubjectTypeConfigurationSchema,
     SchemaCandidateEvidence: SchemaCandidateEvidenceSchema,
     SchemaCandidate: SchemaCandidateSchema,
     ProposeSchemaCandidatePayload: ProposeSchemaCandidatePayloadSchema,
@@ -3040,6 +3048,9 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'TraverseRelationshipsResponse',
     'RelationshipEndpointConstraint',
     'RelationshipTypeConfiguration',
+    'SubjectIdentifierRule',
+    'SubjectResolutionPolicy',
+    'SubjectTypeConfiguration',
     'ContentObjectDomain',
     'UpsertContentObjectDomainPayload',
     'ContentObjectReadQuery',
@@ -3327,6 +3338,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // The intake policy tree. Every object in it is published closed today, including the inline
     // nested ones, which the schemas spell `strictObject` so the emission carries it directly.
     'ContentTypeIntakePolicy',
+    'ContentTypeMemoryRerankPolicy',
     'ContentTypeMemoryPolicy',
     'ContentTypeExtractionGroundingPolicy',
     'ContentTypeExtractionGroundingReviewPolicy',

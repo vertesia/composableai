@@ -289,6 +289,22 @@ export const EmbeddingTypeEnabledMapSchema = z
     })
     .meta({ id: 'EmbeddingTypeEnabledMap' });
 
+export const ContentTypeMemoryRerankPolicySchema = z
+    .strictObject({
+        enabled: z.boolean().optional().meta({
+            description:
+                'Use a fast model to post-filter and disambiguate candidate subjects before relationship extraction.',
+        }),
+        config: InteractionExecutionConfigurationSchema.optional().meta({
+            description:
+                'Fast model/environment configuration for candidate reranking. Defaults to the memory extraction config.',
+        }),
+        max_candidates: z.int32().min(5).max(100).optional().meta({
+            description: 'Maximum verified subject candidates passed to relationship extraction. Defaults to 40.',
+        }),
+    })
+    .meta({ id: 'ContentTypeMemoryRerankPolicy' });
+
 export const ContentTypeMemoryPolicySchema = z
     .strictObject({
         enabled: z.boolean().optional().meta({
@@ -308,6 +324,9 @@ export const ContentTypeMemoryPolicySchema = z
         }),
         config: InteractionExecutionConfigurationSchema.optional().meta({
             description: 'Model/environment configuration for memory extraction. Defaults to the intake run config.',
+        }),
+        rerank: ContentTypeMemoryRerankPolicySchema.optional().meta({
+            description: 'Fast-model candidate post-filtering and entity disambiguation settings.',
         }),
         scope: z.string().min(1).max(128).optional().meta({
             description: 'Stable contribution scope across model and schema changes. Defaults to intake-memory.',
@@ -665,6 +684,42 @@ export const RelationshipTypeConfigurationSchema = z
         }),
     })
     .meta({ id: 'RelationshipTypeConfiguration' });
+export const SubjectIdentifierRuleSchema = z
+    .strictObject({
+        namespace: z.string().min(1).max(64).meta({
+            description:
+                'Canonical identifier namespace accepted for cross-document identity resolution (e.g. pam_number, saa_number, directive_id, cage_code, lei).',
+        }),
+        description: z.string().max(400).optional().meta({
+            description: 'Guidance describing what identifier format belongs in this namespace.',
+        }),
+        normalize: z.enum(['trim', 'uppercase', 'lowercase']).optional().meta({
+            description: 'Canonical value normalization applied before resolution. Defaults to trim.',
+        }),
+    })
+    .meta({ id: 'SubjectIdentifierRule' });
+export const SubjectResolutionPolicySchema = z
+    .strictObject({
+        mode: z.enum(['identifiers_only', 'candidate_rerank']).optional().meta({
+            description:
+                'Cross-document entity resolution strategy. identifiers_only merges on declared/grounded strong identifiers; candidate_rerank also enables fast-model matching against existing subjects of this type.',
+        }),
+        guidance: z.string().max(1000).optional().meta({
+            description:
+                'Domain-specific disambiguation rules for candidate reranking (e.g. aliases, abbreviations, non-merge rules).',
+        }),
+    })
+    .meta({ id: 'SubjectResolutionPolicy' });
+export const SubjectTypeConfigurationSchema = z
+    .strictObject({
+        identifiers: z.array(SubjectIdentifierRuleSchema).max(32).optional().meta({
+            description: 'Declared strong identifier namespaces for this subject type.',
+        }),
+        resolution: SubjectResolutionPolicySchema.optional().meta({
+            description: 'Entity resolution and candidate reranking rules for this subject type.',
+        }),
+    })
+    .meta({ id: 'SubjectTypeConfiguration' });
 export const SchemaCandidateEvidenceSchema = z
     .strictObject({
         object_id: z.string(),
@@ -731,6 +786,9 @@ const contentTypeFields = {
     }),
     relationship: RelationshipTypeConfigurationSchema.optional().meta({
         description: 'Allowed directed endpoints when this type has relationship nature.',
+    }),
+    subject: SubjectTypeConfigurationSchema.optional().meta({
+        description: 'Identity namespaces and candidate resolution rules when this type has subject nature.',
     }),
     object_schema: z
         .looseObject({})
@@ -837,6 +895,7 @@ const storedContentTypeShape = {
     tags: contentTypeFields.tags,
     nature: contentTypeFields.nature,
     relationship: contentTypeFields.relationship,
+    subject: contentTypeFields.subject,
     ...storedAuditFields,
     status: contentTypeFields.status,
     is_chunkable: contentTypeFields.is_chunkable,
@@ -875,6 +934,7 @@ export const CreateContentObjectTypePayloadSchema = z
         tags: contentTypeFields.tags,
         nature: contentTypeFields.nature,
         relationship: contentTypeFields.relationship,
+        subject: contentTypeFields.subject,
     })
     .meta({ id: 'CreateContentObjectTypePayload' });
 
