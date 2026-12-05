@@ -32,6 +32,7 @@ import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowle
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
+import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
@@ -2301,7 +2302,10 @@ class MessageErrorBoundary extends Component<{ children: ReactNode }, { hasError
 // identical messages. Shared by the rendered transcript and the workstream tab derivation.
 function sortAndDedupeMessages(messages: AgentMessage[], hiddenMessageTypes?: AgentMessageType[]): AgentMessage[] {
     const filtered = messages.filter(
-        (message) => !isDocumentPanelEventMessage(message) && !hiddenMessageTypes?.includes(message.type),
+        (message) =>
+            !isDocumentPanelEventMessage(message) &&
+            !isRunBudgetUsageUpdate(message) &&
+            !hiddenMessageTypes?.includes(message.type),
     );
 
     const sorted = [...filtered].sort((a, b) => {

@@ -56,7 +56,7 @@ import { AgentRequestInputOverlay } from './AgentRequestInputOverlay';
 import { AgentRightPanel, type WorkstreamInfo } from './AgentRightPanel.js';
 import { AgentRunFeedbackProvider } from './AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from './AnimatedThinkingDots';
-import { findBudgetPause, findRunBudgetRemaining } from './budgetPause';
+import { findBudgetPause, findRunBudgetRemaining, isRunBudgetUsageUpdate } from './budgetPause';
 import { extractFilesFromClipboard } from './clipboardFiles.js';
 import { conversationFileArtifactPath, conversationFileName } from './conversationFileName';
 import { useAgentPlans } from './hooks/useAgentPlans.js';
@@ -1583,6 +1583,11 @@ function ModernAgentConversationInner({
         serverFileUpdates,
     } = useAgentStream(client, agentRunId, onMessage);
 
+    const conversationMessages = useMemo(
+        () => messages.filter((message) => !isRunBudgetUsageUpdate(message)),
+        [messages],
+    );
+
     const {
         plans,
         activePlanIndex,
@@ -1591,7 +1596,7 @@ function ModernAgentConversationInner({
         showInput,
         showSlidingPanel,
         setShowSlidingPanel,
-    } = useAgentPlans(messages, interactive);
+    } = useAgentPlans(conversationMessages, interactive);
 
     const {
         openDocuments,
@@ -1605,9 +1610,9 @@ function ModernAgentConversationInner({
     } = useDocumentPanel(messages);
 
     const lastMainMessage = useMemo(() => {
-        const mainMessages = messages.filter((m) => (m.workstream_id || 'main') === 'main');
+        const mainMessages = conversationMessages.filter((m) => getWorkstreamId(m) === 'main');
         return mainMessages[mainMessages.length - 1];
-    }, [messages]);
+    }, [conversationMessages]);
 
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
     const effectiveWorkflowStatus = useMemo(() => {
@@ -1895,7 +1900,7 @@ function ModernAgentConversationInner({
     const hasBudgetOverride = Boolean(onBudgetRequest || renderBudgetRequest);
     const transcriptSourceMessages = useMemo(() => {
         // Passive artifact autosaves are surfaced by the editor's own save indicator, not the chat.
-        return messages.filter(
+        return conversationMessages.filter(
             (message) =>
                 !isPassiveArtifactUpdate(message) &&
                 !(hiddenMessageTypes?.includes(message.type) ?? false) &&
@@ -1905,7 +1910,7 @@ function ModernAgentConversationInner({
                         message.details?.status_reason === AGENT_BUDGET_STATUS_ALLOCATED)
                 ),
         );
-    }, [hasBudgetOverride, hiddenMessageTypes, messages]);
+    }, [conversationMessages, hasBudgetOverride, hiddenMessageTypes]);
     const playbackSourceMessages = useMemo(
         () => filterMessagesForActiveWorkstream(transcriptSourceMessages, activeWorkstream),
         [activeWorkstream, transcriptSourceMessages],
@@ -1943,10 +1948,9 @@ function ModernAgentConversationInner({
     const displayedIsCompleted = isPlaybackLive || isPlaybackAtLatest ? effectiveIsCompleted : false;
     const isAgentWorking = !effectiveIsCompleted && !isWorkflowTerminal;
     const remainingBudget = useMemo(
-        // The combined conversation view shows the main run's shared budget.
-        () =>
-            findRunBudgetRemaining(displayedMessages, activeWorkstream === 'all' ? 'main' : activeWorkstream || 'main'),
-        [displayedMessages, activeWorkstream],
+        // The live composer reads usage snapshots from the full stream. The combined view uses the main run's budget.
+        () => findRunBudgetRemaining(messages, activeWorkstream === 'all' ? 'main' : activeWorkstream || 'main'),
+        [messages, activeWorkstream],
     );
     const budgetPause = useMemo(
         () => (isWorkflowTerminal ? undefined : findBudgetPause(messages)),
