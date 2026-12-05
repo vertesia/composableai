@@ -4727,6 +4727,14 @@ interface Checks {
         W.CreateUserPayload,
         z.infer<typeof import('./api-schemas/user.js').CreateUserPayloadSchema>
     >;
+    IamFederationIdentity: Same<
+        W.IamFederationIdentity,
+        z.infer<typeof import('./api-schemas/user.js').IamFederationIdentitySchema>
+    >;
+    BindIamUserFederationIdentityPayload: Same<
+        W.BindIamUserFederationIdentityPayload,
+        z.infer<typeof import('./api-schemas/user.js').BindIamUserFederationIdentityPayloadSchema>
+    >;
     UserRef: Same<W.UserRef, z.infer<typeof import('./api-schemas/user.js').UserRefSchema>>;
     Account: Same<W.Account, z.infer<typeof import('./api-schemas/account.js').AccountSchema>>;
     AccountBilling: Same<W.AccountBilling, z.infer<typeof import('./api-schemas/account.js').AccountBillingSchema>>;
@@ -5884,6 +5892,14 @@ interface Checks {
     'component:CreateUserPayload': Same<
         W.ApiComponentTypes['CreateUserPayload'],
         z.infer<typeof import('./api-schemas/user.js').CreateUserPayloadSchema>
+    >;
+    'component:IamFederationIdentity': Same<
+        W.ApiComponentTypes['IamFederationIdentity'],
+        z.infer<typeof import('./api-schemas/user.js').IamFederationIdentitySchema>
+    >;
+    'component:BindIamUserFederationIdentityPayload': Same<
+        W.ApiComponentTypes['BindIamUserFederationIdentityPayload'],
+        z.infer<typeof import('./api-schemas/user.js').BindIamUserFederationIdentityPayloadSchema>
     >;
     'component:DeleteByIdResult': Same<
         W.ApiComponentTypes['DeleteByIdResult'],
@@ -13191,6 +13207,8 @@ const checks: Checks = {
     User: true,
     UpdateUserPayload: true,
     CreateUserPayload: true,
+    IamFederationIdentity: true,
+    BindIamUserFederationIdentityPayload: true,
     UserRef: true,
     Account: true,
     AccountBilling: true,
@@ -13506,6 +13524,8 @@ const checks: Checks = {
     'component:UserArray': true,
     'component:UpdateUserPayload': true,
     'component:CreateUserPayload': true,
+    'component:IamFederationIdentity': true,
+    'component:BindIamUserFederationIdentityPayload': true,
     'component:DeleteByIdResult': true,
     'component:PrincipalIdentity': true,
     'component:SignupData': true,
@@ -15014,6 +15034,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3109);
+        expect(Object.keys(checks)).toHaveLength(3113);
     });
 });

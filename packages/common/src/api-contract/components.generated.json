@@ -615,7 +615,8 @@
       "policy_hash",
       "expires_at"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "description": "Deprecated: the platform creates a schedule’s grant when the schedule is saved. Removed in the next release."
   },
   "DelegationGrant": {
     "type": "object",
@@ -1417,6 +1418,28 @@
     },
     "additionalProperties": false
   },
+  "IamFederationIdentity": {
+    "type": "object",
+    "properties": {
+      "connection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{24}$",
+        "description": "ID of an OIDC federation connection in the current account."
+      },
+      "external_id": {
+        "type": "string",
+        "maxLength": 1024,
+        "pattern": "\\S",
+        "description": "Exact, case-sensitive value of the connection's claim in the signed IDP token, up to 1024 UTF-16 code units."
+      }
+    },
+    "required": [
+      "connection_id",
+      "external_id"
+    ],
+    "additionalProperties": false,
+    "description": "A connection-scoped identity for an IAM-provisioned user."
+  },
   "CreateUserPayload": {
     "type": "object",
     "properties": {
@@ -1457,6 +1480,9 @@
           "pattern": "^[0-9a-fA-F]{24}$"
         },
         "description": "IDs of groups of the current account to add the user to."
+      },
+      "federation_identity": {
+        "$ref": "#/components/schemas/IamFederationIdentity"
       }
     },
     "required": [
@@ -1464,6 +1490,34 @@
     ],
     "additionalProperties": false,
     "description": "Adds a user to the current account. When no user has this address, the user is created and can sign in through the account's identity providers. When one exists, it is added to the account and its profile is left unchanged. Authorization attributes (`properties`, `clearance`, `compartments`) apply to every account the user belongs to, so they are refused for a user who also belongs to another account: assign groups instead."
+  },
+  "BindIamUserFederationIdentityPayload": {
+    "type": "object",
+    "properties": {
+      "connection_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{24}$",
+        "description": "ID of an OIDC federation connection in the current account."
+      },
+      "external_id": {
+        "type": "string",
+        "maxLength": 1024,
+        "pattern": "\\S",
+        "description": "Exact, case-sensitive value of the connection's claim in the signed IDP token, up to 1024 UTF-16 code units."
+      },
+      "previous_external_id": {
+        "type": "string",
+        "maxLength": 1024,
+        "pattern": "\\S",
+        "description": "Exact current value when correcting a binding. Requires an organization administrator session."
+      }
+    },
+    "required": [
+      "connection_id",
+      "external_id"
+    ],
+    "additionalProperties": false,
+    "description": "Binds an IAM federation identity or corrects it when the previous value still matches."
   },
   "DeleteByIdResult": {
     "type": "object",
@@ -24626,6 +24680,10 @@
       "budget": {
         "$ref": "#/components/schemas/AgentBudgetConfiguration",
         "description": "Token budget for the whole task, shared by the App Builder run and every step of its development process. Field-wise it overrides the project's `configuration.agent.budget`; `limit_tokens` <= 0 runs the task without a budget."
+      },
+      "tool_approval_mode": {
+        "$ref": "#/components/schemas/AgentToolApprovalMode",
+        "description": "How the App Builder run approves side-effecting tool actions. Defaults to the platform default for interactive runs; it can be changed while the run is open."
       }
     },
     "required": [

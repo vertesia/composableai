@@ -978,6 +978,7 @@ export type StartAppDevelopmentTaskRequest = {
     model?: string | undefined;
     build_version?: boolean | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    tool_approval_mode?: AgentToolApprovalMode | undefined;
 };
 export type AppScaffoldProgressStatus =
     | 'queued'
@@ -4055,6 +4056,7 @@ export type DataColumnUpdate = {
     semantic_type?: SemanticColumnType | undefined;
     examples?: string[] | undefined;
 };
+/** The payload of the deprecated `DelegationGrantsApi.create`; removed with it in the next release. */
 export type CreateDelegationGrantPayload = {
     schedule_id: string;
     subject: string;
@@ -11021,6 +11023,16 @@ export type CreateUserPayload = {
     compartments?: string[] | undefined | undefined;
     email: string;
     groups?: string[] | undefined;
+    federation_identity?: IamFederationIdentity | undefined;
+};
+export type IamFederationIdentity = {
+    connection_id: string;
+    external_id: string;
+};
+export type BindIamUserFederationIdentityPayload = {
+    connection_id: string;
+    external_id: string;
+    previous_external_id?: string | undefined;
 };
 /**
  * The compact user shape embedded in other resources' responses, derived from `UserRefSchema`.
@@ -12754,6 +12766,8 @@ export interface ApiComponentTypes {
     UserArray: UserArrayFromSchema;
     UpdateUserPayload: UpdateUserPayloadFromSchema;
     CreateUserPayload: CreateUserPayload;
+    IamFederationIdentity: IamFederationIdentity;
+    BindIamUserFederationIdentityPayload: BindIamUserFederationIdentityPayload;
     DeleteByIdResult: DeleteByIdResultFromSchema;
     PrincipalIdentity: PrincipalIdentityFromSchema;
     SignupData: SignupData;
