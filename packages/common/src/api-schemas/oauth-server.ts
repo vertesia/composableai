@@ -557,7 +557,10 @@ export const OAuthTokenExchangeRequestSchema = z
         client_assertion: z.string().min(1).max(16384).optional(),
         client_assertion_type: z.literal('urn:ietf:params:oauth:client-assertion-type:jwt-bearer').optional(),
         project_id: federationId,
-        resource: z.string().min(1),
+        resource: z.string().min(1).optional().meta({
+            description:
+                "Target OAuth resource. Defaults to the deployment's API base URL or the OAuth tenant's resource.",
+        }),
         scope: z.string().min(1).max(4096).optional().meta({
             description:
                 'Optional space-separated permission subset. Omit to use current user permissions within the connection policy.',

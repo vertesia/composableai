@@ -13,8 +13,8 @@ export interface FederatedTokenExchangeOptions {
     stsUrl: string;
     /** ID of the organization's OIDC federation connection. It selects the policy; it is not a secret. */
     connectionId: string;
-    /** OAuth resource the token is for: the audience the target Vertesia API accepts. */
-    resource: string;
+    /** Target OAuth resource. Omit to use the deployment's API base URL. */
+    resource?: string;
     /** The signed identity provider token for the signed-in user. */
     getSubjectToken: () => Promise<string>;
     subjectTokenType?: OAuthTokenExchangeRequest['subject_token_type'];

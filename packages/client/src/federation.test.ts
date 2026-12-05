@@ -60,17 +60,19 @@ describe('exchangeFederatedToken', () => {
         });
     });
 
-    it('adds client credentials when the connection requires them', async () => {
+    it('adds client credentials when the connection requires them and lets STS default the resource', async () => {
         const fetch = vi.fn().mockResolvedValue(tokenResponse());
+        const { resource: _resource, ...defaultOptions } = options(fetch);
         await exchangeFederatedToken(
             {
-                ...options(fetch),
+                ...defaultOptions,
                 getClientCredentials: async () => ({ client_id: 'vts_app', client_secret: 'secret' }),
             },
             project,
         );
         const body = JSON.parse((fetch.mock.calls[0] as [string, RequestInit])[1].body as string);
         expect(body).toMatchObject({ client_id: 'vts_app', client_secret: 'secret' });
+        expect(body).not.toHaveProperty('resource');
     });
 
     it.each([
