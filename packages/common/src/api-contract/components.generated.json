@@ -10258,7 +10258,8 @@
       },
       "resource": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "description": "Target OAuth resource. Defaults to the deployment's API base URL or the OAuth tenant's resource."
       },
       "scope": {
         "type": "string",
@@ -10272,8 +10273,7 @@
       "subject_token",
       "subject_token_type",
       "federation_connection_id",
-      "project_id",
-      "resource"
+      "project_id"
     ],
     "additionalProperties": false
   },

@@ -6128,7 +6128,7 @@ export type OAuthTokenExchangeRequest = {
     client_assertion?: string | undefined;
     client_assertion_type?: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer' | undefined;
     project_id: string;
-    resource: string;
+    resource?: string | undefined;
     scope?: string | undefined;
 };
 export type OAuthTokenExchangeResponse = {
