@@ -488,6 +488,7 @@ import {
     VirtualEnvEntrySchema,
 } from './environment.js';
 import * as EventSchemas from './events.js';
+import * as EvidenceSchemas from './evidence.js';
 import {
     AbortUploadSessionPayloadSchema,
     AbortUploadSessionResponseSchema,
@@ -2784,6 +2785,21 @@ const CONTENT_QUERY_SCHEMAS = {
     ContentQueryResult: ContentQuerySchemas.ContentQueryResultSchema,
 } as const satisfies Record<string, z.ZodType>;
 
+const EVIDENCE_SCHEMAS = {
+    EvidencePrecision: EvidenceSchemas.EvidencePrecisionSchema,
+    SearchEvidencePayload: EvidenceSchemas.SearchEvidencePayloadSchema,
+    EvidencePassage: EvidenceSchemas.EvidencePassageSchema,
+    EvidenceBlock: EvidenceSchemas.EvidenceBlockSchema,
+    EvidenceUnavailableReason: EvidenceSchemas.EvidenceUnavailableReasonSchema,
+    SearchEvidenceResponse: EvidenceSchemas.SearchEvidenceResponseSchema,
+    EvidenceQuote: EvidenceSchemas.EvidenceQuoteSchema,
+    CitationRequest: EvidenceSchemas.CitationRequestSchema,
+    ResolveCitationsPayload: EvidenceSchemas.ResolveCitationsPayloadSchema,
+    ResolvedCitation: EvidenceSchemas.ResolvedCitationSchema,
+    AnswerCitation: EvidenceSchemas.AnswerCitationSchema,
+    ResolveCitationsResponse: EvidenceSchemas.ResolveCitationsResponseSchema,
+} as const satisfies Record<string, z.ZodType>;
+
 const DELEGATION_SCHEMAS = {
     CreateDelegationGrantPayload: CreateDelegationGrantPayloadSchema,
     DelegationGrant: DelegationGrantSchema,
@@ -2850,6 +2866,7 @@ const API_SCHEMA_GROUPS = [
     STS_SCHEMAS,
     AGENT_COMMUNICATION_SCHEMAS,
     CONTENT_QUERY_SCHEMAS,
+    EVIDENCE_SCHEMAS,
     FILE_STORAGE_SCHEMAS,
     DURABLE_TASK_SCHEMAS,
     NOTIFICATION_SCHEMAS,
@@ -3112,6 +3129,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ResolvePendingAskResponse',
     'ListPendingAsksResponse',
     'ContentQueryPayload',
+    'SearchEvidencePayload',
+    'ResolveCitationsPayload',
+    'CitationRequest',
+    'EvidenceQuote',
     'ContentQueryResult',
     // The roles / access-control closure. `AceConditions` is closed too, and has to be listed by
     // name: it is a hoisted component, so the parent's strict policy does not reach it.

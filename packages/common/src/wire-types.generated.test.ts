@@ -1986,6 +1986,39 @@ interface Checks {
         W.MigrateInteractionsResult,
         z.infer<typeof import('./api-schemas/environment.js').MigrateInteractionsResultSchema>
     >;
+    EvidencePrecision: Same<
+        W.EvidencePrecision,
+        z.infer<typeof import('./api-schemas/evidence.js').EvidencePrecisionSchema>
+    >;
+    SearchEvidencePayload: Same<
+        W.SearchEvidencePayload,
+        z.infer<typeof import('./api-schemas/evidence.js').SearchEvidencePayloadSchema>
+    >;
+    EvidencePassage: Same<W.EvidencePassage, z.infer<typeof import('./api-schemas/evidence.js').EvidencePassageSchema>>;
+    AnswerCitation: Same<W.AnswerCitation, z.infer<typeof import('./api-schemas/evidence.js').AnswerCitationSchema>>;
+    EvidenceBlock: Same<W.EvidenceBlock, z.infer<typeof import('./api-schemas/evidence.js').EvidenceBlockSchema>>;
+    EvidenceUnavailableReason: Same<
+        W.EvidenceUnavailableReason,
+        z.infer<typeof import('./api-schemas/evidence.js').EvidenceUnavailableReasonSchema>
+    >;
+    SearchEvidenceResponse: Same<
+        W.SearchEvidenceResponse,
+        z.infer<typeof import('./api-schemas/evidence.js').SearchEvidenceResponseSchema>
+    >;
+    EvidenceQuote: Same<W.EvidenceQuote, z.infer<typeof import('./api-schemas/evidence.js').EvidenceQuoteSchema>>;
+    CitationRequest: Same<W.CitationRequest, z.infer<typeof import('./api-schemas/evidence.js').CitationRequestSchema>>;
+    ResolveCitationsPayload: Same<
+        W.ResolveCitationsPayload,
+        z.infer<typeof import('./api-schemas/evidence.js').ResolveCitationsPayloadSchema>
+    >;
+    ResolvedCitation: Same<
+        W.ResolvedCitation,
+        z.infer<typeof import('./api-schemas/evidence.js').ResolvedCitationSchema>
+    >;
+    ResolveCitationsResponse: Same<
+        W.ResolveCitationsResponse,
+        z.infer<typeof import('./api-schemas/evidence.js').ResolveCitationsResponseSchema>
+    >;
     FacetSpec: Same<W.FacetSpec, z.infer<typeof import('./api-schemas/interaction.js').FacetSpecSchema>>;
     ComputedFacetResponse: Same<
         W.ComputedFacetResponse,
@@ -11800,6 +11833,54 @@ interface Checks {
         W.ApiComponentTypes['ContentQueryResult'],
         z.infer<typeof import('./api-schemas/content-query.js').ContentQueryResultSchema>
     >;
+    'component:EvidencePrecision': Same<
+        W.ApiComponentTypes['EvidencePrecision'],
+        z.infer<typeof import('./api-schemas/evidence.js').EvidencePrecisionSchema>
+    >;
+    'component:SearchEvidencePayload': Same<
+        W.ApiComponentTypes['SearchEvidencePayload'],
+        z.infer<typeof import('./api-schemas/evidence.js').SearchEvidencePayloadSchema>
+    >;
+    'component:EvidencePassage': Same<
+        W.ApiComponentTypes['EvidencePassage'],
+        z.infer<typeof import('./api-schemas/evidence.js').EvidencePassageSchema>
+    >;
+    'component:EvidenceBlock': Same<
+        W.ApiComponentTypes['EvidenceBlock'],
+        z.infer<typeof import('./api-schemas/evidence.js').EvidenceBlockSchema>
+    >;
+    'component:EvidenceUnavailableReason': Same<
+        W.ApiComponentTypes['EvidenceUnavailableReason'],
+        z.infer<typeof import('./api-schemas/evidence.js').EvidenceUnavailableReasonSchema>
+    >;
+    'component:SearchEvidenceResponse': Same<
+        W.ApiComponentTypes['SearchEvidenceResponse'],
+        z.infer<typeof import('./api-schemas/evidence.js').SearchEvidenceResponseSchema>
+    >;
+    'component:EvidenceQuote': Same<
+        W.ApiComponentTypes['EvidenceQuote'],
+        z.infer<typeof import('./api-schemas/evidence.js').EvidenceQuoteSchema>
+    >;
+    'component:CitationRequest': Same<
+        W.ApiComponentTypes['CitationRequest'],
+        z.infer<typeof import('./api-schemas/evidence.js').CitationRequestSchema>
+    >;
+    'component:ResolveCitationsPayload': Same<
+        W.ApiComponentTypes['ResolveCitationsPayload'],
+        z.infer<typeof import('./api-schemas/evidence.js').ResolveCitationsPayloadSchema>
+    >;
+    'component:ResolvedCitation': Same<
+        W.ApiComponentTypes['ResolvedCitation'],
+        z.infer<typeof import('./api-schemas/evidence.js').ResolvedCitationSchema>
+    >;
+    'component:AnswerCitation': Same<
+        W.ApiComponentTypes['AnswerCitation'],
+        z.infer<typeof import('./api-schemas/evidence.js').AnswerCitationSchema>
+    >;
+    'component:ResolveCitationsResponse': Same<
+        W.ApiComponentTypes['ResolveCitationsResponse'],
+        z.infer<typeof import('./api-schemas/evidence.js').ResolveCitationsResponseSchema>
+    >;
     'component:CreateDelegationGrantPayload': Same<
         W.ApiComponentTypes['CreateDelegationGrantPayload'],
         z.infer<typeof import('./api-schemas/delegation.js').CreateDelegationGrantPayloadSchema>
@@ -12457,6 +12538,18 @@ const checks: Checks = {
     EnableEnvironmentModelPayload: true,
     MigrateInteractionsPayload: true,
     MigrateInteractionsResult: true,
+    EvidencePrecision: true,
+    SearchEvidencePayload: true,
+    EvidencePassage: true,
+    AnswerCitation: true,
+    EvidenceBlock: true,
+    EvidenceUnavailableReason: true,
+    SearchEvidenceResponse: true,
+    EvidenceQuote: true,
+    CitationRequest: true,
+    ResolveCitationsPayload: true,
+    ResolvedCitation: true,
+    ResolveCitationsResponse: true,
     FacetSpec: true,
     ComputedFacetResponse: true,
     UserGroup: true,
@@ -15001,6 +15094,18 @@ const checks: Checks = {
     'component:ListPendingAsksResponse': true,
     'component:ContentQueryPayload': true,
     'component:ContentQueryResult': true,
+    'component:EvidencePrecision': true,
+    'component:SearchEvidencePayload': true,
+    'component:EvidencePassage': true,
+    'component:EvidenceBlock': true,
+    'component:EvidenceUnavailableReason': true,
+    'component:SearchEvidenceResponse': true,
+    'component:EvidenceQuote': true,
+    'component:CitationRequest': true,
+    'component:ResolveCitationsPayload': true,
+    'component:ResolvedCitation': true,
+    'component:AnswerCitation': true,
+    'component:ResolveCitationsResponse': true,
     'component:CreateDelegationGrantPayload': true,
     'component:DelegationGrant': true,
     'component:DelegationGrantArray': true,
@@ -15034,6 +15139,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3113);
+        expect(Object.keys(checks)).toHaveLength(3137);
     });
 });
