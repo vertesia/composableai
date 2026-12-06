@@ -214,6 +214,18 @@ export type AppVersionUrls = Wire.AppVersionUrls;
  */
 export const APP_DEPLOYMENT_ALIAS_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
+/**
+ * A vanity name: the one DNS label an app owner chooses for an app, so that it answers at
+ * `<name>.<region>.vertesia.app` instead of its generated host. 3 to 40 lowercase letters, numbers or inner
+ * hyphens. The server refuses more than this pattern says: reserved names, a double hyphen, and any name the
+ * gateway would read as a generated app host.
+ */
+export const APP_VANITY_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+
+export type AppVanityName = Wire.AppVanityName;
+export type AppVanityNameRecord = Wire.AppVanityNameRecord;
+export type DeleteAppVanityNameResponse = Wire.DeleteAppVanityNameResponse;
+
 export type AppVersionRecord = Wire.AppVersionRecord;
 
 export interface AppGenTemplateMetadata {

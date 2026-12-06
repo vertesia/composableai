@@ -384,6 +384,15 @@ interface Checks {
         W.AppVersionUrls,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVersionUrlsSchema>
     >;
+    AppVanityName: Same<W.AppVanityName, z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVanityNameSchema>>;
+    AppVanityNameRecord: Same<
+        W.AppVanityNameRecord,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVanityNameRecordSchema>
+    >;
+    DeleteAppVanityNameResponse: Same<
+        W.DeleteAppVanityNameResponse,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVanityNameResponseSchema>
+    >;
     AppVersionRecord: Same<
         W.AppVersionRecord,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVersionRecordSchema>
@@ -5628,6 +5637,10 @@ interface Checks {
         W.ViewExperienceArray,
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceArraySchema>
     >;
+    AppVanityNameRecordArray: Same<
+        W.AppVanityNameRecordArray,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVanityNameRecordArraySchema>
+    >;
     Extract_AppVersionGitRefType_branch_tag_commit: Same<
         W.Extract_AppVersionGitRefType_branch_tag_commit,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').Extract_AppVersionGitRefType_branch_tag_commitSchema>
@@ -5795,6 +5808,10 @@ interface Checks {
     AppVersionPathParams: Same<
         W.AppVersionPathParams,
         z.infer<typeof import('./api-schemas/path-parameters.js').AppVersionPathParamsSchema>
+    >;
+    AppVanityNamePathParams: Same<
+        W.AppVanityNamePathParams,
+        z.infer<typeof import('./api-schemas/path-parameters.js').AppVanityNamePathParamsSchema>
     >;
     AppInstallationPathParams: Same<
         W.AppInstallationPathParams,
@@ -10880,6 +10897,22 @@ interface Checks {
         W.ApiComponentTypes['AppDeploymentAlias'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppDeploymentAliasSchema>
     >;
+    'component:AppVanityName': Same<
+        W.ApiComponentTypes['AppVanityName'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVanityNameSchema>
+    >;
+    'component:AppVanityNameRecord': Same<
+        W.ApiComponentTypes['AppVanityNameRecord'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVanityNameRecordSchema>
+    >;
+    'component:AppVanityNameRecordArray': Same<
+        W.ApiComponentTypes['AppVanityNameRecordArray'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVanityNameRecordArraySchema>
+    >;
+    'component:DeleteAppVanityNameResponse': Same<
+        W.ApiComponentTypes['DeleteAppVanityNameResponse'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVanityNameResponseSchema>
+    >;
     'component:AppDeploymentAliasTarget': Same<
         W.ApiComponentTypes['AppDeploymentAliasTarget'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppDeploymentAliasTargetSchema>
@@ -11860,6 +11893,10 @@ interface Checks {
         W.ApiComponentTypes['AppVersionPathParams'],
         z.infer<typeof import('./api-schemas/path-parameters.js').AppVersionPathParamsSchema>
     >;
+    'component:AppVanityNamePathParams': Same<
+        W.ApiComponentTypes['AppVanityNamePathParams'],
+        z.infer<typeof import('./api-schemas/path-parameters.js').AppVanityNamePathParamsSchema>
+    >;
     'component:AppInstallationPathParams': Same<
         W.ApiComponentTypes['AppInstallationPathParams'],
         z.infer<typeof import('./api-schemas/path-parameters.js').AppInstallationPathParamsSchema>
@@ -12025,6 +12062,9 @@ const checks: Checks = {
     AppVersionStorage: true,
     AppVersionGitSource: true,
     AppVersionUrls: true,
+    AppVanityName: true,
+    AppVanityNameRecord: true,
+    DeleteAppVanityNameResponse: true,
     AppVersionRecord: true,
     AppVersionLaunchTarget: true,
     CreateAppVersionLaunchRequest: true,
@@ -13457,6 +13497,7 @@ const checks: Checks = {
     ViewExperienceSchemaVersionWire: true,
     ViewAgenticSearchModeWire: true,
     ViewExperienceArray: true,
+    AppVanityNameRecordArray: true,
     Extract_AppVersionGitRefType_branch_tag_commit: true,
     AppPackageScopeWire: true,
     AppRepoFileQuery: true,
@@ -13499,6 +13540,7 @@ const checks: Checks = {
     AgentRunPathParams: true,
     WorkflowRunActionPathParams: true,
     AppVersionPathParams: true,
+    AppVanityNamePathParams: true,
     AppInstallationPathParams: true,
     InteractionConfigurationPathParams: true,
     DelegationGrantPathParams: true,
@@ -14771,6 +14813,10 @@ const checks: Checks = {
     'component:AppVersionState': true,
     'component:AppVersionKind': true,
     'component:AppDeploymentAlias': true,
+    'component:AppVanityName': true,
+    'component:AppVanityNameRecord': true,
+    'component:AppVanityNameRecordArray': true,
+    'component:DeleteAppVanityNameResponse': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
     'component:AppScaffoldDevelopmentTask': true,
@@ -15016,6 +15062,7 @@ const checks: Checks = {
     'component:AgentRunPathParams': true,
     'component:WorkflowRunActionPathParams': true,
     'component:AppVersionPathParams': true,
+    'component:AppVanityNamePathParams': true,
     'component:AppInstallationPathParams': true,
     'component:InteractionConfigurationPathParams': true,
     'component:DelegationGrantPathParams': true,
@@ -15034,6 +15081,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3113);
+        expect(Object.keys(checks)).toHaveLength(3123);
     });
 });

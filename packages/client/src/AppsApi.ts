@@ -28,6 +28,7 @@ import type {
     AppScaffoldProgress,
     AppsQuery,
     AppToolCollection,
+    AppVanityNameRecord,
     AppVersionLaunchTarget,
     AppVersionListQuery,
     AppVersionRecord,
@@ -35,6 +36,7 @@ import type {
     CreateAppRepoBranchRequest,
     CreateAppVersionLaunchRequest,
     CreateAppVersionLaunchResponse,
+    DeleteAppVanityNameResponse,
     DeleteAppVersionResponse,
     ExchangeAppGithubAuthorizationResponse,
     McpApiKeyStatus,
@@ -226,6 +228,27 @@ export default class AppsApi extends ApiTopic {
     /** Remove an alias only when it still points to the specified app version. */
     removeVersionAlias(recordId: string, alias: string): Promise<AppVersionRecord> {
         return this.del(`/versions/${recordId}/aliases/${encodeURIComponent(alias)}`);
+    }
+
+    /** The vanity names of an app in the current project. `appId` is the app's ID or name. */
+    listVanityNames(appId: string): Promise<AppVanityNameRecord[]> {
+        return this.get(`/${encodeURIComponent(appId)}/vanity-names`);
+    }
+
+    /**
+     * Give an app a vanity name in the current project. The name serves what the app's installation in the project
+     * follows. Answers 409 when the name is taken, by another app or project, now or before.
+     */
+    setVanityName(appId: string, name: string): Promise<AppVanityNameRecord> {
+        return this.put(`/${encodeURIComponent(appId)}/vanity-names/${encodeURIComponent(name)}`);
+    }
+
+    /**
+     * Remove a vanity name of an app. The name stays reserved to this app in this project. Removing a name the app
+     * does not hold changes nothing.
+     */
+    deleteVanityName(appId: string, name: string): Promise<DeleteAppVanityNameResponse> {
+        return this.del(`/${encodeURIComponent(appId)}/vanity-names/${encodeURIComponent(name)}`);
     }
 
     rebuildVersion(recordId: string): Promise<StartAppBuildResponse> {
