@@ -39,6 +39,7 @@ import * as WorkflowUsageSchemas from './workflow-usage.js';
 
 export type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
 
+import * as A2AConnectionSchemas from './a2a-connections.js';
 import {
     ACECreatePayloadSchema,
     ACEUpdatePayloadSchema,
@@ -731,6 +732,8 @@ import {
     OAuthProviderAuthorizeResponseSchema,
     OAuthProviderAuthStatusSchema,
     OAuthProviderExchangePayloadSchema,
+    OAuthProviderGrantQuerySchema,
+    OAuthProviderResourceGrantQuerySchema,
     OAuthProviderSchema,
     OAuthProviderTokenRequestSchema,
     SuccessResponseSchema,
@@ -1099,7 +1102,7 @@ const PROJECT_AND_APP_SCHEMAS = {
     UpdateProjectPayload: UpdateProjectPayloadSchema,
     UpdateProjectConfigurationPayload: UpdateProjectConfigurationPayloadSchema,
     // App-manifest leaves hoisted by the registered manifest roots.
-    // `MCPToolCollectionObject`, `VertesiaSDKToolCollectionObject`, `ToolCollectionAuthType`,
+    // `MCPToolCollectionObject`, `VertesiaSDKToolCollectionObject`, `A2AToolCollectionObject`, `ToolCollectionAuthType`,
     // `MCPOAuthConfig`, `AppUINavItem`, `AppAvailableIn` and `AppGitSourceConfig` are hoisted from
     // the roots below rather than listed.
     ToolCollectionObject: ToolCollectionObjectSchema,
@@ -1124,6 +1127,8 @@ const OAUTH_SCHEMAS = {
     CreateOAuthProviderPayload: CreateOAuthProviderPayloadSchema,
     UpdateOAuthProviderPayload: UpdateOAuthProviderPayloadSchema,
     OAuthProviderAuthStatus: OAuthProviderAuthStatusSchema,
+    OAuthProviderGrantQuery: OAuthProviderGrantQuerySchema,
+    OAuthProviderResourceGrantQuery: OAuthProviderResourceGrantQuerySchema,
     OAuthProviderAuthorizeResponse: OAuthProviderAuthorizeResponseSchema,
     OAuthProviderAccessTokenResponse: OAuthProviderAccessTokenResponseSchema,
     OAuthProviderExchangePayload: OAuthProviderExchangePayloadSchema,
@@ -1878,6 +1883,8 @@ const PROCESS_DEFINITION_SCHEMAS = {
     ParallelCollectField: ProcessSchemas.ParallelCollectFieldSchema,
     ParallelCollectMode: ProcessSchemas.ParallelCollectModeSchema,
     HumanTaskDefinition: ProcessSchemas.HumanTaskDefinitionSchema,
+    A2AInputRequiredPolicy: ProcessSchemas.A2AInputRequiredPolicySchema,
+    A2ANodeConfig: ProcessSchemas.A2ANodeConfigSchema,
     TransitionTrigger: ProcessSchemas.TransitionTriggerSchema,
     ProcessNodeReturnsDefinition: ProcessSchemas.ProcessNodeReturnsDefinitionSchema,
     ProcessNodeRunType: ProcessSchemas.ProcessNodeRunTypeSchema,
@@ -2393,6 +2400,20 @@ const PROJECT_TOOL_SCHEMAS = {
     ToolInspection: ToolInspectionSchema,
 } as const satisfies Record<string, z.ZodType>;
 
+const REMOTE_A2A_SCHEMAS = {
+    // Remote agents an app installs as `type: 'a2a'` tool collections, and the endpoint an installation approves.
+    A2AAgentSkillSummary: A2AConnectionSchemas.A2AAgentSkillSummarySchema,
+    A2AAgentCardSummary: A2AConnectionSchemas.A2AAgentCardSummarySchema,
+    FetchA2AAgentCardPayload: A2AConnectionSchemas.FetchA2AAgentCardPayloadSchema,
+    A2AConnectionStatus: A2AConnectionSchemas.A2AConnectionStatusSchema,
+    A2AConnection: A2AConnectionSchemas.A2AConnectionSchema,
+    A2AConnectionArray: A2AConnectionSchemas.A2AConnectionArraySchema,
+    ApproveA2AConnectionPayload: A2AConnectionSchemas.ApproveA2AConnectionPayloadSchema,
+    ResolveA2AConnectionRequest: A2AConnectionSchemas.ResolveA2AConnectionRequestSchema,
+    A2ACredentialKind: A2AConnectionSchemas.A2ACredentialKindSchema,
+    A2AResolvedConnection: A2AConnectionSchemas.A2AResolvedConnectionSchema,
+} as const satisfies Record<string, z.ZodType>;
+
 const REMOTE_MCP_SCHEMAS = {
     // The OAuth handshake a remote MCP tool collection performs. Grouped by the
     // endpoints that serve it, though the schemas live in `./apps.js` beside the installation
@@ -2847,6 +2868,7 @@ const API_SCHEMA_GROUPS = [
     PROMPT_AUTHORING_SCHEMAS,
     PROJECT_TOOL_SCHEMAS,
     REMOTE_MCP_SCHEMAS,
+    REMOTE_A2A_SCHEMAS,
     AUDIT_TRAIL_SCHEMAS,
     VIEW_EXPERIENCE_SCHEMAS,
     APP_LIFECYCLE_SCHEMAS,
@@ -3231,6 +3253,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'McpPublicParameter',
     'McpSecretParameter',
     'VertesiaSDKToolCollectionObject',
+    'A2AToolCollectionObject',
     // File, task, content-type and command components. Every one is published closed
     // today; `StringValueMap`, `MigrationListResponse`, `TaskArray`, the two content-type array
     // wrappers and the three enums are not objects and take none.
@@ -3430,6 +3453,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'DriftAnalysisStatusResponse',
     // Remaining content, process, event and workflow contracts were already published closed.
     'HumanTaskDefinition',
+    'A2ANodeConfig',
     'ProcessNodeReturnsDefinition',
     'ProcessContextDefinition',
     'ProcessScriptInlineSource',
@@ -3695,6 +3719,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CreateOAuthProviderPayload',
     'UpdateOAuthProviderPayload',
     'OAuthProviderAuthStatus',
+    'OAuthProviderGrantQuery',
+    'OAuthProviderResourceGrantQuery',
     'OAuthProviderAuthorizeResponse',
     'OAuthProviderAccessTokenResponse',
     'OAuthProviderExchangePayload',
@@ -3899,6 +3925,13 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'PromptTemplateInteractionsResponse',
     'MCPToolAnnotations',
     'McpOAuthTokenResponse',
+    'A2AAgentSkillSummary',
+    'A2AAgentCardSummary',
+    'FetchA2AAgentCardPayload',
+    'A2AConnection',
+    'ApproveA2AConnectionPayload',
+    'ResolveA2AConnectionRequest',
+    'A2AResolvedConnection',
     'McpOAuthTokenRequest',
     'OAuthAuthStatus',
     'OAuthMetadataResponse',

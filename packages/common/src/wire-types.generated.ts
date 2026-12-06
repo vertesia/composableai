@@ -625,7 +625,90 @@ export type VertesiaSDKToolCollectionObject = {
     name?: string | undefined;
     description?: string | undefined;
 };
-export type ToolCollectionObject = MCPToolCollectionObject | VertesiaSDKToolCollectionObject;
+/** A remote agent reached over A2A, which process `a2a` nodes delegate tasks to. */
+export type A2AToolCollectionObject = {
+    url: string;
+    auth?: 'none' | 'oauth' | 'api_key' | undefined;
+    type: 'a2a';
+    id: string;
+    namespace: string;
+    name?: string | undefined;
+    description?: string | undefined;
+    api_key_config?: MCPApiKeyConfig | undefined;
+    oauth_provider?: string | undefined;
+    oauth_scopes?: string[] | undefined;
+};
+export type A2AAgentSkillSummary = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    tags?: string[] | undefined;
+    examples?: string[] | undefined;
+};
+export type A2AAgentCardSummary = {
+    name: string;
+    description?: string | undefined;
+    version?: string | undefined;
+    documentation_url?: string | undefined;
+    rpc_url?: string | undefined;
+    protocol_version?: string | undefined;
+    rpc_tenant?: string | undefined;
+    streaming: boolean;
+    push_notifications: boolean;
+    extended_card: boolean;
+    security_schemes: string[];
+    default_input_modes: string[];
+    default_output_modes: string[];
+    skills: A2AAgentSkillSummary[];
+};
+export type FetchA2AAgentCardPayload = {
+    url: string;
+};
+export type A2AConnectionStatus = 'not_approved' | 'approved';
+export type A2AConnection = {
+    app_install_id: string;
+    collection_id: string;
+    namespace: string;
+    status: A2AConnectionStatus;
+    card_url: string;
+    rpc_url?: string | undefined;
+    protocol_version?: string | undefined;
+    rpc_tenant?: string | undefined;
+    authorization_server?: string | undefined;
+    oauth_resource?: string | undefined;
+    contested?: boolean | undefined;
+    approved_at?: string | undefined;
+    approved_by?: string | undefined;
+    api_key_configured?: boolean | undefined;
+    oauth_provider_id?: string | undefined;
+    oauth_grant?: 'shared' | 'per_user' | undefined;
+    card?: A2AAgentCardSummary | undefined;
+};
+export type ApproveA2AConnectionPayload = {
+    rpc_url: string;
+    rpc_tenant: string;
+};
+export type ResolveA2AConnectionRequest = {
+    agent: string;
+    rpc_url?: string | undefined;
+    app_install_id?: string | undefined;
+    collection_id?: string | undefined;
+    rpc_tenant?: string | undefined;
+    process_run_id?: string | undefined;
+    scheduled?: boolean | undefined;
+};
+export type A2ACredentialKind = 'shared' | 'per_user';
+export type A2AResolvedConnection = {
+    credential: A2ACredentialKind;
+    app_install_id: string;
+    collection_id: string;
+    namespace: string;
+    rpc_url: string;
+    protocol_version?: string | undefined;
+    rpc_tenant?: string | undefined;
+    headers?: Record<string, string> | undefined;
+};
+export type ToolCollectionObject = MCPToolCollectionObject | VertesiaSDKToolCollectionObject | A2AToolCollectionObject;
 /**
  * Metadata hints from MCP tool annotations (per MCP spec).
  */
@@ -6292,6 +6375,15 @@ export type OAuthProviderAuthStatus = {
     authenticated: boolean;
     expires_at?: string | undefined;
     scope?: string | undefined;
+    resource?: string | undefined;
+};
+/** Options of the OAuth authorize endpoint. */
+export type OAuthProviderGrantQuery = {
+    resource?: string | undefined;
+};
+/** The resource whose grant `DELETE /oauth-providers/:id/resource-grant` removes. */
+export type OAuthProviderResourceGrantQuery = {
+    resource: string;
 };
 /**
  * Response from the OAuth authorize endpoint.
@@ -6302,6 +6394,7 @@ export type OAuthProviderAuthorizeResponse = {
     authorization_url?: string | undefined;
     state?: string | undefined;
     connected?: boolean | undefined;
+    resource?: string | undefined;
 };
 export type OAuthProviderAccessTokenResponse = {
     access_token: string;
@@ -8987,6 +9080,7 @@ export type ProcessNodeType =
     | 'script'
     | 'process'
     | 'human_task'
+    | 'a2a'
     | 'foreach'
     | 'branch'
     | 'condition'
@@ -9079,6 +9173,12 @@ export type HumanTaskDefinition = {
     description?: string | undefined;
     assignee?: string | undefined;
     fields: TaskField[];
+};
+export type A2AInputRequiredPolicy = 'human_task' | 'fail';
+export type A2ANodeConfig = {
+    agent: string;
+    on_input_required?: A2AInputRequiredPolicy | undefined;
+    max_input_turns?: number | undefined;
 };
 export type ProcessNodeReturnsDefinition = {
     from?: string | undefined;
@@ -10369,6 +10469,7 @@ export type TaskSource = {
     request_key?: string | undefined;
     request_id?: string | undefined;
     approval_key?: string | undefined;
+    a2a_agent?: string | undefined;
 };
 /**
  * The timestamps are ISO date-time STRINGS, not `Date`: this is the wire shape, and JSON has no date
@@ -10422,6 +10523,7 @@ export type ListTasksQuery = {
     assignee?: string | undefined;
     run_id?: string | undefined;
     source_type?: 'process' | 'agent' | undefined;
+    request_key?: string | undefined;
     limit?: number | undefined;
     offset?: number | undefined;
 };
@@ -12610,6 +12712,7 @@ export type ViewNavigationResultMap = {
 };
 export type PromptTemplateRefArray = PromptTemplateRef[];
 export type AggregatedToolArray = AggregatedTool[];
+export type A2AConnectionArray = A2AConnection[];
 export type OAuthAuthStatusArray = OAuthAuthStatus[];
 export type KnownAuditActionWire =
     | 'create'
@@ -12943,6 +13046,8 @@ export interface ApiComponentTypes {
     CreateOAuthProviderPayload: CreateOAuthProviderPayload;
     UpdateOAuthProviderPayload: UpdateOAuthProviderPayload;
     OAuthProviderAuthStatus: OAuthProviderAuthStatus;
+    OAuthProviderGrantQuery: OAuthProviderGrantQuery;
+    OAuthProviderResourceGrantQuery: OAuthProviderResourceGrantQuery;
     OAuthProviderAuthorizeResponse: OAuthProviderAuthorizeResponse;
     OAuthProviderAccessTokenResponse: OAuthProviderAccessTokenResponse;
     OAuthProviderExchangePayload: OAuthProviderExchangePayload;
@@ -13542,6 +13647,8 @@ export interface ApiComponentTypes {
     ParallelCollectField: ParallelCollectField;
     ParallelCollectMode: ParallelCollectMode;
     HumanTaskDefinition: HumanTaskDefinition;
+    A2AInputRequiredPolicy: A2AInputRequiredPolicy;
+    A2ANodeConfig: A2ANodeConfig;
     TransitionTrigger: TransitionTrigger;
     ProcessNodeReturnsDefinition: ProcessNodeReturnsDefinition;
     ProcessNodeRunType: ProcessNodeRunType;
@@ -13978,6 +14085,16 @@ export interface ApiComponentTypes {
     ListProjectToolsQuery: ListProjectToolsQuery;
     InspectProjectToolQuery: InspectProjectToolQuery;
     ToolInspection: ToolInspection;
+    A2AAgentSkillSummary: A2AAgentSkillSummary;
+    A2AAgentCardSummary: A2AAgentCardSummary;
+    FetchA2AAgentCardPayload: FetchA2AAgentCardPayload;
+    A2AConnectionStatus: A2AConnectionStatus;
+    A2AConnection: A2AConnection;
+    A2AConnectionArray: A2AConnectionArray;
+    ApproveA2AConnectionPayload: ApproveA2AConnectionPayload;
+    ResolveA2AConnectionRequest: ResolveA2AConnectionRequest;
+    A2ACredentialKind: A2ACredentialKind;
+    A2AResolvedConnection: A2AResolvedConnection;
     MCPToolAnnotations: MCPToolAnnotations;
     McpOAuthTokenResponse: McpOAuthTokenResponse;
     McpOAuthTokenRequest: McpOAuthTokenRequest;

@@ -9,6 +9,7 @@
  *
  * Servers and the OpenAPI scanner import from this subpath explicitly.
  */
+export * from './a2a-connections.js';
 export * from './account.js';
 export * from './adapter.js';
 export * from './agent-communication.js';

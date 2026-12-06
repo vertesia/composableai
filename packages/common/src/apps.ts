@@ -86,6 +86,19 @@ export type MCPToolCollectionObject = Wire.MCPToolCollectionObject;
 
 export type VertesiaSDKToolCollectionObject = Wire.VertesiaSDKToolCollectionObject;
 
+/** A remote agent reached over A2A, which process `a2a` nodes delegate tasks to. */
+export type A2AToolCollectionObject = Wire.A2AToolCollectionObject;
+
+export type A2AAgentSkillSummary = Wire.A2AAgentSkillSummary;
+export type A2AAgentCardSummary = Wire.A2AAgentCardSummary;
+export type FetchA2AAgentCardPayload = Wire.FetchA2AAgentCardPayload;
+export type A2AConnectionStatus = Wire.A2AConnectionStatus;
+export type A2AConnection = Wire.A2AConnection;
+export type ApproveA2AConnectionPayload = Wire.ApproveA2AConnectionPayload;
+export type ResolveA2AConnectionRequest = Wire.ResolveA2AConnectionRequest;
+export type A2ACredentialKind = Wire.A2ACredentialKind;
+export type A2AResolvedConnection = Wire.A2AResolvedConnection;
+
 export type ToolCollectionObject = Wire.ToolCollectionObject;
 
 function deriveMCPCollectionId(input: string): string {

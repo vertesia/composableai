@@ -84,7 +84,7 @@ export function FormItem({
             helpText ? helpTextId : undefined,
             error ? errorId : undefined,
         );
-        const ariaInvalid = childProps['aria-invalid'] ?? (error ? true : undefined);
+        const ariaInvalid = childProps['aria-invalid'] ?? (Boolean(error) || undefined);
         controlId = (childProps.id as string | undefined) ?? inputId;
         renderedChildren = cloneElement(child, {
             id: controlId,
