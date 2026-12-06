@@ -16,6 +16,7 @@ import {
     type ContentSecurity,
 } from '@vertesia/common';
 import { resolveAbacClaim, TokenClaimReferenceError } from '@vertesia/studio-utils/token-claims';
+import A2AConnectionsApi from './A2AConnectionsApi.js';
 import AccountApi from './AccountApi.js';
 import AccountsApi from './AccountsApi.js';
 import AnalyticsApi from './AnalyticsApi.js';
@@ -161,6 +162,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     oauthServer: OAuthServerApi;
     oauthProviders: OAuthProvidersApi;
     remoteMcpConnections: RemoteMcpConnectionsApi;
+    a2aConnections: A2AConnectionsApi;
     secrets: SecretsApi;
 
     /**
@@ -309,6 +311,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         this.oauthServer = new OAuthServerApi(this, this.tokenServerUrl);
         this.oauthProviders = new OAuthProvidersApi(this);
         this.remoteMcpConnections = new RemoteMcpConnectionsApi(this);
+        this.a2aConnections = new A2AConnectionsApi(this);
         this.secrets = new SecretsApi(this);
     }
 
