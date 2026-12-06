@@ -1,5 +1,6 @@
 import type { AppManifestData } from '@vertesia/common';
 import { type Command, Option } from 'commander';
+import { approvalModeOption } from '../utils/approval-mode.js';
 import {
     createApp,
     createDevelopmentTask,
@@ -216,6 +217,7 @@ export function registerAppsCommand(program: Command) {
             ),
         )
         .option('--build-version', 'Build one immutable version after validation')
+        .addOption(approvalModeOption())
         .option('--no-follow', 'Return after starting instead of following live progress')
         .addHelpText('after', `${TASK_START_HELP}\n${TASKS_COMBINE_HELP}`)
         .action(async (appId: string, taskId: string, options) =>

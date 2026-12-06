@@ -2442,6 +2442,14 @@ interface Checks {
         W.StripeBillingDisabled,
         z.infer<typeof import('./api-schemas/account.js').StripeBillingDisabledSchema>
     >;
+    NotificationSigning: Same<
+        W.NotificationSigning,
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningSchema>
+    >;
+    NotificationSigningMutationResponse: Same<
+        W.NotificationSigningMutationResponse,
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningMutationResponseSchema>
+    >;
     NotificationKind: Same<
         W.NotificationKind,
         z.infer<typeof import('./api-schemas/notifications.js').NotificationKindSchema>
@@ -4772,6 +4780,14 @@ interface Checks {
         W.CreateUserPayload,
         z.infer<typeof import('./api-schemas/user.js').CreateUserPayloadSchema>
     >;
+    IamFederationIdentity: Same<
+        W.IamFederationIdentity,
+        z.infer<typeof import('./api-schemas/user.js').IamFederationIdentitySchema>
+    >;
+    BindIamUserFederationIdentityPayload: Same<
+        W.BindIamUserFederationIdentityPayload,
+        z.infer<typeof import('./api-schemas/user.js').BindIamUserFederationIdentityPayloadSchema>
+    >;
     UserRef: Same<W.UserRef, z.infer<typeof import('./api-schemas/user.js').UserRefSchema>>;
     Account: Same<W.Account, z.infer<typeof import('./api-schemas/account.js').AccountSchema>>;
     AccountBilling: Same<W.AccountBilling, z.infer<typeof import('./api-schemas/account.js').AccountBillingSchema>>;
@@ -5933,6 +5949,14 @@ interface Checks {
     'component:CreateUserPayload': Same<
         W.ApiComponentTypes['CreateUserPayload'],
         z.infer<typeof import('./api-schemas/user.js').CreateUserPayloadSchema>
+    >;
+    'component:IamFederationIdentity': Same<
+        W.ApiComponentTypes['IamFederationIdentity'],
+        z.infer<typeof import('./api-schemas/user.js').IamFederationIdentitySchema>
+    >;
+    'component:BindIamUserFederationIdentityPayload': Same<
+        W.ApiComponentTypes['BindIamUserFederationIdentityPayload'],
+        z.infer<typeof import('./api-schemas/user.js').BindIamUserFederationIdentityPayloadSchema>
     >;
     'component:DeleteByIdResult': Same<
         W.ApiComponentTypes['DeleteByIdResult'],
@@ -7752,6 +7776,14 @@ interface Checks {
     'component:NotificationStreamEvent': Same<
         W.ApiComponentTypes['NotificationStreamEvent'],
         z.infer<typeof import('./api-schemas/notifications.js').NotificationStreamEventSchema>
+    >;
+    'component:NotificationSigning': Same<
+        W.ApiComponentTypes['NotificationSigning'],
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningSchema>
+    >;
+    'component:NotificationSigningMutationResponse': Same<
+        W.ApiComponentTypes['NotificationSigningMutationResponse'],
+        z.infer<typeof import('./api-schemas/notification-signing.js').NotificationSigningMutationResponseSchema>
     >;
     'component:ColumnLayout': Same<
         W.ApiComponentTypes['ColumnLayout'],
@@ -12661,6 +12693,8 @@ const checks: Checks = {
     StripeBillingStatusResponse: true,
     StripeBillingEnabled: true,
     StripeBillingDisabled: true,
+    NotificationSigning: true,
+    NotificationSigningMutationResponse: true,
     NotificationKind: true,
     NotificationCategory: true,
     NotificationChannel: true,
@@ -13300,6 +13334,8 @@ const checks: Checks = {
     User: true,
     UpdateUserPayload: true,
     CreateUserPayload: true,
+    IamFederationIdentity: true,
+    BindIamUserFederationIdentityPayload: true,
     UserRef: true,
     Account: true,
     AccountBilling: true,
@@ -13616,6 +13652,8 @@ const checks: Checks = {
     'component:UserArray': true,
     'component:UpdateUserPayload': true,
     'component:CreateUserPayload': true,
+    'component:IamFederationIdentity': true,
+    'component:BindIamUserFederationIdentityPayload': true,
     'component:DeleteByIdResult': true,
     'component:PrincipalIdentity': true,
     'component:SignupData': true,
@@ -14071,6 +14109,8 @@ const checks: Checks = {
     'component:NotificationChannelPreferences': true,
     'component:NotificationPreferences': true,
     'component:NotificationStreamEvent': true,
+    'component:NotificationSigning': true,
+    'component:NotificationSigningMutationResponse': true,
     'component:ColumnLayout': true,
     'component:ContentTypeEditingPolicy': true,
     'component:ContentObjectTypeStatus': true,
@@ -15136,6 +15176,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3134);
+        expect(Object.keys(checks)).toHaveLength(3142);
     });
 });

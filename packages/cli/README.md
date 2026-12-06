@@ -207,10 +207,12 @@ vertesia oidc-federation exchange \
   --sts-url "$VERTESIA_STS_URL" \
   --connection <connection-id> \
   --project <project-id> \
-  --resource <vertesia-api-audience> \
   --scope 'content:read' \
   --subject-token-file /path/to/idp-token
 ```
+
+Omit `--resource` to use the deployment's API audience once the STS supports defaulting. Pass
+`--resource <uri>` to select an explicit audience or to use an older STS.
 
 Use `--subject-token-file -` for stdin and `--subject-token-type` when the policy uses a type other
 than `urn:ietf:params:oauth:token-type:jwt`. The JSON response on stdout contains a short-lived

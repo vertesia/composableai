@@ -9,6 +9,7 @@ import {
     MCPToolAnnotationsSchema,
 } from './apps.js';
 import { EventCategorySchema } from './audit-trail.js';
+import { AgentToolApprovalModeSchema } from './interaction.js';
 import { AgentBudgetConfigurationSchema } from './project-configuration.js';
 import { OPTIONAL_OBJECT_ID_PATTERN, PageCountSchema } from './schema-primitives.js';
 
@@ -740,6 +741,11 @@ export const StartAppDevelopmentTaskRequestSchema = z
             description:
                 "Token budget for the whole task, shared by the App Builder run and every step of its development process. Field-wise it overrides the project's `configuration.agent.budget`; `limit_tokens` <= 0 runs the task without a budget.",
         }).optional(),
+        tool_approval_mode: AgentToolApprovalModeSchema.meta({
+            description:
+                'How the App Builder run approves side-effecting tool actions. Defaults to the platform default for ' +
+                'interactive runs; it can be changed while the run is open.',
+        }).optional(),
     })
     .meta({ id: 'StartAppDevelopmentTaskRequest' });
 
@@ -1076,7 +1082,23 @@ export const AppVersionRecordSchema = z
         source_file_count: z.number().optional(),
         screenshot_artifact: z.string().optional(),
         checks: z.array(z.string()).optional(),
-        created_by: z.string().optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    "Who recorded the version, as a principal reference. For a build an agent ran on a user's " +
+                    "behalf, that user. Older versions may hold the build agent's token ref " +
+                    'instead, which names that user after its fourth `:`.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the version record (a promotion, for example), as a principal reference. ' +
+                    'Absent when no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         built_at: z.string().optional(),

@@ -5,6 +5,7 @@ import {
     deleteEventSubscription,
     getEventSubscription,
     listEventSubscriptions,
+    rotateEventSubscriptionSecret,
     updateEventSubscription,
 } from './commands.js';
 
@@ -49,6 +50,17 @@ export function registerEventsCommand(program: Command) {
         .option('-f, --file <file>', 'The file containing the event subscription payload.')
         .action(async (subscriptionId: string | undefined, options: Record<string, unknown>) => {
             await applyEventSubscription(program, subscriptionId, options);
+        });
+
+    subscriptions
+        .command('rotate-secret <subscriptionId>')
+        .description(
+            'Create a new signing secret for a signed webhook subscription and print it once. ' +
+                'The previous secret keeps signing beside it for a day; a subscription still signed with ' +
+                'X-Vertesia-Signature moves to Standard Webhooks at once, with no overlap.',
+        )
+        .action(async (subscriptionId: string) => {
+            await rotateEventSubscriptionSecret(program, subscriptionId);
         });
 
     subscriptions

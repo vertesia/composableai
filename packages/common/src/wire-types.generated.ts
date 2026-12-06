@@ -851,6 +851,7 @@ export type AppVersionRecord = {
     screenshot_artifact?: string | undefined;
     checks?: string[] | undefined;
     created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     built_at?: string | undefined;
@@ -1060,6 +1061,7 @@ export type StartAppDevelopmentTaskRequest = {
     model?: string | undefined;
     build_version?: boolean | undefined;
     budget?: AgentBudgetConfiguration | undefined;
+    tool_approval_mode?: AgentToolApprovalMode | undefined;
 };
 export type AppScaffoldProgressStatus =
     | 'queued'
@@ -1470,6 +1472,7 @@ export type AppManifest = {
     id: string;
     account?: string | undefined;
     created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -1543,6 +1546,8 @@ export type AppInstallation = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
 };
@@ -1583,6 +1588,8 @@ export type AppInstallationWithManifest = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     manifest: AppManifest;
@@ -1625,6 +1632,8 @@ export type AppInstallationListEntry = {
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
     provider_bindings?: AppInstallationProviderBinding[] | undefined;
     access_control?: AppAccessControl | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
     created_at: string;
     updated_at: string;
     manifest: AppManifest | null;
@@ -4130,6 +4139,7 @@ export type DataColumnUpdate = {
     semantic_type?: SemanticColumnType | undefined;
     examples?: string[] | undefined;
 };
+/** The payload of the deprecated `DelegationGrantsApi.create`; removed with it in the next release. */
 export type CreateDelegationGrantPayload = {
     schedule_id: string;
     subject: string;
@@ -5693,6 +5703,19 @@ export type StripeBillingDisabled = {
     billing_method: (typeof BillingMethod)[keyof typeof BillingMethod] | null;
     reason: string;
 };
+/** How a project signs its workflow notifications: with one secret of its own, or not at all. */
+export type NotificationSigning = {
+    enabled: boolean;
+    secret_label?: string | undefined;
+    previous_secret_until?: string | undefined;
+    updated_by?: string | undefined;
+    updated_at?: string | undefined;
+};
+/** The notification signing, and its new secret, returned once. */
+export type NotificationSigningMutationResponse = {
+    signing: NotificationSigning;
+    secret: string;
+};
 export type NotificationKind =
     | 'agent.question'
     | 'agent.approval'
@@ -6188,7 +6211,7 @@ export type OAuthTokenExchangeRequest = {
     client_assertion?: string | undefined;
     client_assertion_type?: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer' | undefined;
     project_id: string;
-    resource: string;
+    resource?: string | undefined;
     scope?: string | undefined;
 };
 export type OAuthTokenExchangeResponse = {
@@ -6558,6 +6581,9 @@ export type WebhookEventDeliveryTarget = {
     url: string;
     has_secret: boolean;
     secret_label?: string | undefined;
+    secret_generation?: number | undefined;
+    previous_secret_generation?: number | undefined;
+    previous_secret_until?: string | undefined;
     signing_mode?: WebhookSigningMode | undefined;
     payload_mode?: WebhookPayloadMode | undefined;
     headers?: StringValueMap | undefined;
@@ -6632,6 +6658,9 @@ export type WebhookEventDeliveryTargetInput = {
     url: string;
     has_secret?: boolean | undefined;
     secret_label?: string | undefined;
+    secret_generation?: number | undefined;
+    previous_secret_generation?: number | undefined;
+    previous_secret_until?: string | undefined;
     signing_mode?: WebhookSigningMode | undefined;
     payload_mode?: WebhookPayloadMode | undefined;
     headers?: StringValueMap | undefined;
@@ -10935,6 +10964,7 @@ export type ServiceAccountTokenRequest = {
     roles?: (typeof SystemRoles)[keyof typeof SystemRoles][] | undefined;
     name?: string | undefined;
     email?: string | undefined;
+    expires_at?: number | undefined;
 };
 /**
  * @discriminator type
@@ -11094,6 +11124,16 @@ export type CreateUserPayload = {
     compartments?: string[] | undefined | undefined;
     email: string;
     groups?: string[] | undefined;
+    federation_identity?: IamFederationIdentity | undefined;
+};
+export type IamFederationIdentity = {
+    connection_id: string;
+    external_id: string;
+};
+export type BindIamUserFederationIdentityPayload = {
+    connection_id: string;
+    external_id: string;
+    previous_external_id?: string | undefined;
 };
 /**
  * The compact user shape embedded in other resources' responses, derived from `UserRefSchema`.
@@ -12828,6 +12868,8 @@ export interface ApiComponentTypes {
     UserArray: UserArrayFromSchema;
     UpdateUserPayload: UpdateUserPayloadFromSchema;
     CreateUserPayload: CreateUserPayload;
+    IamFederationIdentity: IamFederationIdentity;
+    BindIamUserFederationIdentityPayload: BindIamUserFederationIdentityPayload;
     DeleteByIdResult: DeleteByIdResultFromSchema;
     PrincipalIdentity: PrincipalIdentityFromSchema;
     SignupData: SignupData;
@@ -13303,6 +13345,8 @@ export interface ApiComponentTypes {
     NotificationChannelPreferences: NotificationChannelPreferences;
     NotificationPreferences: NotificationPreferences;
     NotificationStreamEvent: NotificationStreamEvent;
+    NotificationSigning: NotificationSigning;
+    NotificationSigningMutationResponse: NotificationSigningMutationResponse;
     ColumnLayout: ColumnLayout;
     ContentTypeEditingPolicy: ContentTypeEditingPolicy;
     ContentObjectTypeStatus: ContentObjectTypeStatus;

@@ -38,6 +38,7 @@ export {
     ExecutionRunDocRefSchema,
     ToolResultSchema,
 } from './interaction.js';
+export * from './notification-signing.js';
 export * from './oauth-server.js';
 export * from './parameters.js';
 export * from './process.js';

@@ -38,16 +38,33 @@ export function withWorkflowHttpExecution<T>(
     );
 }
 
-// One store per process: a worker can load this module twice, bundled with its activities and unbundled with its
-// interceptors, and each copy must see what the other sets.
-const WORKFLOW_REQUEST_HEADERS = Symbol.for('@vertesia/workflow.requestHeaders');
-const processGlobals = globalThis as { [WORKFLOW_REQUEST_HEADERS]?: AsyncLocalStorage<Record<string, string>> };
-processGlobals[WORKFLOW_REQUEST_HEADERS] ??= new AsyncLocalStorage();
-const workflowRequestHeaders = processGlobals[WORKFLOW_REQUEST_HEADERS];
+/**
+ * One header store per process under `key`: a worker can load this module twice, bundled with its activities and
+ * unbundled with its interceptors, and each copy must see what the other sets.
+ */
+function processHeaderStore(key: string): AsyncLocalStorage<Record<string, string>> {
+    const globals = globalThis as { [k: symbol]: AsyncLocalStorage<Record<string, string>> | undefined };
+    const symbol = Symbol.for(key);
+    globals[symbol] ??= new AsyncLocalStorage();
+    return globals[symbol];
+}
+
+const workflowRequestHeaders = processHeaderStore('@vertesia/workflow.requestHeaders');
 
 /** Add these headers to the requests of every client `getVertesiaClient` creates inside `action`. */
 export function withWorkflowRequestHeaders<T>(headers: Record<string, string>, action: () => T): T {
     return workflowRequestHeaders.run(headers, action);
+}
+
+const workflowApiRequestHeaders = processHeaderStore('@vertesia/workflow.apiRequestHeaders');
+
+/**
+ * Add these headers to the requests of every client `getVertesiaClient` creates inside `action`, to the API server and
+ * to the content store alike. {@link withWorkflowRequestHeaders} reaches the API server only. A nested call replaces
+ * the headers of the outer one.
+ */
+export function withWorkflowApiRequestHeaders<T>(headers: Record<string, string>, action: () => T): T {
+    return workflowApiRequestHeaders.run(headers, action);
 }
 
 /**
@@ -136,6 +153,11 @@ function createWorkflowFetch(activitySignal?: AbortSignal): FETCH_FN {
 
 export function getVertesiaClient(payload: WorkflowExecutionBaseParams<unknown>) {
     const client = new VertesiaClient(getVertesiaClientOptions(payload));
+    const apiHeaders = workflowApiRequestHeaders.getStore();
+    if (apiHeaders) {
+        client.withHeaders(apiHeaders);
+        client.store.withHeaders(apiHeaders);
+    }
     const headers = workflowRequestHeaders.getStore();
     return headers ? client.withHeaders(headers) : client;
 }

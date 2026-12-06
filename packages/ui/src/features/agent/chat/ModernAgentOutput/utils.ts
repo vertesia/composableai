@@ -1,6 +1,7 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import dayjs from '../../../../core/utils/dayjs.js';
+import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { getWorkstreamActivityDetails, getWorkstreamLaunchDetails } from '../workstreams.js';
 
 function getAgentChatDebugParam(hash: string): string | null {
@@ -76,7 +77,9 @@ export function isInProgress(messages: AgentMessage[]) {
         message.details?._deliveryStatus === 'failed' &&
         DONE_STATES.includes(message.type);
 
-    const progressMessages = messages.filter((m) => !isTerminalOptimisticFailure(m) && !isPassiveArtifactUpdate(m));
+    const progressMessages = messages.filter(
+        (m) => !isTerminalOptimisticFailure(m) && !isPassiveArtifactUpdate(m) && !isRunBudgetUsageUpdate(m),
+    );
 
     // Only the main workstream determines whether the conversation is in progress.
     // Child workstream COMPLETE/IDLE messages must not flip this flag.

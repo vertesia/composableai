@@ -23,7 +23,13 @@ import SignInRecoveryStep, { type SignInRecoveryKind } from './SignInRecoverySte
 import SignInRestrictedEnvStep from './SignInRestrictedEnvStep';
 import SignInTenantBlockedStep from './SignInTenantBlockedStep';
 import SignupForm from './SignupForm';
-import { isInviteRequiredError, isTenantSignIn, readPendingSignin, resetSignInState } from './signInUtils';
+import {
+    isInviteLinkRequiredError,
+    isInviteRequiredError,
+    isTenantSignIn,
+    readPendingSignin,
+    resetSignInState,
+} from './signInUtils';
 
 /** Presentation only: the shared screen still owns session gating and recovery transitions. */
 export interface SignInScreenViewProps {
@@ -247,6 +253,7 @@ function SigninScreenImpl({
             <SignInTenantBlockedStep
                 email={email || storedSession?.email || ''}
                 tenantName={tenant?.label || tenant?.name || storedSession?.tenantName || undefined}
+                inviteLinkRequired={isInviteLinkRequiredError(authError)}
                 onBack={startOver}
             />
         );

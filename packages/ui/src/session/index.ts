@@ -14,6 +14,7 @@ export {
     usesFederatedAuth,
 } from './auth/federated';
 export * from './auth/firebase';
+export { stashInviteLinkSecretFromPage } from './auth/inviteLink';
 export { isAppOAuthLoginPending, revokeAppOAuthSession, startAppOAuthLogin } from './auth/oauth';
 export {
     clearOidcSession,

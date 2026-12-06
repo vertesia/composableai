@@ -27,6 +27,7 @@ vi.mock('@vertesia/ui/session', () => ({
     UserNotFoundError: session.UserNotFoundError,
     AuthenticationServiceError: session.OtherAuthError,
     CredentialError: session.OtherAuthError,
+    InviteRequiredError: session.OtherAuthError,
     NoAccessibleAccountError: session.OtherAuthError,
     RequestedScopeUnavailableError: session.OtherAuthError,
     RestrictedEnvironmentError: session.OtherAuthError,
