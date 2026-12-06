@@ -9952,6 +9952,11 @@ export type ContentTypeIntakePolicy = {
               config?: InteractionExecutionConfiguration | undefined;
           }
         | undefined;
+    text_layout?:
+        | {
+              enabled?: boolean | undefined;
+          }
+        | undefined;
     extraction?:
         | {
               enabled?: boolean | undefined;
