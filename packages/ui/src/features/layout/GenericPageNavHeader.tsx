@@ -22,6 +22,11 @@ interface GenericPageNavHeaderProps {
     parentPath?: string;
     /** Label for {@link parentPath}; defaults to its last segment, title-cased. */
     parentLabel?: string;
+    /**
+     * The page's `h1` for screen readers, when it has no `title` and its last breadcrumb is a control rather than
+     * the page's name (a scope switch, say). Without it, that last breadcrumb is marked up as the `h1`.
+     */
+    heading?: string;
 }
 
 interface BreadcrumbElementProps {
@@ -53,6 +58,7 @@ export function GenericPageNavHeader({
     useDynamicBreadcrumbs = true,
     parentPath,
     parentLabel,
+    heading,
 }: GenericPageNavHeaderProps) {
     const navigate = useNavigate();
     const { t } = useUITranslation();
@@ -165,14 +171,15 @@ export function GenericPageNavHeader({
         <div className={clsx('pb-0 ps-4 pe-2 py-2 flex flex-col', className)}>
             <div className="flex items-start gap-4">
                 <div className="flex-1 min-w-0 flex place-content-between h-auto min-h-8 flex-col items-start justify-center">
+                    {heading && !title && <h1 className="sr-only">{heading}</h1>}
                     <nav className="flex-1 flex justify-start text-sm">
                         {breadcrumbItems.length > 0 && (
                             <Breadcrumbs
                                 path={breadcrumbItems}
                                 separator={<ChevronRight className="size-3.5 cn-rtl-flip" />}
                                 maxItems={4}
-                                // Without a title, the current page's breadcrumb is the page heading.
-                                currentAsHeading={!title}
+                                // Without a title or a heading, the current page's breadcrumb is the page heading.
+                                currentAsHeading={!title && !heading}
                             />
                         )}
                         {description && !showDescriptionWithTitle && (

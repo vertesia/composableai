@@ -63,4 +63,22 @@ describe('GenericPageNavHeader breadcrumbs', () => {
         // A rich description cannot name the info button, so it gets a short name of its own.
         expect(screen.getByRole('button', { name: 'About this page' })).toBeDefined();
     });
+
+    it('uses the given heading when the last breadcrumb is a control', () => {
+        renderWithProviders(
+            <GenericPageNavHeader
+                heading="Project settings"
+                useDynamicBreadcrumbs={false}
+                breadcrumbs={[
+                    <span key="root">Settings</span>,
+                    <div key="scope">
+                        <button type="button">Organization</button>
+                        <button type="button">Project</button>
+                    </div>,
+                ]}
+            />,
+        );
+        expect(screen.getByRole('heading', { level: 1, name: 'Project settings' })).toBeDefined();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    });
 });
