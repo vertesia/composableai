@@ -33349,6 +33349,11 @@
       "approval_key": {
         "type": "string",
         "description": "For a tool approval task, the approval key (`tool_name:target`) the decision applies to."
+      },
+      "a2a_agent": {
+        "type": "string",
+        "minLength": 1,
+        "description": "For a task asking the person running a process to connect their account to a remote A2A agent: the namespace of that agent. Completing the task tells the process to try the agent again."
       }
     },
     "required": [

@@ -10419,6 +10419,7 @@ export type TaskSource = {
     request_key?: string | undefined;
     request_id?: string | undefined;
     approval_key?: string | undefined;
+    a2a_agent?: string | undefined;
 };
 /**
  * The timestamps are ISO date-time STRINGS, not `Date`: this is the wire shape, and JSON has no date

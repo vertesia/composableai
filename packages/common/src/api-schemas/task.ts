@@ -39,6 +39,15 @@ export const TaskSourceSchema = z
         approval_key: z.string().optional().meta({
             description: 'For a tool approval task, the approval key (`tool_name:target`) the decision applies to.',
         }),
+        a2a_agent: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    'For a task asking the person running a process to connect their account to a remote A2A agent: the ' +
+                    'namespace of that agent. Completing the task tells the process to try the agent again.',
+            }),
     })
     .meta({ id: 'TaskSource' });
 
