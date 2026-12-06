@@ -94,7 +94,11 @@ export const FindSubjectsPayloadSchema = z
     .strictObject({
         query: z.string().max(200).meta({
             description:
-                'Literal name substring or exact identifier value/namespace, case-insensitive. Empty lists visible subjects.',
+                'Literal name substring or exact identifier value/namespace, case-insensitive. Empty lists visible subjects unless queries is provided.',
+        }),
+        queries: z.array(z.string().min(1).max(200)).max(24).optional().meta({
+            description:
+                'Optional batch of literal search terms matched as a disjunction with query in a single directory scan.',
         }),
         type: idSchema.optional(),
         limit: z.number().int().min(1).max(100).optional(),

@@ -12904,6 +12904,7 @@ export type ResolveSubjectsResponseWire = {
 };
 export type FindSubjectsPayloadWire = {
     query: string;
+    queries?: string[] | undefined;
     type?: string | undefined;
     limit?: number | undefined;
     cursor?: string | undefined;
