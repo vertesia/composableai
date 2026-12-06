@@ -2,7 +2,7 @@ import { Button, Center } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { ChevronsDown, ChevronsUp, Maximize, Minus, Plus } from 'lucide-react';
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { PdfThumbnailList } from './PdfPageRenderer';
 
 // A4 portrait aspect ratio - used as fallback
@@ -397,6 +397,7 @@ interface PageNavigatorProps {
 function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps) {
     const { t } = useUITranslation();
     const inputRef = useRef<HTMLInputElement>(null);
+    const inputId = useId();
     const [inputValue, setInputValue] = useState(String(currentPage));
 
     // Sync input value when currentPage changes externally
@@ -430,8 +431,9 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
 
     return (
         <div className="flex items-center gap-1 text-xs text-muted">
-            <span>{t('pdf.page')}</span>
+            <label htmlFor={inputId}>{t('pdf.page')}</label>
             <input
+                id={inputId}
                 ref={inputRef}
                 type="text"
                 value={inputValue}

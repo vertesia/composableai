@@ -12,9 +12,7 @@ export function RegionTag({ className }: { className?: string }) {
     if (!region || region === 'us') return null;
 
     return (
-        <div
-            className={cn('text-[0.6rem] font-semibold px-1.5 rounded-3xl leading-4', 'bg-info text-white', className)}
-        >
+        <div className={cn('text-[0.6rem] font-semibold px-1.5 rounded-3xl leading-4', 'bg-info text-info', className)}>
             {regionLabels[region] ?? region.toUpperCase()}
         </div>
     );

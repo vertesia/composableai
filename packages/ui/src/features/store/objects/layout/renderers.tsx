@@ -2,6 +2,7 @@ import { Button, VTooltip } from '@vertesia/ui/core';
 import { ExternalLink, Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
 import dayjs from '../../../../core/utils/dayjs.js';
+import { i18nInstance, NAMESPACE } from '../../../../i18n/instance.js';
 import { shortId } from '../../../utils';
 import { ContentSourceIcon, externalSourceSystem } from '../components/ContentSourceIcon';
 
@@ -18,6 +19,13 @@ function getStringProperty(value: unknown, property: string): string | undefined
 function getObjectId(value: unknown): string {
     if (typeof value === 'string') return value;
     return getStringProperty(value, 'id') || '';
+}
+
+/** Long names truncate at this width instead of widening the table past its container. */
+const TRUNCATED_CELL_CLASS = 'flex items-center gap-2 min-w-0 max-w-md';
+
+function previewObjectLabel(): string {
+    return i18nInstance.getFixedT(null, NAMESPACE)('store.previewObject');
 }
 
 function renderableValue(value: unknown): React.ReactNode {
@@ -74,8 +82,10 @@ const renderers: Record<
             return (
                 <td key={index} className="group/field">
                     {actions ? (
-                        <div className="flex items-center gap-2 min-w-0">
-                            <span className="truncate">{v}</span>
+                        <div className={TRUNCATED_CELL_CLASS}>
+                            <span className="truncate" title={value ? String(value) : undefined}>
+                                {v}
+                            </span>
                             {actions}
                         </div>
                     ) : (
@@ -152,7 +162,7 @@ const renderers: Record<
                 <td key={index} className="flex justify-start items-center gap-2 group/field">
                     <Button
                         variant="ghost"
-                        title="Preview Object"
+                        title={previewObjectLabel()}
                         onClick={(e) => {
                             e.stopPropagation();
                             onClick?.(objectId);
@@ -183,15 +193,18 @@ const renderers: Record<
             const hasSourceIcon = !!externalSourceSystem(source);
             return (
                 <td key={index} className="group/field">
-                    {actions || hasSourceIcon ? (
-                        <div className="flex items-center gap-2 min-w-0">
-                            {hasSourceIcon && <ContentSourceIcon source={source} />}
-                            <span className="truncate">{content}</span>
-                            {actions}
-                        </div>
-                    ) : (
-                        content
-                    )}
+                    <div className={TRUNCATED_CELL_CLASS}>
+                        {hasSourceIcon && <ContentSourceIcon source={source} />}
+                        <span
+                            className="truncate"
+                            title={
+                                typeof content === 'string' || typeof content === 'number' ? String(content) : undefined
+                            }
+                        >
+                            {content}
+                        </span>
+                        {actions}
+                    </div>
                 </td>
             );
         };
@@ -211,7 +224,7 @@ const renderers: Record<
                     {displayValue}
                     <Button
                         variant="ghost"
-                        title="Preview Object"
+                        title={previewObjectLabel()}
                         onClick={(e) => {
                             e.stopPropagation();
                             onClick?.(objectId);

@@ -33,4 +33,34 @@ describe('GenericPageNavHeader breadcrumbs', () => {
         );
         expect(screen.getByText('Parent')).toBeDefined();
     });
+
+    it('makes the current breadcrumb the page heading when there is no title', () => {
+        renderWithProviders(
+            <GenericPageNavHeader
+                useDynamicBreadcrumbs={false}
+                breadcrumbs={[
+                    <a key="parent" href="/store">
+                        Store
+                    </a>,
+                    <span key="current">Sources</span>,
+                ]}
+            />,
+        );
+        expect(screen.getByRole('heading', { level: 1, name: 'Sources' })).toBeDefined();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    });
+
+    it('keeps the title as the only page heading', () => {
+        renderWithProviders(
+            <GenericPageNavHeader
+                title="Sources"
+                description={<span>Where content comes from</span>}
+                useDynamicBreadcrumbs={false}
+                breadcrumbs={[<span key="current">Store</span>]}
+            />,
+        );
+        expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Sources']);
+        // A rich description cannot name the info button, so it gets a short name of its own.
+        expect(screen.getByRole('button', { name: 'About this page' })).toBeDefined();
+    });
 });

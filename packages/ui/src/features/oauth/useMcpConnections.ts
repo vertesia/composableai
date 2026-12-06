@@ -6,6 +6,7 @@ import {
 } from '@vertesia/common';
 import { useUserSession } from '@vertesia/ui/session';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getInstalledToolAppsShared } from '../agent/chat/sharedReads.js';
 import { isOAuthStatusUnknownError } from './oauthStatusError.js';
 
 /** A visible MCP collection row. OAuth authentication may be shared with sibling rows. */
@@ -47,7 +48,8 @@ export function useMcpConnections() {
         setLoading(true);
         setStatusLoading(false);
         try {
-            const apps = await client.apps.getInstalledApps('tools');
+            // The agent chat lists the same apps for its widgets when it mounts; share that request.
+            const apps = await getInstalledToolAppsShared(client);
             const allGroups: McpConnectionGroup[] = [];
 
             for (const app of apps) {

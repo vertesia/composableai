@@ -107,6 +107,7 @@ import {
     isAgentChatPlaybackEnabled,
 } from './playback';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
+import { retrieveAgentRunShared } from './sharedReads';
 import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
 import { ThinkingMessages } from './WaitingMessages';
@@ -2576,8 +2577,7 @@ function ModernAgentConversationInner({
     useEffect(() => {
         let cancelled = false;
         const requestVersion = toolApprovalModeChangeVersionRef.current;
-        client.agents
-            .retrieve(agentRunId)
+        retrieveAgentRunShared(client, agentRunId)
             .then((run) => {
                 if (!cancelled) {
                     setMcpDisabled(run.disabled_mcp_collections);
