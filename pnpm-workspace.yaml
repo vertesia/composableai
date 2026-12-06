@@ -90,7 +90,7 @@ overrides:
   # GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-v674-7268-hvqh and
   # GHSA-7487-9gcw-9w8w: crashes and unbounded buffering on crafted frames (firebase > @firebase/database >
   # faye-websocket). All are fixed in 0.8.1; 0.8.2 is the latest release outside the cooldown.
-  "websocket-driver@<0.8.1": 0.8.2
+  "websocket-driver@<0.8.1": 0.8.3
   # GHSA-6jpm-p5cq-9q44: input source map sourcesContent leaked into the output (vite).
   "terser@>=5.0.0 <5.51.3": 5.51.4
   # tar 8.x is the only line that fixes GHSA-3wwj-8j6r-q339, GHSA-4pf9-5fpx-xmr6, GHSA-ffhw-4r4q-5cwv,
