@@ -15,6 +15,7 @@ import {
     RunKindSchema,
     RunTypeSchema,
 } from './app-lifecycle.js';
+import { AnswerCitationSchema } from './evidence.js';
 import {
     AgentEvaluateRequestSchema,
     AgentResourceReferenceSchema,
@@ -1323,6 +1324,9 @@ export const AgentMessageDetailsSchema = z
         checkpoint_at: z.number().optional(),
         checkpoint_threshold: z.number().optional(),
         workflow_run_id: z.string().optional(),
+        citations: z.array(AnswerCitationSchema).optional().meta({
+            description: 'On an answer: its `[cite:…]` citations, located on their pages, in the order they appear.',
+        }),
         outputFiles: z.array(z.string()).optional(),
         files: z
             .array(

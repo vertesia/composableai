@@ -31,6 +31,8 @@ interface PdfPageSliderProps {
     compact?: boolean;
     /** Extra content to render in the header (e.g., fullscreen button) */
     headerExtra?: ReactNode;
+    /** Content drawn over a page (e.g., highlights), positioned in a box the size of the page drawn `width` wide. */
+    renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
 }
 
 /**
@@ -48,6 +50,7 @@ export function PdfPageSlider({
     className,
     compact = false,
     headerExtra,
+    renderPageOverlay,
 }: PdfPageSliderProps) {
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
@@ -57,6 +60,9 @@ export function PdfPageSlider({
     const [aspectRatio, setAspectRatio] = useState<number>(A4_ASPECT_RATIO);
     // Track the actual item height from PdfThumbnailList for accurate scroll calculations
     const [itemHeight, setItemHeight] = useState<number | null>(null);
+    // The laid-out item height, read by the resize handler: none until the PDF has loaded and the pages are placed.
+    const itemHeightRef = useRef(itemHeight);
+    itemHeightRef.current = itemHeight;
 
     // Track the previous item height to preserve scroll position during resize
     const prevItemHeightRef = useRef<number | null>(null);
@@ -105,6 +111,13 @@ export function PdfPageSlider({
         [calculateItemHeight],
     );
 
+    // Track whether we're programmatically scrolling to avoid feedback loops
+    const isProgrammaticScrollRef = useRef(false);
+
+    // Track the page to show once itemHeight has updated after a zoom or resize (1-indexed, may be fractional), and
+    // how far below the top of the view that point goes (0: at the top)
+    const pendingZoomScrollRef = useRef<{ targetPage: number; offset?: number } | null>(null);
+
     // Single ResizeObserver at parent level to measure thumbnail width
     // Debounced to avoid excessive re-renders during resize
     useEffect(() => {
@@ -122,29 +135,21 @@ export function PdfPageSlider({
             const newWidth = getAvailableWidth();
             if (newWidth <= 0) return;
 
-            // Before updating width, preserve scroll position by calculating which page is at top
+            // Keep the point in the middle of the view in the middle: scroll only once the pages have their new height,
+            // as zoom does. Scrolling right away would land on the old layout, before React commits the new heights.
             const oldItemHeight = prevItemHeightRef.current;
-            if (oldItemHeight && oldItemHeight > 0) {
-                const currentScrollTop = container.scrollTop;
-                const currentTopPage = Math.round(currentScrollTop / oldItemHeight);
-
-                // Calculate new item height and adjust scroll position
-                const newItemHeight = getItemHeight(newWidth, aspectRatio);
-                const newScrollTop = currentTopPage * newItemHeight;
-
-                // Update width first, then scroll
-                setBaseWidth(newWidth);
-
-                // Use requestAnimationFrame to scroll after the DOM updates
-                requestAnimationFrame(() => {
-                    container.scrollTo({ top: newScrollTop, behavior: 'instant' });
-                });
-
-                prevItemHeightRef.current = newItemHeight;
-            } else {
-                setBaseWidth(newWidth);
-                prevItemHeightRef.current = getItemHeight(newWidth, aspectRatio);
+            const newItemHeight = getItemHeight(newWidth, aspectRatio);
+            // Before the pages are laid out there is no position to keep, and the first scroll goes to the current page.
+            if (itemHeightRef.current && oldItemHeight && oldItemHeight > 0 && newItemHeight !== oldItemHeight) {
+                const offset = container.clientHeight / 2;
+                pendingZoomScrollRef.current = {
+                    targetPage: (container.scrollTop + offset) / oldItemHeight + 1,
+                    offset,
+                };
+                isProgrammaticScrollRef.current = true;
             }
+            setBaseWidth(newWidth);
+            prevItemHeightRef.current = newItemHeight;
         };
 
         // Initial width update
@@ -169,12 +174,6 @@ export function PdfPageSlider({
         };
     }, [aspectRatio, getItemHeight]);
 
-    // Track whether we're programmatically scrolling to avoid feedback loops
-    const isProgrammaticScrollRef = useRef(false);
-
-    // Track pending zoom scroll - we need to wait for itemHeight to update after zoom change
-    const pendingZoomScrollRef = useRef<{ targetPage: number } | null>(null);
-
     // When zoom changes, mark that we need to scroll after itemHeight updates
     const prevZoomRef = useRef(zoom);
     useEffect(() => {
@@ -195,7 +194,10 @@ export function PdfPageSlider({
             pendingZoomScrollRef.current = null;
 
             // Calculate scroll position using the NEW itemHeight
-            const targetScrollTop = (pendingScroll.targetPage - 1) * itemHeight;
+            const targetScrollTop = Math.max(
+                0,
+                (pendingScroll.targetPage - 1) * itemHeight - (pendingScroll.offset ?? 0),
+            );
 
             // Use requestAnimationFrame to ensure DOM is updated
             requestAnimationFrame(() => {
@@ -364,6 +366,7 @@ export function PdfPageSlider({
                                 onClick={onSelect}
                             >
                                 {pageElement}
+                                {thumbnailWidth !== undefined && renderPageOverlay?.(pageNumber, thumbnailWidth)}
                             </Button>
                             <Center
                                 className={clsx(
