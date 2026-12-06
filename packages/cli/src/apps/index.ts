@@ -21,6 +21,7 @@ import {
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
 import { registerAppPermissionsCommands } from './permissions.js';
+import { registerAppVanityNameCommands } from './vanity-names.js';
 import { registerAppVersionCommands } from './versions.js';
 
 const exampleManifest: AppManifestData = {
@@ -357,5 +358,6 @@ ${JSON.stringify(exampleManifest, null, 2)}
 
     registerAppVersionCommands(apps, program);
     registerAppPermissionsCommands(apps, program);
+    registerAppVanityNameCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
 }

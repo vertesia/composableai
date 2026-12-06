@@ -446,6 +446,20 @@
       }
     }
   },
+  "AppVanityNamePathParams": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "The app ID or name."
+      },
+      "name": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+        "description": "The vanity name: 3 to 40 lowercase letters, numbers, or inner hyphens."
+      }
+    }
+  },
   "AppInstallationPathParams": {
     "type": "object",
     "properties": {
@@ -23935,6 +23949,73 @@
     "type": "string",
     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
     "description": "Stable, lowercase deployment alias for an immutable app version, such as `production`, `preview`, or `customer-demo`."
+  },
+  "AppVanityName": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+    "description": "A short host name for an app, unique in the region: the app answers at `<name>.<region>.vertesia.app`. 3 to 40 lowercase letters, numbers or inner hyphens, without a double hyphen. Names of platform hosts, such as `preview` or `api`, are reserved."
+  },
+  "AppVanityNameRecord": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "$ref": "#/components/schemas/AppVanityName"
+      },
+      "app_name": {
+        "type": "string",
+        "description": "The app the name serves."
+      },
+      "deployment_alias": {
+        "$ref": "#/components/schemas/AppDeploymentAlias",
+        "description": "The deployment alias the name serves: the one the app's installation in this project follows, read when the name is resolved. Absent: the app's promoted version."
+      },
+      "url": {
+        "type": "string",
+        "description": "The URL the app answers at under this name. Absent when this deployment gives apps no host of their own."
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "name",
+      "app_name",
+      "created_at",
+      "updated_at"
+    ],
+    "additionalProperties": false,
+    "description": "A vanity name of an app in the current project."
+  },
+  "AppVanityNameRecordArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/AppVanityNameRecord"
+    }
+  },
+  "DeleteAppVanityNameResponse": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "$ref": "#/components/schemas/AppVanityName"
+      },
+      "deleted": {
+        "type": "boolean",
+        "description": "False when the app had no such name, so nothing was removed."
+      }
+    },
+    "required": [
+      "name",
+      "deleted"
+    ],
+    "additionalProperties": false
   },
   "AppDeploymentAliasTarget": {
     "type": "object",
