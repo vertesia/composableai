@@ -2874,6 +2874,12 @@ const GRAPH_SCHEMAS = {
     TraverseRelationshipsPayload: GraphSchemas.TraverseRelationshipsPayloadSchema,
     GraphNode: GraphSchemas.GraphNodeSchema,
     TraverseRelationshipsResponse: GraphSchemas.TraverseRelationshipsResponseSchema,
+    GraphOverviewQuery: GraphSchemas.GraphOverviewQuerySchema,
+    GraphOverviewCounts: GraphSchemas.GraphOverviewCountsSchema,
+    GraphTypeCount: GraphSchemas.GraphTypeCountSchema,
+    GraphEdgePattern: GraphSchemas.GraphEdgePatternSchema,
+    GraphHubSummary: GraphSchemas.GraphHubSummarySchema,
+    GraphOverviewResponse: GraphSchemas.GraphOverviewResponseSchema,
 } as const satisfies Record<string, z.ZodType>;
 
 const DELEGATION_SCHEMAS = {
@@ -3046,6 +3052,12 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'TraverseRelationshipsPayload',
     'GraphNode',
     'TraverseRelationshipsResponse',
+    'GraphOverviewQuery',
+    'GraphOverviewCounts',
+    'GraphTypeCount',
+    'GraphEdgePattern',
+    'GraphHubSummary',
+    'GraphOverviewResponse',
     'RelationshipEndpointConstraint',
     'RelationshipTypeConfiguration',
     'SubjectIdentifierRule',

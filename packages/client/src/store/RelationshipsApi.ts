@@ -4,6 +4,8 @@ import type {
     DeleteRelationshipQuery,
     FindRelationshipsPayload,
     FindRelationshipsResponse,
+    GraphOverviewQuery,
+    GraphOverviewResponse,
     ProjectContentEntitiesPayload,
     Relationship,
     RelationshipContributionState,
@@ -63,5 +65,9 @@ export class RelationshipsApi extends ApiTopic {
 
     traverse(payload: TraverseRelationshipsPayload): Promise<TraverseRelationshipsResponse> {
         return this.post('/traverse', { payload });
+    }
+
+    overview(query?: GraphOverviewQuery): Promise<GraphOverviewResponse> {
+        return this.get('/overview', { query });
     }
 }

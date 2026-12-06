@@ -88,4 +88,26 @@ describe('graph store APIs', () => {
         expect(requests[0].url).toBe('https://store.example.test/api/v1/relationships/contributions/fields');
         expect(await requests[0].json()).toEqual({ document_version_id: 'version-1' });
     });
+
+    it('requests the graph overview with optional hub and pattern limits', async () => {
+        const requests: Request[] = [];
+        const client = new ZenoClient({
+            serverUrl: 'https://store.example.test',
+            fetch: vi.fn(async () =>
+                Response.json({
+                    counts: { subjects: 0, relationships: 0, linked_documents: 0 },
+                    subject_types: [],
+                    relationship_types: [],
+                    edge_patterns: [],
+                    top_hubs: [],
+                    truncated: false,
+                }),
+            ),
+            onRequest: (request) => requests.push(request),
+        });
+        await client.relationships.overview({ hub_limit: 10, pattern_limit: 20 });
+        expect(`${requests[0].method} ${requests[0].url}`).toBe(
+            'GET https://store.example.test/api/v1/relationships/overview?hub_limit=10&pattern_limit=20',
+        );
+    });
 });

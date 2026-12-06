@@ -6037,6 +6037,30 @@ interface Checks {
         W.TraverseRelationshipsResponseWire,
         z.infer<typeof import('./api-schemas/graph.js').TraverseRelationshipsResponseSchema>
     >;
+    GraphOverviewQueryWire: Same<
+        W.GraphOverviewQueryWire,
+        z.infer<typeof import('./api-schemas/graph.js').GraphOverviewQuerySchema>
+    >;
+    GraphOverviewCountsWire: Same<
+        W.GraphOverviewCountsWire,
+        z.infer<typeof import('./api-schemas/graph.js').GraphOverviewCountsSchema>
+    >;
+    GraphTypeCountWire: Same<
+        W.GraphTypeCountWire,
+        z.infer<typeof import('./api-schemas/graph.js').GraphTypeCountSchema>
+    >;
+    GraphEdgePatternWire: Same<
+        W.GraphEdgePatternWire,
+        z.infer<typeof import('./api-schemas/graph.js').GraphEdgePatternSchema>
+    >;
+    GraphHubSummaryWire: Same<
+        W.GraphHubSummaryWire,
+        z.infer<typeof import('./api-schemas/graph.js').GraphHubSummarySchema>
+    >;
+    GraphOverviewResponseWire: Same<
+        W.GraphOverviewResponseWire,
+        z.infer<typeof import('./api-schemas/graph.js').GraphOverviewResponseSchema>
+    >;
     DashboardPathParams: Same<
         W.DashboardPathParams,
         z.infer<typeof import('./api-schemas/path-parameters.js').DashboardPathParamsSchema>
@@ -12377,6 +12401,30 @@ interface Checks {
         W.ApiComponentTypes['TraverseRelationshipsResponse'],
         z.infer<typeof import('./api-schemas/graph.js').TraverseRelationshipsResponseSchema>
     >;
+    'component:GraphOverviewQuery': Same<
+        W.ApiComponentTypes['GraphOverviewQuery'],
+        z.infer<typeof import('./api-schemas/graph.js').GraphOverviewQuerySchema>
+    >;
+    'component:GraphOverviewCounts': Same<
+        W.ApiComponentTypes['GraphOverviewCounts'],
+        z.infer<typeof import('./api-schemas/graph.js').GraphOverviewCountsSchema>
+    >;
+    'component:GraphTypeCount': Same<
+        W.ApiComponentTypes['GraphTypeCount'],
+        z.infer<typeof import('./api-schemas/graph.js').GraphTypeCountSchema>
+    >;
+    'component:GraphEdgePattern': Same<
+        W.ApiComponentTypes['GraphEdgePattern'],
+        z.infer<typeof import('./api-schemas/graph.js').GraphEdgePatternSchema>
+    >;
+    'component:GraphHubSummary': Same<
+        W.ApiComponentTypes['GraphHubSummary'],
+        z.infer<typeof import('./api-schemas/graph.js').GraphHubSummarySchema>
+    >;
+    'component:GraphOverviewResponse': Same<
+        W.ApiComponentTypes['GraphOverviewResponse'],
+        z.infer<typeof import('./api-schemas/graph.js').GraphOverviewResponseSchema>
+    >;
     'component:CreateDelegationGrantPayload': Same<
         W.ApiComponentTypes['CreateDelegationGrantPayload'],
         z.infer<typeof import('./api-schemas/delegation.js').CreateDelegationGrantPayloadSchema>
@@ -14140,6 +14188,12 @@ const checks: Checks = {
     TraverseRelationshipsPayloadWire: true,
     GraphNodeWire: true,
     TraverseRelationshipsResponseWire: true,
+    GraphOverviewQueryWire: true,
+    GraphOverviewCountsWire: true,
+    GraphTypeCountWire: true,
+    GraphEdgePatternWire: true,
+    GraphHubSummaryWire: true,
+    GraphOverviewResponseWire: true,
     DashboardPathParams: true,
     DataStoreImportPathParams: true,
     DataStoreVersionPathParams: true,
@@ -15726,6 +15780,12 @@ const checks: Checks = {
     'component:TraverseRelationshipsPayload': true,
     'component:GraphNode': true,
     'component:TraverseRelationshipsResponse': true,
+    'component:GraphOverviewQuery': true,
+    'component:GraphOverviewCounts': true,
+    'component:GraphTypeCount': true,
+    'component:GraphEdgePattern': true,
+    'component:GraphHubSummary': true,
+    'component:GraphOverviewResponse': true,
     'component:CreateDelegationGrantPayload': true,
     'component:DelegationGrant': true,
     'component:DelegationGrantArray': true,
@@ -15759,6 +15819,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3261);
+        expect(Object.keys(checks)).toHaveLength(3273);
     });
 });

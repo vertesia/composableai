@@ -13171,6 +13171,45 @@ export type TraverseRelationshipsResponseWire = {
     truncated: boolean;
     truncation_reasons?: string[] | undefined;
 };
+export type GraphOverviewQueryWire = {
+    hub_limit?: number | undefined;
+    pattern_limit?: number | undefined;
+};
+export type GraphOverviewCountsWire = {
+    subjects: number;
+    relationships: number;
+    linked_documents: number;
+};
+export type GraphTypeCountWire = {
+    type: string;
+    name?: string | undefined;
+    count: number;
+};
+export type GraphEdgePatternWire = {
+    source_type: string;
+    source_type_name?: string | undefined;
+    relationship_type: string;
+    relationship_type_name?: string | undefined;
+    target_type: string;
+    target_type_name?: string | undefined;
+    count: number;
+};
+export type GraphHubSummaryWire = {
+    id: string;
+    name: string;
+    type: string;
+    type_name?: string | undefined;
+    identifiers: SubjectIdentifierArray;
+    edge_count: number;
+};
+export type GraphOverviewResponseWire = {
+    counts: GraphOverviewCountsWire;
+    subject_types: GraphTypeCountWire[];
+    relationship_types: GraphTypeCountWire[];
+    edge_patterns: GraphEdgePatternWire[];
+    top_hubs: GraphHubSummaryWire[];
+    truncated: boolean;
+};
 export type DashboardPathParams = {
     storeId?: string | undefined;
     dashboardId?: string | undefined;
@@ -14831,6 +14870,12 @@ export interface ApiComponentTypes {
     TraverseRelationshipsPayload: TraverseRelationshipsPayloadWire;
     GraphNode: GraphNodeWire;
     TraverseRelationshipsResponse: TraverseRelationshipsResponseWire;
+    GraphOverviewQuery: GraphOverviewQueryWire;
+    GraphOverviewCounts: GraphOverviewCountsWire;
+    GraphTypeCount: GraphTypeCountWire;
+    GraphEdgePattern: GraphEdgePatternWire;
+    GraphHubSummary: GraphHubSummaryWire;
+    GraphOverviewResponse: GraphOverviewResponseWire;
     CreateDelegationGrantPayload: CreateDelegationGrantPayload;
     DelegationGrant: DelegationGrant;
     DelegationGrantArray: DelegationGrantArray;

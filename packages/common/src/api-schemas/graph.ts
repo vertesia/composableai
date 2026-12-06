@@ -414,3 +414,60 @@ export const ProjectContentEntitiesPayloadSchema = z
         document_version_id: idSchema,
     })
     .meta({ id: 'ProjectContentEntitiesPayload' });
+
+export const GraphOverviewQuerySchema = z
+    .strictObject({
+        hub_limit: z.number().int().min(1).max(50).optional().meta({
+            description: 'Maximum number of top hub subjects to return (default 15, max 50).',
+        }),
+        pattern_limit: z.number().int().min(1).max(50).optional().meta({
+            description:
+                'Maximum number of (source_type -> relationship_type -> target_type) edge patterns to return (default 25, max 50).',
+        }),
+    })
+    .meta({ id: 'GraphOverviewQuery' });
+export const GraphOverviewCountsSchema = z
+    .strictObject({
+        subjects: z.number().int().nonnegative(),
+        relationships: z.number().int().nonnegative(),
+        linked_documents: z.number().int().nonnegative(),
+    })
+    .meta({ id: 'GraphOverviewCounts' });
+export const GraphTypeCountSchema = z
+    .strictObject({
+        type: z.string(),
+        name: z.string().optional(),
+        count: z.number().int().nonnegative(),
+    })
+    .meta({ id: 'GraphTypeCount' });
+export const GraphEdgePatternSchema = z
+    .strictObject({
+        source_type: z.string(),
+        source_type_name: z.string().optional(),
+        relationship_type: z.string(),
+        relationship_type_name: z.string().optional(),
+        target_type: z.string(),
+        target_type_name: z.string().optional(),
+        count: z.number().int().nonnegative(),
+    })
+    .meta({ id: 'GraphEdgePattern' });
+export const GraphHubSummarySchema = z
+    .strictObject({
+        id: z.string(),
+        name: z.string(),
+        type: z.string(),
+        type_name: z.string().optional(),
+        identifiers: SubjectIdentifierArraySchema,
+        edge_count: z.number().int().nonnegative(),
+    })
+    .meta({ id: 'GraphHubSummary' });
+export const GraphOverviewResponseSchema = z
+    .strictObject({
+        counts: GraphOverviewCountsSchema,
+        subject_types: z.array(GraphTypeCountSchema),
+        relationship_types: z.array(GraphTypeCountSchema),
+        edge_patterns: z.array(GraphEdgePatternSchema),
+        top_hubs: z.array(GraphHubSummarySchema),
+        truncated: z.boolean(),
+    })
+    .meta({ id: 'GraphOverviewResponse' });

@@ -34083,6 +34083,183 @@
     ],
     "additionalProperties": false
   },
+  "GraphOverviewQuery": {
+    "type": "object",
+    "properties": {
+      "hub_limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of top hub subjects to return (default 15, max 50)."
+      },
+      "pattern_limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Maximum number of (source_type -> relationship_type -> target_type) edge patterns to return (default 25, max 50)."
+      }
+    },
+    "additionalProperties": false
+  },
+  "GraphOverviewCounts": {
+    "type": "object",
+    "properties": {
+      "subjects": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "relationships": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "linked_documents": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "subjects",
+      "relationships",
+      "linked_documents"
+    ],
+    "additionalProperties": false
+  },
+  "GraphTypeCount": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "type",
+      "count"
+    ],
+    "additionalProperties": false
+  },
+  "GraphEdgePattern": {
+    "type": "object",
+    "properties": {
+      "source_type": {
+        "type": "string"
+      },
+      "source_type_name": {
+        "type": "string"
+      },
+      "relationship_type": {
+        "type": "string"
+      },
+      "relationship_type_name": {
+        "type": "string"
+      },
+      "target_type": {
+        "type": "string"
+      },
+      "target_type_name": {
+        "type": "string"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "source_type",
+      "relationship_type",
+      "target_type",
+      "count"
+    ],
+    "additionalProperties": false
+  },
+  "GraphHubSummary": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string"
+      },
+      "type_name": {
+        "type": "string"
+      },
+      "identifiers": {
+        "$ref": "#/components/schemas/SubjectIdentifierArray"
+      },
+      "edge_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "type",
+      "identifiers",
+      "edge_count"
+    ],
+    "additionalProperties": false
+  },
+  "GraphOverviewResponse": {
+    "type": "object",
+    "properties": {
+      "counts": {
+        "$ref": "#/components/schemas/GraphOverviewCounts"
+      },
+      "subject_types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GraphTypeCount"
+        }
+      },
+      "relationship_types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GraphTypeCount"
+        }
+      },
+      "edge_patterns": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GraphEdgePattern"
+        }
+      },
+      "top_hubs": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GraphHubSummary"
+        }
+      },
+      "truncated": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "counts",
+      "subject_types",
+      "relationship_types",
+      "edge_patterns",
+      "top_hubs",
+      "truncated"
+    ],
+    "additionalProperties": false
+  },
   "CopyFilePayload": {
     "type": "object",
     "properties": {
