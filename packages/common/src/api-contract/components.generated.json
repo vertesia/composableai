@@ -5969,33 +5969,39 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 500,
-        "pattern": "^\\/(properties|domains)(\\/|$)"
+        "pattern": "^\\/(properties|domains)(\\/|$)",
+        "description": "JSON pointer under /properties or /domains addressing the extracted field(s) to bind."
       },
       "relationship_type": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 256
+        "maxLength": 256,
+        "description": "Relationship content type ID or code to create for each matched field."
       },
       "direction": {
         "type": "string",
         "enum": [
           "outgoing",
           "incoming"
-        ]
+        ],
+        "description": "Direction of the relationship relative to the source document (default outgoing)."
       },
       "kind": {
         "type": "string",
-        "const": "subject"
+        "const": "subject",
+        "description": "Bind the matched field value to a canonical subject."
       },
       "subject_type": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 256
+        "maxLength": 256,
+        "description": "Subject content type ID or code for the linked entity."
       },
       "name_path": {
         "type": "string",
         "maxLength": 500,
-        "pattern": "^(\\/.*)?$"
+        "pattern": "^(\\/.*)?$",
+        "description": "Relative JSON pointer to the entity display name."
       },
       "identifiers": {
         "minItems": 1,
@@ -6007,12 +6013,14 @@
             "namespace": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 256
+              "maxLength": 256,
+              "description": "Declared identifier namespace for canonical resolution."
             },
             "path": {
               "type": "string",
               "maxLength": 500,
-              "pattern": "^(\\/.*)?$"
+              "pattern": "^(\\/.*)?$",
+              "description": "Relative JSON pointer to the identifier value."
             }
           },
           "required": [
@@ -6020,7 +6028,8 @@
             "path"
           ],
           "additionalProperties": false
-        }
+        },
+        "description": "Identifier mappings extracted from the matched field value."
       }
     },
     "required": [
@@ -6040,28 +6049,33 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 500,
-        "pattern": "^\\/(properties|domains)(\\/|$)"
+        "pattern": "^\\/(properties|domains)(\\/|$)",
+        "description": "JSON pointer under /properties or /domains addressing the extracted field(s) to bind."
       },
       "relationship_type": {
         "type": "string",
         "minLength": 1,
-        "maxLength": 256
+        "maxLength": 256,
+        "description": "Relationship content type ID or code to create for each matched field."
       },
       "direction": {
         "type": "string",
         "enum": [
           "outgoing",
           "incoming"
-        ]
+        ],
+        "description": "Direction of the relationship relative to the source document (default outgoing)."
       },
       "kind": {
         "type": "string",
-        "const": "document"
+        "const": "document",
+        "description": "Bind the matched field value to another document."
       },
       "document_id_path": {
         "type": "string",
         "maxLength": 500,
-        "pattern": "^(\\/.*)?$"
+        "pattern": "^(\\/.*)?$",
+        "description": "Relative JSON pointer to the target document ID."
       }
     },
     "required": [

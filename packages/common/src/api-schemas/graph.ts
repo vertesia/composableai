@@ -379,9 +379,15 @@ const entityBindingFields = {
         .string()
         .min(1)
         .max(500)
-        .regex(/^\/(properties|domains)(\/|$)/),
-    relationship_type: idSchema,
-    direction: z.enum(['outgoing', 'incoming']).optional(),
+        .regex(/^\/(properties|domains)(\/|$)/)
+        .meta({ description: 'JSON pointer under /properties or /domains addressing the extracted field(s) to bind.' }),
+    relationship_type: idSchema.meta({
+        description: 'Relationship content type ID or code to create for each matched field.',
+    }),
+    direction: z
+        .enum(['outgoing', 'incoming'])
+        .optional()
+        .meta({ description: 'Direction of the relationship relative to the source document (default outgoing).' }),
 };
 const relativeFieldPath = z
     .string()
@@ -390,20 +396,28 @@ const relativeFieldPath = z
 export const SubjectFieldBindingSchema = z
     .strictObject({
         ...entityBindingFields,
-        kind: z.literal('subject'),
-        subject_type: idSchema,
-        name_path: relativeFieldPath,
+        kind: z.literal('subject').meta({ description: 'Bind the matched field value to a canonical subject.' }),
+        subject_type: idSchema.meta({ description: 'Subject content type ID or code for the linked entity.' }),
+        name_path: relativeFieldPath.meta({ description: 'Relative JSON pointer to the entity display name.' }),
         identifiers: z
-            .array(z.strictObject({ namespace: idSchema, path: relativeFieldPath }))
+            .array(
+                z.strictObject({
+                    namespace: idSchema.meta({
+                        description: 'Declared identifier namespace for canonical resolution.',
+                    }),
+                    path: relativeFieldPath.meta({ description: 'Relative JSON pointer to the identifier value.' }),
+                }),
+            )
             .min(1)
-            .max(10),
+            .max(10)
+            .meta({ description: 'Identifier mappings extracted from the matched field value.' }),
     })
     .meta({ id: 'SubjectFieldBinding' });
 export const DocumentFieldBindingSchema = z
     .strictObject({
         ...entityBindingFields,
-        kind: z.literal('document'),
-        document_id_path: relativeFieldPath,
+        kind: z.literal('document').meta({ description: 'Bind the matched field value to another document.' }),
+        document_id_path: relativeFieldPath.meta({ description: 'Relative JSON pointer to the target document ID.' }),
     })
     .meta({ id: 'DocumentFieldBinding' });
 export const ContentEntityBindingSchema = z
