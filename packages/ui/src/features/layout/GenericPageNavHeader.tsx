@@ -159,11 +159,12 @@ export function GenericPageNavHeader({
     // The description tooltip trails the last element of the header: the breadcrumbs when there
     // are any, otherwise the title.
     const showDescriptionWithTitle = !!title && breadcrumbItems.length === 0;
-    // A string description names the info button itself (VTooltip); a rich one needs a short name.
+    // The info button has a short name; the description is its tooltip. A long description is a poor name, and as
+    // a name it would match lookups for the page's own buttons ("Create" in "Create embedded databases...").
     const descriptionIcon = (
         <>
             <Info className={clsx('size-4 text-muted', !showDescriptionWithTitle && 'ms-4')} />
-            {typeof description !== 'string' && <span className="sr-only">{t('layout.aboutThisPage')}</span>}
+            <span className="sr-only">{t('layout.aboutThisPage')}</span>
         </>
     );
 

@@ -81,4 +81,17 @@ describe('GenericPageNavHeader breadcrumbs', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Project settings' })).toBeDefined();
         expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     });
+
+    it('names the info button briefly, not by a string description', () => {
+        renderWithProviders(
+            <GenericPageNavHeader
+                description="Create embedded relational databases for fast analytical queries."
+                useDynamicBreadcrumbs={false}
+                breadcrumbs={[<span key="current">Databases</span>]}
+                actions={<button type="button">Create</button>}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'About this page' })).toBeDefined();
+        expect(screen.getAllByRole('button', { name: /Create/ })).toHaveLength(1);
+    });
 });
