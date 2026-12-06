@@ -164,7 +164,7 @@ export function GenericPageNavHeader({
     return (
         <div className={clsx('pb-0 ps-4 pe-2 py-2 flex flex-col', className)}>
             <div className="flex items-start gap-4">
-                <div className="flex-1 flex place-content-between h-auto min-h-8 flex-col items-start justify-center">
+                <div className="flex-1 min-w-0 flex place-content-between h-auto min-h-8 flex-col items-start justify-center">
                     <nav className="flex-1 flex justify-start text-sm">
                         {breadcrumbItems.length > 0 && (
                             <Breadcrumbs

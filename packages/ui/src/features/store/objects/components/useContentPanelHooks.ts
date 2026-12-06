@@ -158,10 +158,9 @@ export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
             onError: (err) => {
                 runningRef.current = false;
                 const missing = missingChecksRef.current;
-                const count =
-                    (err as { status?: unknown } | null)?.status === 404 && missing.objectId === objectId
-                        ? missing.count + 1
-                        : 0;
+                const is404 = (err as { status?: unknown } | null)?.status === 404;
+                // A 404 on another object starts that object's count at one.
+                const count = is404 ? (missing.objectId === objectId ? missing.count : 0) + 1 : 0;
                 missingChecksRef.current = { objectId, count };
                 if (count >= MAX_MISSING_WORKFLOW_CHECKS) {
                     notStartedRef.current = true;

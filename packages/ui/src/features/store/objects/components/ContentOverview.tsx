@@ -340,8 +340,14 @@ export function ContentOverview({
                     <DataPanel
                         object={activeObject}
                         loadText={loadText ?? false}
-                        // activeObject takes the caller's text one render later: still loading until then.
-                        isTextLoading={isTextLoading || (object.text !== undefined && activeObject.text === undefined)}
+                        // activeObject takes the caller's text one render later: still loading until then. A newer
+                        // revision opened in place has its own text and never takes the caller's.
+                        isTextLoading={
+                            isTextLoading ||
+                            (activeObject.id === object.id &&
+                                object.text !== undefined &&
+                                activeObject.text === undefined)
+                        }
                         handleCopyContent={handleCopyContent}
                         refetch={refetch}
                         canCollaborate={effectiveCanCollaborate}
