@@ -9811,6 +9811,7 @@ export type SubjectIdentifierRule = {
 };
 export type SubjectResolutionPolicy = {
     mode?: 'identifiers_only' | 'candidate_rerank' | undefined;
+    match_by_name?: 'none' | 'exact_normalized' | 'organization' | undefined;
     guidance?: string | undefined;
 };
 export type SubjectTypeConfiguration = {

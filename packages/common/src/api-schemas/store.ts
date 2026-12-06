@@ -704,6 +704,10 @@ export const SubjectResolutionPolicySchema = z
             description:
                 'Cross-document entity resolution strategy. identifiers_only merges on declared/grounded strong identifiers; candidate_rerank also enables fast-model matching against existing subjects of this type.',
         }),
+        match_by_name: z.enum(['none', 'exact_normalized', 'organization']).optional().meta({
+            description:
+                'Optional cross-document identity key derived from the normalized entity name when no explicit strong identifier is present. Use organization to normalize legal suffixes (Inc., LLC, Corp., Ltd.) across concurrent intake runs; defaults to none.',
+        }),
         guidance: z.string().max(1000).optional().meta({
             description:
                 'Domain-specific disambiguation rules for candidate reranking (e.g. aliases, abbreviations, non-merge rules).',
