@@ -817,6 +817,20 @@ export type AppVersionUrls = {
     package_url?: string | undefined;
     internal_preview_url?: string | undefined;
 };
+export type AppVanityName = string;
+export type AppVanityNameRecord = {
+    name: AppVanityName;
+    app_name: string;
+    deployment_alias?: AppDeploymentAlias | undefined;
+    url?: string | undefined;
+    created_by?: string | undefined;
+    created_at: string;
+    updated_at: string;
+};
+export type DeleteAppVanityNameResponse = {
+    name: AppVanityName;
+    deleted: boolean;
+};
 export type AppVersionRecord = {
     id: string;
     account: string;
@@ -12835,6 +12849,7 @@ export type AuditActionWire = KnownAuditActionWire | string;
 export type ViewExperienceSchemaVersionWire = 1;
 export type ViewAgenticSearchModeWire = 'query' | 'query_and_view';
 export type ViewExperienceArray = ViewExperience[];
+export type AppVanityNameRecordArray = AppVanityNameRecord[];
 export type Extract_AppVersionGitRefType_branch_tag_commit = 'branch' | 'tag' | 'commit';
 export type AppPackageScopeWire =
     | 'ui'
@@ -12932,6 +12947,10 @@ export type WorkflowRunActionPathParams = {
 export type AppVersionPathParams = {
     id?: string | undefined;
     alias?: string | undefined;
+};
+export type AppVanityNamePathParams = {
+    id?: string | undefined;
+    name?: string | undefined;
 };
 export type AppInstallationPathParams = {
     installId?: string | undefined;
@@ -14266,6 +14285,10 @@ export interface ApiComponentTypes {
     AppVersionState: AppVersionState;
     AppVersionKind: AppVersionKind;
     AppDeploymentAlias: AppDeploymentAlias;
+    AppVanityName: AppVanityName;
+    AppVanityNameRecord: AppVanityNameRecord;
+    AppVanityNameRecordArray: AppVanityNameRecordArray;
+    DeleteAppVanityNameResponse: DeleteAppVanityNameResponse;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
     AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
@@ -14523,6 +14546,7 @@ export interface ApiComponentTypes {
     AgentRunPathParams: AgentRunPathParams;
     WorkflowRunActionPathParams: WorkflowRunActionPathParams;
     AppVersionPathParams: AppVersionPathParams;
+    AppVanityNamePathParams: AppVanityNamePathParams;
     AppInstallationPathParams: AppInstallationPathParams;
     InteractionConfigurationPathParams: InteractionConfigurationPathParams;
     DelegationGrantPathParams: DelegationGrantPathParams;

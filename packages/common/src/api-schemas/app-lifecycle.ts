@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { APPGEN_PACKAGE_SPEC_PATTERN } from '../appgen.js';
-import { APP_DEPLOYMENT_ALIAS_PATTERN } from '../apps.js';
+import { APP_DEPLOYMENT_ALIAS_PATTERN, APP_VANITY_NAME_PATTERN } from '../apps.js';
 import { ProjectRefSchema } from './apikey.js';
 import {
     AppAccessControlSchema,
@@ -172,6 +172,44 @@ export const AppScaffoldDevelopmentTaskSchema = z
         id: 'AppScaffoldDevelopmentTask',
         description: 'The first development task of a scaffolded app, started from its description.',
     });
+
+export const AppVanityNameSchema = z.string().regex(APP_VANITY_NAME_PATTERN).meta({
+    id: 'AppVanityName',
+    description:
+        'A short host name for an app, unique in the region: the app answers at `<name>.<region>.vertesia.app`. 3 to 40 lowercase letters, numbers or inner hyphens, without a double hyphen. Names of platform hosts, such as `preview` or `api`, are reserved.',
+});
+
+export const AppVanityNameRecordSchema = z
+    .object({
+        name: AppVanityNameSchema,
+        app_name: z.string().meta({ description: 'The app the name serves.' }),
+        deployment_alias: AppDeploymentAliasSchema.meta({
+            description:
+                "The deployment alias the name serves: the one the app's installation in this project follows, read when the name is resolved. Absent: the app's promoted version.",
+        }).optional(),
+        url: z
+            .string()
+            .meta({
+                description:
+                    'The URL the app answers at under this name. Absent when this deployment gives apps no host of their own.',
+            })
+            .optional(),
+        created_by: z.string().optional(),
+        created_at: z.string().meta({ format: 'date-time' }),
+        updated_at: z.string().meta({ format: 'date-time' }),
+    })
+    .meta({ id: 'AppVanityNameRecord', description: 'A vanity name of an app in the current project.' });
+
+export const AppVanityNameRecordArraySchema = z
+    .array(AppVanityNameRecordSchema)
+    .meta({ id: 'AppVanityNameRecordArray' });
+
+export const DeleteAppVanityNameResponseSchema = z
+    .object({
+        name: AppVanityNameSchema,
+        deleted: z.boolean().meta({ description: 'False when the app had no such name, so nothing was removed.' }),
+    })
+    .meta({ id: 'DeleteAppVanityNameResponse' });
 
 export const StartAppScaffoldResponseSchema = z
     .strictObject({
