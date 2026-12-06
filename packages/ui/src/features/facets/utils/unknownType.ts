@@ -1,4 +1,4 @@
-import { i18nInstance, NAMESPACE } from '../../../i18n/instance.js';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { shortId } from '../../utils/text.js';
 
 const OBJECT_ID_PATTERN = /^[0-9a-f]{24}$/i;

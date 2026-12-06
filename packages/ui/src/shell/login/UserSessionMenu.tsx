@@ -11,11 +11,11 @@ import {
     VTooltip,
 } from '@vertesia/ui/core';
 import { useUserPermissions } from '@vertesia/ui/features';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import clsx from 'clsx';
 import { type ReactNode, useState } from 'react';
-import { useUITranslation } from '../../i18n/index.js';
 import SignInModal from './SignInModal';
 import InfoList from './UserInfo';
 

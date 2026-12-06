@@ -2,7 +2,7 @@ import { Button, VTooltip } from '@vertesia/ui/core';
 import { ExternalLink, Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
 import dayjs from '../../../../core/utils/dayjs.js';
-import { i18nInstance, NAMESPACE } from '../../../../i18n/instance.js';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { shortId } from '../../../utils';
 import { ContentSourceIcon, externalSourceSystem } from '../components/ContentSourceIcon';
 
