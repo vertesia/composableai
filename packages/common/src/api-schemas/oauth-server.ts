@@ -162,6 +162,14 @@ export const OAuthGrantableScopesResponseSchema = z
         requested_permission_scopes: z.array(z.string()),
         grantable_permission_scopes: z.array(z.string()),
         unavailable_permission_scopes: z.array(z.string()),
+        optional_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Permissions the client did not request but may be granted, which the user holds in this project. A consent screen offers them unselected; a grant made without one never includes them.',
+        }),
+        default_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Requested permissions, among the grantable ones, that a consent screen selects by default. Absent or empty: it selects none.',
+        }),
     })
     .meta({ id: 'OAuthGrantableScopesResponse' });
 
@@ -513,6 +521,10 @@ export const OidcFederationConnectionPayloadSchema = z
             description:
                 'Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant.',
         }),
+        app_name: z.string().min(1).max(200).nullable().optional().meta({
+            description:
+                'Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one.',
+        }),
         max_token_ttl_seconds: z.number().int().min(30).max(300),
         max_subject_token_age_seconds: z.number().int().min(30).max(86400).optional().meta({
             description:
@@ -522,6 +534,10 @@ export const OidcFederationConnectionPayloadSchema = z
     })
     .meta({ id: 'OidcFederationConnectionPayload' });
 export const OidcFederationConnectionSchema = OidcFederationConnectionPayloadSchema.extend({
+    app_name: z.string().min(1).max(200).optional().meta({
+        description:
+            'The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app.',
+    }),
     id: federationId,
     account_id: federationId,
     max_subject_token_age_seconds: z.number().int().min(30).max(86400),
@@ -541,7 +557,10 @@ export const OAuthTokenExchangeRequestSchema = z
         client_assertion: z.string().min(1).max(16384).optional(),
         client_assertion_type: z.literal('urn:ietf:params:oauth:client-assertion-type:jwt-bearer').optional(),
         project_id: federationId,
-        resource: z.string().min(1),
+        resource: z.string().min(1).optional().meta({
+            description:
+                "Target OAuth resource. Defaults to the deployment's API base URL or the OAuth tenant's resource.",
+        }),
         scope: z.string().min(1).max(4096).optional().meta({
             description:
                 'Optional space-separated permission subset. Omit to use current user permissions within the connection policy.',

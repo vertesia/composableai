@@ -889,8 +889,22 @@ export const AutonomousRunResponseSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -1043,8 +1057,22 @@ export const AgentRunSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -1338,6 +1366,15 @@ export const CompactMessageSchema = z
             })
             .optional(),
         ts: z.number().meta({ description: 'Timestamp (only for stored/persisted messages)' }).optional(),
+        seq: z
+            .number()
+            .int()
+            .meta({
+                description:
+                    'Position of the message in its run, from 1, in the order the messages were stored. Only on ' +
+                    'messages stored since it was introduced; never on streaming chunks.',
+            })
+            .optional(),
         i: z
             .string()
             .meta({ description: 'Activity ID for deduplication between streaming chunks and final messages' })
@@ -1568,6 +1605,22 @@ export const ListAgentRunsQuerySchema = z
             .boolean()
             .meta({ description: 'Only runs whose feedback or LLM evaluation contradicts the detectors' })
             .optional(),
+        tags: z
+            .array(z.string().min(1).max(256))
+            .max(10)
+            .meta({
+                description:
+                    'Only return runs that carry every one of these tags. A tag that contains a comma cannot be named',
+            })
+            .optional(),
+        updated_since: z
+            .string()
+            .meta({ description: 'Only return runs updated at or after this date', format: 'date-time' })
+            .optional(),
+        activity_state: ConversationActivityStateSchema.meta({
+            description:
+                'Filter by activity state: `idle` selects runs that wait for user input, `working` every other run',
+        }).optional(),
     })
     .meta({ id: 'ListAgentRunsQuery' });
 
@@ -1619,6 +1672,16 @@ export const SearchAgentRunsQuerySchema = z
 
 export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
     skipHistory: z.boolean().optional(),
+    since_seq: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
+                'Messages without a `seq` are still filtered by `since`.',
+        })
+        .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z

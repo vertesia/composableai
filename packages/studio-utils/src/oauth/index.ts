@@ -1,5 +1,5 @@
-/** Decode the standard OAuth space-delimited `scope` claim. */
-export function parseOAuthScope(scope: unknown): string[] {
-    if (typeof scope !== 'string' || !scope.trim()) return [];
-    return [...new Set(scope.trim().split(/\s+/).filter(Boolean))];
-}
+/**
+ * Decodes the standard OAuth space-delimited `scope` claim. Declared in `@vertesia/common`, next to the scope
+ * constants, so that packages which only need the parser do not depend on this one.
+ */
+export { parseOAuthScope } from '@vertesia/common';

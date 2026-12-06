@@ -8,6 +8,7 @@ import type {
     InCodeTypeDefinition,
     RemoteActivityDefinition,
 } from '@vertesia/common';
+import { TOOL_SECRETS_DISCOVERY_HEADER } from '@vertesia/common';
 import type { Context, Hono } from 'hono';
 import type { ToolUseContext } from '../types.js';
 import type { ToolServerConfig } from './types.js';
@@ -20,6 +21,7 @@ export interface BuildAppPackageOptions {
     scope?: AppPackageScope | AppPackageScope[] | string;
     origin?: string;
     toolUseContext?: ToolUseContext;
+    includeToolSecrets?: boolean;
 }
 
 type AppPackageBuilder = (pkg: AppPackage, config: ToolServerConfig, options: BuildAppPackageOptions) => Promise<void>;
@@ -31,7 +33,9 @@ const builders: Record<Exclude<AppPackageScope, 'all'>, AppPackageBuilder> = {
         const filterContext = options.toolUseContext;
 
         // Aggregate all tools from all collections
-        const allTools = toolCollections.flatMap((collection) => collection.getToolDefinitions(filterContext));
+        const allTools = toolCollections.flatMap((collection) =>
+            collection.getToolDefinitions(filterContext, options.includeToolSecrets),
+        );
 
         // same for skills
         const allSkills = skillCollections.flatMap((collection) => collection.getToolDefinitions(filterContext));
@@ -289,7 +293,9 @@ async function handlePackageRequest(c: Context, config: ToolServerConfig) {
         scope: c.req.query('scope') || 'all',
         origin: new URL(c.req.url).origin,
         toolUseContext: await getRequestPayload<ToolUseContext>(c),
+        includeToolSecrets: c.req.header(TOOL_SECRETS_DISCOVERY_HEADER) === 'true',
     });
+    c.header('Vary', TOOL_SECRETS_DISCOVERY_HEADER, { append: true });
     return c.json(pkg);
 }
 

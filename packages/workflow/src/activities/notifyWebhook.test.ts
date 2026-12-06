@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { log } from '@temporalio/activity';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import type { VertesiaClient } from '@vertesia/client';
@@ -9,8 +10,14 @@ import {
     PrincipalType,
     type WebHookSpec,
 } from '@vertesia/common';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setOutboundFetch } from '../security/ssrf.js';
+import { getVertesiaClient } from '../utils/client.js';
+import {
+    setWebhookDeliverySigner,
+    type WebhookDeliverySigner,
+    type WebhookDeliverySignRequest,
+} from '../utils/webhookDeliverySigner.js';
 import {
     MAX_ERROR_BODY_BYTES,
     type NotifyWebhookParams,
@@ -47,6 +54,13 @@ vi.mock('../utils/client.js', async (importOriginal) => {
 vi.stubGlobal('fetch', vi.fn());
 
 let testEnv: MockActivityEnvironment;
+
+/** The routing headers every request carries, signed or not. */
+const ROUTING_HEADERS = {
+    'X-Vertesia-Delivery-Id': 'wf_run_id:completed',
+    'X-Vertesia-Account-Id': 'unset',
+    'X-Vertesia-Project-Id': 'unset',
+};
 const mockFetch = vi.mocked(fetch);
 
 describe('readBoundedText', () => {
@@ -68,9 +82,9 @@ describe('readBoundedText', () => {
 });
 
 describe('webhookLogTarget', () => {
-    it('removes credentials, query parameters, and fragments', () => {
-        expect(webhookLogTarget('https://user:secret@example.test/hook?token=sensitive#fragment')).toBe(
-            'https://example.test/hook',
+    it('drops user info and fragment, redacts credential parameters and keeps identifiers', () => {
+        expect(webhookLogTarget('https://user:secret@example.test/hook?documentId=d-1&token=sensitive#fragment')).toBe(
+            'https://example.test/hook?documentId=d-1&token=[redacted]',
         );
     });
 });
@@ -139,11 +153,44 @@ const createTestPayload = (
 };
 
 describe('Webhook should be notified', () => {
+    it("reads the completed interaction run with the activity's own client, which carries the run's headers", async () => {
+        const withApiVersion = vi.fn();
+        const get = vi.fn().mockResolvedValue({ id: 'run-1', status: 'completed', result: { answer: 42 } });
+        withApiVersion.mockReturnValue({ runs: { get } });
+        const client = vi.mocked(getVertesiaClient);
+        const defaultClient = client.getMockImplementation();
+        client.mockImplementation(
+            () => ({ apps: { validateUrl: mockValidateUrl }, withApiVersion }) as unknown as VertesiaClient,
+        );
+        onTestFinished(() => {
+            if (defaultClient) client.mockImplementation(defaultClient);
+        });
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: defaultParams.webhook,
+            headers: new Headers(),
+        } as Response);
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                workflow_type: 'ExecuteInteractionWorkflow',
+                event_name: 'workflow_completed',
+                detail: { run_id: 'run-1' },
+            }),
+        );
+
+        expect(withApiVersion).toHaveBeenCalledWith(null);
+        expect(get).toHaveBeenCalledWith('run-1');
+    });
+
     it.each([
         defaultParams.webhook,
         { url: defaultParams.webhook },
-        { url: defaultParams.webhook, version: ApiVersions.COMPLETION_RESULT_V1 },
-    ])('should send the current POST format for webhook %j', async (webhook) => {
+        { url: defaultParams.webhook, version: ApiVersions.COMPLETION_RESULT_V1 - 1 },
+    ])('should send the legacy POST format for webhook %j', async (webhook) => {
         // Mock successful response
         const mockResponse = {
             ok: true,
@@ -157,18 +204,18 @@ describe('Webhook should be notified', () => {
         const payload = createTestPayload({ webhook });
         const res: NotifyWebhookResult = await testEnv.run(notifyWebhook, payload);
 
-        // Verify fetch was called with the current notification envelope
+        // Verify fetch was called with correct parameters (old format wraps detail in result)
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -202,18 +249,18 @@ describe('Webhook should be notified', () => {
             nonRetryable: false,
         });
 
-        // Verify fetch was called with the current notification envelope
+        // Verify fetch was called with correct parameters (old format wraps detail in result)
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -280,21 +327,84 @@ describe('Webhook should be notified', () => {
         // Expect the function to throw the network error
         await expect(testEnv.run(notifyWebhook, payload)).rejects.toThrow('Network request failed');
 
-        // Verify fetch was called with the current notification envelope
+        // Verify fetch was called with correct parameters (old format wraps detail in result)
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
+    });
+
+    it('returns the called URL without its credential, since the result is recorded in the run history', async () => {
+        const secret = 'callback-secret-0042';
+        const webhook = `https://receiver.example.com/hooks/done?recordId=r-1&apiKey=${secret}`;
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: webhook,
+            headers: new Headers(),
+        } as unknown as Response);
+
+        const result = await testEnv.run(notifyWebhook, createTestPayload({ webhook }));
+
+        expect(result).toEqual({
+            status: 200,
+            message: 'OK',
+            url: 'https://receiver.example.com/hooks/done?recordId=r-1&apiKey=[redacted]',
+        });
+    });
+
+    it('logs a non-2xx answer with the receiver, the tenant and the status, never the URL credential', async () => {
+        const warn = vi.spyOn(log, 'warn');
+        const secret = 'callback-secret-0042';
+        const webhook = `https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=${secret}`;
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 404,
+            statusText: 'Not Found',
+            url: webhook,
+            headers: new Headers(),
+            body: new Response('{"status":404,"message":"doc-1"}').body,
+        } as unknown as Response);
+        const payload = {
+            ...createTestPayload({ webhook }),
+            account_id: 'a1b2c3d4e5f6a7b8c9aa1111',
+            project_id: 'f6e5d4c3b2a1f0e9d8cb2222',
+        };
+
+        const error = await testEnv.run(notifyWebhook, payload).catch((err: unknown) => err);
+
+        expect(String((error as Error).message)).not.toContain(secret);
+        expect(warn).toHaveBeenCalledWith(
+            'Webhook endpoint returned an error - 404 Not Found',
+            expect.objectContaining({
+                event: 'webhook_delivery_failed',
+                failure_type: 'http_status',
+                status: 404,
+                url: 'https://receiver.example.com/hooks/done?recordId=r-1&event=&apiKey=[redacted]',
+                workflow_id: 'wf_id',
+                workflow_type: 'wfFuncName',
+                event_name: 'completed',
+                attempt: 1,
+                vertesia: {
+                    account_id: 'a1b2c3d4e5f6a7b8c9aa1111',
+                    project_id: 'f6e5d4c3b2a1f0e9d8cb2222',
+                    tenant_id: 'aa1111_cb2222',
+                },
+            }),
+        );
+        expect(JSON.stringify(warn.mock.calls)).not.toContain(secret);
+        warn.mockRestore();
     });
 
     it('warns with the network cause when the endpoint cannot be reached', async () => {
@@ -313,7 +423,13 @@ describe('Webhook should be notified', () => {
 
         expect(warn).toHaveBeenCalledWith(
             'An error occurred while notifying webhook',
-            expect.objectContaining({ error: 'fetch failed', cause: 'ECONNREFUSED', workflow_id: 'wf_id' }),
+            expect.objectContaining({
+                event: 'webhook_delivery_failed',
+                failure_type: 'unreachable',
+                error: 'fetch failed',
+                cause: 'ECONNREFUSED',
+                workflow_id: 'wf_id',
+            }),
         );
         expect(errorLog).not.toHaveBeenCalled();
         warn.mockRestore();
@@ -345,6 +461,51 @@ describe('Webhook should be notified', () => {
         expect(warn).not.toHaveBeenCalledWith('An error occurred while notifying webhook', expect.anything());
         warn.mockRestore();
         errorLog.mockRestore();
+    });
+
+    it.each([
+        [
+            'validation_unavailable',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { statusCode: 503 })),
+        ],
+        [
+            'url_validation',
+            'warn',
+            () => mockValidateUrl.mockRejectedValueOnce(new Error('Access to internal hosts is not allowed')),
+        ],
+        [
+            'redirect_blocked',
+            'warn',
+            () =>
+                mockFetch.mockResolvedValueOnce(
+                    new Response(null, { status: 302, headers: { Location: 'https://example.com/elsewhere' } }),
+                ),
+        ],
+        [
+            'request_error',
+            'error',
+            () =>
+                mockFetch.mockRejectedValueOnce(
+                    new TypeError('Headers.append: "Bad Header" is an invalid header name.'),
+                ),
+        ],
+    ] as const)('logs failure_type %s on the failed delivery', async (failureType, level, arrange) => {
+        const spy = vi.spyOn(log, level);
+        try {
+            arrange();
+            await testEnv.run(notifyWebhook, createTestPayload()).catch(() => undefined);
+            expect(spy).toHaveBeenCalledWith(
+                expect.any(String),
+                expect.objectContaining({
+                    event: 'webhook_delivery_failed',
+                    failure_type: failureType,
+                    workflow_id: 'wf_id',
+                }),
+            );
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('should block URLs rejected by central URL validation', async () => {
@@ -406,14 +567,14 @@ describe('Webhook should be notified', () => {
         expect(mockFetch).toHaveBeenCalledWith(defaultParams.webhook, {
             method: 'POST',
             body: JSON.stringify({
-                workflow_id: 'wf_id',
-                workflow_name: 'wfFuncName',
-                workflow_run_id: 'wf_run_id',
-                event_name: 'completed',
-                detail: { message: 'Hello World' },
+                workflowId: 'wf_id',
+                runId: 'wf_run_id',
+                status: 'completed',
+                result: { message: 'Hello World' },
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -620,12 +781,9 @@ describe('Webhook should be notified', () => {
         };
         mockFetch.mockResolvedValueOnce(mockResponse as Response);
 
-        // Explicitly pin an older version to retain the legacy format
+        // Create payload with string webhook (old format) and undefined detail
         const payload = createTestPayload({
-            webhook: {
-                url: 'https://vertesia.test',
-                version: ApiVersions.COMPLETION_RESULT_V1 - 1,
-            },
+            webhook: 'https://vertesia.test',
             detail: undefined,
             event_name: 'workflow_completed',
         });
@@ -656,5 +814,180 @@ describe('Webhook should be notified', () => {
             message: 'OK',
             url: 'https://vertesia.test',
         });
+    });
+});
+
+describe('Standard Webhooks signature', () => {
+    const KEY = Buffer.alloc(32, 7);
+
+    function hmac(id: string, timestamp: number, body: string): string {
+        return createHmac('sha256', KEY).update(`${id}.${timestamp}.${body}`).digest('base64');
+    }
+
+    function createSigner(registered = true) {
+        const requests: WebhookDeliverySignRequest[] = [];
+        const signer: WebhookDeliverySigner = async (request) => {
+            requests.push(request);
+            if (!registered && !request.signing) return undefined;
+            return {
+                'webhook-id': request.webhook_id,
+                'webhook-timestamp': String(request.timestamp),
+                'webhook-signature': `v1,${hmac(request.webhook_id, request.timestamp, request.body)}`,
+            };
+        };
+        return { signer, requests };
+    }
+
+    function okResponse(): Response {
+        return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: defaultParams.webhook,
+            headers: new Headers(),
+        } as Response;
+    }
+
+    function sentRequest(call = 0): { body: string; headers: Record<string, string> } {
+        const init = mockFetch.mock.calls[call]?.[1] as RequestInit;
+        return { body: init.body as string, headers: init.headers as Record<string, string> };
+    }
+
+    afterEach(() => {
+        setWebhookDeliverySigner(undefined);
+        vi.useRealTimers();
+    });
+
+    it('signs a workflow notification with a delivery id per run and event', async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        const { body, headers } = sentRequest();
+        expect(requests).toEqual([
+            expect.objectContaining({
+                account_id: 'unset',
+                project_id: 'unset',
+                studio_url: 'http://mock-studio',
+                url: defaultParams.webhook,
+                webhook_id: 'wf_run_id:completed',
+                body,
+            }),
+        ]);
+        expect(requests[0]).not.toHaveProperty('signing');
+        expect(headers['webhook-id']).toBe('wf_run_id:completed');
+        expect(headers['X-Vertesia-Delivery-Id']).toBe('wf_run_id:completed');
+        expect(headers['webhook-signature']).toBe(
+            `v1,${hmac('wf_run_id:completed', Number(headers['webhook-timestamp']), body)}`,
+        );
+    });
+
+    it('signs each attempt with its own time', async () => {
+        const { signer } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValue(okResponse());
+        vi.useFakeTimers({ toFake: ['Date'] });
+
+        vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+        await testEnv.run(notifyWebhook, createTestPayload());
+        vi.setSystemTime(new Date('2026-12-01T01:00:00Z'));
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        const [first, second] = [sentRequest(0).headers, sentRequest(1).headers];
+        expect(Number(second['webhook-timestamp']) - Number(first['webhook-timestamp'])).toBe(3600);
+        expect(second['webhook-id']).toBe(first['webhook-id']);
+    });
+
+    it('passes the subscription generations and keeps the delivery id the event bus set', async () => {
+        const { signer, requests } = createSigner(false);
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+        const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g2', 'g1'], grant: 'v1.1.abc' };
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                body: '{"event_id":"e1"}',
+                headers: { 'X-Vertesia-Delivery-Id': '6650a1b2c3d4e5f601234567' },
+                signing,
+            }),
+        );
+
+        expect(requests[0]).toMatchObject({ webhook_id: '6650a1b2c3d4e5f601234567', signing });
+        expect(sentRequest().headers['webhook-id']).toBe('6650a1b2c3d4e5f601234567');
+    });
+
+    it('drops webhook-* headers the caller set, signed or not', async () => {
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                headers: {
+                    'Webhook-Signature': 'v1,forged',
+                    'WEBHOOK-ID': 'x',
+                    'Webhook-Challenge': 'c2VudCBieSB0aGUgY2FsbGVy',
+                    'X-Custom': 'kept',
+                },
+            }),
+        );
+
+        const { headers } = sentRequest();
+        const names = Object.keys(headers).map((name) => name.toLowerCase());
+        expect(names).not.toContain('webhook-signature');
+        expect(names).not.toContain('webhook-id');
+        expect(names).not.toContain('webhook-challenge');
+        expect(headers['X-Custom']).toBe('kept');
+    });
+
+    it('sends a notification to an unregistered URL unsigned', async () => {
+        setWebhookDeliverySigner(createSigner(false).signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it("never signs an unsigned subscription's delivery, even to a registered URL", async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload({ body: '{"event_id":"e1"}', unsigned: true }));
+
+        expect(requests).toEqual([]);
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it('never signs a raw body with a notification secret, even one scheduled without the unsigned flag', async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload({ body: '{"event_id":"e1"}' }));
+
+        expect(requests).toEqual([]);
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it('never sends a signed subscription unsigned', async () => {
+        const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g1'] };
+
+        await expect(testEnv.run(notifyWebhook, createTestPayload({ signing }))).rejects.toThrow('no signer');
+        setWebhookDeliverySigner(async () => undefined);
+        await expect(testEnv.run(notifyWebhook, createTestPayload({ signing }))).rejects.toThrow('no signature');
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('fails the attempt without calling the receiver when signing fails', async () => {
+        setWebhookDeliverySigner(async () => {
+            throw new Error('studio unavailable');
+        });
+
+        await expect(testEnv.run(notifyWebhook, createTestPayload())).rejects.toThrow('studio unavailable');
+        expect(mockFetch).not.toHaveBeenCalled();
     });
 });

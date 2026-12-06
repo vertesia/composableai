@@ -1,16 +1,22 @@
-import { ApplicationFailure, log } from '@temporalio/activity';
-import { decodeJWT, VertesiaClient } from '@vertesia/client';
+import { ApplicationFailure, Context, log } from '@temporalio/activity';
+import { decodeJWT } from '@vertesia/client';
 import {
     ApiVersions,
     type DSLActivityExecutionPayload,
     type DSLActivitySpec,
+    getTenantId,
     type WebHookSpec,
     type WorkflowExecutionBaseParams,
 } from '@vertesia/common';
 import { setupActivity } from '../dsl/setup/ActivityContext.js';
 import { WorkflowParamNotFoundError } from '../errors.js';
 import { safeFetch, URLValidationError } from '../security/ssrf.js';
-import { getVertesiaClientOptions } from '../utils/client.js';
+import { getVertesiaClient } from '../utils/client.js';
+import {
+    getWebhookDeliverySigner,
+    signWebhookRequest,
+    type WebhookSigningReference,
+} from '../utils/webhookDeliverySigner.js';
 import { webhookLogTarget } from '../utils/webhookLogTarget.js';
 
 export { webhookLogTarget };
@@ -29,6 +35,10 @@ export interface NotifyWebhookParams {
     timeout_ms?: number;
     /** Authenticate a trusted app-hook request with the workflow token. */
     auth_mode?: 'vertesia';
+    /** The secret generations of a signed event-bus subscription: the request is never sent unsigned. */
+    signing?: WebhookSigningReference;
+    /** An event-bus delivery of an unsigned subscription: never signed, even for a registered notification URL. */
+    unsigned?: boolean;
 }
 
 export interface WebhookNotificationPayload {
@@ -104,6 +114,56 @@ function isNonRetryableUrlValidationError(error: unknown): boolean {
     return /blocked|not allowed|forbidden|invalid url|internal hosts|private network|metadata/i.test(message);
 }
 
+/** The `event` of every log line for a webhook delivery that did not succeed, for monitors and searches. */
+export const WEBHOOK_DELIVERY_FAILED_EVENT = 'webhook_delivery_failed';
+
+/**
+ * Why a delivery failed. `validation_unavailable` (our URL check could not run) and `request_error` (fetch refused the
+ * request before it left) are Vertesia's side; the others are the receiver or its URL.
+ */
+type WebhookFailureType =
+    | 'validation_unavailable'
+    | 'url_validation'
+    | 'redirect_blocked'
+    | 'request_error'
+    | 'unreachable'
+    | 'http_status';
+
+/**
+ * The fields of a failed-delivery log line. The activity logger carries the workflow, not the tenant, so
+ * the account, project and tenant are set here under the same `vertesia.*` names the servers log, and the
+ * line can be grouped by customer and receiver without reading the workflow history.
+ */
+function deliveryFailureFields(
+    payload: DSLActivityExecutionPayload<NotifyWebhookParams>,
+    params: NotifyWebhookParams,
+    url: string,
+    failure_type: WebhookFailureType,
+): Record<string, unknown> {
+    let attempt: number | undefined;
+    try {
+        attempt = Context.current().info.attempt;
+    } catch {
+        attempt = undefined;
+    }
+    const { account_id, project_id } = payload;
+    return {
+        event: WEBHOOK_DELIVERY_FAILED_EVENT,
+        failure_type,
+        url,
+        workflow_id: params.workflow_id,
+        workflow_run_id: params.workflow_run_id,
+        workflow_type: params.workflow_type,
+        event_name: params.event_name,
+        attempt,
+        vertesia: {
+            account_id,
+            project_id,
+            ...(account_id && project_id ? { tenant_id: getTenantId(account_id, project_id) } : {}),
+        },
+    };
+}
+
 export async function notifyWebhook(
     payload: DSLActivityExecutionPayload<NotifyWebhookParams>,
 ): Promise<NotifyWebhookResult> {
@@ -128,17 +188,13 @@ export async function notifyWebhook(
         const message = err instanceof Error ? err.message : String(err);
         if (!isNonRetryableUrlValidationError(err)) {
             log.warn('URL validation preflight failed; retrying webhook notification', {
-                url: logTarget,
-                workflow_id: params.workflow_id,
-                workflow_run_id: params.workflow_run_id,
+                ...deliveryFailureFields(payload, params, logTarget, 'validation_unavailable'),
                 error: message,
             });
             throw err;
         }
         log.warn('URL validation blocked webhook endpoint', {
-            url: logTarget,
-            workflow_id: params.workflow_id,
-            workflow_run_id: params.workflow_run_id,
+            ...deliveryFailureFields(payload, params, logTarget, 'url_validation'),
             error: message,
         });
         throw ApplicationFailure.create({
@@ -160,6 +216,26 @@ export async function notifyWebhook(
     }
     const body = params.body ?? (hasBody ? await createRequestBody(payload, params, version) : undefined);
 
+    // Signed on every attempt, with this attempt's time, so a retry hours later still verifies. A notification to a
+    // URL that is not a registered endpoint goes out unsigned; a signed subscription never does: a signer failure is
+    // thrown and retried.
+    const signed = await signWebhookRequest({
+        signer: getWebhookDeliverySigner(),
+        headers,
+        url: target_url,
+        body: body ?? '',
+        account_id: payload.account_id,
+        project_id: payload.project_id,
+        ...(payload.config?.studio_url ? { studio_url: payload.config.studio_url } : {}),
+        workflow_run_id: params.workflow_run_id,
+        event_name: params.event_name,
+        ...(params.signing ? { signing: params.signing } : {}),
+        // A raw body is the caller's, not a notification this activity formatted: never signed with a notification
+        // endpoint's secret. This also covers an event-bus delivery scheduled before the `unsigned` flag existed.
+        ...(params.unsigned || params.body !== undefined ? { unsigned: true } : {}),
+    });
+    log.debug(signed ? 'Webhook request signed' : 'Webhook request sent unsigned', { url: logTarget });
+
     log.debug('Notifying webhook', { url: logTarget });
     const timeoutMs = typeof params.timeout_ms === 'number' && params.timeout_ms > 0 ? params.timeout_ms : undefined;
     const controller = timeoutMs ? new AbortController() : undefined;
@@ -174,9 +250,7 @@ export async function notifyWebhook(
         }).catch((err: unknown) => {
             if (err instanceof URLValidationError) {
                 log.warn('Redirect blocked on webhook endpoint', {
-                    url: logTarget,
-                    workflow_id: params.workflow_id,
-                    workflow_run_id: params.workflow_run_id,
+                    ...deliveryFailureFields(payload, params, logTarget, 'redirect_blocked'),
                     error: err.message,
                 });
                 throw ApplicationFailure.create({
@@ -184,14 +258,13 @@ export async function notifyWebhook(
                     nonRetryable: true,
                 });
             }
+            const transport = isEndpointTransportFailure(err);
             const failure = {
-                url: logTarget,
-                workflow_id: params.workflow_id,
-                workflow_run_id: params.workflow_run_id,
+                ...deliveryFailureFields(payload, params, logTarget, transport ? 'unreachable' : 'request_error'),
                 // The activity logger does not serialize an Error, so the cause rides as text.
                 ...describeFetchFailure(err),
             };
-            if (!isEndpointTransportFailure(err)) {
+            if (!transport) {
                 // fetch rejected before reaching the receiver (e.g. an invalid header): the request is ours.
                 log.error('An error occurred while notifying webhook', failure);
                 throw err;
@@ -215,7 +288,8 @@ export async function notifyWebhook(
 
     if (!res.ok) {
         log.warn(`Webhook endpoint returned an error - ${res.status} ${res.statusText}`, {
-            url: logTarget,
+            ...deliveryFailureFields(payload, params, logTarget, 'http_status'),
+            status: res.status,
         });
 
         // Try to get response payload for error message
@@ -237,7 +311,9 @@ export async function notifyWebhook(
         });
     }
 
-    return { status: res.status, message: res.statusText, url: res.url };
+    // The result is recorded in the run's history and returned by the notification workflow: the redacted URL, never
+    // the receiver's credential. Redirects are refused, so it is the URL that was called.
+    return { status: res.status, message: res.statusText, url: logTarget };
 }
 
 /** Upper bound on how much of a non-2xx webhook response is read into the error message. */
@@ -331,8 +407,10 @@ async function createRequestBody(
     params: NotifyWebhookParams,
     api_version: number | undefined,
 ): Promise<string> {
-    // Like request payload validation, an omitted version selects the current API format.
-    if (api_version !== undefined && Number(api_version) < ApiVersions.COMPLETION_RESULT_V1) {
+    // A webhook without a version keeps the legacy body: deployed receivers registered plain URLs and
+    // parse {workflowId, runId, status, result}. Only a webhook that names COMPLETION_RESULT_V1 or
+    // later gets the current envelope.
+    if (api_version === undefined || Number(api_version) < ApiVersions.COMPLETION_RESULT_V1) {
         return createOldRequestBody(payload, params);
     } else {
         return createLatestRequestBody(payload, params, api_version);
@@ -373,8 +451,8 @@ function getVersionedVertesiaClient(
     payload: WorkflowExecutionBaseParams<unknown>,
     version: string | number | undefined | null,
 ) {
-    // set the api version header
-    return new VertesiaClient(getVertesiaClientOptions(payload)).withApiVersion(version ? String(version) : null);
+    // The activity's client, with the headers its run adds (its workload proof), then the api version header
+    return getVertesiaClient(payload).withApiVersion(version ? String(version) : null);
 }
 
 // ----------------- Compatibility code -----------------

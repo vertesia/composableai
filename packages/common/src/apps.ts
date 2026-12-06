@@ -306,6 +306,10 @@ export type AppScaffoldSourceMode = Wire.AppScaffoldSourceMode;
 export type StartAppScaffoldRequest = Wire.StartAppScaffoldRequest;
 
 export type StartAppScaffoldResponse = Wire.StartAppScaffoldResponse;
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = Wire.AppScaffoldDevelopmentTaskRequest;
+/** The first development task of a scaffolded app, as the scaffold started it. */
+export type AppScaffoldDevelopmentTask = Wire.AppScaffoldDevelopmentTask;
 
 export type AppGithubConfiguration = Wire.AppGithubConfiguration;
 export type StartAppGithubAuthorizationResponse = Wire.StartAppGithubAuthorizationResponse;
@@ -439,6 +443,18 @@ export type AppDevelopmentTaskList = Wire.AppDevelopmentTaskList;
 
 /** Development task details, including the latest parent assistant run when one exists. */
 export type AppDevelopmentTaskDetails = Wire.AppDevelopmentTaskDetails;
+
+/** Whether the work of a development task is done, as opposed to whether a run ended. */
+export type AppDevelopmentTaskOutcomeState = Wire.AppDevelopmentTaskOutcomeState;
+
+/** Whether a development task's work is done, read from the run that does the work. */
+export type AppDevelopmentTaskOutcome = Wire.AppDevelopmentTaskOutcome;
+
+/** The version built from a development task's work. */
+export type AppDevelopmentTaskVersion = Wire.AppDevelopmentTaskVersion;
+
+/** How to start a development task again as it was, when the platform stopped its work. */
+export type AppDevelopmentTaskRetry = Wire.AppDevelopmentTaskRetry;
 
 /** Request to create a branch from an existing branch, tag, or commit. */
 export type CreateAppRepoBranchRequest = Wire.CreateAppRepoBranchRequest;

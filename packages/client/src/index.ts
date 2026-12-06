@@ -2,13 +2,17 @@ import type { AsyncExecutionResult } from '@vertesia/common';
 
 export type { EnableEnvironmentModelPayload, OrphanedAppInstallation } from '@vertesia/common';
 export { getOAuthPermissionScopes, Permission } from '@vertesia/common';
+export * from './AppTaskStart.js';
+export * from './AppVersionSummary.js';
 export * from './client.js';
 export { default as DelegationGrantsApi } from './DelegationGrantsApi.js';
 export type { ExecuteInteractionRequestOptions } from './execute.js';
+export * from './federation.js';
 export type { GroupsQueryOptions } from './GroupsApi.js';
 export * from './InteractionBase.js';
 export * from './InteractionOutput.js';
 export * from './managed-sse.js';
+export { default as NotificationSigningApi } from './NotificationSigningApi.js';
 export { default as OAuthClientsApi } from './OAuthClientsApi.js';
 export { default as OAuthGrantsApi } from './OAuthGrantsApi.js';
 export { default as OAuthProvidersApi } from './OAuthProvidersApi.js';
@@ -18,6 +22,9 @@ export type { ComputePromptFacetsResponse, ListInteractionsResponse } from './Pr
 export { default as RemoteMcpConnectionsApi } from './RemoteMcpConnectionsApi.js';
 export type { ComputeRunFacetsResponse, FilterOption } from './RunsApi.js';
 export { default as SecretsApi } from './SecretsApi.js';
+export { default as SharePointEntryApi } from './SharePointEntryApi.js';
+export { SharePointLibrariesApi } from './SharePointLibrariesApi.js';
+export { default as SharePointOnboardingApi } from './SharePointOnboardingApi.js';
 export * from './StreamSource.js';
 export * from './store/index.js';
 export { default as ViewsApi } from './ViewsApi.js';

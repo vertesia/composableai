@@ -22,6 +22,7 @@ import {
 import { PromptSegmentDefType, PromptStatus, TemplateType } from '../prompt.js';
 import { AgentToolApprovalModes } from '../store/agent-approval.js';
 import { LlmCallType } from '../workflow-analytics.js';
+import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { ProjectRefSchema } from './apikey.js';
 import { ExecutionEnvironmentRefSchema } from './environment.js';
 import { InferenceProfileIdSchema, InferenceProfileSnapshotSchema } from './inference-profile.js';
@@ -866,6 +867,8 @@ export const ResolvedRuntimeConfigSchema = z
     })
     .meta({ id: 'ResolvedRuntimeConfig', description: 'Resolved runtime configuration for an interaction' });
 
+export { AgentA2AOptionsSchema };
+
 export const AgentRunnerOptionsSchema = z
     .strictObject({
         is_agent: z
@@ -925,6 +928,10 @@ export const AgentRunnerOptionsSchema = z
         budget: AgentBudgetConfigurationSchema.meta({
             description:
                 "Per-agent token budget. Field-wise it overrides the project's `configuration.agent.budget`; the per-run `budget` wins over both.",
+        }).optional(),
+        a2a: AgentA2AOptionsSchema.meta({
+            description:
+                'A2A exposure of this agent. Only used when is_agent is true. An agent is not exposed unless `a2a.enabled` is true.',
         }).optional(),
     })
     .meta({

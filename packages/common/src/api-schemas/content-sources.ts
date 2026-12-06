@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import {
+    CONTENT_SOURCE_FILE_READ_MAX_BYTES,
+    CONTENT_SOURCE_MAX_SAMPLE_ITEM_IDS,
     CONTENT_SOURCE_MAX_SAMPLE_PERCENT,
     CONTENT_SOURCE_MAX_SYNC_INTERVAL_MINUTES,
     CONTENT_SOURCE_MIN_SAMPLE_PERCENT,
     CONTENT_SOURCE_MIN_SYNC_INTERVAL_MINUTES,
     CONTENT_SOURCE_REPORT_MAX_LIMIT,
     CONTENT_SOURCE_REPORT_ROUNDS,
+    CONTENT_SOURCE_SAMPLE_ITEM_IDS_GUARD_PERCENT,
     CONTENT_SOURCE_SAMPLE_MAX_LIMIT,
 } from '../content-sources.js';
 import { OBJECT_ID_PATTERN } from './schema-primitives.js';
@@ -21,6 +24,16 @@ export const ContentSourceSyncSettingsSchema = z
             .min(CONTENT_SOURCE_MIN_SYNC_INTERVAL_MINUTES)
             .max(CONTENT_SOURCE_MAX_SYNC_INTERVAL_MINUTES)
             .meta({ description: 'Minutes between two scheduled syncs, from one scheduled time to the next.' }),
+        notifications: z
+            .boolean()
+            .meta({
+                description:
+                    'Also sync as soon as the system notifies a change, instead of waiting for the next scheduled ' +
+                    'sync. Off unless set to `true`. Needs `enabled`, a system that sends change notifications ' +
+                    '(SharePoint) and a region where they are available: the status says whether they are active. ' +
+                    'When absent in an update, the stored value is kept.',
+            })
+            .optional(),
     })
     .meta({
         id: 'ContentSourceSyncSettings',
@@ -35,15 +48,38 @@ export const SharePointContentSourcePermissionsSchema = z
     .strictObject({
         mode: z.literal('source'),
         entra_tenant_id: z.uuid(),
-        scim_connection_id: z.string().regex(OBJECT_ID_PATTERN),
-        permission_reader_provider_id: z.string().regex(OBJECT_ID_PATTERN),
+        scim_connection_id: z.string().regex(OBJECT_ID_PATTERN).optional().meta({
+            description: 'Optional verified Entra SCIM connection. Required for tenant_group_id.',
+        }),
         tenant_group_id: z.string().regex(OBJECT_ID_PATTERN).optional(),
         refresh_minutes: z.number().int().min(15).max(1440).optional(),
         max_stale_hours: z.number().int().min(1).max(168).optional(),
     })
     .meta({ id: 'SharePointContentSourcePermissions' });
-export const ContentSourcePermissionSettingsSchema = z
+export const GoogleDriveContentSourcePermissionsSchema = z
+    .strictObject({
+        mode: z.literal('source'),
+        provider: z.literal('google-drive'),
+        scim_connection_id: z.string().regex(OBJECT_ID_PATTERN),
+        refresh_minutes: z.number().int().min(15).max(1440).optional(),
+        max_stale_hours: z.number().int().min(1).max(168).optional(),
+    })
+    .meta({ id: 'GoogleDriveContentSourcePermissions' });
+
+export const SharePointPermissionOptionsSchema = z
     .union([ProjectContentSourcePermissionsSchema, SharePointContentSourcePermissionsSchema])
+    .meta({ id: 'SharePointPermissionOptions' });
+
+export const GoogleDrivePermissionOptionsSchema = z
+    .union([ProjectContentSourcePermissionsSchema, GoogleDriveContentSourcePermissionsSchema])
+    .meta({ id: 'GoogleDrivePermissionOptions' });
+
+export const ContentSourcePermissionSettingsSchema = z
+    .union([
+        ProjectContentSourcePermissionsSchema,
+        SharePointContentSourcePermissionsSchema,
+        GoogleDriveContentSourcePermissionsSchema,
+    ])
     .meta({ id: 'ContentSourcePermissionSettings' });
 
 export const ContentSourcePermissionStatusSchema = z
@@ -71,6 +107,13 @@ const SAMPLE_PERCENT_DESCRIPTION =
 
 const samplePercent = z.number().int().min(CONTENT_SOURCE_MIN_SAMPLE_PERCENT).max(CONTENT_SOURCE_MAX_SAMPLE_PERCENT);
 
+const SAMPLE_ITEM_IDS_DESCRIPTION =
+    'Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned ' +
+    `them, at most ${CONTENT_SOURCE_MAX_SAMPLE_ITEM_IDS}. A file outside the list is not imported, and its document ` +
+    'is deleted if it has one.';
+
+const sampleItemIds = z.array(z.string().min(1)).min(1).max(CONTENT_SOURCE_MAX_SAMPLE_ITEM_IDS);
+
 const commonSourceFields = {
     id: z.string(),
     name: z.string(),
@@ -87,7 +130,15 @@ const commonSourceFields = {
         .optional(),
     sync: ContentSourceSyncSettingsSchema,
     sample_percent: samplePercent
-        .meta({ description: `${SAMPLE_PERCENT_DESCRIPTION} Absent when the source syncs every file.` })
+        .meta({
+            description:
+                `${SAMPLE_PERCENT_DESCRIPTION} Absent when the source syncs every file. ` +
+                `${CONTENT_SOURCE_SAMPLE_ITEM_IDS_GUARD_PERCENT} beside \`sample_item_ids\`, for clients that ` +
+                'predate the list: the list decides.',
+        })
+        .optional(),
+    sample_item_ids: sampleItemIds
+        .meta({ description: `${SAMPLE_ITEM_IDS_DESCRIPTION} Absent unless the sample is of chosen files.` })
         .optional(),
     created_by: z.string().optional(),
     updated_by: z.string().optional(),
@@ -99,7 +150,12 @@ export const SharePointContentSourceSchema = z
     .strictObject({
         ...commonSourceFields,
         type: z.literal('sharepoint'),
-        permissions: ContentSourcePermissionSettingsSchema.optional(),
+        oauth_provider_id: commonSourceFields.oauth_provider_id.optional(),
+        reader_mode: z.enum(['organization', 'delegated']).optional().meta({
+            description:
+                'The managed library uses its organization reader or a delegated trial reader, without a project OAuth provider.',
+        }),
+        permissions: SharePointPermissionOptionsSchema.optional(),
         site_url: z.string().meta({ description: 'The SharePoint site URL the source was created from.' }),
         site_id: z.string().meta({ description: 'The Microsoft Graph site ID.' }),
         drive_id: z.string().meta({ description: 'The Microsoft Graph drive ID of the document library.' }),
@@ -131,8 +187,52 @@ export const BoxContentSourceSchema = z
             'copy.',
     });
 
+export const SingleGoogleDriveSelectionSchema = z
+    .strictObject({
+        mode: z.literal('single'),
+        drive_id: z.string().regex(/^[A-Za-z0-9_-]{1,256}$/),
+    })
+    .meta({ id: 'SingleGoogleDriveSelection' });
+
+export const AllGoogleDrivesSelectionSchema = z
+    .strictObject({ mode: z.literal('all') })
+    .meta({ id: 'AllGoogleDrivesSelection' });
+
+export const GoogleDriveSelectionSchema = z
+    .discriminatedUnion('mode', [SingleGoogleDriveSelectionSchema, AllGoogleDrivesSelectionSchema])
+    .meta({ id: 'GoogleDriveSelection' });
+
+export const GoogleDriveReaderConfigSchema = z
+    .strictObject({
+        audience: z
+            .string()
+            .regex(
+                /^\/\/iam\.googleapis\.com\/projects\/[0-9]+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+$/,
+            ),
+        service_account: z.string().regex(/^[a-z0-9-]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$/),
+    })
+    .meta({ id: 'GoogleDriveReaderConfig' });
+
+export const GoogleDriveReaderSchema = GoogleDriveReaderConfigSchema.extend({
+    id: z.string(),
+    issuer: z.string(),
+    subject: z.string(),
+}).meta({ id: 'GoogleDriveReader' });
+
+export const GoogleDriveContentSourceSchema = z
+    .strictObject({
+        ...commonSourceFields,
+        type: z.literal('google-drive'),
+        reader_binding_id: z.string().regex(OBJECT_ID_PATTERN),
+        selection: GoogleDriveSelectionSchema,
+        permissions: GoogleDrivePermissionOptionsSchema.optional(),
+        parent_source_id: z.string().optional(),
+    })
+    .omit({ oauth_provider_id: true })
+    .meta({ id: 'GoogleDriveContentSource' });
+
 export const ExternalContentSourceSchema = z
-    .discriminatedUnion('type', [SharePointContentSourceSchema, BoxContentSourceSchema])
+    .discriminatedUnion('type', [SharePointContentSourceSchema, BoxContentSourceSchema, GoogleDriveContentSourceSchema])
     .meta({
         id: 'ExternalContentSource',
         description: 'A folder of an external content system whose files are synced into the project without copies.',
@@ -163,7 +263,14 @@ const commonCreateFields = {
         description: 'Defaults to scheduled sync disabled, every 60 minutes once enabled.',
     }),
     sample_percent: samplePercent
-        .meta({ description: `${SAMPLE_PERCENT_DESCRIPTION} Leave out to sync every file.` })
+        .meta({
+            description: `${SAMPLE_PERCENT_DESCRIPTION} Leave out to sync every file. Not with \`sample_item_ids\`.`,
+        })
+        .optional(),
+    sample_item_ids: sampleItemIds
+        .meta({
+            description: `${SAMPLE_ITEM_IDS_DESCRIPTION} Leave out to sync every file. Not with \`sample_percent\`.`,
+        })
         .optional(),
 };
 
@@ -171,7 +278,14 @@ export const CreateSharePointContentSourcePayloadSchema = z
     .strictObject({
         ...commonCreateFields,
         type: z.literal('sharepoint'),
-        permissions: ContentSourcePermissionSettingsSchema.optional(),
+        oauth_provider_id: commonCreateFields.oauth_provider_id.optional().meta({
+            description:
+                'Required for a project OAuth source. Omitted for trusted registration of an organization-managed library.',
+        }),
+        sharepoint_library_binding_id: z.string().regex(OBJECT_ID_PATTERN).optional().meta({
+            description: 'The approved SharePoint library binding this source is registered for.',
+        }),
+        permissions: SharePointPermissionOptionsSchema.optional(),
         site_url: z.string().min(1).meta({
             description: 'The SharePoint site URL, e.g. `https://contoso.sharepoint.com/sites/legal`.',
         }),
@@ -213,8 +327,23 @@ export const CreateBoxContentSourcePayloadSchema = z
             '`box_subject_type` and `box_subject_id`.',
     });
 
+export const CreateGoogleDriveContentSourcePayloadSchema = z
+    .strictObject({
+        ...commonCreateFields,
+        type: z.literal('google-drive'),
+        reader_binding_id: z.string().regex(OBJECT_ID_PATTERN),
+        selection: GoogleDriveSelectionSchema,
+        permissions: GoogleDrivePermissionOptionsSchema.optional(),
+    })
+    .omit({ oauth_provider_id: true })
+    .meta({ id: 'CreateGoogleDriveContentSourcePayload' });
+
 export const CreateContentSourcePayloadSchema = z
-    .discriminatedUnion('type', [CreateSharePointContentSourcePayloadSchema, CreateBoxContentSourcePayloadSchema])
+    .discriminatedUnion('type', [
+        CreateSharePointContentSourcePayloadSchema,
+        CreateBoxContentSourcePayloadSchema,
+        CreateGoogleDriveContentSourcePayloadSchema,
+    ])
     .meta({
         id: 'CreateContentSourcePayload',
         description:
@@ -224,6 +353,7 @@ export const CreateContentSourcePayloadSchema = z
 
 export const UpdateContentSourcePayloadSchema = z
     .strictObject({
+        selection: GoogleDriveSelectionSchema.optional(),
         name: z.string().min(1).max(CONTENT_SOURCE_NAME_MAX_LENGTH).optional(),
         description: z.string().optional(),
         sync: ContentSourceSyncSettingsSchema.optional(),
@@ -231,10 +361,18 @@ export const UpdateContentSourcePayloadSchema = z
             .nullable()
             .meta({
                 description:
-                    `${SAMPLE_PERCENT_DESCRIPTION} \`null\` removes the sample, so that every file is synced. A ` +
+                    `${SAMPLE_PERCENT_DESCRIPTION} \`null\` removes the sample, of either kind, so that every file is synced. A ` +
                     'change, before or after the first sync, makes the next sync an import that lists the whole ' +
                     'folder: it imports the files that entered the sample and deletes the documents of those that ' +
-                    'left it.',
+                    'left it. A percentage replaces a sample of chosen files.',
+            })
+            .optional(),
+        sample_item_ids: sampleItemIds
+            .meta({
+                description:
+                    `${SAMPLE_ITEM_IDS_DESCRIPTION} The list replaces a percentage, and \`sample_percent: null\` ` +
+                    'removes either kind of sample; giving both fields in one request is refused. A change makes ' +
+                    'the next sync an import, as for `sample_percent`.',
             })
             .optional(),
         permissions: ContentSourcePermissionSettingsSchema.optional(),
@@ -333,6 +471,36 @@ export const ContentSourceSyncRoundSchema = z
     })
     .meta({ id: 'ContentSourceSyncRound' });
 
+export const ContentSourceNotificationStatusSchema = z
+    .strictObject({
+        state: z.enum(['active', 'unavailable']).meta({
+            description:
+                '`active` when the system notifies Vertesia of changes, so a change is synced within about a minute; ' +
+                '`unavailable` when the subscription could not be created or renewed, in which case the source ' +
+                'syncs on its schedule only and `error` says why.',
+        }),
+        expires_at: z
+            .string()
+            .meta({
+                format: 'date-time',
+                description: 'When the subscription ends unless it is renewed. It is renewed well before.',
+            })
+            .optional(),
+        last_notification_at: z
+            .string()
+            .meta({ format: 'date-time', description: 'When the system last notified a change.' })
+            .optional(),
+        error: z
+            .string()
+            .meta({ description: 'Why change notifications are unavailable, as the system reported it.' })
+            .optional(),
+    })
+    .meta({
+        id: 'ContentSourceNotificationStatus',
+        description:
+            "The state of a source's change notifications. The scheduled sync keeps running either way, as a fallback.",
+    });
+
 export const ContentSourceStatusSchema = z
     .strictObject({
         state: z.enum(['not_started', 'running', 'waiting', 'stopped']).meta({
@@ -341,6 +509,11 @@ export const ContentSourceStatusSchema = z
                 'source is being deleted.',
         }),
         permissions: ContentSourcePermissionStatusSchema.optional(),
+        notifications: ContentSourceNotificationStatusSchema.meta({
+            description:
+                "The state of the source's change notifications. Absent unless the source asks for them with " +
+                '`sync.notifications`, and before the first attempt to subscribe.',
+        }).optional(),
         current_round: ContentSourceSyncRoundSchema.optional(),
         last_round: ContentSourceSyncRoundSchema.optional(),
         recent_rounds: z
@@ -374,7 +547,7 @@ export const ContentSourceSummarySchema = z
         id: z.string(),
         name: z.string(),
         description: z.string().optional(),
-        type: z.enum(['sharepoint', 'box']),
+        type: z.enum(['sharepoint', 'box', 'google-drive']),
         location_root: commonSourceFields.location_root,
         site_url: z.string().meta({ description: 'SharePoint only: the site URL.' }).optional(),
         library_name: z.string().meta({ description: 'SharePoint only: the document library name.' }).optional(),
@@ -582,6 +755,53 @@ export const InspectContentSourceSamplePayloadSchema = z
         description:
             'The folder to read a sample of files from, through a content source’s connection. Defaults to what ' +
             'the source syncs in its own root, and to the top of another root.',
+    });
+
+const fileItemField = {
+    item_id: z.string().min(1).meta({ description: 'The file, as a sample returned its `id`.' }),
+};
+
+export const DiscoverContentSourceFilePayloadSchema = z
+    .strictObject({
+        ...discoverConnectionFields,
+        root_id: z.string().min(1).meta({
+            description:
+                'The document library of the file, as a sample returned its `root_id`. It must be a library of the site.',
+        }),
+        ...fileItemField,
+    })
+    .meta({
+        id: 'DiscoverContentSourceFilePayload',
+        description: 'A file of a document library to read without importing it. No content source needs to exist.',
+    });
+
+export const InspectContentSourceFilePayloadSchema = z.strictObject({ ...inspectRootField, ...fileItemField }).meta({
+    id: 'InspectContentSourceFilePayload',
+    description: 'A file to read without importing it, through a content source’s connection.',
+});
+
+export const ContentSourceFileDownloadSchema = z
+    .strictObject({
+        id: z.string(),
+        name: z.string(),
+        size: z.number().int().optional(),
+        mime_type: z.string().optional(),
+        too_large: z.boolean().meta({
+            description: `True when the file is larger than \`max_bytes\`: no download URL is given.`,
+        }),
+        max_bytes: z.number().int().meta({ description: 'The largest file a download URL is given for.' }),
+        download_url: z
+            .string()
+            .meta({
+                description:
+                    'The system’s short-lived, pre-authenticated URL of the file’s content. It grants access on its ' +
+                    'own: never store or log it. Absent when the file is too large.',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'ContentSourceFileDownload',
+        description: `A file to read without importing it, up to ${CONTENT_SOURCE_FILE_READ_MAX_BYTES / (1024 * 1024)} MiB.`,
     });
 
 export const ContentSourceRootSchema = z

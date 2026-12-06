@@ -32,7 +32,9 @@ import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowle
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
+import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
+import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
 import {
@@ -73,6 +75,7 @@ import {
     getToolApprovalResponseMetadata,
     hasRequestInputUx,
     isRequestInputAnswered,
+    isRequestInputResolvedByToolApprovalEvent,
     isToolApprovalAnswerHidden,
     isToolApprovalRequestInput,
     isToolApprovalRequestInputHidden,
@@ -618,6 +621,7 @@ function SummaryMessage({
                     onSubmit={(value) =>
                         sendRequestInputResponse(onSendMessage, message, value, uxConfig.free_response?.metadata)
                     }
+                    body={toolApprovalArgumentsFor(message)}
                     extraActions={toolApprovalEditActionFor(
                         message,
                         onSendMessage
@@ -1152,7 +1156,13 @@ function buildSyntheticToolApprovalDecisionMessages(
 
         const toolApproval = getToolApprovalRecord(message);
         const approvalKey = getApprovalKeyFromToolApproval(toolApproval);
-        if (!toolApproval || !approvalKey || resolvedToolApprovalKeys.has(approvalKey)) return;
+        if (
+            !toolApproval ||
+            !approvalKey ||
+            isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys)
+        ) {
+            return;
+        }
 
         const workstreamId = getWorkstreamId(message);
         let responseMessage: AgentMessage | undefined;
@@ -2181,6 +2191,7 @@ function SummaryActivityRow({
                                                         uxConfig.free_response?.metadata,
                                                     )
                                                 }
+                                                body={toolApprovalArgumentsFor(message)}
                                                 extraActions={toolApprovalEditActionFor(
                                                     message,
                                                     onSendMessage
@@ -2291,7 +2302,10 @@ class MessageErrorBoundary extends Component<{ children: ReactNode }, { hasError
 // identical messages. Shared by the rendered transcript and the workstream tab derivation.
 function sortAndDedupeMessages(messages: AgentMessage[], hiddenMessageTypes?: AgentMessageType[]): AgentMessage[] {
     const filtered = messages.filter(
-        (message) => !isDocumentPanelEventMessage(message) && !hiddenMessageTypes?.includes(message.type),
+        (message) =>
+            !isDocumentPanelEventMessage(message) &&
+            !isRunBudgetUsageUpdate(message) &&
+            !hiddenMessageTypes?.includes(message.type),
     );
 
     const sorted = [...filtered].sort((a, b) => {

@@ -717,30 +717,30 @@ Only remove files that truly aren't needed. Don't be too aggressive - users can 
 
 1. **Test locally first:**
 
-   ```bash
-   # Create test installation
-   cd /tmp
-   pnpm create @vertesia/tools test-project
-   cd test-project
-   pnpm build
-   pnpm start
-   ```
+    ```bash
+    # Create test installation
+    cd /tmp
+    pnpm create @vertesia/tools test-project
+    cd test-project
+    pnpm build
+    pnpm start
+    ```
 
 2. **Test different configurations:**
-   - Try with/without examples
-   - Try different deployment targets
-   - Test with minimal vs full setup
+    - Try with/without examples
+    - Try different deployment targets
+    - Test with minimal vs full setup
 
 3. **Verify cleanup:**
-   - Check that `template.config.json` is removed
-   - Verify conditional files are removed correctly
-   - Ensure no template artifacts remain
+    - Check that `template.config.json` is removed
+    - Verify conditional files are removed correctly
+    - Ensure no template artifacts remain
 
 4. **Test the generated project:**
-   - Build succeeds
-   - Tests pass (if any)
-   - Development server starts
-   - Production build works
+    - Build succeeds
+    - Tests pass (if any)
+    - Development server starts
+    - Production build works
 
 ## Troubleshooting
 
