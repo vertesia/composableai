@@ -97,8 +97,10 @@ overrides:
   "re2js@>=2.2.0 <2.8.7": 2.9.0
   # GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-v674-7268-hvqh and
   # GHSA-7487-9gcw-9w8w: crashes and unbounded buffering on crafted frames (firebase > @firebase/database >
-  # faye-websocket). All are fixed in 0.8.1; 0.8.2 is the latest release outside the cooldown.
-  "websocket-driver@<0.8.1": 0.8.2
+  # faye-websocket). All are fixed in 0.8.1.
+  # GHSA-mxfr-rg9v-vp3c and GHSA-pgmr-8h6h-x8vv: a crash on message data sent with the request headers and
+  # memory exhaustion from data sent after the Close frame, both fixed in 0.8.3.
+  "websocket-driver@<0.8.3": 0.8.3
   # GHSA-6jpm-p5cq-9q44: input source map sourcesContent leaked into the output (vite).
   "terser@>=5.0.0 <5.51.3": 5.51.4
   # tar 8.x is the only line that fixes GHSA-3wwj-8j6r-q339, GHSA-4pf9-5fpx-xmr6, GHSA-ffhw-4r4q-5cwv,
@@ -166,8 +168,11 @@ overrides:
   # The exception is ts-morph 12 (create-plugin's @vercel/node): @ts-morph/common 0.11 calls the
   # minimatch 3 default export, but only from in-memory file system globbing, which @vercel/node
   # never uses (it reads one entrypoint from disk). Every @vercel/node release still pins ts-morph 12.
-  "minimatch@<11.0.1": ^11.0.1
-  "glob@>=9.0.0 <14.0.2": ^14.0.2
+  # GHSA-3924-r96c-gp9w: a __proto__ pattern bypasses the shared matcher cache's weighting, fixed in 11.0.10.
+  "minimatch@<11.0.10": ^11.0.10
+  # GHSA-qxr8-q827-836c (ignore patterns skip the braceExpandMax limit) and GHSA-c6wh-w8c3-cv3g (absolute
+  # ignore patterns are bypassed when root or cwd contains braces), both fixed in 14.0.6.
+  "glob@>=9.0.0 <14.0.6": ^14.0.6
 
 # Share package directories across local worktrees.
 virtualStoreType: global
