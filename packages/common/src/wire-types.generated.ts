@@ -4548,6 +4548,80 @@ export type MigrateInteractionsResult = {
     matched_count: number;
     modified_count: number;
 };
+export type EvidencePrecision = 'span' | 'block' | 'page' | 'none';
+export type SearchEvidencePayload = {
+    query: string;
+    object_ids: string[];
+    limit?: number | undefined;
+};
+export type EvidencePassage = {
+    block_ids: string[];
+    text: string;
+    matched: boolean;
+};
+export type AnswerCitation = {
+    precision: EvidencePrecision;
+    page?: number | undefined;
+    page_width?: number | undefined;
+    page_height?: number | undefined;
+    regions: number[][];
+    block_ids: string[];
+    text?: string | undefined;
+    reason?: 'unknown_block' | 'stale_content' | 'quote_not_found' | 'no_layout' | 'mixed_pages' | undefined;
+    marker: string;
+    object_id: string;
+    content_etag?: string | undefined;
+    rendition?: string | undefined;
+    support?: 'verified' | 'supported' | 'weak' | undefined;
+};
+export type EvidenceBlock = {
+    object_id: string;
+    block_ids: string[];
+    content_etag: string;
+    page: number;
+    text: string;
+    passages: EvidencePassage[];
+    score: number;
+};
+export type EvidenceUnavailableReason = 'not_found' | 'no_layout' | 'too_large';
+export type SearchEvidenceResponse = {
+    blocks: EvidenceBlock[];
+    unavailable: {
+        object_id: string;
+        reason: EvidenceUnavailableReason;
+    }[];
+};
+export type EvidenceQuote = {
+    exact: string;
+    prefix?: string | undefined;
+    suffix?: string | undefined;
+};
+export type CitationRequest = {
+    block_ids?: string[] | undefined;
+    quote?: EvidenceQuote | undefined;
+    page?: number | undefined;
+};
+export type ResolveCitationsPayload = {
+    content_etag?: string | undefined;
+    citations: CitationRequest[];
+};
+export type ResolvedCitation = {
+    precision: EvidencePrecision;
+    page?: number | undefined;
+    page_width?: number | undefined;
+    page_height?: number | undefined;
+    regions: number[][];
+    block_ids: string[];
+    text?: string | undefined;
+    reason?: 'unknown_block' | 'stale_content' | 'quote_not_found' | 'no_layout' | 'mixed_pages' | undefined;
+};
+export type ResolveCitationsResponse = {
+    object_id: string;
+    content_etag?: string | undefined;
+    pdf_sha256?: string | undefined;
+    rendition?: string | undefined;
+    citations: ResolvedCitation[];
+};
 export type FacetSpec = {
     name: string;
     field: string;
@@ -9978,6 +10052,11 @@ export type ContentTypeIntakePolicy = {
               config?: InteractionExecutionConfiguration | undefined;
           }
         | undefined;
+    text_layout?:
+        | {
+              enabled?: boolean | undefined;
+          }
+        | undefined;
     extraction?:
         | {
               enabled?: boolean | undefined;
@@ -10882,6 +10961,7 @@ export type AgentMessageDetails = {
     checkpoint_at?: number | undefined;
     checkpoint_threshold?: number | undefined;
     workflow_run_id?: string | undefined;
+    citations?: AnswerCitation[] | undefined;
     outputFiles?: string[] | undefined;
     files?: (ConversationFile | string)[] | undefined;
     plan?: PlanTask[] | undefined;
@@ -14416,6 +14496,18 @@ export interface ApiComponentTypes {
     ListPendingAsksResponse: ListPendingAsksResponse;
     ContentQueryPayload: ContentQueryPayload;
     ContentQueryResult: ContentQueryResult;
+    EvidencePrecision: EvidencePrecision;
+    SearchEvidencePayload: SearchEvidencePayload;
+    EvidencePassage: EvidencePassage;
+    EvidenceBlock: EvidenceBlock;
+    EvidenceUnavailableReason: EvidenceUnavailableReason;
+    SearchEvidenceResponse: SearchEvidenceResponse;
+    EvidenceQuote: EvidenceQuote;
+    CitationRequest: CitationRequest;
+    ResolveCitationsPayload: ResolveCitationsPayload;
+    ResolvedCitation: ResolvedCitation;
+    AnswerCitation: AnswerCitation;
+    ResolveCitationsResponse: ResolveCitationsResponse;
     CreateDelegationGrantPayload: CreateDelegationGrantPayload;
     DelegationGrant: DelegationGrant;
     DelegationGrantArray: DelegationGrantArray;

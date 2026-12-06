@@ -261,6 +261,36 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.queryByText('Stopped. Waiting for your command...')).toBeNull();
     });
 
+    it('renders the located citations of an answer as numbered chips', () => {
+        const marker = '[cite:6b1214b1bcc709370d620887:p3-4]';
+        renderSummary(
+            [
+                makeMessage({ timestamp: 1_000, type: AgentMessageType.QUESTION, message: 'When is payment due?' }),
+                makeMessage({
+                    timestamp: 2_000,
+                    type: AgentMessageType.ANSWER,
+                    message: `Payment is due within 30 days ${marker}.`,
+                    details: {
+                        citations: [
+                            {
+                                marker,
+                                object_id: '6b1214b1bcc709370d620887',
+                                precision: 'block',
+                                page: 3,
+                                regions: [[72, 100, 272, 110]],
+                                block_ids: ['p3-4'],
+                            },
+                        ],
+                    },
+                }),
+            ],
+            true,
+        );
+
+        expect(screen.getByRole('button', { name: 'Open the cited text, page 3' }).textContent).toBe('1');
+        expect(screen.queryByText(/cite:/)).toBeNull();
+    });
+
     it('renders completed tool activity as a collapsed Worked row that expands to tool details', () => {
         renderSummary(
             [
