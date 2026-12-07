@@ -15,8 +15,9 @@ import { streamRun } from './streams.js';
 import { registerWorkflowUsage } from './usage.js';
 
 const DSL_DEPRECATION_WARNING =
-    'Warning: DSL workflow definitions are deprecated and will be removed. The server no longer creates, ' +
-    'updates or starts them; list, get and delete still work so you can export and clean up your definitions. ' +
+    'Warning: DSL workflow definitions are deprecated and will be removed. Up-to-date servers no longer create, ' +
+    'update or start them (they answer 410 Gone); list, get and delete still work so you can export and clean up ' +
+    'your definitions. ' +
     'Use a workflow deployed on your own workers, an agent or a process instead.';
 
 export function registerWorkflowsCommand(program: Command) {
