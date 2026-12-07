@@ -123,7 +123,6 @@ export const OAuthProviderDataSchema = z.strictObject({
         .meta({ description: 'Default scopes to request during authorization.' })
         .optional(),
     allowed_scopes: oauthProviderAllowedScopesSchema.optional(),
-    sharepoint_permission_site: z.url().optional(),
     use_pkce: z.boolean().meta({
         description:
             'Whether to use PKCE (Proof Key for Code Exchange) in the authorization flow. Only applies to authorization_code flow. Defaults to true.',
@@ -194,13 +193,6 @@ export const CreateOAuthProviderPayloadSchema = oauthProviderPayloadSchema
         name: z.string().regex(/^[a-z0-9][a-z0-9-]*[a-z0-9]$/),
         display_name: z.string().min(1),
         client_id: z.string().min(1),
-        sharepoint_permission_site: z
-            .url()
-            .meta({
-                description:
-                    'Immutable SharePoint site URL for a dedicated permission reader. Create a replacement provider to change its site or credential.',
-            })
-            .optional(),
     })
     .meta({
         id: 'CreateOAuthProviderPayload',
@@ -246,17 +238,52 @@ export const OAuthProviderAuthStatusSchema = z
         authenticated: z.boolean(),
         expires_at: z.string().optional(),
         scope: z.string().optional(),
+        resource: z.string().optional().meta({
+            description: 'The RFC 8707 resource the grant was bound to when it was made, if any.',
+        }),
     })
     .meta({
         id: 'OAuthProviderAuthStatus',
         description: 'OAuth authentication status for a user against an OAuth Provider.',
     });
 
+export const OAuthProviderGrantQuerySchema = z
+    .strictObject({
+        resource: z
+            .string()
+            .optional()
+            .meta({
+                format: 'uri',
+                description:
+                    'The RFC 8707 resource of the grant, such as the endpoint of a remote agent that only accepts ' +
+                    "tokens issued for it. A grant made for a resource is kept apart from the provider's other " +
+                    'grants: authorizing makes it, and the status and disconnect of the same resource read and ' +
+                    "remove it. Without it, the provider's shared grant.",
+            }),
+    })
+    .meta({ id: 'OAuthProviderGrantQuery' });
+
+export const OAuthProviderResourceGrantQuerySchema = z
+    .strictObject({
+        resource: z.string().meta({
+            format: 'uri',
+            description: "The RFC 8707 resource whose grant is removed, leaving the provider's other grants.",
+        }),
+    })
+    .meta({ id: 'OAuthProviderResourceGrantQuery' });
+
 export const OAuthProviderAuthorizeResponseSchema = z
     .strictObject({
         authorization_url: z.string().optional(),
         state: z.string().optional(),
         connected: z.boolean().optional(),
+        resource: z
+            .string()
+            .meta({
+                description:
+                    'The RFC 8707 resource the grant is made for, echoed when one was requested. A server that does not bind grants to a resource omits it: a client that asked for one must then not start the flow.',
+            })
+            .optional(),
     })
     .meta({
         id: 'OAuthProviderAuthorizeResponse',

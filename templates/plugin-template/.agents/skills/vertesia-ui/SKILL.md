@@ -352,15 +352,15 @@ These bite repeatedly — apply them on every page that uses `GenericPageNavHead
 
 3. **Wrap string labels in a nested element to avoid 20-char truncation.** `Breadcrumbs.renderBreadcrumbItem` slices any _string_ label to 17 chars + `…`. Filenames and document titles hit this constantly. Pass a `ReactNode` instead and add CSS truncation:
 
-   ```tsx
-   <span key="current" title={fullName}>
-     <span className="inline-block align-middle max-w-[60ch] truncate">
-       {fullName}
-     </span>
-   </span>
-   ```
+    ```tsx
+    <span key="current" title={fullName}>
+      <span className="inline-block align-middle max-w-[60ch] truncate">
+        {fullName}
+      </span>
+    </span>
+    ```
 
-   The outer `span`'s `children` is now a node, not a string, so the JS truncation path is skipped. The inner `span` truncates only when actually too wide for the layout. The `title=` gives a hover tooltip with the full name.
+    The outer `span`'s `children` is now a node, not a string, so the JS truncation path is skipped. The inner `span` truncates only when actually too wide for the layout. The `title=` gives a hover tooltip with the full name.
 
 4. **`NavLink` works as a clickable breadcrumb item.** `GenericPageNavHeader` extracts `href` from the element and wires its own `onClick` to `navigate(href)`. No need to add `onClick` yourself.
 
@@ -431,6 +431,12 @@ Use `ModernAgentConversation` from `@vertesia/ui/features` for agent chat interf
 
 ### Layout patterns
 
+- The app shell scrolls the page area for you (`src/ui/shell/layouts/PluginLayout.tsx`): write a page as a plain
+  block that grows with its content. Never give a page's root `h-screen`, `h-dvh` or `overflow-hidden`: the part below
+  the window is then cut off with no way to scroll to it. Only a page that keeps a header in place over a long list
+  takes `flex h-full flex-col`, with the list in `min-h-0 flex-1 overflow-auto` (`FullHeightLayout` with the list in
+  `FullHeightLayout.Body` is the same); it then fills the page area exactly and the list is the only thing that
+  scrolls.
 - Use `flex flex-col gap-{n}` or `flex flex-row gap-{n}` for spacing (not `space-y-*`)
 - Use `p-4 space-y-4` for padding + vertical spacing within forms
 - Never hardcode colors — always use theme variables

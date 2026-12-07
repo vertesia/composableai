@@ -34,9 +34,13 @@ function warnInvalidSlots(raw: string, cpus: number) {
  * The environment for a command run in a CPU slot: the current environment, with the thread pools of ImageMagick and
  * of OpenMP programs limited to one thread. Left to itself ImageMagick starts one thread per CPU of the host, which in
  * a container is usually far more than the container's CPU limit.
+ *
+ * OpenMP needs both settings. `OMP_NUM_THREADS` is only the default team size: a parallel region that names its own
+ * size (`num_threads(n)`) ignores it. Tesseract's LSTM recognizer does, and runs 4 threads per command with
+ * `OMP_NUM_THREADS=1` alone. `OMP_THREAD_LIMIT` caps every region, which is what Tesseract's documentation asks for.
  */
 export function cpuSlotEnv(): NodeJS.ProcessEnv {
-    return { ...process.env, MAGICK_THREAD_LIMIT: '1', OMP_NUM_THREADS: '1' };
+    return { ...process.env, MAGICK_THREAD_LIMIT: '1', OMP_NUM_THREADS: '1', OMP_THREAD_LIMIT: '1' };
 }
 
 /**

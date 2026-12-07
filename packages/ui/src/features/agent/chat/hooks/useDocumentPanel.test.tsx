@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import { describe, expect, it } from 'vitest';
+import type { DocumentCitations } from '../types/document';
 import { useDocumentPanel } from './useDocumentPanel';
 
 function documentCreated(documentId: string, title: string): AgentMessage {
@@ -29,5 +30,20 @@ describe('useDocumentPanel', () => {
 
         expect(result.current.activeDocumentId).toBeNull();
         expect(result.current.openDocuments).toHaveLength(1);
+    });
+
+    it('opens a cited document on the citations of the answer, and on its text again from a link', () => {
+        const focused = { marker: 'm1', object_id: 'doc-9', page: 3, precision: 'block', regions: [[1, 2, 3, 4]] };
+        const citations = { citations: [focused], focused } as unknown as DocumentCitations;
+        const { result } = renderHook(() => useDocumentPanel([]));
+
+        act(() => result.current.openDocInPanel('doc-9', citations));
+        expect(result.current.activeDocumentId).toBe('doc-9');
+        expect(result.current.isDocPanelOpen).toBe(true);
+        expect(result.current.openDocuments[0].citations).toBe(citations);
+
+        act(() => result.current.openDocInPanel('doc-9'));
+        expect(result.current.openDocuments).toHaveLength(1);
+        expect(result.current.openDocuments[0].citations).toBeUndefined();
     });
 });

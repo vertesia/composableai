@@ -92,6 +92,7 @@ export const ProcessNodeTypeSchema = z
         'script',
         'process',
         'human_task',
+        'a2a',
         'foreach',
         'branch',
         'condition',
@@ -930,6 +931,38 @@ export const DSLWorkflowStepSchema: z.ZodType = z
     ])
     .meta({ id: 'DSLWorkflowStep' });
 
+export const A2AInputRequiredPolicySchema = z.enum(['human_task', 'fail']).meta({
+    id: 'A2AInputRequiredPolicy',
+    description:
+        'What an `a2a` node does when the remote agent asks for input: `human_task` asks the people of the node ' +
+        '`task` and sends their answer back; `fail` fails the node and cancels the remote task.',
+});
+
+export const A2ANodeConfigSchema = z
+    .strictObject({
+        agent: z.string().meta({
+            description: 'Namespace of the installed A2A collection to delegate to.',
+        }),
+        on_input_required: A2AInputRequiredPolicySchema.optional().meta({
+            description: 'Defaults to `fail`.',
+        }),
+        max_input_turns: z
+            .number()
+            .int()
+            .min(1)
+            .max(20)
+            .optional()
+            .meta({
+                description:
+                    'How many questions from the remote agent the node answers before it fails. Defaults to 3. ' +
+                    'Only used with `on_input_required: human_task`.',
+            }),
+    })
+    .meta({
+        id: 'A2ANodeConfig',
+        description: 'Configuration of an `a2a` node, which delegates a task to a remote agent over A2A.',
+    });
+
 export const NodeDefinitionSchema: z.ZodType = z
     .strictObject({
         type: ProcessNodeTypeSchema,
@@ -940,7 +973,11 @@ export const NodeDefinitionSchema: z.ZodType = z
             .optional(),
         timeout: z
             .number()
-            .meta({ description: 'Script execution timeout in seconds. Defaults to 300 and is capped at 600.' })
+            .meta({
+                description:
+                    'Timeout in seconds. Script nodes: execution timeout, default 300, capped at 600. `a2a` nodes: ' +
+                    'one deadline across waiting on the remote agent and on people, default 3600, capped at 604800.',
+            })
             .optional(),
         interaction: z.string().optional(),
         process: z.string().optional(),
@@ -1010,6 +1047,7 @@ export const NodeDefinitionSchema: z.ZodType = z
             description: "Model options for this node's `environment` and `model`.",
         }).optional(),
         task: HumanTaskDefinitionSchema.optional(),
+        a2a: A2ANodeConfigSchema.optional(),
         foreach: z.string().optional(),
         as: z.string().optional(),
         item_id: z.string().optional(),

@@ -1,5 +1,6 @@
 import type { IRequestParams } from '@vertesia/api-fetch-client';
 import {
+    ApiVersions,
     type AsyncExecutionPayload,
     type AsyncExecutionResult,
     type ExecuteNamedInteractionQuery,
@@ -9,6 +10,7 @@ import {
     type NamedInteractionExecutionPayload,
     type RateLimitRequestPayload,
     type RateLimitRequestResponse,
+    VERSION_HEADER,
 } from '@vertesia/common';
 import type { VertesiaClient } from './client.js';
 import { withIdempotencyKey } from './idempotency-key.js';
@@ -24,6 +26,17 @@ const INTERACTION_EXECUTION_TIMEOUT_MS = (() => {
     const parsed = raw ? Number.parseInt(raw, 10) : NaN;
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 30 * 60 * 1000; // 30 minutes
 })();
+
+/** Reading a run after its stream was lost: first wait, doubled up to the maximum. */
+const RUN_POLL_INITIAL_DELAY_MS = 500;
+const RUN_POLL_MAX_DELAY_MS = 5000;
+/** Failed reads of the run in a row before giving up. */
+const MAX_RUN_POLL_FAILURES = 5;
+/**
+ * How long a run whose stream never opened may stay `created` before the call fails: its stream request, if the
+ * server received it, starts it within this time.
+ */
+const RUN_START_WAIT_MS = 15_000;
 
 /**
  * Per-request options for a synchronous named-interaction execution: the request options this method
@@ -142,48 +155,124 @@ function handleStreaming<P>(
         void (async () => {
             try {
                 const EventSourceImpl = await EventSourceProvider();
-                const streamUrl = new URL(`${client.runs.baseUrl}/${runId}/stream`);
-                const bearerToken = client._auth ? await client._auth() : undefined;
-
-                if (bearerToken) {
-                    const token = bearerToken.split(' ')[1];
-                    streamUrl.searchParams.set('access_token', token);
-                } else {
-                    throw new Error('No auth token available');
-                }
-
-                const sse = new EventSourceImpl(streamUrl.href);
-                sse.addEventListener('message', (ev) => {
+                // The server streams a run once, to the request that starts it, so a lost stream is never requested
+                // again: a second request can reach a Studio revision without the atomic claim of a created run,
+                // which could run it twice or mark it failed. A stream that opened has started the run, so its result
+                // is read from the run. One that never reported `open` may have started it too (the server accepted
+                // the request, the response was lost): its run is read until it starts and finishes, and the call
+                // fails if nothing starts it. Chunks produced meanwhile are not delivered; the result is complete.
+                const recover = async (opened: boolean, closed: boolean) => {
+                    if (opened) return waitForRunResult<P>(client, runId).then(resolve, reject);
+                    let run: InteractionExecutionResult<P> | undefined;
                     try {
-                        const data = JSON.parse(ev.data);
-                        if (data) {
-                            onChunk?.(data);
+                        run = await readRun<P>(client, runId);
+                    } catch {
+                        // Unknown: a refused stream stays refused, a lost connection is read again below.
+                    }
+                    if (run && run.status !== ExecutionRunStatus.created) {
+                        return isFinished(run)
+                            ? resolve(run)
+                            : waitForRunResult<P>(client, runId).then(resolve, reject);
+                    }
+                    if (closed) {
+                        // The server refused the stream of a run nobody started (an auth or a missing run).
+                        return reject(new Error('Interaction result stream closed before completion'));
+                    }
+                    return waitForRunResult<P>(client, runId, RUN_START_WAIT_MS).then(resolve, reject);
+                };
+                const open = async () => {
+                    const streamUrl = new URL(`${client.runs.baseUrl}/${runId}/stream`);
+                    const bearerToken = client._auth ? await client._auth() : undefined;
+                    if (!bearerToken) {
+                        throw new Error('No auth token available');
+                    }
+                    streamUrl.searchParams.set('access_token', bearerToken.split(' ')[1]);
+
+                    const sse = new EventSourceImpl(streamUrl.href);
+                    let opened = false;
+                    sse.addEventListener('open', () => {
+                        opened = true;
+                    });
+                    sse.addEventListener('message', (ev) => {
+                        try {
+                            const data = JSON.parse(ev.data);
+                            if (data) {
+                                onChunk?.(data);
+                            }
+                        } catch (err) {
+                            sse.close();
+                            reject(err);
                         }
-                    } catch (err) {
+                    });
+                    sse.addEventListener('close', (ev) => {
+                        try {
+                            sse.close();
+                            const msg = JSON.parse(ev.data);
+                            resolve(msg);
+                        } catch (err) {
+                            reject(err);
+                        }
+                    });
+                    sse.addEventListener('error', () => {
+                        const closed = sse.readyState === EventSourceImpl.CLOSED;
+                        if (!closed && sse.readyState !== EventSourceImpl.CONNECTING) return;
+                        // Stop the automatic reconnect, which would request the stream again.
                         sse.close();
-                        reject(err);
-                    }
-                });
-                sse.addEventListener('close', (ev) => {
-                    try {
-                        sse.close();
-                        const msg = JSON.parse(ev.data);
-                        resolve(msg);
-                    } catch (err) {
-                        reject(err);
-                    }
-                });
-                sse.addEventListener('error', () => {
-                    if (sse.readyState === EventSourceImpl.CLOSED) {
-                        sse.close();
-                        reject(new Error('Interaction result stream closed before completion'));
-                    }
-                });
+                        void recover(opened, closed);
+                    });
+                };
+                await open();
             } catch (err) {
                 reject(err);
             }
         })();
     });
+}
+
+function isFinished(run: { status?: string }): boolean {
+    return run.status === ExecutionRunStatus.completed || run.status === ExecutionRunStatus.failed;
+}
+
+/**
+ * The run as its stream's `close` event reports it: a completion result with stored media rehydrated. The client's
+ * pinned version could select the run reference, which keeps media as stored blob URIs, or the legacy shape.
+ */
+function readRun<P>(client: VertesiaClient, runId: string): Promise<InteractionExecutionResult<P>> {
+    return client.runs.get<InteractionExecutionResult<P>>(`/${runId}`, {
+        headers: { [VERSION_HEADER]: String(ApiVersions.COMPLETION_RESULT_V1) },
+    });
+}
+
+/**
+ * Read a run until it finishes, after its stream was lost. Chunks produced in the meantime are not delivered; the
+ * result is complete. With `startWithinMs`, a run still `created` after that long fails the call: nothing started it.
+ */
+async function waitForRunResult<P>(
+    client: VertesiaClient,
+    runId: string,
+    startWithinMs?: number,
+): Promise<InteractionExecutionResult<P>> {
+    const startDeadline = startWithinMs === undefined ? undefined : Date.now() + startWithinMs;
+    const deadline = Date.now() + INTERACTION_EXECUTION_TIMEOUT_MS;
+    let delay = RUN_POLL_INITIAL_DELAY_MS;
+    let failures = 0;
+    while (Date.now() < deadline) {
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, delay));
+        delay = Math.min(delay * 2, RUN_POLL_MAX_DELAY_MS);
+        let run: InteractionExecutionResult<P>;
+        try {
+            run = await readRun<P>(client, runId);
+        } catch (err) {
+            if (++failures >= MAX_RUN_POLL_FAILURES) throw err;
+            continue;
+        }
+        failures = 0;
+        if (isFinished(run)) return run;
+        if (startDeadline !== undefined && run.status === ExecutionRunStatus.created && Date.now() > startDeadline) {
+            throw new Error('Interaction result stream closed before the run started');
+        }
+    }
+    throw new Error('Interaction result stream was lost and the run did not finish in time');
 }
 
 export async function executeInteractionAsync(

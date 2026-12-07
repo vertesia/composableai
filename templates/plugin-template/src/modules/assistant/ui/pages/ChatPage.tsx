@@ -1,5 +1,5 @@
 import type { CreateAgentRunPayload } from '@vertesia/common';
-import { GenericPageNavHeader, ModernAgentConversation } from '@vertesia/ui/features';
+import { GenericPageNavHeader, ModernAgentConversation, type StartWorkflowOptions } from '@vertesia/ui/features';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { NavLink, useNavigate, useParams } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
@@ -14,10 +14,12 @@ export function ChatPage() {
     const { agentRunId } = params as { agentRunId?: string };
 
     const startWorkflow = useCallback(
-        async (initialMessage?: string) => {
+        async (initialMessage?: string, options?: StartWorkflowOptions) => {
             const payload: CreateAgentRunPayload = {
                 interaction: ASSISTANT_INTERACTION,
                 interactive: true,
+                // The approval mode chosen on the start screen.
+                tool_approval_mode: options?.tool_approval_mode,
                 data: { user_prompt: initialMessage || '' },
             };
             const result = await store.agents.start(payload);

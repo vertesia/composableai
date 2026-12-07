@@ -26,7 +26,7 @@ catalog:
   # Keep this synchronized with Studio and Llumiverse: each repository generates schemas from
   # its own local workspace and lockfile, so an override in another repository cannot control it.
   zod: "4.6.7"
-  vitest: "5.1.0"
+  vitest: "5.1.1"
   typescript: "7.0.2"
   typescript-legacy: "npm:typescript@6.0.3"
   react: "19.3.1"
@@ -35,7 +35,7 @@ catalog:
   "@types/react": "19.3.0"
   "@types/react-dom": "19.3.0"
   vite: "8.3.8"
-  rolldown: "1.3.2"
+  rolldown: "1.3.3"
 # These declarations import React types without declaring the type peer.
 packageExtensions:
   # Development entrypoints import packages omitted from their runtime declarations.
@@ -59,7 +59,8 @@ packageExtensions:
 
 overrides:
   # GHSA-474x-hrwr-fgx4: bound CPU use when scanning unterminated stop-node tags.
-  "fast-xml-parser@>=5.0.0 <5.12.0": 5.12.0
+  # GHSA-7cfw-w2rf-f3jc: quadratic-time XMLValidator attribute scanning with default options.
+  "fast-xml-parser@>=5.0.0 <5.12.1": 5.12.1
   # GHSA-68fv-2mgg-jv7q: validate indexed source-map section offsets.
   "source-map-js@<1.2.2": 1.2.2
   # GHSA-238p-pmpm-9mq7: prevent prototype pollution from bypassing trust restrictions.
@@ -94,6 +95,22 @@ overrides:
   "@hono/node-server@<2.1.6": 2.1.6
   # GHSA-gg6h-894w-4m9c: quadratic-time lookbehind matching (reached through firebase > @firebase/firestore).
   "re2js@>=2.2.0 <2.8.7": 2.9.0
+  # GHSA-v36f-rjg3-3v46, GHSA-9g4r-f5gq-qjrr, GHSA-c4gv-fww2-jp3r, GHSA-v674-7268-hvqh and
+  # GHSA-7487-9gcw-9w8w: crashes and unbounded buffering on crafted frames (firebase > @firebase/database >
+  # faye-websocket). All are fixed in 0.8.1.
+  # GHSA-mxfr-rg9v-vp3c and GHSA-pgmr-8h6h-x8vv: a crash on message data sent with the request headers and
+  # memory exhaustion from data sent after the Close frame, both fixed in 0.8.3.
+  "websocket-driver@<0.8.3": 0.8.3
+  # GHSA-6jpm-p5cq-9q44: input source map sourcesContent leaked into the output (vite).
+  "terser@>=5.0.0 <5.51.3": 5.51.4
+  # tar 8.x is the only line that fixes GHSA-3wwj-8j6r-q339, GHSA-4pf9-5fpx-xmr6, GHSA-ffhw-4r4q-5cwv,
+  # GHSA-gvrf-jx37-rjv5, GHSA-hqgx-p3r3-2cfg, GHSA-jmj2-9c5q-vw73, GHSA-mhqm-9wj8-w7r4, GHSA-mpg7-vg3p-wc3m,
+  # GHSA-qv2w-fc3h-pm27, GHSA-rgjp-p5j7-w36x, GHSA-wpwg-r92p-fjjh and GHSA-p96f-8xj2-g85p (symlink containment,
+  # PAX parsing); 8.0.2 adds GHSA-7c32-79xj-j3jp and is past GHSA-ph3c-p786-j4rp and GHSA-25mm-r35j-6hgm.
+  # 8.x is an API rewrite (web streams, no callbacks), so check each consumer before raising it:
+  # the only consumer is @vercel/node > @vercel/nft > @mapbox/node-pre-gyp, and nft loads node-pre-gyp only
+  # to locate binaries, never to install or package.
+  tar@<8.0.2: 8.0.2
   # GHSA-c83g-rgw3-j3cx + GHSA-73wf-gq98-2v4g (unbounded query cache and unsafe custom stats).
   "browserslist@<4.28.7": 4.28.8
   # GHSA-5r4p-p66f-jhc7 and earlier Hono advisories: prevent static-path middleware bypass.
@@ -102,7 +119,9 @@ overrides:
   "brace-expansion@>=2.0.0 <2.1.7": 2.1.7
   "brace-expansion@>=3.0.0 <5.0.12": 5.0.12
   diff@>=6.0.0 <8.0.3: ^8.0.3
-  dompurify@<=3.4.15: ^3.4.16
+  # GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j: SAFE_FOR_TEMPLATES bypasses (fixed in 3.5.0).
+  # monaco-editor pins an exact 3.4.x, so the override is what moves it.
+  dompurify@<3.5.0: ^3.5.0
   # GHSA-7p8r-x3mc-p8w7, GHSA-5jgf-p345-68v8, GHSA-f65p-4m7j-42xc,
   # GHSA-fph4-wmhf-6fwf, GHSA-jqff-g426-hqxp, GHSA-qw65-cvwx-89v3, GHSA-58mr-gqgx-xq4g,
   # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp, and GHSA-xhq7-xmqj-769h.
@@ -149,8 +168,11 @@ overrides:
   # The exception is ts-morph 12 (create-plugin's @vercel/node): @ts-morph/common 0.11 calls the
   # minimatch 3 default export, but only from in-memory file system globbing, which @vercel/node
   # never uses (it reads one entrypoint from disk). Every @vercel/node release still pins ts-morph 12.
-  "minimatch@<11.0.1": ^11.0.1
-  "glob@>=9.0.0 <14.0.2": ^14.0.2
+  # GHSA-3924-r96c-gp9w: a __proto__ pattern bypasses the shared matcher cache's weighting, fixed in 11.0.10.
+  "minimatch@<11.0.10": ^11.0.10
+  # GHSA-qxr8-q827-836c (ignore patterns skip the braceExpandMax limit) and GHSA-c6wh-w8c3-cv3g (absolute
+  # ignore patterns are bypassed when root or cwd contains braces), both fixed in 14.0.6.
+  "glob@>=9.0.0 <14.0.6": ^14.0.6
 
 # Share package directories across local worktrees.
 virtualStoreType: global

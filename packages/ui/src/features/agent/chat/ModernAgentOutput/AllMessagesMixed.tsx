@@ -32,7 +32,9 @@ import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowle
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
+import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
+import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
 import {
@@ -46,12 +48,14 @@ import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
 import { AttachmentPreviewList, parseUserMessageAttachments } from './AttachmentPreview';
 import { agentMarkdownStyles } from './agentMarkdownStyles.js';
 import BatchProgressPanel, { type BatchProgressPanelClassNames } from './BatchProgressPanel';
+import { withCitationChips } from './CitationChip';
 import {
     AGENT_LINE_CLAMP_CLASS,
     AGENT_PROSE_CLASS as SUMMARY_PROSE_CLASS,
     AGENT_COLLAPSE_LINES as SUMMARY_THOUGHT_COLLAPSE_LINES,
     AGENT_COLLAPSE_THRESHOLD as SUMMARY_THOUGHT_COLLAPSE_THRESHOLD,
 } from './CollapsibleAgentMarkdown.js';
+import { answerCitationsOf, linkCitationMarkers } from './citationMarkers';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
 import {
@@ -73,6 +77,7 @@ import {
     getToolApprovalResponseMetadata,
     hasRequestInputUx,
     isRequestInputAnswered,
+    isRequestInputResolvedByToolApprovalEvent,
     isToolApprovalAnswerHidden,
     isToolApprovalRequestInput,
     isToolApprovalRequestInputHidden,
@@ -532,15 +537,24 @@ function SummaryMessage({
         [message.details, message.type],
     );
 
+    // An answer's located citations (the citation finaliser attaches them to its details) become numbered chips.
+    const answerCitations = answerCitationsOf(message);
+    const displayContent = useMemo(
+        () => (answerCitations && content ? linkCitationMarkers(content, answerCitations) : content),
+        [answerCitations, content],
+    );
     const markdownComponents = useMemo(
         () => ({
-            a: createAgentMarkdownAnchor({
-                StoreLinkComponent,
-                CollectionLinkComponent,
-                addStickyParams: (href: string) => router.getTopRouter().navigator.addStickyParams(href),
-            }),
+            a: withCitationChips(
+                createAgentMarkdownAnchor({
+                    StoreLinkComponent,
+                    CollectionLinkComponent,
+                    addStickyParams: (href: string) => router.getTopRouter().navigator.addStickyParams(href),
+                }),
+                answerCitations,
+            ),
         }),
-        [StoreLinkComponent, CollectionLinkComponent, router],
+        [StoreLinkComponent, CollectionLinkComponent, router, answerCitations],
     );
 
     if (workstreamLaunchDetails) {
@@ -618,6 +632,7 @@ function SummaryMessage({
                     onSubmit={(value) =>
                         sendRequestInputResponse(onSendMessage, message, value, uxConfig.free_response?.metadata)
                     }
+                    body={toolApprovalArgumentsFor(message)}
                     extraActions={toolApprovalEditActionFor(
                         message,
                         onSendMessage
@@ -656,7 +671,7 @@ function SummaryMessage({
                         onProposalSubmit={(text) => onSendMessage?.(text)}
                         components={markdownComponents}
                     >
-                        {content}
+                        {displayContent}
                     </MarkdownRenderer>
                 </div>
             )}
@@ -1152,7 +1167,13 @@ function buildSyntheticToolApprovalDecisionMessages(
 
         const toolApproval = getToolApprovalRecord(message);
         const approvalKey = getApprovalKeyFromToolApproval(toolApproval);
-        if (!toolApproval || !approvalKey || resolvedToolApprovalKeys.has(approvalKey)) return;
+        if (
+            !toolApproval ||
+            !approvalKey ||
+            isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys)
+        ) {
+            return;
+        }
 
         const workstreamId = getWorkstreamId(message);
         let responseMessage: AgentMessage | undefined;
@@ -2181,6 +2202,7 @@ function SummaryActivityRow({
                                                         uxConfig.free_response?.metadata,
                                                     )
                                                 }
+                                                body={toolApprovalArgumentsFor(message)}
                                                 extraActions={toolApprovalEditActionFor(
                                                     message,
                                                     onSendMessage
@@ -2291,7 +2313,10 @@ class MessageErrorBoundary extends Component<{ children: ReactNode }, { hasError
 // identical messages. Shared by the rendered transcript and the workstream tab derivation.
 function sortAndDedupeMessages(messages: AgentMessage[], hiddenMessageTypes?: AgentMessageType[]): AgentMessage[] {
     const filtered = messages.filter(
-        (message) => !isDocumentPanelEventMessage(message) && !hiddenMessageTypes?.includes(message.type),
+        (message) =>
+            !isDocumentPanelEventMessage(message) &&
+            !isRunBudgetUsageUpdate(message) &&
+            !hiddenMessageTypes?.includes(message.type),
     );
 
     const sorted = [...filtered].sort((a, b) => {

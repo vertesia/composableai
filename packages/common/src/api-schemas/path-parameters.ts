@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { APP_DEPLOYMENT_ALIAS_PATTERN } from '../apps.js';
+import { APP_DEPLOYMENT_ALIAS_PATTERN, APP_VANITY_NAME_PATTERN } from '../apps.js';
 
 /**
  * Path parameter components: the format of each identifier a route reads from its path.
@@ -108,6 +108,16 @@ export const AppVersionPathParamsSchema = z
     })
     .partial()
     .meta({ id: 'AppVersionPathParams' });
+
+export const AppVanityNamePathParamsSchema = z
+    .object({
+        id: z.string().meta({ description: 'The app ID or name.' }),
+        name: z.string().regex(APP_VANITY_NAME_PATTERN).meta({
+            description: 'The vanity name: 3 to 40 lowercase letters, numbers, or inner hyphens.',
+        }),
+    })
+    .partial()
+    .meta({ id: 'AppVanityNamePathParams' });
 
 export const AppInstallationPathParamsSchema = z
     .object({

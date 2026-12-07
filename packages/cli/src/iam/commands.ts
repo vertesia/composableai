@@ -1,4 +1,9 @@
-import type { AccessControlPrincipalType, AccessControlResourceType, CreateUserPayload } from '@vertesia/common';
+import type {
+    AccessControlPrincipalType,
+    AccessControlResourceType,
+    BindIamUserFederationIdentityPayload,
+    CreateUserPayload,
+} from '@vertesia/common';
 import colors from 'ansi-colors';
 import type { Command } from 'commander';
 import { getClient } from '../client.js';
@@ -96,6 +101,8 @@ type CreateUserOptions = CliOptions<{
     properties?: string;
     clearance?: string;
     compartment?: string[];
+    federationConnection?: string;
+    federationExternalId?: string;
     json?: boolean;
 }>;
 
@@ -106,6 +113,14 @@ export async function createUser(program: Command, email: string, options: Creat
         groups: options.group?.length ? options.group : undefined,
         compartments: options.compartment?.length ? options.compartment : undefined,
     };
+    const connectionId = options.federationConnection;
+    const externalId = options.federationExternalId;
+    if (connectionId !== undefined || externalId !== undefined) {
+        if (!connectionId || !externalId?.trim()) {
+            throw new Error('--federation-connection and --federation-external-id are required together');
+        }
+        payload.federation_identities = [{ connection_id: connectionId, external_id: externalId }];
+    }
     const properties = getStringOption(options.properties);
     if (properties) {
         const parsed: unknown = JSON.parse(properties);
@@ -129,4 +144,14 @@ export async function createUser(program: Command, email: string, options: Creat
         return;
     }
     console.log(`${colors.green('✓')} User ${user.email} is a member of the account: ${user.id}`);
+}
+
+export async function bindUserFederationIdentity(
+    program: Command,
+    userId: string,
+    payload: BindIamUserFederationIdentityPayload,
+) {
+    const client = await getClient(program);
+    await client.users.bindFederationIdentity(userId, payload);
+    console.log(`${colors.green('✓')} Federation identity bound for user ${userId}`);
 }

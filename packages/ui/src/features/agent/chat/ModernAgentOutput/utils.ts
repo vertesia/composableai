@@ -1,7 +1,9 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import dayjs from '../../../../core/utils/dayjs.js';
+import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { getWorkstreamActivityDetails, getWorkstreamLaunchDetails } from '../workstreams.js';
+import { withoutCitationMarkers } from './citationMarkers.js';
 
 function getAgentChatDebugParam(hash: string): string | null {
     const queryStart = hash.indexOf('?');
@@ -76,7 +78,9 @@ export function isInProgress(messages: AgentMessage[]) {
         message.details?._deliveryStatus === 'failed' &&
         DONE_STATES.includes(message.type);
 
-    const progressMessages = messages.filter((m) => !isTerminalOptimisticFailure(m) && !isPassiveArtifactUpdate(m));
+    const progressMessages = messages.filter(
+        (m) => !isTerminalOptimisticFailure(m) && !isPassiveArtifactUpdate(m) && !isRunBudgetUsageUpdate(m),
+    );
 
     // Only the main workstream determines whether the conversation is in progress.
     // Child workstream COMPLETE/IDLE messages must not flip this flag.
@@ -341,7 +345,8 @@ export function isStreamingDataVisibleInWorkstream(streaming: StreamingData, act
 
 function normalizeComparableText(text: unknown): string | undefined {
     if (typeof text !== 'string') return undefined;
-    const normalized = text.replace(/\r\n/g, '\n').trim();
+    // Citation markers are left out: the finaliser rewrites them, and the text is the same answer either way.
+    const normalized = withoutCitationMarkers(text.replace(/\r\n/g, '\n')).trim();
     return normalized || undefined;
 }
 

@@ -32,14 +32,21 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { useImageLightbox } from '../ImageLightbox';
+import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
 import { ThinkingMessages } from '../WaitingMessages';
 import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
 import { AttachmentPreviewList, parseUserMessageAttachments } from './AttachmentPreview';
+import { withCitationChips } from './CitationChip';
+import { answerCitationsOf, linkCitationMarkers } from './citationMarkers';
 import { MessageDeliveryStatus } from './MessageDeliveryStatus';
 import { processContentForMarkdown } from './processContentForMarkdown';
-import { getToolApprovalResponseMetadata, sendRequestInputResponse } from './requestInputMessages';
+import {
+    getToolApprovalResponseMetadata,
+    isToolApprovalRequestInput,
+    sendRequestInputResponse,
+} from './requestInputMessages';
 import { getWorkstreamId } from './utils';
 
 /** className overrides for MessageItem — single source of truth for all className overrides. */
@@ -342,15 +349,20 @@ function MessageItemComponent({
         [message.details, message.type],
     );
 
+    // An answer's located citations (the citation finaliser attaches them to its details).
+    const answerCitations = answerCitationsOf(message);
     // PERFORMANCE: Memoize processed content - expensive regex operations only run when messageContent changes
     const processedContent = useMemo(() => {
         if (!visibleMessageContent) return '';
-        return processContentForMarkdown(
+        const processed = processContentForMarkdown(
             visibleMessageContent,
             message.type,
             typeof message.message === 'string' ? message.message : undefined,
         );
-    }, [visibleMessageContent, message.type, message.message]);
+        return answerCitations && typeof processed === 'string'
+            ? linkCitationMarkers(processed, answerCitations)
+            : processed;
+    }, [visibleMessageContent, message.type, message.message, answerCitations]);
 
     // Copy message content to clipboard
     const copyToClipboard = () => {
@@ -403,15 +415,16 @@ function MessageItemComponent({
     const hasSelectableAskUserOptions = isAskUserOptions(askUserUx?.options) && askUserUx.options.length > 0;
 
     // PERFORMANCE: Memoize markdown components to prevent MarkdownRenderer remounts
-    const markdownComponents = useMemo(
-        () => ({
-            a: createAgentMarkdownAnchor({
-                StoreLinkComponent,
-                CollectionLinkComponent,
-                // Carry the active account (`a`) & project (`p`) params on internal routes so
-                // copy-link / open-in-new-tab preserve the current tenant.
-                addStickyParams: (href: string) => router.getTopRouter().navigator.addStickyParams(href),
-            }),
+    const markdownComponents = useMemo(() => {
+        const Anchor = createAgentMarkdownAnchor({
+            StoreLinkComponent,
+            CollectionLinkComponent,
+            // Carry the active account (`a`) & project (`p`) params on internal routes so
+            // copy-link / open-in-new-tab preserve the current tenant.
+            addStickyParams: (href: string) => router.getTopRouter().navigator.addStickyParams(href),
+        });
+        return {
+            a: withCitationChips(Anchor, answerCitations),
             img: ({ node, ref, ...props }: { node?: unknown; ref?: unknown; src?: string; alt?: string }) => {
                 return (
                     <Button
@@ -429,9 +442,8 @@ function MessageItemComponent({
                     </Button>
                 );
             },
-        }),
-        [openImage, StoreLinkComponent, CollectionLinkComponent, router],
-    );
+        };
+    }, [openImage, StoreLinkComponent, CollectionLinkComponent, router, answerCitations]);
 
     // Render content with markdown support - all messages now rendered as markdown
     const renderContent = (content: string | object) => {
@@ -672,6 +684,7 @@ function MessageItemComponent({
                                     askUserUx.free_response?.metadata,
                                 )
                             }
+                            body={toolApprovalArgumentsFor(message)}
                             extraActions={toolApprovalEditActionFor(
                                 message,
                                 onSendMessage
@@ -772,8 +785,10 @@ function MessageItemComponent({
                         </div>
                     )}
 
-                    {/* Optional details section */}
-                    {message.details && (
+                    {/* Optional details section. Not on a tool approval prompt: the card shows the call's arguments,
+                        and the rest of its details is the run's context-window usage, which says nothing to an
+                        approver. */}
+                    {message.details && !isToolApprovalRequestInput(message) && (
                         <div className={cn('mt-2 print:hidden', resolvedStyle.detailsClassName)}>
                             <Button
                                 variant="unstyled"

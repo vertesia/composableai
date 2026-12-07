@@ -200,6 +200,9 @@ export class AgentsApi extends ApiTopic {
         if (query?.evaluation_flag?.length) params.evaluation_flag = query.evaluation_flag.join(',');
         if (query?.feedback_rating) params.feedback_rating = query.feedback_rating;
         if (query?.contradicted !== undefined) params.contradicted = String(query.contradicted);
+        if (query?.tags?.length) params.tags = query.tags.join(',');
+        if (query?.updated_since) params.updated_since = query.updated_since;
+        if (query?.activity_state) params.activity_state = query.activity_state;
         return params;
     }
 

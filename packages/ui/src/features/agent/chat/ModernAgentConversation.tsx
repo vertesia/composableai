@@ -56,7 +56,7 @@ import { AgentRequestInputOverlay } from './AgentRequestInputOverlay';
 import { AgentRightPanel, type WorkstreamInfo } from './AgentRightPanel.js';
 import { AgentRunFeedbackProvider } from './AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from './AnimatedThinkingDots';
-import { findBudgetPause, findRunBudgetRemaining } from './budgetPause';
+import { findBudgetPause, findRunBudgetRemaining, isRunBudgetUsageUpdate } from './budgetPause';
 import { extractFilesFromClipboard } from './clipboardFiles.js';
 import { conversationFileArtifactPath, conversationFileName } from './conversationFileName';
 import { useAgentPlans } from './hooks/useAgentPlans.js';
@@ -73,6 +73,7 @@ import type {
 import AllMessagesMixed from './ModernAgentOutput/AllMessagesMixed';
 import { collectDeliveredArtifactRefs } from './ModernAgentOutput/AttachmentPreview';
 import type { BatchProgressPanelClassNames } from './ModernAgentOutput/BatchProgressPanel';
+import { type CitationPanel, CitationPanelContext } from './ModernAgentOutput/CitationChip';
 import Header from './ModernAgentOutput/Header';
 import MessageInput, {
     type ContextWindowUsage,
@@ -1583,6 +1584,11 @@ function ModernAgentConversationInner({
         serverFileUpdates,
     } = useAgentStream(client, agentRunId, onMessage);
 
+    const conversationMessages = useMemo(
+        () => messages.filter((message) => !isRunBudgetUsageUpdate(message)),
+        [messages],
+    );
+
     const {
         plans,
         activePlanIndex,
@@ -1591,7 +1597,7 @@ function ModernAgentConversationInner({
         showInput,
         showSlidingPanel,
         setShowSlidingPanel,
-    } = useAgentPlans(messages, interactive);
+    } = useAgentPlans(conversationMessages, interactive);
 
     const {
         openDocuments,
@@ -1605,9 +1611,9 @@ function ModernAgentConversationInner({
     } = useDocumentPanel(messages);
 
     const lastMainMessage = useMemo(() => {
-        const mainMessages = messages.filter((m) => (m.workstream_id || 'main') === 'main');
+        const mainMessages = conversationMessages.filter((m) => getWorkstreamId(m) === 'main');
         return mainMessages[mainMessages.length - 1];
-    }, [messages]);
+    }, [conversationMessages]);
 
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
     const effectiveWorkflowStatus = useMemo(() => {
@@ -1895,7 +1901,7 @@ function ModernAgentConversationInner({
     const hasBudgetOverride = Boolean(onBudgetRequest || renderBudgetRequest);
     const transcriptSourceMessages = useMemo(() => {
         // Passive artifact autosaves are surfaced by the editor's own save indicator, not the chat.
-        return messages.filter(
+        return conversationMessages.filter(
             (message) =>
                 !isPassiveArtifactUpdate(message) &&
                 !(hiddenMessageTypes?.includes(message.type) ?? false) &&
@@ -1905,7 +1911,7 @@ function ModernAgentConversationInner({
                         message.details?.status_reason === AGENT_BUDGET_STATUS_ALLOCATED)
                 ),
         );
-    }, [hasBudgetOverride, hiddenMessageTypes, messages]);
+    }, [conversationMessages, hasBudgetOverride, hiddenMessageTypes]);
     const playbackSourceMessages = useMemo(
         () => filterMessagesForActiveWorkstream(transcriptSourceMessages, activeWorkstream),
         [activeWorkstream, transcriptSourceMessages],
@@ -1943,10 +1949,9 @@ function ModernAgentConversationInner({
     const displayedIsCompleted = isPlaybackLive || isPlaybackAtLatest ? effectiveIsCompleted : false;
     const isAgentWorking = !effectiveIsCompleted && !isWorkflowTerminal;
     const remainingBudget = useMemo(
-        // The combined conversation view shows the main run's shared budget.
-        () =>
-            findRunBudgetRemaining(displayedMessages, activeWorkstream === 'all' ? 'main' : activeWorkstream || 'main'),
-        [displayedMessages, activeWorkstream],
+        // The live composer reads usage snapshots from the full stream. The combined view uses the main run's budget.
+        () => findRunBudgetRemaining(messages, activeWorkstream === 'all' ? 'main' : activeWorkstream || 'main'),
+        [messages, activeWorkstream],
     );
     const budgetPause = useMemo(
         () => (isWorkflowTerminal ? undefined : findBudgetPause(messages)),
@@ -2235,6 +2240,24 @@ function ModernAgentConversationInner({
     );
 
     const effectiveStoreLinkComponent = StoreLinkComponent ?? internalStoreLinkComponent;
+
+    // Citation chips open the cited document in the panel, on the cited pages of the answer, when there is a panel.
+    const citationPanel = useMemo<CitationPanel | null>(
+        () =>
+            showRightPanelProp
+                ? {
+                      openCitation: (citation, answer) => {
+                          const citations = answer.filter(
+                              (c) => c.object_id === citation.object_id && c.precision !== 'none',
+                          );
+                          openDocInPanel(citation.object_id, { citations, focused: citation });
+                          setRightPanelManuallyClosed(false);
+                          setRightPanelTab('documents');
+                      },
+                  }
+                : null,
+        [showRightPanelProp, openDocInPanel],
+    );
 
     // ────────────────────────────────────────────
     // Effects
@@ -3144,151 +3167,156 @@ function ModernAgentConversationInner({
 
     // Main content - wrapped with FusionFragmentProvider when fusionData is provided
     const mainContent = (
-        <ArtifactUrlCacheProvider>
-            <ImageLightboxProvider>
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: drag/drop target only; file selection is also exposed via the upload button. */}
-                <div
-                    ref={conversationLayoutRef}
-                    className={cn(
-                        'flex flex-col lg:flex-row gap-2 w-full h-full relative overflow-hidden',
-                        canUploadFiles && isDragOver && 'ring-2 ring-info ring-inset',
-                        className,
-                    )}
-                    onDragEnter={canUploadFiles ? handleDragEnter : undefined}
-                    onDragOver={canUploadFiles ? handleDragOver : undefined}
-                    onDragLeave={canUploadFiles ? handleDragLeave : undefined}
-                    onDrop={canUploadFiles ? handleDrop : undefined}
-                >
-                    {/* Drag overlay for full-panel file drop */}
-                    {canUploadFiles && isDragOver && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-info/40 z-50 pointer-events-none rounded-lg">
-                            <div className="text-info font-medium flex items-center gap-2 text-lg">
-                                <UploadIcon className="size-6" />
-                                Drop files to upload
+        <CitationPanelContext.Provider value={citationPanel}>
+            <ArtifactUrlCacheProvider>
+                <ImageLightboxProvider>
+                    {/* biome-ignore lint/a11y/noStaticElementInteractions: drag/drop target only; file selection is also exposed via the upload button. */}
+                    <div
+                        ref={conversationLayoutRef}
+                        className={cn(
+                            'flex flex-col lg:flex-row gap-2 w-full h-full relative overflow-hidden',
+                            canUploadFiles && isDragOver && 'ring-2 ring-info ring-inset',
+                            className,
+                        )}
+                        onDragEnter={canUploadFiles ? handleDragEnter : undefined}
+                        onDragOver={canUploadFiles ? handleDragOver : undefined}
+                        onDragLeave={canUploadFiles ? handleDragLeave : undefined}
+                        onDrop={canUploadFiles ? handleDrop : undefined}
+                    >
+                        {/* Drag overlay for full-panel file drop */}
+                        {canUploadFiles && isDragOver && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-info/40 z-50 pointer-events-none rounded-lg">
+                                <div className="text-info font-medium flex items-center gap-2 text-lg">
+                                    <UploadIcon className="size-6" />
+                                    Drop files to upload
+                                </div>
                             </div>
-                        </div>
-                    )}
-                    {/* Conversation Area — hidden when conversationTab moves it into the right panel */}
-                    {!conversationTab && conversationAreaJsx}
+                        )}
+                        {/* Conversation Area — hidden when conversationTab moves it into the right panel */}
+                        {!conversationTab && conversationAreaJsx}
 
-                    {!conversationTab && headerVariant === 'compact' && !hideHeader && (
-                        <div className="hidden h-full w-12 shrink-0 items-start justify-center px-1 pt-2 lg:flex">
-                            {renderConversationHeader('compact')}
-                        </div>
-                    )}
+                        {!conversationTab && headerVariant === 'compact' && !hideHeader && (
+                            <div className="hidden h-full w-12 shrink-0 items-start justify-center px-1 pt-2 lg:flex">
+                                {renderConversationHeader('compact')}
+                            </div>
+                        )}
 
-                    {/* Unified Right Panel */}
-                    {isRightPanelVisible && (
-                        <>
-                            {!conversationTab && (
-                                // biome-ignore lint/a11y/useSemanticElements: <hr> has no semantics for a draggable resize handle; ARIA separator is the spec-recommended pattern.
+                        {/* Unified Right Panel */}
+                        {isRightPanelVisible && (
+                            <>
+                                {!conversationTab && (
+                                    // biome-ignore lint/a11y/useSemanticElements: <hr> has no semantics for a draggable resize handle; ARIA separator is the spec-recommended pattern.
+                                    <div
+                                        role="separator"
+                                        aria-orientation="vertical"
+                                        aria-label="Resize right panel"
+                                        aria-valuenow={Math.round(rightPanelWidth)}
+                                        aria-valuemin={300}
+                                        aria-valuetext={`${Math.round(rightPanelWidth)} pixels`}
+                                        tabIndex={0}
+                                        className="hidden lg:block lg:w-1 lg:shrink-0 cursor-col-resize bg-border/70 hover:bg-border transition-colors"
+                                        onMouseDown={() => setIsRightPanelResizing(true)}
+                                        onKeyDown={(event) => {
+                                            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                                            event.preventDefault();
+                                            const step = event.shiftKey ? 32 : 16;
+                                            // Right panel is anchored to the right edge — ArrowLeft grows it, ArrowRight shrinks.
+                                            const delta = event.key === 'ArrowLeft' ? step : -step;
+                                            const container = conversationLayoutRef.current;
+                                            const minRightPanelWidth = 300;
+                                            const minConversationWidth = 420;
+                                            const maxRightPanelWidth = container
+                                                ? Math.max(
+                                                      minRightPanelWidth,
+                                                      container.getBoundingClientRect().width - minConversationWidth,
+                                                  )
+                                                : minRightPanelWidth + 600;
+                                            setRightPanelWidth((w) =>
+                                                Math.min(Math.max(w + delta, minRightPanelWidth), maxRightPanelWidth),
+                                            );
+                                        }}
+                                    />
+                                )}
                                 <div
-                                    role="separator"
-                                    aria-orientation="vertical"
-                                    aria-label="Resize right panel"
-                                    aria-valuenow={Math.round(rightPanelWidth)}
-                                    aria-valuemin={300}
-                                    aria-valuetext={`${Math.round(rightPanelWidth)} pixels`}
-                                    tabIndex={0}
-                                    className="hidden lg:block lg:w-1 lg:shrink-0 cursor-col-resize bg-border/70 hover:bg-border transition-colors"
-                                    onMouseDown={() => setIsRightPanelResizing(true)}
-                                    onKeyDown={(event) => {
-                                        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                                        event.preventDefault();
-                                        const step = event.shiftKey ? 32 : 16;
-                                        // Right panel is anchored to the right edge — ArrowLeft grows it, ArrowRight shrinks.
-                                        const delta = event.key === 'ArrowLeft' ? step : -step;
-                                        const container = conversationLayoutRef.current;
-                                        const minRightPanelWidth = 300;
-                                        const minConversationWidth = 420;
-                                        const maxRightPanelWidth = container
-                                            ? Math.max(
-                                                  minRightPanelWidth,
-                                                  container.getBoundingClientRect().width - minConversationWidth,
-                                              )
-                                            : minRightPanelWidth + 600;
-                                        setRightPanelWidth((w) =>
-                                            Math.min(Math.max(w + delta, minRightPanelWidth), maxRightPanelWidth),
-                                        );
-                                    }}
-                                />
-                            )}
-                            <div
-                                className={
-                                    conversationTab
-                                        ? 'w-full h-full overflow-auto'
-                                        : 'w-full lg:w-[var(--agent-right-panel-width)] lg:shrink-0 min-h-[50vh] lg:h-full border-t lg:border-t-0'
-                                }
-                                style={
-                                    !conversationTab
-                                        ? ({
-                                              ['--agent-right-panel-width' as string]: `${rightPanelWidth}px`,
-                                          } as React.CSSProperties)
-                                        : undefined
-                                }
-                            >
-                                <AgentRightPanel
-                                    // Plan
-                                    plan={getActivePlan.plan}
-                                    workstreamStatus={getActivePlan.workstreamStatus}
-                                    plans={plans}
-                                    activePlanIndex={activePlanIndex}
-                                    onChangePlan={handleChangePlan}
-                                    showPlan={!hidePlanPanel && showSlidingPanel}
-                                    // Workstreams
-                                    activeWorkstreams={panelWorkstreams}
-                                    hideWorkstreams={hideWorkstreamTabs}
-                                    // Documents
-                                    openDocuments={openDocuments}
-                                    activeDocumentId={activeDocumentId}
-                                    onSelectDocument={selectDocument}
-                                    onUpdateDocumentTitle={updateDocumentTitle}
-                                    docRefreshKey={docRefreshKey}
-                                    runId={agentRunId}
-                                    // Artifacts
-                                    showArtifacts={showArtifacts}
-                                    artifactRefreshKey={selectedArtifactRefresh.key}
-                                    artifactRefreshDetails={selectedArtifactRefresh.details}
-                                    selectedArtifactPath={selectedArtifactPath}
-                                    onSelectedArtifactPathChange={setSelectedArtifactPath}
-                                    onSendMessage={canCollaborateWithArtifacts ? handleSendMessage : undefined}
-                                    // Messages (for workstreams tab context)
-                                    messages={messages}
-                                    // Payload content
-                                    payloadContent={payloadContent}
-                                    // Conversation content
-                                    conversationContent={conversationTab ? conversationAreaJsx : conversationContent}
-                                    // Panel control
-                                    onClose={handleCloseRightPanel}
-                                    defaultTab={rightPanelTab ?? defaultRightPanelTab}
-                                    activeTab={rightPanelTab ?? defaultRightPanelTab}
-                                    onTabChange={setRightPanelTab}
-                                />
-                            </div>
-                        </>
-                    )}
-                    <Modal isOpen={isPdfModalOpen} onClose={() => setIsPdfModalOpen(false)}>
-                        <ModalTitle>Export conversation as PDF</ModalTitle>
-                        <ModalBody>
-                            <p className="mb-2">
-                                This will open your browser&apos;s print dialog with the current conversation.
-                            </p>
-                            <p className="text-sm text-muted">
-                                To save a PDF, choose &quot;Save as PDF&quot; or a similar option in the print dialog.
-                            </p>
-                        </ModalBody>
-                        <ModalFooter align="right">
-                            <Button variant="ghost" size="sm" onClick={() => setIsPdfModalOpen(false)}>
-                                Cancel
-                            </Button>
-                            <Button size="sm" onClick={handleConfirmExportPdf}>
-                                Open print dialog
-                            </Button>
-                        </ModalFooter>
-                    </Modal>
-                </div>
-            </ImageLightboxProvider>
-        </ArtifactUrlCacheProvider>
+                                    className={
+                                        conversationTab
+                                            ? 'w-full h-full overflow-auto'
+                                            : 'w-full lg:w-[var(--agent-right-panel-width)] lg:shrink-0 min-h-[50vh] lg:h-full border-t lg:border-t-0'
+                                    }
+                                    style={
+                                        !conversationTab
+                                            ? ({
+                                                  ['--agent-right-panel-width' as string]: `${rightPanelWidth}px`,
+                                              } as React.CSSProperties)
+                                            : undefined
+                                    }
+                                >
+                                    <AgentRightPanel
+                                        // Plan
+                                        plan={getActivePlan.plan}
+                                        workstreamStatus={getActivePlan.workstreamStatus}
+                                        plans={plans}
+                                        activePlanIndex={activePlanIndex}
+                                        onChangePlan={handleChangePlan}
+                                        showPlan={!hidePlanPanel && showSlidingPanel}
+                                        // Workstreams
+                                        activeWorkstreams={panelWorkstreams}
+                                        hideWorkstreams={hideWorkstreamTabs}
+                                        // Documents
+                                        openDocuments={openDocuments}
+                                        activeDocumentId={activeDocumentId}
+                                        onSelectDocument={selectDocument}
+                                        onUpdateDocumentTitle={updateDocumentTitle}
+                                        docRefreshKey={docRefreshKey}
+                                        runId={agentRunId}
+                                        // Artifacts
+                                        showArtifacts={showArtifacts}
+                                        artifactRefreshKey={selectedArtifactRefresh.key}
+                                        artifactRefreshDetails={selectedArtifactRefresh.details}
+                                        selectedArtifactPath={selectedArtifactPath}
+                                        onSelectedArtifactPathChange={setSelectedArtifactPath}
+                                        onSendMessage={canCollaborateWithArtifacts ? handleSendMessage : undefined}
+                                        // Messages (for workstreams tab context)
+                                        messages={messages}
+                                        // Payload content
+                                        payloadContent={payloadContent}
+                                        // Conversation content
+                                        conversationContent={
+                                            conversationTab ? conversationAreaJsx : conversationContent
+                                        }
+                                        // Panel control
+                                        onClose={handleCloseRightPanel}
+                                        defaultTab={rightPanelTab ?? defaultRightPanelTab}
+                                        activeTab={rightPanelTab ?? defaultRightPanelTab}
+                                        onTabChange={setRightPanelTab}
+                                    />
+                                </div>
+                            </>
+                        )}
+                        <Modal isOpen={isPdfModalOpen} onClose={() => setIsPdfModalOpen(false)}>
+                            <ModalTitle>Export conversation as PDF</ModalTitle>
+                            <ModalBody>
+                                <p className="mb-2">
+                                    This will open your browser&apos;s print dialog with the current conversation.
+                                </p>
+                                <p className="text-sm text-muted">
+                                    To save a PDF, choose &quot;Save as PDF&quot; or a similar option in the print
+                                    dialog.
+                                </p>
+                            </ModalBody>
+                            <ModalFooter align="right">
+                                <Button variant="ghost" size="sm" onClick={() => setIsPdfModalOpen(false)}>
+                                    Cancel
+                                </Button>
+                                <Button size="sm" onClick={handleConfirmExportPdf}>
+                                    Open print dialog
+                                </Button>
+                            </ModalFooter>
+                        </Modal>
+                    </div>
+                </ImageLightboxProvider>
+            </ArtifactUrlCacheProvider>
+        </CitationPanelContext.Provider>
     );
 
     // Wrap with FusionFragmentProvider when fusionData is provided

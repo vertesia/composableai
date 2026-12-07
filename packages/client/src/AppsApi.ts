@@ -28,6 +28,7 @@ import type {
     AppScaffoldProgress,
     AppsQuery,
     AppToolCollection,
+    AppVanityNameRecord,
     AppVersionLaunchTarget,
     AppVersionListQuery,
     AppVersionRecord,
@@ -35,6 +36,7 @@ import type {
     CreateAppRepoBranchRequest,
     CreateAppVersionLaunchRequest,
     CreateAppVersionLaunchResponse,
+    DeleteAppVanityNameResponse,
     DeleteAppVersionResponse,
     ExchangeAppGithubAuthorizationResponse,
     McpApiKeyStatus,
@@ -57,6 +59,22 @@ import type {
     ValidateUrlRequest,
     ValidateUrlResponse,
 } from '@vertesia/common';
+import {
+    AppTaskExistsError,
+    AppTaskStartError,
+    type AppTaskStartingPoint,
+    type AppTaskStartingPoints,
+    buildAppTaskStartingPoints,
+    readAppTaskStates,
+    selectAppTaskStartingPoint,
+} from './AppTaskStart.js';
+import {
+    type AppVersionSummary,
+    appVersionBuilder,
+    compareAppVersionsByBuild,
+    summarizeAppVersion,
+} from './AppVersionSummary.js';
+import { RefsApi } from './RefsApi.js';
 
 export type { OrphanedAppInstallation } from '@vertesia/common';
 
@@ -148,6 +166,35 @@ export default class AppsApi extends ApiTopic {
         });
     }
 
+    /**
+     * The versions of an app, newest build first, each described for its owner: which development task and commit it
+     * holds, when and by whom it was built (by name when it can be read), and whether it is the promoted one. `limit`
+     * caps the list as {@link listVersions} does, which always keeps the promoted version.
+     */
+    async listVersionSummaries(
+        appIdOrName: string,
+        query: Omit<AppVersionListQuery, 'app_id'> = {},
+    ): Promise<AppVersionSummary[]> {
+        const versions = (await this.listVersions({ ...query, app_id: await this.appName(appIdOrName) })).sort(
+            compareAppVersionsByBuild,
+        );
+        const names = await new RefsApi(this.client).userNames(
+            versions.map((version) => appVersionBuilder(version.created_by)),
+        );
+        return versions.map((version) => summarizeAppVersion(version, names));
+    }
+
+    /**
+     * The name of the app a record id or name refers to, for `listVersions`, whose `app_id` a server of an earlier
+     * release reads as the app's name only (it lists nothing for a record id). A value that is not a record id is
+     * returned as it is, and so is a record id of no app the caller can see.
+     */
+    async appName(appIdOrName: string): Promise<string> {
+        if (!/^[0-9a-f]{24}$/i.test(appIdOrName)) return appIdOrName;
+        const app = (await this.list()).find((candidate) => candidate.id === appIdOrName);
+        return app?.name ?? appIdOrName;
+    }
+
     upsertVersion(payload: UpsertAppVersionRequest): Promise<AppVersionRecord> {
         return this.post('/versions', { payload });
     }
@@ -183,6 +230,27 @@ export default class AppsApi extends ApiTopic {
         return this.del(`/versions/${recordId}/aliases/${encodeURIComponent(alias)}`);
     }
 
+    /** The vanity names of an app in the current project. `appId` is the app's ID or name. */
+    listVanityNames(appId: string): Promise<AppVanityNameRecord[]> {
+        return this.get(`/${encodeURIComponent(appId)}/vanity-names`);
+    }
+
+    /**
+     * Give an app a vanity name in the current project. The name serves what the app's installation in the project
+     * follows. Answers 409 when the name is taken, by another app or project, now or before.
+     */
+    setVanityName(appId: string, name: string): Promise<AppVanityNameRecord> {
+        return this.put(`/${encodeURIComponent(appId)}/vanity-names/${encodeURIComponent(name)}`);
+    }
+
+    /**
+     * Remove a vanity name of an app. The name stays reserved to this app in this project. Removing a name the app
+     * does not hold changes nothing.
+     */
+    deleteVanityName(appId: string, name: string): Promise<DeleteAppVanityNameResponse> {
+        return this.del(`/${encodeURIComponent(appId)}/vanity-names/${encodeURIComponent(name)}`);
+    }
+
     rebuildVersion(recordId: string): Promise<StartAppBuildResponse> {
         return this.post(`/versions/${recordId}/rebuild`);
     }
@@ -201,8 +269,22 @@ export default class AppsApi extends ApiTopic {
         );
     }
 
-    startScaffold(payload: StartAppScaffoldRequest): Promise<StartAppScaffoldResponse> {
-        return this.post('/scaffolds', { payload });
+    /**
+     * Start creating an app from the template. With `development_task`, the scaffold also starts development task
+     * `initial`, which builds the description, and the response names it in `development_task`.
+     *
+     * A server from before that field refuses it as an unknown property. The scaffold is then started without it, so
+     * the app is the template only and the response has no `development_task`: a caller that asked for one should
+     * tell the customer the description was not built.
+     */
+    async startScaffold(payload: StartAppScaffoldRequest): Promise<StartAppScaffoldResponse> {
+        try {
+            return await this.post('/scaffolds', { payload });
+        } catch (error: unknown) {
+            if (!payload.development_task || !refusesUnknownBodyField(error, 'development_task')) throw error;
+            const { development_task: _refused, ...templateOnly } = payload;
+            return await this.post('/scaffolds', { payload: templateOnly });
+        }
     }
 
     getScaffoldProgress(workflowId: string, runId: string): Promise<AppScaffoldProgress> {
@@ -385,6 +467,87 @@ export default class AppsApi extends ApiTopic {
         return this.post(`/${encodeURIComponent(appIdOrName)}/development-tasks/${encodeURIComponent(taskId)}/runs`, {
             payload,
         });
+    }
+
+    /** What the starting points of an app are built from: its ready versions, its tasks and its git refs. */
+    private async readTaskStartingPointSources(appIdOrName: string) {
+        const [versions, tasks, refs] = await Promise.all([
+            this.appName(appIdOrName).then((appName) =>
+                this.listVersions({ app_id: appName, kind: 'version', limit: 200 }),
+            ),
+            this.listDevelopmentTasks(appIdOrName),
+            this.getRepoRefs(appIdOrName),
+        ]);
+        return { app_id: appIdOrName, versions, tasks, refs };
+    }
+
+    /**
+     * Every place a new development task of the app can start from, each resolved to its commit: the live
+     * (promoted) version, the other ready versions, the latest work of each development task, and the template.
+     *
+     * Whether each task's work is done is noted with its starting point when it is known: `task_states` gives the
+     * states a caller has already read (by task id); `task_outcomes` reads them, one request per task (at most
+     * `APP_TASK_DETAILS_LIMIT`, older tasks are listed without it), so it is for listing the choices to a reader.
+     */
+    async listTaskStartingPoints(
+        appIdOrName: string,
+        options: { task_outcomes?: boolean; task_states?: ReadonlyMap<string, string> } = {},
+    ): Promise<AppTaskStartingPoints> {
+        const sources = await this.readTaskStartingPointSources(appIdOrName);
+        const taskStates =
+            options.task_states ??
+            (options.task_outcomes
+                ? await readAppTaskStates(sources.tasks.tasks, (taskId) => this.getDevelopmentTask(appIdOrName, taskId))
+                : undefined);
+        return buildAppTaskStartingPoints({ ...sources, task_states: taskStates });
+    }
+
+    /**
+     * Resolve a named starting point (`live`, `version:<version_id>`, `task:<task_id>` or `template`) to the commit a
+     * new development task starts from. Throws `AppTaskStartError`, which carries every choice the app has, when
+     * the name is not a starting point or names one that does not exist. Whether each task's work is done is read
+     * only then, for the choices the error lists.
+     */
+    async resolveTaskStartingPoint(appIdOrName: string, from: string): Promise<AppTaskStartingPoint> {
+        const sources = await this.readTaskStartingPointSources(appIdOrName);
+        try {
+            return selectAppTaskStartingPoint(buildAppTaskStartingPoints(sources), from);
+        } catch (error: unknown) {
+            if (!(error instanceof AppTaskStartError)) throw error;
+            const taskStates = await readAppTaskStates(sources.tasks.tasks, (taskId) =>
+                this.getDevelopmentTask(appIdOrName, taskId),
+            );
+            throw new AppTaskStartError(
+                error.message,
+                buildAppTaskStartingPoints({ ...sources, task_states: taskStates }),
+            );
+        }
+    }
+
+    /**
+     * Create agent/<taskId>, the branch of a new development task, at `sourceRef`. When that branch exists already,
+     * the task exists: this throws `AppTaskExistsError` with the task as it is, so the caller can say how to continue
+     * it. A task whose branch is still at `sourceRef`, as an exact commit, and that no run has started on (a start
+     * that failed after creating its branch) is returned as created instead, with `existing: true`, so the same call
+     * goes on.
+     */
+    async createDevelopmentTaskBranch(
+        appIdOrName: string,
+        taskId: string,
+        sourceRef: string,
+    ): Promise<AppRepoBranch & { existing?: true }> {
+        try {
+            return await this.createRepoBranch(appIdOrName, { name: `agent/${taskId}`, source_ref: sourceRef });
+        } catch (error: unknown) {
+            // A branch that exists: the git server's 409, or GitHub's 422 the server forwards as 409.
+            if ((error as { status?: unknown } | undefined)?.status !== 409) throw error;
+            const task = await this.getDevelopmentTask(appIdOrName, taskId).catch(() => undefined);
+            if (!task) throw error;
+            if (!task.agent_run && task.source_commit === sourceRef) {
+                return { name: task.branch, commit: task.source_commit, source_ref: sourceRef, existing: true };
+            }
+            throw new AppTaskExistsError(task, { cause: error });
+        }
     }
 
     /** Create a repository branch from an existing branch, tag, or commit. */
@@ -617,4 +780,19 @@ export default class AppsApi extends ApiTopic {
     validateUrl(url: string): Promise<ValidateUrlResponse> {
         return this.post('/validate-url', { payload: { url } satisfies ValidateUrlRequest });
     }
+}
+
+/**
+ * Whether a server refused a request body because it does not know the top-level `field`: an older server lists it
+ * among the undeclared properties at the root of the body (`/ must NOT have additional properties: a, field`). A newer
+ * server that refuses a value inside the field names the field as the path (`/field must NOT have ...`) instead, which
+ * is not this.
+ */
+function refusesUnknownBodyField(error: unknown, field: string): boolean {
+    const { status, message } = (error ?? {}) as { status?: unknown; message?: unknown };
+    return (
+        status === 400 &&
+        typeof message === 'string' &&
+        new RegExp(`(?:^|[:;] )(?:/ )?must NOT have additional properties:[^;\\n]*\\b${field}\\b`).test(message)
+    );
 }
