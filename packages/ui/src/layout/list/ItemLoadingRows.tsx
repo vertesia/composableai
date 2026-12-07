@@ -1,12 +1,14 @@
 import { cn, DataTableCell, type DataTableColumnWidth } from '@vertesia/ui/core';
 
-interface ObjectLoadingRowsProps {
+interface ItemLoadingRowsProps {
+    /** What the items' media is (see `ItemCell`): a 16:9 cover, or a pile of covers. */
+    media: 'cover' | 'stack';
     /** Whether the table has a selection column (an empty cell here). */
     selection: boolean;
-    /** The width role of each field column after the object one, in order. */
+    /** The width role of each field column after the item one, in order. */
     fields: DataTableColumnWidth[];
     /** Whether the table ends with the check column of a picker. */
-    check: boolean;
+    check?: boolean;
     rows?: number;
 }
 
@@ -15,22 +17,31 @@ const FIELD_PLACEHOLDER: Record<DataTableColumnWidth, string> = {
     icon: 'size-4 rounded-xs',
     status: 'h-5 w-20 rounded-full',
     date: 'h-4 w-20 rounded-xs',
+    change: 'h-4 w-28 rounded-xs',
+    keyword: 'h-4 w-14 rounded-xs',
+    count: 'h-4 w-10 rounded-xs',
     label: 'h-4 w-3/4 rounded-xs',
 };
 
+const MEDIA_PLACEHOLDER = {
+    cover: 'aspect-video w-[120px] rounded-md',
+    // The outline of a pile of covers (`ObjectCoverStack`).
+    stack: 'h-[75px] w-[124px] rounded-md',
+};
+
 /**
- * Placeholder rows while a table of objects loads, shaped like its rows (`ObjectCell`): the 16:9 cover, the
- * id, title and description lines, then a pill for the status and a short bar for the other fields. Same
- * cells and spacing as the real rows, so nothing moves when they arrive.
+ * Placeholder rows while a table of items loads, shaped like its rows (`ItemCell`): the media, the id, title
+ * and description lines, then a pill for a status and a short bar for the other fields. Same cells and
+ * spacing as the real rows, so nothing moves when they arrive.
  */
-export function ObjectLoadingRows({ selection, fields, check, rows = 6 }: ObjectLoadingRowsProps) {
+export function ItemLoadingRows({ media, selection, fields, check = false, rows = 6 }: ItemLoadingRowsProps) {
     return Array.from({ length: rows }, (_, row) => (
         // Placeholder rows have no identity but their position, hence the index keys.
         <tr key={row} data-slot="data-table-row" className="border-b border-border">
             {selection && <DataTableCell />}
             <DataTableCell fill>
                 <div className="flex items-start gap-3">
-                    <div className="aspect-video w-[120px] shrink-0 animate-pulse rounded-md bg-muted" />
+                    <div className={cn('shrink-0 animate-pulse bg-muted', MEDIA_PLACEHOLDER[media])} />
                     <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
                         <div className="h-3 w-48 max-w-full animate-pulse rounded-xs bg-muted" />
                         <div className="h-4 w-2/3 animate-pulse rounded-xs bg-muted" />

@@ -2,8 +2,8 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FilterTrigger } from '../core/components/shadcn/filters/filterTrigger.js';
 import { Pill } from '../core/components/shadcn/pill.js';
-import { CopyableObjectId } from '../features/store/objects/components/CopyableObjectId.js';
 import { ObjectStatusBadge } from '../features/store/objects/components/ObjectStatusBadge.js';
+import { CopyableId } from '../layout/list/CopyableId.js';
 import { axe } from './axe-helper.js';
 import { renderWithProviders } from './test-utils.js';
 
@@ -35,8 +35,8 @@ describe('@vertesia/ui accessibility (axe): objects', () => {
         expect(screen.getByText('newer-status')).toBeTruthy();
     });
 
-    it('CopyableObjectId names its copy button with the id', async () => {
-        const { container } = renderWithProviders(<CopyableObjectId id="6af775ba7851fad18bb60975" />);
+    it('CopyableId names its copy button with the id', async () => {
+        const { container } = renderWithProviders(<CopyableId id="6af775ba7851fad18bb60975" />);
         expect(await axe(container)).toHaveNoViolations();
         expect(screen.getByRole('button', { name: /6af775ba7851fad18bb60975/ })).toBeTruthy();
     });

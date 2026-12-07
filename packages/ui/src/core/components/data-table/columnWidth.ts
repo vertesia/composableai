@@ -10,6 +10,12 @@ export type DataTableColumnWidth =
     | 'status'
     /** A date ("3 weeks ago", "Nov 13, 2026"). */
     | 'date'
+    /** A change: who made it (an avatar) and when ("3 weeks ago"). */
+    | 'change'
+    /** One short word from a closed list ("Static", "Dynamic"). */
+    | 'keyword'
+    /** A number of things ("1,204"). */
+    | 'count'
     /** A short label: a type, a name, a short value. The default for a column that does not fill. */
     | 'label';
 
@@ -17,5 +23,8 @@ export const COLUMN_WIDTH_CLASS: Record<DataTableColumnWidth, string> = {
     icon: 'w-10',
     status: 'w-36',
     date: 'w-32',
+    change: 'w-44',
+    keyword: 'w-28',
+    count: 'w-28',
     label: 'w-48',
 };

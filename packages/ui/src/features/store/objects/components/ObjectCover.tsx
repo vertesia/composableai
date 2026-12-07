@@ -100,7 +100,10 @@ export function ObjectCover({ object, children }: ObjectCoverProps) {
             )}
             {children && <div className="absolute inset-s-1.5 top-1.5 flex gap-1">{children}</div>}
             {duration && (
-                <span className="absolute inset-e-1 bottom-1 rounded-sm bg-tooltips/85 px-1 text-xs leading-4 text-tooltips">
+                <span
+                    data-slot="object-cover-duration"
+                    className="absolute inset-e-1 bottom-1 rounded-sm bg-tooltips/85 px-1 text-xs leading-4 text-tooltips"
+                >
                     {duration}
                 </span>
             )}

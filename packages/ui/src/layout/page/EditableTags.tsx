@@ -1,7 +1,6 @@
-import { Pill } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { Plus, X } from 'lucide-react';
 import { type KeyboardEvent, useRef, useState } from 'react';
+import { AddPillButton, RemovablePill } from './EditablePills.js';
 import { saveErrorMessage } from './saveErrorMessage.js';
 
 interface EditableTagsProps {
@@ -72,22 +71,15 @@ export function EditableTags({ value, label, onSave }: EditableTagsProps) {
         <div>
             <span className="flex flex-wrap items-center gap-1">
                 {value.map((tag) => (
-                    <Pill
+                    <RemovablePill
                         key={tag}
-                        // A border of the same width as "+ Add"'s, so both are exactly 24px; room for the cross.
-                        className="gap-0.5 border border-transparent pe-1"
+                        item={tag}
+                        label={label}
+                        disabled={isSaving}
+                        onRemove={() => void save(value.filter((current) => current !== tag))}
                     >
                         {tag}
-                        <button
-                            type="button"
-                            onClick={() => void save(value.filter((current) => current !== tag))}
-                            disabled={isSaving}
-                            aria-label={t('layout.removeFromList', { item: tag, label })}
-                            className="flex size-4 cursor-pointer items-center justify-center rounded-full opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
-                        >
-                            <X className="size-3" aria-hidden="true" />
-                        </button>
-                    </Pill>
+                    </RemovablePill>
                 ))}
                 {isAdding ? (
                     <input
@@ -105,15 +97,7 @@ export function EditableTags({ value, label, onSave }: EditableTagsProps) {
                         className="h-6 w-32 rounded-full border border-info bg-background px-2 text-xs outline-none"
                     />
                 ) : (
-                    <button
-                        type="button"
-                        onClick={() => setIsAdding(true)}
-                        aria-label={t('layout.addToList', { label })}
-                        className="flex h-6 cursor-pointer items-center gap-1 rounded-full border border-border px-2 text-xs text-muted hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                        {t('layout.add')}
-                    </button>
+                    <AddPillButton label={label} onClick={() => setIsAdding(true)} />
                 )}
             </span>
             {error && <p className="mt-1 text-xs text-destructive">{error}</p>}

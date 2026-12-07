@@ -2,7 +2,6 @@ import type { ColumnLayout, ComplexSearchQuery, ContentObject, ContentObjectItem
 import {
     type Filter as BaseFilter,
     Button,
-    cn,
     Divider,
     ErrorBox,
     FilterBar,
@@ -12,16 +11,23 @@ import {
     FilterGroupButton,
     FilterProvider,
     SidePanel,
-    Spinner,
-    useIntersectionObserver,
     useToast,
     useWatchSharedState,
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
+import {
+    ListBody,
+    ListLayout,
+    ListLoadMore,
+    ListRefreshButton,
+    ListToolbar,
+    previewNeighbors,
+    usePreviewArrowKeys,
+} from '@vertesia/ui/layout';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
-import { Download, ExternalLink, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Download, ExternalLink } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     useDocumentFilterGroups,
     useDocumentFilterHandler,
@@ -240,9 +246,6 @@ export function DocumentSearchResults({
     );
     const [filters, setFilters] = useState<BaseFilter[]>([]);
 
-    const loadMoreRef = useRef<HTMLDivElement>(null);
-    const scrollRef = useRef<HTMLDivElement>(null);
-
     const settleSearch = useCallback((promise: Promise<unknown>, errorMessage: string) => {
         setIsReady(false);
         void promise
@@ -290,24 +293,21 @@ export function DocumentSearchResults({
         }
     }, [objects.length, loaded]);
 
-    useIntersectionObserver(
-        loadMoreRef,
-        () => {
-            if (isReady && objects.length > 0 && objects.length !== loaded) {
-                setIsReady(false);
-                void search
-                    .loadMore()
-                    .catch((err: unknown) => {
-                        console.error('Failed to load more search results:', err);
-                    })
-                    .finally(() => {
-                        setLoaded(objects.length);
-                        setIsReady(true);
-                    });
-            }
-        },
-        { deps: [isReady, objects.length] },
-    );
+    // Asked by the spinner at the end of the list (`ListLoadMore`) while it is in view.
+    const loadMore = () => {
+        if (isReady && objects.length > 0 && objects.length !== loaded) {
+            setIsReady(false);
+            void search
+                .loadMore()
+                .catch((err: unknown) => {
+                    console.error('Failed to load more search results:', err);
+                })
+                .finally(() => {
+                    setLoaded(objects.length);
+                    setIsReady(true);
+                });
+        }
+    };
 
     // Handler for vector search widget
     const handleVectorSearch = (query?: ComplexSearchQuery) => {
@@ -397,26 +397,7 @@ export function DocumentSearchResults({
     };
 
     // While a preview is open, the arrow keys open the previous or next object of the list.
-    // Through a ref: `showPreview` is a new function on every render, the listener need not follow it.
-    const showPreviewRef = useRef(showPreview);
-    showPreviewRef.current = showPreview;
-    useEffect(() => {
-        if (!selectedId) return;
-        const onKeyDown = (event: KeyboardEvent) => {
-            // Up and down in the list; left and right too, for the grid view (in the order of the list).
-            const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-            if (!step) return;
-            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-            if (isArrowKeyOwner(event.target)) return;
-            const index = objects.findIndex((obj) => obj.id === selectedId);
-            const next = index < 0 ? undefined : objects[index + step];
-            if (!next) return;
-            event.preventDefault();
-            showPreviewRef.current(next);
-        };
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-    }, [selectedId, objects]);
+    usePreviewArrowKeys(objects, selectedId, showPreview);
 
     const onSortChange = (next: DocumentSort) => {
         setSort(next);
@@ -465,9 +446,7 @@ export function DocumentSearchResults({
     // Tells the page which objects surround the previewed one, for its "previous" and "next" buttons.
     const reportNeighbors = pagePreview?.setNeighbors;
     useEffect(() => {
-        if (!reportNeighbors) return;
-        const index = selectedId ? objects.findIndex((obj) => obj.id === selectedId) : -1;
-        reportNeighbors(index < 0 ? {} : { previous: objects[index - 1], next: objects[index + 1] });
+        reportNeighbors?.(previewNeighbors(objects, selectedId));
     }, [reportNeighbors, selectedId, objects]);
 
     // A click on a row opens its preview; the full page opens from the preview's header.
@@ -476,7 +455,7 @@ export function DocumentSearchResults({
     return (
         // Tells the rows which objects come from another project (a shared scope): read-only, with their origin.
         <ObjectOriginContext.Provider value={origins}>
-            <div className="flex flex-col gap-y-2 flex-1 min-h-0 ">
+            <ListLayout>
                 {!pagePreview && <OverviewDrawer object={ownPreview} onClose={() => setOwnPreview(null)} />}
                 {error && <ErrorBox title={t('store.error')}>{error.message}</ErrorBox>}
                 <Toolsbar
@@ -515,50 +494,26 @@ export function DocumentSearchResults({
                         ) : undefined
                     }
                 />
-                {/* The table sits in a rounded frame (overflow-hidden: its sticky header's square background must not
-                cover the corners); the grid's cards are their own frames, so the grid has none. */}
-                <div
-                    className={cn(
-                        // relative: the selection bar floats over the bottom of the list. While it shows, the list keeps
-                        // room under its last row so the bar never hides it.
-                        'relative flex flex-col w-full flex-1 min-h-0 mb-2 [&:has([data-slot=selection-bar])_[data-slot=list-scroll]]:pb-16',
-                        // The drop zone of an empty project has its own frame.
-                        !isGridView && !uploadWhenEmpty && 'overflow-hidden border rounded-md',
-                    )}
-                >
-                    {selectionBar}
-                    {/* [overflow-anchor:none]: the browser must not shift the scroll when rows above are replaced (a sort). */}
-                    <div
-                        ref={scrollRef}
-                        data-slot="list-scroll"
-                        className="flex-1 min-h-0 overflow-auto [overflow-anchor:none]"
-                    >
-                        <DocumentTable
-                            objects={objects}
-                            isLoading={!objects.length && isLoading}
-                            layout={actualLayout}
-                            onRowClick={onRowClick}
-                            previewObject={previewObject}
-                            selectedObject={objects.find((obj) => obj.id === selectedId) ?? null}
-                            onUpload={onUpload}
-                            isGridView={isGridView}
-                            collectionId={searchContext.collectionId}
-                            sort={sort}
-                            onSortChange={onSortChange}
-                            sortDisabledReason={rankedByRelevance ? t('store.sortedByRelevance') : undefined}
-                            emptyMessage={emptyMessage}
-                            uploadWhenEmpty={uploadWhenEmpty}
-                        />
-                        {/* The toolbar holds the count: the end of the list needs no message. Loading the next rows
-                            only shows once there are rows: a first load has its own placeholder rows. */}
-                        {hasMore && objects.length > 0 && (
-                            <div ref={loadMoreRef} className="w-full flex justify-center">
-                                <Spinner size="xl" />
-                            </div>
-                        )}
-                    </div>
-                </div>
-            </div>
+                <ListBody selectionBar={selectionBar}>
+                    <DocumentTable
+                        objects={objects}
+                        isLoading={!objects.length && isLoading}
+                        layout={actualLayout}
+                        onRowClick={onRowClick}
+                        previewObject={previewObject}
+                        selectedObject={objects.find((obj) => obj.id === selectedId) ?? null}
+                        onUpload={onUpload}
+                        isGridView={isGridView}
+                        collectionId={searchContext.collectionId}
+                        sort={sort}
+                        onSortChange={onSortChange}
+                        sortDisabledReason={rankedByRelevance ? t('store.sortedByRelevance') : undefined}
+                        emptyMessage={emptyMessage}
+                        uploadWhenEmpty={uploadWhenEmpty}
+                    />
+                    {hasMore && objects.length > 0 && <ListLoadMore onLoadMore={loadMore} />}
+                </ListBody>
+            </ListLayout>
         </ObjectOriginContext.Provider>
     );
 }
@@ -579,7 +534,6 @@ interface ToolsbarProps {
     scopeSelect?: React.ReactNode;
 }
 function Toolsbar(props: ToolsbarProps) {
-    const { t } = useUITranslation();
     const {
         isLoading,
         refreshTrigger,
@@ -595,54 +549,33 @@ function Toolsbar(props: ToolsbarProps) {
         scopeSelect,
     } = props;
 
+    const search = allowSearch && (
+        <VectorSearchWidget onChange={handleVectorSearch} isLoading={isLoading} refresh={refreshTrigger} />
+    );
+    const actions = (
+        <>
+            {toolbarActions}
+            <ListRefreshButton onRefresh={handleRefetch} />
+            <ContentDispositionButton onUpdate={setIsGridView} />
+        </>
+    );
+
+    if (!allowFilter) return <ListToolbar actions={actions}>{search}</ListToolbar>;
     return (
-        <div className="sticky top-0 z-10 bg-background py-2 flex justify-between items-start gap-4">
-            {allowFilter ? (
-                <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={handleFilterChange}>
-                    <div className="min-w-0 flex-1">
-                        {/* One row over all the room left by the actions on the right: the search field grows
-                            up to its maximum width and only shrinks when the filters need the space; on a
-                            narrow page the filters wrap under it. */}
-                        <div className="flex flex-wrap items-center gap-2">
-                            {allowSearch && (
-                                <VectorSearchWidget
-                                    onChange={handleVectorSearch}
-                                    isLoading={isLoading}
-                                    refresh={refreshTrigger}
-                                />
-                            )}
-                            {scopeSelect}
-                            {/* The main filters, shown directly; the others stay in Filter. */}
-                            <FilterGroupButton name="status" />
-                            <FilterGroupButton name="types" />
-                            <FilterDateButton />
-                            <FilterBtn />
-                            <FilterClear />
-                        </div>
-                        {/* Active chips of the Filter menu, on their own row; absent when there are none. */}
-                        <FilterBar className="pt-2" />
-                    </div>
-                </FilterProvider>
-            ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                    {allowSearch && (
-                        <VectorSearchWidget
-                            onChange={handleVectorSearch}
-                            isLoading={isLoading}
-                            refresh={refreshTrigger}
-                        />
-                    )}
-                </div>
-            )}
-            {/* Same 8px spacing as the filters on the left. */}
-            <div className="flex shrink-0 gap-2 items-center">
-                {toolbarActions}
-                <Button variant="outline" onClick={handleRefetch} title={t('store.refresh')} className="size-9 px-0">
-                    <RefreshCw />
-                </Button>
-                <ContentDispositionButton onUpdate={setIsGridView} />
-            </div>
-        </div>
+        <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={handleFilterChange}>
+            <ListToolbar actions={actions}>
+                {search}
+                {scopeSelect}
+                {/* The main filters, shown directly; the others stay in Filter. */}
+                <FilterGroupButton name="status" />
+                <FilterGroupButton name="types" />
+                <FilterDateButton />
+                <FilterBtn />
+                <FilterClear />
+                {/* Active chips of the Filter menu, on their own row; absent when there are none. */}
+                <FilterBar />
+            </ListToolbar>
+        </FilterProvider>
     );
 }
 
@@ -681,22 +614,6 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
             </div>
         </SidePanel>
     ) : null;
-}
-
-/**
- * An element that uses the arrow keys itself: a field, a media player, the docked preview, a menu, a list box,
- * a slider, tabs…
- * The list leaves the keys to it.
- */
-function isArrowKeyOwner(target: EventTarget | null): boolean {
-    if (!(target instanceof HTMLElement)) return false;
-    if (target.isContentEditable) return true;
-    if (target.closest('input, textarea, select, video, audio')) return true;
-    // Inside the docked preview's content, the arrows scroll it (its header buttons leave them to the list).
-    if (target.closest('[data-slot="panel-body"]')) return true;
-    return !!target.closest(
-        '[role="menu"], [role="menubar"], [role="listbox"], [role="combobox"], [role="slider"], [role="separator"], [role="tablist"], [role="radiogroup"], [role="tree"], [role="grid"], [role="dialog"]',
-    );
 }
 
 /** The fields the table can sort on (the search index sorts keyword, number and date fields). */

@@ -1,4 +1,4 @@
-import { Button, DataTableCell, Identifier, VTooltip } from '@vertesia/ui/core';
+import { Button, DataTableCell, DataTableDateCell, Identifier } from '@vertesia/ui/core';
 import { ExternalLink, Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
 import dayjs from '../../../../core/utils/dayjs.js';
@@ -32,7 +32,7 @@ const renderers: Record<
     (
         params?: URLSearchParams,
         onClick?: (id: string) => void,
-    ) => (value: unknown, index: number, actions?: ReactNode) => React.ReactNode
+    ) => (value: unknown, index: number, actions?: ReactNode, author?: ReactNode) => React.ReactNode
 > = {
     string(params?: URLSearchParams, _onClick?: (id: string) => void) {
         const transforms: ((value: string) => string)[] = [];
@@ -274,22 +274,22 @@ const renderers: Record<
                 }
             }
         }
-        return (value: unknown, index: number, actions?: ReactNode) => {
+        // `author`: who made the change, when the column is the object's last change or creation.
+        return (value: unknown, index: number, actions?: ReactNode, author?: ReactNode) => {
             const dateValue =
                 typeof value === 'string' || typeof value === 'number' || value instanceof Date ? value : undefined;
-            if (dateValue === undefined) {
-                return <DataTableCell key={index}>{actions}</DataTableCell>;
-            }
-            const date = dayjs(dateValue);
-            const text = method === 'format' ? date.format(arg) : method === 'toNow' ? date.toNow() : date.fromNow();
+            const date = dateValue === undefined ? undefined : dayjs(dateValue);
+            const text = !date
+                ? undefined
+                : method === 'format'
+                  ? date.format(arg)
+                  : method === 'toNow'
+                    ? date.toNow()
+                    : date.fromNow();
             return (
-                <DataTableCell key={index}>
-                    {/* A date is a secondary fact of the row: one size down, on the row's first line (leading-5). */}
-                    <div className="flex items-center gap-2 text-xs leading-5">
-                        <VTooltip description={date.format('LLL')}>{text}</VTooltip>
-                        {actions}
-                    </div>
-                </DataTableCell>
+                <DataTableDateCell key={index} date={dateValue} text={text} author={author}>
+                    {actions}
+                </DataTableDateCell>
             );
         };
     },

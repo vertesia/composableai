@@ -2,6 +2,7 @@ export * from './columnWidth';
 export * from './DataTable';
 export * from './DataTableBody';
 export * from './DataTableCell';
+export * from './DataTableDateCell';
 export * from './DataTableHead';
 export * from './DataTableHeader';
 export * from './DataTableMessageRow';

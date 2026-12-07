@@ -394,7 +394,7 @@ const FilterBar = ({ className }: { className?: string }) => {
     if (!chips.some((filter) => filter.value?.length > 0)) return null;
 
     return (
-        <div className={cn(className)}>
+        <div data-slot="filter-bar" className={cn(className)}>
             <Filters filters={chips} setFilters={setFilters} filterGroups={filterGroups} />
         </div>
     );

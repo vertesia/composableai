@@ -4,18 +4,18 @@ import { NavLink } from '@vertesia/ui/router';
 import { Check, Copy } from 'lucide-react';
 import { type MouseEvent, useEffect, useState } from 'react';
 
-interface CopyableObjectIdProps {
+interface CopyableIdProps {
     id: string;
-    /** The object's full page: the id then links to it, and only the icon copies. */
+    /** The item's full page: the id then links to it, and only the icon copies. */
     href?: string;
 }
 
 /**
- * The full id, in the monospace face, then a copy icon. With `href`, the id opens the object's full
- * page; the icon copies it. Neither click opens the row. The icon turns into a check for a moment, and the
- * copy is announced to screen readers.
+ * The full id of an item (an object, a collection), in the monospace face, then a copy icon. With `href`,
+ * the id opens the item's full page; the icon copies it. Neither click opens the row. The icon turns into a
+ * check for a moment, and the copy is announced to screen readers.
  */
-export function CopyableObjectId({ id, href }: CopyableObjectIdProps) {
+export function CopyableId({ id, href }: CopyableIdProps) {
     const { t } = useUITranslation();
     const [copied, setCopied] = useState(false);
 
@@ -29,7 +29,7 @@ export function CopyableObjectId({ id, href }: CopyableObjectIdProps) {
         event.stopPropagation();
         navigator.clipboard.writeText(id).then(
             () => setCopied(true),
-            (error: unknown) => console.error('Failed to copy the object id', error),
+            (error: unknown) => console.error('Failed to copy the id', error),
         );
     };
 

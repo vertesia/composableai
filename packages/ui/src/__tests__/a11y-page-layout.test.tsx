@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     EditableBoolean,
+    EditableChoices,
     EditableTags,
     EditableValue,
     PageBody,
@@ -93,8 +94,19 @@ describe('@vertesia/ui accessibility (axe): page layout', () => {
                 <PropertyItem label="Verified">
                     <EditableBoolean value={false} label="Verified" onSave={save} />
                 </PropertyItem>
-                <PropertyItem label="Keywords" last>
+                <PropertyItem label="Keywords">
                     <EditableTags value={['bird']} label="Keywords" onSave={save} />
+                </PropertyItem>
+                <PropertyItem label="Allowed types" last>
+                    <EditableChoices
+                        value={['t1']}
+                        options={[
+                            { value: 't1', label: 'Invoice' },
+                            { value: 't2', label: 'Contract' },
+                        ]}
+                        label="Allowed types"
+                        onSave={save}
+                    />
                 </PropertyItem>
             </PropertyList>,
         );

@@ -13,6 +13,7 @@ import {
     DataTableSortableHead,
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
+import { ItemLoadingRows } from '@vertesia/ui/layout';
 import { CheckIcon } from 'lucide-react';
 import type { ChangeEvent, ReactNode } from 'react';
 import type { DocumentSelection } from '../DocumentSelectionProvider';
@@ -20,7 +21,7 @@ import { isForeignObject, useObjectOrigins } from '../ObjectOriginContext';
 import type { DocumentTableColumn } from './DocumentTableColumn';
 import { ObjectCard } from './ObjectCard';
 import { ObjectCell } from './ObjectCell';
-import { ObjectLoadingRows } from './ObjectLoadingRows';
+import { ObjectLoadingCards } from './ObjectLoadingCards';
 
 interface ViewProps {
     objects: ContentObjectItem[];
@@ -132,7 +133,8 @@ export function DocumentTableView({
             </DataTableHeader>
             <DataTableBody>
                 {isLoading ? (
-                    <ObjectLoadingRows
+                    <ItemLoadingRows
+                        media="cover"
                         selection={!!selection}
                         fields={fieldColumns.map((col) => col.width)}
                         check={!!highlightRow}
@@ -200,17 +202,7 @@ export function DocumentGridView({
         // Selection boxes: on hover or focus, and on every card once one is ticked.
         <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3 [&:has([data-slot=row-select]:checked)_[data-slot=row-select]]:opacity-100">
             {isLoading ? (
-                Array.from({ length: 16 }, (_, index) => (
-                    // Placeholder cards have no identity but their position.
-                    <div key={index} className="flex flex-col gap-2 rounded-lg border border-border p-2">
-                        <div className="aspect-video w-full animate-pulse rounded-md bg-muted" />
-                        <div className="flex flex-col gap-1.5 px-1 pb-1">
-                            <div className="h-3 w-2/3 animate-pulse rounded-xs bg-muted" />
-                            <div className="h-4 w-full animate-pulse rounded-xs bg-muted" />
-                            <div className="h-3 w-1/2 animate-pulse rounded-xs bg-muted" />
-                        </div>
-                    </div>
-                ))
+                <ObjectLoadingCards cards={16} />
             ) : objects.length === 0 ? (
                 <div className="col-span-full py-8 text-center text-muted">
                     {emptyMessage ?? t('store.noObjectsDragAndDrop')}

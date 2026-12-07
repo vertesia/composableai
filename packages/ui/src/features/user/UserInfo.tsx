@@ -90,7 +90,7 @@ function SystemAvatar({ showTitle = false, size = 'md' }: InfoProps) {
         <UserPopoverPanel title={t('user.systemUser')} description={t('user.systemUserDescription')}>
             <div className="flex gap-2 items-center">
                 <Avatar size={size} />
-                {showTitle && <div className="text-sm font-semibold ps-2">{t('user.systemUser')}</div>}
+                {showTitle && <div className="text-sm font-semibold">{t('user.systemUser')}</div>}
             </div>
         </UserPopoverPanel>
     );
@@ -101,8 +101,11 @@ function ProjectMembersAvatar({ showTitle = false, size = 'md' }: InfoProps) {
     return (
         <UserPopoverPanel title={t('user.allProjectMembers')} description={t('user.allProjectMembersDescription')}>
             <div className="flex gap-2 items-center">
-                <Users2 className="size-4" size={size} />
-                {showTitle && <div className="text-sm font-semibold ps-2">{t('user.allProjectMembers')}</div>}
+                {/* Like a person's avatar: a circle of the same size, the icon on light grey. */}
+                <SvgAvatar size={size} color="bg-muted text-muted" className="p-1.5">
+                    <Users2 className="size-full" aria-hidden="true" />
+                </SvgAvatar>
+                {showTitle && <div className="text-sm font-semibold">{t('user.allProjectMembers')}</div>}
             </div>
         </UserPopoverPanel>
     );
@@ -126,7 +129,7 @@ function ServiceAccountAvatar({ accountId, showTitle = false, size = 'md' }: Ser
             <div className="flex flex-row items-center gap-2">
                 <CloudAvatar size={size} color="bg-attention text-attention" />
                 {showTitle && (
-                    <div className="text-sm font-semibold ps-2 truncate">
+                    <div className="text-sm font-semibold truncate">
                         {t('user.serviceAccount')} : ~{accountId.slice(-6)}
                     </div>
                 )}
@@ -431,7 +434,7 @@ function UnknownAvatar({ title, message, color, size = 'md', showTitle = false }
         <UserPopoverPanel title={title} description={message}>
             <div className="flex flex-row items-center gap-2">
                 <Avatar color={color} size={size} />
-                {showTitle && <div className="text-sm font-semibold ps-1">{title}</div>}
+                {showTitle && <div className="text-sm font-semibold">{title}</div>}
             </div>
         </UserPopoverPanel>
     );
@@ -475,7 +478,7 @@ function GroupAvatar({ userId, showTitle = false, size = 'md' }: GroupAvatarProp
         <UserPopoverPanel title={group.name || t('user.unnamedGroup')} description={description}>
             <div className="flex flex-row items-center gap-2">
                 <Users className="size-6 text-info" size={size} />
-                {showTitle && <div className="text-sm font-semibold ps-2">{group.name || t('user.unnamedGroup')}</div>}
+                {showTitle && <div className="text-sm font-semibold">{group.name || t('user.unnamedGroup')}</div>}
             </div>
         </UserPopoverPanel>
     );
@@ -509,7 +512,7 @@ function UserAvatar({ userId, showTitle = false, size = 'md' }: UserAvatarProps)
             <div className="flex flex-row items-center gap-2">
                 <Avatar src={user.picture} name={user.name} color="bg-info" size={size} />
                 {showTitle && (
-                    <div className="text-sm font-semibold ps-2">
+                    <div className="text-sm font-semibold">
                         {user.name || user.email || user.username || t('user.unknown')}
                     </div>
                 )}

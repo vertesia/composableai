@@ -4,10 +4,10 @@ import {
     SearchTypes,
     SupportedEmbeddingTypes,
 } from '@vertesia/common';
-import { Button, cn, Input, useToast } from '@vertesia/ui/core';
+import { useToast } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
+import { ListSearchField } from '@vertesia/ui/layout';
 import { useUserSession } from '@vertesia/ui/session';
-import { Loader2, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SearchSettingsMenu } from './SearchSettingsMenu';
 
@@ -36,7 +36,6 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     const isReady = !!project && (!!config?.embeddings.text || !!config?.embeddings.image);
     const [status, setStatus] = useState<string | undefined>(undefined);
     const refreshRef = useRef(refresh);
-    const previousSearchTextRef = useRef<string | undefined>(undefined);
     /** A search is on screen (fired, and its text not cleared): a change of settings runs it again. */
     const activeSearchRef = useRef(false);
 
@@ -83,15 +82,11 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
         }
     }, [status, toast]);
 
-    useEffect(() => {
-        const previousSearchText = previousSearchTextRef.current;
-        previousSearchTextRef.current = searchText;
-
-        if (previousSearchText && (!searchText || searchText.length === 0)) {
-            activeSearchRef.current = false;
-            onChange(undefined);
-        }
-    }, [onChange, searchText]);
+    // The field was emptied: back to the list without a search.
+    const clearSearch = () => {
+        activeSearchRef.current = false;
+        onChange(undefined);
+    };
 
     const fireSearch = () => {
         if (!searchText) return;
@@ -118,12 +113,6 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
         setStatus('Searching...');
     };
 
-    const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            fireSearch();
-        }
-    };
-
     const toggleType = (type: keyof typeof SearchTypes, checked: boolean) => {
         setSelectedTypes((prev) =>
             checked ? Array.from(new Set([...prev, type])) : prev.filter((current) => current !== type),
@@ -146,25 +135,16 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     }, [settingsKey]);
 
     return (
-        // One control: the field with its settings button inside, on the right, and the submit button attached.
-        // Grows up to max-w-lg; below min-w-64 the filters next to it wrap to the next line instead.
-        <div data-slot="search-field" className="flex w-full max-w-lg min-w-64 flex-1 items-center">
-            <div
-                className={cn(
-                    'relative min-w-0 flex-1',
-                    // Room for the settings button, and for the input's clear button next to it once there is text.
-                    searchText ? '[&_input]:pe-16' : '[&_input]:pe-10',
-                    '[&_[data-action=clear]]:inset-e-8',
-                )}
-            >
-                <Input
-                    placeholder={t('store.searchPlaceholder')}
-                    aria-label={t('store.search')}
-                    value={searchText}
-                    onChange={setSearchText}
-                    onKeyDown={handleKeyPress}
-                    className="h-9 min-w-[200px] rounded-e-none"
-                />
+        // The search field of every list, with the settings of a search by meaning inside it.
+        <ListSearchField
+            value={searchText ?? ''}
+            onChange={setSearchText}
+            onSubmit={fireSearch}
+            onClear={clearSearch}
+            placeholder={t('store.searchPlaceholder')}
+            isLoading={isLoading}
+            submitDisabled={!isReady && !OBJECT_ID_PATTERN.test(searchText?.trim() ?? '')}
+            settings={
                 <SearchSettingsMenu
                     selectedTypes={selectedTypes}
                     onToggleType={toggleType}
@@ -172,15 +152,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
                     onLimitChange={setLimit}
                     onReset={resetSettings}
                 />
-            </div>
-            <Button
-                onClick={fireSearch}
-                isDisabled={(!isReady && !OBJECT_ID_PATTERN.test(searchText?.trim() ?? '')) || isLoading}
-                aria-label={t('store.search')}
-                className="h-9 w-9 shrink-0 rounded-s-none px-0"
-            >
-                {isLoading ? <Loader2 className="animate-spin" /> : <Search />}
-            </Button>
-        </div>
+            }
+        />
     );
 }

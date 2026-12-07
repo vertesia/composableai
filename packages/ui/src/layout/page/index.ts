@@ -2,6 +2,7 @@
 // surface only. The editor, the edit hint and the contexts stay internal.
 export { EditableBoolean } from './EditableBoolean.js';
 export { EditableChoice } from './EditableChoice.js';
+export { EditableChoices } from './EditableChoices.js';
 export { EditableTags } from './EditableTags.js';
 export { EditableText } from './EditableText.js';
 export { EditableValue } from './EditableValue.js';

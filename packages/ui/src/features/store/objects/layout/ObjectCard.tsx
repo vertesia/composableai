@@ -1,10 +1,10 @@
 import type { ContentObjectItem } from '@vertesia/common';
 import { cn } from '@vertesia/ui/core';
 import { useLocaleFormat } from '@vertesia/ui/i18n';
+import { CopyableId } from '@vertesia/ui/layout';
 import { CheckIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { ContentNatureIcon } from '../components/ContentNatureIcon';
-import { CopyableObjectId } from '../components/CopyableObjectId';
 import { ObjectCover } from '../components/ObjectCover';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import { SharedFromBadge } from '../components/SharedFromBadge';
@@ -73,7 +73,7 @@ export function ObjectCard({ object, selected, highlighted, onOpen, select }: Ob
                 <CheckIcon className="absolute inset-e-3.5 top-3.5 size-4 rounded-full bg-background text-info" />
             )}
             <div className="flex min-w-0 flex-col gap-0.5 px-1 pb-1">
-                <CopyableObjectId id={object.id} href={pageHref?.(object)} />
+                <CopyableId id={object.id} href={pageHref?.(object)} />
                 <SharedFromBadge object={object} />
                 {onOpen ? (
                     // A raw button: the card's title as text that opens it, which Button's base styles (centred,
