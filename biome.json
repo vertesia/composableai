@@ -169,6 +169,37 @@
     },
     "overrides": [
         {
+            "includes": [
+                "packages/ui/src/**",
+                "!packages/ui/src/i18n/**",
+                "!packages/ui/src/**/*.test.ts",
+                "!packages/ui/src/**/*.test.tsx",
+                "!packages/ui/src/__tests__/**"
+            ],
+            "linter": {
+                "rules": {
+                    "style": {
+                        "noRestrictedImports": {
+                            "level": "error",
+                            "options": {
+                                "patterns": [
+                                    {
+                                        "group": [
+                                            "**/i18n",
+                                            "**/i18n/index.js",
+                                            "**/i18n/instance.js",
+                                            "!@vertesia/ui/i18n"
+                                        ],
+                                        "message": "Import i18n from '@vertesia/ui/i18n': a relative import bundles a second i18n instance and every locale into this library, and that copy ignores the user's language."
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {
             "includes": ["templates/plugin-template/tests/**/*.ts"],
             "linter": {
                 "rules": {

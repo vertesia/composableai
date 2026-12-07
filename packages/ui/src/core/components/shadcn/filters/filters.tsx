@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { X } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import dayjs from '../../../utils/dayjs.js';
@@ -111,6 +112,7 @@ function generateComboboxOptions(
 }
 
 export default function Filters({ filters, setFilters, filterGroups }: FiltersProps) {
+    const { t } = useUITranslation();
     return (
         <div className="flex gap-2 flex-wrap justify-start">
             {filters
@@ -127,12 +129,13 @@ export default function Filters({ filters, setFilters, filterGroups }: FiltersPr
                         <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={t('filter.removeFilter', { name: filter.placeholder || filter.name })}
                             onClick={() => {
                                 setFilters((prev) => prev.filter((f) => f !== filter));
                             }}
                             className="bg-muted rounded-s-none rounded-e-sm size-8 hover:text-info hover:bg-muted/50 transition shrink-0"
                         >
-                            <X className="size-6" />
+                            <X className="size-6" aria-hidden="true" />
                         </Button>
                     </div>
                 ))}

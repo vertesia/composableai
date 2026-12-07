@@ -96,7 +96,7 @@ export function ConfirmModal({
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={onCancel} description="Confirm Modal" noCloseButton={noCloseButton}>
+        <Modal isOpen={isOpen} onClose={onCancel} noCloseButton={noCloseButton}>
             <div className="sm:flex sm:items-start p-2">
                 <div className="mx-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-destructive sm:mx-0 sm:h-10 sm:w-10">
                     <TriangleAlert className="size-6 text-destructive" aria-hidden="true" />

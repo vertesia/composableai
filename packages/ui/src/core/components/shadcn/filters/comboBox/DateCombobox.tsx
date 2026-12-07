@@ -92,7 +92,10 @@ export const DateCombobox = ({
     return (
         <Popover _open={open} onOpenChange={setOpen}>
             <PopoverTrigger className="rounded-none p-1 h-8 bg-muted hover:bg-muted/50 text-muted hover:text-info shrink-0 transition">
-                <div className="flex gap-1.5 items-center min-h-[20px]">{getDisplayText()}</div>
+                {/* Raw button: PopoverTrigger renders the Radix trigger asChild, which spreads its props onto it. */}
+                <button type="button" className="flex gap-1.5 items-center min-h-[20px]">
+                    {getDisplayText()}
+                </button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start" side="bottom" alignOffset={-4} sideOffset={6}>
                 <div className="p-2">
