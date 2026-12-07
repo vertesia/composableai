@@ -18,6 +18,7 @@ import {
     PanelSection,
     PanelTitle,
     PropertyItem,
+    PropertyLinks,
     PropertyList,
 } from '../layout/page/index.js';
 import { axe } from './axe-helper.js';
@@ -96,6 +97,9 @@ describe('@vertesia/ui accessibility (axe): page layout', () => {
                 </PropertyItem>
                 <PropertyItem label="Keywords">
                     <EditableTags value={['bird']} label="Keywords" onSave={save} />
+                </PropertyItem>
+                <PropertyItem label="Collections" onEdit={() => {}}>
+                    <PropertyLinks links={[{ value: 'c1', label: 'Birds', href: '/collections/c1' }]} />
                 </PropertyItem>
                 <PropertyItem label="Allowed types" last>
                     <EditableChoices

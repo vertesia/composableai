@@ -1,6 +1,7 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import { AddPillButton, RemovablePill } from './EditablePills.js';
+import { usePropertyEditor } from './PropertyEditContext.js';
 import { saveErrorMessage } from './saveErrorMessage.js';
 
 interface EditableTagsProps {
@@ -25,6 +26,8 @@ export function EditableTags({ value, label, onSave }: EditableTagsProps) {
     // One save at a time: the field loses the focus while it is disabled for a save, and that blur would add the
     // same words again, in a second save racing the first.
     const savingRef = useRef(false);
+    // Its line (label included) opens the field to add, as "+ Add" does.
+    usePropertyEditor(isAdding ? undefined : () => setIsAdding(true));
 
     const save = async (next: string[]) => {
         if (savingRef.current) return false;

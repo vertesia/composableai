@@ -69,7 +69,10 @@ function SelectionBarContent({
             {actions.map((action) => {
                 const Icon = action.icon;
                 return (
-                    <ListSelectionAction key={action.id} onClick={() => void context.run(action.id)}>
+                    <ListSelectionAction
+                        key={action.id}
+                        onClick={(event) => void context.run(action.id, { anchor: event.currentTarget })}
+                    >
                         {Icon && <Icon />}
                         {action.name}
                     </ListSelectionAction>

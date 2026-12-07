@@ -2,6 +2,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { Pencil } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useRef, useState } from 'react';
 import { InlineTextEditor } from './InlineTextEditor.js';
+import { usePropertyEditor } from './PropertyEditContext.js';
 
 interface EditableTextProps {
     /** The text the editor starts from (the raw text, not its display). */
@@ -25,6 +26,8 @@ export function EditableText({ value, label, onSave, children, allowEmpty }: Edi
     const { t } = useUITranslation();
     const [isEditing, setIsEditing] = useState(false);
     const pencilRef = useRef<HTMLButtonElement>(null);
+    // Its line (label included) opens the editor too.
+    usePropertyEditor(isEditing ? undefined : () => setIsEditing(true));
 
     if (isEditing) {
         return (
@@ -53,7 +56,7 @@ export function EditableText({ value, label, onSave, children, allowEmpty }: Edi
         // biome-ignore lint/a11y/noStaticElementInteractions: same; the text holds links, it cannot be a button.
         <div
             onClick={openUnlessControl}
-            className="group/editable relative -mx-2 -my-1 cursor-text rounded-md border border-transparent py-[3px] ps-[7px] pe-8 hover:bg-muted focus-within:border-info"
+            className="group/editable relative -mx-2 -my-1 cursor-text rounded-md border border-transparent py-[3px] ps-[7px] pe-8 hover:bg-muted focus-within:border-info group-data-editable/property:hover:bg-transparent! group-data-editable/property:cursor-pointer!"
         >
             {children}
             {/* 1px from the top: centred on the first line (3px of padding, then a 20px line), whatever the
@@ -63,7 +66,7 @@ export function EditableText({ value, label, onSave, children, allowEmpty }: Edi
                 type="button"
                 onClick={() => setIsEditing(true)}
                 aria-label={t('layout.editField', { label })}
-                className="absolute top-px inset-e-1 flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted opacity-0 group-hover/editable:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none"
+                className="absolute top-px inset-e-1 flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted opacity-0 group-hover/editable:opacity-100 group-hover/property:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none"
             >
                 <Pencil className="size-3.5" aria-hidden="true" />
             </button>

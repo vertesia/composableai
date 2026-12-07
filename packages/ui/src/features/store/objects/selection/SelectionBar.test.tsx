@@ -60,7 +60,8 @@ describe('SelectionBar', () => {
         expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: 'Export properties' }));
-        expect(state.run).toHaveBeenCalledWith('exportProperties');
+        // With the button that ran it, for a list the action opens under it.
+        expect(state.run).toHaveBeenCalledWith('exportProperties', { anchor: expect.any(HTMLButtonElement) });
         fireEvent.click(screen.getByRole('button', { name: /select all/i }));
         expect(state.addAll).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByRole('button', { name: /clear selection/i }));

@@ -1,5 +1,6 @@
 import { Switch } from '@vertesia/ui/core';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { usePropertyEditor } from './PropertyEditContext.js';
 import { saveErrorMessage } from './saveErrorMessage.js';
 
 interface EditableBooleanProps {
@@ -18,6 +19,9 @@ export function EditableBoolean({ value, label, onSave }: EditableBooleanProps) 
     // The position while a save is on its way; the saved value otherwise.
     const [pending, setPending] = useState<boolean>();
     const [error, setError] = useState<string>();
+    // Its line (label included) gives the switch the focus, without turning it: a turn saves at once.
+    const boxRef = useRef<HTMLSpanElement>(null);
+    usePropertyEditor(() => boxRef.current?.querySelector<HTMLElement>('[role=switch]')?.focus());
 
     const toggle = async (next: boolean) => {
         setPending(next);
@@ -33,14 +37,16 @@ export function EditableBoolean({ value, label, onSave }: EditableBooleanProps) 
 
     return (
         <>
-            <Switch
-                size="sm"
-                value={pending ?? value}
-                onChange={(next) => void toggle(next)}
-                disabled={pending !== undefined}
-                aria-label={label}
-                className="align-middle"
-            />
+            <span ref={boxRef}>
+                <Switch
+                    size="sm"
+                    value={pending ?? value}
+                    onChange={(next) => void toggle(next)}
+                    disabled={pending !== undefined}
+                    aria-label={label}
+                    className="align-middle"
+                />
+            </span>
             {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
         </>
     );

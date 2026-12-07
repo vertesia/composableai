@@ -12,6 +12,8 @@ export type DataTableColumnWidth =
     | 'date'
     /** A change: who made it (an avatar) and when ("3 weeks ago"). */
     | 'change'
+    /** Who did something: an avatar alone (its name on hover), aligned from row to row. */
+    | 'person'
     /** One short word from a closed list ("Static", "Dynamic"). */
     | 'keyword'
     /** A number of things ("1,204"). */
@@ -24,6 +26,7 @@ export const COLUMN_WIDTH_CLASS: Record<DataTableColumnWidth, string> = {
     status: 'w-36',
     date: 'w-32',
     change: 'w-44',
+    person: 'w-16',
     keyword: 'w-28',
     count: 'w-28',
     label: 'w-48',

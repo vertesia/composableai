@@ -1,7 +1,7 @@
 import { Button } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { X } from 'lucide-react';
-import { Children, type ReactNode } from 'react';
+import { Children, type MouseEvent, type ReactNode } from 'react';
 
 /** A button of the bar: light on the dark surface, a lighter shade on hover. */
 const BAR_BUTTON =
@@ -63,7 +63,8 @@ function BarSeparator() {
 
 interface ListSelectionActionProps {
     children: ReactNode;
-    onClick: () => void;
+    /** Gets the click, whose target is the button (what a list it opens is placed under). */
+    onClick: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
 /** A button of a `ListSelectionBar`: its icon, then its name. */

@@ -18,6 +18,8 @@ const FIELD_PLACEHOLDER: Record<DataTableColumnWidth, string> = {
     status: 'h-5 w-20 rounded-full',
     date: 'h-4 w-20 rounded-xs',
     change: 'h-4 w-28 rounded-xs',
+    // An avatar's circle.
+    person: 'size-6 rounded-full',
     keyword: 'h-4 w-14 rounded-xs',
     count: 'h-4 w-10 rounded-xs',
     label: 'h-4 w-3/4 rounded-xs',

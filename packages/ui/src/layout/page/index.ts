@@ -20,4 +20,5 @@ export { PanelHeader } from './PanelHeader.js';
 export { PanelSection } from './PanelSection.js';
 export { PanelTitle } from './PanelTitle.js';
 export { PropertyItem } from './PropertyItem.js';
+export { type PropertyLink, PropertyLinks } from './PropertyLinks.js';
 export { PropertyList } from './PropertyList.js';

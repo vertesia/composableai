@@ -9,6 +9,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { EDITABLE_VALUE_TRIGGER } from './EditableValue.js';
 import { EditHint } from './EditHint.js';
+import { usePropertyEditor } from './PropertyEditContext.js';
 import { saveErrorMessage } from './saveErrorMessage.js';
 
 interface EditableChoiceProps {
@@ -31,6 +32,9 @@ interface EditableChoiceProps {
 export function EditableChoice({ value, options, label, onSave, children }: EditableChoiceProps) {
     const [isSaving, setIsSaving] = useState(false);
     const [error, setError] = useState<string>();
+    // Its line (label included) opens the menu, which stays under the value (its trigger).
+    const [menuOpen, setMenuOpen] = useState(false);
+    usePropertyEditor(isSaving ? undefined : () => setMenuOpen(true));
 
     const pick = async (next: string) => {
         if (next === value) return;
@@ -47,7 +51,7 @@ export function EditableChoice({ value, options, label, onSave, children }: Edit
 
     return (
         <>
-            <DropdownMenu>
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
                 <DropdownMenuTrigger asChild disabled={isSaving}>
                     <button
                         type="button"

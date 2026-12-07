@@ -17,7 +17,7 @@ const layout: ColumnLayout[] = [
     { name: 'Name', field: 'properties.title', type: 'string', fallback: 'name' },
     { name: 'Type', field: 'type.name', type: 'string' },
     { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Created At', field: 'created_at', type: 'date' },
+    { name: 'Created', field: 'created_at', type: 'date' },
 ];
 
 const LAST_DISPLAYED_VIEW = 'vertesia.content_store.lastDisplayedView';

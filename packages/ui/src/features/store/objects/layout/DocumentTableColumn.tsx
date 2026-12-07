@@ -1,7 +1,6 @@
 import type { ColumnLayout, ContentObjectItem } from '@vertesia/common';
 import { CopyButton, DataTableCell, type DataTableColumnWidth } from '@vertesia/ui/core';
 import type React from 'react';
-import { UserInfo } from '../../../user/UserInfo';
 import { ContentNatureIcon } from '../components/ContentNatureIcon';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import renderers from './renderers';
@@ -85,13 +84,15 @@ export class DocumentTableColumn {
         const field = this.layout.field ?? '';
         const type = this.layout.type || 'string';
         if (field === 'status') return 'status';
-        if (this.authorField) return 'change';
         if (type.startsWith('date') || field.endsWith('_at')) return 'date';
         return 'label';
     }
 
-    /** The field naming who made the change this column dates: the last change's or the creation's author. */
-    private get authorField(): 'updated_by' | 'created_by' | undefined {
+    /**
+     * The field naming who made the change this column dates (the last change's or the creation's author): a table
+     * shows it in a "By" column right after this one.
+     */
+    get authorField(): 'updated_by' | 'created_by' | undefined {
         const field = this.layout.field;
         // Only a column shown as a date (the date renderer is the one that places the avatar).
         if (!(this.layout.type || 'string').startsWith('date')) return undefined;
@@ -181,10 +182,8 @@ export class DocumentTableColumn {
             return renderer(object, index, actions);
         }
 
-        // Otherwise use the type-based renderer with the resolved value; a change's date after its author.
-        const authorRef = this.authorField ? object[this.authorField] : undefined;
-        const author = authorRef ? <UserInfo userRef={authorRef} size="sm" /> : undefined;
-        return this.renderer(this.resolveValue(object), index, actions, author);
+        // Otherwise use the type-based renderer with the resolved value (its author is in the "By" column).
+        return this.renderer(this.resolveValue(object), index, actions);
     }
 
     /**

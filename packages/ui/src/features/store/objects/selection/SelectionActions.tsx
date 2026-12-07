@@ -13,7 +13,7 @@ import {
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Ellipsis, Upload, X } from 'lucide-react';
-import { type ComponentPropsWithoutRef, forwardRef, useState } from 'react';
+import { type ComponentPropsWithoutRef, forwardRef, useRef, useState } from 'react';
 import { type DocumentSelection, useDocumentSelection } from '../DocumentSelectionProvider.js';
 import { DocumentUploadModal } from '../upload/DocumentUploadModal.js';
 import { ExportPropertiesAction } from './actions/ExportPropertiesAction';
@@ -37,6 +37,8 @@ interface SelectionActionsProps {
      * preview): `DropdownMenuItem`s. They show even when the library has no action to offer.
      */
     menuItems?: React.ReactNode;
+    /** Ids of actions the page offers another way, left out of the menu (e.g. `addToCollection` on an object page). */
+    exclude?: string[];
 }
 export function SelectionActions({
     type,
@@ -44,6 +46,7 @@ export function SelectionActions({
     allowDelete = true,
     allowWorkflowRun = false,
     menuItems,
+    exclude,
 }: SelectionActionsProps) {
     const selection = useDocumentSelection();
     const size = selection.size();
@@ -75,6 +78,7 @@ export function SelectionActions({
                     allowDelete={allowDelete}
                     allowWorkflowRun={allowWorkflowRun}
                     menuItems={menuItems}
+                    exclude={exclude}
                 >
                     {(actions) => (actions.length > 0 || menuItems ? <MoreActionsButton /> : null)}
                 </SelectionActionsMenu>
@@ -125,6 +129,7 @@ interface SelectionActionsMenuProps {
     children: (actions: ObjectsActionSpec[]) => React.ReactNode;
     selection: DocumentSelection;
     menuItems?: React.ReactNode;
+    exclude?: string[];
 }
 function SelectionActionsMenu({
     selection,
@@ -133,17 +138,20 @@ function SelectionActionsMenu({
     allowDelete = true,
     allowWorkflowRun = false,
     menuItems,
+    exclude,
 }: SelectionActionsMenuProps &
     Required<Pick<SelectionActionsProps, 'allowMutations' | 'allowDelete' | 'allowWorkflowRun'>>) {
     const context = useObjectsActionContext();
+    // A list an action opens goes under the menu's trigger (its item is gone once the menu closes).
+    const triggerRef = useRef<HTMLButtonElement>(null);
     const executeAction = (action: ObjectsActionSpec) => {
-        context.run(action.id);
+        void context.run(action.id, { anchor: triggerRef.current ?? undefined });
     };
     const actions = getAvailableActions(context.actions, selection, {
         allowMutations,
         allowDelete,
         allowWorkflowRun,
-    });
+    }).filter((action) => !exclude?.includes(action.id));
     const trigger = children(actions);
 
     if (!trigger) {
@@ -171,7 +179,9 @@ function SelectionActionsMenu({
     // between the button and the menu for the pointer to fall into.
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild ref={triggerRef}>
+                {trigger}
+            </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={8} className="min-w-56 p-1">
                 {menuItems}
                 {regular.map(renderItem)}

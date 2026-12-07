@@ -1,11 +1,12 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { X } from 'lucide-react';
 import * as React from 'react';
 import { createContext, useContext } from 'react';
 import { usePortalContainer } from '../../../hooks/PortalContainerProvider';
 import { cn } from '../../libs/utils';
 import { VisuallyHidden } from '../../libs/visuallyHidden';
-import { Button } from '../button';
+import { Button, ButtonSizeProvider } from '../button';
 
 interface ModalProps {
     children: React.ReactNode | React.ReactNode[];
@@ -41,6 +42,7 @@ export function Modal({
     size = 'md',
     action,
 }: ModalProps) {
+    const { t } = useUITranslation();
     const handleOpenChange = (open: boolean) => {
         if (!open) {
             onClose();
@@ -79,30 +81,33 @@ export function Modal({
             <DialogContent
                 overlayClassName={overlayClassName}
                 className={cn(
-                    'min-h-20 p-4',
+                    // The modal spaces its parts (title, body, footer): they bring no margin of their own.
+                    'min-h-20 gap-6 p-6',
+                    // Never taller than the screen: the title and the footer stay in view, the body scrolls (a modal
+                    // without ModalBody scrolls as a whole).
+                    'flex max-h-[calc(100dvh-2rem)] flex-col overflow-y-auto',
                     // rtl-ok: symmetric centering — left-[50%] + translate-x-[-50%] works in both LTR and RTL
-                    'fixed left-[50%] top-[50%] z-50 grid w-full translate-x-[-50%] translate-y-[-50%] border bg-background shadow-lg duration-200 sm:rounded-lg',
+                    'fixed left-[50%] top-[50%] z-50 w-full translate-x-[-50%] translate-y-[-50%] border bg-background shadow-lg duration-200 sm:rounded-lg',
                     getSizeClasses(),
                     className,
                 )}
             >
-                <div className="top-4 inset-e-4 absolute">
+                <ModalContextProvider>{children}</ModalContextProvider>
+                {/* After the content in the DOM, though shown in the corner: the focus a modal gets on opening goes to
+                    its content (a field), not to the close button. No tooltip: it would open with that focus. */}
+                {/* Centred on the title's line (the padding, 1.5rem, plus half the title's line, minus half the button). */}
+                <div className="top-4.5 inset-e-4.5 absolute">
                     <div className="flex gap-2">
                         {action && action}
                         {!noCloseButton && (
-                            <DialogClose onClick={() => handleOpenChange(false)} asChild autoFocus={false}>
-                                <Button
-                                    variant="outline"
-                                    title="Close"
-                                    className="data-[state=open]:bg-muted opacity-70 hover:opacity-100 rounded-sm focus:outline-none focus:ring-2 focus:ring-ring ring-offset-background focus:ring-offset-2 data-[state=open]:text-muted transition-opacity disabled:pointer-events-none"
-                                >
+                            <DialogClose onClick={() => handleOpenChange(false)} asChild>
+                                <Button variant="ghost" aria-label={t('modal.close')} className="aspect-square px-0">
                                     <X className="size-4" />
                                 </Button>
                             </DialogClose>
                         )}
                     </div>
                 </div>
-                <ModalContextProvider>{children}</ModalContextProvider>
             </DialogContent>
         </Dialog>
     );
@@ -127,16 +132,16 @@ export const ModalTitle = ({
     return (
         <DialogTitle
             className={cn(
-                showDivider ? 'border-b-solid border-b border-b-1 pb-2 mb-4' : '',
-                'text-lg font-semibold leading-6 tracking-tight',
-                { 'py-2': !description },
+                showDivider ? 'border-b pb-4' : '',
+                // pe-10: clear of the close button, in the corner.
+                'shrink-0 pe-10 text-lg font-semibold leading-6 tracking-tight',
                 className,
             )}
             {...props}
         >
             {children}
             {description && (
-                <DialogDescription className="text-sm !font-normal text-muted pb-2">{description}</DialogDescription>
+                <DialogDescription className="mt-1 text-sm !font-normal text-muted">{description}</DialogDescription>
             )}
         </DialogTitle>
     );
@@ -144,7 +149,10 @@ export const ModalTitle = ({
 
 export const ModalBody = ({ children, className, ...props }: React.HTMLAttributes<HTMLDivElement>) => {
     return (
-        <div className={cn('text-sm max-h-[80vh] overflow-y-auto', className)} {...props}>
+        // Takes the height the title and the footer leave, and scrolls past it. -m-1.5 p-1.5: room for the focus rings of
+        // fields at its edges (a ring and its offset, 4 px), which the scrolling box would cut, without moving its
+        // content.
+        <div className={cn('-m-1.5 min-h-0 flex-1 overflow-y-auto p-1.5 text-sm', className)} {...props}>
             {children}
         </div>
     );
@@ -165,13 +173,17 @@ export const ModalFooter = ({ align = 'right', children, className, ...props }: 
     return (
         <div
             className={cn(
-                'w-full flex py-3 sm:py-2 sm:flex sm:flex-row-reverse sm:flex-row sm:justify-end gap-2',
+                // A line across the modal above the actions (-mx-6 reaches its edges, past its padding), as far above
+                // them as the modal's padding below (pt-6). Cancel, then the main action, at the end; a secondary
+                // destructive action goes alone at the start (`me-auto`).
+                '-mx-6 flex shrink-0 items-center gap-2 border-t px-6 pt-6',
                 alignClass[align],
                 className,
             )}
             {...props}
         >
-            {children}
+            {/* The footer's buttons are as big as the page header's (a button's own size still wins). */}
+            <ButtonSizeProvider size="lg">{children}</ButtonSizeProvider>
         </div>
     );
 };
@@ -207,8 +219,9 @@ const DialogContent = React.forwardRef<
             <DialogPrimitive.Content
                 ref={ref}
                 className={cn(
-                    // rtl-ok: symmetric centering + slide animations from Radix — left-[50%]/translate-x-[-50%] are mirror-safe
-                    'fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg',
+                    // It fades and zooms in, from its place: no slide (a slide from the corner moved it across the screen).
+                    // rtl-ok: symmetric centering — left-[50%]/translate-x-[-50%] are mirror-safe
+                    'fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:rounded-lg',
                     className,
                 )}
                 {...props}

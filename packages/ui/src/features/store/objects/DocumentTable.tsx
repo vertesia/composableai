@@ -16,7 +16,7 @@ const defaultLayout: ExtendedColumnLayout[] = [
     { name: 'Name', field: '.', type: 'objectName' },
     { name: 'Type', field: 'type.name', type: 'string' },
     { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Updated At', field: 'updated_at', type: 'date' },
+    { name: 'Updated', field: 'updated_at', type: 'date' },
 ];
 
 interface DocumentTableProps extends DocumentTableImplProps {

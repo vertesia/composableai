@@ -35,12 +35,13 @@ export class ObjectsActionContext {
         return this.allActions.find((a) => a.id === actionId);
     }
 
-    async run(actionId: string): Promise<unknown> {
+    /** Runs an action; `anchor` is the element that ran it, for an action opening a list under it. */
+    async run(actionId: string, options: { anchor?: HTMLElement } = {}): Promise<unknown> {
         const action = this.findAction(actionId);
         if (!action) {
             throw new Error(`Action ${actionId} not found`);
         }
-        const params = { ...this.params, action };
+        const params = { ...this.params, action, anchor: options.anchor };
         const cb = this.callbacks[actionId];
         if (cb) {
             return cb(params);

@@ -13,18 +13,35 @@ export interface PopoverContextValue {
 export const PopoverContext = React.createContext<PopoverContextValue | null>(null);
 
 interface PopoverProps {
+    /** Opened at first; the popover then opens and closes by itself. */
     _open?: boolean;
+    /** Open or closed, decided by the caller (with `onOpenChange`); overrides `_open`. */
+    open?: boolean;
     onOpenChange?: (open: boolean) => void;
     hover?: boolean;
     click?: boolean;
     modal?: boolean;
     children?: React.ReactNode;
 }
-const Popover = ({ hover = false, click = false, modal, children, _open, onOpenChange }: PopoverProps): JSX.Element => {
-    const [open, setOpen] = React.useState(_open || false);
+const Popover = ({
+    hover = false,
+    click = false,
+    modal,
+    children,
+    _open,
+    open: controlledOpen,
+    onOpenChange,
+}: PopoverProps): JSX.Element => {
+    const [ownOpen, setOwnOpen] = React.useState(_open || false);
+    const open = controlledOpen ?? ownOpen;
+    // Hover and click triggers set it through the context: its own state, or the caller's when it decides.
+    const setOpen: React.Dispatch<React.SetStateAction<boolean>> =
+        controlledOpen === undefined
+            ? setOwnOpen
+            : (next) => onOpenChange?.(typeof next === 'function' ? next(controlledOpen) : next);
 
     const handleOpenChange = (open: boolean) => {
-        setOpen(open);
+        setOwnOpen(open);
         if (onOpenChange) {
             onOpenChange(open);
         }

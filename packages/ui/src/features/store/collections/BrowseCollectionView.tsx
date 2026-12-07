@@ -11,7 +11,7 @@ const collectionDefaultLayout: ColumnLayout[] = [
     { name: 'Revision', field: '.', type: 'revision' },
     { name: 'Type', field: 'type.name', type: 'string' },
     { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Updated At', field: 'updated_at', type: 'date' },
+    { name: 'Updated', field: 'updated_at', type: 'date' },
 ];
 
 interface BrowseCollectionViewProps {

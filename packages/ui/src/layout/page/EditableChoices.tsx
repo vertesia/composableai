@@ -1,6 +1,7 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@vertesia/ui/core';
 import { useRef, useState } from 'react';
 import { AddPillButton, RemovablePill } from './EditablePills.js';
+import { usePropertyEditor } from './PropertyEditContext.js';
 import { saveErrorMessage } from './saveErrorMessage.js';
 
 interface EditableChoicesProps {
@@ -42,6 +43,9 @@ export function EditableChoices({ value, options, label, onSave }: EditableChoic
 
     const labelOf = (item: string) => options.find((option) => option.value === item)?.label ?? item;
     const remaining = options.filter((option) => !value.includes(option.value));
+    // Its line (label included) opens the menu of "+ Add", while there is something left to add.
+    const [menuOpen, setMenuOpen] = useState(false);
+    usePropertyEditor(remaining.length > 0 && !isSaving ? () => setMenuOpen(true) : undefined);
 
     return (
         <div>
@@ -58,7 +62,7 @@ export function EditableChoices({ value, options, label, onSave }: EditableChoic
                     </RemovablePill>
                 ))}
                 {remaining.length > 0 && (
-                    <DropdownMenu>
+                    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
                         <DropdownMenuTrigger asChild disabled={isSaving}>
                             <AddPillButton label={label} />
                         </DropdownMenuTrigger>

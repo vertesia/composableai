@@ -26,6 +26,8 @@ export interface ObjectsActionParams {
     search: DocumentSearch;
     table_layout?: ColumnLayout[];
     type?: ContentObjectTypeCatalogEntry;
+    /** The element that ran the action (a button, a menu's trigger): what a list it opens is placed under. */
+    anchor?: HTMLElement;
 }
 
 export interface ActionComponentTypeProps {

@@ -21,7 +21,12 @@ export function ExportPropertiesComponent({ action, objectIds }: ActionComponent
     const ctx = useObjectsActionCallback(action.id, callback);
 
     const onExportType = (exportType?: string | null | undefined, exportAll?: boolean) => {
-        if (exportType && (exportAll || objectIds.length > 0)) {
+        // Closed without exporting (Cancel, Escape, the cross): nothing to report.
+        if (!exportType) {
+            setOpen(false);
+            return;
+        }
+        if (exportAll || objectIds.length > 0) {
             setIsExporting(true);
 
             const query = ctx.params?.search?.query || {};
@@ -112,7 +117,16 @@ export function ExportPropertiesComponent({ action, objectIds }: ActionComponent
         }
     };
 
-    return <ExportPropertiesModal isExporting={isExporting} isOpen={isOpen} onClose={onExportType} />;
+    // Without a list's search (an object's page), "all" exports the object and its child objects (see getObjectIds).
+    return (
+        <ExportPropertiesModal
+            isExporting={isExporting}
+            isOpen={isOpen}
+            onClose={onExportType}
+            scope={ctx.params?.search ? 'list' : 'object'}
+            selectedCount={objectIds.length}
+        />
+    );
 }
 
 const t = i18nInstance.getFixedT(null, NAMESPACE);

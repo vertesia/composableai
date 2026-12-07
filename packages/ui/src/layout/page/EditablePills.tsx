@@ -27,16 +27,19 @@ export function RemovablePill({
     const { t } = useUITranslation();
     return (
         <Pill
-            // A border of the same width as "+ Add"'s, so both are exactly 24px; room for the cross.
-            className="gap-0.5 border border-transparent pe-1"
+            // A border of the same width as "+ Add"'s, so both are exactly 24px; room for the cross. Never wider than
+            // its column: a long value is cut with "…" (by what it shows). A darker grey on hover: the pill holds a
+            // control (its cross).
+            className="max-w-full gap-0.5 border border-transparent pe-1 hover:bg-border"
         >
-            {children}
+            {/* Cut with "…" when the pill reaches its column's width. */}
+            <span className="min-w-0 truncate">{children}</span>
             <button
                 type="button"
                 onClick={onRemove}
                 disabled={disabled}
                 aria-label={t('layout.removeFromList', { item, label })}
-                className="flex size-4 cursor-pointer items-center justify-center rounded-full opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+                className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
             >
                 <X className="size-3" aria-hidden="true" />
             </button>

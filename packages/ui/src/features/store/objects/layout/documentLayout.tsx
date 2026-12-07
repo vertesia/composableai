@@ -16,6 +16,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { ItemLoadingRows } from '@vertesia/ui/layout';
 import { CheckIcon } from 'lucide-react';
 import type { ChangeEvent, ReactNode } from 'react';
+import { UserInfo } from '../../../user/UserInfo';
 import type { DocumentSelection } from '../DocumentSelectionProvider';
 import { isForeignObject, useObjectOrigins } from '../ObjectOriginContext';
 import type { DocumentTableColumn } from './DocumentTableColumn';
@@ -105,9 +106,15 @@ export function DocumentTableView({
     };
     // The object cell shows the id, name and title: the layout's own columns for them are skipped.
     const fieldColumns = columns.filter((col) => !col.isIdentity);
+    // Who made a change dated by a column (the last change, the creation) has a "By" column right after it: the
+    // avatars line up from row to row.
+    const byColumns = fieldColumns.filter((col) => col.authorField).length;
+    const loadingFields = fieldColumns.flatMap((col): DataTableColumnWidth[] =>
+        col.authorField ? [col.width, 'person'] : [col.width],
+    );
     // One count for the header, the rows, the placeholders and the message row: selection, object, fields
     // and the check column of pickers (which highlight their choice).
-    const columnCount = (selection ? 1 : 0) + 1 + fieldColumns.length + (highlightRow ? 1 : 0);
+    const columnCount = (selection ? 1 : 0) + 1 + fieldColumns.length + byColumns + (highlightRow ? 1 : 0);
     const origins = useObjectOrigins();
     // Objects of other projects cannot be selected (see the rows below).
     const selectable = objects.filter((obj) => !isForeignObject(obj, origins));
@@ -127,7 +134,12 @@ export function DocumentTableView({
                     )}
                     {/* The object column takes the room the others leave, rows loaded or not. */}
                     {head('object', t('store.objectColumn'), OBJECT_SORT_FIELD, true)}
-                    {fieldColumns.map((col) => head(col.name, col.name, col.sortField, false, col.width))}
+                    {fieldColumns.flatMap((col) => [
+                        head(col.name, col.name, col.sortField, false, col.width),
+                        ...(col.authorField
+                            ? [head(`${col.name}-by`, t('store.byColumn'), undefined, false, 'person')]
+                            : []),
+                    ])}
                     {highlightRow && <DataTableHead width="icon" />}
                 </DataTableRow>
             </DataTableHeader>
@@ -136,7 +148,7 @@ export function DocumentTableView({
                     <ItemLoadingRows
                         media="cover"
                         selection={!!selection}
-                        fields={fieldColumns.map((col) => col.width)}
+                        fields={loadingFields}
                         check={!!highlightRow}
                     />
                 ) : objects.length === 0 ? (
@@ -164,7 +176,22 @@ export function DocumentTableView({
                                     />
                                 ) : null}
                                 <ObjectCell object={obj} onOpen={onRowClick ? () => onRowClick(obj) : undefined} />
-                                {fieldColumns.map((col, index) => col.render(obj, index))}
+                                {fieldColumns.flatMap((col, index) => {
+                                    const cell = col.render(obj, index);
+                                    if (!col.authorField) return [cell];
+                                    const author = obj[col.authorField];
+                                    return [
+                                        cell,
+                                        <DataTableCell key={`${col.name}-by`}>
+                                            {/* The negative margins keep the avatar within the line. */}
+                                            {author && (
+                                                <span className="-my-0.5 flex">
+                                                    <UserInfo userRef={author} size="sm" />
+                                                </span>
+                                            )}
+                                        </DataTableCell>,
+                                    ];
+                                })}
                                 {highlightRow && (
                                     <DataTableCell>
                                         {isHighlighted && <CheckIcon className="size-4 text-info" />}
