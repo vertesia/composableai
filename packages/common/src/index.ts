@@ -43,6 +43,7 @@ export type {
 export * from './email.js';
 export * from './embeddings.js';
 export * from './environment.js';
+export * from './evidence.js';
 export * from './facets.js';
 export * from './group.js';
 export type {

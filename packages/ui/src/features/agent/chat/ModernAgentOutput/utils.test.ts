@@ -1842,6 +1842,24 @@ describe('ModernAgentOutput utils - adjacent rendered deduplication', () => {
         expect(shouldCollapseAdjacentRenderedMessage(previous, current)).toBe(true);
     });
 
+    it('collapses the completion message into an answer whose citation markers the finaliser rewrote', () => {
+        const id = '6b1215d9bcc709370d6209f5';
+        const previous = makeMessage({
+            timestamp: 1000,
+            type: AgentMessageType.ANSWER,
+            message: `The fee is 5% [cite:${id}:p20-2+3]. It is due in May [cite:${id}:p21-4].`,
+            workstream_id: 'main',
+        });
+        const current = makeMessage({
+            timestamp: 4000,
+            type: AgentMessageType.COMPLETE,
+            message: `The fee is 5% [cite:${id}:p20-2] [cite:${id}:p20-3]. It is due in May.`,
+            workstream_id: 'main',
+        });
+
+        expect(shouldCollapseAdjacentRenderedMessage(previous, current)).toBe(true);
+    });
+
     it('collapses adjacent streamed thought and answer messages with the same text', () => {
         const previous = makeMessage({
             timestamp: 1000,

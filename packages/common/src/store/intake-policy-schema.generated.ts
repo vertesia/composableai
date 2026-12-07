@@ -145,6 +145,19 @@ export const ContentTypeIntakePolicySchema: JSONObject = {
             additionalProperties: false,
             description: 'Controls source-to-text conversion before extraction and embedding.',
         },
+        text_layout: {
+            type: 'object',
+            properties: {
+                enabled: {
+                    type: 'boolean',
+                    description:
+                        'Build the text layout (words and blocks with their page positions) that located citations point into. False skips it; omission inherits the next policy layer. Default true.',
+                },
+            },
+            additionalProperties: false,
+            description:
+                'Controls the text layout built at intake for PDF and Office documents. Without a layout, answers can cite the document but not a passage of it.',
+        },
         extraction: {
             type: 'object',
             properties: {

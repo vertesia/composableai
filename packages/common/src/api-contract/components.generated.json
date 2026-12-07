@@ -6057,6 +6057,17 @@
         "additionalProperties": false,
         "description": "Controls source-to-text conversion before extraction and embedding."
       },
+      "text_layout": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Build the text layout (words and blocks with their page positions) that located citations point into. False skips it; omission inherits the next policy layer. Default true."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Controls the text layout built at intake for PDF and Office documents. Without a layout, answers can cite the document but not a passage of it."
+      },
       "extraction": {
         "type": "object",
         "properties": {
@@ -32094,6 +32105,445 @@
     ],
     "additionalProperties": false
   },
+  "EvidencePrecision": {
+    "type": "string",
+    "enum": [
+      "span",
+      "block",
+      "page",
+      "none"
+    ],
+    "description": "How precisely a citation is located: `span` (the regions cover the quoted lines), `block` (a whole block), `page` (the page only, no regions) or `none` (not located)."
+  },
+  "SearchEvidencePayload": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000,
+        "description": "What to find, in natural language or keywords."
+      },
+      "object_ids": {
+        "minItems": 1,
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "description": "The documents to search. Documents the caller cannot read are left out."
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "description": "Number of blocks to return, best first. Default 20."
+      }
+    },
+    "required": [
+      "query",
+      "object_ids"
+    ],
+    "additionalProperties": false
+  },
+  "EvidencePassage": {
+    "type": "object",
+    "properties": {
+      "block_ids": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^p[0-9]+-[0-9]+$",
+          "description": "A block of the layout: `p<page>-<index>`, unique within one revision of one object."
+        },
+        "description": "The blocks of the passage, all on its page: a paragraph, a table row read across its cells, or a heading with what follows it. Cite the passage with these IDs."
+      },
+      "text": {
+        "type": "string"
+      },
+      "matched": {
+        "type": "boolean",
+        "description": "Whether this passage matched the query; the others are its neighbours on the page."
+      }
+    },
+    "required": [
+      "block_ids",
+      "text",
+      "matched"
+    ],
+    "description": "One passage of a search result, in reading order."
+  },
+  "EvidenceBlock": {
+    "type": "object",
+    "properties": {
+      "object_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "block_ids": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^p[0-9]+-[0-9]+$",
+          "description": "A block of the layout: `p<page>-<index>`, unique within one revision of one object."
+        },
+        "description": "Every block of the result, in reading order: the blocks of all its passages."
+      },
+      "content_etag": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "description": "ETag of the content the passage was read from."
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50000
+      },
+      "text": {
+        "type": "string",
+        "description": "The text of all its passages, one after the other."
+      },
+      "passages": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EvidencePassage"
+        },
+        "description": "The passage that matched the query and its neighbours on the page, in reading order. A neighbour often holds the answer to a match that is only a heading, a label or the first row of a table."
+      },
+      "score": {
+        "type": "number",
+        "description": "Relevance to the query; only comparable within one response."
+      }
+    },
+    "required": [
+      "object_id",
+      "block_ids",
+      "content_etag",
+      "page",
+      "text",
+      "passages",
+      "score"
+    ],
+    "description": "A search result: a passage of a document that matched the query, with its neighbours."
+  },
+  "EvidenceUnavailableReason": {
+    "type": "string",
+    "enum": [
+      "not_found",
+      "no_layout",
+      "too_large"
+    ],
+    "description": "`not_found`: the object does not exist or the caller cannot read it. `no_layout`: the current content has no text layout yet (not a PDF, Word or PowerPoint file, or not processed since layouts were introduced). `too_large`: the documents of the search have more pages than one search reads; search it with fewer documents, or read it with its page citations."
+  },
+  "SearchEvidenceResponse": {
+    "type": "object",
+    "properties": {
+      "blocks": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/EvidenceBlock"
+        }
+      },
+      "unavailable": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "object_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "reason": {
+              "$ref": "#/components/schemas/EvidenceUnavailableReason"
+            }
+          },
+          "required": [
+            "object_id",
+            "reason"
+          ]
+        },
+        "description": "The requested documents that could not be searched, and why."
+      }
+    },
+    "required": [
+      "blocks",
+      "unavailable"
+    ]
+  },
+  "EvidenceQuote": {
+    "type": "object",
+    "properties": {
+      "exact": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10000,
+        "description": "The quoted text, as it appears in the document."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "Text just before the quote, to tell repeats apart."
+      },
+      "suffix": {
+        "type": "string",
+        "maxLength": 500,
+        "description": "Text just after the quote."
+      }
+    },
+    "required": [
+      "exact"
+    ],
+    "additionalProperties": false,
+    "description": "A quote of the document, in the shape of the W3C Web Annotation `TextQuoteSelector`."
+  },
+  "CitationRequest": {
+    "type": "object",
+    "properties": {
+      "block_ids": {
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^p[0-9]+-[0-9]+$",
+          "description": "A block of the layout: `p<page>-<index>`, unique within one revision of one object."
+        },
+        "description": "Blocks cited, as returned by an evidence search of this object."
+      },
+      "quote": {
+        "$ref": "#/components/schemas/EvidenceQuote",
+        "description": "A quote to locate, or to narrow the cited blocks to its lines. Matched after normalising case, whitespace, hyphenation and typographic punctuation."
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50000,
+        "description": "The page the quote is expected on, when known."
+      }
+    },
+    "additionalProperties": false,
+    "description": "One citation: blocks, a quote, or both."
+  },
+  "ResolveCitationsPayload": {
+    "type": "object",
+    "properties": {
+      "content_etag": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "description": "ETag of the content the citations were made on. When the content has changed since, block IDs no longer apply and those citations resolve to `none`."
+      },
+      "citations": {
+        "minItems": 1,
+        "maxItems": 100,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CitationRequest"
+        }
+      }
+    },
+    "required": [
+      "citations"
+    ],
+    "additionalProperties": false
+  },
+  "ResolvedCitation": {
+    "type": "object",
+    "properties": {
+      "precision": {
+        "$ref": "#/components/schemas/EvidencePrecision"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50000
+      },
+      "page_width": {
+        "type": "number",
+        "description": "Width of the page as displayed, in points."
+      },
+      "page_height": {
+        "type": "number",
+        "description": "Height of the page as displayed, in points."
+      },
+      "regions": {
+        "type": "array",
+        "items": {
+          "minItems": 4,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "A rectangle `[x0, y0, x1, y1]` in PDF points with a top-left origin, on the page as displayed (its rotation and crop box applied)."
+        }
+      },
+      "block_ids": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^p[0-9]+-[0-9]+$",
+          "description": "A block of the layout: `p<page>-<index>`, unique within one revision of one object."
+        },
+        "description": "The blocks the regions belong to."
+      },
+      "text": {
+        "type": "string",
+        "description": "The text of the located lines or blocks."
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "unknown_block",
+          "stale_content",
+          "quote_not_found",
+          "no_layout",
+          "mixed_pages"
+        ],
+        "description": "Why the citation is less precise than requested."
+      }
+    },
+    "required": [
+      "precision",
+      "regions",
+      "block_ids"
+    ]
+  },
+  "AnswerCitation": {
+    "type": "object",
+    "properties": {
+      "precision": {
+        "$ref": "#/components/schemas/EvidencePrecision"
+      },
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50000
+      },
+      "page_width": {
+        "type": "number",
+        "description": "Width of the page as displayed, in points."
+      },
+      "page_height": {
+        "type": "number",
+        "description": "Height of the page as displayed, in points."
+      },
+      "regions": {
+        "type": "array",
+        "items": {
+          "minItems": 4,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "A rectangle `[x0, y0, x1, y1]` in PDF points with a top-left origin, on the page as displayed (its rotation and crop box applied)."
+        }
+      },
+      "block_ids": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^p[0-9]+-[0-9]+$",
+          "description": "A block of the layout: `p<page>-<index>`, unique within one revision of one object."
+        },
+        "description": "The blocks the regions belong to."
+      },
+      "text": {
+        "type": "string",
+        "description": "The text of the located lines or blocks."
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "unknown_block",
+          "stale_content",
+          "quote_not_found",
+          "no_layout",
+          "mixed_pages"
+        ],
+        "description": "Why the citation is less precise than requested."
+      },
+      "marker": {
+        "type": "string",
+        "description": "The citation as the answer writes it, such as `[cite:<id>:p3-4]`."
+      },
+      "object_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "content_etag": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "description": "ETag of the content the regions were read from."
+      },
+      "rendition": {
+        "type": "string",
+        "description": "Name of the rendition the regions are drawn on, such as `PDF` for a Word file."
+      },
+      "support": {
+        "type": "string",
+        "enum": [
+          "verified",
+          "supported",
+          "weak"
+        ],
+        "description": "`verified` when a model checked that the cited text states what its sentence says. Otherwise a lexical check: `supported`, or `weak` when the cited text shares few of the words or none of the numbers of the claim it follows, a citation to check before relying on it."
+      }
+    },
+    "required": [
+      "precision",
+      "regions",
+      "block_ids",
+      "marker",
+      "object_id"
+    ],
+    "description": "A citation of an agent answer, located on the page the viewer shows."
+  },
+  "ResolveCitationsResponse": {
+    "type": "object",
+    "properties": {
+      "object_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "content_etag": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "description": "ETag of the current content."
+      },
+      "pdf_sha256": {
+        "type": "string",
+        "description": "SHA-256 of the PDF the regions are drawn on."
+      },
+      "rendition": {
+        "type": "string",
+        "description": "Name of the rendition the regions are drawn on, such as `PDF` for a Word file; absent when they are on the object's content."
+      },
+      "citations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ResolvedCitation"
+        },
+        "description": "One per requested citation, in order."
+      }
+    },
+    "required": [
+      "object_id",
+      "citations"
+    ]
+  },
   "CopyFilePayload": {
     "type": "object",
     "properties": {
@@ -35318,6 +35768,13 @@
       },
       "workflow_run_id": {
         "type": "string"
+      },
+      "citations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AnswerCitation"
+        },
+        "description": "On an answer: its `[cite:…]` citations, located on their pages, in the order they appear."
       },
       "outputFiles": {
         "type": "array",

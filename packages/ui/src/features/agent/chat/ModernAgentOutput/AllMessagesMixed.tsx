@@ -48,12 +48,14 @@ import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
 import { AttachmentPreviewList, parseUserMessageAttachments } from './AttachmentPreview';
 import { agentMarkdownStyles } from './agentMarkdownStyles.js';
 import BatchProgressPanel, { type BatchProgressPanelClassNames } from './BatchProgressPanel';
+import { withCitationChips } from './CitationChip';
 import {
     AGENT_LINE_CLAMP_CLASS,
     AGENT_PROSE_CLASS as SUMMARY_PROSE_CLASS,
     AGENT_COLLAPSE_LINES as SUMMARY_THOUGHT_COLLAPSE_LINES,
     AGENT_COLLAPSE_THRESHOLD as SUMMARY_THOUGHT_COLLAPSE_THRESHOLD,
 } from './CollapsibleAgentMarkdown.js';
+import { answerCitationsOf, linkCitationMarkers } from './citationMarkers';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
 import {
@@ -535,15 +537,24 @@ function SummaryMessage({
         [message.details, message.type],
     );
 
+    // An answer's located citations (the citation finaliser attaches them to its details) become numbered chips.
+    const answerCitations = answerCitationsOf(message);
+    const displayContent = useMemo(
+        () => (answerCitations && content ? linkCitationMarkers(content, answerCitations) : content),
+        [answerCitations, content],
+    );
     const markdownComponents = useMemo(
         () => ({
-            a: createAgentMarkdownAnchor({
-                StoreLinkComponent,
-                CollectionLinkComponent,
-                addStickyParams: (href: string) => router.getTopRouter().navigator.addStickyParams(href),
-            }),
+            a: withCitationChips(
+                createAgentMarkdownAnchor({
+                    StoreLinkComponent,
+                    CollectionLinkComponent,
+                    addStickyParams: (href: string) => router.getTopRouter().navigator.addStickyParams(href),
+                }),
+                answerCitations,
+            ),
         }),
-        [StoreLinkComponent, CollectionLinkComponent, router],
+        [StoreLinkComponent, CollectionLinkComponent, router, answerCitations],
     );
 
     if (workstreamLaunchDetails) {
@@ -660,7 +671,7 @@ function SummaryMessage({
                         onProposalSubmit={(text) => onSendMessage?.(text)}
                         components={markdownComponents}
                     >
-                        {content}
+                        {displayContent}
                     </MarkdownRenderer>
                 </div>
             )}
