@@ -119,7 +119,7 @@ export async function createUser(program: Command, email: string, options: Creat
         if (!connectionId || !externalId?.trim()) {
             throw new Error('--federation-connection and --federation-external-id are required together');
         }
-        payload.federation_identity = { connection_id: connectionId, external_id: externalId };
+        payload.federation_identities = [{ connection_id: connectionId, external_id: externalId }];
     }
     const properties = getStringOption(options.properties);
     if (properties) {
