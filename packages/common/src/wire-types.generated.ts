@@ -11255,7 +11255,7 @@ export type CreateUserPayload = {
     compartments?: string[] | undefined | undefined;
     email: string;
     groups?: string[] | undefined;
-    federation_identity?: IamFederationIdentity | undefined;
+    federation_identities?: IamFederationIdentity[] | undefined;
 };
 export type IamFederationIdentity = {
     connection_id: string;

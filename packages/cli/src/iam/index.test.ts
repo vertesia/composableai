@@ -65,7 +65,7 @@ describe('iam users CLI', () => {
             '--federation-external-id',
             identity.external_id,
         );
-        expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ federation_identity: identity }));
+        expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ federation_identities: [identity] }));
         await command(
             'users',
             'bind-federation-identity',
