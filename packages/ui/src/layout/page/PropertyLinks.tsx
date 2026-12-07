@@ -33,7 +33,8 @@ export function PropertyLinks({ links }: PropertyLinksProps) {
     return (
         <span className="flex flex-wrap items-center gap-1">
             {shown.map((link) => (
-                <Pill key={link.value} className="max-w-full">
+                // A darker grey on hover, as the tags: the pill is a link of its own, apart from the line around it.
+                <Pill key={link.value} className="max-w-full border border-transparent hover:bg-border">
                     <LinkLabel link={link} />
                 </Pill>
             ))}
