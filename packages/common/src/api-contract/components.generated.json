@@ -1495,8 +1495,14 @@
         },
         "description": "IDs of groups of the current account to add the user to."
       },
-      "federation_identity": {
-        "$ref": "#/components/schemas/IamFederationIdentity"
+      "federation_identities": {
+        "minItems": 1,
+        "maxItems": 16,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/IamFederationIdentity"
+        },
+        "description": "Federation identities to bind when the user is created, at most one per connection. Repeating the request with identities already bound to the user returns the user."
       }
     },
     "required": [

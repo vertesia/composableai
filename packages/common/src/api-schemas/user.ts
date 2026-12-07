@@ -162,6 +162,9 @@ export const UpdateUserPayloadSchema = UserSchema.pick({
 
 const federationExternalIdSchema = z.string().max(1024).regex(/\S/);
 
+/** A user holds one identity per connection; an account has few connections. */
+const MAX_CREATE_FEDERATION_IDENTITIES = 16;
+
 export const IamFederationIdentitySchema = z
     .strictObject({
         connection_id: z.string().regex(OBJECT_ID_PATTERN).meta({
@@ -214,7 +217,18 @@ export const CreateUserPayloadSchema = UserSchema.pick({
             .array(z.string().regex(OBJECT_ID_PATTERN))
             .optional()
             .meta({ description: 'IDs of groups of the current account to add the user to.' }),
-        federation_identity: IamFederationIdentitySchema.optional(),
+        // The server refuses two identities for the same connection with a 400: a user holds one
+        // binding per connection, and JSON Schema cannot express uniqueness on one property.
+        federation_identities: z
+            .array(IamFederationIdentitySchema)
+            .min(1)
+            .max(MAX_CREATE_FEDERATION_IDENTITIES)
+            .optional()
+            .meta({
+                description:
+                    'Federation identities to bind when the user is created, at most one per connection. ' +
+                    'Repeating the request with identities already bound to the user returns the user.',
+            }),
     })
     .meta({
         id: 'CreateUserPayload',
