@@ -48,7 +48,8 @@ export function PanelSection({ title, defaultOpen = false, id, actions, children
                     {actions}
                 </div>
             )}
-            {opened && <div className="pt-2 pb-1">{children}</div>}
+            {/* A list in a section scrolls with the page: its toolbar does not stick (it would cover the rows). */}
+            {opened && <div className="pt-2 pb-1 [&_[data-slot=list-toolbar]]:static">{children}</div>}
         </details>
     );
 }

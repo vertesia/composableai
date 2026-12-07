@@ -3,7 +3,7 @@ import { cn } from '@vertesia/ui/core';
 import { useLocaleFormat } from '@vertesia/ui/i18n';
 import { CopyableId } from '@vertesia/ui/layout';
 import { CheckIcon } from 'lucide-react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 import { ContentNatureIcon } from '../components/ContentNatureIcon';
 import { ObjectCover } from '../components/ObjectCover';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
@@ -24,6 +24,8 @@ interface ObjectCardProps {
         label: string;
         onChange: (event: ChangeEvent<HTMLInputElement>) => void;
     };
+    /** Lines under the type line, muted (where the object comes from). */
+    children?: ReactNode;
 }
 
 /**
@@ -33,7 +35,7 @@ interface ObjectCardProps {
  * Behaves like a row: a click opens the preview, the open object is light blue, the selection box shows
  * on hover or focus (and on every card once one is ticked).
  */
-export function ObjectCard({ object, selected, highlighted, onOpen, select }: ObjectCardProps) {
+export function ObjectCard({ object, selected, highlighted, onOpen, select, children }: ObjectCardProps) {
     const { formatRelativeTime, formatDateTime } = useLocaleFormat();
     const pageHref = useObjectPreview()?.pageHref;
     const title =
@@ -107,6 +109,7 @@ export function ObjectCard({ object, selected, highlighted, onOpen, select }: Ob
                         </>
                     )}
                 </div>
+                {children && <div className="min-w-0 truncate text-xs leading-4 text-muted">{children}</div>}
             </div>
         </div>
     );
