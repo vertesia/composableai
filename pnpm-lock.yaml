@@ -808,8 +808,8 @@ importers:
         specifier: ^2.4.9
         version: 2.4.9
       '@vercel/node':
-        specifier: 32.0.0
-        version: 32.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@vercel/build-utils@15.5.0)(supports-color@10.2.2)
+        specifier: 34.0.0
+        version: 34.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@vercel/build-utils@15.7.0)(supports-color@10.2.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -4944,8 +4944,8 @@ packages:
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
 
-  '@vercel/build-utils@15.5.0':
-    resolution: {integrity: sha512-qUrRU29DrO96sGBtgp6kp6EK5sq49ZsumNlnXeWFZ+KQ9uZMxiyAgzLLvzPpT37V7pjHne1JPbCc/KG3WMHpsw==}
+  '@vercel/build-utils@15.7.0':
+    resolution: {integrity: sha512-851SQdDE+oEBo8hEst+ja+M2DNOrP87qmf5fV/f5CO6MzAfk1Dw0fIp/6jkOVadnbXCl9d0YDpQty9+uYzNj4A==}
 
   '@vercel/error-utils@2.2.1':
     resolution: {integrity: sha512-9DhP8jP7raLML4hGsBemxX5fXuQnu5xxMV+HjGygGbzEmVK/+KyJ3QP2Cw7PdF0uXdb9N0Qa4c3tRGH34ZX6vw==}
@@ -4955,10 +4955,10 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@vercel/node@32.0.0':
-    resolution: {integrity: sha512-IHnWSpzGWQOkF75GBTtNei3kp6/I28KHQy3j2pWvFwN/5oI4c4hDEh9tyfa4Xc0EGRECdFIRSPwlZTEb/BDdzw==}
+  '@vercel/node@34.0.0':
+    resolution: {integrity: sha512-rrijN7XblFwa62tnZqrpDED231+NZolLYjlv2f5y7O+saMsM2igazPSkTm0xmWhmLlkrdAorqustdVnLuL6lCg==}
     peerDependencies:
-      '@vercel/build-utils': 15.5.0
+      '@vercel/build-utils': 15.7.0
 
   '@vercel/static-config@3.4.4':
     resolution: {integrity: sha512-WppaPyEKQhO8qo5gVee3mSo1QSCgDZaUcUDHrqICSlt90oYeC/SHTmKCPWY1x1NB9hU+kR2oDzJwAeRKKv5NIw==}
@@ -11546,7 +11546,7 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
-  '@vercel/build-utils@15.5.0':
+  '@vercel/build-utils@15.7.0':
     dependencies:
       cjs-module-lexer: 1.2.3
       es-module-lexer: 1.5.0
@@ -11572,13 +11572,13 @@ snapshots:
       - rollup
       - supports-color
 
-  '@vercel/node@32.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@vercel/build-utils@15.5.0)(supports-color@10.2.2)':
+  '@vercel/node@34.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)(@vercel/build-utils@15.7.0)(supports-color@10.2.2)':
     dependencies:
       '@edge-runtime/node-utils': 2.3.0
       '@edge-runtime/primitives': 4.1.0
       '@edge-runtime/vm': 3.2.0
       '@types/node': 24.19.2
-      '@vercel/build-utils': 15.5.0
+      '@vercel/build-utils': 15.7.0
       '@vercel/error-utils': 2.2.1
       '@vercel/nft': 1.10.0(supports-color@10.2.2)
       '@vercel/static-config': 3.4.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)
