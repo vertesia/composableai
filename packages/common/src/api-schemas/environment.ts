@@ -210,7 +210,7 @@ export const ListEnvironmentsQuerySchema = z
  * in USD), and one Vertesia sets on an environment it manages (a total, used by free trials, with an
  * optional end date). Inference on the environment is refused with HTTP 402 and the error code
  * `inference_spend_limit_reached` once either is reached. Spend is counted from the moment a limit
- * exists, at list price, when each call finishes.
+ * exists, when each call finishes: the cost the provider reported, else an estimate at list price.
  */
 export const EnvironmentSpendLimitPayloadSchema = z
     .strictObject({
@@ -244,9 +244,10 @@ export const EnvironmentSpendStatusSchema = z
     .strictObject({
         environment_id: z.string(),
         month: z.string().meta({ description: 'The current calendar month, `YYYY-MM` (UTC).' }),
-        month_spent_usd: z
-            .number()
-            .meta({ description: 'Estimated spend this month, at list price, since a limit was first set.' }),
+        month_spent_usd: z.number().meta({
+            description:
+                'Spend this month since a limit was first set: provider-reported cost, else an estimate at list price.',
+        }),
         monthly_limit_usd: z.number().meta({ description: 'The monthly limit, when one is set.' }).optional(),
         vertesia_limit: EnvironmentVertesiaSpendLimitSchema.optional(),
         unpriced_calls: z.number().int().meta({

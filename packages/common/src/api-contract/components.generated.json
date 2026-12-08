@@ -11607,7 +11607,7 @@
       },
       "month_spent_usd": {
         "type": "number",
-        "description": "Estimated spend this month, at list price, since a limit was first set."
+        "description": "Spend this month since a limit was first set: provider-reported cost, else an estimate at list price."
       },
       "monthly_limit_usd": {
         "type": "number",
