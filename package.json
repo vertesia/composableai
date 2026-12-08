@@ -33,7 +33,7 @@
         "typescript": "catalog:",
         "vite": "catalog:"
     },
-    "packageManager": "pnpm@12.23.0",
+    "packageManager": "pnpm@12.25.1",
     "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",
     "releaseIdentity": {
         "source_sha": "633363d64293cb0ed55c87e9e0dee8c282158d01",
