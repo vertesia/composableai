@@ -1,6 +1,7 @@
 import type { FacetBucket } from '@vertesia/common';
 import type { FilterGroup } from '@vertesia/ui/core';
 import type { TypeRegistry } from '../../store/types/TypeRegistry.js';
+import { unknownTypeLabel, warnUnknownTypeOnce } from './unknownType';
 
 interface VTypeFacetProps {
     buckets: FacetBucket[];
@@ -9,15 +10,19 @@ interface VTypeFacetProps {
     multiple?: boolean;
 }
 
+let warnedNoRegistry = false;
+
 export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = false }: VTypeFacetProps) {
     // Create a map for quick lookups of type names and counts
     const typeDataMap = new Map();
-    if (!typeRegistry) {
+    if (!typeRegistry && !warnedNoRegistry) {
+        warnedNoRegistry = true;
         console.warn('Type names cannot be resolved');
     }
     buckets.forEach((bucket) => {
         let name: string | undefined;
         let typeId = bucket._id;
+        let unknown = false;
 
         if (bucket._id == null) {
             typeId = 'Document';
@@ -25,14 +30,17 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
         } else {
             name = typeRegistry?.getTypeName(bucket._id);
             if (!name) {
-                console.warn('Content Object Type not found', bucket._id);
-                name = bucket._id;
+                // Without a registry nothing resolves yet; only a registry that lacks the id is worth a warning.
+                if (typeRegistry) warnUnknownTypeOnce(bucket._id);
+                name = unknownTypeLabel(bucket._id);
+                unknown = true;
             }
         }
 
         typeDataMap.set(typeId, {
             name,
             count: bucket.count,
+            unknown,
         });
     });
 
@@ -62,7 +70,9 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
 
             return (
                 <div className="w-full flex items-center">
-                    <span className="text-sm truncate">{typeData.name}</span>
+                    <span className="text-sm truncate" title={typeData.unknown ? typeId : undefined}>
+                        {typeData.name}
+                    </span>
                     <span className="ms-2 text-xs">({typeData.count})</span>
                 </div>
             );
@@ -73,7 +83,12 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
                 console.warn(`Type name not found for ${optionValue}`);
                 return false;
             }
-            return typeData.name.toLowerCase().includes(searchText.toLowerCase());
+            const search = searchText.toLowerCase();
+            // An unknown type is also found by its id, which its tooltip shows.
+            return (
+                typeData.name.toLowerCase().includes(search) ||
+                (typeData.unknown && optionValue.toLowerCase().includes(search))
+            );
         },
     };
 

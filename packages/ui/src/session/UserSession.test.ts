@@ -76,7 +76,26 @@ describe('UserSession.fetchOnboardingStatus', () => {
 
         await session.login(encodeToken(projectToken), { loadOnboardingStatus: true });
         expect(onboardingProgress).toHaveBeenCalledOnce();
-        expect(session.onboardingComplete).toBe(true);
+        await vi.waitFor(() => expect(session.onboardingComplete).toBe(true));
+        expect(setSession).toHaveBeenCalledOnce();
+    });
+
+    it('does not hold the login back while onboarding loads', async () => {
+        let answer: (progress: Record<string, boolean>) => void = () => {};
+        const onboardingProgress = vi.fn(
+            () =>
+                new Promise<Record<string, boolean>>((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        const { session, setSession } = createSession(onboardingProgress);
+
+        await session.login(encodeToken(projectToken), { loadOnboardingStatus: true });
+        expect(onboardingProgress).toHaveBeenCalledOnce();
+        expect(session.onboardingComplete).toBeUndefined();
+
+        answer({ project_created: true });
+        await vi.waitFor(() => expect(session.onboardingComplete).toBe(true));
         expect(setSession).toHaveBeenCalledOnce();
     });
 

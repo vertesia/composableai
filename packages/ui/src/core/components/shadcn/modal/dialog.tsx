@@ -33,7 +33,7 @@ export function Modal({
     children,
     isOpen,
     onClose,
-    description = 'Modal Description',
+    description,
     noCloseButton = false,
     overlayClassName,
     allowOverflow = false,
@@ -73,9 +73,6 @@ export function Modal({
             }}
         >
             {allowOverflow && <DialogOverlay className="z-50 fixed inset-0 bg-black/80" />}
-            <VisuallyHidden>
-                <DialogDescription>{description}</DialogDescription>
-            </VisuallyHidden>
             <DialogContent
                 overlayClassName={overlayClassName}
                 className={cn(
@@ -86,6 +83,8 @@ export function Modal({
                     className,
                 )}
             >
+                {/* Only a real description is announced; Radix links it only while one is mounted. */}
+                {description && <DialogDescription className="sr-only">{description}</DialogDescription>}
                 <div className="top-4 inset-e-4 absolute">
                     <div className="flex gap-2">
                         {action && action}

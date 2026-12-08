@@ -25,6 +25,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { retrieveAgentRunShared } from './sharedReads';
 
 /**
  * Which rating each reason code belongs to.
@@ -166,8 +167,7 @@ export function AgentRunFeedbackProvider({ agentRunId, children }: { agentRunId:
         let cancelled = false;
         // The run document carries the retained entries; a failure here only costs the hydration,
         // never the ability to rate.
-        clientRef.current.agents
-            .retrieve(agentRunId)
+        retrieveAgentRunShared(clientRef.current, agentRunId)
             .then((run) => {
                 if (cancelled) return;
                 setLoaded({ agentRunId, ratings: activeRatingsByScope(agentRunId, run.feedback, principalRef) });

@@ -254,7 +254,9 @@ class UserSession {
         Env.onLogin?.(this.authToken);
 
         if (options.loadOnboardingStatus) {
-            await this.fetchOnboardingStatus();
+            // Not awaited: nothing on the first screen needs it, and waiting held every page's first request back by
+            // one round trip. It handles its own errors and publishes the status through setSession when it lands.
+            void this.fetchOnboardingStatus();
         }
 
         return Promise.resolve();

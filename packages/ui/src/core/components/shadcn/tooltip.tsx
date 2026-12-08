@@ -61,6 +61,18 @@ export function VTooltip({
 }: TooltipPopoverProps) {
     const [open, setOpen] = React.useState(false);
     const suppressRef = React.useRef(false);
+    // Without asChild the trigger is a button VTooltip renders itself. When it wraps only an icon, it has no
+    // text of its own, so it takes its name from a string description.
+    const ownTriggerRef = React.useRef<HTMLButtonElement>(null);
+    const [ownTriggerHasText, setOwnTriggerHasText] = React.useState(true);
+    React.useLayoutEffect(() => {
+        const trigger = ownTriggerRef.current;
+        if (asChild || !trigger) return;
+        // Text, an image's alt, a labelled element or an SVG title already name the trigger.
+        const named =
+            !!trigger.textContent?.trim() || !!trigger.querySelector('[alt]:not([alt=""]), [aria-label], title');
+        setOwnTriggerHasText(named);
+    });
 
     React.useEffect(() => {
         const suppress = () => {
@@ -86,12 +98,29 @@ export function VTooltip({
                     if (!suppressRef.current) setOpen(v);
                 }}
             >
-                <TooltipTrigger className="cursor-pointer" asChild={asChild}>
-                    {children}
-                </TooltipTrigger>
-                <TooltipContent side={placement} className={`px-3 py-1.5 max-w-${size} text-${size} px-3 ${className}`}>
-                    {description}
-                </TooltipContent>
+                {asChild ? (
+                    <TooltipTrigger className="cursor-pointer" asChild>
+                        {children}
+                    </TooltipTrigger>
+                ) : (
+                    <TooltipTrigger
+                        ref={ownTriggerRef}
+                        type="button"
+                        className="cursor-pointer"
+                        aria-label={!ownTriggerHasText && typeof description === 'string' ? description : undefined}
+                    >
+                        {children}
+                    </TooltipTrigger>
+                )}
+                {/* No description, no popup: an empty bubble would show on hover. */}
+                {description != null && description !== false && description !== '' && (
+                    <TooltipContent
+                        side={placement}
+                        className={`px-3 py-1.5 max-w-${size} text-${size} px-3 ${className}`}
+                    >
+                        {description}
+                    </TooltipContent>
+                )}
             </Tooltip>
         </TooltipProvider>
     );

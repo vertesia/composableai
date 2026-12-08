@@ -3,15 +3,22 @@ import { SelectBox } from '@vertesia/ui/core';
 import { useEffect, useState } from 'react';
 import { useTypeRegistry } from '../../store/types/TypeRegistryProvider.js';
 import type { SearchInterface } from './SearchInterface';
+import { unknownTypeLabel, warnUnknownTypeOnce } from './unknownType';
 
 interface TypeFacetBucket {
     name: string;
     _id: string;
     count: number;
+    /** The registry does not know this type: `name` is a placeholder. */
+    unknown?: boolean;
 }
 
 export function facetOptionLabel(bucket: TypeFacetBucket) {
     return `${bucket.name} (${bucket.count})`;
+}
+
+function typeOptionLabel(bucket: TypeFacetBucket) {
+    return bucket.unknown ? <span title={bucket._id}>{facetOptionLabel(bucket)}</span> : facetOptionLabel(bucket);
 }
 
 interface TypeFacetProps {
@@ -32,19 +39,22 @@ export function TypeFacet({ search, buckets, placeholder = 'Filter by Type', cla
         if (typeRegistry) {
             const options = buckets.map((bucket) => {
                 let name: string | undefined;
+                let unknown = false;
                 if (bucket._id == null) {
                     bucket._id = 'Document';
                     name = 'Document';
                 } else {
                     name = typeRegistry.getTypeName(bucket._id);
                     if (!name) {
-                        console.warn('Content Object Type not found', bucket._id);
-                        name = bucket._id;
+                        warnUnknownTypeOnce(bucket._id);
+                        name = unknownTypeLabel(bucket._id);
+                        unknown = true;
                     }
                 }
                 return {
                     ...bucket,
                     name,
+                    unknown,
                 };
             });
             options.sort((a, b) => a.name.localeCompare(b.name));
@@ -59,7 +69,7 @@ export function TypeFacet({ search, buckets, placeholder = 'Filter by Type', cla
             filterBy="name"
             className={className}
             isClearable
-            optionLabel={facetOptionLabel}
+            optionLabel={typeOptionLabel}
             options={options}
             value={value}
             onChange={onChange}

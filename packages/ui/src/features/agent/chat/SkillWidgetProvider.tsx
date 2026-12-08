@@ -6,6 +6,7 @@ import { type CodeBlockRendererProps, CodeBlockRendererProvider } from '@vertesi
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { VegaLiteChartSpec } from './AgentChart';
 import { ProposalCodeBlockHandler } from './ProposalCodeBlockHandler';
+import { getInstalledToolAppsShared } from './sharedReads';
 import { parseSkillWidgets, type SkillWidgetSource, skillWidgetSources } from './skillWidgetSources';
 import { VegaLiteChart } from './VegaLiteChart';
 
@@ -115,7 +116,7 @@ async function loadSkillWidgets(client: VertesiaClient, source: SkillWidgetSourc
 async function fetchSkillWidgets(
     client: VertesiaClient,
 ): Promise<Record<string, React.FunctionComponent<CodeBlockRendererProps>>> {
-    const installedApps = await client.apps.getInstalledApps('tools');
+    const installedApps = await getInstalledToolAppsShared(client);
     const sources = skillWidgetSources(
         installedApps.map((app) => app.manifest),
         { gateway: Env.endpoints.gateway },
