@@ -11546,6 +11546,100 @@
     },
     "additionalProperties": false
   },
+  "EnvironmentSpendLimitPayload": {
+    "type": "object",
+    "properties": {
+      "monthly_limit_usd": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1000000,
+        "description": "The most the environment may spend in a calendar month (UTC), in US dollars."
+      }
+    },
+    "required": [
+      "monthly_limit_usd"
+    ],
+    "additionalProperties": false,
+    "description": "Set the account's monthly spend limit."
+  },
+  "EnvironmentSpendLimitReason": {
+    "type": "string",
+    "enum": [
+      "monthly",
+      "vertesia",
+      "expired"
+    ],
+    "description": "Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia set on a managed environment; `expired`, the end date of that limit."
+  },
+  "EnvironmentVertesiaSpendLimit": {
+    "type": "object",
+    "properties": {
+      "limit_usd": {
+        "type": "number",
+        "description": "The most Vertesia lets the environment spend, in US dollars."
+      },
+      "spent_usd": {
+        "type": "number",
+        "description": "What the environment spent against that limit."
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When inference stops whatever the spend."
+      }
+    },
+    "required": [
+      "limit_usd",
+      "spent_usd"
+    ],
+    "additionalProperties": false,
+    "description": "A limit Vertesia set on a managed environment."
+  },
+  "EnvironmentSpendStatus": {
+    "type": "object",
+    "properties": {
+      "environment_id": {
+        "type": "string"
+      },
+      "month": {
+        "type": "string",
+        "description": "The current calendar month, `YYYY-MM` (UTC)."
+      },
+      "month_spent_usd": {
+        "type": "number",
+        "description": "Estimated spend this month, at list price, since a limit was first set."
+      },
+      "monthly_limit_usd": {
+        "type": "number",
+        "description": "The monthly limit, when one is set."
+      },
+      "vertesia_limit": {
+        "$ref": "#/components/schemas/EnvironmentVertesiaSpendLimit"
+      },
+      "unpriced_calls": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Calls whose cost could not be measured, for example a call that failed mid-generation."
+      },
+      "limit_reached": {
+        "type": "boolean",
+        "description": "True when inference on the environment is refused."
+      },
+      "reached_limit": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitReason"
+      }
+    },
+    "required": [
+      "environment_id",
+      "month",
+      "month_spent_usd",
+      "unpriced_calls",
+      "limit_reached"
+    ],
+    "additionalProperties": false,
+    "description": "Spend and limits of an environment."
+  },
   "MigrateInteractionsPayload": {
     "type": "object",
     "properties": {

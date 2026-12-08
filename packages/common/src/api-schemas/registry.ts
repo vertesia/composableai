@@ -475,6 +475,10 @@ import {
 import { emitJsonSchema } from './emit-json-schema.js';
 import {
     EnableEnvironmentModelPayloadSchema,
+    EnvironmentSpendLimitPayloadSchema,
+    EnvironmentSpendLimitReasonSchema,
+    EnvironmentSpendStatusSchema,
+    EnvironmentVertesiaSpendLimitSchema,
     ExecutionEnvironmentArraySchema,
     ExecutionEnvironmentConfigUpdatePayloadSchema,
     ExecutionEnvironmentCreatePayloadSchema,
@@ -1214,6 +1218,10 @@ const ENVIRONMENT_SCHEMAS = {
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayloadSchema,
     EnableEnvironmentModelPayload: EnableEnvironmentModelPayloadSchema,
     ListEnvironmentsQuery: ListEnvironmentsQuerySchema,
+    EnvironmentSpendLimitPayload: EnvironmentSpendLimitPayloadSchema,
+    EnvironmentSpendLimitReason: EnvironmentSpendLimitReasonSchema,
+    EnvironmentVertesiaSpendLimit: EnvironmentVertesiaSpendLimitSchema,
+    EnvironmentSpendStatus: EnvironmentSpendStatusSchema,
     MigrateInteractionsPayload: MigrateInteractionsPayloadSchema,
     MigrateInteractionsResult: MigrateInteractionsResultSchema,
     // Virtual-environment configuration — the two shapes `config` may take on a virtual provider.
@@ -3783,6 +3791,9 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ExecutionEnvironmentUpdatePayload',
     'ExecutionEnvironmentConfigUpdatePayload',
     'EnableEnvironmentModelPayload',
+    'EnvironmentSpendLimitPayload',
+    'EnvironmentVertesiaSpendLimit',
+    'EnvironmentSpendStatus',
     'VirtualEnvEntry',
     'LoadBalancingEnvConfig',
     'LoadBalancingEnvEntryConfig',

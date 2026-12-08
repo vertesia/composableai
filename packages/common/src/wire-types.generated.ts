@@ -4553,6 +4553,25 @@ export type ExecutionEnvironmentConfigUpdatePayload = {
 export type EnableEnvironmentModelPayload = {
     model_id: string;
 };
+export type EnvironmentSpendLimitPayload = {
+    monthly_limit_usd: number;
+};
+export type EnvironmentSpendLimitReason = 'monthly' | 'vertesia' | 'expired';
+export type EnvironmentVertesiaSpendLimit = {
+    limit_usd: number;
+    spent_usd: number;
+    expires_at?: string | undefined;
+};
+export type EnvironmentSpendStatus = {
+    environment_id: string;
+    month: string;
+    month_spent_usd: number;
+    monthly_limit_usd?: number | undefined;
+    vertesia_limit?: EnvironmentVertesiaSpendLimit | undefined;
+    unpriced_calls: number;
+    limit_reached: boolean;
+    reached_limit?: EnvironmentSpendLimitReason | undefined;
+};
 export type MigrateInteractionsPayload = {
     new_env_id: string;
     new_model_id: string;
@@ -13190,6 +13209,10 @@ export interface ApiComponentTypes {
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayload;
     EnableEnvironmentModelPayload: EnableEnvironmentModelPayload;
     ListEnvironmentsQuery: ListEnvironmentsQuery;
+    EnvironmentSpendLimitPayload: EnvironmentSpendLimitPayload;
+    EnvironmentSpendLimitReason: EnvironmentSpendLimitReason;
+    EnvironmentVertesiaSpendLimit: EnvironmentVertesiaSpendLimit;
+    EnvironmentSpendStatus: EnvironmentSpendStatus;
     MigrateInteractionsPayload: MigrateInteractionsPayload;
     MigrateInteractionsResult: MigrateInteractionsResult;
     VirtualEnvEntry: VirtualEnvEntry;
