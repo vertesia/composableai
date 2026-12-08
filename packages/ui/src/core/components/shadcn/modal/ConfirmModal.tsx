@@ -17,7 +17,7 @@ interface ConfirmModalProps {
      * close the modal (through `onCancel`) without stopping the action. Errors are the caller's to
      * report: a rejection only ends the pending state.
      */
-    onConfirm: () => void | Promise<unknown>;
+    onConfirm: () => unknown;
     onCancel: () => void;
     isOpen: boolean;
     /** Shows the action in flight when the caller tracks it itself; behaves as a pending `onConfirm`. */
