@@ -1,5 +1,5 @@
 import { ApplicationFailure, Context, log } from '@temporalio/activity';
-import { decodeJWT, VertesiaClient } from '@vertesia/client';
+import { decodeJWT } from '@vertesia/client';
 import {
     ApiVersions,
     type DSLActivityExecutionPayload,
@@ -11,7 +11,12 @@ import {
 import { setupActivity } from '../dsl/setup/ActivityContext.js';
 import { WorkflowParamNotFoundError } from '../errors.js';
 import { safeFetch, URLValidationError } from '../security/ssrf.js';
-import { getVertesiaClientOptions } from '../utils/client.js';
+import { getVertesiaClient } from '../utils/client.js';
+import {
+    getWebhookDeliverySigner,
+    signWebhookRequest,
+    type WebhookSigningReference,
+} from '../utils/webhookDeliverySigner.js';
 import { webhookLogTarget } from '../utils/webhookLogTarget.js';
 
 export { webhookLogTarget };
@@ -30,6 +35,10 @@ export interface NotifyWebhookParams {
     timeout_ms?: number;
     /** Authenticate a trusted app-hook request with the workflow token. */
     auth_mode?: 'vertesia';
+    /** The secret generations of a signed event-bus subscription: the request is never sent unsigned. */
+    signing?: WebhookSigningReference;
+    /** An event-bus delivery of an unsigned subscription: never signed, even for a registered notification URL. */
+    unsigned?: boolean;
 }
 
 export interface WebhookNotificationPayload {
@@ -206,6 +215,26 @@ export async function notifyWebhook(
         setHeader(headers, 'Authorization', `Bearer ${appHookAuthToken}`);
     }
     const body = params.body ?? (hasBody ? await createRequestBody(payload, params, version) : undefined);
+
+    // Signed on every attempt, with this attempt's time, so a retry hours later still verifies. A notification to a
+    // URL that is not a registered endpoint goes out unsigned; a signed subscription never does: a signer failure is
+    // thrown and retried.
+    const signed = await signWebhookRequest({
+        signer: getWebhookDeliverySigner(),
+        headers,
+        url: target_url,
+        body: body ?? '',
+        account_id: payload.account_id,
+        project_id: payload.project_id,
+        ...(payload.config?.studio_url ? { studio_url: payload.config.studio_url } : {}),
+        workflow_run_id: params.workflow_run_id,
+        event_name: params.event_name,
+        ...(params.signing ? { signing: params.signing } : {}),
+        // A raw body is the caller's, not a notification this activity formatted: never signed with a notification
+        // endpoint's secret. This also covers an event-bus delivery scheduled before the `unsigned` flag existed.
+        ...(params.unsigned || params.body !== undefined ? { unsigned: true } : {}),
+    });
+    log.debug(signed ? 'Webhook request signed' : 'Webhook request sent unsigned', { url: logTarget });
 
     log.debug('Notifying webhook', { url: logTarget });
     const timeoutMs = typeof params.timeout_ms === 'number' && params.timeout_ms > 0 ? params.timeout_ms : undefined;
@@ -422,8 +451,8 @@ function getVersionedVertesiaClient(
     payload: WorkflowExecutionBaseParams<unknown>,
     version: string | number | undefined | null,
 ) {
-    // set the api version header
-    return new VertesiaClient(getVertesiaClientOptions(payload)).withApiVersion(version ? String(version) : null);
+    // The activity's client, with the headers its run adds (its workload proof), then the api version header
+    return getVertesiaClient(payload).withApiVersion(version ? String(version) : null);
 }
 
 // ----------------- Compatibility code -----------------

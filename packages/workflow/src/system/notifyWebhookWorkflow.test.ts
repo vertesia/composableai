@@ -133,3 +133,59 @@ it('ends a cancelled run as cancelled, even when another notification failed', a
 
     expect(status).toBe('CANCELLED');
 });
+
+it('gives each notification of a batch a delivery id of its own', async () => {
+    const headers = new Map<string, Record<string, string> | undefined>();
+    const unsigned = new Map<string, boolean | undefined>();
+    const worker = await Worker.create({
+        connection: environment.nativeConnection,
+        taskQueue: 'notify-webhook-delivery-ids',
+        workflowBundle,
+        activities: {
+            notifyWebhook: async ({ params }: DSLActivityExecutionPayload<NotifyWebhookParams>) => {
+                const url = params.webhook as string;
+                headers.set(url, params.headers);
+                unsigned.set(url, params.unsigned);
+                return { status: 200, message: 'OK', url };
+            },
+        },
+    });
+    const payload = {
+        account_id: 'account',
+        project_id: 'project',
+        initiated_by: 'user',
+        auth_token: 'token',
+        event: 'completed',
+        objectIds: [],
+        vars: {
+            requests: [
+                { url: 'https://a.example.test/hook', body: '{}', headers: { 'x-vertesia-delivery-id': 'intent-1' } },
+                { url: 'https://b.example.test/hook', body: '{}' },
+            ],
+            endpoints: ['https://c.example.test/hook'],
+        },
+    } as unknown as WorkflowExecutionPayload;
+
+    const runId = await worker.runUntil(async () => {
+        const handle = await environment.client.workflow.start('notifyWebhookWorkflow', {
+            workflowId: 'notify-webhook-delivery-ids',
+            taskQueue: 'notify-webhook-delivery-ids',
+            args: [payload],
+        });
+        await handle.result();
+        return handle.firstExecutionRunId;
+    });
+
+    expect(Object.fromEntries(headers)).toEqual({
+        // A delivery id the caller set is kept.
+        'https://a.example.test/hook': { 'x-vertesia-delivery-id': 'intent-1' },
+        'https://b.example.test/hook': { 'X-Vertesia-Delivery-Id': `${runId}:completed:1` },
+        'https://c.example.test/hook': { 'X-Vertesia-Delivery-Id': `${runId}:completed:2` },
+    });
+    // An event-bus request without a signing reference is never signed; a workflow notification can be.
+    expect(Object.fromEntries(unsigned)).toEqual({
+        'https://a.example.test/hook': true,
+        'https://b.example.test/hook': true,
+        'https://c.example.test/hook': undefined,
+    });
+});

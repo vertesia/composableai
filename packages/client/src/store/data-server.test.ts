@@ -25,16 +25,22 @@ describe('dataServerBaseUrl', () => {
         vi.unstubAllEnvs();
     });
 
-    it('derives the data server of a dev-branch store when DATA_SERVER_URL is not set', () => {
+    it('derives the data server of a dev1, dev2 or dev3 branch store when DATA_SERVER_URL is not set', () => {
         vi.stubEnv('DATA_SERVER_URL', '');
         expect(dataServerBaseUrl(BRANCH_STORE)).toBe(BRANCH_DATA_SERVER);
+        expect(dataServerBaseUrl('https://zeno-server-dev-feat.api.dev2.vertesia.io')).toBe(
+            'https://data-server-dev-feat.api.dev2.vertesia.io',
+        );
+        expect(dataServerBaseUrl('https://zeno-server-dev-feat.api.dev3.vertesia.io')).toBe(
+            'https://data-server-dev-feat.api.dev3.vertesia.io',
+        );
     });
 
-    it('keeps a branch store on another cloud, which deploys no data server', () => {
+    it('keeps a branch-like store outside the Vertesia dev domains', () => {
         vi.stubEnv('DATA_SERVER_URL', '');
         for (const store of [
-            'https://zeno-server-dev-feat.api.dev2.vertesia.io',
-            'https://zeno-server-dev-feat.api.dev3.vertesia.io',
+            'https://zeno-server-dev-feat.api.us1.vertesia.io',
+            'https://zeno-server-dev-feat.example.com',
             'https://zeno-server.example.com',
         ]) {
             expect(dataServerBaseUrl(store)).toBe(store);

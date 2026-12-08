@@ -74,6 +74,10 @@ export const AgentTokenRequestSchema = z
             description:
                 'Shortens the lifetime of the issued token to this many seconds. It never extends it: the token expires at the earliest of this lifetime, the default lifetime and, when `on_behalf_of` is a signed token, the expiry of that token.',
         }),
+        app_name: z.string().min(1).optional().meta({
+            description:
+                "Issues, instead of an agent token, the session token that this account's app of that name gets when the same user signs in to it: limited to the permissions the app is allowed and the user holds. It is never wider than the agent token. Requires `on_behalf_of` to be a signed token that is not delegated.",
+        }),
     })
     .meta({
         id: 'AgentTokenRequest',
@@ -91,6 +95,16 @@ export const ServiceAccountTokenRequestSchema = z
         roles: z.array(SystemRolesSchema).optional(),
         name: z.string().optional(),
         email: z.string().optional(),
+        expires_at: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .meta({
+                description:
+                    'Latest expiry of the token, in seconds since the epoch. The token expires at this time or at the end ' +
+                    'of the default service account token lifetime, whichever comes first.',
+            }),
     })
     .meta({ id: 'ServiceAccountTokenRequest', required: ['account_id', 'project_id', 'type'] });
 

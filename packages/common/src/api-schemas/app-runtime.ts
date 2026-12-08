@@ -353,6 +353,22 @@ export const AppInstallationSchema = z
             description:
                 "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies.",
         }).optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by ' +
+                    'the server. Absent for installations created before it was recorded.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the installation, as a principal reference. Set by the server. Absent when ' +
+                    'no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
     })
@@ -733,6 +749,27 @@ export const AppManifestSchema = z
             .string()
             .meta({ description: 'The owning account. Undefined for apps imported from a master region.' })
             .optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who created the app, as a principal reference such as `user:<id>` or `apikey:<id>`. When an ' +
+                    "agent created it on a user's behalf, this is that user. Set by the server when the app is " +
+                    'created and never changed: it is not part of a create or update request, and a request that ' +
+                    'sends it is rejected. Absent for apps whose creator was not recorded, and for apps the ' +
+                    "caller's account does not own.",
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the app record (its manifest, a promotion or a deployment alias), as a ' +
+                    'principal reference such as `user:<id>` or `apikey:<id>`. Set by the server: it is not part ' +
+                    'of a create or update request. Absent when no change was attributed, and for apps the ' +
+                    "caller's account does not own.",
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
     })
@@ -798,6 +835,22 @@ export const AppInstallationWithManifestSchema = z
             description:
                 "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies.",
         }).optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by ' +
+                    'the server. Absent for installations created before it was recorded.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the installation, as a principal reference. Set by the server. Absent when ' +
+                    'no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         manifest: AppManifestSchema,
@@ -863,6 +916,22 @@ export const AppInstallationListEntrySchema = z
             description:
                 "Per-installation override of the manifest's access_control policy. When set, takes precedence over the manifest value. When undefined, the manifest value (or 'all' default) applies.",
         }).optional(),
+        created_by: z
+            .string()
+            .meta({
+                description:
+                    'Who installed the app, as a principal reference such as `user:<id>` or `apikey:<id>`. Set by ' +
+                    'the server. Absent for installations created before it was recorded.',
+            })
+            .optional(),
+        updated_by: z
+            .string()
+            .meta({
+                description:
+                    'Who last changed the installation, as a principal reference. Set by the server. Absent when ' +
+                    'no change was attributed.',
+            })
+            .optional(),
         created_at: z.string(),
         updated_at: z.string(),
         manifest: z.union([AppManifestSchema, z.null()]),

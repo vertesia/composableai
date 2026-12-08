@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { log } from '@temporalio/activity';
 import { MockActivityEnvironment } from '@temporalio/testing';
 import type { VertesiaClient } from '@vertesia/client';
@@ -9,8 +10,14 @@ import {
     PrincipalType,
     type WebHookSpec,
 } from '@vertesia/common';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setOutboundFetch } from '../security/ssrf.js';
+import { getVertesiaClient } from '../utils/client.js';
+import {
+    setWebhookDeliverySigner,
+    type WebhookDeliverySigner,
+    type WebhookDeliverySignRequest,
+} from '../utils/webhookDeliverySigner.js';
 import {
     MAX_ERROR_BODY_BYTES,
     type NotifyWebhookParams,
@@ -47,6 +54,13 @@ vi.mock('../utils/client.js', async (importOriginal) => {
 vi.stubGlobal('fetch', vi.fn());
 
 let testEnv: MockActivityEnvironment;
+
+/** The routing headers every request carries, signed or not. */
+const ROUTING_HEADERS = {
+    'X-Vertesia-Delivery-Id': 'wf_run_id:completed',
+    'X-Vertesia-Account-Id': 'unset',
+    'X-Vertesia-Project-Id': 'unset',
+};
 const mockFetch = vi.mocked(fetch);
 
 describe('readBoundedText', () => {
@@ -139,6 +153,39 @@ const createTestPayload = (
 };
 
 describe('Webhook should be notified', () => {
+    it("reads the completed interaction run with the activity's own client, which carries the run's headers", async () => {
+        const withApiVersion = vi.fn();
+        const get = vi.fn().mockResolvedValue({ id: 'run-1', status: 'completed', result: { answer: 42 } });
+        withApiVersion.mockReturnValue({ runs: { get } });
+        const client = vi.mocked(getVertesiaClient);
+        const defaultClient = client.getMockImplementation();
+        client.mockImplementation(
+            () => ({ apps: { validateUrl: mockValidateUrl }, withApiVersion }) as unknown as VertesiaClient,
+        );
+        onTestFinished(() => {
+            if (defaultClient) client.mockImplementation(defaultClient);
+        });
+        mockFetch.mockResolvedValueOnce({
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: defaultParams.webhook,
+            headers: new Headers(),
+        } as Response);
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                workflow_type: 'ExecuteInteractionWorkflow',
+                event_name: 'workflow_completed',
+                detail: { run_id: 'run-1' },
+            }),
+        );
+
+        expect(withApiVersion).toHaveBeenCalledWith(null);
+        expect(get).toHaveBeenCalledWith('run-1');
+    });
+
     it.each([
         defaultParams.webhook,
         { url: defaultParams.webhook },
@@ -168,6 +215,7 @@ describe('Webhook should be notified', () => {
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -212,6 +260,7 @@ describe('Webhook should be notified', () => {
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -289,6 +338,7 @@ describe('Webhook should be notified', () => {
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -524,6 +574,7 @@ describe('Webhook should be notified', () => {
             }),
             headers: {
                 'Content-Type': 'application/json',
+                ...ROUTING_HEADERS,
             },
             redirect: 'manual',
         });
@@ -763,5 +814,180 @@ describe('Webhook should be notified', () => {
             message: 'OK',
             url: 'https://vertesia.test',
         });
+    });
+});
+
+describe('Standard Webhooks signature', () => {
+    const KEY = Buffer.alloc(32, 7);
+
+    function hmac(id: string, timestamp: number, body: string): string {
+        return createHmac('sha256', KEY).update(`${id}.${timestamp}.${body}`).digest('base64');
+    }
+
+    function createSigner(registered = true) {
+        const requests: WebhookDeliverySignRequest[] = [];
+        const signer: WebhookDeliverySigner = async (request) => {
+            requests.push(request);
+            if (!registered && !request.signing) return undefined;
+            return {
+                'webhook-id': request.webhook_id,
+                'webhook-timestamp': String(request.timestamp),
+                'webhook-signature': `v1,${hmac(request.webhook_id, request.timestamp, request.body)}`,
+            };
+        };
+        return { signer, requests };
+    }
+
+    function okResponse(): Response {
+        return {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            url: defaultParams.webhook,
+            headers: new Headers(),
+        } as Response;
+    }
+
+    function sentRequest(call = 0): { body: string; headers: Record<string, string> } {
+        const init = mockFetch.mock.calls[call]?.[1] as RequestInit;
+        return { body: init.body as string, headers: init.headers as Record<string, string> };
+    }
+
+    afterEach(() => {
+        setWebhookDeliverySigner(undefined);
+        vi.useRealTimers();
+    });
+
+    it('signs a workflow notification with a delivery id per run and event', async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        const { body, headers } = sentRequest();
+        expect(requests).toEqual([
+            expect.objectContaining({
+                account_id: 'unset',
+                project_id: 'unset',
+                studio_url: 'http://mock-studio',
+                url: defaultParams.webhook,
+                webhook_id: 'wf_run_id:completed',
+                body,
+            }),
+        ]);
+        expect(requests[0]).not.toHaveProperty('signing');
+        expect(headers['webhook-id']).toBe('wf_run_id:completed');
+        expect(headers['X-Vertesia-Delivery-Id']).toBe('wf_run_id:completed');
+        expect(headers['webhook-signature']).toBe(
+            `v1,${hmac('wf_run_id:completed', Number(headers['webhook-timestamp']), body)}`,
+        );
+    });
+
+    it('signs each attempt with its own time', async () => {
+        const { signer } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValue(okResponse());
+        vi.useFakeTimers({ toFake: ['Date'] });
+
+        vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+        await testEnv.run(notifyWebhook, createTestPayload());
+        vi.setSystemTime(new Date('2026-12-01T01:00:00Z'));
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        const [first, second] = [sentRequest(0).headers, sentRequest(1).headers];
+        expect(Number(second['webhook-timestamp']) - Number(first['webhook-timestamp'])).toBe(3600);
+        expect(second['webhook-id']).toBe(first['webhook-id']);
+    });
+
+    it('passes the subscription generations and keeps the delivery id the event bus set', async () => {
+        const { signer, requests } = createSigner(false);
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+        const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g2', 'g1'], grant: 'v1.1.abc' };
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                body: '{"event_id":"e1"}',
+                headers: { 'X-Vertesia-Delivery-Id': '6650a1b2c3d4e5f601234567' },
+                signing,
+            }),
+        );
+
+        expect(requests[0]).toMatchObject({ webhook_id: '6650a1b2c3d4e5f601234567', signing });
+        expect(sentRequest().headers['webhook-id']).toBe('6650a1b2c3d4e5f601234567');
+    });
+
+    it('drops webhook-* headers the caller set, signed or not', async () => {
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(
+            notifyWebhook,
+            createTestPayload({
+                headers: {
+                    'Webhook-Signature': 'v1,forged',
+                    'WEBHOOK-ID': 'x',
+                    'Webhook-Challenge': 'c2VudCBieSB0aGUgY2FsbGVy',
+                    'X-Custom': 'kept',
+                },
+            }),
+        );
+
+        const { headers } = sentRequest();
+        const names = Object.keys(headers).map((name) => name.toLowerCase());
+        expect(names).not.toContain('webhook-signature');
+        expect(names).not.toContain('webhook-id');
+        expect(names).not.toContain('webhook-challenge');
+        expect(headers['X-Custom']).toBe('kept');
+    });
+
+    it('sends a notification to an unregistered URL unsigned', async () => {
+        setWebhookDeliverySigner(createSigner(false).signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload());
+
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it("never signs an unsigned subscription's delivery, even to a registered URL", async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload({ body: '{"event_id":"e1"}', unsigned: true }));
+
+        expect(requests).toEqual([]);
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it('never signs a raw body with a notification secret, even one scheduled without the unsigned flag', async () => {
+        const { signer, requests } = createSigner();
+        setWebhookDeliverySigner(signer);
+        mockFetch.mockResolvedValueOnce(okResponse());
+
+        await testEnv.run(notifyWebhook, createTestPayload({ body: '{"event_id":"e1"}' }));
+
+        expect(requests).toEqual([]);
+        expect(sentRequest().headers['webhook-signature']).toBeUndefined();
+    });
+
+    it('never sends a signed subscription unsigned', async () => {
+        const signing = { owner_id: 'sub1', incarnation: 'subscription', slots: ['g1'] };
+
+        await expect(testEnv.run(notifyWebhook, createTestPayload({ signing }))).rejects.toThrow('no signer');
+        setWebhookDeliverySigner(async () => undefined);
+        await expect(testEnv.run(notifyWebhook, createTestPayload({ signing }))).rejects.toThrow('no signature');
+        expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('fails the attempt without calling the receiver when signing fails', async () => {
+        setWebhookDeliverySigner(async () => {
+            throw new Error('studio unavailable');
+        });
+
+        await expect(testEnv.run(notifyWebhook, createTestPayload())).rejects.toThrow('studio unavailable');
+        expect(mockFetch).not.toHaveBeenCalled();
     });
 });

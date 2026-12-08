@@ -43,6 +43,7 @@ export type {
 export * from './email.js';
 export * from './embeddings.js';
 export * from './environment.js';
+export * from './evidence.js';
 export * from './facets.js';
 export * from './group.js';
 export type {
@@ -69,6 +70,7 @@ export * from './json.js';
 export * from './json-schema.js';
 export * from './meters.js';
 export * from './model_utility.js';
+export * from './notification-signing.js';
 export * from './notifications.js';
 export * from './oauth.js';
 export * from './oauth-scopes.js';
@@ -123,6 +125,7 @@ export * from './sts-token-types.js';
 export * from './tenant.js';
 export * from './token-version.js';
 export * from './tool-execution.js';
+export { containsSecretValue, isScreenableSecret } from './tool-secret-echo.js';
 export * from './tools.js';
 export * from './training.js';
 export * from './transient-tokens.js';
@@ -133,6 +136,7 @@ export * from './utils/schemas.js';
 export type * from './utils/type-helpers.js';
 export * from './versions.js';
 export * from './views.js';
+export * from './webhook-delivery.js';
 export * from './workflow-analytics.js';
 
 export type { WorkflowUsageClass, WorkflowUsageQuery, WorkflowUsageStanding } from './workflow-usage.js';

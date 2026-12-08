@@ -13,6 +13,7 @@ const expectedDocs = [
     'package-processes.md',
     'package-types.md',
     'recipes/client-interactions.md',
+    'recipes/project-content.md',
     'recipes/ui-components.md',
     'store-objects.md',
     'symbol-index.json',
@@ -59,6 +60,22 @@ test('ships the generated app-development references', async () => {
     assert.match(clientRecipe, /bare `CatalogInteractionRef\[\]` array/);
     assert.match(clientRecipe, /Do not probe the live API/);
     assert.match(clientRecipe, /combined system, app, and stored catalog/);
+
+    const contentRecipe = await readFile(join(appgenDocsRoot, 'recipes', 'project-content.md'), 'utf8');
+    assert.match(contentRecipe, /Never copy their text into the source/);
+    assert.match(contentRecipe, /client\.types\.getTypeByName\('FieldObservation'\)/);
+    assert.match(contentRecipe, /client\.objects\.list<Sighting>\(\{ query: \{ type: type\.id \}/);
+    assert.match(contentRecipe, /Unknown type namespace/);
+    assert.match(contentRecipe, /\{ location: '\/Research\/FieldObservation' \}/);
+    assert.match(contentRecipe, /client\.objects\.retrieve\(id\)/);
+    assert.match(contentRecipe, /client\.objects\.getContentSource\(objectId\)/);
+    assert.match(contentRecipe, /signed URL of the\s+object's file that expires/);
+    // A request for a field the records lack is answered by adding it to the project's records, never to the source.
+    assert.match(contentRecipe, /## Add data the records lack/);
+    assert.match(contentRecipe, /client\.types\.update\(type\.id, \{\s+object_schema:/);
+    assert.match(contentRecipe, /client\.objects\.update\(record\.id, \{ properties: \{ weather:/);
+    assert.match(contentRecipe, /client\.objects\.create\(\{\s+name: 'The pier',\s+type: type\.id,/);
+    assert.match(contentRecipe, /Use only values the customer gave or agreed to/);
 
     const storeObjects = await readFile(join(appgenDocsRoot, 'store-objects.md'), 'utf8');
     assert.match(storeObjects, /Every `objects\.create` payload requires a top-level `name`/);

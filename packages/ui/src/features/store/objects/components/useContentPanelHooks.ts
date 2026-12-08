@@ -103,10 +103,25 @@ export function useObjectText(objectId: string, initialText?: string, loadOnMoun
 }
 
 /**
+ * How many consecutive 404s (one every 10 seconds, so 5 minutes) the status poll waits for the processing
+ * workflow to appear. After that the object is reported as not processed yet and the poll slows down to
+ * NOT_STARTED_POLL_MS, so a workflow that starts late (a long queue) still shows up.
+ */
+export const MAX_MISSING_WORKFLOW_CHECKS = 30;
+/** How often a workflow that has not appeared after MAX_MISSING_WORKFLOW_CHECKS is looked for again. */
+export const NOT_STARTED_POLL_MS = 60_000;
+
+/**
  * Hook for polling PDF/document processing status.
  */
 export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
     const { client } = useUserSession();
+    // The object whose workflow never appeared; a different object starts over.
+    const [notStartedObjectId, setNotStartedObjectId] = useState<string>();
+    const notStarted = notStartedObjectId === objectId;
+    const notStartedRef = useRef(notStarted);
+    notStartedRef.current = notStarted;
+    const missingChecksRef = useRef({ objectId, count: 0 });
 
     const [state, setState] = useState<{
         progress?: DocAnalyzerProgress;
@@ -122,6 +137,8 @@ export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
         async (signal) => {
             const r = await client.objects.analyze(objectId).getStatus();
             if (signal.aborted) return false;
+            missingChecksRef.current = { objectId, count: 0 };
+            setNotStartedObjectId((current) => (current === objectId ? undefined : current));
             const running = r.status === WorkflowExecutionStatus.RUNNING;
             runningRef.current = running;
             setState((prev) => {
@@ -134,11 +151,21 @@ export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
         },
         {
             enabled: shouldPoll,
-            intervalMs: () => (runningRef.current ? 2_000 : 10_000),
-            // 404 is expected until the workflow exists, so it is retried; other 4xx still end the poll.
+            intervalMs: () => (runningRef.current ? 2_000 : notStartedRef.current ? NOT_STARTED_POLL_MS : 10_000),
+            // 404 is expected until the workflow exists, so it is retried: every 10 seconds, then every minute once
+            // MAX_MISSING_WORKFLOW_CHECKS in a row have failed. Other 4xx still end the poll.
             retryStatuses: [404],
-            onError: () => {
+            onError: (err) => {
                 runningRef.current = false;
+                const missing = missingChecksRef.current;
+                const is404 = (err as { status?: unknown } | null)?.status === 404;
+                // A 404 on another object starts that object's count at one.
+                const count = is404 ? (missing.objectId === objectId ? missing.count : 0) + 1 : 0;
+                missingChecksRef.current = { objectId, count };
+                if (count >= MAX_MISSING_WORKFLOW_CHECKS) {
+                    notStartedRef.current = true;
+                    setNotStartedObjectId(objectId);
+                }
             },
         },
         [objectId, client],
@@ -148,6 +175,8 @@ export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
         progress: state.progress,
         status: state.status,
         isComplete: state.isComplete,
+        /** No processing workflow has appeared for this object yet; it is still looked for, less often. */
+        notStarted,
     };
 }
 

@@ -86,6 +86,19 @@ export type MCPToolCollectionObject = Wire.MCPToolCollectionObject;
 
 export type VertesiaSDKToolCollectionObject = Wire.VertesiaSDKToolCollectionObject;
 
+/** A remote agent reached over A2A, which process `a2a` nodes delegate tasks to. */
+export type A2AToolCollectionObject = Wire.A2AToolCollectionObject;
+
+export type A2AAgentSkillSummary = Wire.A2AAgentSkillSummary;
+export type A2AAgentCardSummary = Wire.A2AAgentCardSummary;
+export type FetchA2AAgentCardPayload = Wire.FetchA2AAgentCardPayload;
+export type A2AConnectionStatus = Wire.A2AConnectionStatus;
+export type A2AConnection = Wire.A2AConnection;
+export type ApproveA2AConnectionPayload = Wire.ApproveA2AConnectionPayload;
+export type ResolveA2AConnectionRequest = Wire.ResolveA2AConnectionRequest;
+export type A2ACredentialKind = Wire.A2ACredentialKind;
+export type A2AResolvedConnection = Wire.A2AResolvedConnection;
+
 export type ToolCollectionObject = Wire.ToolCollectionObject;
 
 function deriveMCPCollectionId(input: string): string {
@@ -214,6 +227,18 @@ export type AppVersionUrls = Wire.AppVersionUrls;
  */
 export const APP_DEPLOYMENT_ALIAS_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
+/**
+ * A vanity name: the one DNS label an app owner chooses for an app, so that it answers at
+ * `<name>.<region>.vertesia.app` instead of its generated host. 3 to 40 lowercase letters, numbers or inner
+ * hyphens. The server refuses more than this pattern says: reserved names, a double hyphen, and any name the
+ * gateway would read as a generated app host.
+ */
+export const APP_VANITY_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
+
+export type AppVanityName = Wire.AppVanityName;
+export type AppVanityNameRecord = Wire.AppVanityNameRecord;
+export type DeleteAppVanityNameResponse = Wire.DeleteAppVanityNameResponse;
+
 export type AppVersionRecord = Wire.AppVersionRecord;
 
 export interface AppGenTemplateMetadata {
@@ -306,6 +331,10 @@ export type AppScaffoldSourceMode = Wire.AppScaffoldSourceMode;
 export type StartAppScaffoldRequest = Wire.StartAppScaffoldRequest;
 
 export type StartAppScaffoldResponse = Wire.StartAppScaffoldResponse;
+/** Starts the first development task of a scaffolded app from its description. */
+export type AppScaffoldDevelopmentTaskRequest = Wire.AppScaffoldDevelopmentTaskRequest;
+/** The first development task of a scaffolded app, as the scaffold started it. */
+export type AppScaffoldDevelopmentTask = Wire.AppScaffoldDevelopmentTask;
 
 export type AppGithubConfiguration = Wire.AppGithubConfiguration;
 export type StartAppGithubAuthorizationResponse = Wire.StartAppGithubAuthorizationResponse;
@@ -439,6 +468,18 @@ export type AppDevelopmentTaskList = Wire.AppDevelopmentTaskList;
 
 /** Development task details, including the latest parent assistant run when one exists. */
 export type AppDevelopmentTaskDetails = Wire.AppDevelopmentTaskDetails;
+
+/** Whether the work of a development task is done, as opposed to whether a run ended. */
+export type AppDevelopmentTaskOutcomeState = Wire.AppDevelopmentTaskOutcomeState;
+
+/** Whether a development task's work is done, read from the run that does the work. */
+export type AppDevelopmentTaskOutcome = Wire.AppDevelopmentTaskOutcome;
+
+/** The version built from a development task's work. */
+export type AppDevelopmentTaskVersion = Wire.AppDevelopmentTaskVersion;
+
+/** How to start a development task again as it was, when the platform stopped its work. */
+export type AppDevelopmentTaskRetry = Wire.AppDevelopmentTaskRetry;
 
 /** Request to create a branch from an existing branch, tag, or commit. */
 export type CreateAppRepoBranchRequest = Wire.CreateAppRepoBranchRequest;

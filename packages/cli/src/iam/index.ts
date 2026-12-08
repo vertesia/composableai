@@ -1,5 +1,5 @@
 import type { Command } from 'commander';
-import { createAce, createUser, deleteAce, listAces, listRoles } from './commands.js';
+import { bindUserFederationIdentity, createAce, createUser, deleteAce, listAces, listRoles } from './commands.js';
 import { registerCustomRolesCommand } from './custom-roles.js';
 
 export function registerIamCommand(program: Command) {
@@ -48,10 +48,31 @@ export function registerIamCommand(program: Command) {
         .option('--properties <json>', 'ABAC properties as a JSON object')
         .option('--clearance <level>', 'ABAC clearance level')
         .option('--compartment <name...>', 'ABAC compartments')
+        .option('--federation-connection <id>', 'OIDC federation connection ID')
+        .option('--federation-external-id <value>', 'Exact value of the configured claim in the signed IDP token')
         .option('--json', 'Print the full user')
         .action(async (email: string, options: Record<string, unknown>) => {
             await createUser(program, email, options);
         });
+
+    users
+        .command('bind-federation-identity <userId>')
+        .description('Bind an existing IAM-provisioned user to an OIDC federation connection')
+        .requiredOption('--connection <id>', 'OIDC federation connection ID')
+        .requiredOption('--external-id <value>', 'Exact value of the configured claim in the signed IDP token')
+        .option('--previous-external-id <value>', 'Current claim value when correcting a binding as an administrator')
+        .action(
+            async (
+                userId: string,
+                options: { connection: string; externalId: string; previousExternalId?: string },
+            ) => {
+                await bindUserFederationIdentity(program, userId, {
+                    connection_id: options.connection,
+                    external_id: options.externalId,
+                    previous_external_id: options.previousExternalId,
+                });
+            },
+        );
 
     // --- Roles ---
 

@@ -16,6 +16,7 @@ import {
     type ContentSecurity,
 } from '@vertesia/common';
 import { resolveAbacClaim, TokenClaimReferenceError } from '@vertesia/studio-utils/token-claims';
+import A2AConnectionsApi from './A2AConnectionsApi.js';
 import AccountApi from './AccountApi.js';
 import AccountsApi from './AccountsApi.js';
 import AnalyticsApi from './AnalyticsApi.js';
@@ -30,6 +31,7 @@ import { IamApi } from './IamApi.js';
 import InferenceProfilesApi from './InferenceProfilesApi.js';
 import InteractionConfigurationsApi from './InteractionConfigurationsApi.js';
 import InteractionsApi from './InteractionsApi.js';
+import NotificationSigningApi from './NotificationSigningApi.js';
 import OAuthClientsApi from './OAuthClientsApi.js';
 import OAuthGrantsApi from './OAuthGrantsApi.js';
 import OAuthProvidersApi from './OAuthProvidersApi.js';
@@ -160,6 +162,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     oauthServer: OAuthServerApi;
     oauthProviders: OAuthProvidersApi;
     remoteMcpConnections: RemoteMcpConnectionsApi;
+    a2aConnections: A2AConnectionsApi;
     secrets: SecretsApi;
 
     /**
@@ -308,6 +311,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         this.oauthServer = new OAuthServerApi(this, this.tokenServerUrl);
         this.oauthProviders = new OAuthProvidersApi(this);
         this.remoteMcpConnections = new RemoteMcpConnectionsApi(this);
+        this.a2aConnections = new A2AConnectionsApi(this);
         this.secrets = new SecretsApi(this);
     }
 
@@ -343,6 +347,12 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     withAuthCallback(authCb?: (() => Promise<string>) | null) {
         this.store.withAuthCallback(authCb);
         return super.withAuthCallback(authCb);
+    }
+
+    /** Keep store and composable clients synchronized on the 401 handler too. */
+    withUnauthorizedHandler(handler?: (() => Promise<boolean>) | null) {
+        this.store.withUnauthorizedHandler(handler);
+        return super.withUnauthorizedHandler(handler);
     }
 
     withRetryPolicy(policy?: IRequestRetryPolicy | null) {
@@ -565,6 +575,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     apps = new AppsApi(this);
     tools = new ToolsApi(this);
     quota = new QuotaApi(this);
+    notificationSigning = new NotificationSigningApi(this);
     views: ViewsApi;
 }
 
