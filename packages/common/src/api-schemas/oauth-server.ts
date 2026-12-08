@@ -143,6 +143,10 @@ export const OAuthAuthorizationRequestSchema = z
             description:
                 'False when the authorization server has determined this client may be approved without showing a consent screen. Absent or true means consent must be collected from the user. Granted scopes are clamped to the user permissions by the server in either case, so this controls only whether the user is prompted.',
         }),
+        consent_project_id: z.string().optional().meta({
+            description:
+                'The project consent_required was decided for: the project an app client is bound to for this user, or the session project. Approving another project needs its own decision.',
+        }),
         status: OAuthAuthorizationRequestStatusSchema,
         created_at: z.string(),
         expires_at: z.string(),

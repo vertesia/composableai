@@ -6229,6 +6229,7 @@ export type OAuthAuthorizationRequest = {
     restrict_to_owner_account?: boolean | undefined;
     owner_account_id?: string | undefined;
     consent_required?: boolean | undefined;
+    consent_project_id?: string | undefined;
     status: OAuthAuthorizationRequestStatus;
     created_at: string;
     expires_at: string;
