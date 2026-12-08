@@ -3,11 +3,14 @@ import type { ReactNode } from 'react';
 import { CopyableId } from './CopyableId.js';
 
 interface ItemCellProps {
-    /** What the item looks like, on the left: a cover, an icon on a tile. Sized by itself. */
-    media: ReactNode;
+    /** What the item looks like, on the left: a cover, an icon on a tile. Sized by itself. None for an item without a
+     *  look (a run): the id and title then start the cell. */
+    media?: ReactNode;
     id: string;
     /** The item's full page: its id links to it. */
     href?: string;
+    /** `href` is a path of the whole app, not of the module the list is in (a run's page, from the store). */
+    topLevelNav?: boolean;
     title: string;
     /** One line under the title, cut with "…" (the full text on hover). */
     description?: string;
@@ -18,17 +21,17 @@ interface ItemCellProps {
 }
 
 /**
- * The main cell of a row of items (objects, collections), in a `DataTable`: the item's look, then its id
- * (copied on click, linking to its page), its title and one line of its description. Replaces separate ID
+ * The main cell of a row of items (objects, collections), in a `DataTable`: the item's look, then its short id
+ * ("~bb60975": copied whole on click, linking to its page), its title and one line of its description. Replaces separate ID
  * and name columns.
  */
-export function ItemCell({ media, id, href, title, description, onOpen, children }: ItemCellProps) {
+export function ItemCell({ media, id, href, topLevelNav, title, description, onOpen, children }: ItemCellProps) {
     return (
         <DataTableCell fill>
             <div className="flex min-w-0 items-start gap-3">
-                <div className="shrink-0">{media}</div>
+                {media && <div className="shrink-0">{media}</div>}
                 <div className="min-w-0 flex-1">
-                    <CopyableId id={id} href={href} />
+                    <CopyableId id={id} href={href} topLevelNav={topLevelNav} short />
                     {children}
                     {onOpen ? (
                         // The keyboard way to what a click on the row does (open the preview, pick the item): the

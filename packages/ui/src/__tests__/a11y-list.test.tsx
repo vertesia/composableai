@@ -121,6 +121,24 @@ describe('@vertesia/ui accessibility (axe): list', () => {
         expect(screen.getByRole('button', { name: new RegExp(ID) })).toBeTruthy();
     });
 
+    it('an item without media starts with its id, which can link outside the list module', async () => {
+        const { container } = renderWithProviders(
+            <DataTable>
+                <DataTableBody>
+                    <DataTableRow>
+                        <ItemCell id={ID} href={`/studio/runs/${ID}`} topLevelNav title="AnalyzeVideo" />
+                    </DataTableRow>
+                </DataTableBody>
+            </DataTable>,
+        );
+        expect(await axe(container)).toHaveNoViolations();
+        // No empty media slot before the text.
+        expect(container.querySelector('td > div')?.firstElementChild?.className).toContain('min-w-0');
+        expect(screen.getByRole('link', { name: ID }).getAttribute('href')).toBe(`/studio/runs/${ID}`);
+        // Shown short, read and copied whole.
+        expect(container.textContent).toContain(`~${ID.slice(-7)}`);
+    });
+
     it('the loading rows have no violations', async () => {
         const { container } = renderWithProviders(<List loading />);
         expect(await axe(container)).toHaveNoViolations();

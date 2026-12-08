@@ -34,6 +34,22 @@ describe('DataTable', () => {
         expect(screen.getAllByRole('row')[1].getAttribute('data-state')).toBe('selected');
     });
 
+    it('scrolls sideways in its own frame, not the box around it', () => {
+        const { container } = render(
+            <DataTable>
+                <DataTableBody>
+                    <DataTableRow>
+                        <DataTableCell>parus-major.jpg</DataTableCell>
+                    </DataTableRow>
+                </DataTableBody>
+            </DataTable>,
+        );
+        const frame = container.firstElementChild;
+        expect(frame?.getAttribute('data-slot')).toBe('data-table-frame');
+        expect(frame?.className).toContain('overflow-x-auto');
+        expect(frame?.firstElementChild?.getAttribute('data-slot')).toBe('data-table');
+    });
+
     it('passes the shift key of a click on a row box, without clicking the row', () => {
         const onRowClick = vi.fn();
         const onChange = vi.fn((event: React.ChangeEvent<HTMLInputElement>) => {

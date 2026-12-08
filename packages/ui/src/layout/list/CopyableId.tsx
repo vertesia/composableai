@@ -8,6 +8,11 @@ interface CopyableIdProps {
     id: string;
     /** The item's full page: the id then links to it, and only the icon copies. */
     href?: string;
+    /** `href` is a path of the whole app, not of the module the list is in (a run's page, from the store). */
+    topLevelNav?: boolean;
+    /** Shows only the end of the id after a tilde ("~bb60975"), as the platform's short ids, for a row where the
+     *  full id would weigh too much. The full id stays in the tooltip, the link's name and the copy. */
+    short?: boolean;
 }
 
 /**
@@ -15,7 +20,7 @@ interface CopyableIdProps {
  * the id opens the item's full page; the icon copies it. Neither click opens the row. The icon turns into a
  * check for a moment, and the copy is announced to screen readers.
  */
-export function CopyableId({ id, href }: CopyableIdProps) {
+export function CopyableId({ id, href, topLevelNav, short }: CopyableIdProps) {
     const { t } = useUITranslation();
     const [copied, setCopied] = useState(false);
 
@@ -34,11 +39,22 @@ export function CopyableId({ id, href }: CopyableIdProps) {
     };
 
     // The id alone, in the monospace face: its look says what it is, without an "ID" prefix.
-    const label = (
-        <span className="truncate">
-            <Identifier>{id}</Identifier>
-        </span>
-    );
+    // Short: the last 7 characters, as `shortId` writes the platform's short ids.
+    const shown = short && id.length > 7 ? `~${id.slice(-7)}` : id;
+    const label =
+        shown === id ? (
+            <span className="truncate">
+                <Identifier>{id}</Identifier>
+            </span>
+        ) : (
+            // Read as the full id (the link's name), not as a tilde and its end.
+            <span className="truncate" title={id}>
+                <span aria-hidden="true">
+                    <Identifier>{shown}</Identifier>
+                </span>
+                <span className="sr-only">{id}</span>
+            </span>
+        );
 
     return (
         <span className="my-0.5 flex max-w-full items-center gap-1 text-xs leading-4 text-muted">
@@ -48,6 +64,7 @@ export function CopyableId({ id, href }: CopyableIdProps) {
                 <span className="flex min-w-0" onClick={(event) => event.stopPropagation()}>
                     <NavLink
                         href={href}
+                        topLevelNav={topLevelNav}
                         className="flex min-w-0 items-center gap-1 rounded-sm hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                         {label}
