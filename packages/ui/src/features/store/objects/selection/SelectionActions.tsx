@@ -15,6 +15,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { Ellipsis, Upload, X } from 'lucide-react';
 import { type ComponentPropsWithoutRef, forwardRef, useRef, useState } from 'react';
 import { type DocumentSelection, useDocumentSelection } from '../DocumentSelectionProvider.js';
+import { type DocumentSearch, useDocumentSearch } from '../search/DocumentSearchContext.js';
 import { DocumentUploadModal } from '../upload/DocumentUploadModal.js';
 import { ExportPropertiesAction } from './actions/ExportPropertiesAction';
 import { ObjectsActionContextProvider } from './ObjectsActionContext';
@@ -97,10 +98,22 @@ export function UploadObjectsButton({
     const { t } = useUITranslation();
     const [files, setFiles] = useState<File[]>([]);
     const [isOpen, setIsOpen] = useState(false);
+    // The list the files go to, when the button sits within one (the Objects and collection pages).
+    const search = useDocumentSearch() as DocumentSearch | undefined;
 
     const onClose = () => {
         setIsOpen(false);
         setFiles([]);
+        // Show what was uploaded, as a drop on the list does: now, then once the index has caught up. The modal can
+        // be closed from its X as well as its Close button, so on every close: a search is cheap.
+        if (search) {
+            const refresh = () =>
+                void search.search().catch((error: unknown) => {
+                    console.error('Failed to refresh the list after an upload:', error);
+                });
+            refresh();
+            setTimeout(refresh, 1000);
+        }
     };
 
     return (
