@@ -324,7 +324,8 @@ export const OAuthProviderExchangePayloadSchema = z
 export const McpOAuthRedirectUriSchema = z
     .string()
     .max(2048)
-    .regex(/^https:\/\/[^\s/@?#*\\]+(?:[/?][^\s#*\\]*)?$/)
+    .regex(/^https:\/\/(?:[^\s/:@?#*\\[\]]+|\[[0-9a-fA-F:.]+\])(?::[0-9]+)?(?:[/?][^\s#*\\]*)?(?![\s\S])/)
+    .check(z.url())
     .meta({ format: 'uri', description: 'An exact HTTPS callback URL without credentials, fragments, or wildcards.' });
 
 export const McpOAuthRedirectUrisSchema = z.array(McpOAuthRedirectUriSchema).max(20).meta({

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { McpOAuthRedirectUriSchema } from './oauth.js';
 import {
     OAuthAuthorizationServerMetadataSchema,
     OAuthDeviceAuthorizationResponseSchema,
@@ -222,6 +223,13 @@ function statusEnumOf(component: 'ListOAuthGrantsQuery' | 'BulkRevokeOAuthGrants
 }
 
 describe('registered MCP callback contract', () => {
+    it('accepts a bracketed IPv6 authority and rejects an out-of-range port', () => {
+        const redirect_uri = 'https://[2001:db8::1]:8443/callback';
+        expect(validateApiRequest('AuthorizeRemoteMcpConnectionQuery', { redirect_uri }).valid).toBe(true);
+        expect(McpOAuthRedirectUriSchema.safeParse(redirect_uri).success).toBe(true);
+        expect(McpOAuthRedirectUriSchema.safeParse('https://example.com:65536/callback').success).toBe(false);
+    });
+
     it('permits default Studio authorization and registered HTTPS callbacks', () => {
         expect(validateApiRequest('AuthorizeRemoteMcpConnectionQuery', {}).valid).toBe(true);
         expect(
@@ -240,7 +248,11 @@ describe('registered MCP callback contract', () => {
         'https://*.example/callback',
         '/callback',
         'javascript:alert(1)',
+        'https://example.com:abc/callback',
+        'https://:443/callback',
+        'https://example.com/callback\n',
     ])('rejects unsafe callback %s in both registration and authorization', (redirect_uri) => {
+        expect(McpOAuthRedirectUriSchema.safeParse(redirect_uri).success).toBe(false);
         expect(validateApiRequest('AuthorizeRemoteMcpConnectionQuery', { redirect_uri }).valid).toBe(false);
         expect(
             validateApiRequest('AppInstallationPayload', { app_id: 'app', oauth_redirect_uris: [redirect_uri] }).valid,
