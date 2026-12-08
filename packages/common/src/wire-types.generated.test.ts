@@ -2027,6 +2027,22 @@ interface Checks {
         W.EnableEnvironmentModelPayload,
         z.infer<typeof import('./api-schemas/environment.js').EnableEnvironmentModelPayloadSchema>
     >;
+    EnvironmentSpendLimitPayload: Same<
+        W.EnvironmentSpendLimitPayload,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
+    >;
+    EnvironmentSpendLimitReason: Same<
+        W.EnvironmentSpendLimitReason,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitReasonSchema>
+    >;
+    EnvironmentVertesiaSpendLimit: Same<
+        W.EnvironmentVertesiaSpendLimit,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentVertesiaSpendLimitSchema>
+    >;
+    EnvironmentSpendStatus: Same<
+        W.EnvironmentSpendStatus,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendStatusSchema>
+    >;
     MigrateInteractionsPayload: Same<
         W.MigrateInteractionsPayload,
         z.infer<typeof import('./api-schemas/environment.js').MigrateInteractionsPayloadSchema>
@@ -6745,6 +6761,22 @@ interface Checks {
     'component:ListEnvironmentsQuery': Same<
         W.ApiComponentTypes['ListEnvironmentsQuery'],
         z.infer<typeof import('./api-schemas/environment.js').ListEnvironmentsQuerySchema>
+    >;
+    'component:EnvironmentSpendLimitPayload': Same<
+        W.ApiComponentTypes['EnvironmentSpendLimitPayload'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
+    >;
+    'component:EnvironmentSpendLimitReason': Same<
+        W.ApiComponentTypes['EnvironmentSpendLimitReason'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitReasonSchema>
+    >;
+    'component:EnvironmentVertesiaSpendLimit': Same<
+        W.ApiComponentTypes['EnvironmentVertesiaSpendLimit'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentVertesiaSpendLimitSchema>
+    >;
+    'component:EnvironmentSpendStatus': Same<
+        W.ApiComponentTypes['EnvironmentSpendStatus'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendStatusSchema>
     >;
     'component:MigrateInteractionsPayload': Same<
         W.ApiComponentTypes['MigrateInteractionsPayload'],
@@ -12699,6 +12731,10 @@ const checks: Checks = {
     ExecutionEnvironmentUpdatePayload: true,
     ExecutionEnvironmentConfigUpdatePayload: true,
     EnableEnvironmentModelPayload: true,
+    EnvironmentSpendLimitPayload: true,
+    EnvironmentSpendLimitReason: true,
+    EnvironmentVertesiaSpendLimit: true,
+    EnvironmentSpendStatus: true,
     MigrateInteractionsPayload: true,
     MigrateInteractionsResult: true,
     EvidencePrecision: true,
@@ -13973,6 +14009,10 @@ const checks: Checks = {
     'component:ExecutionEnvironmentConfigUpdatePayload': true,
     'component:EnableEnvironmentModelPayload': true,
     'component:ListEnvironmentsQuery': true,
+    'component:EnvironmentSpendLimitPayload': true,
+    'component:EnvironmentSpendLimitReason': true,
+    'component:EnvironmentVertesiaSpendLimit': true,
+    'component:EnvironmentSpendStatus': true,
     'component:MigrateInteractionsPayload': true,
     'component:MigrateInteractionsResult': true,
     'component:VirtualEnvEntry': true,
@@ -15328,6 +15368,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3176);
+        expect(Object.keys(checks)).toHaveLength(3184);
     });
 });

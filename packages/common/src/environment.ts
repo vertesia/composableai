@@ -91,6 +91,17 @@ export type ExecutionEnvironmentConfigUpdatePayload = Wire.ExecutionEnvironmentC
 
 export type EnableEnvironmentModelPayload = Wire.EnableEnvironmentModelPayload;
 
+export type EnvironmentSpendLimitPayload = Wire.EnvironmentSpendLimitPayload;
+
+export type EnvironmentSpendLimitReason = Wire.EnvironmentSpendLimitReason;
+
+export type EnvironmentVertesiaSpendLimit = Wire.EnvironmentVertesiaSpendLimit;
+
+export type EnvironmentSpendStatus = Wire.EnvironmentSpendStatus;
+
+/** The `errorCode` of the HTTP 402 that refuses inference on an environment whose spend limit is reached. */
+export const INFERENCE_SPEND_LIMIT_REACHED = 'inference_spend_limit_reached';
+
 export type MigrateInteractionsPayload = Wire.MigrateInteractionsPayload;
 
 export type MigrateInteractionsResult = Wire.MigrateInteractionsResult;
