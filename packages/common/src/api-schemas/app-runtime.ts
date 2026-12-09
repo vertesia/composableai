@@ -427,6 +427,21 @@ export const AppOAuthClientConfigSchema = z
             'Standalone public PKCE OAuth. The publisher manifest provisions one app-managed registration with these exact callback URLs.',
     });
 
+const manifestMcpOAuthCallbacks = z
+    .strictObject({
+        redirect_uris: McpOAuthRedirectUrisSchema.meta({
+            description: 'Suggested callback URLs the project administrator can review and approve at install time.',
+        }).optional(),
+        required_at_install: z
+            .boolean()
+            .meta({
+                description:
+                    'Require at least one approved callback URL when the environment enables external callbacks.',
+            })
+            .optional(),
+    })
+    .optional();
+
 export const AppManifestDataSchema = z
     .strictObject({
         parameters: z
@@ -489,6 +504,7 @@ export const AppManifestDataSchema = z
                     'A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections.',
             })
             .optional(),
+        mcp_oauth_callbacks: manifestMcpOAuthCallbacks,
         oauth_providers: MCPOAuthConfigMapSchema.meta({
             description:
                 'Named OAuth providers shared across multiple MCP tool collections. Keys must be kebab-case identifiers. Each value is an MCPOAuthConfig blueprint. Collections reference a provider via MCPToolCollectionObject.oauth_provider. One OAuth provider is created per provider at install time; all referencing collections share that app via AppInstallation.provider_bindings.',
@@ -690,6 +706,7 @@ export const AppManifestSchema = z
                     'A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections.',
             })
             .optional(),
+        mcp_oauth_callbacks: manifestMcpOAuthCallbacks,
         oauth_providers: MCPOAuthConfigMapSchema.meta({
             description:
                 'Named OAuth providers shared across multiple MCP tool collections. Keys must be kebab-case identifiers. Each value is an MCPOAuthConfig blueprint. Collections reference a provider via MCPToolCollectionObject.oauth_provider. One OAuth provider is created per provider at install time; all referencing collections share that app via AppInstallation.provider_bindings.',

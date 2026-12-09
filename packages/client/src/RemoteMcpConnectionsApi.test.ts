@@ -22,6 +22,24 @@ describe('external MCP callback requests', () => {
         expect(await requests[1].json()).toEqual({ code: 'authorization-code', state: 'transaction-state' });
     });
 
+    it('sends callback URLs in the initial installation request', async () => {
+        const requests: Request[] = [];
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://store.example.com',
+            fetch: vi.fn(async () => Response.json({})),
+            onRequest: (request) => requests.push(request.clone()),
+        });
+        const callbacks = ['https://customer.example/callback'];
+        await client.apps.install('app', undefined, undefined, undefined, undefined, undefined, undefined, {
+            oauth_redirect_uris: callbacks,
+        });
+        await client.apps.install('app');
+        expect(new URL(requests[0].url).pathname).toBe('/api/v1/apps/install');
+        expect(await requests[0].json()).toEqual({ app_id: 'app', oauth_redirect_uris: callbacks });
+        expect(await requests[1].json()).toEqual({ app_id: 'app' });
+    });
+
     it('forwards callback registration and explicit revocation through installation settings', async () => {
         const requests: Request[] = [];
         const client = new VertesiaClient({

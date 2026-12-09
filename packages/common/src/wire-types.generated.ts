@@ -1139,6 +1139,12 @@ export type AppManifestData = {
     ui?: AppUIConfig | undefined;
     mcp_profile?: AppMcpProfile | undefined;
     tool_collections?: ToolCollectionObject[] | undefined;
+    mcp_oauth_callbacks?:
+        | {
+              redirect_uris?: string[] | undefined;
+              required_at_install?: boolean | undefined;
+          }
+        | undefined;
     oauth_providers?: MCPOAuthConfigMap | undefined;
     interactions?: string | undefined;
     settings_schema?: JSONSchema | undefined;
@@ -1171,6 +1177,12 @@ export type UpdateAppPayload = {
     ui?: AppUIConfig | undefined;
     mcp_profile?: AppMcpProfile | undefined;
     tool_collections?: ToolCollectionObject[] | undefined;
+    mcp_oauth_callbacks?:
+        | {
+              redirect_uris?: string[] | undefined;
+              required_at_install?: boolean | undefined;
+          }
+        | undefined;
     oauth_providers?: MCPOAuthConfigMap | undefined;
     interactions?: string | undefined;
     settings_schema?: JSONSchema | undefined;
@@ -1472,6 +1484,12 @@ export type AppManifest = {
     ui?: AppUIConfig | undefined;
     mcp_profile?: AppMcpProfile | undefined;
     tool_collections?: ToolCollectionObject[] | undefined;
+    mcp_oauth_callbacks?:
+        | {
+              redirect_uris?: string[] | undefined;
+              required_at_install?: boolean | undefined;
+          }
+        | undefined;
     oauth_providers?: MCPOAuthConfigMap | undefined;
     interactions?: string | undefined;
     settings_schema?: JSONSchema | undefined;
@@ -2009,6 +2027,7 @@ export type UpdateAppInstallationOAuthApprovalPayload = {
 };
 export type AppInstanceAvailability = {
     enabled: boolean;
+    mcp_oauth_callbacks_enabled?: boolean | undefined;
 };
 export type McpPublicParameter = {
     title?: string | undefined;

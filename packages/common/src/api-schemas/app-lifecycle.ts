@@ -1567,5 +1567,11 @@ export const AppPackageQuerySchema = z
     .meta({ id: 'AppPackageQuery' });
 
 export const AppInstanceAvailabilitySchema = z
-    .strictObject({ enabled: z.boolean() })
+    .strictObject({
+        enabled: z.boolean(),
+        mcp_oauth_callbacks_enabled: z
+            .boolean()
+            .meta({ description: 'The caller can register external MCP OAuth callback URLs during installation.' })
+            .optional(),
+    })
     .meta({ id: 'AppInstanceAvailability' });

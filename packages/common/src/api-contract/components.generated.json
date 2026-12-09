@@ -26434,6 +26434,10 @@
     "properties": {
       "enabled": {
         "type": "boolean"
+      },
+      "mcp_oauth_callbacks_enabled": {
+        "type": "boolean",
+        "description": "The caller can register external MCP OAuth callback URLs during installation."
       }
     },
     "required": [
@@ -29338,6 +29342,28 @@
         },
         "description": "A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections."
       },
+      "mcp_oauth_callbacks": {
+        "type": "object",
+        "properties": {
+          "redirect_uris": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
+              "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
+            },
+            "description": "Suggested callback URLs the project administrator can review and approve at install time."
+          },
+          "required_at_install": {
+            "type": "boolean",
+            "description": "Require at least one approved callback URL when the environment enables external callbacks."
+          }
+        },
+        "additionalProperties": false
+      },
       "oauth_providers": {
         "$ref": "#/components/schemas/MCPOAuthConfigMap",
         "description": "Named OAuth providers shared across multiple MCP tool collections. Keys must be kebab-case identifiers. Each value is an MCPOAuthConfig blueprint. Collections reference a provider via MCPToolCollectionObject.oauth_provider. One OAuth provider is created per provider at install time; all referencing collections share that app via AppInstallation.provider_bindings."
@@ -29494,6 +29520,28 @@
           "$ref": "#/components/schemas/ToolCollectionObject"
         },
         "description": "A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections."
+      },
+      "mcp_oauth_callbacks": {
+        "type": "object",
+        "properties": {
+          "redirect_uris": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
+              "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
+            },
+            "description": "Suggested callback URLs the project administrator can review and approve at install time."
+          },
+          "required_at_install": {
+            "type": "boolean",
+            "description": "Require at least one approved callback URL when the environment enables external callbacks."
+          }
+        },
+        "additionalProperties": false
       },
       "oauth_providers": {
         "$ref": "#/components/schemas/MCPOAuthConfigMap",
@@ -29660,6 +29708,28 @@
           "$ref": "#/components/schemas/ToolCollectionObject"
         },
         "description": "A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections."
+      },
+      "mcp_oauth_callbacks": {
+        "type": "object",
+        "properties": {
+          "redirect_uris": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2048,
+              "format": "uri",
+              "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
+              "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
+            },
+            "description": "Suggested callback URLs the project administrator can review and approve at install time."
+          },
+          "required_at_install": {
+            "type": "boolean",
+            "description": "Require at least one approved callback URL when the environment enables external callbacks."
+          }
+        },
+        "additionalProperties": false
       },
       "oauth_providers": {
         "$ref": "#/components/schemas/MCPOAuthConfigMap",

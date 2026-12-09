@@ -619,7 +619,12 @@ export default class AppsApi extends ApiTopic {
         mcpSharedParameters?: AppInstallationPayload['mcp_shared_parameters'],
         installation?: Pick<
             AppInstallationPayload,
-            'approved_scopes' | 'deployment_alias' | 'instance_key' | 'display_name' | 'namespace_overrides'
+            | 'approved_scopes'
+            | 'deployment_alias'
+            | 'instance_key'
+            | 'display_name'
+            | 'namespace_overrides'
+            | 'oauth_redirect_uris'
         >,
     ): Promise<AppInstallation> {
         return this.post(`/install`, {
