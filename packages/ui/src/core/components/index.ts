@@ -17,6 +17,7 @@ export * from './NumberInput.js';
 export * from './Overlay.js';
 export * from './Portal.js';
 export * from './popup/index.js';
+export * from './SegmentedControl.js';
 export * from './SelectList.js';
 export * from './SidePanel.js';
 export * from './Spinner.js';

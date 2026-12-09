@@ -15,6 +15,8 @@ interface PropertyListProps {
 
 const LIST_CLASSES = [
     'grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm leading-5',
+    // A whole-row line (`wide`: a nested list): its label on a line of its own, its value under it, across both columns.
+    '[&>[data-wide]>dt]:col-span-2 [&>[data-wide]>dd]:col-span-2',
     // A line that opens an editor (`onEdit`) is a box across both columns, a subgrid so they stay aligned with the
     // other lines; its light, rounded, runs a little past the text (-mx-2 px-2, -my-1 py-1). Not in a grid of fields:
     // there the field's borders are the lines between fields, which a radius would bend.
@@ -46,7 +48,8 @@ const GRID_CLASSES = [
 ].join(' ');
 
 /**
- * Labelled values, one per line: the label in a fixed column on the left, the value on the right.
+ * Labelled values, one per line: the label in a fixed column on the left, the value on the right; a `wide` one (a
+ * nested list) has its label above its value.
  * A `<dl>`, so each label names its value for screen readers. Long values wrap; they are never cut.
  * With `columns`, a grid of fields instead (see the prop).
  */

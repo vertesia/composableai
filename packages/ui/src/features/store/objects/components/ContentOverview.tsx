@@ -18,6 +18,8 @@ import {
     ResizableHandle,
     ResizablePanel,
     ResizablePanelGroup,
+    SegmentedControl,
+    SegmentedOption,
     Spinner,
     useFetch,
     useToast,
@@ -729,65 +731,61 @@ function DataPanelContent({
                 <div className="flex items-center gap-2">
                     {/* Which view of the object: one choice among a few, so a segmented radio group (as in the
                         Date filter). Its bar a shade darker than the viewer's surface, the chosen view white. */}
-                    <div
-                        role="radiogroup"
-                        aria-label={t('store.viewLabel')}
-                        className="flex gap-1 rounded-md bg-border p-1"
-                    >
+                    <SegmentedControl label={t('store.viewLabel')}>
                         {isImage && (
-                            <ViewOption
+                            <SegmentedOption
                                 checked={currentPanel === PanelView.Image}
                                 title={t('store.viewImage')}
                                 onClick={() => setCurrentPanel(PanelView.Image)}
                             >
                                 Image
-                            </ViewOption>
+                            </SegmentedOption>
                         )}
                         {isVideo && (
-                            <ViewOption
+                            <SegmentedOption
                                 checked={currentPanel === PanelView.Video}
                                 title={t('store.viewVideo')}
                                 onClick={() => setCurrentPanel(PanelView.Video)}
                             >
                                 Video
-                            </ViewOption>
+                            </SegmentedOption>
                         )}
                         {isAudio && (
-                            <ViewOption
+                            <SegmentedOption
                                 checked={currentPanel === PanelView.Audio}
                                 title={t('store.viewAudio')}
                                 onClick={() => setCurrentPanel(PanelView.Audio)}
                             >
                                 Audio
-                            </ViewOption>
+                            </SegmentedOption>
                         )}
                         {hasTranscript && (
-                            <ViewOption
+                            <SegmentedOption
                                 checked={currentPanel === PanelView.Transcript}
                                 title={t('store.viewTranscript')}
                                 onClick={() => setCurrentPanel(PanelView.Transcript)}
                             >
                                 Transcript
-                            </ViewOption>
+                            </SegmentedOption>
                         )}
-                        <ViewOption
+                        <SegmentedOption
                             checked={currentPanel === PanelView.Text}
                             title={t('store.viewText')}
                             onClick={() => setCurrentPanel(PanelView.Text)}
                         >
                             Text
-                        </ViewOption>
+                        </SegmentedOption>
                         {isPdf && (
-                            <ViewOption
+                            <SegmentedOption
                                 checked={currentPanel === PanelView.Pdf}
                                 title={t('store.viewPdf')}
                                 onClick={() => setCurrentPanel(PanelView.Pdf)}
                             >
                                 PDF
-                            </ViewOption>
+                            </SegmentedOption>
                         )}
                         {isPreviewableAsPdfDoc && !crossProject && (
-                            <ViewOption
+                            <SegmentedOption
                                 checked={currentPanel === PanelView.Pdf}
                                 title={t('store.viewAsPdf')}
                                 onClick={() => {
@@ -799,9 +797,9 @@ function DataPanelContent({
                                 disabled={officePdfConverting}
                             >
                                 {officePdfConverting ? <Spinner size="sm" /> : 'PDF'}
-                            </ViewOption>
+                            </SegmentedOption>
                         )}
-                    </div>
+                    </SegmentedControl>
                     {/* Grounded extraction and the side-by-side MagicPDF read by id from the CURRENT
                         project, so they're hidden for cross-project (external) content in v1. */}
                     {!crossProject && (
@@ -1472,39 +1470,5 @@ function ProgressLine({ name, progress }: { name: string; progress: { total: num
                 {progress.processed} of {progress.total}
             </span>
         </div>
-    );
-}
-
-/**
- * One view of the viewer's switch (a radio of its segmented group, as in the Date filter): muted text, white
- * with a light shadow once chosen.
- */
-function ViewOption({
-    checked,
-    title,
-    onClick,
-    disabled,
-    children,
-}: {
-    checked: boolean;
-    title: string;
-    onClick: () => void;
-    disabled?: boolean;
-    children: React.ReactNode;
-}) {
-    return (
-        // biome-ignore lint/a11y/useSemanticElements: a segmented control, styled as one bar of buttons.
-        <button
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            // Not `title`: a title on a button also gets the library's global CSS tooltip. The label shows.
-            aria-label={title}
-            onClick={onClick}
-            disabled={disabled}
-            className="flex cursor-pointer items-center justify-center rounded-sm px-3 py-1 text-sm font-medium text-muted hover:text-foreground disabled:cursor-default disabled:opacity-50 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs"
-        >
-            {children}
-        </button>
     );
 }

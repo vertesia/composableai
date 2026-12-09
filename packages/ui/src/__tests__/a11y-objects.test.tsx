@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { SegmentedControl, SegmentedOption } from '../core/components/SegmentedControl.js';
 import { FilterTrigger } from '../core/components/shadcn/filters/filterTrigger.js';
 import { Pill } from '../core/components/shadcn/pill.js';
 import { ObjectStatusBadge } from '../features/store/objects/components/ObjectStatusBadge.js';
@@ -33,6 +34,25 @@ describe('@vertesia/ui accessibility (axe): objects', () => {
         expect(await axe(container)).toHaveNoViolations();
         expect(screen.getByText('Completed')).toBeTruthy();
         expect(screen.getByText('newer-status')).toBeTruthy();
+    });
+
+    it('SegmentedControl is a named radio group whose options say which one is chosen', async () => {
+        const onJson = vi.fn();
+        const { container } = renderWithProviders(
+            <SegmentedControl label="Format" size="sm">
+                <SegmentedOption checked title="Show the preview" onClick={() => undefined}>
+                    Preview
+                </SegmentedOption>
+                <SegmentedOption checked={false} title="Show the JSON" onClick={onJson}>
+                    JSON
+                </SegmentedOption>
+            </SegmentedControl>,
+        );
+        expect(await axe(container)).toHaveNoViolations();
+        expect(screen.getByRole('radiogroup', { name: 'Format' }).getAttribute('data-size')).toBe('sm');
+        expect(screen.getByRole('radio', { name: 'Show the preview' }).getAttribute('aria-checked')).toBe('true');
+        fireEvent.click(screen.getByRole('radio', { name: 'Show the JSON' }));
+        expect(onJson).toHaveBeenCalledTimes(1);
     });
 
     it('CopyableId names its copy button with the id', async () => {

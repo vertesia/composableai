@@ -5,7 +5,10 @@ import { PropertyEditContext } from './PropertyEditContext.js';
 interface PropertyItemProps {
     label: string;
     children: ReactNode;
-    /** In a grid of fields (`PropertyList` `columns`), a value that takes a whole row: a nested list, a long text. */
+    /**
+     * A value that takes a whole row. In a grid of fields (`PropertyList` `columns`): a nested list, a long text. In a
+     * list: a nested list, its label on a line of its own and the nested values under it, across both columns.
+     */
     wide?: boolean;
     /**
      * In a grid of fields, the last one before the whole-row fields (or the very last): it runs to the end of its
