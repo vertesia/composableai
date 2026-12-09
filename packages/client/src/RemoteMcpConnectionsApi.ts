@@ -31,14 +31,14 @@ export default class RemoteMcpConnectionsApi extends ApiTopic {
     }
 
     /**
-     * @param options Optional step-up scope and registered external callback. The server must enable external callbacks.
+     * @param options Optional step-up scope and callback selection. The server must configure a secondary callback to use external.
      */
     authorize(
         appInstallId: string,
         collectionId: string,
         options?: AuthorizeRemoteMcpConnectionQuery,
     ): Promise<OAuthAuthorizeResponse> {
-        const query = options?.required_scope || options?.redirect_uri ? options : undefined;
+        const query = options?.required_scope || options?.callback ? options : undefined;
         return this.get(`/authorize/${appInstallId}/${collectionId}`, query ? { query } : undefined);
     }
 

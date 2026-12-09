@@ -1139,12 +1139,6 @@ export type AppManifestData = {
     ui?: AppUIConfig | undefined;
     mcp_profile?: AppMcpProfile | undefined;
     tool_collections?: ToolCollectionObject[] | undefined;
-    mcp_oauth_callbacks?:
-        | {
-              redirect_uris?: string[] | undefined;
-              required_at_install?: boolean | undefined;
-          }
-        | undefined;
     oauth_providers?: MCPOAuthConfigMap | undefined;
     interactions?: string | undefined;
     settings_schema?: JSONSchema | undefined;
@@ -1177,12 +1171,6 @@ export type UpdateAppPayload = {
     ui?: AppUIConfig | undefined;
     mcp_profile?: AppMcpProfile | undefined;
     tool_collections?: ToolCollectionObject[] | undefined;
-    mcp_oauth_callbacks?:
-        | {
-              redirect_uris?: string[] | undefined;
-              required_at_install?: boolean | undefined;
-          }
-        | undefined;
     oauth_providers?: MCPOAuthConfigMap | undefined;
     interactions?: string | undefined;
     settings_schema?: JSONSchema | undefined;
@@ -1484,12 +1472,6 @@ export type AppManifest = {
     ui?: AppUIConfig | undefined;
     mcp_profile?: AppMcpProfile | undefined;
     tool_collections?: ToolCollectionObject[] | undefined;
-    mcp_oauth_callbacks?:
-        | {
-              redirect_uris?: string[] | undefined;
-              required_at_install?: boolean | undefined;
-          }
-        | undefined;
     oauth_providers?: MCPOAuthConfigMap | undefined;
     interactions?: string | undefined;
     settings_schema?: JSONSchema | undefined;
@@ -1573,7 +1555,6 @@ export type AppInstallation = {
               [k: string]: unknown;
           }
         | undefined;
-    oauth_redirect_uris?: string[] | undefined;
     tool_allowlist?: string[] | undefined;
     tools_requiring_approval?: string[] | undefined;
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
@@ -1616,7 +1597,6 @@ export type AppInstallationWithManifest = {
               [k: string]: unknown;
           }
         | undefined;
-    oauth_redirect_uris?: string[] | undefined;
     tool_allowlist?: string[] | undefined;
     tools_requiring_approval?: string[] | undefined;
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
@@ -1661,7 +1641,6 @@ export type AppInstallationListEntry = {
               [k: string]: unknown;
           }
         | undefined;
-    oauth_redirect_uris?: string[] | undefined;
     tool_allowlist?: string[] | undefined;
     tools_requiring_approval?: string[] | undefined;
     oauth_bindings?: AppInstallationOAuthBinding[] | undefined;
@@ -1699,7 +1678,6 @@ export type AppInstallationPayload = {
     namespace_overrides?: Record<string, string> | undefined;
     mcp_shared_parameters?: Record<string, string | null> | undefined;
     mcp_parameters?: Record<string, Record<string, string | null>> | undefined;
-    oauth_redirect_uris?: string[] | undefined;
     settings?:
         | {
               [k: string]: unknown;
@@ -1798,7 +1776,7 @@ export type AuthorizeRemoteMcpConnectionQuery = {
     required_scope?: string | undefined;
     refused_tool?: string | undefined;
     scope_mode?: McpStepUpScopeMode | undefined;
-    redirect_uri?: string | undefined;
+    callback?: 'external' | undefined;
 };
 /** What became of a step-up recorded on a user's remote MCP grant. */
 export type McpStepUpOutcome = 'used' | 'refused_again';
@@ -2027,7 +2005,6 @@ export type UpdateAppInstallationOAuthApprovalPayload = {
 };
 export type AppInstanceAvailability = {
     enabled: boolean;
-    mcp_oauth_callbacks_enabled?: boolean | undefined;
 };
 export type McpPublicParameter = {
     title?: string | undefined;

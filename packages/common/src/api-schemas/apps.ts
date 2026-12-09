@@ -4,7 +4,6 @@ import type { AppUINavItem } from '../apps.js';
 // From the values modules, for the reason `./apikey.js` gives: the enum's members are already
 // declared once as a runtime list, and a second spelling here would be the drift this removes.
 import { APP_CAPABILITIES, PREFERRED_SECTIONS } from '../apps.js';
-import { McpOAuthRedirectUriSchema } from './oauth.js';
 
 /**
  * Runtime API schemas for app manifests and their nested definitions.
@@ -561,11 +560,14 @@ export const AuthorizeRemoteMcpConnectionQuerySchema = z
             .meta({ description: 'The tool the server refused, recorded with the step-up.' })
             .optional(),
         scope_mode: McpStepUpScopeModeSchema.optional(),
-        redirect_uri: McpOAuthRedirectUriSchema.optional(),
+        callback: z
+            .enum(['external'])
+            .meta({ description: 'Use the secondary callback URL configured by the deployment operator.' })
+            .optional(),
     })
     .meta({
         id: 'AuthorizeRemoteMcpConnectionQuery',
-        description: 'Optional step-up parameters and a registered callback for authorizing a remote MCP connection.',
+        description: 'Optional step-up parameters and callback selection for a remote MCP authorization.',
     });
 
 export const McpStepUpOutcomeSchema = z.enum(['used', 'refused_again']).meta({

@@ -20419,16 +20419,16 @@
       "scope_mode": {
         "$ref": "#/components/schemas/McpStepUpScopeMode"
       },
-      "redirect_uri": {
+      "callback": {
         "type": "string",
-        "maxLength": 2048,
-        "format": "uri",
-        "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-        "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
+        "enum": [
+          "external"
+        ],
+        "description": "Use the secondary callback URL configured by the deployment operator."
       }
     },
     "additionalProperties": false,
-    "description": "Optional step-up parameters and a registered callback for authorizing a remote MCP connection."
+    "description": "Optional step-up parameters and callback selection for a remote MCP authorization."
   },
   "McpStepUpOutcome": {
     "type": "string",
@@ -26365,18 +26365,6 @@
         },
         "description": "Installation parameter overrides by MCP collection id. Omit to preserve; null clears an override. Secret inputs are write-only."
       },
-      "oauth_redirect_uris": {
-        "maxItems": 20,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "maxLength": 2048,
-          "format": "uri",
-          "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-          "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-        },
-        "description": "Project-admin registered MCP OAuth callbacks for this installation. Exact matches only. An empty array disables external callbacks."
-      },
       "settings": {
         "type": "object",
         "additionalProperties": true
@@ -26434,10 +26422,6 @@
     "properties": {
       "enabled": {
         "type": "boolean"
-      },
-      "mcp_oauth_callbacks_enabled": {
-        "type": "boolean",
-        "description": "The caller can register external MCP OAuth callback URLs during installation."
       }
     },
     "required": [
@@ -29342,28 +29326,6 @@
         },
         "description": "A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections."
       },
-      "mcp_oauth_callbacks": {
-        "type": "object",
-        "properties": {
-          "redirect_uris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "format": "uri",
-              "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-              "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-            },
-            "description": "Suggested callback URLs the project administrator can review and approve at install time."
-          },
-          "required_at_install": {
-            "type": "boolean",
-            "description": "Require at least one approved callback URL when the environment enables external callbacks."
-          }
-        },
-        "additionalProperties": false
-      },
       "oauth_providers": {
         "$ref": "#/components/schemas/MCPOAuthConfigMap",
         "description": "Named OAuth providers shared across multiple MCP tool collections. Keys must be kebab-case identifiers. Each value is an MCPOAuthConfig blueprint. Collections reference a provider via MCPToolCollectionObject.oauth_provider. One OAuth provider is created per provider at install time; all referencing collections share that app via AppInstallation.provider_bindings."
@@ -29520,28 +29482,6 @@
           "$ref": "#/components/schemas/ToolCollectionObject"
         },
         "description": "A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections."
-      },
-      "mcp_oauth_callbacks": {
-        "type": "object",
-        "properties": {
-          "redirect_uris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "format": "uri",
-              "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-              "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-            },
-            "description": "Suggested callback URLs the project administrator can review and approve at install time."
-          },
-          "required_at_install": {
-            "type": "boolean",
-            "description": "Require at least one approved callback URL when the environment enables external callbacks."
-          }
-        },
-        "additionalProperties": false
       },
       "oauth_providers": {
         "$ref": "#/components/schemas/MCPOAuthConfigMap",
@@ -29708,28 +29648,6 @@
           "$ref": "#/components/schemas/ToolCollectionObject"
         },
         "description": "A list of tool collections endpoints to be used by this app. Prefer using endpoint over tool_collections."
-      },
-      "mcp_oauth_callbacks": {
-        "type": "object",
-        "properties": {
-          "redirect_uris": {
-            "maxItems": 20,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 2048,
-              "format": "uri",
-              "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-              "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-            },
-            "description": "Suggested callback URLs the project administrator can review and approve at install time."
-          },
-          "required_at_install": {
-            "type": "boolean",
-            "description": "Require at least one approved callback URL when the environment enables external callbacks."
-          }
-        },
-        "additionalProperties": false
       },
       "oauth_providers": {
         "$ref": "#/components/schemas/MCPOAuthConfigMap",
@@ -31176,18 +31094,6 @@
         "type": "object",
         "additionalProperties": true
       },
-      "oauth_redirect_uris": {
-        "maxItems": 20,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "maxLength": 2048,
-          "format": "uri",
-          "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-          "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-        },
-        "description": "Project-admin registered MCP OAuth callbacks for this installation. Exact matches only. An empty array disables external callbacks."
-      },
       "tool_allowlist": {
         "type": "array",
         "items": {
@@ -31371,18 +31277,6 @@
       "settings": {
         "type": "object",
         "additionalProperties": true
-      },
-      "oauth_redirect_uris": {
-        "maxItems": 20,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "maxLength": 2048,
-          "format": "uri",
-          "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-          "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-        },
-        "description": "Project-admin registered MCP OAuth callbacks for this installation. Exact matches only. An empty array disables external callbacks."
       },
       "tool_allowlist": {
         "type": "array",
@@ -31571,18 +31465,6 @@
       "settings": {
         "type": "object",
         "additionalProperties": true
-      },
-      "oauth_redirect_uris": {
-        "maxItems": 20,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "maxLength": 2048,
-          "format": "uri",
-          "pattern": "^https:\\/\\/(?:[^\\s/:@?#*\\\\[\\]]+|\\[[0-9a-fA-F:.]+\\])(?::[0-9]+)?(?:[/?][^\\s#*\\\\]*)?(?![\\s\\S])",
-          "description": "An exact HTTPS callback URL without credentials, fragments, or wildcards."
-        },
-        "description": "Project-admin registered MCP OAuth callbacks for this installation. Exact matches only. An empty array disables external callbacks."
       },
       "tool_allowlist": {
         "type": "array",

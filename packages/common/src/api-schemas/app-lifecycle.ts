@@ -10,7 +10,6 @@ import {
 } from './apps.js';
 import { EventCategorySchema } from './audit-trail.js';
 import { AgentToolApprovalModeSchema } from './interaction.js';
-import { McpOAuthRedirectUrisSchema } from './oauth.js';
 import { AgentBudgetConfigurationSchema } from './project-configuration.js';
 import { OPTIONAL_OBJECT_ID_PATTERN, PageCountSchema } from './schema-primitives.js';
 
@@ -1311,7 +1310,6 @@ export const AppInstallationPayloadSchema = z
             description:
                 'Installation parameter overrides by MCP collection id. Omit to preserve; null clears an override. Secret inputs are write-only.',
         }),
-        oauth_redirect_uris: McpOAuthRedirectUrisSchema.optional(),
         settings: z.looseObject({}).optional(),
         access_control: z
             .union([AppAccessControlSchema, z.null()])
@@ -1567,11 +1565,5 @@ export const AppPackageQuerySchema = z
     .meta({ id: 'AppPackageQuery' });
 
 export const AppInstanceAvailabilitySchema = z
-    .strictObject({
-        enabled: z.boolean(),
-        mcp_oauth_callbacks_enabled: z
-            .boolean()
-            .meta({ description: 'The caller can register external MCP OAuth callback URLs during installation.' })
-            .optional(),
-    })
+    .strictObject({ enabled: z.boolean() })
     .meta({ id: 'AppInstanceAvailability' });
