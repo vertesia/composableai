@@ -75,11 +75,14 @@ export function checkPermissionNames(names: readonly string[]): void {
 }
 
 /**
- * The update that changes only the app's scopes: the record as read, limited to the fields an update takes (the
+ * The update that changes only the fields in `changes`: the record as read, limited to the fields an update takes (the
  * server stores the manifest as sent, so a field left out would be removed), and the revision it was read at, so a
  * change made meanwhile is refused instead of overwritten.
  */
-export function permissionsUpdate(app: AppManifest, oauthScopes: string[]): UpdateAppPayload {
+export function appManifestUpdate(
+    app: AppManifest,
+    changes: Partial<Omit<UpdateAppPayload, 'expected_edit_revision'>>,
+): UpdateAppPayload {
     const record = app as unknown as Record<string, unknown>;
     const fields = Object.keys(AppManifestDataSchema.shape).filter((field) => record[field] !== undefined);
     return {
@@ -87,9 +90,14 @@ export function permissionsUpdate(app: AppManifest, oauthScopes: string[]): Upda
             UpdateAppPayload,
             'expected_edit_revision'
         >),
-        oauth_scopes: oauthScopes,
+        ...changes,
         expected_edit_revision: app.edit_revision,
     };
+}
+
+/** The update that changes only the app's scopes; see {@link appManifestUpdate}. */
+export function permissionsUpdate(app: AppManifest, oauthScopes: string[]): UpdateAppPayload {
+    return appManifestUpdate(app, { oauth_scopes: oauthScopes });
 }
 
 /** Why the server refused to change the permissions, said for the person at the terminal. */

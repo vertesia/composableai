@@ -1,6 +1,7 @@
 import type { AppManifestData } from '@vertesia/common';
 import { type Command, Option } from 'commander';
 import { approvalModeOption } from '../utils/approval-mode.js';
+import { registerAppCallbacksCommands } from './callbacks.js';
 import {
     createApp,
     createDevelopmentTask,
@@ -358,6 +359,7 @@ ${JSON.stringify(exampleManifest, null, 2)}
 
     registerAppVersionCommands(apps, program);
     registerAppPermissionsCommands(apps, program);
+    registerAppCallbacksCommands(apps, program);
     registerAppVanityNameCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
 }
