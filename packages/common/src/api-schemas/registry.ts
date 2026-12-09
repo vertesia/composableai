@@ -278,6 +278,8 @@ import {
     CostRunPriceResponseSchema,
     CostSummarySchema,
     CostTimeSeriesPointSchema,
+    CostUsedPricingQuerySchema,
+    CostUsedPricingResponseSchema,
     InferenceBudgetSettingsSchema,
     IntakeCostByContentNatureSchema,
     IntakeCostByContentTypeSchema,
@@ -1760,6 +1762,7 @@ const COST_ANALYTICS_SCHEMAS = {
     UpdateInferenceBudget: UpdateInferenceBudgetSchema,
     CostRunPriceQuery: CostRunPriceQuerySchema,
     CostModelPricesQuery: CostModelPricesQuerySchema,
+    CostUsedPricingQuery: CostUsedPricingQuerySchema,
     CostExportQuery: CostExportQuerySchema,
     ModelPricing: ModelPricingSchema,
     CostTimeSeriesPoint: CostTimeSeriesPointSchema,
@@ -1769,6 +1772,7 @@ const COST_ANALYTICS_SCHEMAS = {
     ModelPriceComparisonResponse: ModelPriceComparisonResponseSchema,
     CostAnalyticsResponse: CostAnalyticsResponseSchema,
     CostRunPriceResponse: CostRunPriceResponseSchema,
+    CostUsedPricingResponse: CostUsedPricingResponseSchema,
     ObjectIntakeCostQuery: ObjectIntakeCostQuerySchema,
     IntakeRunCost: IntakeRunCostSchema,
     IntakeCostVersion: IntakeCostVersionSchema,
@@ -3448,6 +3452,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ModelPriceComparisonResponse',
     'CostAnalyticsResponse',
     'CostRunPriceResponse',
+    'CostUsedPricingResponse',
     // Bulk content operations. The response union carries closedness on each branch rather
     // than on the union component itself.
     'BulkObjectDeleteResult',
