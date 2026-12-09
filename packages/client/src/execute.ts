@@ -59,6 +59,39 @@ export async function EventSourceProvider(): Promise<typeof EventSource> {
         return (await import('eventsource')).EventSource;
     }
 }
+
+/** Opens the server-sent event stream of a URL with the credentials resolved by {@link resolveEventSourceOpener}. */
+export type EventSourceOpener = (url: URL) => EventSource;
+
+/**
+ * Resolves how to open a server-sent event stream with the credentials of the client. Call it before each connection:
+ * a stream can outlive its access token, and the auth callback owns refreshing it.
+ *
+ * The EventSource of a browser can't send headers, so a bearer token goes in the `access_token` query parameter. A
+ * client without a token but built with a fetch of its own streams through that fetch instead: an application behind
+ * the session of the app gateway has no token, and its fetch adds the session to each request. Returns undefined when
+ * the client has neither.
+ */
+export async function resolveEventSourceOpener(
+    client: Pick<VertesiaClient, '_auth' | '_fetch' | 'hasCustomFetch'>,
+): Promise<EventSourceOpener | undefined> {
+    const bearerToken = client._auth ? await client._auth() : undefined;
+    if (bearerToken) {
+        const EventSourceImpl = await EventSourceProvider();
+        const token = bearerToken.split(' ')[1];
+        return (url) => {
+            url.searchParams.set('access_token', token);
+            return new EventSourceImpl(url.href);
+        };
+    }
+    if (!client.hasCustomFetch) return undefined;
+    const [fetchImpl, { EventSource: FetchEventSource }] = await Promise.all([client._fetch, import('eventsource')]);
+    // This EventSource reads the stream with the given fetch, unlike the one of a browser.
+    return (url) =>
+        new FetchEventSource(url.href, {
+            fetch: (input, init) => fetchImpl(input.toString(), init),
+        }) as unknown as EventSource;
+}
 /**
  *
  * Execute an interaction and return a promise which will be resolved with the executed run when
@@ -181,14 +214,12 @@ function handleStreaming<P>(
                     return waitForRunResult<P>(client, runId, RUN_START_WAIT_MS).then(resolve, reject);
                 };
                 const open = async () => {
-                    const streamUrl = new URL(`${client.runs.baseUrl}/${runId}/stream`);
-                    const bearerToken = client._auth ? await client._auth() : undefined;
-                    if (!bearerToken) {
+                    const openEventSource = await resolveEventSourceOpener(client);
+                    if (!openEventSource) {
                         throw new Error('No auth token available');
                     }
-                    streamUrl.searchParams.set('access_token', bearerToken.split(' ')[1]);
 
-                    const sse = new EventSourceImpl(streamUrl.href);
+                    const sse = openEventSource(new URL(`${client.runs.baseUrl}/${runId}/stream`));
                     let opened = false;
                     sse.addEventListener('open', () => {
                         opened = true;
