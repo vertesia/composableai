@@ -31,11 +31,11 @@ catalog:
   typescript-legacy: "npm:typescript@6.0.3"
   react: "19.3.1"
   react-dom: "19.3.1"
-  "@types/node": "^24.19.2"
+  "@types/node": "^24.19.4"
   "@types/react": "19.3.3"
   "@types/react-dom": "19.3.0"
   vite: "8.4.0"
-  rolldown: "1.3.3"
+  rolldown: "1.3.4"
 # These declarations import React types without declaring the type peer.
 packageExtensions:
   # Development entrypoints import packages omitted from their runtime declarations.
