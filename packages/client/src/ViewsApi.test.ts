@@ -35,4 +35,30 @@ describe('ViewsApi', () => {
             'https://zeno.example.com/api/v1/view-executions/preview',
         ]);
     });
+
+    it('reads the View catalog from Studio', async () => {
+        const requests: Request[] = [];
+        const fetchMock = vi.fn(async () => {
+            return new Response(JSON.stringify([]), {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+            });
+        });
+        const client = new VertesiaClient({
+            serverUrl: 'https://studio.example.com',
+            storeUrl: 'https://zeno.example.com',
+            fetch: fetchMock,
+            onRequest: (request) => requests.push(request),
+        });
+
+        await client.views.catalog.listSystem();
+        await client.views.catalog.listSystem({ tag: 'documents' });
+        await client.views.catalog.resolve('sys:ContentLibrary');
+
+        expect(requests.map((request) => request.url)).toEqual([
+            'https://studio.example.com/api/v1/views/catalog/system?',
+            'https://studio.example.com/api/v1/views/catalog/system?tag=documents',
+            'https://studio.example.com/api/v1/views/catalog/resolve/sys%3AContentLibrary',
+        ]);
+    });
 });
