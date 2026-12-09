@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/common",
-    "version": "1.7.0-dev.20261203.162904Z",
+    "version": "1.7.0-dev.20261209.102452Z",
     "license": "Apache-2.0",
     "type": "module",
     "main": "./lib/index.js",
@@ -67,10 +67,10 @@
         "ai",
         "typescript"
     ],
-    "gitHead": "8c1c1754e91dd0336b072821844e88037e472037",
+    "gitHead": "57b1496f1e8bf93fe4c3978a36006be06e6e746f",
     "releaseIdentity": {
-        "source_sha": "8c1c1754e91dd0336b072821844e88037e472037",
-        "dependency_sha": "6577796743c2f854e6fd780d02f43bf4ad1982f0",
-        "lock_sha256": "96ed8e11838bc4a54a31b68d338c0ba6cf5cc17f7602259a72b410a2dec9afe1"
+        "source_sha": "57b1496f1e8bf93fe4c3978a36006be06e6e746f",
+        "dependency_sha": "37f52e96daf6fb69cc04fd3c71d60c4e24149abb",
+        "lock_sha256": "e35dd08ea98590b9caece6c14bf35b11aea195860f506d02529832dbd80ef434"
     }
 }
