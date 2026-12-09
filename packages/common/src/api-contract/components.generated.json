@@ -9569,6 +9569,12 @@
       },
       "device_authorization_endpoint": {
         "type": "string"
+      },
+      "prompt_values_supported": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "required": [
@@ -9634,6 +9640,10 @@
       },
       "project_id": {
         "type": "string"
+      },
+      "prompt": {
+        "type": "string",
+        "description": "OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value."
       }
     },
     "required": [
@@ -9678,6 +9688,10 @@
       },
       "project_id": {
         "type": "string"
+      },
+      "prompt": {
+        "type": "string",
+        "description": "OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value."
       }
     },
     "required": [
@@ -9708,6 +9722,26 @@
     "required": [
       "tenant_id",
       "app_name"
+    ],
+    "additionalProperties": false
+  },
+  "OAuthAutoApproval": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      },
+      "granted_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The scopes to approve: those requested that the user may grant on this project, never an optional one."
+      }
+    },
+    "required": [
+      "project_id",
+      "granted_scopes"
     ],
     "additionalProperties": false
   },
@@ -9783,6 +9817,17 @@
       "consent_required": {
         "type": "boolean",
         "description": "False when the authorization server has determined this client may be approved without showing a consent screen. Absent or true means consent must be collected from the user. Granted scopes are clamped to the user permissions by the server in either case, so this controls only whether the user is prompted."
+      },
+      "auto_approve": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OAuthAutoApproval"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The decision of the authorization server for the signed-in user, on an authenticated lookup. An object: the consent page approves the request on this project with these scopes without showing anything. null: the user decides on the consent screen. Absent: the server does not decide (an unauthenticated lookup, or a server that predates this field)."
       },
       "status": {
         "$ref": "#/components/schemas/OAuthAuthorizationRequestStatus"
@@ -11545,6 +11590,100 @@
       }
     },
     "additionalProperties": false
+  },
+  "EnvironmentSpendLimitPayload": {
+    "type": "object",
+    "properties": {
+      "monthly_limit_usd": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1000000,
+        "description": "The most the environment may spend in a calendar month (UTC), in US dollars."
+      }
+    },
+    "required": [
+      "monthly_limit_usd"
+    ],
+    "additionalProperties": false,
+    "description": "Set the account's monthly spend limit."
+  },
+  "EnvironmentSpendLimitReason": {
+    "type": "string",
+    "enum": [
+      "monthly",
+      "vertesia",
+      "expired"
+    ],
+    "description": "Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia set on a managed environment; `expired`, the end date of that limit."
+  },
+  "EnvironmentVertesiaSpendLimit": {
+    "type": "object",
+    "properties": {
+      "limit_usd": {
+        "type": "number",
+        "description": "The most Vertesia lets the environment spend, in US dollars."
+      },
+      "spent_usd": {
+        "type": "number",
+        "description": "What the environment spent against that limit."
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When inference stops whatever the spend."
+      }
+    },
+    "required": [
+      "limit_usd",
+      "spent_usd"
+    ],
+    "additionalProperties": false,
+    "description": "A limit Vertesia set on a managed environment."
+  },
+  "EnvironmentSpendStatus": {
+    "type": "object",
+    "properties": {
+      "environment_id": {
+        "type": "string"
+      },
+      "month": {
+        "type": "string",
+        "description": "The current calendar month, `YYYY-MM` (UTC)."
+      },
+      "month_spent_usd": {
+        "type": "number",
+        "description": "Spend this month since a limit was first set: provider-reported cost, else an estimate at list price."
+      },
+      "monthly_limit_usd": {
+        "type": "number",
+        "description": "The monthly limit, when one is set."
+      },
+      "vertesia_limit": {
+        "$ref": "#/components/schemas/EnvironmentVertesiaSpendLimit"
+      },
+      "unpriced_calls": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Calls whose cost could not be measured, for example a call that failed mid-generation."
+      },
+      "limit_reached": {
+        "type": "boolean",
+        "description": "True when inference on the environment is refused."
+      },
+      "reached_limit": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitReason"
+      }
+    },
+    "required": [
+      "environment_id",
+      "month",
+      "month_spent_usd",
+      "unpriced_calls",
+      "limit_reached"
+    ],
+    "additionalProperties": false,
+    "description": "Spend and limits of an environment."
   },
   "MigrateInteractionsPayload": {
     "type": "object",

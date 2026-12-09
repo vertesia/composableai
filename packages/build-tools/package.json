@@ -57,7 +57,7 @@
     },
     "peerDependencies": {
         "@hono/node-server": "^2.1.11",
-        "vite": "^8.3.8"
+        "vite": "^8.4.0"
     },
     "peerDependenciesMeta": {
         "@hono/node-server": {
