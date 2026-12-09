@@ -18,13 +18,13 @@
 import type { JSONObject } from '../json.js';
 
 export const ContentTypeEditingPolicySchema: JSONObject = {
-    type: 'object',
-    properties: {
-        interaction: {
-            type: 'string',
-            description: 'Agent interaction used for new document-editing sessions. Defaults to sys:GeneralAgent.',
-        },
+    "type": "object",
+    "properties": {
+        "interaction": {
+            "type": "string",
+            "description": "Agent interaction used for new document-editing sessions. Defaults to sys:GeneralAgent."
+        }
     },
-    additionalProperties: false,
-    description: 'Per-content-type policy for collaborative document editing.',
+    "additionalProperties": false,
+    "description": "Per-content-type policy for collaborative document editing."
 };
