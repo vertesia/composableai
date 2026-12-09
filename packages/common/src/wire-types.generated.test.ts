@@ -2460,6 +2460,10 @@ interface Checks {
         W.OAuthAuthorizationRequestGeneratedApp,
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAuthorizationRequestGeneratedAppSchema>
     >;
+    OAuthAutoApproval: Same<
+        W.OAuthAutoApproval,
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAutoApprovalSchema>
+    >;
     OAuthLoginPayload: Same<
         W.OAuthLoginPayload,
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginPayloadSchema>
@@ -5802,6 +5806,10 @@ interface Checks {
     'component:OAuthAuthorizationRequestGeneratedApp': Same<
         W.ApiComponentTypes['OAuthAuthorizationRequestGeneratedApp'],
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAuthorizationRequestGeneratedAppSchema>
+    >;
+    'component:OAuthAutoApproval': Same<
+        W.ApiComponentTypes['OAuthAutoApproval'],
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAutoApprovalSchema>
     >;
     'component:OAuthLoginPayload': Same<
         W.ApiComponentTypes['OAuthLoginPayload'],
@@ -11610,6 +11618,7 @@ const checks: Checks = {
     OAuthDeviceAuthorizationResponse: true,
     OAuthTokenResponse: true,
     OAuthAuthorizationRequestGeneratedApp: true,
+    OAuthAutoApproval: true,
     OAuthLoginPayload: true,
     OAuthLoginDecisionResponse: true,
     OAuthLoginUserNotFoundResponse: true,
@@ -12523,6 +12532,7 @@ const checks: Checks = {
     'component:CreateOAuthAuthorizationRequestPayload': true,
     'component:OAuthAuthorizationRequest': true,
     'component:OAuthAuthorizationRequestGeneratedApp': true,
+    'component:OAuthAutoApproval': true,
     'component:OAuthLoginPayload': true,
     'component:OAuthLoginUserNotFoundResponse': true,
     'component:OAuthLoginRequestNotFoundResponse': true,
@@ -13812,6 +13822,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(2867);
+        expect(Object.keys(checks)).toHaveLength(2869);
     });
 });

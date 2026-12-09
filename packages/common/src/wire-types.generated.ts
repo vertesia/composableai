@@ -5657,6 +5657,7 @@ export type OAuthAuthorizationServerMetadata = {
     client_id_metadata_document_supported?: boolean | undefined;
     authorization_response_iss_parameter_supported?: boolean | undefined;
     device_authorization_endpoint?: string | undefined;
+    prompt_values_supported?: string[] | undefined;
 };
 export type OAuthClientDisplayMetadata = {
     client_uri?: string | undefined;
@@ -5675,6 +5676,7 @@ export type OAuthAuthorizeQuery = {
     code_challenge_method: 'S256';
     account_id?: string | undefined;
     project_id?: string | undefined;
+    prompt?: string | undefined;
 };
 export type CreateOAuthAuthorizationRequestPayload = {
     response_type: OAuthResponseType;
@@ -5687,6 +5689,7 @@ export type CreateOAuthAuthorizationRequestPayload = {
     code_challenge_method: 'S256';
     account_id?: string | undefined;
     project_id?: string | undefined;
+    prompt?: string | undefined;
 };
 export type OAuthAuthorizationRequest = {
     request_id: string;
@@ -5709,6 +5712,7 @@ export type OAuthAuthorizationRequest = {
     restrict_to_owner_account?: boolean | undefined;
     owner_account_id?: string | undefined;
     consent_required?: boolean | undefined;
+    auto_approve?: OAuthAutoApproval | null | undefined;
     status: OAuthAuthorizationRequestStatus;
     created_at: string;
     expires_at: string;
@@ -5754,6 +5758,10 @@ export type OAuthAuthorizationRequestGeneratedApp = {
     app_name: string;
     version_id?: string | undefined;
     deployment_alias?: string | undefined;
+};
+export type OAuthAutoApproval = {
+    project_id: string;
+    granted_scopes: string[];
 };
 export type OAuthLoginPayload = {
     id_token: string;
@@ -11992,6 +12000,7 @@ export interface ApiComponentTypes {
     CreateOAuthAuthorizationRequestPayload: CreateOAuthAuthorizationRequestPayload;
     OAuthAuthorizationRequest: OAuthAuthorizationRequest;
     OAuthAuthorizationRequestGeneratedApp: OAuthAuthorizationRequestGeneratedApp;
+    OAuthAutoApproval: OAuthAutoApproval;
     OAuthLoginPayload: OAuthLoginPayload;
     OAuthLoginUserNotFoundResponse: OAuthLoginUserNotFoundResponse;
     OAuthLoginRequestNotFoundResponse: OAuthLoginRequestNotFoundResponse;
