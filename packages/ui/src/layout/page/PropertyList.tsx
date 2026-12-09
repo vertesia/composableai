@@ -43,8 +43,9 @@ const GRID_CLASSES = [
     '[&>[data-slot=property-item][data-last]:nth-child(2n+1)]:col-span-2',
     '@3xl:[&>[data-slot=property-item][data-last]:nth-child(3n+1)]:col-span-3 @3xl:[&>[data-slot=property-item][data-last]:nth-child(3n+2)]:col-span-2 @3xl:[&>[data-slot=property-item][data-last]:nth-child(3n)]:col-span-1',
     '@6xl:[&>[data-slot=property-item][data-last]:nth-child(4n+1)]:col-span-4 @6xl:[&>[data-slot=property-item][data-last]:nth-child(4n+2)]:col-span-3 @6xl:[&>[data-slot=property-item][data-last]:nth-child(4n+3)]:col-span-2 @6xl:[&>[data-slot=property-item][data-last]:nth-child(4n)]:col-span-1',
-    // A whole-row field (`wide`: a nested list, a long text): a line above it, none on its left.
-    '[&>[data-slot=property-item][data-wide]]:col-span-full! [&>[data-slot=property-item][data-wide]]:border-s-0 [&>[data-slot=property-item][data-wide]]:px-0',
+    // A whole-row field (`wide`: a nested list, a long text): a line above it, none on its left; its padding as the
+    // other fields', so its label lines up with theirs.
+    '[&>[data-slot=property-item][data-wide]]:col-span-full! [&>[data-slot=property-item][data-wide]]:border-s-0',
 ].join(' ');
 
 /**
