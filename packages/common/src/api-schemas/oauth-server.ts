@@ -69,6 +69,7 @@ export const OAuthAuthorizationServerMetadataSchema = z
         client_id_metadata_document_supported: z.boolean().optional(),
         authorization_response_iss_parameter_supported: z.boolean().optional(),
         device_authorization_endpoint: z.string().optional(),
+        prompt_values_supported: z.array(z.string()).optional(),
     })
     .meta({ id: 'OAuthAuthorizationServerMetadata' });
 
@@ -92,6 +93,10 @@ const oauthAuthorizeQueryFields = {
     code_challenge_method: z.literal('S256'),
     account_id: z.string().optional(),
     project_id: z.string().optional(),
+    prompt: z.string().optional().meta({
+        description:
+            'OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value.',
+    }),
 };
 
 export const OAuthAuthorizeQuerySchema = z.strictObject(oauthAuthorizeQueryFields).meta({ id: 'OAuthAuthorizeQuery' });
@@ -108,6 +113,16 @@ export const OAuthAuthorizationRequestGeneratedAppSchema = z
         deployment_alias: z.string().optional(),
     })
     .meta({ id: 'OAuthAuthorizationRequestGeneratedApp' });
+
+export const OAuthAutoApprovalSchema = z
+    .strictObject({
+        project_id: z.string(),
+        granted_scopes: z.array(z.string()).meta({
+            description:
+                'The scopes to approve: those requested that the user may grant on this project, never an optional one.',
+        }),
+    })
+    .meta({ id: 'OAuthAutoApproval' });
 
 export const OAuthAuthorizationRequestSchema = z
     .strictObject({
@@ -143,9 +158,9 @@ export const OAuthAuthorizationRequestSchema = z
             description:
                 'False when the authorization server has determined this client may be approved without showing a consent screen. Absent or true means consent must be collected from the user. Granted scopes are clamped to the user permissions by the server in either case, so this controls only whether the user is prompted.',
         }),
-        consent_project_id: z.string().optional().meta({
+        auto_approve: OAuthAutoApprovalSchema.optional().meta({
             description:
-                'The project consent_required was decided for: the project an app client is bound to for this user, or the session project. Approving another project needs its own decision.',
+                'Set when the authorization server has decided this request for the signed-in user: the consent page approves it on this project without showing anything. Absent means the user decides on the consent screen.',
         }),
         status: OAuthAuthorizationRequestStatusSchema,
         created_at: z.string(),
