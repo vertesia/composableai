@@ -12,8 +12,9 @@ interface DataTableRowProps {
 }
 
 /**
- * A row of a `DataTable`, in its header or its body. Body rows are separated by a line, react to
- * hover, and show when they are selected or highlighted; a row that becomes selected scrolls into view.
+ * A row of a `DataTable`, in its header or its body. Body rows are separated by a line, react to hover when they
+ * do something (`onClick`), and show when they are selected or highlighted; a row that becomes selected scrolls
+ * into view.
  */
 export function DataTableRow({ children, selected, highlighted, onClick }: DataTableRowProps) {
     const ref = useRef<HTMLTableRowElement>(null);
@@ -34,7 +35,9 @@ export function DataTableRow({ children, selected, highlighted, onClick }: DataT
             onClick={onClick}
             className={cn(
                 'group',
-                '[tbody>&]:border-b [tbody>&]:border-border [tbody>&]:last:border-b-0 [tbody>&:not([data-state=selected])]:hover:bg-mixer-muted/50',
+                '[tbody>&]:border-b [tbody>&]:border-border [tbody>&]:last:border-b-0',
+                // Only a row that does something reacts to hover: a read-only row lit up would look clickable.
+                onClick && '[tbody>&:not([data-state=selected])]:hover:bg-mixer-muted/50',
                 // Selected (open in a preview): a very light blue, which stays distinct from the grey of hover
                 // (hover leaves a selected row alone: the row just clicked is under the pointer).
                 'data-[state=selected]:bg-info data-[highlighted]:bg-info',

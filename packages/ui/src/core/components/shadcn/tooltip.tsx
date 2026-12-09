@@ -87,7 +87,9 @@ export function VTooltip({
                     if (!suppressRef.current) setOpen(v);
                 }}
             >
-                <TooltipTrigger className="cursor-pointer" asChild={asChild}>
+                {/* A tooltip alone does not make its trigger clickable: a trigger of its own (not `asChild`) keeps the
+                    cursor around it (a pointer in a clickable row, the arrow elsewhere). */}
+                <TooltipTrigger className={asChild ? 'cursor-pointer' : 'cursor-[inherit]'} asChild={asChild}>
                     {children}
                 </TooltipTrigger>
                 <TooltipContent side={placement} className={`max-w-${size} ${className ?? ''}`.trim()}>
