@@ -53,12 +53,16 @@ describe('ViewsApi', () => {
 
         await client.views.catalog.listSystem();
         await client.views.catalog.listSystem({ tag: 'documents' });
+        await client.views.catalog.listApp('crm');
         await client.views.catalog.resolve('sys:ContentLibrary');
+        await client.views.catalog.resolve('app:crm:pipeline');
 
         expect(requests.map((request) => request.url)).toEqual([
             'https://studio.example.com/api/v1/views/catalog/system?',
             'https://studio.example.com/api/v1/views/catalog/system?tag=documents',
+            'https://studio.example.com/api/v1/views/catalog/apps/crm?',
             'https://studio.example.com/api/v1/views/catalog/resolve/sys%3AContentLibrary',
+            'https://studio.example.com/api/v1/views/catalog/resolve/app%3Acrm%3Apipeline',
         ]);
     });
 });

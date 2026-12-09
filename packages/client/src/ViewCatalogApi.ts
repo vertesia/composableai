@@ -12,7 +12,15 @@ export class ViewCatalogApi extends ApiTopic {
         return this.get('/system', { query });
     }
 
-    /** Retrieve a View defined in code by its id, such as `sys:ContentLibrary`. */
+    /**
+     * List the Views an app defines in code. The app is asked for them, so this can be slow. Their ids have the form
+     * `app:<app-name>:<id>`.
+     */
+    listApp(appName: string, query: ViewCatalogQuery = {}): Promise<InCodeViewDefinition[]> {
+        return this.get(`/apps/${encodeURIComponent(appName)}`, { query });
+    }
+
+    /** Retrieve a View defined in code by its id, such as `sys:ContentLibrary` or `app:crm:pipeline`. */
     resolve(id: string): Promise<InCodeViewDefinition> {
         return this.get(`/resolve/${encodeURIComponent(id)}`);
     }
