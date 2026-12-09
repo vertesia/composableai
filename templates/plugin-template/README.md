@@ -841,28 +841,35 @@ restore the last project for that account. These settings select a workspace; th
 | ------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | App gateway subdomain           | Gateway-owned OAuth and HttpOnly cookie session | Gateway publishes the app metadata from its manifest                   |
 | Vercel / independent HTTPS host | Browser authorization code + PKCE               | Public metadata document, or an explicitly registered public client ID |
-| Developer localhost             | Browser authorization code + PKCE               | Registered public development client ID required                       |
+| Developer localhost             | Browser authorization code + PKCE               | The app's client ID, with localhost sign-in allowed                    |
 | Embedded in Studio              | Host-provided app-scoped token                  | Host authentication takes precedence                                   |
 
 #### Local development
 
-Ask an account admin to create a public client in **Apps Accessing Vertesia** on the environment
-selected by `VITE_VERTESIA_STS_URL`. Use authorization code + PKCE, `token_endpoint_auth_method=none`,
-and allow the app's permissions. Set them as the client's **default scopes** too: the app asks for its
-client's default scopes, and a client registered with none signs people in with no project data access.
-Enable the refresh-token grant and `offline_access` when the app requests session renewal. A client ID
-is public configuration; no client secret belongs in a `VITE_*` variable.
-
-Set the client ID and callback in `.env.app.local`, then restart `pnpm dev`:
+In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
+which the token service accepts on any port. Install the app in the project you develop against, then set
+the client ID shown in the installed app's settings in `.env.app.local` and restart `pnpm dev`:
 
 ```dotenv
-VITE_OAUTH_CLIENT_ID=my-app-development
-VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
-# Optional: otherwise the client's registered default scopes apply.
+VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
+# Optional: development defaults to https://localhost:<port>/.
+# VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
+# Optional: otherwise the client's registered scopes, from the app's permissions, apply.
 # VITE_OAUTH_SCOPES=openid profile account:member content:read offline_access
 ```
 
-Register that callback with the client. The template's default Vite server uses HTTPS. If running
+`VITE_APP_NAME` must be the name of the app this client belongs to. The token service grants the signed-in
+user the client's app alone, and the page looks for `VITE_APP_NAME` among the apps it was granted: with
+another app's client, sign-in succeeds and the app shows **Access Denied** with no project to choose from.
+
+A public client that an account admin registers in **Apps Accessing Vertesia** also works. Use
+authorization code + PKCE and `token_endpoint_auth_method=none`, allow the app's permissions and set them
+as the client's **default scopes** too: the app asks for its client's default scopes, and a client
+registered with none signs people in with no project data access. Enable the refresh-token grant and
+`offline_access` when the app requests session renewal. A client ID is public configuration; no client
+secret belongs in a `VITE_*` variable.
+
+For a client registered by hand, register the callback with it. The template's default Vite server uses HTTPS. If running
 with `DEV_MODE=1`, use `http://localhost:5173/` instead; HTTP is allowed for bare loopback callbacks.
 Match the scheme, hostname and path. Token Server permits varying ports for loopback callbacks,
 but the browser's configured callback must still match the app's actual origin. Development defaults

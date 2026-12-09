@@ -223,20 +223,31 @@ Restart Vite after changing local settings; rebuild and redeploy after changing 
 runtime authentication configuration takes precedence over build settings, and embedded apps retain
 host-token authentication.
 
-For localhost, ask an account admin to create a public OAuth client in **Apps Accessing Vertesia**
-on the selected STS environment, with authorization code + PKCE and `token_endpoint_auth_method=none`.
-Allow the app's permissions and register its callback. Configure `.env.app.local`:
+The app signs in with its own OAuth client, which Vertesia creates from the app record:
+
+1. In the app's settings in Vertesia, turn on **Allow localhost sign-in**. It registers
+   `https://localhost/`, which the token service accepts on any port. Add the deployment's callback too,
+   such as `https://your-app.vercel.app/app`; wildcard callbacks are rejected.
+2. Install the app in the project you develop against, and copy the client ID shown in the installed app's
+   settings.
+3. Set it in `.env.app.local` for local development, or in the deployment's build environment:
 
 ```dotenv
-VITE_OAUTH_CLIENT_ID=my-app-development
-VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
+VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
+# Optional: development defaults to https://localhost:<port>/, built apps to /app.
+# VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
 ```
 
-For Vercel, keep the template's public CIMD endpoint and routing, or set a separate registered public
-client ID through `VITE_OAUTH_CLIENT_ID` in the deployment's build environment. Register
-`https://your-app.vercel.app/app` as its callback, or set `VITE_OAUTH_REDIRECT_URI` to another
-same-origin callback. No client secret belongs in the browser. See the README's standalone
-authentication section for the complete hosting matrix, scope settings and preview callback rules.
+`VITE_APP_NAME` must be the name of the app this client belongs to. The token service knows the app only
+from the client ID, and grants the signed-in user that app alone; the page then looks for `VITE_APP_NAME`
+among the apps it was granted. With the client of one app and the name of another, sign-in succeeds and
+the app shows **Access Denied** with no project to choose from. The app must also be installed in the
+project you select.
+
+Use the same client ID for every deployment and installation of the app. No client secret belongs in the
+browser. To use a public client registered in **Apps Accessing Vertesia** instead, or the template's
+metadata endpoint (`api/oauth-client.ts`, never selected automatically), see the README's standalone
+authentication section, which also covers scope settings and preview callback rules.
 
 Keep the required `VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, and `VITE_VERTESIA_STS_URL`.
 
@@ -460,7 +471,9 @@ Vite, and entry-point updates. Routine branding should no longer require changes
 **Why do I still see an account/project selector?**
 Check that `Env.init` receives `import.meta.env`, that the dev server was restarted, and that URL
 parameters are not overriding the defaults. An access-denied selector can also mean the configured
-project does not have the app installed or the current user lacks access.
+project does not have the app installed or the current user lacks access. If it offers no project at all,
+check that `VITE_APP_NAME` is the name of the app whose client ID is in `VITE_OAUTH_CLIENT_ID`: an app that
+signs in with another app's client is granted that other app, not itself.
 
 **Does my Vercel, self-hosted, or localhost tool server need the service runtime changes?**
 No. The sandboxed runtime only hosts AppGen service versions on Vertesia. Self-hosted tool servers run
