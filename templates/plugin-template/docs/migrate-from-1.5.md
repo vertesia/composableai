@@ -228,8 +228,10 @@ The app signs in with its own OAuth client, which Vertesia creates from the app 
 1. In the app's settings in Vertesia, turn on **Allow localhost sign-in**. It registers
    `https://localhost/`, which the token service accepts on any port. Add the deployment's callback too,
    such as `https://your-app.vercel.app/app`; wildcard callbacks are rejected.
+   Only a signed-in Vertesia session can change these settings; the CLI cannot.
 2. Install the app in the project you develop against, and copy the client ID shown in the installed app's
-   settings.
+   settings, or print it with the CLI:
+   `vertesia apps get-installation <your-app> | jq -r .oauth_client_id` (`null` until step 1 is done).
 3. Set it in `.env.app.local` for local development, or in the deployment's build environment:
 
 ```dotenv
@@ -273,6 +275,9 @@ To skip manual workspace selection during development, add:
 VITE_VERTESIA_ACCOUNT_ID=your-vertesia-account-id
 VITE_VERTESIA_PROJECT_ID=your-vertesia-project-id
 ```
+
+`vertesia profiles show <profile> | jq -r '.account, .project'` prints the account and project of a CLI
+profile, and `vertesia projects` lists the projects you can use with their IDs.
 
 These are Vertesia IDs, distinct from the Firebase project ID. Explicit URL selections (`?a=...&p=...`)
 override the entire configured pair; otherwise configured IDs take precedence over browser history.

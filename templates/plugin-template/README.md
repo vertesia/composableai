@@ -84,6 +84,35 @@ Where `manifest.json` describes your app:
 
 The `--install` flag installs the app in the current project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
 
+To sign in to the app from `pnpm dev`, open the app's settings in Vertesia and turn on **Allow localhost
+sign-in**. Vertesia then registers an OAuth client for the app, whose ID the app needs in
+`.env.app.local` (see [Local development](#local-development)). Only a signed-in Vertesia session can
+change sign-in settings, so the CLI cannot turn this on.
+
+Then read the values for `.env.app.local` with the CLI:
+
+```bash
+vertesia profiles list                         # your CLI profiles
+vertesia profiles show <profile>               # the profile's account and project IDs
+vertesia projects                              # the projects you can use, with their IDs
+vertesia apps get-installation my-plugin       # the installation; oauth_client_id is the app's client ID
+```
+
+Or write them in one step:
+
+```bash
+PROFILE=<profile>
+{
+  vertesia profiles show "$PROFILE" \
+    | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
+  vertesia -p "$PROFILE" apps get-installation my-plugin \
+    | jq -r '"VITE_OAUTH_CLIENT_ID=\(.oauth_client_id)"'
+} >> .env.app.local
+```
+
+`oauth_client_id` is `null` until localhost sign-in is allowed. The app must be installed in the profile's
+project, the one you develop against.
+
 Once created, keep the app name in `.env.app`:
 
 ```bash
@@ -828,6 +857,9 @@ VITE_VERTESIA_ACCOUNT_ID=your-account-id
 VITE_VERTESIA_PROJECT_ID=your-project-id
 ```
 
+`vertesia profiles show <profile> | jq -r '.account, .project'` prints the account and project of a CLI
+profile, and `vertesia projects` lists the projects you can use with their IDs.
+
 They also work as build defaults on Vercel. These are Vertesia workspace IDs;
 `VITE_FIREBASE_PROJECT_ID` identifies the Firebase authentication project instead.
 Explicit `?a=...&p=...` URL selections take precedence over this entire configured pair.
@@ -848,7 +880,8 @@ restore the last project for that account. These settings select a workspace; th
 
 In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
 which the token service accepts on any port. Install the app in the project you develop against, then set
-the client ID shown in the installed app's settings in `.env.app.local` and restart `pnpm dev`:
+the client ID shown in the installed app's settings in `.env.app.local` and restart `pnpm dev`. The CLI
+prints it too: `vertesia apps get-installation my-plugin | jq -r .oauth_client_id`.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
