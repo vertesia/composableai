@@ -5,16 +5,21 @@ import {
     FilterBar,
     FilterBtn,
     FilterClear,
+    FilterDateButton,
     type FilterGroup,
+    FilterGroupButton,
     FilterProvider,
 } from '@vertesia/ui/core';
-import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { ListCount, ListRefreshButton, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
+import { Fragment, useState } from 'react';
+import { useUITranslation } from '../../i18n/index.js';
+import { type InteractionChoice, runSearchTarget } from './runSearchTarget';
 import {
     createSearchQueryKeyGuard,
     filterValueToQueryValue,
     type SearchInterface,
     setSearchQueryValue,
+    unwrapFilterOptionValue,
 } from './utils/SearchInterface';
 import { VEnvironmentFacet } from './utils/VEnvironmentFacet';
 import { VInteractionFacet } from './utils/VInteractionFacet';
@@ -126,21 +131,13 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
         customFilterGroups.push(finishReasonFilterGroup);
     }
 
-    const dateAfterFilterGroup = {
-        name: 'start',
-        placeholder: 'Date After',
+    // One date range, as the Objects list's (its own "Date" button): the search's start and end.
+    customFilterGroups.push({
+        name: 'date',
+        placeholder: 'Date',
         type: 'date' as const,
-        multiple: false,
-    };
-    customFilterGroups.push(dateAfterFilterGroup);
-
-    const dateBeforeFilterGroup = {
-        name: 'end',
-        placeholder: 'Date Before',
-        type: 'date' as const,
-        multiple: false,
-    };
-    customFilterGroups.push(dateBeforeFilterGroup);
+        multiple: true,
+    });
 
     const workflowRunIdFilterGroup = {
         name: 'workflow_run_ids',
@@ -175,6 +172,12 @@ export function useRunsFilterHandler(search: SearchInterface<RunSearchQuery>) {
 
         newFilters.forEach((filter) => {
             if (filter.value && filter.value.length > 0) {
+                if (filter.name === 'date') {
+                    const [start, end] = runDateRange(filter);
+                    setSearchQueryValue(search, 'start', start);
+                    setSearchQueryValue(search, 'end', end);
+                    return;
+                }
                 if (!isRunFilterName(filter.name)) {
                     return;
                 }
@@ -197,6 +200,19 @@ export function useRunsFilterHandler(search: SearchInterface<RunSearchQuery>) {
     };
 }
 
+/**
+ * A date filter's range as the search's start and end: from the first day's start to the last day's end; a single
+ * day, that whole day.
+ */
+function runDateRange(filter: BaseFilter): [string | undefined, string | undefined] {
+    const values = (filter.value as unknown[]).map((value) => String(unwrapFilterOptionValue(value)));
+    const start = values[0];
+    if (!start) return [undefined, undefined];
+    if (values[1]) return [start, values[1]];
+    const end = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000 - 1);
+    return [start, end.toISOString()];
+}
+
 // Legacy component for backward compatibility
 export function RunsFacetsNav({
     facets,
@@ -207,6 +223,7 @@ export function RunsFacetsNav({
     setFilters: controlledSetFilters,
     filterGroups: controlledFilterGroups,
 }: RunsFacetsNavProps) {
+    const { t } = useUITranslation();
     const [internalFilters, setInternalFilters] = useState<BaseFilter[]>([]);
     const internalFilterGroups = useRunsFilterGroups(facets);
     const handleFilterLogic = useRunsFilterHandler(search);
@@ -231,38 +248,95 @@ export function RunsFacetsNav({
         void search.search();
     };
 
+    // The search field: a run's id, or an interaction's name, turned into the filter that finds them.
+    const [text, setText] = useState('');
+    const [choices, setChoices] = useState<InteractionChoice[]>();
+    const [noMatch, setNoMatch] = useState(false);
+    const withFilter = (name: 'run_ids' | 'interaction', value: string, label: string) =>
+        handleFilterChange((current) => [
+            ...current.filter((filter) => filter.name !== 'run_ids' && filter.name !== 'interaction'),
+            { name, type: name === 'run_ids' ? 'text' : 'select', value: [{ value, label }] },
+        ]);
+    const submitSearch = () => {
+        const target = runSearchTarget(text, facets.interactions);
+        setChoices(undefined);
+        setNoMatch(target.kind === 'none' && text.trim() !== '');
+        if (target.kind === 'run') withFilter('run_ids', target.id, target.id);
+        else if (target.kind === 'interactions' && target.choices.length === 1) {
+            const [only] = target.choices;
+            withFilter('interaction', only.id, only.label);
+        } else if (target.kind === 'interactions') setChoices(target.choices);
+    };
+    // Emptying the field shows every run again: the filters it set go.
+    const clearSearch = () => {
+        setChoices(undefined);
+        setNoMatch(false);
+        handleFilterChange((current) =>
+            current.filter((filter) => filter.name !== 'run_ids' && filter.name !== 'interaction'),
+        );
+    };
+
     return (
         <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={handleFilterChange}>
-            <div className="gap-2 items-center w-full">
-                <div className="flex justify-between mb-1">
-                    <FilterBtn />
-                    <div className="flex justify-end">
-                        {!selectionCount && (
-                            <div className="flex items-center justify-between px-2 py-1">
-                                <div className="text-sm text-muted">
-                                    {search.initialized ? `${search.totalCount} calls` : 'Loading calls...'}
-                                </div>
-                            </div>
+            {/* As the Objects list's toolbar: the filters on the left, their chips under them; the count (or the
+                selection's actions), then refresh on the right. */}
+            <ListToolbar
+                actions={
+                    <>
+                        {/* No count when the server gave none (the count timed out on a large project). */}
+                        {!selectionCount && search.initialized && typeof search.totalCount === 'number' && (
+                            <ListCount>{t('facets.runCount', { count: search.totalCount })}</ListCount>
                         )}
-                        {actions && actions.length > 0 ? (
-                            <div className="flex items-center gap-2 mb-1 me-2">
-                                {actions.map((action, index) => (
-                                    <div key={`action-${index}`}>{action}</div>
-                                ))}
-                            </div>
-                        ) : null}
-                        <Button onClick={handleRefetch} variant="outline" title="Refresh">
-                            <RefreshCw className="size-5" />
-                        </Button>
-                    </div>
-                </div>
-                {filters.length > 0 && (
-                    <div className="flex items-center gap-2 mb-1">
-                        <FilterBar />
-                        <FilterClear />
+                        {actions?.map((action, index) => (
+                            <Fragment key={index}>{action}</Fragment>
+                        ))}
+                        <ListRefreshButton onRefresh={handleRefetch} />
+                    </>
+                }
+            >
+                <ListSearchField
+                    value={text}
+                    onChange={(next) => {
+                        setText(next);
+                        setNoMatch(false);
+                    }}
+                    onSubmit={submitSearch}
+                    onClear={clearSearch}
+                    placeholder={t('facets.runSearchPlaceholder')}
+                />
+                {/* The main filters shown directly, as the Objects list's; the others stay in Filter. */}
+                <FilterGroupButton name="interaction" />
+                <FilterGroupButton name="status" />
+                <FilterGroupButton name="model" />
+                <FilterGroupButton name="environment" />
+                <FilterDateButton />
+                <FilterBtn />
+                <FilterClear />
+                {/* Several interactions hold the text: the user picks one; none: said so. On their own line, as the
+                    filter chips. */}
+                {choices && (
+                    <div className="flex w-full flex-wrap items-center gap-2 text-sm">
+                        <span className="text-muted">{t('facets.runSearchChoose')}</span>
+                        {choices.slice(0, 8).map((choice) => (
+                            <Button
+                                key={choice.id}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setChoices(undefined);
+                                    withFilter('interaction', choice.id, choice.label);
+                                }}
+                            >
+                                {choice.label}
+                            </Button>
+                        ))}
                     </div>
                 )}
-            </div>
+                {noMatch && (
+                    <p className="w-full text-muted text-sm">{t('facets.runSearchNoMatch', { text: text.trim() })}</p>
+                )}
+                <FilterBar />
+            </ListToolbar>
         </FilterProvider>
     );
 }
