@@ -22,6 +22,8 @@ https://my-app.vercel.app/app, exactly: wildcards are refused.
 Changing callbacks needs the app:manage permission. A server that does not accept the change from the
 CLI answers 403: change the callbacks in the app's settings in Vertesia instead.
 
+"list" also prints the app's client ID, the value of VITE_OAUTH_CLIENT_ID.
+
 Examples:
   vertesia apps callbacks list my-app
   vertesia apps callbacks add my-app ${LOCALHOST_CALLBACK}
@@ -63,13 +65,28 @@ function refusal(error: unknown, app: AppManifest): Error {
     return error instanceof Error ? error : new Error(errorMessage(error));
 }
 
-function printCallbacks(app: AppManifest): void {
+/**
+ * The client ID of the app's OAuth client, which `VITE_OAUTH_CLIENT_ID` takes. `undefined` until the app has a
+ * callback, or when the server does not say.
+ */
+export async function appClientId(client: VertesiaClient, app: AppManifest): Promise<string | undefined> {
+    if (!appCallbacks(app).length) return undefined;
+    try {
+        return (await client.apps.getOAuthClient(app.id)).client_id;
+    } catch (error: unknown) {
+        if (hasStatus(error, 404) || hasStatus(error, 409)) return undefined;
+        throw error;
+    }
+}
+
+function printCallbacks(app: AppManifest, clientId?: string): void {
     const callbacks = appCallbacks(app);
     console.log(
         callbacks.length
             ? `The app ${app.name} signs people in with the callbacks:\n${callbacks.map((url) => `  ${url}`).join('\n')}`
             : `The app ${app.name} has no callbacks: it signs nobody in outside Vertesia.`,
     );
+    if (clientId) console.log(`Client ID (VITE_OAUTH_CLIENT_ID): ${clientId}`);
 }
 
 async function changeCallbacks(
@@ -78,7 +95,7 @@ async function changeCallbacks(
     urls: readonly string[],
     change: 'add' | 'remove',
 ): Promise<void> {
-    checkCallbackUrls(urls);
+    if (change === 'add') checkCallbackUrls(urls);
     const app = await findApp(client, appIdOrName);
     const callbacks = appCallbacks(app);
     const present = new Set(callbacks);
@@ -111,7 +128,7 @@ async function changeCallbacks(
         `${colors.green('✓')} ${change === 'add' ? 'Added' : 'Removed'} ${changed.join(', ')} ` +
             `${change === 'add' ? 'to' : 'from'} the app ${updated.name}.`,
     );
-    printCallbacks(updated);
+    printCallbacks(updated, await appClientId(client, updated));
 }
 
 export function registerAppCallbacksCommands(apps: Command, program: Command): void {
@@ -121,15 +138,19 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
         .addHelpText('after', CALLBACKS_HELP);
     callbacks
         .command('list <app>')
-        .description("List the app's callback URLs. <app> is the app's name or id")
-        .option('--json', 'Print the app name and its callbacks as JSON')
+        .description("List the app's callback URLs and its client ID. <app> is the app's name or id")
+        .option('--json', 'Print the app name, its callbacks and its client ID as JSON')
         .action(async (app: string, options: { json?: boolean }) => {
-            const record = await findApp(await getClient(program), app);
+            const client = await getClient(program);
+            const record = await findApp(client, app);
+            const clientId = await appClientId(client, record);
             if (options.json) {
-                console.log(JSON.stringify({ app: record.name, callbacks: appCallbacks(record) }));
+                console.log(
+                    JSON.stringify({ app: record.name, callbacks: appCallbacks(record), client_id: clientId ?? null }),
+                );
                 return;
             }
-            printCallbacks(record);
+            printCallbacks(record, clientId);
         });
     callbacks
         .command('add <app> <url...>')

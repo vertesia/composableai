@@ -68,6 +68,7 @@ beforeEach(() => {
                 if (updateError) return Response.json({ message: updateError.message }, { status: updateError.status });
                 return Response.json({ ...record, ...body, edit_revision: record.edit_revision + 1 });
             }
+            if (path.endsWith('/oauth-client')) return Response.json({ client_id: 'vts_my_app' });
             if (path.endsWith('/apps')) return Response.json([record]);
             return Response.json({});
         }),
@@ -99,12 +100,19 @@ describe('apps callbacks add', () => {
             expected_edit_revision: 4,
         });
         expect(printed()).toContain('Added https://localhost/ to the app my-app');
+        expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
     });
 
     it('keeps the other sign-in settings of the client', async () => {
         const withConsent = { ...record, oauth_client: { ...record.oauth_client, require_consent: true } };
         const update = vi.fn(async (_id: string, payload: object) => ({ ...withConsent, ...payload }));
-        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [withConsent]), update } });
+        mocks.getClient.mockResolvedValue({
+            apps: {
+                list: vi.fn(async () => [withConsent]),
+                update,
+                getOAuthClient: vi.fn(async () => ({ client_id: 'c' })),
+            },
+        });
 
         await command('add', 'my-app', 'https://localhost/');
 
@@ -122,7 +130,13 @@ describe('apps callbacks add', () => {
     it('creates the client for an app without callbacks', async () => {
         const { oauth_client: _client, ...noClient } = record;
         const update = vi.fn(async (_id: string, payload: object) => ({ ...noClient, ...payload }));
-        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [noClient]), update } });
+        mocks.getClient.mockResolvedValue({
+            apps: {
+                list: vi.fn(async () => [noClient]),
+                update,
+                getOAuthClient: vi.fn(async () => ({ client_id: 'c' })),
+            },
+        });
 
         await command('add', 'my-app', 'https://localhost/');
 
@@ -166,7 +180,9 @@ describe('apps callbacks remove', () => {
             oauth_client: { redirect_uris: ['https://my-app.example.com/app', 'https://localhost/'] },
         };
         const update = vi.fn(async (_id: string, payload: object) => ({ ...two, ...payload }));
-        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [two]), update } });
+        mocks.getClient.mockResolvedValue({
+            apps: { list: vi.fn(async () => [two]), update, getOAuthClient: vi.fn(async () => ({ client_id: 'c' })) },
+        });
 
         await command('remove', 'my-app', 'https://localhost/');
 
@@ -174,6 +190,39 @@ describe('apps callbacks remove', () => {
             'app-1',
             expect.objectContaining({ oauth_client: { redirect_uris: ['https://my-app.example.com/app'] } }),
         );
+    });
+
+    it('removes a registered callback that is not an http(s) URL', async () => {
+        const native = {
+            ...record,
+            oauth_client: { redirect_uris: ['https://my-app.example.com/app', 'com.example.app:/callback'] },
+        };
+        const update = vi.fn(async (_id: string, payload: object) => ({ ...native, ...payload }));
+        mocks.getClient.mockResolvedValue({
+            apps: {
+                list: vi.fn(async () => [native]),
+                update,
+                getOAuthClient: vi.fn(async () => ({ client_id: 'c' })),
+            },
+        });
+
+        await command('remove', 'my-app', 'com.example.app:/callback');
+
+        expect(update).toHaveBeenCalledWith(
+            'app-1',
+            expect.objectContaining({ oauth_client: { redirect_uris: ['https://my-app.example.com/app'] } }),
+        );
+    });
+
+    it('lists no client ID for an app without callbacks', async () => {
+        const { oauth_client: _client, ...noClient } = record;
+        const getOAuthClient = vi.fn();
+        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [noClient]), getOAuthClient } });
+
+        await command('list', 'my-app', '--json');
+
+        expect(JSON.parse(printed())).toEqual({ app: 'my-app', callbacks: [], client_id: null });
+        expect(getOAuthClient).not.toHaveBeenCalled();
     });
 
     it('refuses to remove the last callback', async () => {
@@ -191,6 +240,10 @@ describe('apps callbacks list', () => {
 
         vi.mocked(console.log).mockClear();
         await command('list', 'my-app', '--json');
-        expect(JSON.parse(printed())).toEqual({ app: 'my-app', callbacks: ['https://my-app.example.com/app'] });
+        expect(JSON.parse(printed())).toEqual({
+            app: 'my-app',
+            callbacks: ['https://my-app.example.com/app'],
+            client_id: 'vts_my_app',
+        });
     });
 });

@@ -886,7 +886,7 @@ use the app's settings there.
 
 Install the app in the project you develop against, then set
 the client ID shown in the installed app's settings in `.env.app.local` and restart `pnpm dev`. The CLI
-prints it too: `vertesia apps get-installation my-plugin | jq -r .oauth_client_id`.
+prints it too: `vertesia apps callbacks list my-plugin`, or `--json | jq -r .client_id`.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
