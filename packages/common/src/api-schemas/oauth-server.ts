@@ -158,9 +158,9 @@ export const OAuthAuthorizationRequestSchema = z
             description:
                 'False when the authorization server has determined this client may be approved without showing a consent screen. Absent or true means consent must be collected from the user. Granted scopes are clamped to the user permissions by the server in either case, so this controls only whether the user is prompted.',
         }),
-        auto_approve: OAuthAutoApprovalSchema.optional().meta({
+        auto_approve: OAuthAutoApprovalSchema.nullable().optional().meta({
             description:
-                'Set when the authorization server has decided this request for the signed-in user: the consent page approves it on this project without showing anything. Absent means the user decides on the consent screen.',
+                'The decision of the authorization server for the signed-in user, on an authenticated lookup. An object: the consent page approves the request on this project with these scopes without showing anything. null: the user decides on the consent screen. Absent: the server does not decide (an unauthenticated lookup, or a server that predates this field).',
         }),
         status: OAuthAuthorizationRequestStatusSchema,
         created_at: z.string(),
