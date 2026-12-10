@@ -119,6 +119,17 @@ function printable(value: string): string {
         .join('');
 }
 
+/**
+ * JSON with the C1 control characters escaped as well: JSON.stringify escapes only those below U+0020, and a terminal
+ * reading the output would act on the others. A JSON parser reads the escapes back as the original characters.
+ */
+function printableJson(value: unknown): string {
+    return JSON.stringify(value).replace(
+        /[\u007f-\u009f]/g,
+        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+    );
+}
+
 function printableList(urls: readonly string[]): string {
     return urls.map(printable).join(', ');
 }
@@ -234,7 +245,7 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
             const registration = await appRegistration(client, record);
             if (options.json) {
                 console.log(
-                    JSON.stringify({
+                    printableJson({
                         app: record.name,
                         callbacks: appCallbacks(record),
                         registered_callbacks: registration?.redirect_uris ?? null,

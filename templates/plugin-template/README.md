@@ -116,7 +116,9 @@ string: the port is not compared, so `https://localhost/` (recommended) and `htt
 environment, override those four in `.env.app.local` too, or sign-in goes to a token service that does not know the
 client. An installation made with an older,
 per-installation client keeps its own client ID, which `apps callbacks list` does not show: copy the
-`oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin` instead. The app must be
+`oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin` instead.
+Reading the client ID needs `app:manage` in the account that publishes the app: without it, `apps callbacks list`
+shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one, or ask the app's publisher. The app must be
 installed in the profile's project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:
@@ -864,7 +866,7 @@ VITE_VERTESIA_PROJECT_ID=your-project-id
 ```
 
 `vertesia profiles show <profile> | jq -r '.account, .project'` prints the account and project of a CLI
-profile, and `vertesia projects` lists the projects you can use with their IDs.
+profile, and `vertesia -p <profile> projects` lists the projects you can use with their IDs.
 
 They also work as build defaults on Vercel. These are Vertesia workspace IDs;
 `VITE_FIREBASE_PROJECT_ID` identifies the Firebase authentication project instead.
@@ -895,6 +897,8 @@ the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia -p "$P
 the app's shared client ID and says when its client is disabled; with `--json`, use `client_id` only when
 `client_status` is `active` and `standalone_sign_in` is `true`. An installation made with an older, per-installation client keeps its own: copy the
 `oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin`.
+Reading the client ID needs `app:manage` in the account that publishes the app: without it, `apps callbacks list`
+shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one, or ask the app's publisher.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
