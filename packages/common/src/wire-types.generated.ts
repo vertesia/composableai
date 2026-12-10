@@ -7155,7 +7155,7 @@ export type ProjectTagQuery = ProjectTagQueryFromSchema;
 export type ListProjectsQuery = ListProjectsQueryFromSchema;
 export type ModelDefault = {
     environment: string;
-    model: string;
+    model?: string | undefined;
 };
 export type ModalityDefaults = {
     image?: ModelDefault | undefined;
