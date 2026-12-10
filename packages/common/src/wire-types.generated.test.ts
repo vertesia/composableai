@@ -1349,6 +1349,10 @@ interface Checks {
         W.CostModelPricesQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostModelPricesQuerySchema>
     >;
+    CostUsedPricingQuery: Same<
+        W.CostUsedPricingQuery,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingQuerySchema>
+    >;
     CostExportQuery: Same<
         W.CostExportQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostExportQuerySchema>
@@ -1374,6 +1378,10 @@ interface Checks {
     CostAnalyticsResponse: Same<
         W.CostAnalyticsResponse,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostAnalyticsResponseSchema>
+    >;
+    CostUsedPricingResponse: Same<
+        W.CostUsedPricingResponse,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingResponseSchema>
     >;
     CostRunPriceQuery: Same<
         W.CostRunPriceQuery,
@@ -2026,6 +2034,22 @@ interface Checks {
     EnableEnvironmentModelPayload: Same<
         W.EnableEnvironmentModelPayload,
         z.infer<typeof import('./api-schemas/environment.js').EnableEnvironmentModelPayloadSchema>
+    >;
+    EnvironmentSpendLimitPayload: Same<
+        W.EnvironmentSpendLimitPayload,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
+    >;
+    EnvironmentSpendLimitReason: Same<
+        W.EnvironmentSpendLimitReason,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitReasonSchema>
+    >;
+    EnvironmentVertesiaSpendLimit: Same<
+        W.EnvironmentVertesiaSpendLimit,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentVertesiaSpendLimitSchema>
+    >;
+    EnvironmentSpendStatus: Same<
+        W.EnvironmentSpendStatus,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendStatusSchema>
     >;
     MigrateInteractionsPayload: Same<
         W.MigrateInteractionsPayload,
@@ -2699,6 +2723,10 @@ interface Checks {
         W.OAuthAuthorizationRequestGeneratedApp,
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAuthorizationRequestGeneratedAppSchema>
     >;
+    OAuthAutoApproval: Same<
+        W.OAuthAutoApproval,
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAutoApprovalSchema>
+    >;
     OAuthLoginPayload: Same<
         W.OAuthLoginPayload,
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginPayloadSchema>
@@ -3299,7 +3327,6 @@ interface Checks {
         W.VectorSearchQuery,
         z.infer<typeof import('./api-schemas/content.js').VectorSearchQuerySchema>
     >;
-    SearchDiversity: Same<W.SearchDiversity, z.infer<typeof import('./api-schemas/content.js').SearchDiversitySchema>>;
     PromptSearchQuery: Same<
         W.PromptSearchQuery,
         z.infer<typeof import('./api-schemas/prompt.js').PromptSearchQuerySchema>
@@ -5020,6 +5047,7 @@ interface Checks {
         W.ViewExperienceListQuery,
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceListQuerySchema>
     >;
+    ViewCatalogQuery: Same<W.ViewCatalogQuery, z.infer<typeof import('./api-schemas/views.js').ViewCatalogQuerySchema>>;
     ExecuteViewRequest: Same<
         W.ExecuteViewRequest,
         z.infer<typeof import('./api-schemas/view-execution.js').ExecuteViewRequestSchema>
@@ -6587,6 +6615,10 @@ interface Checks {
         W.ApiComponentTypes['OAuthAuthorizationRequestGeneratedApp'],
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAuthorizationRequestGeneratedAppSchema>
     >;
+    'component:OAuthAutoApproval': Same<
+        W.ApiComponentTypes['OAuthAutoApproval'],
+        z.infer<typeof import('./api-schemas/oauth-server.js').OAuthAutoApprovalSchema>
+    >;
     'component:OAuthLoginPayload': Same<
         W.ApiComponentTypes['OAuthLoginPayload'],
         z.infer<typeof import('./api-schemas/oauth-server.js').OAuthLoginPayloadSchema>
@@ -6746,6 +6778,22 @@ interface Checks {
     'component:ListEnvironmentsQuery': Same<
         W.ApiComponentTypes['ListEnvironmentsQuery'],
         z.infer<typeof import('./api-schemas/environment.js').ListEnvironmentsQuerySchema>
+    >;
+    'component:EnvironmentSpendLimitPayload': Same<
+        W.ApiComponentTypes['EnvironmentSpendLimitPayload'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
+    >;
+    'component:EnvironmentSpendLimitReason': Same<
+        W.ApiComponentTypes['EnvironmentSpendLimitReason'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitReasonSchema>
+    >;
+    'component:EnvironmentVertesiaSpendLimit': Same<
+        W.ApiComponentTypes['EnvironmentVertesiaSpendLimit'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentVertesiaSpendLimitSchema>
+    >;
+    'component:EnvironmentSpendStatus': Same<
+        W.ApiComponentTypes['EnvironmentSpendStatus'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendStatusSchema>
     >;
     'component:MigrateInteractionsPayload': Same<
         W.ApiComponentTypes['MigrateInteractionsPayload'],
@@ -8372,6 +8420,10 @@ interface Checks {
         W.ApiComponentTypes['CostModelPricesQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostModelPricesQuerySchema>
     >;
+    'component:CostUsedPricingQuery': Same<
+        W.ApiComponentTypes['CostUsedPricingQuery'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingQuerySchema>
+    >;
     'component:CostExportQuery': Same<
         W.ApiComponentTypes['CostExportQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostExportQuerySchema>
@@ -8407,6 +8459,10 @@ interface Checks {
     'component:CostRunPriceResponse': Same<
         W.ApiComponentTypes['CostRunPriceResponse'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostRunPriceResponseSchema>
+    >;
+    'component:CostUsedPricingResponse': Same<
+        W.ApiComponentTypes['CostUsedPricingResponse'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingResponseSchema>
     >;
     'component:ObjectIntakeCostQuery': Same<
         W.ApiComponentTypes['ObjectIntakeCostQuery'],
@@ -9171,10 +9227,6 @@ interface Checks {
     'component:VectorSearchQuery': Same<
         W.ApiComponentTypes['VectorSearchQuery'],
         z.infer<typeof import('./api-schemas/content.js').VectorSearchQuerySchema>
-    >;
-    'component:SearchDiversity': Same<
-        W.ApiComponentTypes['SearchDiversity'],
-        z.infer<typeof import('./api-schemas/content.js').SearchDiversitySchema>
     >;
     'component:ComplexSearchQuery': Same<
         W.ApiComponentTypes['ComplexSearchQuery'],
@@ -11004,6 +11056,10 @@ interface Checks {
         W.ApiComponentTypes['ViewExperienceListQuery'],
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceListQuerySchema>
     >;
+    'component:ViewCatalogQuery': Same<
+        W.ApiComponentTypes['ViewCatalogQuery'],
+        z.infer<typeof import('./api-schemas/views.js').ViewCatalogQuerySchema>
+    >;
     'component:UpdateAppInstallationOAuthApprovalPayload': Same<
         W.ApiComponentTypes['UpdateAppInstallationOAuthApprovalPayload'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationOAuthApprovalPayloadSchema>
@@ -12518,6 +12574,7 @@ const checks: Checks = {
     UpdateInferenceBudget: true,
     CostAnalyticsQuery: true,
     CostModelPricesQuery: true,
+    CostUsedPricingQuery: true,
     CostExportQuery: true,
     CostSummary: true,
     CostByDimension: true,
@@ -12526,6 +12583,7 @@ const checks: Checks = {
     ModelPriceComparison: true,
     ModelPriceComparisonResponse: true,
     CostAnalyticsResponse: true,
+    CostUsedPricingResponse: true,
     CostRunPriceQuery: true,
     CostRunPriceResponse: true,
     ObjectIntakeCostQuery: true,
@@ -12704,6 +12762,10 @@ const checks: Checks = {
     ExecutionEnvironmentUpdatePayload: true,
     ExecutionEnvironmentConfigUpdatePayload: true,
     EnableEnvironmentModelPayload: true,
+    EnvironmentSpendLimitPayload: true,
+    EnvironmentSpendLimitReason: true,
+    EnvironmentVertesiaSpendLimit: true,
+    EnvironmentSpendStatus: true,
     MigrateInteractionsPayload: true,
     MigrateInteractionsResult: true,
     EvidencePrecision: true,
@@ -12887,6 +12949,7 @@ const checks: Checks = {
     OAuthDeviceAuthorizationResponse: true,
     OAuthTokenResponse: true,
     OAuthAuthorizationRequestGeneratedApp: true,
+    OAuthAutoApproval: true,
     OAuthLoginPayload: true,
     OAuthLoginDecisionResponse: true,
     OAuthLoginUserNotFoundResponse: true,
@@ -13046,7 +13109,6 @@ const checks: Checks = {
     scoreAggregationTypes: true,
     dynamicScalingTypes: true,
     VectorSearchQuery: true,
-    SearchDiversity: true,
     PromptSearchQuery: true,
     InteractionSearchQuery: true,
     RunSearchQuery: true,
@@ -13535,6 +13597,7 @@ const checks: Checks = {
     CreateViewExperienceRequest: true,
     UpdateViewExperienceRequest: true,
     ViewExperienceListQuery: true,
+    ViewCatalogQuery: true,
     ExecuteViewRequest: true,
     PreviewViewExperienceRequest: true,
     ViewExecutionWarning: true,
@@ -13939,6 +14002,7 @@ const checks: Checks = {
     'component:CreateOAuthAuthorizationRequestPayload': true,
     'component:OAuthAuthorizationRequest': true,
     'component:OAuthAuthorizationRequestGeneratedApp': true,
+    'component:OAuthAutoApproval': true,
     'component:OAuthLoginPayload': true,
     'component:OAuthLoginUserNotFoundResponse': true,
     'component:OAuthLoginRequestNotFoundResponse': true,
@@ -13979,6 +14043,10 @@ const checks: Checks = {
     'component:ExecutionEnvironmentConfigUpdatePayload': true,
     'component:EnableEnvironmentModelPayload': true,
     'component:ListEnvironmentsQuery': true,
+    'component:EnvironmentSpendLimitPayload': true,
+    'component:EnvironmentSpendLimitReason': true,
+    'component:EnvironmentVertesiaSpendLimit': true,
+    'component:EnvironmentSpendStatus': true,
     'component:MigrateInteractionsPayload': true,
     'component:MigrateInteractionsResult': true,
     'component:VirtualEnvEntry': true,
@@ -14386,6 +14454,7 @@ const checks: Checks = {
     'component:UpdateInferenceBudget': true,
     'component:CostRunPriceQuery': true,
     'component:CostModelPricesQuery': true,
+    'component:CostUsedPricingQuery': true,
     'component:CostExportQuery': true,
     'component:ModelPricing': true,
     'component:CostTimeSeriesPoint': true,
@@ -14395,6 +14464,7 @@ const checks: Checks = {
     'component:ModelPriceComparisonResponse': true,
     'component:CostAnalyticsResponse': true,
     'component:CostRunPriceResponse': true,
+    'component:CostUsedPricingResponse': true,
     'component:ObjectIntakeCostQuery': true,
     'component:IntakeRunCost': true,
     'component:IntakeCostVersion': true,
@@ -14586,7 +14656,6 @@ const checks: Checks = {
     'component:FindPayload': true,
     'component:ContentEmbeddingMap': true,
     'component:VectorSearchQuery': true,
-    'component:SearchDiversity': true,
     'component:ComplexSearchQuery': true,
     'component:ComputeObjectFacetPayload': true,
     'component:ComplexSearchPayload': true,
@@ -15044,6 +15113,7 @@ const checks: Checks = {
     'component:UpdateViewExperienceRequest': true,
     'component:ViewExperienceArray': true,
     'component:ViewExperienceListQuery': true,
+    'component:ViewCatalogQuery': true,
     'component:UpdateAppInstallationOAuthApprovalPayload': true,
     'component:UpdateAppInstallationToolAllowlistPayload': true,
     'component:UpdateAppInstallationToolPermissionsPayload': true,
@@ -15335,6 +15405,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3178);
+        expect(Object.keys(checks)).toHaveLength(3192);
     });
 });

@@ -615,9 +615,9 @@ export const StartAppScaffoldRequestSchema = z
                 description:
                     'The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults ' +
                     'to sign-in only (openid, profile, offline_access), plus content:read when the ' +
-                    'app is built from a description or a development task and the caller may allow it: only a ' +
-                    'Studio session of a user who holds content:read can. The response says which scopes the app ' +
-                    'got. Existing apps keep theirs.',
+                    'app is built from a description or a development task and the caller may allow it: a Studio ' +
+                    'session of a user who holds content:read, or an OAuth sign-in holding both app:manage and ' +
+                    'content:read. The response says which scopes the app got. Existing apps keep theirs.',
             }),
         appgen_package_spec: z
             .string()

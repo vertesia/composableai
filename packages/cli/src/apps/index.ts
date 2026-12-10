@@ -1,6 +1,7 @@
 import type { AppManifestData } from '@vertesia/common';
 import { type Command, Option } from 'commander';
 import { approvalModeOption } from '../utils/approval-mode.js';
+import { registerAppCallbacksCommands } from './callbacks.js';
 import {
     createApp,
     createDevelopmentTask,
@@ -113,8 +114,9 @@ export function registerAppsCommand(program: Command) {
             '--description <description>',
             'What the app is and does. Unless --no-develop, it is the request of the first development task. ' +
                 "A new app with a description asks to read the project's content (content:read) besides signing " +
-                'people in; without one, it only signs people in. Only a Studio session of a user who holds ' +
-                'content:read can allow it, so from the CLI the app is usually created without it. The output ' +
+                'people in; without one, it only signs people in. A Studio session of a user who holds ' +
+                'content:read can allow it, and so can a CLI token that holds both app:manage and content:read; ' +
+                'an older Vertesia release allows it from Studio only and creates the app without it. The output ' +
                 'gives what the app got (oauth_scopes) and, when content:read was left out, how to allow it ' +
                 '(permissions_note). A page that saves to the project also needs content:write, which a new app ' +
                 'never gets by default: see "apps permissions --help"',
@@ -358,6 +360,7 @@ ${JSON.stringify(exampleManifest, null, 2)}
 
     registerAppVersionCommands(apps, program);
     registerAppPermissionsCommands(apps, program);
+    registerAppCallbacksCommands(apps, program);
     registerAppVanityNameCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
 }

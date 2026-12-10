@@ -778,7 +778,9 @@ export function appListEntry(app: AppManifest, names: ReadonlyMap<string, string
  * as the server's app routes do. Throws when no app the caller can see has that id or name.
  */
 export async function findApp(client: VertesiaClient, appIdOrName: string): Promise<AppManifest> {
-    const app = (await client.apps.list()).find((app) => app.id === appIdOrName || app.name === appIdOrName);
+    const apps = await client.apps.list();
+    // An exact record id wins over a name, so an app named like another app's id cannot shadow it.
+    const app = apps.find((app) => app.id === appIdOrName) ?? apps.find((app) => app.name === appIdOrName);
     if (!app) throw new Error(`No app found with ID or name: ${appIdOrName}. See "apps list".`);
     return app;
 }

@@ -32,13 +32,12 @@
         "koa-compose": "^4.1.0",
         "koa-send": "^5.0.1",
         "path-to-regexp": "^9.0.0",
-        "statuses": "^2.0.2"
+        "statuses": "^3.0.0"
     },
     "devDependencies": {
         "@types/koa": "^3.0.3",
         "@types/koa-compose": "^3.2.9",
         "@types/koa-send": "^4.1.6",
-        "@types/statuses": "^2.0.6",
         "@vertesia/tsconfig": "workspace:*",
         "typescript": "catalog:",
         "vitest": "catalog:"

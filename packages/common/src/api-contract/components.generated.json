@@ -3196,15 +3196,15 @@
         "type": "string"
       },
       "model": {
-        "type": "string"
+        "type": "string",
+        "description": "Model to use. When absent, runs use the environment's default model."
       }
     },
     "required": [
-      "environment",
-      "model"
+      "environment"
     ],
     "additionalProperties": false,
-    "description": "Environment and model pair for a default configuration."
+    "description": "Environment and model pair for a default configuration. A missing model means the environment's default model."
   },
   "ModalityDefaults": {
     "type": "object",
@@ -3883,7 +3883,13 @@
           "4:3",
           "9:16",
           "16:9",
-          "21:9"
+          "21:9",
+          "1:4",
+          "4:1",
+          "4:5",
+          "5:4",
+          "1:8",
+          "8:1"
         ]
       },
       "image_size": {
@@ -3891,7 +3897,35 @@
         "enum": [
           "1K",
           "2K",
-          "4K"
+          "4K",
+          "8K"
+        ]
+      },
+      "image_width": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Custom output width in pixels. Set together with image_height."
+      },
+      "image_height": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Custom output height in pixels. Set together with image_width."
+      },
+      "image_background": {
+        "type": "string",
+        "enum": [
+          "AUTO",
+          "OPAQUE",
+          "TRANSPARENT"
+        ]
+      },
+      "image_task": {
+        "type": "string",
+        "enum": [
+          "UPSCALE",
+          "SVG_LAYERING"
         ]
       },
       "person_generation": {
@@ -9569,6 +9603,12 @@
       },
       "device_authorization_endpoint": {
         "type": "string"
+      },
+      "prompt_values_supported": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "required": [
@@ -9634,6 +9674,10 @@
       },
       "project_id": {
         "type": "string"
+      },
+      "prompt": {
+        "type": "string",
+        "description": "OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value."
       }
     },
     "required": [
@@ -9678,6 +9722,10 @@
       },
       "project_id": {
         "type": "string"
+      },
+      "prompt": {
+        "type": "string",
+        "description": "OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value."
       }
     },
     "required": [
@@ -9708,6 +9756,26 @@
     "required": [
       "tenant_id",
       "app_name"
+    ],
+    "additionalProperties": false
+  },
+  "OAuthAutoApproval": {
+    "type": "object",
+    "properties": {
+      "project_id": {
+        "type": "string"
+      },
+      "granted_scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The scopes to approve: those requested that the user may grant on this project, never an optional one."
+      }
+    },
+    "required": [
+      "project_id",
+      "granted_scopes"
     ],
     "additionalProperties": false
   },
@@ -9783,6 +9851,17 @@
       "consent_required": {
         "type": "boolean",
         "description": "False when the authorization server has determined this client may be approved without showing a consent screen. Absent or true means consent must be collected from the user. Granted scopes are clamped to the user permissions by the server in either case, so this controls only whether the user is prompted."
+      },
+      "auto_approve": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/OAuthAutoApproval"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "The decision of the authorization server for the signed-in user, on an authenticated lookup. An object: the consent page approves the request on this project with these scopes without showing anything. null: the user decides on the consent screen. Absent: the server does not decide (an unauthenticated lookup, or a server that predates this field)."
       },
       "status": {
         "$ref": "#/components/schemas/OAuthAuthorizationRequestStatus"
@@ -11545,6 +11624,100 @@
       }
     },
     "additionalProperties": false
+  },
+  "EnvironmentSpendLimitPayload": {
+    "type": "object",
+    "properties": {
+      "monthly_limit_usd": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 1000000,
+        "description": "The most the environment may spend in a calendar month (UTC), in US dollars."
+      }
+    },
+    "required": [
+      "monthly_limit_usd"
+    ],
+    "additionalProperties": false,
+    "description": "Set the account's monthly spend limit."
+  },
+  "EnvironmentSpendLimitReason": {
+    "type": "string",
+    "enum": [
+      "monthly",
+      "vertesia",
+      "expired"
+    ],
+    "description": "Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia set on a managed environment; `expired`, the end date of that limit."
+  },
+  "EnvironmentVertesiaSpendLimit": {
+    "type": "object",
+    "properties": {
+      "limit_usd": {
+        "type": "number",
+        "description": "The most Vertesia lets the environment spend, in US dollars."
+      },
+      "spent_usd": {
+        "type": "number",
+        "description": "What the environment spent against that limit."
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When inference stops whatever the spend."
+      }
+    },
+    "required": [
+      "limit_usd",
+      "spent_usd"
+    ],
+    "additionalProperties": false,
+    "description": "A limit Vertesia set on a managed environment."
+  },
+  "EnvironmentSpendStatus": {
+    "type": "object",
+    "properties": {
+      "environment_id": {
+        "type": "string"
+      },
+      "month": {
+        "type": "string",
+        "description": "The current calendar month, `YYYY-MM` (UTC)."
+      },
+      "month_spent_usd": {
+        "type": "number",
+        "description": "Spend this month since a limit was first set: provider-reported cost, else an estimate at list price."
+      },
+      "monthly_limit_usd": {
+        "type": "number",
+        "description": "The monthly limit, when one is set."
+      },
+      "vertesia_limit": {
+        "$ref": "#/components/schemas/EnvironmentVertesiaSpendLimit"
+      },
+      "unpriced_calls": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991,
+        "description": "Calls whose cost could not be measured, for example a call that failed mid-generation."
+      },
+      "limit_reached": {
+        "type": "boolean",
+        "description": "True when inference on the environment is refused."
+      },
+      "reached_limit": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitReason"
+      }
+    },
+    "required": [
+      "environment_id",
+      "month",
+      "month_spent_usd",
+      "unpriced_calls",
+      "limit_reached"
+    ],
+    "additionalProperties": false,
+    "description": "Spend and limits of an environment."
   },
   "MigrateInteractionsPayload": {
     "type": "object",
@@ -23807,6 +23980,17 @@
     },
     "additionalProperties": false
   },
+  "ViewCatalogQuery": {
+    "type": "object",
+    "properties": {
+      "tag": {
+        "type": "string",
+        "description": "Only the Views that carry this tag."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Filters a listing of the View catalog."
+  },
   "UpdateAppInstallationOAuthApprovalPayload": {
     "type": "object",
     "properties": {
@@ -25160,7 +25344,7 @@
         "items": {
           "type": "string"
         },
-        "description": "The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults to sign-in only (openid, profile, offline_access), plus content:read when the app is built from a description or a development task and the caller may allow it: only a Studio session of a user who holds content:read can. The response says which scopes the app got. Existing apps keep theirs."
+        "description": "The permissions the new app is allowed (its OAuth scopes), held by its app record. Defaults to sign-in only (openid, profile, offline_access), plus content:read when the app is built from a description or a development task and the caller may allow it: a Studio session of a user who holds content:read, or an OAuth sign-in holding both app:manage and content:read. The response says which scopes the app got. Existing apps keep theirs."
       },
       "appgen_package_spec": {
         "type": "string",
@@ -30424,11 +30608,11 @@
     "properties": {
       "id": {
         "type": "string",
-        "description": "App-local id. The platform normalizes it to app:<app-name>:<id>."
+        "description": "View id. An app sends its local id, which the platform normalizes to app:<app-name>:<id>; a built-in View has the id sys:<name>."
       },
       "name": {
         "type": "string",
-        "description": "App-local name used for lookup and diagnostics."
+        "description": "Local name used for lookup and diagnostics."
       },
       "title": {
         "type": "string"
@@ -30452,7 +30636,7 @@
       "definition"
     ],
     "additionalProperties": false,
-    "description": "A View definition contributed by application code through the app package endpoint."
+    "description": "A View defined in code: contributed by an app through its package endpoint, or built into the platform."
   },
   "ViewExperienceConfiguration": {
     "type": "object",
@@ -55280,6 +55464,30 @@
     },
     "description": "`from` and `to` are ISO 8601 date-times or epoch milliseconds, within years 1 to 9999."
   },
+  "CostUsedPricingQuery": {
+    "type": "object",
+    "properties": {
+      "from": {
+        "type": [
+          "string",
+          "number"
+        ],
+        "minimum": -62135596800000,
+        "maximum": 253402300799999,
+        "description": "Start time (ISO string or epoch ms)"
+      },
+      "to": {
+        "type": [
+          "string",
+          "number"
+        ],
+        "minimum": -62135596800000,
+        "maximum": 253402300799999,
+        "description": "End time (ISO string or epoch ms)"
+      }
+    },
+    "description": "`from` and `to` are ISO 8601 date-times or epoch milliseconds, within years 1 to 9999. The window from `from` to `to` (now when absent) may span at most 366 days. The window defaults to the last 30 days."
+  },
   "CostExportQuery": {
     "type": "object",
     "properties": {
@@ -55831,6 +56039,43 @@
       "by_model",
       "pricing_source",
       "matched_events"
+    ],
+    "additionalProperties": false
+  },
+  "CostUsedPricingResponse": {
+    "type": "object",
+    "properties": {
+      "pricing": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModelPricing"
+        },
+        "description": "The rates the calls of the window were priced with: those recorded on the calls at run time, the latest set for each model, provider, service tier and long-context threshold, then the catalog rates of the models with calls that recorded none. The same list as `pricing` in the cost analytics response for the window, in no set order: a long-context rate carries the `min_prompt_tokens` it applies from."
+      },
+      "query_range": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "cached": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "pricing",
+      "query_range",
+      "cached"
     ],
     "additionalProperties": false
   },
