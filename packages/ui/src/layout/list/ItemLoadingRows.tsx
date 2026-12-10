@@ -1,8 +1,8 @@
 import { cn, DataTableCell, type DataTableColumnWidth } from '@vertesia/ui/core';
 
 interface ItemLoadingRowsProps {
-    /** What the items' media is (see `ItemCell`): a 16:9 cover, or a pile of covers. */
-    media: 'cover' | 'stack';
+    /** What the items' media is (see `ItemCell`): a 16:9 cover, or a pile of covers; none for rows without one. */
+    media?: 'cover' | 'stack';
     /** Whether the table has a selection column (an empty cell here). */
     selection: boolean;
     /** The width role of each field column after the item one, in order. */
@@ -43,7 +43,7 @@ export function ItemLoadingRows({ media, selection, fields, check = false, rows 
             {selection && <DataTableCell />}
             <DataTableCell fill>
                 <div className="flex items-start gap-3">
-                    <div className={cn('shrink-0 animate-pulse bg-muted', MEDIA_PLACEHOLDER[media])} />
+                    {media && <div className={cn('shrink-0 animate-pulse bg-muted', MEDIA_PLACEHOLDER[media])} />}
                     <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
                         <div className="h-3 w-48 max-w-full animate-pulse rounded-xs bg-muted" />
                         <div className="h-4 w-2/3 animate-pulse rounded-xs bg-muted" />

@@ -16,10 +16,10 @@ import { useUITranslation } from '../../i18n/index.js';
 import { type InteractionChoice, runSearchTarget } from './runSearchTarget';
 import {
     createSearchQueryKeyGuard,
+    dateRangeBounds,
     filterValueToQueryValue,
     type SearchInterface,
     setSearchQueryValue,
-    unwrapFilterOptionValue,
 } from './utils/SearchInterface';
 import { VEnvironmentFacet } from './utils/VEnvironmentFacet';
 import { VInteractionFacet } from './utils/VInteractionFacet';
@@ -173,7 +173,7 @@ export function useRunsFilterHandler(search: SearchInterface<RunSearchQuery>) {
         newFilters.forEach((filter) => {
             if (filter.value && filter.value.length > 0) {
                 if (filter.name === 'date') {
-                    const [start, end] = runDateRange(filter);
+                    const [start, end] = dateRangeBounds(filter);
                     setSearchQueryValue(search, 'start', start);
                     setSearchQueryValue(search, 'end', end);
                     return;
@@ -198,19 +198,6 @@ export function useRunsFilterHandler(search: SearchInterface<RunSearchQuery>) {
 
         void search.search();
     };
-}
-
-/**
- * A date filter's range as the search's start and end: from the first day's start to the last day's end; a single
- * day, that whole day.
- */
-function runDateRange(filter: BaseFilter): [string | undefined, string | undefined] {
-    const values = (filter.value as unknown[]).map((value) => String(unwrapFilterOptionValue(value)));
-    const start = values[0];
-    if (!start) return [undefined, undefined];
-    if (values[1]) return [start, values[1]];
-    const end = new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000 - 1);
-    return [start, end.toISOString()];
 }
 
 // Legacy component for backward compatibility

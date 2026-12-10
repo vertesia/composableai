@@ -62,7 +62,9 @@ export function ListSearchField({
                     onKeyDown={(event) => {
                         if (event.key === 'Enter') onSubmit();
                     }}
-                    className="h-9 min-w-[200px] rounded-e-none"
+                    // Focused, the field's own border turns blue (no second line inside it): it joins the search
+                    // button, of the same blue.
+                    className="h-9 min-w-[200px] rounded-e-none focus-visible:border-primary focus-visible:ring-0"
                 />
                 {settings}
             </div>

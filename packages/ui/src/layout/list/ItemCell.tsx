@@ -18,6 +18,8 @@ interface ItemCellProps {
     onOpen?: () => void;
     /** Marks shown under the id, before the title (where a shared item comes from). */
     children?: ReactNode;
+    /** Badges shown under the title, before the description (what kind of item it is: a run's `sys`, `code`). */
+    badges?: ReactNode;
 }
 
 /**
@@ -25,7 +27,17 @@ interface ItemCellProps {
  * ("~bb60975": copied whole on click, linking to its page), its title and one line of its description. Replaces separate ID
  * and name columns.
  */
-export function ItemCell({ media, id, href, topLevelNav, title, description, onOpen, children }: ItemCellProps) {
+export function ItemCell({
+    media,
+    id,
+    href,
+    topLevelNav,
+    title,
+    description,
+    onOpen,
+    children,
+    badges,
+}: ItemCellProps) {
     return (
         <DataTableCell fill>
             <div className="flex min-w-0 items-start gap-3">
@@ -54,6 +66,7 @@ export function ItemCell({ media, id, href, topLevelNav, title, description, onO
                             {title}
                         </div>
                     )}
+                    {badges && <div className="mt-1 empty:hidden">{badges}</div>}
                     {description && (
                         <div className="mt-1 truncate text-xs leading-4 text-muted" title={description}>
                             {description}

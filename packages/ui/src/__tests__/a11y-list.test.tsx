@@ -139,6 +139,25 @@ describe('@vertesia/ui accessibility (axe): list', () => {
         expect(container.textContent).toContain(`~${ID.slice(-7)}`);
     });
 
+    it('shows its badges under the title, its marks under the id', async () => {
+        const { container } = renderWithProviders(
+            <DataTable>
+                <DataTableBody>
+                    <DataTableRow>
+                        <ItemCell id={ID} title="AnalyzeVideo" description="Analyzes a video" badges={<span>sys</span>}>
+                            <span>Shared</span>
+                        </ItemCell>
+                    </DataTableRow>
+                </DataTableBody>
+            </DataTable>,
+        );
+        expect(await axe(container)).toHaveNoViolations();
+        const text = container.textContent ?? '';
+        expect(text.indexOf('Shared')).toBeLessThan(text.indexOf('AnalyzeVideo'));
+        expect(text.indexOf('AnalyzeVideo')).toBeLessThan(text.indexOf('sys'));
+        expect(text.indexOf('sys')).toBeLessThan(text.indexOf('Analyzes a video'));
+    });
+
     it('the loading rows have no violations', async () => {
         const { container } = renderWithProviders(<List loading />);
         expect(await axe(container)).toHaveNoViolations();
