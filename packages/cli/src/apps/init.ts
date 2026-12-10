@@ -118,13 +118,17 @@ function templateVersions(): Record<string, string> | undefined {
     return versions && Object.values(versions).some((version) => version !== '0.0.0') ? versions : undefined;
 }
 
-/** `KEY=value` lines of a dotenv file, without comments; an absent file has none. */
+/**
+ * `KEY=value` lines of a dotenv file, read as dotenv does: a quoted value is taken between its quotes, and an
+ * unquoted one ends before a ` #` comment. An absent file has none.
+ */
 export function parseEnv(content: string): Map<string, string> {
     const values = new Map<string, string>();
     for (const line of content.split(/\r?\n/)) {
         const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
         if (!match) continue;
-        values.set(match[1], match[2].replace(/^(['"])(.*)\1$/, '$2'));
+        const quoted = /^(['"`])(.*?)\1/.exec(match[2]);
+        values.set(match[1], quoted ? quoted[2] : match[2].replace(/\s+#.*$/, '').replace(/^#.*$/, ''));
     }
     return values;
 }
@@ -165,12 +169,20 @@ function warn(message: string): void {
     console.log(`${colors.yellow('!')} ${message}`);
 }
 
-/** Whether the app lists a callback that sign-in from a local development server can use. */
+/**
+ * Whether the app lists a callback that sign-in from the template's development server can use: it serves HTTPS, and
+ * the token service ignores a loopback callback's port but not its scheme.
+ */
 function hasLocalhostCallback(app: AppManifest): boolean {
     return appCallbacks(app).some((url) => {
         try {
             const parsed = new URL(url);
-            return parsed.hostname === 'localhost' && parsed.pathname === '/' && !parsed.search;
+            return (
+                parsed.protocol === 'https:' &&
+                parsed.hostname === 'localhost' &&
+                parsed.pathname === '/' &&
+                !parsed.search
+            );
         } catch {
             return false;
         }
@@ -183,6 +195,31 @@ function titleCase(name: string): string {
         .filter(Boolean)
         .map((word) => word[0].toUpperCase() + word.slice(1))
         .join(' ');
+}
+
+/** The account and project a command changes: those of the profile, which the client's credentials must select. */
+interface Workspace {
+    account: string;
+    project: string;
+}
+
+/**
+ * The profile's account and project, once checked against the client's credentials: VERTESIA_TOKEN and
+ * VERTESIA_APIKEY take precedence over the profile, and must not create or install the app in another project than
+ * the one written into .env.app.local.
+ */
+async function profileWorkspace(client: VertesiaClient, profile: Profile): Promise<Workspace> {
+    const jwt = await client.getDecodedJWT();
+    const account = jwt?.account?.id ?? profile.account;
+    const project = jwt?.project?.id ?? profile.project;
+    if (account !== profile.account || project !== profile.project) {
+        throw new Error(
+            `The credentials in use select the project ${project} of the account ${account}, but the profile ` +
+                `${profile.name} selects the project ${profile.project} of the account ${profile.account}. ` +
+                'Unset VERTESIA_TOKEN and VERTESIA_APIKEY, or select the matching profile.',
+        );
+    }
+    return { account, project };
 }
 
 async function findAppByName(client: VertesiaClient, name: string): Promise<AppManifest | undefined> {
@@ -227,6 +264,7 @@ async function createAppRecord(
 async function linkProject(
     client: VertesiaClient,
     profile: Profile,
+    workspace: Workspace,
     dir: string,
     name: string,
     options: { title?: string; description?: string },
@@ -240,12 +278,14 @@ async function linkProject(
         step(`App ${name} created`);
     }
 
-    let installation = await client.apps.getAppInstallationByName(name);
+    // The installation this command reads back: after a refused grant, the caller may not read it again.
+    let installation: { oauth_client_id?: string } | null = await client.apps.getAppInstallationByName(name);
     if (installation) {
-        step(`Installed in the project ${profile.project}`);
+        step(`Installed in the project ${workspace.project}`);
     } else {
         const installed = await client.apps.install(app.id);
-        step(`Installed in the project ${profile.project}`);
+        installation = installed;
+        step(`Installed in the project ${workspace.project}`);
         try {
             const user = await grantAppMember(client, installed.id);
             if (user) step(`Access to the app given to ${user}`);
@@ -256,7 +296,6 @@ async function linkProject(
                     '  This needs account:admin or account:membership:manage: ask an account administrator.',
             );
         }
-        installation = await client.apps.getAppInstallationByName(name);
     }
 
     if (hasLocalhostCallback(app)) {
@@ -283,20 +322,23 @@ async function linkProject(
         warn('The app OAuth client is disabled: nobody can sign in with it until it is enabled again.');
     }
 
-    // The profile's URLs go into .env.app.local only when the committed .env.app names another environment.
+    // The profile's URLs go into .env.app.local when the committed .env.app names another environment, and are
+    // compared with the ones .env.app.local already overrides, which Vite reads instead.
     const committed = parseEnv(await readOptional(path.join(dir, '.env.app')));
+    const localFile = path.join(dir, '.env.app.local');
+    const localContent = await readOptional(localFile);
+    const local = parseEnv(localContent);
     const wanted: Record<string, string> = {
-        VITE_VERTESIA_ACCOUNT_ID: profile.account,
-        VITE_VERTESIA_PROJECT_ID: profile.project,
+        VITE_VERTESIA_ACCOUNT_ID: workspace.account,
+        VITE_VERTESIA_PROJECT_ID: workspace.project,
     };
     if (clientId) wanted.VITE_OAUTH_CLIENT_ID = clientId;
     const answers = environmentAnswers(profile);
     for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
-        if (committed.get(key) !== answers[variable]) wanted[key] = answers[variable];
+        if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
     }
 
-    const localFile = path.join(dir, '.env.app.local');
-    const merge = mergeEnv(await readOptional(localFile), wanted);
+    const merge = mergeEnv(localContent, wanted);
     if (merge.written.length) {
         await writeFile(localFile, merge.content, 'utf8');
         step(`.env.app.local: ${merge.written.join(', ')}`);
@@ -329,6 +371,7 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
     if (invalid) throw new Error(invalid);
 
     const client = await getClient(program);
+    const workspace = await profileWorkspace(client, profile);
     const existing = await findAppByName(client, name);
     if (existing && !options.existing) {
         throw new Error(
@@ -338,6 +381,8 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
     }
     console.log(`Creating ${name} against ${profile.name} (${profile.studio_server_url})\n`);
 
+    // The app is linked before the dependencies install, so a registry failure leaves a project that can sign in.
+    const link: { state: 'complete' | 'incomplete' | 'failed' } = { state: 'failed' };
     const result = await createProject({
         projectName: name,
         nonInteractive: options.yes,
@@ -352,20 +397,25 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
         },
         version: createPluginPackage.version,
         templateVersions: templateVersions(),
+        beforeInstall: async (projectPath) => {
+            step(`Project files written in ${projectPath}`);
+            try {
+                const { complete } = await linkProject(client, profile, workspace, projectPath, name, options);
+                link.state = complete ? 'complete' : 'incomplete';
+            } catch (error: unknown) {
+                warn(errorMessage(error));
+            }
+            console.log();
+        },
     });
-    console.log();
-    step(`Project created in ${result.projectPath}`);
 
     const relative = path.relative(process.cwd(), result.projectPath) || '.';
-    let complete = false;
-    try {
-        ({ complete } = await linkProject(client, profile, result.projectPath, name, options));
-    } catch (error: unknown) {
-        warn(errorMessage(error));
-    }
     const run = result.packageManager === 'npm' ? 'npm run' : 'pnpm';
     console.log();
-    if (!complete) {
+    step(`Project created in ${result.projectPath}`);
+    // A refused or failed step leaves a project that cannot sign in yet: scripts see it in the exit status.
+    if (link.state !== 'complete') {
+        process.exitCode = 1;
         console.log(`When that is done: cd ${relative} && vertesia -p ${profile.name} apps link`);
     }
     if (!result.dependenciesInstalled) {
@@ -377,12 +427,21 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
 export async function linkApp(program: Command, nameArg: string | undefined, options: LinkOptions): Promise<void> {
     const profile = requireProfile();
     const dir = path.resolve(options.dir ?? '.');
-    const name = nameArg?.trim() || parseEnv(await readOptional(path.join(dir, '.env.app'))).get('VITE_APP_NAME');
+    const envFile = path.join(dir, '.env.app');
+    const localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
+    const name = nameArg?.trim() || localName;
     if (!name) {
-        throw new Error(`No VITE_APP_NAME in ${path.join(dir, '.env.app')}: pass the app name.`);
+        throw new Error(`No VITE_APP_NAME in ${envFile}: pass the app name.`);
+    }
+    // The UI looks for VITE_APP_NAME among the apps the client grants: another app's client signs in to Access Denied.
+    if (localName && name !== localName) {
+        throw new Error(
+            `${envFile} names the app ${localName}, not ${name}. Change VITE_APP_NAME first, or link ${localName}.`,
+        );
     }
     const client = await getClient(program);
-    const { complete } = await linkProject(client, profile, dir, name, options);
+    const workspace = await profileWorkspace(client, profile);
+    const { complete } = await linkProject(client, profile, workspace, dir, name, options);
     if (!complete) process.exitCode = 1;
 }
 

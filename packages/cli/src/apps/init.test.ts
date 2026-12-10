@@ -72,6 +72,16 @@ describe('parseEnv', () => {
     });
 });
 
+describe('parseEnv comments', () => {
+    it('ends an unquoted value before a comment, and keeps a # inside quotes', () => {
+        const values = parseEnv('A=my-app # local dev\nB="x # y" # note\nC=#\nD=a#b\n');
+        expect(values.get('A')).toBe('my-app');
+        expect(values.get('B')).toBe('x # y');
+        expect(values.get('C')).toBe('');
+        expect(values.get('D')).toBe('a#b');
+    });
+});
+
 describe('mergeEnv', () => {
     it('creates the file content when there is none', () => {
         const merge = mergeEnv('', { A: '1', B: '2' });

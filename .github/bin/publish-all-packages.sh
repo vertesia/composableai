@@ -91,11 +91,15 @@ update_package_versions() {
 publish_packages() {
   echo "=== Publishing composableai packages ==="
 
-  local create_plugin_dir="" pkg_name
+  local create_plugin_dir="" cli_dir="" pkg_name
   while IFS= read -r pkg_dir; do
     pkg_name=$(basename "$pkg_dir")
     if [ "$pkg_name" = "create-plugin" ]; then
       create_plugin_dir="$pkg_dir"
+      continue
+    fi
+    if [ "$pkg_name" = "cli" ]; then
+      cli_dir="$pkg_dir"
       continue
     fi
     publish_package "$pkg_dir"
@@ -104,8 +108,13 @@ publish_packages() {
   # create-plugin is the cohort manifest: its templateVersions map points to the
   # exact package versions appgen consumes. Publish it last, and only after every
   # dependency succeeded, so its track tag never advertises an incomplete cohort.
+  # The CLI depends on create-plugin at this exact version, so it follows it: a
+  # partial release never publishes a CLI that npm cannot install.
   if [ -z "${PUBLISH_FAILURES// /}" ] && [ -n "$create_plugin_dir" ]; then
     publish_package "$create_plugin_dir"
+    if [ -z "${PUBLISH_FAILURES// /}" ] && [ -n "$cli_dir" ]; then
+      publish_package "$cli_dir"
+    fi
   elif [ -z "$create_plugin_dir" ]; then
     PUBLISH_FAILURES="${PUBLISH_FAILURES} create-plugin-missing"
   fi
@@ -178,7 +187,7 @@ write_package_summary_rows() {
       status="failed"
     elif [[ " ${PUBLISHED_PACKAGES} " == *" ${package_name} "* ]]; then
       [ "$DRY_RUN" = "true" ] && status="planned" || status="published"
-    elif [ "$pkg_name" = "create-plugin" ] && [ "$PUBLISH_STATUS" = "partial" ]; then
+    elif { [ "$pkg_name" = "create-plugin" ] || [ "$pkg_name" = "cli" ]; } && [ "$PUBLISH_STATUS" = "partial" ]; then
       status="withheld"
     else
       status="not attempted"

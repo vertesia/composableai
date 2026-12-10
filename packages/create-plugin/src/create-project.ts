@@ -62,6 +62,11 @@ export interface CreateProjectOptions {
     version?: string;
     /** Exact versions of the internal packages, by scope. Defaults to this package's `templateVersions`. */
     templateVersions?: Record<string, string>;
+    /**
+     * Runs once the project files are written, before the install hooks and the dependency installation, with the
+     * project's absolute path. A rejection stops the creation before anything is installed.
+     */
+    beforeInstall?: (projectPath: string) => Promise<void>;
 }
 
 export interface CreateProjectResult {
@@ -186,6 +191,10 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     // Step 10: Remove meta files
     removeMetaFiles(projectName, templateConfig);
+
+    if (options.beforeInstall) {
+        await options.beforeInstall(projectPath);
+    }
 
     // Step 11: Run pre-install hooks (if any) - e.g., CLI authentication for private registries
     let skipDependencyInstall = false;

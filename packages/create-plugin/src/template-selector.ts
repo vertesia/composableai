@@ -11,8 +11,8 @@ import { getCliVersion } from './version.js';
  *
  * Priority:
  * 1. Explicit --branch flag from user (override for testing)
- * 2. Release CLI version (no -dev. suffix) → templates@{version} tag
- * 3. Dev/snapshot CLI version → main branch
+ * 2. Release CLI version (no -dev suffix) → templates@{version} tag
+ * 3. Snapshot (-dev.<stamp>) or unstamped source (-dev) version → main branch
  *
  * @param version - Version to resolve from; defaults to this package's version
  */
@@ -21,7 +21,7 @@ function resolveTemplateRef(branchOverride?: string, version = getCliVersion()):
         return branchOverride;
     }
 
-    if (!version.includes('-dev.')) {
+    if (!/-dev(\.|$)/.test(version)) {
         return `v${version}`;
     }
 
