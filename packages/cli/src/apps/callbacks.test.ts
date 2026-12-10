@@ -70,7 +70,8 @@ beforeEach(() => {
                 const redirect_uris = [...new Set([...current, ...(body.add ?? [])])];
                 return Response.json({ ...record, oauth_client: { redirect_uris }, edit_revision: 5 });
             }
-            if (path.endsWith('/oauth-client')) return Response.json({ client_id: 'vts_my_app' });
+            if (path.endsWith('/oauth-client'))
+                return Response.json({ client_id: 'vts_my_app', redirect_uris: ['https://my-app.example.com/app'] });
             if (path.endsWith('/apps')) return Response.json([record]);
             return Response.json({});
         }),
@@ -90,7 +91,8 @@ describe('apps callbacks add', () => {
         expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1/callbacks');
         expect(sent[0]).toEqual({ add: ['https://localhost/'] });
         expect(printed()).toContain('The app my-app has https://localhost/.');
-        expect(printed()).toContain('  https://my-app.example.com/app\n  https://localhost/');
+        // The registration the mock returns still lacks the new URL, so the declared list is shown beside it.
+        expect(printed()).toContain('Its manifest declares:\n  https://my-app.example.com/app\n  https://localhost/');
         expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
     });
 
@@ -164,6 +166,7 @@ describe('apps callbacks list', () => {
         expect(JSON.parse(printed())).toEqual({
             app: 'my-app',
             callbacks: ['https://my-app.example.com/app'],
+            registered_callbacks: ['https://my-app.example.com/app'],
             client_id: 'vts_my_app',
         });
     });
@@ -179,6 +182,7 @@ describe('apps callbacks list', () => {
         expect(JSON.parse(printed())).toEqual({
             app: 'my-app',
             callbacks: ['https://my-app.example.com/app'],
+            registered_callbacks: null,
             client_id: null,
         });
     });
@@ -190,7 +194,12 @@ describe('apps callbacks list', () => {
 
         await command('list', 'my-app', '--json');
 
-        expect(JSON.parse(printed())).toEqual({ app: 'my-app', callbacks: [], client_id: null });
+        expect(JSON.parse(printed())).toEqual({
+            app: 'my-app',
+            callbacks: [],
+            registered_callbacks: null,
+            client_id: null,
+        });
         expect(getOAuthClient).not.toHaveBeenCalled();
     });
 });

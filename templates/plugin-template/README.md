@@ -111,7 +111,8 @@ PROFILE=<profile>
 } >> .env.app.local
 ```
 
-`client_id` is `null` until the app has a callback. The app must be installed in the profile's
+`client_id` is `null` until the app has a callback. It is the app's shared client. An installation made with an older,
+per-installation client keeps its own, which `vertesia apps get-installation my-plugin` shows as `oauth_client_id`. The app must be installed in the profile's
 project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:

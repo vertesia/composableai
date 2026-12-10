@@ -22,7 +22,8 @@ Changing callbacks needs the app:manage permission. A server that does not accep
 CLI answers 403 or 404: change the callbacks in the app's settings in Vertesia instead. Removing the
 last callback is refused.
 
-"list" also prints the app's client ID, the value of VITE_OAUTH_CLIENT_ID.
+"list" prints the callbacks the app's OAuth client accepts and its client ID, the value of
+VITE_OAUTH_CLIENT_ID; with only the right to read the app, it prints the callbacks the manifest declares.
 
 Examples:
   vertesia apps callbacks list my-app
@@ -66,14 +67,20 @@ function refusal(error: unknown, app: AppManifest): Error {
     return error instanceof Error ? error : new Error(errorMessage(error));
 }
 
+/** The app's shared OAuth registration, as the server holds it: the callbacks sign-in accepts, and its client ID. */
+interface AppRegistration {
+    client_id: string;
+    redirect_uris: string[];
+}
+
 /**
- * The client ID of the app's OAuth client, which `VITE_OAUTH_CLIENT_ID` takes. `undefined` until the app has a
- * callback, or when the server does not say.
+ * The app's shared OAuth registration. `undefined` until the app has a callback, or when the caller may not read it.
  */
-export async function appClientId(client: VertesiaClient, app: AppManifest): Promise<string | undefined> {
+export async function appRegistration(client: VertesiaClient, app: AppManifest): Promise<AppRegistration | undefined> {
     if (!appCallbacks(app).length) return undefined;
     try {
-        return (await client.apps.getOAuthClient(app.id)).client_id;
+        const registration = await client.apps.getOAuthClient(app.id);
+        return { client_id: registration.client_id, redirect_uris: [...(registration.redirect_uris ?? [])] };
     } catch (error: unknown) {
         // 404: no shared client yet; 409: an app imported from another region; 403: the caller may read the app but
         // not manage it.
@@ -82,14 +89,27 @@ export async function appClientId(client: VertesiaClient, app: AppManifest): Pro
     }
 }
 
-function printCallbacks(app: AppManifest, clientId?: string): void {
-    const callbacks = appCallbacks(app);
+function urlList(urls: readonly string[]): string {
+    return urls.map((url) => `  ${url}`).join('\n');
+}
+
+function printCallbacks(app: AppManifest, registration?: AppRegistration): void {
+    const declared = appCallbacks(app);
+    if (registration) {
+        console.log(
+            `The app ${app.name} signs people in with the callbacks:\n${urlList(registration.redirect_uris)}\n` +
+                `Client ID (VITE_OAUTH_CLIENT_ID): ${registration.client_id}`,
+        );
+        if (JSON.stringify(declared) !== JSON.stringify(registration.redirect_uris)) {
+            console.log(`Its manifest declares:\n${urlList(declared)}`);
+        }
+        return;
+    }
     console.log(
-        callbacks.length
-            ? `The app ${app.name} signs people in with the callbacks:\n${callbacks.map((url) => `  ${url}`).join('\n')}`
+        declared.length
+            ? `The app ${app.name} declares the callbacks:\n${urlList(declared)}`
             : `The app ${app.name} has no callbacks: it signs nobody in outside Vertesia.`,
     );
-    if (clientId) console.log(`Client ID (VITE_OAUTH_CLIENT_ID): ${clientId}`);
 }
 
 async function changeCallbacks(
@@ -113,14 +133,14 @@ async function changeCallbacks(
         `${colors.green('✓')} The app ${updated.name} ` +
             `${change === 'add' ? 'has' : 'no longer has'} ${unique.join(', ')}.`,
     );
-    // The change is saved; a failed client ID lookup must not turn it into an error.
-    let clientId: string | undefined;
+    // The change is saved; a failed registration lookup must not turn it into an error.
+    let registration: AppRegistration | undefined;
     try {
-        clientId = await appClientId(client, updated);
+        registration = await appRegistration(client, updated);
     } catch {
-        clientId = undefined;
+        registration = undefined;
     }
-    printCallbacks(updated, clientId);
+    printCallbacks(updated, registration);
 }
 
 export function registerAppCallbacksCommands(apps: Command, program: Command): void {
@@ -131,18 +151,23 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
     callbacks
         .command('list <app>')
         .description("List the app's callback URLs and its client ID. <app> is the app's name or id")
-        .option('--json', 'Print the app name, its callbacks and its client ID as JSON')
+        .option('--json', 'Print the app name, its declared callbacks, the registered ones and its client ID as JSON')
         .action(async (app: string, options: { json?: boolean }) => {
             const client = await getClient(program);
             const record = await findApp(client, app);
-            const clientId = await appClientId(client, record);
+            const registration = await appRegistration(client, record);
             if (options.json) {
                 console.log(
-                    JSON.stringify({ app: record.name, callbacks: appCallbacks(record), client_id: clientId ?? null }),
+                    JSON.stringify({
+                        app: record.name,
+                        callbacks: appCallbacks(record),
+                        registered_callbacks: registration?.redirect_uris ?? null,
+                        client_id: registration?.client_id ?? null,
+                    }),
                 );
                 return;
             }
-            printCallbacks(record, clientId);
+            printCallbacks(record, registration);
         });
     callbacks
         .command('add <app> <url...>')
