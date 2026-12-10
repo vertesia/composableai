@@ -169,7 +169,7 @@ async function changeCallbacks(
         change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
     if (missing.length) {
         throw new Error(
-            `The app ${printable(app.name)} does not list ${printableList(missing)}. Run "vertesia apps callbacks list ${printable(app.name)}".`,
+            `The app ${printable(app.name)} does not list ${printableList(missing)}. Run "vertesia apps callbacks list ${app.id}".`,
         );
     }
     const callbacks =

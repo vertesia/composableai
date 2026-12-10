@@ -185,6 +185,12 @@ describe('apps get and update', () => {
         expect(shown).toEqual(['reviews', 'reviews']);
     });
 
+    it('prefers the app whose record id matches over an app named like it', async () => {
+        appList = [{ id: 'fedcba9876543210fedcba98', name: '0123456789abcdef01234567' }, ...appList];
+        await command('get', '0123456789abcdef01234567', '--json');
+        expect(JSON.parse(String(vi.mocked(console.log).mock.calls[0][0])).name).toBe('reviews');
+    });
+
     it('refuses an app that is neither, instead of printing nothing found as a success', async () => {
         await expect(command('get', 'no-such-app')).rejects.toThrow('No app found with ID or name: no-such-app');
     });
