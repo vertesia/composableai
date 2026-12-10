@@ -617,6 +617,18 @@ export const StartAppScaffoldRequestSchema = z
     })
     .meta({ id: 'StartAppScaffoldRequest' });
 
+export const AppGithubSourceTokenSchema = z
+    .object({
+        token: z.string().min(1).meta({ description: 'Secret GitHub installation token. Do not log or cache it.' }),
+        expires_at: z
+            .string()
+            .meta({ format: 'date-time', description: 'Expiry supplied by GitHub, normally one hour after issuance.' }),
+        repository: z.string().meta({ description: 'Verified owner/name repository bound to the target app.' }),
+        repository_url: z.string().meta({ format: 'uri', description: 'HTTPS clone URL without credentials.' }),
+        default_branch: z.string().optional(),
+    })
+    .meta({ id: 'AppGithubSourceToken' });
+
 export const AppGithubConfigurationSchema = z
     .strictObject({
         enabled: z.boolean(),

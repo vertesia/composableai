@@ -915,6 +915,14 @@ export type AppGithubConfiguration = {
     install_url?: string | undefined;
     relay_url?: string | undefined;
 };
+/** Short-lived source credentials; fetch a new token after expiry, with authorization checked again. */
+export type AppGithubSourceToken = {
+    token: string;
+    expires_at: string;
+    repository: string;
+    repository_url: string;
+    default_branch?: string | undefined;
+};
 export type StartAppGithubAuthorizationResponse = {
     authorization_url: string;
 };
@@ -14136,6 +14144,7 @@ export interface ApiComponentTypes {
     AppRepoDocumentCommit: AppRepoDocumentCommit;
     AppVersionGitSource: AppVersionGitSource;
     AppGithubConfiguration: AppGithubConfiguration;
+    AppGithubSourceToken: AppGithubSourceToken;
     StartAppGithubAuthorizationResponse: StartAppGithubAuthorizationResponse;
     ExchangeAppGithubAuthorizationRequest: ExchangeAppGithubAuthorizationRequest;
     AppGithubRepositoriesQuery: AppGithubRepositoriesQuery;

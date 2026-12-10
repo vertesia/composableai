@@ -456,6 +456,10 @@ interface Checks {
         W.AppGithubConfiguration,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
     >;
+    AppGithubSourceToken: Same<
+        W.AppGithubSourceToken,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
+    >;
     StartAppGithubAuthorizationResponse: Same<
         W.StartAppGithubAuthorizationResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppGithubAuthorizationResponseSchema>
@@ -11057,6 +11061,10 @@ interface Checks {
         W.ApiComponentTypes['AppGithubConfiguration'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
     >;
+    'component:AppGithubSourceToken': Same<
+        W.ApiComponentTypes['AppGithubSourceToken'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
+    >;
     'component:StartAppGithubAuthorizationResponse': Same<
         W.ApiComponentTypes['StartAppGithubAuthorizationResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppGithubAuthorizationResponseSchema>
@@ -12116,6 +12124,7 @@ const checks: Checks = {
     AppScaffoldDevelopmentTaskRequest: true,
     AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
+    AppGithubSourceToken: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
     AppGithubRepositoriesQuery: true,
@@ -14892,6 +14901,7 @@ const checks: Checks = {
     'component:AppRepoDocumentCommit': true,
     'component:AppVersionGitSource': true,
     'component:AppGithubConfiguration': true,
+    'component:AppGithubSourceToken': true,
     'component:StartAppGithubAuthorizationResponse': true,
     'component:ExchangeAppGithubAuthorizationRequest': true,
     'component:AppGithubRepositoriesQuery': true,
@@ -15129,6 +15139,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3135);
+        expect(Object.keys(checks)).toHaveLength(3137);
     });
 });
