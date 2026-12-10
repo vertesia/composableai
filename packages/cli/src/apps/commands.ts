@@ -133,7 +133,7 @@ export async function followAppBuild(
         if (Date.now() >= deadline) {
             throw new Error(
                 `The build is still "${progress.step}" after ${Math.round(limitMs / 60000)} minutes; it looks stuck. ` +
-                    'Check it later with "apps versions list <appId>".',
+                    'Check it later with "apps builder versions list <appId>".',
             );
         }
         await delay(pollMs);
@@ -157,7 +157,7 @@ async function followInitialBuild(client: VertesiaClient, build: StartAppBuildRe
  */
 function startTaskCommand(appId: string, taskId: string, prompt: string, branchExists = false): string {
     return (
-        `apps development-tasks start ${appId} ${taskId}${branchExists ? '' : ' --from template'} --build-version ` +
+        `apps builder development-tasks start ${appId} ${taskId}${branchExists ? '' : ' --from template'} --build-version ` +
         `--prompt ${shellWord(prompt)}`
     );
 }
@@ -183,7 +183,7 @@ async function developmentTaskStartedLines(
             `Start it with: ${startTaskCommand(appId, task.task_id, prompt, branchExists)}`,
         ];
     }
-    const follow = `Follow it: apps development-tasks get ${appId} ${task.task_id}`;
+    const follow = `Follow it: apps builder development-tasks get ${appId} ${task.task_id}`;
     try {
         const details = await client.apps.getDevelopmentTask(appId, task.task_id);
         return [`Development task ${task.task_id}:`, ...developmentTaskLines(details, appId), follow];
@@ -241,10 +241,10 @@ export async function scaffoldApp(program: Command, appName: string, options: Sc
     }
     if (options.follow === false) {
         printNotes(options, [
-            `Follow the scaffold: apps scaffolds status ${run.workflow_id} ${run.run_id}`,
+            `Follow the scaffold: apps builder scaffolds status ${run.workflow_id} ${run.run_id}`,
             ...(announced
                 ? [
-                      `Once the scaffold is completed, follow the task: apps development-tasks get ${run.app_id} ` +
+                      `Once the scaffold is completed, follow the task: apps builder development-tasks get ${run.app_id} ` +
                           `${announced.task_id}. Until then that command says whether the scaffold is still running ` +
                           'or failed, and how to retry a failed one.',
                   ]
@@ -288,7 +288,7 @@ export async function scaffoldApp(program: Command, appName: string, options: Sc
             `Template version: ${template.version_id ?? 'built'}. It is the template the app starts from` +
                 (task
                     ? `, not your description: development task ${task} builds that. Follow it: ` +
-                      `apps development-tasks get ${run.app_id} ${task}`
+                      `apps builder development-tasks get ${run.app_id} ${task}`
                     : '. To build your app, start a development task: ' +
                       startTaskCommand(run.app_id, '<taskId>', '<what to build>')),
         ]);
@@ -299,7 +299,7 @@ export async function scaffoldApp(program: Command, appName: string, options: Sc
 export function scaffoldCreateCommand(appName: string, options: ScaffoldOptions): string {
     const quoted = shellWord;
     return [
-        `apps scaffolds create ${appName}`,
+        `apps builder scaffolds create ${appName}`,
         ...(options.title ? [`--title ${quoted(options.title)}`] : []),
         ...(options.description ? [`--description ${quoted(options.description)}`] : []),
         ...(options.modules ? [`--modules ${quoted(options.modules)}`] : []),
@@ -320,7 +320,7 @@ export function scaffoldFailureLines(progress: AppScaffoldProgress, appId: strin
         `Scaffold failed${progress.error ? `: ${progress.error}` : '.'}`,
         `Next: ${
             progress.next_step ??
-            `to try again, create the app again with the same name and options (apps scaffolds create ${app} ...): ` +
+            `to try again, create the app again with the same name and options (apps builder scaffolds create ${app} ...): ` +
                 'it reuses this app and runs the scaffold again.'
         }`,
     ];
@@ -344,7 +344,7 @@ export async function scaffoldStatus(
     printResult(options, { scaffold, build }, scaffoldStatusLines(scaffold, build));
 }
 
-/** What `apps scaffolds status` prints in a terminal: the scaffold, its first development task and its template build. */
+/** What `apps builder scaffolds status` prints in a terminal: the scaffold, its first development task and its template build. */
 export function scaffoldStatusLines(scaffold: AppScaffoldProgress, build: AppBuildProgress | undefined): string[] {
     const lines =
         scaffold.status === 'failed'
@@ -356,7 +356,7 @@ export function scaffoldStatusLines(scaffold: AppScaffoldProgress, build: AppBui
         lines.push(`Development task ${task.task_id} did not start: ${task.error}`);
     } else if (task && app) {
         lines.push(
-            `Development task ${task.task_id}: follow it with apps development-tasks get ${app} ${task.task_id}`,
+            `Development task ${task.task_id}: follow it with apps builder development-tasks get ${app} ${task.task_id}`,
         );
     }
     if (build) {
@@ -432,7 +432,7 @@ export function taskExistsMessage(appId: string, error: AppTaskExistsError, prom
     const run = error.task.agent_run;
     return [
         error.message,
-        `To continue it, start it without --from or --source-ref: apps development-tasks start ${appId} ` +
+        `To continue it, start it without --from or --source-ref: apps builder development-tasks start ${appId} ` +
             `${error.task.id} --prompt ${prompt ? shellWord(prompt) : "'<what to do>'"}`,
         ...(run?.status === 'running'
             ? [
@@ -440,7 +440,7 @@ export function taskExistsMessage(appId: string, error: AppTaskExistsError, prom
                       `agents message ${run.id} '<message>'.`,
               ]
             : []),
-        `Where it stands: apps development-tasks get ${appId} ${error.task.id}. For a separate task, choose another ` +
+        `Where it stands: apps builder development-tasks get ${appId} ${error.task.id}. For a separate task, choose another ` +
             'task id.',
     ].join('\n');
 }
@@ -482,7 +482,7 @@ export async function createDevelopmentTask(
 ) {
     const branch = await createTaskBranch(await getClient(program), appId, taskId, options);
     printResult(options, branch, [
-        `Start it with: apps development-tasks start ${appId} ${taskId} --build-version --prompt '<what to build>'`,
+        `Start it with: apps builder development-tasks start ${appId} ${taskId} --build-version --prompt '<what to build>'`,
     ]);
 }
 
@@ -577,7 +577,7 @@ export async function startDevelopmentTask(
             throw new Error(
                 `${reason}\nThe task's branch ${created.name} was created at ${created.commit.slice(0, 12)} and ` +
                     'no run has started on it. To start it, start it without --from or --source-ref: ' +
-                    `apps development-tasks start ${appId} ${taskId}${retryFlags(options)} --prompt ${shellWord(prompt)}`,
+                    `apps builder development-tasks start ${appId} ${taskId}${retryFlags(options)} --prompt ${shellWord(prompt)}`,
                 { cause: error },
             );
         });
@@ -663,7 +663,7 @@ function taskStateWords(state: string): string {
 export const PROMOTION_NOTE =
     "Promoting points the app's own address at the version you promote; that version does not change, and the " +
     'other versions are kept. To go back, promote another one, such as the version promoted before ' +
-    '(apps versions list <app> lists them all and marks the one promoted now).';
+    '(apps builder versions list <app> lists them all and marks the one promoted now).';
 
 /**
  * Plain lines for a development task, so a reader can tell whether the work is done without reading the JSON.
@@ -703,7 +703,9 @@ export function developmentTaskLines(task: AppDevelopmentTaskDetails, appId: str
     const builderWaiting =
         outcome.state === 'blocked' && run?.status === 'running' && outcome.process_run_id === run.id;
     if (outcome.state === 'done' && outcome.version && !outcome.version.promoted) {
-        lines.push(`Next: to make it the version end users get, run: apps versions promote ${outcome.version.id}`);
+        lines.push(
+            `Next: to make it the version end users get, run: apps builder versions promote ${outcome.version.id}`,
+        );
         lines.push(`  ${PROMOTION_NOTE}`);
     } else if (builderWaiting) {
         lines.push(
@@ -715,17 +717,17 @@ export function developmentTaskLines(task: AppDevelopmentTaskDetails, appId: str
         const retry = outcome.retry_same_request;
         lines.push(
             'Next: start the task again with the same request: ' +
-                `apps development-tasks start ${appId} ${task.id}${retry.build_version ? ' --build-version' : ''} ` +
+                `apps builder development-tasks start ${appId} ${task.id}${retry.build_version ? ' --build-version' : ''} ` +
                 `--prompt ${retry.prompt ? shellWord(retry.prompt) : "'<the same request>'"}`,
         );
     } else if (outcome.state === 'blocked' || outcome.state === 'failed' || outcome.state === 'cancelled') {
         lines.push(
-            `Next: to try again, run: apps development-tasks start ${appId} ${task.id} --build-version ` +
+            `Next: to try again, run: apps builder development-tasks start ${appId} ${task.id} --build-version ` +
                 '--prompt "<what to change>"',
         );
         if (outcome.work_commit) {
             lines.push(
-                `  or build a version from the saved work as it is: apps versions build ${appId} --source-ref ${task.branch}`,
+                `  or build a version from the saved work as it is: apps builder versions build ${appId} --source-ref ${task.branch}`,
             );
         }
     }

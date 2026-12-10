@@ -79,7 +79,7 @@ beforeEach(() => {
     mocks.getClient.mockResolvedValue(client);
 });
 
-describe('apps versions', () => {
+describe('apps builder versions', () => {
     it('lists one app with a limit', async () => {
         await command('list', 'site', '--limit', '5');
         const url = new URL(requests[0].url);
@@ -234,7 +234,7 @@ describe('apps versions', () => {
     });
 
     it.each(['launch', 'promote'])('points %s at the record id when given a version id', async (subcommand) => {
-        await expect(command(subcommand, '20260101T000000000Z')).rejects.toThrow('apps versions list');
+        await expect(command(subcommand, '20260101T000000000Z')).rejects.toThrow('apps builder versions list');
         expect(mocks.getClient).not.toHaveBeenCalled();
     });
 });

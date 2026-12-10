@@ -86,14 +86,14 @@ describe('mergeEnv', () => {
     it('creates the file content when there is none', () => {
         const merge = mergeEnv('', { A: '1', B: '2' });
         expect(merge.written).toEqual(['A', 'B']);
-        expect(merge.content).toBe('# Written by "vertesia apps link"\nA=1\nB=2\n');
+        expect(merge.content).toBe('# Written by "vertesia apps local link"\nA=1\nB=2\n');
     });
 
     it('appends only missing keys, and keeps and reports different values', () => {
         const merge = mergeEnv('# mine\nA=1\nB=old', { A: '1', B: 'new', C: '3' });
         expect(merge.written).toEqual(['C']);
         expect(merge.kept).toEqual(['B']);
-        expect(merge.content).toBe('# mine\nA=1\nB=old\n\n# Written by "vertesia apps link"\nC=3\n');
+        expect(merge.content).toBe('# mine\nA=1\nB=old\n\n# Written by "vertesia apps local link"\nC=3\n');
     });
 
     it('leaves the content as it is when nothing is missing', () => {

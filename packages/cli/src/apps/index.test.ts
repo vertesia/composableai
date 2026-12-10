@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { VertesiaClient } from '@vertesia/client';
 import { Command } from 'commander';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { registerAppsCommand } from './index.js';
+import { APPS_HELP_GROUPS, registerAppsCommand } from './index.js';
 
 const mocks = vi.hoisted(() => ({ getClient: vi.fn(), readStdin: vi.fn() }));
 vi.mock('../client.js', () => ({ getClient: mocks.getClient }));
@@ -82,6 +82,38 @@ beforeEach(async () => {
 afterEach(async () => {
     vi.restoreAllMocks();
     await rm(directory, { recursive: true, force: true });
+});
+
+describe('apps help', () => {
+    it('lists every subcommand under one of its sections', () => {
+        const program = new Command();
+        registerAppsCommand(program);
+        const apps = program.commands.find((command) => command.name() === 'apps');
+        const headings = Object.keys(APPS_HELP_GROUPS);
+        if (!apps) throw new Error('no apps command');
+        const ungrouped = apps
+            .createHelp()
+            .visibleCommands(apps)
+            .filter((command) => command.name() !== 'help' && !headings.includes(command.helpGroup()))
+            .map((command) => command.name());
+        expect(ungrouped).toEqual([]);
+        const help = apps.helpInformation();
+        for (const heading of headings) expect(help).toContain(heading);
+        expect(help).not.toMatch(/^\s+(scaffolds|development-tasks|versions)\b/m);
+    });
+
+    it('keeps the App Builder commands at their first paths, hidden, and under "builder"', () => {
+        const program = new Command();
+        registerAppsCommand(program);
+        const apps = program.commands.find((command) => command.name() === 'apps');
+        const builder = apps?.commands.find((command) => command.name() === 'builder');
+        for (const name of ['scaffolds', 'development-tasks', 'versions']) {
+            expect(apps?.commands.some((command) => command.name() === name)).toBe(true);
+            expect(builder?.commands.some((command) => command.name() === name)).toBe(true);
+        }
+        const local = apps?.commands.find((command) => command.name() === 'local');
+        expect(local?.commands.map((command) => command.name())).toEqual(['init', 'link']);
+    });
 });
 
 describe('scaffolds create help', () => {

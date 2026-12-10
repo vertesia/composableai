@@ -40,12 +40,12 @@ Then: cd <name> && pnpm dev
 
 Creating the app needs app:manage; giving yourself access to the installation needs account:admin or
 account:membership:manage. When a step is refused, the command says what is left and goes on: run
-"vertesia apps link" in the folder once it is done.
+"vertesia apps local link" in the folder once it is done.
 
 Examples:
-  vertesia apps init my-app
-  vertesia -p eu-prod apps init my-app --title "My App" --modules assistant
-  vertesia apps init my-app --existing        # a new project for an app that exists already`;
+  vertesia apps local init my-app
+  vertesia -p eu-prod apps local init my-app --title "My App" --modules assistant
+  vertesia apps local init my-app --existing        # a new project for an app that exists already`;
 
 export const LINK_HELP = `
 "link" connects a project folder to its app in the profile's environment: run it in a teammate's clone,
@@ -157,7 +157,7 @@ export function mergeEnv(content: string, wanted: Record<string, string>): EnvMe
     if (!written.length) return { content, written, kept };
     const lines = written.map((key) => `${key}=${wanted[key]}`);
     const separator = content && !content.endsWith('\n') ? '\n' : '';
-    const block = `${content ? '\n' : ''}# Written by "vertesia apps link"\n${lines.join('\n')}\n`;
+    const block = `${content ? '\n' : ''}# Written by "vertesia apps local link"\n${lines.join('\n')}\n`;
     return { content: `${content}${separator}${block}`, written, kept };
 }
 
@@ -248,7 +248,7 @@ async function createAppRecord(
         if (hasStatus(error, 403)) {
             throw new Error(
                 `Could not create the app ${name}: creating an app needs app:manage. Ask an account administrator ` +
-                    `to create it, then run "vertesia apps link".`,
+                    `to create it, then run "vertesia apps local link".`,
                 { cause: error },
             );
         }
@@ -348,7 +348,7 @@ async function linkProject(
     if (merge.kept.length) {
         warn(
             `.env.app.local keeps its own ${merge.kept.join(', ')}, which differ from the profile ${profile.name}. ` +
-                'Remove those lines and run "vertesia apps link" again to use the profile.',
+                'Remove those lines and run "vertesia apps local link" again to use the profile.',
         );
     }
     return { complete };
@@ -376,7 +376,7 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
     if (existing && !options.existing) {
         throw new Error(
             `The app ${name} exists already in this account. To work on its code, clone it and run ` +
-                `"vertesia apps link" in the clone; to start a new project for it, pass --existing.`,
+                `"vertesia apps local link" in the clone; to start a new project for it, pass --existing.`,
         );
     }
     console.log(`Creating ${name} against ${profile.name} (${profile.studio_server_url})\n`);
@@ -416,7 +416,7 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
     // A refused or failed step leaves a project that cannot sign in yet: scripts see it in the exit status.
     if (link.state !== 'complete') {
         process.exitCode = 1;
-        console.log(`When that is done: cd ${relative} && vertesia -p ${profile.name} apps link`);
+        console.log(`When that is done: cd ${relative} && vertesia -p ${profile.name} apps local link`);
     }
     if (!result.dependenciesInstalled) {
         console.log(`Install the dependencies: cd ${relative} && ${result.packageManager} install`);

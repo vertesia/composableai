@@ -36,9 +36,9 @@ The default scaffold is intentionally small. User-owned app code always lives in
 Other modules can be selected when scaffolding to start from a richer feature set:
 
 ```bash
-vertesia apps init my-plugin --modules assistant
-vertesia apps init my-plugin --modules content-app
-vertesia apps init my-plugin --modules service,assistant
+vertesia apps local init my-plugin --modules assistant
+vertesia apps local init my-plugin --modules content-app
+vertesia apps local init my-plugin --modules service,assistant
 ```
 
 - `app` is always active and owns the root route `/` plus user-owned resources.
@@ -59,20 +59,20 @@ through App Builder already are. For local development, the [Vertesia CLI](https
 one command, against the environment and project of your CLI profile (`vertesia profiles list`):
 
 ```bash
-vertesia -p my-profile apps init my-plugin
+vertesia -p my-profile apps local init my-plugin
 cd my-plugin
 {{PM_RUN}} dev
 ```
 
-`apps init` creates the project from this template with the profile's Vertesia URLs in `.env.app`, creates the app
+`apps local init` creates the project from this template with the profile's Vertesia URLs in `.env.app`, creates the app
 `my-plugin` and installs it in the profile's project, registers `https://localhost/` as a callback so `{{PM_RUN}} dev`
 can sign in on any port, writes `VITE_VERTESIA_ACCOUNT_ID`, `VITE_VERTESIA_PROJECT_ID` and `VITE_OAUTH_CLIENT_ID` into
-`.env.app.local`, and installs the dependencies. `vertesia apps init --help` lists its options.
+`.env.app.local`, and installs the dependencies. `vertesia apps local init --help` lists its options.
 
 In a clone of an existing app, or to develop against another profile, run in the project folder:
 
 ```bash
-vertesia -p my-profile apps link
+vertesia -p my-profile apps local link
 ```
 
 It reads the app name from `VITE_APP_NAME` in `.env.app`, installs the app in the profile's project if it is not,
@@ -82,7 +82,7 @@ ones differ from the profile. It is safe to run again.
 
 Creating the app and changing its callbacks need the `app:manage` permission; giving yourself access to the new
 installation needs `account:admin` or `account:membership:manage`. When a step is refused, the command says what is
-missing and goes on with the rest: once someone with the permission has done that step, run `vertesia apps link`
+missing and goes on with the rest: once someone with the permission has done that step, run `vertesia apps local link`
 again. To change the app's manifest later (title, `endpoint`, capabilities), use `vertesia apps update`.
 
 Once created, keep the app name in `.env.app`:
@@ -850,9 +850,9 @@ restore the last project for that account. These settings select a workspace; th
 
 #### Local development
 
-`vertesia apps init` and `vertesia apps link` (see [Prerequisites](#prerequisites)) set this up: they register
+`vertesia apps local init` and `vertesia apps local link` (see [Prerequisites](#prerequisites)) set this up: they register
 `https://localhost/`, which the token service accepts on any port, and write the app's client ID into `.env.app.local`.
-Run `vertesia apps link` again after changing profiles, then restart `{{PM_RUN}} dev`.
+Run `vertesia apps local link` again after changing profiles, then restart `{{PM_RUN}} dev`.
 
 When the CLI cannot read the client ID (it needs `app:manage` in the account that publishes the app), ask the app's
 publisher for it, or turn on **Allow localhost sign-in** in the app's settings in Vertesia and read it there.

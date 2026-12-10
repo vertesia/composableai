@@ -18,7 +18,7 @@ It is a pnpm and Turbo monorepo. Most packages are published under the `@vertesi
 | `@vertesia/cli`              | Command-line tools for working with Vertesia projects and resources.                     |
 | `@vertesia/workflow`         | Workflow DSL and helpers for Vertesia workflow definitions.                              |
 | `@vertesia/tools-sdk`        | SDK helpers for building remote tools and tool servers.                                  |
-| `@vertesia/create-plugin`    | Project generator for Vertesia apps; `vertesia apps init` builds on it.                  |
+| `@vertesia/create-plugin`    | Project generator for Vertesia apps; `vertesia apps local init` builds on it.            |
 | `@vertesia/plugin-builder`   | Vite integration for building Vertesia UI plugins.                                       |
 | `@vertesia/api-fetch-client` | Fetch-based foundation for generated and hand-written REST API clients.                  |
 | `@vertesia/json`             | JSON parsing, schema, and utility helpers.                                               |
@@ -112,7 +112,7 @@ See [packages/cli](./packages/cli/) and the [CLI documentation](https://docs.ver
 Create a new Vertesia app, registered in your CLI profile's project and ready for `pnpm dev`:
 
 ```bash
-vertesia apps init my-app
+vertesia apps local init my-app
 ```
 
 The generated project is based on [templates/plugin-template](./templates/plugin-template/). To generate the project

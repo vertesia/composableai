@@ -5,7 +5,7 @@ CLI tool to create Vertesia plugins:
 - UI Plugins
 - Tool Server Plugins.
 
-To create an app you develop on your machine, use the Vertesia CLI instead: `vertesia apps init my-app` generates the
+To create an app you develop on your machine, use the Vertesia CLI instead: `vertesia apps local init my-app` generates the
 project with this package, registers the app in your CLI profile's project and configures local sign-in. This command
 generates the project only.
 
