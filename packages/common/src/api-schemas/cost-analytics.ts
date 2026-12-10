@@ -351,8 +351,8 @@ export const CostUsedPricingResponseSchema = z
                 'The rates the calls of the window were priced with: those recorded on the calls at run time, the ' +
                 'latest set for each model, provider, service tier and long-context threshold, then the catalog ' +
                 'rates of the models with calls that recorded none. The same list as `pricing` in the cost ' +
-                'analytics response for the window, ordered so that the rates without `min_prompt_tokens` come ' +
-                'before the long-context rates of the same model, provider and service tier.',
+                'analytics response for the window, in no set order: a long-context rate carries the ' +
+                '`min_prompt_tokens` it applies from.',
         }),
         query_range: z.strictObject({
             from: z.string(),
