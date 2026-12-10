@@ -20497,10 +20497,17 @@
       },
       "scope_mode": {
         "$ref": "#/components/schemas/McpStepUpScopeMode"
+      },
+      "callback": {
+        "type": "string",
+        "enum": [
+          "external"
+        ],
+        "description": "Use the secondary callback URL configured by the deployment operator."
       }
     },
     "additionalProperties": false,
-    "description": "Optional step-up parameters for authorizing a remote MCP connection again."
+    "description": "Optional step-up parameters and callback selection for a remote MCP authorization."
   },
   "McpStepUpOutcome": {
     "type": "string",

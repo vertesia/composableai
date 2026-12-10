@@ -220,3 +220,20 @@ function statusEnumOf(component: 'ListOAuthGrantsQuery' | 'BulkRevokeOAuthGrants
     }
     return status.enum as string[];
 }
+
+describe('the remote MCP callback selector', () => {
+    it('accepts an explicit external selector alongside step-up parameters', () => {
+        expect(
+            validateApiRequest('AuthorizeRemoteMcpConnectionQuery', { callback: 'external', required_scope: 'read' })
+                .valid,
+        ).toBe(true);
+        expect(validateApiRequest('AuthorizeRemoteMcpConnectionQuery', {}).valid).toBe(true);
+    });
+
+    it.each([{ callback: 'https://customer.example' }, { redirect_uri: 'https://customer.example' }])(
+        'refuses caller-controlled destinations %o',
+        (query) => {
+            expect(validateApiRequest('AuthorizeRemoteMcpConnectionQuery', query).valid).toBe(false);
+        },
+    );
+});

@@ -560,10 +560,14 @@ export const AuthorizeRemoteMcpConnectionQuerySchema = z
             .meta({ description: 'The tool the server refused, recorded with the step-up.' })
             .optional(),
         scope_mode: McpStepUpScopeModeSchema.optional(),
+        callback: z
+            .enum(['external'])
+            .meta({ description: 'Use the secondary callback URL configured by the deployment operator.' })
+            .optional(),
     })
     .meta({
         id: 'AuthorizeRemoteMcpConnectionQuery',
-        description: 'Optional step-up parameters for authorizing a remote MCP connection again.',
+        description: 'Optional step-up parameters and callback selection for a remote MCP authorization.',
     });
 
 export const McpStepUpOutcomeSchema = z.enum(['used', 'refused_again']).meta({
