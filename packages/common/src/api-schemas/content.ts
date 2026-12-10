@@ -1004,7 +1004,9 @@ export const ContentObjectApiTypeRefSchema = ContentObjectTypeRefSchema.meta({ i
 
 export const SearchDiversitySchema = z
     .strictObject({
-        type: z.literal('mmr').meta({ description: 'Diversity method. Only `mmr` (maximal marginal relevance) exists.' }),
+        type: z
+            .literal('mmr')
+            .meta({ description: 'Diversity method. Only `mmr` (maximal marginal relevance) exists.' }),
         lambda: z
             .number()
             .min(0)
