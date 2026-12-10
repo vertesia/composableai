@@ -1,5 +1,5 @@
 import type { Context } from 'koa';
-import statuses from 'statuses';
+import { message as statusMessages } from 'statuses';
 
 /**
  * Structural type for errors handled by the koa-stack error handler.
@@ -162,9 +162,9 @@ function handleResponse(ctx: Context, err: ErrorObject, opts: ErrorHandlerOpts =
     if ('ENOENT' === err.code) statusCode = 404;
 
     // default to 500
-    let errorMsg = statuses.message[statusCode];
+    let errorMsg = statusMessages[statusCode];
     if (!errorMsg) {
-        errorMsg = statuses.message[500];
+        errorMsg = statusMessages[500];
     }
 
     const info: ErrorInfo = {

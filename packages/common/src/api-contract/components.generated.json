@@ -55433,6 +55433,30 @@
     },
     "description": "`from` and `to` are ISO 8601 date-times or epoch milliseconds, within years 1 to 9999."
   },
+  "CostUsedPricingQuery": {
+    "type": "object",
+    "properties": {
+      "from": {
+        "type": [
+          "string",
+          "number"
+        ],
+        "minimum": -62135596800000,
+        "maximum": 253402300799999,
+        "description": "Start time (ISO string or epoch ms)"
+      },
+      "to": {
+        "type": [
+          "string",
+          "number"
+        ],
+        "minimum": -62135596800000,
+        "maximum": 253402300799999,
+        "description": "End time (ISO string or epoch ms)"
+      }
+    },
+    "description": "`from` and `to` are ISO 8601 date-times or epoch milliseconds, within years 1 to 9999. The window from `from` to `to` (now when absent) may span at most 366 days. The window defaults to the last 30 days."
+  },
   "CostExportQuery": {
     "type": "object",
     "properties": {
@@ -55984,6 +56008,43 @@
       "by_model",
       "pricing_source",
       "matched_events"
+    ],
+    "additionalProperties": false
+  },
+  "CostUsedPricingResponse": {
+    "type": "object",
+    "properties": {
+      "pricing": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModelPricing"
+        },
+        "description": "The rates the calls of the window were priced with: those recorded on the calls at run time, the latest set for each model, provider, service tier and long-context threshold, then the catalog rates of the models with calls that recorded none. The same list as `pricing` in the cost analytics response for the window, in no set order: a long-context rate carries the `min_prompt_tokens` it applies from."
+      },
+      "query_range": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "cached": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "pricing",
+      "query_range",
+      "cached"
     ],
     "additionalProperties": false
   },

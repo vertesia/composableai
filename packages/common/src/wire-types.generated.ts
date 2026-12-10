@@ -2973,6 +2973,10 @@ export type CostModelPricesQuery = {
     from?: string | number | undefined;
     to?: string | number | undefined;
 };
+export type CostUsedPricingQuery = {
+    from?: string | number | undefined;
+    to?: string | number | undefined;
+};
 export type CostExportQuery = {
     from?: string | number | undefined;
     to?: string | number | undefined;
@@ -3074,6 +3078,15 @@ export type CostAnalyticsResponse = {
                   | undefined;
           }
         | undefined;
+    query_range: {
+        from: string;
+        to: string;
+    };
+    cached: boolean;
+};
+/** The rates the calls of a window were priced with. */
+export type CostUsedPricingResponse = {
+    pricing: ModelPricing[];
     query_range: {
         from: string;
         to: string;
@@ -13653,6 +13666,7 @@ export interface ApiComponentTypes {
     UpdateInferenceBudget: UpdateInferenceBudget;
     CostRunPriceQuery: CostRunPriceQuery;
     CostModelPricesQuery: CostModelPricesQuery;
+    CostUsedPricingQuery: CostUsedPricingQuery;
     CostExportQuery: CostExportQuery;
     ModelPricing: ModelPricing;
     CostTimeSeriesPoint: CostTimeSeriesPoint;
@@ -13662,6 +13676,7 @@ export interface ApiComponentTypes {
     ModelPriceComparisonResponse: ModelPriceComparisonResponse;
     CostAnalyticsResponse: CostAnalyticsResponse;
     CostRunPriceResponse: CostRunPriceResponse;
+    CostUsedPricingResponse: CostUsedPricingResponse;
     ObjectIntakeCostQuery: ObjectIntakeCostQuery;
     IntakeRunCost: IntakeRunCost;
     IntakeCostVersion: IntakeCostVersion;
