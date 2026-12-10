@@ -148,7 +148,9 @@ async function changeCallbacks(
     // compares a non-loopback callback exactly. A removed one matches as written or in that form.
     const unique = [...new Set(urls.map((url) => (change === 'add' ? new URL(url.trim()).href : url.trim())))];
     const current = appCallbacks(app);
-    const removed = new Set(unique.flatMap((url) => [url, canonicalUrl(url)]));
+    // The exact entry when the app lists it, else its browser form: a legacy list can hold both spellings, which the
+    // token service treats as different callbacks.
+    const removed = new Set(unique.map((url) => (current.includes(url) ? url : canonicalUrl(url))));
     const missing =
         change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
     if (missing.length) {

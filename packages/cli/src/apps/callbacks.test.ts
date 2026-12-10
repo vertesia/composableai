@@ -199,6 +199,14 @@ describe('apps callbacks remove', () => {
         expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
     });
 
+    it('removes only the exact entry when the app lists both spellings', async () => {
+        stored.oauth_client.redirect_uris.push('https://old.example.com:443/app', 'https://old.example.com/app');
+
+        await command('remove', 'my-app', 'https://old.example.com:443/app');
+
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app', 'https://old.example.com/app']]);
+    });
+
     it('refuses to remove a callback the app does not list', async () => {
         await expect(command('remove', 'my-app', 'https://other.example.com/app')).rejects.toThrow(
             'does not list https://other.example.com/app',

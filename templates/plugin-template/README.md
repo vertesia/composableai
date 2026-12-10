@@ -104,7 +104,9 @@ Or write them in one step:
 ```bash
 PROFILE=<profile>
 CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
-  | jq -r 'if .client_status == "active" then .client_id else empty end')
+  | jq -r 'if .client_status == "active" and (.callbacks | length > 0)
+      and any(.registered_callbacks[]?; test("^https?://(localhost|127\\.0\\.0\\.1)[:/]"))
+    then .client_id else empty end')
 if [ -n "$CLIENT_ID" ]; then
   {
     vertesia profiles show "$PROFILE" \
@@ -112,12 +114,12 @@ if [ -n "$CLIENT_ID" ]; then
     echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"
   } >> .env.app.local
 else
-  echo "my-plugin has no active client: set VITE_OAUTH_CLIENT_ID by hand, from the app's settings" >&2
+  echo "my-plugin cannot sign in from localhost yet: add https://localhost/ (step above), or set VITE_OAUTH_CLIENT_ID by hand" >&2
 fi
 ```
 
-Nothing is written until the app has a callback, nor while an administrator has disabled its client, so the
-file never pairs new account and project IDs with an old client ID. An
+Nothing is written until the app's active client registers a localhost callback, so the file never pairs new
+account and project IDs with a client that cannot sign in from localhost. An
 installation made with an older, per-installation client keeps its own: copy it from the installed app's settings,
 or from `oauth_client_id` in `vertesia apps get-installation my-plugin`, to `VITE_OAUTH_CLIENT_ID`. The app must be installed in the profile's
 project, the one you develop against.
