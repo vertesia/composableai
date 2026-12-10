@@ -150,25 +150,26 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
                 colors.yellow('This client is disabled: nobody can sign in with it until it is enabled again.'),
             );
         }
-        if (!app.oauth_client) {
-            // The token service refuses the client of an app whose manifest has no OAuth client, whatever its status.
-            console.log(
-                colors.yellow(
-                    'Standalone sign-in is off for this app: nobody can sign in with this client until it is allowed ' +
-                        'again, in the app\'s settings in Vertesia or with "vertesia apps callbacks add".',
-                ),
-            );
-        }
         if (JSON.stringify(declared) !== JSON.stringify(registration.redirect_uris)) {
             console.log(`Its manifest declares:\n${urlList(declared)}`);
         }
-        return;
+    } else {
+        console.log(
+            declared.length
+                ? `The app ${printable(app.name)} declares the callbacks:\n${urlList(declared)}`
+                : `The app ${printable(app.name)} declares no callbacks.`,
+        );
     }
-    console.log(
-        declared.length
-            ? `The app ${printable(app.name)} declares the callbacks:\n${urlList(declared)}`
-            : `The app ${printable(app.name)} declares no callbacks.`,
-    );
+    if (!app.oauth_client) {
+        // The token service refuses the client of an app whose manifest has no OAuth client, whatever its status, and
+        // whichever client ID the caller found: the shared one or an installation's.
+        console.log(
+            colors.yellow(
+                'Standalone sign-in is off for this app: nobody can sign in with its client until it is allowed ' +
+                    'again, in the app\'s settings in Vertesia or with "vertesia apps callbacks add".',
+            ),
+        );
+    }
 }
 
 async function changeCallbacks(

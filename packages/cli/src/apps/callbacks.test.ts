@@ -324,6 +324,8 @@ describe('apps callbacks list', () => {
             client_status: null,
             standalone_sign_in: false,
         });
+        await command('list', 'my-app');
+        expect(printed()).toContain('Standalone sign-in is off for this app');
     });
 
     it('lists a registration left behind when the manifest declares no callbacks', async () => {
