@@ -1022,7 +1022,8 @@ export const SearchDiversitySchema = z
             .meta({
                 description:
                     'How many of the most relevant results the reranker chooses from. Never less than `limit`. ' +
-                    'Default: three times `limit`, at least 50, at most 500.',
+                    'Default: three times `limit`, at least 50. At most 500, and fewer for large embeddings: ' +
+                    'at most 400,000 divided by the embedding dimensions (130 for 3,072 dimensions).',
             })
             .optional(),
     })
@@ -1031,7 +1032,8 @@ export const SearchDiversitySchema = z
         description:
             'Rerank vector search results so that near-duplicates do not fill the page. ' +
             'Similarity between results uses their stored embeddings. ' +
-            'A page with a `limit` above 500 keeps the relevance order.',
+            'A page with a `limit` above the largest reranking window (see `rank_window_size`) keeps the ' +
+            'relevance order.',
     });
 
 export const ComplexSearchQuerySchema = z
