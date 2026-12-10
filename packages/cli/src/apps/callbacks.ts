@@ -78,7 +78,10 @@ function refusal(error: unknown, app: AppManifest): Error {
                 'permissions the app declares (oauth_scopes).',
         );
     }
-    return error instanceof Error ? error : new Error(errorMessage(error));
+    return new Error(
+        `Could not change the callbacks of the app ${printable(app.name)}: ${printableLines(errorMessage(error))}`,
+        { cause: error },
+    );
 }
 
 /** The app's shared OAuth registration, as the server holds it: the callbacks sign-in accepts, and its client ID. */

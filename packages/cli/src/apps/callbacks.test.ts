@@ -144,6 +144,15 @@ describe('apps callbacks add', () => {
         expect(String(error)).toContain('Ada\\u001b[2J Lovelace');
     });
 
+    it('escapes control characters in any other error the server sends', async () => {
+        updateError = { status: 400, message: 'Invalid\u009b2J manifest' };
+
+        const error = await command('add', 'my-app', 'https://localhost/').catch((err: Error) => err);
+
+        expect(String(error)).not.toContain('\u009b');
+        expect(String(error)).toContain('Invalid\\u009b2J manifest');
+    });
+
     it('asks to run the command again when the app changed meanwhile', async () => {
         updateError = { status: 409, message: 'Edit revision mismatch' };
 
