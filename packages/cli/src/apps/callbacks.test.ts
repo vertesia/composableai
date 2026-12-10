@@ -115,6 +115,24 @@ describe('apps callbacks add', () => {
         expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
     });
 
+    it('saves an added URL as the browser serializes it', async () => {
+        await command('add', 'my-app', 'https://my-app.vercel.app:443/app');
+
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app', 'https://my-app.vercel.app/app']]);
+        expect(printed()).toContain('The app my-app lists https://my-app.vercel.app/app.');
+    });
+
+    it('keeps a callback the OAuth client registers but the manifest does not list', async () => {
+        registration.redirect_uris.push('https://legacy.example.com/app');
+
+        await command('add', 'my-app', 'https://localhost/');
+
+        expect(sentCallbacks()).toEqual([
+            ['https://my-app.example.com/app', 'https://legacy.example.com/app', 'https://localhost/'],
+        ]);
+        expect(printed()).toContain('Kept https://legacy.example.com/app');
+    });
+
     it('refuses a value that is not an absolute URL before reading the app', async () => {
         await expect(command('add', 'my-app', 'localhost:5173')).rejects.toThrow('Not an absolute http(s) URL');
         expect(requests).toHaveLength(0);
@@ -139,9 +157,11 @@ describe('apps callbacks add', () => {
             ...record,
             oauth_client: { redirect_uris: [...record.oauth_client.redirect_uris, 'https://localhost/'] },
         }));
-        const getOAuthClient = vi.fn(async () => {
-            throw new Error('socket hang up');
-        });
+        // The lookup before the change works; the one after it fails.
+        const getOAuthClient = vi
+            .fn()
+            .mockResolvedValueOnce(registration)
+            .mockRejectedValueOnce(new Error('socket hang up'));
         mocks.getClient.mockResolvedValue({
             apps: { list: vi.fn(async () => [record]), update, getOAuthClient },
         });

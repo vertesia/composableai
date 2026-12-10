@@ -13,7 +13,9 @@ export const LOCALHOST_CALLBACK = 'https://localhost/';
 export const CALLBACKS_HELP = `
 An app that signs people in by itself, outside Vertesia, returns them to one of its callback URLs: the
 exact URLs registered on the app's OAuth client. "add" and "remove" change only the URLs named and keep
-the others; the rest of the app's manifest is sent back as it was read, as the app's settings in Vertesia do.
+the others, including any the app's OAuth client registers that its manifest does not list; the rest of the
+app's manifest is sent back as it was read, as the app's settings in Vertesia do. An added URL is saved as a
+browser writes it, without a default port.
 
 ${LOCALHOST_CALLBACK} lets the app sign people in from a local development server, on any port; with
 plain HTTP, use http://localhost/. Register each deployment's callback, such as
@@ -132,8 +134,15 @@ async function changeCallbacks(
 ): Promise<void> {
     if (change === 'add') checkCallbackUrls(urls);
     const app = await findApp(client, appIdOrName);
-    const unique = [...new Set(urls.map((url) => url.trim()))];
-    const current = appCallbacks(app);
+    // An added URL is saved as the browser serializes it (no default port, a path), because the token service
+    // compares a non-loopback callback exactly; a removed one is matched as registered.
+    const unique = [...new Set(urls.map((url) => (change === 'add' ? new URL(url.trim()).href : url.trim())))];
+    // The server replaces the OAuth client's callbacks with the manifest's, so a callback the client registers but the
+    // manifest does not list, such as one an older release set up, is carried into the manifest rather than dropped.
+    const registered = (await appRegistration(client, app))?.redirect_uris.map((url) => url.trim()) ?? [];
+    const declared = appCallbacks(app);
+    const carried = registered.filter((url) => !declared.includes(url) && !unique.includes(url));
+    const current = [...new Set([...declared, ...registered])];
     const callbacks =
         change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !unique.includes(url));
     if (!callbacks.length) {
@@ -151,6 +160,9 @@ async function changeCallbacks(
         );
     } catch (error: unknown) {
         throw refusal(error, app);
+    }
+    if (carried.length) {
+        console.log(`Kept ${carried.join(', ')}, which the app's OAuth client registers, in its manifest.`);
     }
     // What the app's OAuth client registers is printed below as it is, without drawing conclusions about what
     // sign-in accepts.
