@@ -94,41 +94,22 @@ permission.
 Then read the values for `.env.app.local` with the CLI:
 
 ```bash
-vertesia profiles list                         # your CLI profiles
-vertesia profiles show "$PROFILE"              # the profile's account and project IDs
-vertesia -p "$PROFILE" projects                # the projects you can use, with their IDs
+vertesia profiles show "$PROFILE"                      # the profile's account and project IDs
 vertesia -p "$PROFILE" apps callbacks list my-plugin   # the app's callbacks and its client ID
 ```
 
-Or write them in one step:
+Copy them into `.env.app.local`:
 
-```bash
-CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
-  | jq -r 'if .client_status == "active" and (.callbacks | length > 0)
-      and any(.registered_callbacks[]?; test("^https://localhost(:[0-9]+)?/$"))
-    then .client_id else empty end')
-if [ -n "$CLIENT_ID" ]; then
-  {
-    vertesia profiles show "$PROFILE" \
-      | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
-    echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"
-  } >> .env.app.local
-else
-  echo "my-plugin cannot sign in from localhost yet: see vertesia -p $PROFILE apps callbacks list my-plugin" >&2
-fi
+```dotenv
+VITE_VERTESIA_ACCOUNT_ID=your-account-id
+VITE_VERTESIA_PROJECT_ID=your-project-id
+VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
 ```
 
-If the snippet writes nothing, `vertesia -p "$PROFILE" apps callbacks list my-plugin` shows why: no callback yet (add `https://localhost/`
-as above), a client an administrator disabled (it must be enabled again), or a manifest that lists
-`https://localhost/` while its client does not register it (adding any other callback, such as the deployment's,
-re-registers the whole list).
-
-Nothing is written until the app's active client registers `https://localhost/`, the callback of the dev server
-(`https://localhost:5173/`; the port is not compared), so the file never pairs new account and project IDs with a
-client that cannot sign in from it. With plain HTTP or another path, set `VITE_OAUTH_CLIENT_ID` by hand. An
-installation made with an older, per-installation client keeps its own: copy it from the installed app's settings,
-or from `oauth_client_id` in `vertesia -p "$PROFILE" apps get-installation my-plugin`, to `VITE_OAUTH_CLIENT_ID`. The app must be installed in the profile's
-project, the one you develop against.
+`apps callbacks list` shows the callbacks the app's OAuth client registers: `https://localhost/` must be among
+them for `pnpm dev` to sign in, and it says when the client is disabled. An installation made with an older,
+per-installation client keeps its own client ID: copy it from the installed app's settings instead. The app must be
+installed in the profile's project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:
 
