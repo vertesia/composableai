@@ -3327,6 +3327,7 @@ interface Checks {
         W.VectorSearchQuery,
         z.infer<typeof import('./api-schemas/content.js').VectorSearchQuerySchema>
     >;
+    SearchDiversity: Same<W.SearchDiversity, z.infer<typeof import('./api-schemas/content.js').SearchDiversitySchema>>;
     PromptSearchQuery: Same<
         W.PromptSearchQuery,
         z.infer<typeof import('./api-schemas/prompt.js').PromptSearchQuerySchema>
@@ -9228,6 +9229,10 @@ interface Checks {
         W.ApiComponentTypes['VectorSearchQuery'],
         z.infer<typeof import('./api-schemas/content.js').VectorSearchQuerySchema>
     >;
+    'component:SearchDiversity': Same<
+        W.ApiComponentTypes['SearchDiversity'],
+        z.infer<typeof import('./api-schemas/content.js').SearchDiversitySchema>
+    >;
     'component:ComplexSearchQuery': Same<
         W.ApiComponentTypes['ComplexSearchQuery'],
         z.infer<typeof import('./api-schemas/content.js').ComplexSearchQuerySchema>
@@ -13109,6 +13114,7 @@ const checks: Checks = {
     scoreAggregationTypes: true,
     dynamicScalingTypes: true,
     VectorSearchQuery: true,
+    SearchDiversity: true,
     PromptSearchQuery: true,
     InteractionSearchQuery: true,
     RunSearchQuery: true,
@@ -14656,6 +14662,7 @@ const checks: Checks = {
     'component:FindPayload': true,
     'component:ContentEmbeddingMap': true,
     'component:VectorSearchQuery': true,
+    'component:SearchDiversity': true,
     'component:ComplexSearchQuery': true,
     'component:ComputeObjectFacetPayload': true,
     'component:ComplexSearchPayload': true,
@@ -15405,6 +15412,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3192);
+        expect(Object.keys(checks)).toHaveLength(3194);
     });
 });

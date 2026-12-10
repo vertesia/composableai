@@ -7662,6 +7662,11 @@ export type VectorSearchQuery = {
     image?: string | undefined;
     config?: EmbeddingSearchConfig | undefined;
 };
+export type SearchDiversity = {
+    type: 'mmr';
+    lambda?: number | undefined;
+    rank_window_size?: number | undefined;
+};
 export type PromptSearchQuery = {
     name?: string | undefined;
     status?: string[] | undefined;
@@ -7738,6 +7743,7 @@ export type ComplexSearchQuery = {
               [k: string]: unknown;
           }
         | undefined;
+    diversity?: SearchDiversity | undefined;
 };
 export type ComplexCollectionSearchQuery = {
     parent?: string | null | undefined;
@@ -13868,6 +13874,7 @@ export interface ApiComponentTypes {
     FindPayload: FindPayload;
     ContentEmbeddingMap: ContentEmbeddingMap;
     VectorSearchQuery: VectorSearchQuery;
+    SearchDiversity: SearchDiversity;
     ComplexSearchQuery: ComplexSearchQuery;
     ComputeObjectFacetPayload: ComputeObjectFacetPayload;
     ComplexSearchPayload: ComplexSearchPayload;

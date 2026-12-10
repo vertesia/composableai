@@ -682,6 +682,7 @@
     "store.createdBy": "建立者",
     "store.createType": "建立類型",
     "store.deleteCollection": "刪除集合",
+    "store.diversifyResults": "結果多樣化",
     "store.documentExported": "文件已匯出",
     "store.documentInformation": "文件資訊",
     "store.documentListRefreshed": "文件列表已重新整理",
