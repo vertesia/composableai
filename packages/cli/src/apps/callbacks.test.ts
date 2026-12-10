@@ -29,6 +29,7 @@ const record = {
 let requests: Request[];
 let sent: Record<string, unknown>[];
 let updateError: { status: number; message: string } | undefined;
+let registration: { client_id: string; redirect_uris: string[]; status: string };
 
 async function command(...args: string[]) {
     const program = new Command().exitOverride().configureOutput({ writeErr: () => undefined });
@@ -53,6 +54,7 @@ beforeEach(() => {
     requests = [];
     sent = [];
     updateError = undefined;
+    registration = { client_id: 'vts_my_app', redirect_uris: ['https://my-app.example.com/app'], status: 'active' };
     const client = new VertesiaClient({
         serverUrl: 'https://api.example.test',
         storeUrl: 'https://store.example.test',
@@ -70,8 +72,7 @@ beforeEach(() => {
                 const redirect_uris = [...new Set([...current, ...(body.add ?? [])])];
                 return Response.json({ ...record, oauth_client: { redirect_uris }, edit_revision: 5 });
             }
-            if (path.endsWith('/oauth-client'))
-                return Response.json({ client_id: 'vts_my_app', redirect_uris: ['https://my-app.example.com/app'] });
+            if (path.endsWith('/oauth-client')) return Response.json(registration);
             if (path.endsWith('/apps')) return Response.json([record]);
             return Response.json({});
         }),
@@ -91,7 +92,8 @@ describe('apps callbacks add', () => {
         expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1/callbacks');
         expect(sent[0]).toEqual({ add: ['https://localhost/'] });
         expect(printed()).toContain('The app my-app has https://localhost/.');
-        // The registration the mock returns still lacks the new URL, so the declared list is shown beside it.
+        // The registration the mock returns still lacks the new URL: say so, and show the declared list beside it.
+        expect(printed()).toContain('Sign-in does not accept https://localhost/');
         expect(printed()).toContain('Its manifest declares:\n  https://my-app.example.com/app\n  https://localhost/');
         expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
     });
@@ -124,7 +126,10 @@ describe('apps callbacks add', () => {
     });
 
     it('succeeds when the change is saved but the client ID cannot be read', async () => {
-        const updateCallbacks = vi.fn(async () => record);
+        const updateCallbacks = vi.fn(async () => ({
+            ...record,
+            oauth_client: { redirect_uris: [...record.oauth_client.redirect_uris, 'https://localhost/'] },
+        }));
         const getOAuthClient = vi.fn(async () => {
             throw new Error('socket hang up');
         });
@@ -144,6 +149,15 @@ describe('apps callbacks remove', () => {
         await command('remove', 'my-app', 'com.example.app:/callback');
 
         expect(sent).toEqual([{ remove: ['com.example.app:/callback'] }]);
+    });
+
+    it('does not claim a removal the manifest did not need, and warns that sign-in still accepts the URL', async () => {
+        registration.redirect_uris.push('https://old.example.com/app');
+
+        await command('remove', 'my-app', 'https://old.example.com/app');
+
+        expect(printed()).not.toContain('no longer has');
+        expect(printed()).toContain('Sign-in still accepts https://old.example.com/app');
     });
 
     it('reports the server refusing to remove the last callback', async () => {
@@ -168,7 +182,16 @@ describe('apps callbacks list', () => {
             callbacks: ['https://my-app.example.com/app'],
             registered_callbacks: ['https://my-app.example.com/app'],
             client_id: 'vts_my_app',
+            client_status: 'active',
         });
+    });
+
+    it('says when the OAuth client is disabled', async () => {
+        registration.status = 'disabled';
+
+        await command('list', 'my-app');
+
+        expect(printed()).toContain('This client is disabled');
     });
 
     it('lists the callbacks to a caller who may not read the OAuth client', async () => {
@@ -184,6 +207,7 @@ describe('apps callbacks list', () => {
             callbacks: ['https://my-app.example.com/app'],
             registered_callbacks: null,
             client_id: null,
+            client_status: null,
         });
     });
 
@@ -199,6 +223,7 @@ describe('apps callbacks list', () => {
             callbacks: [],
             registered_callbacks: null,
             client_id: null,
+            client_status: null,
         });
         expect(getOAuthClient).not.toHaveBeenCalled();
     });

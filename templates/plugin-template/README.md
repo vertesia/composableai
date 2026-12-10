@@ -106,13 +106,17 @@ PROFILE=<profile>
 {
   vertesia profiles show "$PROFILE" \
     | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
-  vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
-    | jq -r '"VITE_OAUTH_CLIENT_ID=\(.client_id)"'
+  # The app's shared client; else, for an installation made with an older release, its own client.
+  CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json | jq -r '.client_id // empty')
+  [ -n "$CLIENT_ID" ] || CLIENT_ID=$(vertesia -p "$PROFILE" apps get-installation my-plugin 2>/dev/null \
+    | jq -r '.oauth_client_id // empty' 2>/dev/null)
+  if [ -n "$CLIENT_ID" ]; then echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"; else echo 'No client ID yet: add a callback first' >&2; fi
 } >> .env.app.local
 ```
 
-`client_id` is `null` until the app has a callback. It is the app's shared client. An installation made with an older,
-per-installation client keeps its own, which `vertesia apps get-installation my-plugin` shows as `oauth_client_id`. The app must be installed in the profile's
+`client_id` is `null` until the app has a callback, and the snippet then writes no client ID. It is the app's shared
+client. An installation made with an older, per-installation client keeps its own, which
+`vertesia apps get-installation my-plugin` shows as `oauth_client_id`: the snippet uses it when the app has no shared one. The app must be installed in the profile's
 project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:

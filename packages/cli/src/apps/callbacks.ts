@@ -71,6 +71,8 @@ function refusal(error: unknown, app: AppManifest): Error {
 interface AppRegistration {
     client_id: string;
     redirect_uris: string[];
+    /** `disabled` when an administrator turned the client off: nobody can sign in with it. */
+    status: string;
 }
 
 /**
@@ -80,7 +82,11 @@ export async function appRegistration(client: VertesiaClient, app: AppManifest):
     if (!appCallbacks(app).length) return undefined;
     try {
         const registration = await client.apps.getOAuthClient(app.id);
-        return { client_id: registration.client_id, redirect_uris: [...(registration.redirect_uris ?? [])] };
+        return {
+            client_id: registration.client_id,
+            redirect_uris: [...(registration.redirect_uris ?? [])],
+            status: registration.status ?? 'active',
+        };
     } catch (error: unknown) {
         // 404: no shared client yet; 409: an app imported from another region; 403: the caller may read the app but
         // not manage it.
@@ -100,6 +106,11 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
             `The app ${app.name} signs people in with the callbacks:\n${urlList(registration.redirect_uris)}\n` +
                 `Client ID (VITE_OAUTH_CLIENT_ID): ${registration.client_id}`,
         );
+        if (registration.status === 'disabled') {
+            console.log(
+                colors.yellow('This client is disabled: nobody can sign in with it until it is enabled again.'),
+            );
+        }
         if (JSON.stringify(declared) !== JSON.stringify(registration.redirect_uris)) {
             console.log(`Its manifest declares:\n${urlList(declared)}`);
         }
@@ -129,16 +140,39 @@ async function changeCallbacks(
     } catch (error: unknown) {
         throw refusal(error, app);
     }
-    console.log(
-        `${colors.green('✓')} The app ${updated.name} ` +
-            `${change === 'add' ? 'has' : 'no longer has'} ${unique.join(', ')}.`,
-    );
+    // Report what the server saved, not what was asked: a URL can be missing from the manifest and still be
+    // accepted by the registration, or the reverse.
+    const saved = new Set(appCallbacks(updated));
+    const before = new Set(appCallbacks(app));
+    const done = unique.filter((url) => (change === 'add' ? saved.has(url) : before.has(url) && !saved.has(url)));
+    if (change === 'remove' && done.length < unique.length) {
+        const absent = unique.filter((url) => !done.includes(url));
+        console.log(`The app ${updated.name} did not list ${absent.join(', ')}.`);
+    }
+    if (done.length) {
+        console.log(
+            `${colors.green('✓')} The app ${updated.name} ` +
+                `${change === 'add' ? 'has' : 'no longer has'} ${done.join(', ')}.`,
+        );
+    }
     // The change is saved; a failed registration lookup must not turn it into an error.
     let registration: AppRegistration | undefined;
     try {
         registration = await appRegistration(client, updated);
     } catch {
         registration = undefined;
+    }
+    if (registration) {
+        const accepted = new Set(registration.redirect_uris);
+        const pending = unique.filter((url) => accepted.has(url) !== (change === 'add'));
+        if (pending.length) {
+            console.log(
+                colors.yellow(
+                    `Sign-in ${change === 'add' ? 'does not accept' : 'still accepts'} ${pending.join(', ')}: ` +
+                        "the app's OAuth client differs from its manifest. Check the app's settings in Vertesia.",
+                ),
+            );
+        }
     }
     printCallbacks(updated, registration);
 }
@@ -163,6 +197,7 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
                         callbacks: appCallbacks(record),
                         registered_callbacks: registration?.redirect_uris ?? null,
                         client_id: registration?.client_id ?? null,
+                        client_status: registration?.status ?? null,
                     }),
                 );
                 return;
