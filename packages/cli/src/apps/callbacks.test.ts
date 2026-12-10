@@ -122,17 +122,6 @@ describe('apps callbacks add', () => {
         expect(printed()).toContain('The app my-app lists https://my-app.vercel.app/app.');
     });
 
-    it('keeps a callback the OAuth client registers but the manifest does not list', async () => {
-        registration.redirect_uris.push('https://legacy.example.com/app');
-
-        await command('add', 'my-app', 'https://localhost/');
-
-        expect(sentCallbacks()).toEqual([
-            ['https://my-app.example.com/app', 'https://legacy.example.com/app', 'https://localhost/'],
-        ]);
-        expect(printed()).toContain('Kept https://legacy.example.com/app');
-    });
-
     it('refuses a value that is not an absolute URL before reading the app', async () => {
         await expect(command('add', 'my-app', 'localhost:5173')).rejects.toThrow('Not an absolute http(s) URL');
         expect(requests).toHaveLength(0);
@@ -157,11 +146,9 @@ describe('apps callbacks add', () => {
             ...record,
             oauth_client: { redirect_uris: [...record.oauth_client.redirect_uris, 'https://localhost/'] },
         }));
-        // The lookup before the change works; the one after it fails.
-        const getOAuthClient = vi
-            .fn()
-            .mockResolvedValueOnce(registration)
-            .mockRejectedValueOnce(new Error('socket hang up'));
+        const getOAuthClient = vi.fn(async () => {
+            throw new Error('socket hang up');
+        });
         mocks.getClient.mockResolvedValue({
             apps: { list: vi.fn(async () => [record]), update, getOAuthClient },
         });
@@ -200,6 +187,21 @@ describe('apps callbacks remove', () => {
         await command('remove', 'my-app', ' https://old.example.com/app ');
 
         expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
+    });
+
+    it('removes a callback written with a default port', async () => {
+        stored.oauth_client.redirect_uris.push('https://old.example.com/app');
+
+        await command('remove', 'my-app', 'https://old.example.com:443/app');
+
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
+    });
+
+    it('refuses to remove a callback the app does not list', async () => {
+        await expect(command('remove', 'my-app', 'https://other.example.com/app')).rejects.toThrow(
+            'does not list https://other.example.com/app',
+        );
+        expect(updates()).toHaveLength(0);
     });
 
     it('refuses to remove the last callback before sending anything', async () => {

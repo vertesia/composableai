@@ -13,9 +13,9 @@ export const LOCALHOST_CALLBACK = 'https://localhost/';
 export const CALLBACKS_HELP = `
 An app that signs people in by itself, outside Vertesia, returns them to one of its callback URLs: the
 exact URLs registered on the app's OAuth client. "add" and "remove" change only the URLs named and keep
-the others, including any the app's OAuth client registers that its manifest does not list; the rest of the
-app's manifest is sent back as it was read, as the app's settings in Vertesia do. An added URL is saved as a
-browser writes it, without a default port.
+the others the manifest lists; the rest of the manifest is sent back as it was read, as the app's settings
+in Vertesia do, and the app's OAuth client then registers the manifest's callbacks. An added URL is saved as
+a browser writes it, without a default port.
 
 ${LOCALHOST_CALLBACK} lets the app sign people in from a local development server, on any port; with
 plain HTTP, use http://localhost/. Register each deployment's callback, such as
@@ -38,6 +38,15 @@ Examples:
 export function appCallbacks(app: Pick<AppManifest, 'oauth_client'>): string[] {
     // Trimmed, without blanks or duplicates, as the server saves them; a legacy manifest may hold either.
     return [...new Set((app.oauth_client?.redirect_uris ?? []).map((url) => url.trim()).filter(Boolean))];
+}
+
+/** The URL as a browser writes it, or the value itself when it is not a URL. */
+function canonicalUrl(url: string): string {
+    try {
+        return new URL(url).href;
+    } catch {
+        return url;
+    }
 }
 
 /** Refuses a value that is not an absolute http(s) URL, before anything is sent. */
@@ -135,16 +144,19 @@ async function changeCallbacks(
     if (change === 'add') checkCallbackUrls(urls);
     const app = await findApp(client, appIdOrName);
     // An added URL is saved as the browser serializes it (no default port, a path), because the token service
-    // compares a non-loopback callback exactly; a removed one is matched as registered.
+    // compares a non-loopback callback exactly. A removed one matches as written or in that form.
     const unique = [...new Set(urls.map((url) => (change === 'add' ? new URL(url.trim()).href : url.trim())))];
-    // The server replaces the OAuth client's callbacks with the manifest's, so a callback the client registers but the
-    // manifest does not list, such as one an older release set up, is carried into the manifest rather than dropped.
-    const registered = (await appRegistration(client, app))?.redirect_uris.map((url) => url.trim()) ?? [];
-    const declared = appCallbacks(app);
-    const carried = registered.filter((url) => !declared.includes(url) && !unique.includes(url));
-    const current = [...new Set([...declared, ...registered])];
+    const current = appCallbacks(app);
+    const removed = new Set(unique.flatMap((url) => [url, canonicalUrl(url)]));
+    const missing =
+        change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
+    if (missing.length) {
+        throw new Error(
+            `The app ${app.name} does not list ${missing.join(', ')}. Run "vertesia apps callbacks list ${app.name}".`,
+        );
+    }
     const callbacks =
-        change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !unique.includes(url));
+        change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !removed.has(url));
     if (!callbacks.length) {
         throw new Error(
             `The app ${app.name} keeps at least one callback. Add the new one before removing ${unique.join(', ')}.`,
@@ -160,9 +172,6 @@ async function changeCallbacks(
         );
     } catch (error: unknown) {
         throw refusal(error, app);
-    }
-    if (carried.length) {
-        console.log(`Kept ${carried.join(', ')}, which the app's OAuth client registers, in its manifest.`);
     }
     // What the app's OAuth client registers is printed below as it is, without drawing conclusions about what
     // sign-in accepts.
