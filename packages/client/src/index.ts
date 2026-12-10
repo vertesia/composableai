@@ -28,5 +28,6 @@ export { SharePointLibrariesApi } from './SharePointLibrariesApi.js';
 export { default as SharePointOnboardingApi } from './SharePointOnboardingApi.js';
 export * from './StreamSource.js';
 export * from './store/index.js';
+export { ViewCatalogApi } from './ViewCatalogApi.js';
 export { default as ViewsApi } from './ViewsApi.js';
 export type { AsyncExecutionResult };
