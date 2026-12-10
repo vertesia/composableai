@@ -575,6 +575,10 @@ interface Checks {
         W.UpdateAppPayload,
         z.infer<typeof import('./api-schemas/app-runtime.js').UpdateAppPayloadSchema>
     >;
+    UpdateAppCallbacksPayload: Same<
+        W.UpdateAppCallbacksPayload,
+        z.infer<typeof import('./api-schemas/app-runtime.js').UpdateAppCallbacksPayloadSchema>
+    >;
     AppGitSourceConfig: Same<
         W.AppGitSourceConfig,
         z.infer<typeof import('./api-schemas/apps.js').AppGitSourceConfigSchema>
@@ -11795,6 +11799,10 @@ interface Checks {
         W.ApiComponentTypes['UpdateAppPayload'],
         z.infer<typeof import('./api-schemas/app-runtime.js').UpdateAppPayloadSchema>
     >;
+    'component:UpdateAppCallbacksPayload': Same<
+        W.ApiComponentTypes['UpdateAppCallbacksPayload'],
+        z.infer<typeof import('./api-schemas/app-runtime.js').UpdateAppCallbacksPayloadSchema>
+    >;
     'component:AppManifest': Same<
         W.ApiComponentTypes['AppManifest'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppManifestSchema>
@@ -12346,6 +12354,7 @@ const checks: Checks = {
     AppMcpProfile: true,
     AppManifestData: true,
     UpdateAppPayload: true,
+    UpdateAppCallbacksPayload: true,
     AppGitSourceConfig: true,
     AppGitSourceProvider: true,
     AppSourceConfig: true,
@@ -15276,6 +15285,7 @@ const checks: Checks = {
     'component:AppMcpProfile': true,
     'component:AppManifestData': true,
     'component:UpdateAppPayload': true,
+    'component:UpdateAppCallbacksPayload': true,
     'component:AppManifest': true,
     'component:AppManifestArray': true,
     'component:AppWidgetInfoMap': true,
@@ -15378,6 +15388,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3186);
+        expect(Object.keys(checks)).toHaveLength(3188);
     });
 });

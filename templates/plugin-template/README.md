@@ -84,10 +84,11 @@ Where `manifest.json` describes your app:
 
 The `--install` flag installs the app in the current project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
 
-To sign in to the app from `pnpm dev`, open the app's settings in Vertesia and turn on **Allow localhost
-sign-in**. Vertesia then registers an OAuth client for the app, whose ID the app needs in
-`.env.app.local` (see [Local development](#local-development)). Only a signed-in Vertesia session can
-change sign-in settings, so the CLI cannot turn this on.
+To sign in to the app from `pnpm dev`, register `https://localhost/` as one of its callbacks: run
+`vertesia apps callbacks add my-plugin https://localhost/`, or open the app's settings in Vertesia and
+turn on **Allow localhost sign-in**. Vertesia then registers an OAuth client for the app, whose ID the app
+needs in `.env.app.local` (see [Local development](#local-development)). Either way needs the `app:manage`
+permission.
 
 Then read the values for `.env.app.local` with the CLI:
 
@@ -95,7 +96,7 @@ Then read the values for `.env.app.local` with the CLI:
 vertesia profiles list                         # your CLI profiles
 vertesia profiles show <profile>               # the profile's account and project IDs
 vertesia projects                              # the projects you can use, with their IDs
-vertesia apps get-installation my-plugin       # the installation; oauth_client_id is the app's client ID
+vertesia apps callbacks list my-plugin         # the app's callbacks and its client ID
 ```
 
 Or write them in one step:
@@ -105,12 +106,12 @@ PROFILE=<profile>
 {
   vertesia profiles show "$PROFILE" \
     | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
-  vertesia -p "$PROFILE" apps get-installation my-plugin \
-    | jq -r '"VITE_OAUTH_CLIENT_ID=\(.oauth_client_id)"'
+  vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
+    | jq -r '"VITE_OAUTH_CLIENT_ID=\(.client_id)"'
 } >> .env.app.local
 ```
 
-`oauth_client_id` is `null` until localhost sign-in is allowed. The app must be installed in the profile's
+`client_id` is `null` until the app has a callback. The app must be installed in the profile's
 project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:
@@ -881,7 +882,7 @@ restore the last project for that account. These settings select a workspace; th
 In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
 which the token service accepts on any port. The CLI can register it too, keeping the app's other callbacks:
 `vertesia apps callbacks add my-plugin https://localhost/`. Changing callbacks needs the `app:manage`
-permission, from Vertesia or from the CLI. A server too old to accept the change from the CLI answers `403`;
+permission, from Vertesia or from the CLI. A server too old to accept the change from the CLI answers `403` or `404`;
 use the app's settings there.
 
 Install the app in the project you develop against, then set

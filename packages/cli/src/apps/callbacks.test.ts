@@ -63,10 +63,12 @@ beforeEach(() => {
             if (path.endsWith('/refs/resolve'))
                 return Response.json([{ id: 'u1', name: 'Ada Lovelace', type: 'User' }]);
             if (request.method === 'PUT') {
-                const body = (await request.json()) as Record<string, unknown>;
+                const body = (await request.json()) as { add?: string[]; remove?: string[] };
                 sent.push(body);
                 if (updateError) return Response.json({ message: updateError.message }, { status: updateError.status });
-                return Response.json({ ...record, ...body, edit_revision: record.edit_revision + 1 });
+                const current = record.oauth_client.redirect_uris.filter((url) => !body.remove?.includes(url));
+                const redirect_uris = [...new Set([...current, ...(body.add ?? [])])];
+                return Response.json({ ...record, oauth_client: { redirect_uris }, edit_revision: 5 });
             }
             if (path.endsWith('/oauth-client')) return Response.json({ client_id: 'vts_my_app' });
             if (path.endsWith('/apps')) return Response.json([record]);
@@ -81,76 +83,21 @@ afterEach(() => {
 });
 
 describe('apps callbacks add', () => {
-    it('adds the callback through the app update, resending the record as read at its revision', async () => {
+    it('sends only the URLs to add to the callbacks route', async () => {
         await command('add', 'my-app', 'https://localhost/');
 
         const [update] = updates();
-        expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1');
-        expect(sent[0]).toEqual({
-            name: 'my-app',
-            title: 'My App',
-            description: 'Family recipes',
-            publisher: 'family',
-            visibility: 'private',
-            status: 'beta',
-            icon: 'book',
-            source: record.source,
-            oauth_scopes: record.oauth_scopes,
-            oauth_client: { redirect_uris: ['https://my-app.example.com/app', 'https://localhost/'] },
-            expected_edit_revision: 4,
-        });
-        expect(printed()).toContain('Added https://localhost/ to the app my-app');
+        expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1/callbacks');
+        expect(sent[0]).toEqual({ add: ['https://localhost/'] });
+        expect(printed()).toContain('The app my-app has https://localhost/.');
+        expect(printed()).toContain('  https://my-app.example.com/app\n  https://localhost/');
         expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
     });
 
-    it('keeps the other sign-in settings of the client', async () => {
-        const withConsent = { ...record, oauth_client: { ...record.oauth_client, require_consent: true } };
-        const update = vi.fn(async (_id: string, payload: object) => ({ ...withConsent, ...payload }));
-        mocks.getClient.mockResolvedValue({
-            apps: {
-                list: vi.fn(async () => [withConsent]),
-                update,
-                getOAuthClient: vi.fn(async () => ({ client_id: 'c' })),
-            },
-        });
-
-        await command('add', 'my-app', 'https://localhost/');
-
-        expect(update).toHaveBeenCalledWith(
-            'app-1',
-            expect.objectContaining({
-                oauth_client: {
-                    redirect_uris: ['https://my-app.example.com/app', 'https://localhost/'],
-                    require_consent: true,
-                },
-            }),
-        );
-    });
-
-    it('creates the client for an app without callbacks', async () => {
-        const { oauth_client: _client, ...noClient } = record;
-        const update = vi.fn(async (_id: string, payload: object) => ({ ...noClient, ...payload }));
-        mocks.getClient.mockResolvedValue({
-            apps: {
-                list: vi.fn(async () => [noClient]),
-                update,
-                getOAuthClient: vi.fn(async () => ({ client_id: 'c' })),
-            },
-        });
-
-        await command('add', 'my-app', 'https://localhost/');
-
-        expect(update).toHaveBeenCalledWith(
-            'app-1',
-            expect.objectContaining({ oauth_client: { redirect_uris: ['https://localhost/'] } }),
-        );
-    });
-
-    it('changes nothing when the app already has the callback', async () => {
+    it('sends the request even when the app already lists the URL, so a missing client is provisioned', async () => {
         await command('add', 'my-app', 'https://my-app.example.com/app');
 
-        expect(updates()).toHaveLength(0);
-        expect(printed()).toContain('already has https://my-app.example.com/app. Nothing changed.');
+        expect(sent).toEqual([{ add: ['https://my-app.example.com/app'] }]);
     });
 
     it('refuses a value that is not an absolute URL before reading the app', async () => {
@@ -166,52 +113,74 @@ describe('apps callbacks add', () => {
         );
     });
 
-    it('asks to run again when the app changed meanwhile', async () => {
-        updateError = { status: 409, message: 'Edit revision mismatch' };
+    it('says the server is too old when it has no callbacks route', async () => {
+        updateError = { status: 404, message: 'Not Found' };
 
-        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow('Run the command again.');
+        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow(
+            'cannot change the callbacks of the app my-app from the CLI yet',
+        );
+    });
+
+    it('succeeds when the change is saved but the client ID cannot be read', async () => {
+        const updateCallbacks = vi.fn(async () => record);
+        const getOAuthClient = vi.fn(async () => {
+            throw new Error('socket hang up');
+        });
+        mocks.getClient.mockResolvedValue({
+            apps: { list: vi.fn(async () => [record]), updateCallbacks, getOAuthClient },
+        });
+
+        await command('add', 'my-app', 'https://localhost/');
+
+        expect(printed()).toContain('The app my-app has https://localhost/.');
+        expect(printed()).not.toContain('Client ID');
     });
 });
 
 describe('apps callbacks remove', () => {
-    it('removes only the callbacks named', async () => {
-        const two = {
-            ...record,
-            oauth_client: { redirect_uris: ['https://my-app.example.com/app', 'https://localhost/'] },
-        };
-        const update = vi.fn(async (_id: string, payload: object) => ({ ...two, ...payload }));
-        mocks.getClient.mockResolvedValue({
-            apps: { list: vi.fn(async () => [two]), update, getOAuthClient: vi.fn(async () => ({ client_id: 'c' })) },
-        });
-
-        await command('remove', 'my-app', 'https://localhost/');
-
-        expect(update).toHaveBeenCalledWith(
-            'app-1',
-            expect.objectContaining({ oauth_client: { redirect_uris: ['https://my-app.example.com/app'] } }),
-        );
-    });
-
-    it('removes a registered callback that is not an http(s) URL', async () => {
-        const native = {
-            ...record,
-            oauth_client: { redirect_uris: ['https://my-app.example.com/app', 'com.example.app:/callback'] },
-        };
-        const update = vi.fn(async (_id: string, payload: object) => ({ ...native, ...payload }));
-        mocks.getClient.mockResolvedValue({
-            apps: {
-                list: vi.fn(async () => [native]),
-                update,
-                getOAuthClient: vi.fn(async () => ({ client_id: 'c' })),
-            },
-        });
-
+    it('sends only the URLs to remove, including one that is not an http(s) URL', async () => {
         await command('remove', 'my-app', 'com.example.app:/callback');
 
-        expect(update).toHaveBeenCalledWith(
-            'app-1',
-            expect.objectContaining({ oauth_client: { redirect_uris: ['https://my-app.example.com/app'] } }),
+        expect(sent).toEqual([{ remove: ['com.example.app:/callback'] }]);
+    });
+
+    it('reports the server refusing to remove the last callback', async () => {
+        updateError = { status: 400, message: 'An app with standalone sign-in keeps at least one callback' };
+
+        await expect(command('remove', 'my-app', 'https://my-app.example.com/app')).rejects.toThrow(
+            'keeps at least one callback',
         );
+    });
+});
+
+describe('apps callbacks list', () => {
+    it('prints the callbacks and the client ID, or them as JSON', async () => {
+        await command('list', 'my-app');
+        expect(printed()).toContain('signs people in with the callbacks:\n  https://my-app.example.com/app');
+        expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
+
+        vi.mocked(console.log).mockClear();
+        await command('list', 'my-app', '--json');
+        expect(JSON.parse(printed())).toEqual({
+            app: 'my-app',
+            callbacks: ['https://my-app.example.com/app'],
+            client_id: 'vts_my_app',
+        });
+    });
+
+    it('lists the callbacks to a caller who may not read the OAuth client', async () => {
+        const getOAuthClient = vi.fn(async () => {
+            throw Object.assign(new Error('Forbidden'), { status: 403 });
+        });
+        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [record]), getOAuthClient } });
+
+        await command('list', 'my-app', '--json');
+
+        expect(JSON.parse(printed())).toEqual({
+            app: 'my-app',
+            callbacks: ['https://my-app.example.com/app'],
+            client_id: null,
+        });
     });
 
     it('lists no client ID for an app without callbacks', async () => {
@@ -223,27 +192,5 @@ describe('apps callbacks remove', () => {
 
         expect(JSON.parse(printed())).toEqual({ app: 'my-app', callbacks: [], client_id: null });
         expect(getOAuthClient).not.toHaveBeenCalled();
-    });
-
-    it('refuses to remove the last callback', async () => {
-        await expect(command('remove', 'my-app', 'https://my-app.example.com/app')).rejects.toThrow(
-            'would leave the app my-app with no callback',
-        );
-        expect(updates()).toHaveLength(0);
-    });
-});
-
-describe('apps callbacks list', () => {
-    it('prints the callbacks, or them as JSON', async () => {
-        await command('list', 'my-app');
-        expect(printed()).toContain('signs people in with the callbacks:\n  https://my-app.example.com/app');
-
-        vi.mocked(console.log).mockClear();
-        await command('list', 'my-app', '--json');
-        expect(JSON.parse(printed())).toEqual({
-            app: 'my-app',
-            callbacks: ['https://my-app.example.com/app'],
-            client_id: 'vts_my_app',
-        });
     });
 });

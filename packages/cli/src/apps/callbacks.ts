@@ -5,7 +5,6 @@ import type { Command } from 'commander';
 import { getClient } from '../client.js';
 import { errorMessage, hasStatus } from '../utils/options.js';
 import { findApp } from './commands.js';
-import { appManifestUpdate } from './permissions.js';
 
 /** The callback that lets the app sign people in from a local development server, on any port. */
 export const LOCALHOST_CALLBACK = 'https://localhost/';
@@ -20,7 +19,8 @@ plain HTTP, use http://localhost/. Register each deployment's callback, such as
 https://my-app.vercel.app/app, exactly: wildcards are refused.
 
 Changing callbacks needs the app:manage permission. A server that does not accept the change from the
-CLI answers 403: change the callbacks in the app's settings in Vertesia instead.
+CLI answers 403 or 404: change the callbacks in the app's settings in Vertesia instead. Removing the
+last callback is refused.
 
 "list" also prints the app's client ID, the value of VITE_OAUTH_CLIENT_ID.
 
@@ -51,9 +51,10 @@ export function checkCallbackUrls(urls: readonly string[]): void {
 }
 
 function refusal(error: unknown, app: AppManifest): Error {
-    if (hasStatus(error, 409)) {
+    if (hasStatus(error, 404)) {
         return new Error(
-            `The app ${app.name} was changed while its callbacks were being updated. Run the command again.`,
+            `This Vertesia server cannot change the callbacks of the app ${app.name} from the CLI yet. ` +
+                "Change them in the app's settings in Vertesia.",
         );
     }
     if (hasStatus(error, 403)) {
@@ -74,7 +75,9 @@ export async function appClientId(client: VertesiaClient, app: AppManifest): Pro
     try {
         return (await client.apps.getOAuthClient(app.id)).client_id;
     } catch (error: unknown) {
-        if (hasStatus(error, 404) || hasStatus(error, 409)) return undefined;
+        // 404: no shared client yet; 409: an app imported from another region; 403: the caller may read the app but
+        // not manage it.
+        if (hasStatus(error, 404) || hasStatus(error, 409) || hasStatus(error, 403)) return undefined;
         throw error;
     }
 }
@@ -97,38 +100,27 @@ async function changeCallbacks(
 ): Promise<void> {
     if (change === 'add') checkCallbackUrls(urls);
     const app = await findApp(client, appIdOrName);
-    const callbacks = appCallbacks(app);
-    const present = new Set(callbacks);
-    const changed = [...new Set(urls)].filter((url) => (change === 'add' ? !present.has(url) : present.has(url)));
-    if (!changed.length) {
-        console.log(
-            change === 'add'
-                ? `The app ${app.name} already has ${urls.join(', ')}. Nothing changed.`
-                : `The app ${app.name} does not have ${urls.join(', ')}. Nothing changed.`,
-        );
-        return;
-    }
-    const next = change === 'add' ? [...callbacks, ...changed] : callbacks.filter((url) => !changed.includes(url));
-    if (!next.length) {
-        throw new Error(
-            `Removing ${changed.join(', ')} would leave the app ${app.name} with no callback. Add another first, ` +
-                "or turn off its standalone sign-in in the app's settings in Vertesia.",
-        );
-    }
+    const unique = [...new Set(urls)];
+    // The server changes only the URLs named, and provisions the app's OAuth client when it has none yet, so the
+    // request goes out even when the app already lists them.
     let updated: AppManifest;
     try {
-        updated = await client.apps.update(
-            app.id,
-            appManifestUpdate(app, { oauth_client: { ...app.oauth_client, redirect_uris: next } }),
-        );
+        updated = await client.apps.updateCallbacks(app.id, change === 'add' ? { add: unique } : { remove: unique });
     } catch (error: unknown) {
         throw refusal(error, app);
     }
     console.log(
-        `${colors.green('✓')} ${change === 'add' ? 'Added' : 'Removed'} ${changed.join(', ')} ` +
-            `${change === 'add' ? 'to' : 'from'} the app ${updated.name}.`,
+        `${colors.green('✓')} The app ${updated.name} ` +
+            `${change === 'add' ? 'has' : 'no longer has'} ${unique.join(', ')}.`,
     );
-    printCallbacks(updated, await appClientId(client, updated));
+    // The change is saved; a failed client ID lookup must not turn it into an error.
+    let clientId: string | undefined;
+    try {
+        clientId = await appClientId(client, updated);
+    } catch {
+        clientId = undefined;
+    }
+    printCallbacks(updated, clientId);
 }
 
 export function registerAppCallbacksCommands(apps: Command, program: Command): void {

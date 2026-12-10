@@ -1183,6 +1183,11 @@ export type UpdateAppPayload = {
     access_control?: AppAccessControl | undefined;
     expected_edit_revision?: number | undefined;
 };
+/** Callback URLs to add to and remove from an app's OAuth client. */
+export type UpdateAppCallbacksPayload = {
+    add?: string[] | undefined;
+    remove?: string[] | undefined;
+};
 export type AppGitSourceConfig = {
     provider?: AppGitSourceProvider | undefined;
     url?: string | undefined;
@@ -14495,6 +14500,7 @@ export interface ApiComponentTypes {
     AppMcpProfile: AppMcpProfile;
     AppManifestData: AppManifestData;
     UpdateAppPayload: UpdateAppPayload;
+    UpdateAppCallbacksPayload: UpdateAppCallbacksPayload;
     AppManifest: AppManifest;
     AppManifestArray: AppManifestArray;
     AppWidgetInfoMap: AppWidgetInfoMap;
