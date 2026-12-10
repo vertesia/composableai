@@ -889,8 +889,10 @@ permission, from Vertesia or from the CLI. A server too old to accept the change
 use the app's settings there.
 
 Install the app in the project you develop against, then set
-the client ID shown in the installed app's settings in `.env.app.local` and restart `pnpm dev`. The CLI
-prints it too: `vertesia apps callbacks list my-plugin`, or `--json | jq -r .client_id`.
+the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia apps callbacks list my-plugin` prints
+the app's shared client ID and says when its client is disabled; with `--json`, use `client_id` only when
+`client_status` is `active`. An installation made with an older, per-installation client keeps its own: copy it
+from the installed app's settings.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id

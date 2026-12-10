@@ -193,6 +193,14 @@ describe('apps callbacks list', () => {
         });
     });
 
+    it('keeps an unknown client status unknown', async () => {
+        (registration as { status: string | null }).status = null;
+
+        await command('list', 'my-app', '--json');
+
+        expect(JSON.parse(printed()).client_status).toBeNull();
+    });
+
     it('says when the OAuth client is disabled', async () => {
         registration.status = 'disabled';
 

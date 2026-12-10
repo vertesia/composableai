@@ -71,8 +71,8 @@ function refusal(error: unknown, app: AppManifest): Error {
 interface AppRegistration {
     client_id: string;
     redirect_uris: string[];
-    /** `disabled` when an administrator turned the client off: nobody can sign in with it. */
-    status: string;
+    /** `disabled` when an administrator turned the client off: nobody can sign in with it. Null when unknown. */
+    status: string | null;
 }
 
 /**
@@ -85,7 +85,7 @@ export async function appRegistration(client: VertesiaClient, app: AppManifest):
         return {
             client_id: registration.client_id,
             redirect_uris: [...(registration.redirect_uris ?? [])],
-            status: registration.status ?? 'active',
+            status: registration.status ?? null,
         };
     } catch (error: unknown) {
         // 404: no shared client yet; 409: an app imported from another region; 403: the caller may read the app but
@@ -119,7 +119,7 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
     console.log(
         declared.length
             ? `The app ${app.name} declares the callbacks:\n${urlList(declared)}`
-            : `The app ${app.name} has no callbacks: it signs nobody in outside Vertesia.`,
+            : `The app ${app.name} declares no callbacks.`,
     );
 }
 
