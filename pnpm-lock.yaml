@@ -231,7 +231,8 @@ overrides:
   js-yaml@>=4.0.0 <4.3.1: 4.3.2
   js-yaml@>=5.0.0 <5.4.2: 5.4.2
   nanoid@<3.3.17: 3.3.18
-  protobufjs@<=7.6.4: 7.6.5
+  protobufjs@<7.6.6: 7.6.6
+  protobufjs@>=8.0.0 <8.8.0: 8.8.0
   qs@<6.16.1: 6.16.1
   serialize-javascript@<7.1.3: 7.1.3
   shell-quote@>=1.8.4 <1.11.0: 1.11.0
@@ -4273,35 +4274,35 @@ packages:
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/client@1.26.0':
     resolution: {integrity: sha512-01hNfP6m6bjlut/huL6oCJ8czAMXm3jWKriLnEoLmnh5RzU6AEuqzbw77dmNDF3lQiZaFeY++lCKjSig4IVd9A==}
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/common@1.26.0':
     resolution: {integrity: sha512-mHpfPAm6IThHUreLmH9iE7G0ekURbj6jDqJZuG8kfg2unMVx33fQ1cx05TkRuzG8U6IPjIMheyVDnVrBid/TBg==}
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/core-bridge@1.26.0':
     resolution: {integrity: sha512-O2vtTOtFkHyl4YQwmUZni63HGlTUxOVoiZNRTZezaygMXG3LJw0dMap4+qCMponkBOiV8Z6qkrGNnShslqYC5g==}
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/nexus@1.26.0':
     resolution: {integrity: sha512-Tj44f+H+hNQl3lgrLAduv17Nv3bcPXj4i1hN6wv3C+ZPjFbklD5sroN6gMHK6bzlEqGSR9s5UInjbfE4if8J9w==}
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/proto@1.26.0':
     resolution: {integrity: sha512-hrYoXs/b3W7u+PvuK6qB2Cvb/TZv1AxKJn9Rj4YCeQsemWknZ3a4+2FICRuGxwB6bR0qsoVFf5uKQOPtouyDCw==}
@@ -4312,21 +4313,21 @@ packages:
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/worker@1.26.0':
     resolution: {integrity: sha512-X6xdDzBtPNBfP7wdl2PWaWov4wmMtzBLb6PAQYQmOmupPVBZSTajLUi9wP+Fz0s1sqFvUQamY02QaQ3TJysrRA==}
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@temporalio/workflow@1.26.0':
     resolution: {integrity: sha512-wa5SYoxn4qNVOtNaP6D7QPzyifg8KX6rzTkmE9oIqAqF5uxPgCgv1BbIIRq8Iu7Z0AH/mkkUCGwhwirdcmQwhA==}
     engines: {node: '>= 20.3.0'}
     peerDependencies:
       long: ^5.3.2
-      protobufjs: ^8.7.1
+      protobufjs: 8.8.0
 
   '@testing-library/dom@10.4.1':
     resolution: {integrity: sha512-o4PXJQidqJl82ckFaXUeoAW+XysPLauYI43Abki5hABd853iMhitooc6znOnczgbTYmEP6U6/y1ZyKAIsvMKGg==}
@@ -7180,8 +7181,8 @@ packages:
   prosemirror-view@1.42.6:
     resolution: {integrity: sha512-3g25f6hKV2bBxo3puH3EcYWmmVNSH0iWmNsMVT7sugDSpA025jgpOLarcDWr39SdzPjYMaiYtRdNtXialPSjEQ==}
 
-  protobufjs@7.6.5:
-    resolution: {integrity: sha512-/FPD0nUc9jH6rfFjji9IBqOz4pcSE3CsT1m7Ep6Mdb0LxSUMj8hgl6GomOvZzpNpAqqGaXA0P3VSrZLFzIhQrw==}
+  protobufjs@7.6.6:
+    resolution: {integrity: sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg==}
     engines: {node: '>=12.0.0'}
 
   protobufjs@8.8.0:
@@ -9347,14 +9348,14 @@ snapshots:
     dependencies:
       lodash.camelcase: 4.3.0
       long: 5.3.2
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       yargs: 17.7.3
 
   '@grpc/proto-loader@0.8.1':
     dependencies:
       lodash.camelcase: 4.3.0
       long: 5.3.2
-      protobufjs: 7.6.5
+      protobufjs: 7.6.6
       yargs: 17.7.3
 
   '@hono/node-server@2.1.11(hono@4.13.16)':
@@ -14205,7 +14206,7 @@ snapshots:
       prosemirror-state: 1.4.4
       prosemirror-transform: 1.12.2
 
-  protobufjs@7.6.5:
+  protobufjs@7.6.6:
     dependencies:
       '@protobufjs/aspromise': 1.1.2
       '@protobufjs/base64': 1.1.2
