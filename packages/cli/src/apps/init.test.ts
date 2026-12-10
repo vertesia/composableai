@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../profiles/index.js';
-import { authBrokerUrl, environmentAnswers, mergeEnv, parseEnv } from './init.js';
+import { assertExportedAppName, authBrokerUrl, environmentAnswers, mergeEnv, parseEnv } from './init.js';
 
 function profile(overrides: Partial<Profile>): Profile {
     return {
@@ -113,5 +113,18 @@ describe('mergeEnv', () => {
     it('leaves the content as it is when nothing is missing', () => {
         const merge = mergeEnv('A=1\n', { A: '1' });
         expect(merge).toEqual({ content: 'A=1\n', written: [], kept: [] });
+    });
+});
+
+describe('assertExportedAppName', () => {
+    it('accepts no exported name, or the same one', () => {
+        expect(() => assertExportedAppName('my-app', {})).not.toThrow();
+        expect(() => assertExportedAppName('my-app', { VITE_APP_NAME: 'my-app' })).not.toThrow();
+    });
+
+    it('refuses an exported name Vite would open instead', () => {
+        expect(() => assertExportedAppName('my-app', { VITE_APP_NAME: 'other-app' })).toThrow(
+            /VITE_APP_NAME=other-app is set in your environment/,
+        );
     });
 });

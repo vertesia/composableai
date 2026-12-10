@@ -309,9 +309,36 @@ async function linkProject(
         step(`App ${name} created`);
     }
 
+    // Before installing: the server gives an installation the app's OAuth client only when the app has one then.
+    if (hasLocalhostCallback(app)) {
+        step('The app signs in from localhost');
+    } else {
+        try {
+            app = await saveCallbacks(client, app, [...appCallbacks(app), LOCALHOST_CALLBACK]);
+            step(`Callback ${LOCALHOST_CALLBACK} added`);
+        } catch (error: unknown) {
+            complete = false;
+            warn(errorMessage(error));
+        }
+    }
+
     // The installation this command reads back: after a refused grant, the caller may not read it again.
-    let installation: { oauth_client_id?: string } | null = await client.apps.getAppInstallationByName(name);
-    if (installation) {
+    let installation: { oauth_client_id?: string } | null = null;
+    let denied = false;
+    try {
+        installation = await client.apps.getAppInstallationByName(name);
+    } catch (error: unknown) {
+        // Installed, but this user has no grant on the installation: the rest of the setup still applies.
+        if (!hasStatus(error, 403)) throw error;
+        denied = true;
+    }
+    if (denied) {
+        complete = false;
+        warn(
+            `The app is installed in the project ${workspace.project}, but you have no access to it: ask an account ` +
+                'administrator to give you access to the installation.',
+        );
+    } else if (installation) {
         step(`Installed in the project ${workspace.project}`);
     } else {
         const installed = await client.apps.install(app.id);
@@ -326,18 +353,6 @@ async function linkProject(
                 `Could not give you access to the installation: ${errorMessage(error)}\n` +
                     '  This needs account:admin or account:membership:manage: ask an account administrator.',
             );
-        }
-    }
-
-    if (hasLocalhostCallback(app)) {
-        step('The app signs in from localhost');
-    } else {
-        try {
-            app = await saveCallbacks(client, app, [...appCallbacks(app), LOCALHOST_CALLBACK]);
-            step(`Callback ${LOCALHOST_CALLBACK} added`);
-        } catch (error: unknown) {
-            complete = false;
-            warn(errorMessage(error));
         }
     }
 
@@ -402,6 +417,20 @@ async function linkProject(
     return { complete };
 }
 
+/**
+ * Vite gives a VITE_APP_NAME already in the environment (exported by the shell or direnv) precedence over both env
+ * files: linking another app than the one the UI opens would configure the wrong app.
+ */
+export function assertExportedAppName(name: string, env: NodeJS.ProcessEnv = process.env): void {
+    const exported = env.VITE_APP_NAME;
+    if (exported && exported !== name) {
+        throw new Error(
+            `VITE_APP_NAME=${exported} is set in your environment, and Vite opens that app instead of ${name}: ` +
+                'unset it, or link that app.',
+        );
+    }
+}
+
 function existingAppHint(name: string): string {
     return (
         `To work on its code, clone it and run "vertesia apps local link" in the clone; to start a new project ` +
@@ -426,6 +455,7 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
         if (options.yes || !process.stdin.isTTY) throw new Error('Pass the app name: vertesia apps local init <name>.');
         name = await promptName();
     }
+    assertExportedAppName(name);
     const invalid = validateProjectName(name);
     if (invalid) throw new Error(invalid);
 
@@ -518,6 +548,7 @@ export async function linkApp(program: Command, nameArg: string | undefined, opt
             `No VITE_APP_NAME in ${path.join(dir, '.env.app')}: pass the app name, which link writes into .env.app.local.`,
         );
     }
+    assertExportedAppName(name);
     // The UI looks for VITE_APP_NAME among the apps the client grants: another app's client signs in to Access Denied.
     if (localName && name !== localName) {
         throw new Error(
