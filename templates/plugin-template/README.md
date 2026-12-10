@@ -114,7 +114,8 @@ string: the port is not compared, so `https://localhost/` (recommended) and `htt
 (`VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, `VITE_VERTESIA_STS_URL`, `VITE_AUTH_SERVER_URL`). For another
 environment, override those four in `.env.app.local` too, or sign-in goes to a token service that does not know the
 client. An installation made with an older,
-per-installation client keeps its own client ID: copy it from the installed app's settings instead. The app must be
+per-installation client keeps its own client ID, which `apps callbacks list` does not show: copy the
+`oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin` instead. The app must be
 installed in the profile's project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:
@@ -891,8 +892,8 @@ use the app's settings there.
 Install the app in the project you develop against, then set
 the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia -p "$PROFILE" apps callbacks list my-plugin` prints
 the app's shared client ID and says when its client is disabled; with `--json`, use `client_id` only when
-`client_status` is `active`. An installation made with an older, per-installation client keeps its own: copy it
-from the installed app's settings.
+`client_status` is `active`. An installation made with an older, per-installation client keeps its own: copy the
+`oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin`.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id

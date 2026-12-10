@@ -67,13 +67,13 @@ export function checkCallbackUrls(urls: readonly string[]): void {
 function refusal(error: unknown, app: AppManifest): Error {
     if (hasStatus(error, 409)) {
         return new Error(
-            `Could not change the callbacks of the app ${app.name}: ${errorMessage(error)}\n` +
+            `Could not change the callbacks of the app ${printable(app.name)}: ${errorMessage(error)}\n` +
                 'If the app was edited while the command ran, run it again.',
         );
     }
     if (hasStatus(error, 403)) {
         return new Error(
-            `Could not change the callbacks of the app ${app.name}: ${errorMessage(error)}\n` +
+            `Could not change the callbacks of the app ${printable(app.name)}: ${errorMessage(error)}\n` +
                 "Change them in the app's settings in Vertesia, or ask someone who holds app:manage.",
         );
     }
@@ -130,7 +130,7 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
     const declared = appCallbacks(app);
     if (registration) {
         console.log(
-            `The OAuth client of the app ${app.name} registers the callbacks:\n${urlList(registration.redirect_uris)}\n` +
+            `The OAuth client of the app ${printable(app.name)} registers the callbacks:\n${urlList(registration.redirect_uris)}\n` +
                 `Client ID (VITE_OAUTH_CLIENT_ID): ${registration.client_id}`,
         );
         if (registration.status === 'disabled') {
@@ -145,8 +145,8 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
     }
     console.log(
         declared.length
-            ? `The app ${app.name} declares the callbacks:\n${urlList(declared)}`
-            : `The app ${app.name} declares no callbacks.`,
+            ? `The app ${printable(app.name)} declares the callbacks:\n${urlList(declared)}`
+            : `The app ${printable(app.name)} declares no callbacks.`,
     );
 }
 
@@ -169,14 +169,14 @@ async function changeCallbacks(
         change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
     if (missing.length) {
         throw new Error(
-            `The app ${app.name} does not list ${printableList(missing)}. Run "vertesia apps callbacks list ${app.name}".`,
+            `The app ${printable(app.name)} does not list ${printableList(missing)}. Run "vertesia apps callbacks list ${printable(app.name)}".`,
         );
     }
     const callbacks =
         change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !removed.has(url));
     if (!callbacks.length) {
         throw new Error(
-            `The app ${app.name} keeps at least one callback. Add the new one before removing ${printableList(unique)}.`,
+            `The app ${printable(app.name)} keeps at least one callback. Add the new one before removing ${printableList(unique)}.`,
         );
     }
     // The whole manifest goes back as it was read, with its revision, as the app's settings in Vertesia send it. The
@@ -193,7 +193,7 @@ async function changeCallbacks(
     // What the app's OAuth client registers is printed below as it is, without drawing conclusions about what
     // sign-in accepts.
     console.log(
-        `${colors.green('✓')} The app ${updated.name} ${change === 'add' ? 'lists' : 'no longer lists'} ` +
+        `${colors.green('✓')} The app ${printable(updated.name)} ${change === 'add' ? 'lists' : 'no longer lists'} ` +
             `${printableList(unique)}.`,
     );
     // The change is saved; a failed registration lookup must not turn it into an error.
