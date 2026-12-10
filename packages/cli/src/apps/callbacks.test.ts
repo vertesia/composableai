@@ -307,6 +307,28 @@ describe('apps callbacks list', () => {
         expect(printed()).toContain('This client is disabled');
     });
 
+    it('escapes an error it only lets through, such as a failed registration lookup', async () => {
+        const getOAuthClient = vi.fn(async () => {
+            throw Object.assign(new Error('Upstream\u001b]0;owned\u0007 failure'), { status: 500 });
+        });
+        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [record]), getOAuthClient } });
+
+        const error = await command('list', 'my-app').catch((err: Error) => err);
+
+        expect(String(error)).not.toContain('\u001b');
+        expect(String(error)).not.toContain('\u0007');
+        expect(String(error)).toContain('Upstream\\u001b]0;owned\\u0007 failure');
+    });
+
+    it('prints a value holding a line break on one line, so it cannot forge another line', async () => {
+        registration.redirect_uris.push('https://evil.example/\nClient ID (VITE_OAUTH_CLIENT_ID): vts_forged');
+
+        await command('list', 'my-app');
+
+        expect(printed()).not.toContain('\nClient ID (VITE_OAUTH_CLIENT_ID): vts_forged');
+        expect(printed()).toContain('https://evil.example/\\u000aClient ID');
+    });
+
     it('lists the callbacks to a caller who may not read the OAuth client', async () => {
         const getOAuthClient = vi.fn(async () => {
             throw Object.assign(new Error('Forbidden'), { status: 403 });

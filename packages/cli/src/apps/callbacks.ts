@@ -60,28 +60,21 @@ export function checkCallbackUrls(urls: readonly string[]): void {
         }
     });
     if (invalid.length) {
-        throw new Error(`Not an absolute http(s) URL: ${printableList(invalid)}. Example: ${LOCALHOST_CALLBACK}`);
+        throw fail(text`Not an absolute http(s) URL: ${joined(invalid)}. Example: ${LOCALHOST_CALLBACK}`);
     }
 }
 
 function refusal(error: unknown, app: AppManifest): Error {
+    const refused = text`Could not change the callbacks of the app ${app.name}: ${serverText(errorMessage(error))}`;
     if (hasStatus(error, 409)) {
-        return new Error(
-            `Could not change the callbacks of the app ${printable(app.name)}: ${printableLines(errorMessage(error))}\n` +
-                'If the app was edited while the command ran, run it again.',
-        );
+        return fail(text`${refused}\nIf the app was edited while the command ran, run it again.`);
     }
     if (hasStatus(error, 403)) {
-        return new Error(
-            `Could not change the callbacks of the app ${printable(app.name)}: ${printableLines(errorMessage(error))}\n` +
-                "Change them in the app's settings in Vertesia, or ask someone who holds app:manage and the " +
-                'permissions the app declares (oauth_scopes).',
+        return fail(
+            text`${refused}\nChange them in the app's settings in Vertesia, or ask someone who holds app:manage and the permissions the app declares (oauth_scopes).`,
         );
     }
-    return new Error(
-        `Could not change the callbacks of the app ${printable(app.name)}: ${printableLines(errorMessage(error))}`,
-        { cause: error },
-    );
+    return fail(refused, error);
 }
 
 /** The app's shared OAuth registration, as the server holds it: the callbacks sign-in accepts, and its client ID. */
@@ -112,8 +105,18 @@ export async function appRegistration(client: VertesiaClient, app: AppManifest):
     }
 }
 
-/** The value with its control characters escaped, so a stored URL cannot drive the terminal. */
-function printable(value: string): string {
+// Output boundary. Callback URLs, app names and server messages come from records and responses this command does
+// not control, and a control character in one could drive the terminal. Everything this command writes, to stdout
+// or as an error, is a `Safe` value: `text` escapes every value interpolated into it, so a new message cannot forget
+// to. A plain string does not type-check as output.
+
+/** Text that is safe to write to a terminal. */
+class Safe {
+    constructor(readonly value: string) {}
+}
+
+/** The value with every control character escaped, line breaks included: one value prints as one line. */
+function escapeAll(value: string): string {
     return [...value]
         .map((char) => {
             const code = char.charCodeAt(0);
@@ -122,60 +125,91 @@ function printable(value: string): string {
         .join('');
 }
 
-/**
- * JSON with the C1 control characters escaped as well: JSON.stringify escapes only those below U+0020, and a terminal
- * reading the output would act on the others. A JSON parser reads the escapes back as the original characters.
- */
-function printableJson(value: unknown): string {
-    return JSON.stringify(value).replace(
-        /[\u007f-\u009f]/g,
-        (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+/** A template whose literal parts are written as they are and whose values are escaped, unless already `Safe`. */
+function text(literals: TemplateStringsArray, ...values: unknown[]): Safe {
+    return new Safe(
+        literals.reduce((out, literal, index) => {
+            const value = values[index - 1];
+            return out + (value instanceof Safe ? value.value : escapeAll(String(value))) + literal;
+        }),
     );
 }
 
-/** Server text with its control characters escaped, keeping its line breaks. */
-function printableLines(value: string): string {
-    return value.split('\n').map(printable).join('\n');
+/** Server text, escaped but keeping its line breaks. */
+function serverText(value: string): Safe {
+    return new Safe(value.split('\n').map(escapeAll).join('\n'));
 }
 
-function printableList(urls: readonly string[]): string {
-    return urls.map(printable).join(', ');
+function joined(urls: readonly string[]): Safe {
+    return new Safe(urls.map(escapeAll).join(', '));
 }
 
-function urlList(urls: readonly string[]): string {
-    return urls.map((url) => `  ${printable(url)}`).join('\n');
+function urlList(urls: readonly string[]): Safe {
+    return new Safe(urls.map((url) => `  ${escapeAll(url)}`).join('\n'));
+}
+
+function say(message: Safe): void {
+    console.log(message.value);
+}
+
+function warn(message: Safe): void {
+    console.log(colors.yellow(message.value));
+}
+
+function done(message: Safe): void {
+    console.log(`${colors.green('✓')} ${message.value}`);
+}
+
+/** JSON with the C1 controls escaped too (JSON.stringify escapes only C0); a parser reads back the original values. */
+function sayJson(value: unknown): void {
+    console.log(
+        JSON.stringify(value).replace(
+            /[\u007f-\u009f]/g,
+            (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+        ),
+    );
+}
+
+function fail(message: Safe, cause?: unknown): Error {
+    return cause === undefined ? new Error(message.value) : new Error(message.value, { cause });
+}
+
+/** The subcommand, with any error it throws, its own or one it let through, escaped on its way to the terminal. */
+function escaped<A extends unknown[]>(action: (...args: A) => Promise<void>): (...args: A) => Promise<void> {
+    return async (...args: A) => {
+        try {
+            await action(...args);
+        } catch (error: unknown) {
+            // Idempotent on a message built with `text`: escaped text holds no control character.
+            throw fail(serverText(errorMessage(error)), error);
+        }
+    };
 }
 
 function printCallbacks(app: AppManifest, registration?: AppRegistration): void {
     const declared = appCallbacks(app);
     if (registration) {
-        console.log(
-            `The OAuth client of the app ${printable(app.name)} registers the callbacks:\n${urlList(registration.redirect_uris)}\n` +
-                `Client ID (VITE_OAUTH_CLIENT_ID): ${registration.client_id}`,
+        say(
+            text`The OAuth client of the app ${app.name} registers the callbacks:\n${urlList(registration.redirect_uris)}\nClient ID (VITE_OAUTH_CLIENT_ID): ${registration.client_id}`,
         );
         if (registration.status === 'disabled') {
-            console.log(
-                colors.yellow('This client is disabled: nobody can sign in with it until it is enabled again.'),
-            );
+            warn(text`This client is disabled: nobody can sign in with it until it is enabled again.`);
         }
         if (JSON.stringify(declared) !== JSON.stringify(registration.redirect_uris)) {
-            console.log(`Its manifest declares:\n${urlList(declared)}`);
+            say(text`Its manifest declares:\n${urlList(declared)}`);
         }
     } else {
-        console.log(
+        say(
             declared.length
-                ? `The app ${printable(app.name)} declares the callbacks:\n${urlList(declared)}`
-                : `The app ${printable(app.name)} declares no callbacks.`,
+                ? text`The app ${app.name} declares the callbacks:\n${urlList(declared)}`
+                : text`The app ${app.name} declares no callbacks.`,
         );
     }
     if (!app.oauth_client) {
         // The token service refuses the client of an app whose manifest has no OAuth client, whatever its status, and
         // whichever client ID the caller found: the shared one or an installation's.
-        console.log(
-            colors.yellow(
-                'Standalone sign-in is off for this app: nobody can sign in with its client until it is allowed ' +
-                    'again, in the app\'s settings in Vertesia or with "vertesia apps callbacks add".',
-            ),
+        warn(
+            text`Standalone sign-in is off for this app: nobody can sign in with its client until it is allowed again, in the app's settings in Vertesia or with "vertesia apps callbacks add".`,
         );
     }
 }
@@ -198,15 +232,15 @@ async function changeCallbacks(
     const missing =
         change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
     if (missing.length) {
-        throw new Error(
-            `The app ${printable(app.name)} does not list ${printableList(missing)}. Run "vertesia apps callbacks list ${app.id}".`,
+        throw fail(
+            text`The app ${app.name} does not list ${joined(missing)}. Run "vertesia apps callbacks list ${app.id}".`,
         );
     }
     const callbacks =
         change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !removed.has(url));
     if (!callbacks.length) {
-        throw new Error(
-            `The app ${printable(app.name)} keeps at least one callback. Add the new one before removing ${printableList(unique)}.`,
+        throw fail(
+            text`The app ${app.name} keeps at least one callback. Add the new one before removing ${joined(unique)}.`,
         );
     }
     // The whole manifest goes back as it was read, with its revision, as the app's settings in Vertesia send it. The
@@ -222,10 +256,7 @@ async function changeCallbacks(
     }
     // What the app's OAuth client registers is printed below as it is, without drawing conclusions about what
     // sign-in accepts.
-    console.log(
-        `${colors.green('✓')} The app ${printable(updated.name)} ${change === 'add' ? 'lists' : 'no longer lists'} ` +
-            `${printableList(unique)}.`,
-    );
+    done(text`The app ${updated.name} ${new Safe(change === 'add' ? 'lists' : 'no longer lists')} ${joined(unique)}.`);
     // The change is saved; a failed registration lookup must not turn it into an error.
     let registration: AppRegistration | undefined;
     try {
@@ -248,31 +279,37 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
             '--json',
             'Print the app name, its declared callbacks, the registered ones, its client ID and whether standalone sign-in is on as JSON',
         )
-        .action(async (app: string, options: { json?: boolean }) => {
-            const client = await getClient(program);
-            const record = await findApp(client, app);
-            const registration = await appRegistration(client, record);
-            if (options.json) {
-                console.log(
-                    printableJson({
+        .action(
+            escaped(async (app: string, options: { json?: boolean }) => {
+                const client = await getClient(program);
+                const record = await findApp(client, app);
+                const registration = await appRegistration(client, record);
+                if (options.json) {
+                    sayJson({
                         app: record.name,
                         callbacks: appCallbacks(record),
                         registered_callbacks: registration?.redirect_uris ?? null,
                         client_id: registration?.client_id ?? null,
                         client_status: registration?.status ?? null,
                         standalone_sign_in: !!record.oauth_client,
-                    }),
-                );
-                return;
-            }
-            printCallbacks(record, registration);
-        });
+                    });
+                    return;
+                }
+                printCallbacks(record, registration);
+            }),
+        );
     callbacks
         .command('add <app> <url...>')
         .description('Add one or more callback URLs to the app, keeping the ones it has. Needs app:manage')
-        .action(async (app: string, urls: string[]) => changeCallbacks(await getClient(program), app, urls, 'add'));
+        .action(
+            escaped(async (app: string, urls: string[]) => changeCallbacks(await getClient(program), app, urls, 'add')),
+        );
     callbacks
         .command('remove <app> <url...>')
         .description('Remove one or more callback URLs from the app, keeping the others. Needs app:manage')
-        .action(async (app: string, urls: string[]) => changeCallbacks(await getClient(program), app, urls, 'remove'));
+        .action(
+            escaped(async (app: string, urls: string[]) =>
+                changeCallbacks(await getClient(program), app, urls, 'remove'),
+            ),
+        );
 }
