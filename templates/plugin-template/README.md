@@ -643,7 +643,7 @@ The `api/index.js` adapter converts the Hono server to Vercel Functions. Static 
 After deploying, update the app manifest:
 
 ```bash
-vertesia apps update <appId> --manifest '{
+vertesia -p "$PROFILE" apps update <appId> --manifest '{
   "name": "my-plugin",
   "title": "My Plugin",
   "ui": {
@@ -705,7 +705,7 @@ Cloudflare will print a public URL like `https://resorts-built-walnut-typical.tr
 
 ```bash
 # 3. Update the app manifest to use the tunnel URL
-vertesia apps update <appId> --manifest '{
+vertesia -p "$PROFILE" apps update <appId> --manifest '{
   "endpoint": "https://resorts-built-walnut-typical.trycloudflare.com/api/package"
 }'
 ```
