@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../profiles/index.js';
-import { assertExportedAppName, authBrokerUrl, environmentAnswers, mergeEnv, parseEnv } from './init.js';
+import {
+    assertExportedAppName,
+    authBrokerUrl,
+    environmentAnswers,
+    exportedOverrides,
+    mergeEnv,
+    parseEnv,
+} from './init.js';
 
 function profile(overrides: Partial<Profile>): Profile {
     return {
@@ -126,5 +133,21 @@ describe('assertExportedAppName', () => {
         expect(() => assertExportedAppName('my-app', { VITE_APP_NAME: 'other-app' })).toThrow(
             /VITE_APP_NAME=other-app is set in your environment/,
         );
+    });
+});
+
+describe('parseEnv multiline values', () => {
+    it('keeps an assignment inside a quoted multiline value out of the settings', () => {
+        const values = parseEnv('NOTE="first\nVITE_OAUTH_CLIENT_ID=example\nlast"\nA=1\n');
+        expect(values.has('VITE_OAUTH_CLIENT_ID')).toBe(false);
+        expect(values.get('A')).toBe('1');
+    });
+});
+
+describe('exportedOverrides', () => {
+    it('lists the exported settings that differ from the wanted ones', () => {
+        const wanted = { VITE_OAUTH_CLIENT_ID: 'mine', VITE_VERTESIA_STS_URL: 'https://sts.example', A: 'a' };
+        expect(exportedOverrides(wanted, { VITE_OAUTH_CLIENT_ID: 'other', A: 'a' })).toEqual(['VITE_OAUTH_CLIENT_ID']);
+        expect(exportedOverrides(wanted, {})).toEqual([]);
     });
 });

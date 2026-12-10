@@ -6,6 +6,7 @@ import { createProject, type PackageManager, parseModuleOption, validateProjectN
 import createPluginPackage from '@vertesia/create-plugin/package.json' with { type: 'json' };
 import colors from 'ansi-colors';
 import { type Command, Option } from 'commander';
+import { parse as parseDotenv } from 'dotenv';
 import enquirer from 'enquirer';
 import { getClient } from '../client.js';
 import { config, type Profile } from '../profiles/index.js';
@@ -126,19 +127,9 @@ function templateVersions(): Record<string, string> | undefined {
     return versions && Object.values(versions).some((version) => version !== '0.0.0') ? versions : undefined;
 }
 
-/**
- * `KEY=value` lines of a dotenv file, read as dotenv (and so Vite) does: a quoted value is taken between its quotes,
- * and an unquoted one ends at the first `#`. An absent file has none.
- */
+/** The settings of a dotenv file, read with the parser Vite uses. An absent file has none. */
 export function parseEnv(content: string): Map<string, string> {
-    const values = new Map<string, string>();
-    for (const line of content.split(/\r?\n/)) {
-        const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
-        if (!match) continue;
-        const quoted = /^(['"`])(.*?)\1/.exec(match[2]);
-        values.set(match[1], quoted ? quoted[2] : match[2].replace(/#.*$/, '').trim());
-    }
-    return values;
+    return new Map(Object.entries(parseDotenv(content)));
 }
 
 async function readOptional(file: string): Promise<string> {
@@ -401,6 +392,14 @@ async function linkProject(
         if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
     }
 
+    const overridden = exportedOverrides(wanted);
+    if (overridden.length) {
+        complete = false;
+        warn(
+            `Your environment sets ${overridden.join(', ')}, which Vite uses instead of .env.app.local: unset ` +
+                'them before running pnpm dev.',
+        );
+    }
     const merge = mergeEnv(localContent, wanted);
     if (merge.written.length) {
         await writeFile(localFile, merge.content, 'utf8');
@@ -429,6 +428,11 @@ export function assertExportedAppName(name: string, env: NodeJS.ProcessEnv = pro
                 'unset it, or link that app.',
         );
     }
+}
+
+/** The wanted settings that a variable of the environment overrides, as Vite reads it before both env files. */
+export function exportedOverrides(wanted: Record<string, string>, env: NodeJS.ProcessEnv = process.env): string[] {
+    return Object.keys(wanted).filter((key) => env[key] !== undefined && env[key] !== wanted[key]);
 }
 
 function existingAppHint(name: string): string {

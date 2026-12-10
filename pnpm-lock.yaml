@@ -606,6 +606,9 @@ importers:
       commander:
         specifier: ^15.1.0
         version: 15.1.0
+      dotenv:
+        specifier: ^18.0.10
+        version: 18.0.10
       enquirer:
         specifier: ^2.4.1
         version: 2.4.1
