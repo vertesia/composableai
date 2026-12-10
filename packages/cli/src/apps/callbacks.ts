@@ -67,13 +67,13 @@ export function checkCallbackUrls(urls: readonly string[]): void {
 function refusal(error: unknown, app: AppManifest): Error {
     if (hasStatus(error, 409)) {
         return new Error(
-            `Could not change the callbacks of the app ${printable(app.name)}: ${errorMessage(error)}\n` +
+            `Could not change the callbacks of the app ${printable(app.name)}: ${printableLines(errorMessage(error))}\n` +
                 'If the app was edited while the command ran, run it again.',
         );
     }
     if (hasStatus(error, 403)) {
         return new Error(
-            `Could not change the callbacks of the app ${printable(app.name)}: ${errorMessage(error)}\n` +
+            `Could not change the callbacks of the app ${printable(app.name)}: ${printableLines(errorMessage(error))}\n` +
                 "Change them in the app's settings in Vertesia, or ask someone who holds app:manage and the " +
                 'permissions the app declares (oauth_scopes).',
         );
@@ -128,6 +128,11 @@ function printableJson(value: unknown): string {
         /[\u007f-\u009f]/g,
         (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
     );
+}
+
+/** Server text with its control characters escaped, keeping its line breaks. */
+function printableLines(value: string): string {
+    return value.split('\n').map(printable).join('\n');
 }
 
 function printableList(urls: readonly string[]): string {

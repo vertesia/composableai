@@ -135,6 +135,15 @@ describe('apps callbacks add', () => {
         );
     });
 
+    it('escapes control characters in the refusal the server sends', async () => {
+        updateError = { status: 403, message: 'Ada\u001b[2J Lovelace lacks app:manage' };
+
+        const error = await command('add', 'my-app', 'https://localhost/').catch((err: Error) => err);
+
+        expect(String(error)).not.toContain('\u001b');
+        expect(String(error)).toContain('Ada\\u001b[2J Lovelace');
+    });
+
     it('asks to run the command again when the app changed meanwhile', async () => {
         updateError = { status: 409, message: 'Edit revision mismatch' };
 

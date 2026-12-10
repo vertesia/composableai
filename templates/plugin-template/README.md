@@ -118,7 +118,8 @@ client. An installation made with an older,
 per-installation client keeps its own client ID, which `apps callbacks list` does not show: copy the
 `oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin` instead.
 Reading the client ID needs `app:manage` in the account that publishes the app: without it, `apps callbacks list`
-shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one, or ask the app's publisher. The app must be
+shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one (that command also needs
+`account:read` or `account:membership:read`), or ask the app's publisher. The app must be
 installed in the profile's project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:
@@ -898,7 +899,8 @@ the app's shared client ID and says when its client is disabled; with `--json`, 
 `client_status` is `active` and `standalone_sign_in` is `true`. An installation made with an older, per-installation client keeps its own: copy the
 `oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin`.
 Reading the client ID needs `app:manage` in the account that publishes the app: without it, `apps callbacks list`
-shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one, or ask the app's publisher.
+shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one (that command also needs
+`account:read` or `account:membership:read`), or ask the app's publisher.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
