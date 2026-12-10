@@ -60,7 +60,8 @@ Apps created through App Builder are already registered, installed in the curren
 Vertesia Git. The CLI steps below apply when scaffolding and managing an app manually.
 
 ```bash
-vertesia apps create --install -f manifest.json
+PROFILE=<profile>   # vertesia profiles list: the environment and project you develop against
+vertesia -p "$PROFILE" apps create --install -f manifest.json
 ```
 
 Where `manifest.json` describes your app:
@@ -82,10 +83,10 @@ Where `manifest.json` describes your app:
 }
 ```
 
-The `--install` flag installs the app in the current project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
+The `--install` flag installs the app in the profile's project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
 
 To sign in to the app from `pnpm dev`, register `https://localhost/` as one of its callbacks: run
-`vertesia apps callbacks add my-plugin https://localhost/`, or open the app's settings in Vertesia and
+`vertesia -p "$PROFILE" apps callbacks add my-plugin https://localhost/`, or open the app's settings in Vertesia and
 turn on **Allow localhost sign-in**. Vertesia then registers an OAuth client for the app, whose ID the app
 needs in `.env.app.local` (see [Local development](#local-development)). Either way needs the `app:manage`
 permission.
@@ -94,15 +95,14 @@ Then read the values for `.env.app.local` with the CLI:
 
 ```bash
 vertesia profiles list                         # your CLI profiles
-vertesia profiles show <profile>               # the profile's account and project IDs
-vertesia projects                              # the projects you can use, with their IDs
-vertesia apps callbacks list my-plugin         # the app's callbacks and its client ID
+vertesia profiles show "$PROFILE"              # the profile's account and project IDs
+vertesia -p "$PROFILE" projects                # the projects you can use, with their IDs
+vertesia -p "$PROFILE" apps callbacks list my-plugin   # the app's callbacks and its client ID
 ```
 
 Or write them in one step:
 
 ```bash
-PROFILE=<profile>
 CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
   | jq -r 'if .client_status == "active" and (.callbacks | length > 0)
       and any(.registered_callbacks[]?; test("^https://localhost(:[0-9]+)?/$"))
@@ -114,15 +114,20 @@ if [ -n "$CLIENT_ID" ]; then
     echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"
   } >> .env.app.local
 else
-  echo "my-plugin cannot sign in from localhost yet: add https://localhost/ (step above), or set VITE_OAUTH_CLIENT_ID by hand" >&2
+  echo "my-plugin cannot sign in from localhost yet: see vertesia -p $PROFILE apps callbacks list my-plugin" >&2
 fi
 ```
+
+If the snippet writes nothing, `vertesia -p "$PROFILE" apps callbacks list my-plugin` shows why: no callback yet (add `https://localhost/`
+as above), a client an administrator disabled (it must be enabled again), or a manifest that lists
+`https://localhost/` while its client does not register it (adding any other callback, such as the deployment's,
+re-registers the whole list).
 
 Nothing is written until the app's active client registers `https://localhost/`, the callback of the dev server
 (`https://localhost:5173/`; the port is not compared), so the file never pairs new account and project IDs with a
 client that cannot sign in from it. With plain HTTP or another path, set `VITE_OAUTH_CLIENT_ID` by hand. An
 installation made with an older, per-installation client keeps its own: copy it from the installed app's settings,
-or from `oauth_client_id` in `vertesia apps get-installation my-plugin`, to `VITE_OAUTH_CLIENT_ID`. The app must be installed in the profile's
+or from `oauth_client_id` in `vertesia -p "$PROFILE" apps get-installation my-plugin`, to `VITE_OAUTH_CLIENT_ID`. The app must be installed in the profile's
 project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:
