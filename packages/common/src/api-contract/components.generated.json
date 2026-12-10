@@ -39095,7 +39095,7 @@
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Balance between relevance and diversity, from 0 to 1. 1 keeps the relevance order; lower values push results that look like ones already chosen further down. Default 0.7."
+        "description": "Balance between relevance and diversity, from 0 to 1. 1 keeps the relevance order; lower values push results that look like ones already chosen further down. Default 0.6."
       },
       "rank_window_size": {
         "type": "integer",

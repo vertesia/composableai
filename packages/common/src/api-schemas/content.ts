@@ -1012,7 +1012,7 @@ export const SearchDiversitySchema = z
             .meta({
                 description:
                     'Balance between relevance and diversity, from 0 to 1. 1 keeps the relevance order; ' +
-                    'lower values push results that look like ones already chosen further down. Default 0.7.',
+                    'lower values push results that look like ones already chosen further down. Default 0.6.',
             })
             .optional(),
         rank_window_size: z
