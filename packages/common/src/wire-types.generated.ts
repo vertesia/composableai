@@ -11737,6 +11737,10 @@ export type ViewExperienceListQuery = {
     limit?: number | undefined;
     offset?: number | undefined;
 };
+/** Filters a listing of the View catalog: the built-in Views, or those of an app. */
+export type ViewCatalogQuery = {
+    tag?: string | undefined;
+};
 export type ExecuteViewRequest = {
     query?: string | undefined;
     key_terms?: StringArrayMap | undefined;
@@ -14321,6 +14325,7 @@ export interface ApiComponentTypes {
     UpdateViewExperienceRequest: UpdateViewExperienceRequest;
     ViewExperienceArray: ViewExperienceArray;
     ViewExperienceListQuery: ViewExperienceListQuery;
+    ViewCatalogQuery: ViewCatalogQuery;
     UpdateAppInstallationOAuthApprovalPayload: UpdateAppInstallationOAuthApprovalPayload;
     UpdateAppInstallationToolAllowlistPayload: UpdateAppInstallationToolAllowlistPayload;
     UpdateAppInstallationToolPermissionsPayload: UpdateAppInstallationToolPermissionsPayload;

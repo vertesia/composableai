@@ -5047,6 +5047,7 @@ interface Checks {
         W.ViewExperienceListQuery,
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceListQuerySchema>
     >;
+    ViewCatalogQuery: Same<W.ViewCatalogQuery, z.infer<typeof import('./api-schemas/views.js').ViewCatalogQuerySchema>>;
     ExecuteViewRequest: Same<
         W.ExecuteViewRequest,
         z.infer<typeof import('./api-schemas/view-execution.js').ExecuteViewRequestSchema>
@@ -11055,6 +11056,10 @@ interface Checks {
         W.ApiComponentTypes['ViewExperienceListQuery'],
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceListQuerySchema>
     >;
+    'component:ViewCatalogQuery': Same<
+        W.ApiComponentTypes['ViewCatalogQuery'],
+        z.infer<typeof import('./api-schemas/views.js').ViewCatalogQuerySchema>
+    >;
     'component:UpdateAppInstallationOAuthApprovalPayload': Same<
         W.ApiComponentTypes['UpdateAppInstallationOAuthApprovalPayload'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationOAuthApprovalPayloadSchema>
@@ -13592,6 +13597,7 @@ const checks: Checks = {
     CreateViewExperienceRequest: true,
     UpdateViewExperienceRequest: true,
     ViewExperienceListQuery: true,
+    ViewCatalogQuery: true,
     ExecuteViewRequest: true,
     PreviewViewExperienceRequest: true,
     ViewExecutionWarning: true,
@@ -15107,6 +15113,7 @@ const checks: Checks = {
     'component:UpdateViewExperienceRequest': true,
     'component:ViewExperienceArray': true,
     'component:ViewExperienceListQuery': true,
+    'component:ViewCatalogQuery': true,
     'component:UpdateAppInstallationOAuthApprovalPayload': true,
     'component:UpdateAppInstallationToolAllowlistPayload': true,
     'component:UpdateAppInstallationToolPermissionsPayload': true,
@@ -15398,6 +15405,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3190);
+        expect(Object.keys(checks)).toHaveLength(3192);
     });
 });

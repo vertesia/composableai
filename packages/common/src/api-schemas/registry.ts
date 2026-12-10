@@ -912,6 +912,7 @@ import {
     ViewBoardColumnSchema,
     ViewBoardDisplaySchema,
     ViewCardsDisplaySchema,
+    ViewCatalogQuerySchema,
     ViewCollectionNavigationSchema,
     ViewDisplayConfigurationSchema,
     ViewDropConfigurationSchema,
@@ -2545,6 +2546,7 @@ const VIEW_EXPERIENCE_SCHEMAS = {
     UpdateViewExperienceRequest: UpdateViewExperienceRequestSchema,
     ViewExperienceArray: ViewExperienceArraySchema,
     ViewExperienceListQuery: ViewExperienceListQuerySchema,
+    ViewCatalogQuery: ViewCatalogQuerySchema,
 } as const satisfies Record<string, z.ZodType>;
 
 /**
@@ -4041,6 +4043,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'ListProjectToolsQuery',
     'AuditTrailQuery',
     'ViewExperienceListQuery',
+    'ViewCatalogQuery',
     'UpdateAppInstallationToolAllowlistPayload',
     'UpdateAppInstallationToolPermissionsPayload',
     'UpdateAppInstallationOAuthApprovalPayload',
