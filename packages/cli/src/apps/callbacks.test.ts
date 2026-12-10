@@ -242,6 +242,7 @@ describe('apps callbacks list', () => {
             registered_callbacks: ['https://my-app.example.com/app'],
             client_id: 'vts_my_app',
             client_status: 'active',
+            standalone_sign_in: true,
         });
     });
 
@@ -288,6 +289,7 @@ describe('apps callbacks list', () => {
             registered_callbacks: null,
             client_id: null,
             client_status: null,
+            standalone_sign_in: true,
         });
     });
 
@@ -306,6 +308,7 @@ describe('apps callbacks list', () => {
             registered_callbacks: null,
             client_id: null,
             client_status: null,
+            standalone_sign_in: false,
         });
     });
 
@@ -316,6 +319,13 @@ describe('apps callbacks list', () => {
 
         await command('list', 'my-app', '--json');
 
-        expect(JSON.parse(printed())).toMatchObject({ callbacks: [], client_id: 'vts_my_app' });
+        expect(JSON.parse(printed())).toMatchObject({
+            callbacks: [],
+            client_id: 'vts_my_app',
+            standalone_sign_in: false,
+        });
+
+        await command('list', 'my-app');
+        expect(printed()).toContain('Standalone sign-in is off for this app');
     });
 });

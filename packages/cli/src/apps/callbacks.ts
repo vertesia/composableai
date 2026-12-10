@@ -74,7 +74,8 @@ function refusal(error: unknown, app: AppManifest): Error {
     if (hasStatus(error, 403)) {
         return new Error(
             `Could not change the callbacks of the app ${printable(app.name)}: ${errorMessage(error)}\n` +
-                "Change them in the app's settings in Vertesia, or ask someone who holds app:manage.",
+                "Change them in the app's settings in Vertesia, or ask someone who holds app:manage and the " +
+                'permissions the app declares (oauth_scopes).',
         );
     }
     return error instanceof Error ? error : new Error(errorMessage(error));
@@ -136,6 +137,15 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
         if (registration.status === 'disabled') {
             console.log(
                 colors.yellow('This client is disabled: nobody can sign in with it until it is enabled again.'),
+            );
+        }
+        if (!app.oauth_client) {
+            // The token service refuses the client of an app whose manifest has no OAuth client, whatever its status.
+            console.log(
+                colors.yellow(
+                    'Standalone sign-in is off for this app: nobody can sign in with this client until it is allowed ' +
+                        'again, in the app\'s settings in Vertesia or with "vertesia apps callbacks add".',
+                ),
             );
         }
         if (JSON.stringify(declared) !== JSON.stringify(registration.redirect_uris)) {
@@ -214,7 +224,10 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
     callbacks
         .command('list <app>')
         .description("List the app's callback URLs and its client ID. <app> is the app's name or id")
-        .option('--json', 'Print the app name, its declared callbacks, the registered ones and its client ID as JSON')
+        .option(
+            '--json',
+            'Print the app name, its declared callbacks, the registered ones, its client ID and whether standalone sign-in is on as JSON',
+        )
         .action(async (app: string, options: { json?: boolean }) => {
             const client = await getClient(program);
             const record = await findApp(client, app);
@@ -227,6 +240,7 @@ export function registerAppCallbacksCommands(apps: Command, program: Command): v
                         registered_callbacks: registration?.redirect_uris ?? null,
                         client_id: registration?.client_id ?? null,
                         client_status: registration?.status ?? null,
+                        standalone_sign_in: !!record.oauth_client,
                     }),
                 );
                 return;

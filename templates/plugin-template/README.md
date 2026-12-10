@@ -106,7 +106,8 @@ VITE_VERTESIA_PROJECT_ID=your-project-id
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
 ```
 
-`apps callbacks list` shows the callbacks the app's OAuth client registers, and says when the client is disabled.
+`apps callbacks list` shows the callbacks the app's OAuth client registers, and says when the client is disabled
+or standalone sign-in is off; `apps callbacks add` turns standalone sign-in back on.
 For `pnpm dev` to sign in, one of them must be an `https://localhost` URL with the dev server's path, `/`, and no query
 string: the port is not compared, so `https://localhost/` (recommended) and `https://localhost:5173/` both work.
 
@@ -892,7 +893,7 @@ use the app's settings there.
 Install the app in the project you develop against, then set
 the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia -p "$PROFILE" apps callbacks list my-plugin` prints
 the app's shared client ID and says when its client is disabled; with `--json`, use `client_id` only when
-`client_status` is `active`. An installation made with an older, per-installation client keeps its own: copy the
+`client_status` is `active` and `standalone_sign_in` is `true`. An installation made with an older, per-installation client keeps its own: copy the
 `oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin`.
 
 ```dotenv
