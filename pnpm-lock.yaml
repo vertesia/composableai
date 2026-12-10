@@ -808,8 +808,8 @@ importers:
         specifier: ^2.4.9
         version: 2.4.9
       '@vercel/node':
-        specifier: 32.0.0
-        version: 32.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.5.0)(supports-color@10.2.2)
+        specifier: 34.0.0
+        version: 34.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.7.0)(supports-color@10.2.2)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -4837,8 +4837,8 @@ packages:
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
 
-  '@vercel/build-utils@15.5.0':
-    resolution: {integrity: sha512-qUrRU29DrO96sGBtgp6kp6EK5sq49ZsumNlnXeWFZ+KQ9uZMxiyAgzLLvzPpT37V7pjHne1JPbCc/KG3WMHpsw==}
+  '@vercel/build-utils@15.7.0':
+    resolution: {integrity: sha512-851SQdDE+oEBo8hEst+ja+M2DNOrP87qmf5fV/f5CO6MzAfk1Dw0fIp/6jkOVadnbXCl9d0YDpQty9+uYzNj4A==}
 
   '@vercel/error-utils@2.2.1':
     resolution: {integrity: sha512-9DhP8jP7raLML4hGsBemxX5fXuQnu5xxMV+HjGygGbzEmVK/+KyJ3QP2Cw7PdF0uXdb9N0Qa4c3tRGH34ZX6vw==}
@@ -4848,10 +4848,10 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@vercel/node@32.0.0':
-    resolution: {integrity: sha512-IHnWSpzGWQOkF75GBTtNei3kp6/I28KHQy3j2pWvFwN/5oI4c4hDEh9tyfa4Xc0EGRECdFIRSPwlZTEb/BDdzw==}
+  '@vercel/node@34.0.0':
+    resolution: {integrity: sha512-rrijN7XblFwa62tnZqrpDED231+NZolLYjlv2f5y7O+saMsM2igazPSkTm0xmWhmLlkrdAorqustdVnLuL6lCg==}
     peerDependencies:
-      '@vercel/build-utils': 15.5.0
+      '@vercel/build-utils': 15.7.0
 
   '@vercel/static-config@3.4.4':
     resolution: {integrity: sha512-WppaPyEKQhO8qo5gVee3mSo1QSCgDZaUcUDHrqICSlt90oYeC/SHTmKCPWY1x1NB9hU+kR2oDzJwAeRKKv5NIw==}
@@ -6419,10 +6419,6 @@ packages:
     resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==}
     hasBin: true
 
-  lru-cache@11.5.3:
-    resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
-    engines: {node: 20 || >=22}
-
   lru-cache@11.5.4:
     resolution: {integrity: sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==}
     engines: {node: 20 || >=22}
@@ -7381,11 +7377,6 @@ packages:
 
   seedrandom@3.0.5:
     resolution: {integrity: sha512-8OwmbklUNzwezjGInmZ+2clQmExQPvomqjL7LFqOYqtmuxRgQYqOD3mHaU+MvZn5FLUeVxVfQjwLZW/n/JFuqg==}
-
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
 
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
@@ -9613,7 +9604,7 @@ snapshots:
       https-proxy-agent: 7.0.6(supports-color@10.2.2)
       node-fetch: 2.6.9
       nopt: 8.1.0
-      semver: 7.8.5
+      semver: 7.8.6
       tar: 8.0.2
     transitivePeerDependencies:
       - encoding
@@ -11392,7 +11383,7 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
-  '@vercel/build-utils@15.5.0':
+  '@vercel/build-utils@15.7.0':
     dependencies:
       cjs-module-lexer: 1.2.3
       es-module-lexer: 1.5.0
@@ -11418,13 +11409,13 @@ snapshots:
       - rollup
       - supports-color
 
-  '@vercel/node@32.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.5.0)(supports-color@10.2.2)':
+  '@vercel/node@34.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.7.0)(supports-color@10.2.2)':
     dependencies:
       '@edge-runtime/node-utils': 2.3.0
       '@edge-runtime/primitives': 4.1.0
       '@edge-runtime/vm': 3.2.0
       '@types/node': 24.19.4
-      '@vercel/build-utils': 15.5.0
+      '@vercel/build-utils': 15.7.0
       '@vercel/error-utils': 2.2.1
       '@vercel/nft': 1.10.0(supports-color@10.2.2)
       '@vercel/static-config': 3.4.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
@@ -13007,7 +12998,7 @@ snapshots:
       lodash.isstring: 4.0.1
       lodash.once: 4.1.1
       ms: 2.1.3
-      semver: 7.8.5
+      semver: 7.8.6
 
   jwa@2.0.1:
     dependencies:
@@ -13163,8 +13154,6 @@ snapshots:
   loose-envify@1.4.0:
     dependencies:
       js-tokens: 4.0.0
-
-  lru-cache@11.5.3: {}
 
   lru-cache@11.5.4: {}
 
@@ -13931,7 +13920,7 @@ snapshots:
 
   path-scurry@3.0.0:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       minipass: 7.1.3
 
   path-to-regexp@6.3.0: {}
@@ -14443,8 +14432,6 @@ snapshots:
 
   seedrandom@3.0.5: {}
 
-  semver@7.8.5: {}
-
   semver@7.8.6: {}
 
   serialize-javascript@7.1.3: {}
@@ -14939,7 +14926,7 @@ snapshots:
     dependencies:
       fast-json-patch: 3.1.1
       json-stringify-pretty-compact: 4.0.0
-      semver: 7.8.5
+      semver: 7.8.6
       tslib: 2.9.1
       vega: 6.4.0
       vega-interpreter: 2.3.2
