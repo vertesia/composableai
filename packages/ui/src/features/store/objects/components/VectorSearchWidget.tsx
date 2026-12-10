@@ -49,6 +49,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     // Default to all types, or use prop if provided
     const [selectedTypes, setSelectedTypes] = useState<(keyof typeof SearchTypes)[]>(searchTypes || allTypes);
     const [limit, setLimit] = useState<number>(100);
+    const [diversify, setDiversify] = useState(false);
     useEffect(() => {
         if (searchTypes) setSelectedTypes(searchTypes);
     }, [searchTypes]);
@@ -108,6 +109,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
                   }
                 : undefined,
             full_text: fullTextEnabled ? searchText : undefined,
+            diversity: vectorSearchEnabled && diversify ? { type: 'mmr' } : undefined,
             limit: limit,
         };
         onChange(query);
@@ -173,6 +175,14 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
                                 </Label>
                             </div>
                         ))}
+                        <div className="flex items-center gap-2 mt-2">
+                            <Checkbox
+                                id="search-diversify"
+                                checked={diversify}
+                                onCheckedChange={(checked) => setDiversify(checked === true)}
+                            />
+                            <Label htmlFor="search-diversify">{t('store.diversifyResults')}</Label>
+                        </div>
                         <div className="mt-3">
                             <span className="me-2">{t('store.limit')}</span>
                             <NumberInput

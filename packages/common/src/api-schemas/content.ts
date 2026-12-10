@@ -1002,6 +1002,38 @@ export const UpdateContentObjectPayloadSchema = z
 
 export const ContentObjectApiTypeRefSchema = ContentObjectTypeRefSchema.meta({ id: 'ContentObjectApiTypeRef' });
 
+export const SearchDiversitySchema = z
+    .strictObject({
+        type: z.literal('mmr').meta({ description: 'Diversity method. Only `mmr` (maximal marginal relevance) exists.' }),
+        lambda: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({
+                description:
+                    'Balance between relevance and diversity, from 0 to 1. 1 keeps the relevance order; ' +
+                    'lower values push results that look like ones already chosen further down. Default 0.7.',
+            })
+            .optional(),
+        rank_window_size: z
+            .int()
+            .min(1)
+            .max(500)
+            .meta({
+                description:
+                    'How many of the most relevant results the reranker chooses from. Never less than `limit`. ' +
+                    'Default: three times `limit`, at least 50, at most 500.',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'SearchDiversity',
+        description:
+            'Rerank vector search results so that near-duplicates do not fill the page. ' +
+            'Similarity between results uses their stored embeddings. ' +
+            'A page with a `limit` above 500 keeps the relevance order.',
+    });
+
 export const ComplexSearchQuerySchema = z
     .strictObject({
         name: z.string().optional(),
@@ -1039,6 +1071,9 @@ export const ComplexSearchQuerySchema = z
             })
             .optional(),
         match: z.looseObject({}).optional(),
+        diversity: SearchDiversitySchema.meta({
+            description: 'Diversify the results. Applies only with `vector`; ignored otherwise.',
+        }).optional(),
     })
     .meta({
         id: 'ComplexSearchQuery',
