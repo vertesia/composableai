@@ -15,9 +15,16 @@ import { ContentTypeIntakePolicySchema } from './store.js';
 export const ModelDefaultSchema = z
     .object({
         environment: z.string(),
-        model: z.string(),
+        model: z.string().optional().meta({
+            description: "Model to use. When absent, runs use the environment's default model.",
+        }),
     })
-    .meta({ id: 'ModelDefault', description: 'Environment and model pair for a default configuration.' });
+    .meta({
+        id: 'ModelDefault',
+        description:
+            'Environment and model pair for a default configuration. A missing model means the ' +
+            "environment's default model.",
+    });
 
 export const ModalityDefaultsSchema = z
     .object({
