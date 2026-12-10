@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../profiles/index.js';
-import { environmentAnswers, mergeEnv, parseEnv, stsRegion } from './init.js';
+import { authBrokerUrl, environmentAnswers, mergeEnv, parseEnv } from './init.js';
 
 function profile(overrides: Partial<Profile>): Profile {
     return {
@@ -14,15 +14,16 @@ function profile(overrides: Partial<Profile>): Profile {
     };
 }
 
-describe('stsRegion', () => {
+describe('authBrokerUrl', () => {
     it.each([
-        ['https://sts.vertesia.io', 'us1'],
-        ['https://sts.eu1.vertesia.io', 'eu1'],
-        ['https://sts-preview.us1.vertesia.io', 'us1'],
-        ['https://sts.dev1.vertesia.io', 'dev1'],
+        ['https://sts.vertesia.io', 'https://auth.us1.vertesia.io/'],
+        ['https://sts.eu1.vertesia.io', 'https://auth.eu1.vertesia.io/'],
+        ['https://sts-preview.us1.vertesia.io', 'https://auth.us1.vertesia.io/'],
+        ['https://sts.dev1.vertesia.io', 'https://auth.dev1.vertesia.io/'],
+        ['https://sts.us1.harness.vertesia.io', 'https://auth.us1.harness.vertesia.io/'],
         ['https://sts.example.com', undefined],
-    ])('%s is in %s', (url, region) => {
-        expect(stsRegion(url)).toBe(region);
+    ])('%s signs in with %s', (url, broker) => {
+        expect(authBrokerUrl(url)).toBe(broker);
     });
 });
 

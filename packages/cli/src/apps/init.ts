@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { VertesiaClient } from '@vertesia/client';
 import type { AppManifest, AppManifestData } from '@vertesia/common';
@@ -86,11 +86,16 @@ function requireProfile(): Profile {
     return profile;
 }
 
-/** The region an STS host serves: sts.<region>.vertesia.io, sts-preview.<region>.vertesia.io, or us1's sts.vertesia.io. */
-export function stsRegion(stsUrl: string): string | undefined {
+/**
+ * The auth broker of the deployment an STS host belongs to: a region serves every host under its domain, so
+ * sts.<domain> and sts-preview.<domain> go with auth.<domain>, whether the domain is us1.vertesia.io or
+ * us1.harness.vertesia.io. us1's sts.vertesia.io goes with auth.us1.vertesia.io. Other hosts have none known.
+ */
+export function authBrokerUrl(stsUrl: string): string | undefined {
     const host = new URL(stsUrl).hostname;
-    if (host === 'sts.vertesia.io') return 'us1';
-    return /^sts(?:-preview)?\.([a-z]+\d+)\.vertesia\.io$/.exec(host)?.[1];
+    if (host === 'sts.vertesia.io') return 'https://auth.us1.vertesia.io/';
+    const domain = /^sts(?:-preview)?\.((?:[a-z0-9-]+\.)+vertesia\.io)$/.exec(host)?.[1];
+    return domain ? `https://auth.${domain}/` : undefined;
 }
 
 /**
@@ -104,12 +109,11 @@ export function environmentAnswers(profile: Profile): EnvironmentAnswers {
             `The profile ${profile.name} names no token service. Set oauth_server_url with "vertesia profiles edit".`,
         );
     }
-    const region = stsRegion(stsUrl);
     return {
         STUDIO_URL: profile.studio_server_url,
         ZENO_URL: profile.zeno_server_url,
         STS_URL: stsUrl,
-        AUTH_SERVER_URL: region ? `https://auth.${region}.vertesia.io/` : DEFAULT_AUTH_SERVER_URL,
+        AUTH_SERVER_URL: authBrokerUrl(stsUrl) ?? DEFAULT_AUTH_SERVER_URL,
     };
 }
 
@@ -177,20 +181,20 @@ function warn(message: string): void {
  * Whether the app lists a callback that sign-in from the template's development server can use: it serves HTTPS, and
  * the token service ignores a loopback callback's port but not its scheme.
  */
+/** Whether a callback lets the dev server sign in: https://localhost/, which the token service accepts on any port. */
+function isLocalhostCallback(url: string): boolean {
+    try {
+        const parsed = new URL(url);
+        return (
+            parsed.protocol === 'https:' && parsed.hostname === 'localhost' && parsed.pathname === '/' && !parsed.search
+        );
+    } catch {
+        return false;
+    }
+}
+
 function hasLocalhostCallback(app: AppManifest): boolean {
-    return appCallbacks(app).some((url) => {
-        try {
-            const parsed = new URL(url);
-            return (
-                parsed.protocol === 'https:' &&
-                parsed.hostname === 'localhost' &&
-                parsed.pathname === '/' &&
-                !parsed.search
-            );
-        } catch {
-            return false;
-        }
-    });
+    return appCallbacks(app).some(isLocalhostCallback);
 }
 
 function titleCase(name: string): string {
@@ -347,6 +351,13 @@ async function linkProject(
     } else if (registration?.client_id === clientId && registration.status === 'disabled') {
         complete = false;
         warn('The app OAuth client is disabled: nobody can sign in with it until it is enabled again.');
+    } else if (registration?.client_id === clientId && !registration.redirect_uris.some(isLocalhostCallback)) {
+        // A callback edited on the client itself is kept through manifest saves, so the client can differ from the app.
+        complete = false;
+        warn(
+            `The app OAuth client does not accept ${LOCALHOST_CALLBACK}, although the app lists it: sign-in from ` +
+                'localhost fails until its publisher adds it to the client.',
+        );
     }
 
     // The profile's URLs go into .env.app.local when the committed .env.app names another environment, and are
@@ -467,9 +478,20 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
 export async function linkApp(program: Command, nameArg: string | undefined, options: LinkOptions): Promise<void> {
     const profile = requireProfile();
     const dir = path.resolve(options.dir ?? '.');
-    // The name Vite reads: .env.app.local overrides .env.app.
+    // A mistyped folder must fail before the app is created or changed.
+    const folder = await stat(dir).catch(() => undefined);
+    if (!folder?.isDirectory()) {
+        throw new Error(`${dir} is not a folder: run "link" in the project folder, or pass --dir <path>.`);
+    }
+    // The name Vite reads: .env.app.local overrides .env.app, even with an empty value.
     let envFile = path.join(dir, '.env.app.local');
-    let localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
+    const override = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME');
+    if (override === '') {
+        throw new Error(
+            `${envFile} sets VITE_APP_NAME to nothing, which hides the app name: remove that line or fill it.`,
+        );
+    }
+    let localName = override;
     if (!localName) {
         envFile = path.join(dir, '.env.app');
         localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
