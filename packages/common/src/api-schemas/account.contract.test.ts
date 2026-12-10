@@ -1,7 +1,6 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
-import type { StripeBillingStatusResponse } from '../meters.js';
-import { type Account, BillingMethod, type QuotaTier, type UpdateAccountPayload } from '../user.js';
+import type { Account, BillingMethod, QuotaTier, UpdateAccountPayload } from '../user.js';
 import { type JsonObject, SchemaAdapterError, toOpenApiComponents } from './adapter.js';
 import { ApiSchemaComponents, apiComponentRef, validateApiRequest, validateApiResponse } from './registry.js';
 
@@ -37,7 +36,7 @@ const VALID_ACCOUNT = {
     onboarding: { completed: true, completed_at: '2026-07-29T10:00:00.000Z' },
     datacenter: 'gcp',
     account_type: 'customer',
-    billing: { method: 'stripe', stripe_customer_id: 'cus_1' },
+    billing: { method: 'invoice' },
     created_by: 'u1',
     updated_by: 'u1',
     created_at: '2026-07-29T10:00:00.000Z',
@@ -57,36 +56,10 @@ describe('gate 1 — the schema is the single source of truth for the public typ
         // as the shared `BillingMethod` enum rather than a bare literal union, which is what keeps
         // it interchangeable with the value consumers already import.
         assertType<MutuallyAssignable<Account['billing']['method'], BillingMethod>>(true);
-        assertType<Equals<Account['billing']['stripe_customer_id'], string | undefined>>(true);
         assertType<Equals<Account['email_domains'], string[]>>(true);
         assertType<Equals<Account['quota_tier'], QuotaTier | undefined>>(true);
         assertType<Equals<Account['onboarding']['completed_at'], string | undefined>>(true);
         expect(true).toBe(true);
-    });
-
-    it('narrows the Stripe union on its discriminator', () => {
-        // The flat shape gave consumers `portal_url?` and `reason?` with no way to know which was
-        // populated. Narrowing on `status` is the behaviour a client actually needs, and it only
-        // exists because the type comes from the discriminated union the schema declares.
-        const enabled: StripeBillingStatusResponse = {
-            status: 'enabled',
-            billing_method: BillingMethod.stripe,
-            portal_url: 'https://billing.stripe.com/p/session_1',
-        };
-        if (enabled.status === 'enabled') {
-            assertType<Equals<typeof enabled.portal_url, string | null>>(true);
-            expect(enabled.portal_url).toBe('https://billing.stripe.com/p/session_1');
-        }
-
-        const disabled: StripeBillingStatusResponse = {
-            status: 'disabled',
-            billing_method: null,
-            reason: 'No billing method configured',
-        };
-        if (disabled.status === 'disabled') {
-            assertType<Equals<typeof disabled.reason, string>>(true);
-            expect(disabled.reason).toBe('No billing method configured');
-        }
     });
 });
 
@@ -94,7 +67,7 @@ describe('gate 2 — canonical schemas carry stable OpenAPI component references
     it('publishes the registered component graph without migration-era names', () => {
         const names = Object.keys(ApiSchemaComponents);
         expect(new Set(names).size).toBe(names.length);
-        expect(names).toEqual(expect.arrayContaining(['Account', 'AccountBilling', 'StripeBillingStatusResponse']));
+        expect(names).toEqual(expect.arrayContaining(['Account', 'AccountBilling', 'UpdateAccountPayload']));
         expect(names.some((name) => name.startsWith('Partial_'))).toBe(false);
     });
     it('emits only #/components/schemas pointers', () => {
@@ -113,21 +86,6 @@ describe('gate 2 — canonical schemas carry stable OpenAPI component references
         expect(fromAccount).toEqual({ $ref: '#/components/schemas/AccountBilling' });
         expect(fromPayload).toEqual({ $ref: '#/components/schemas/AccountBilling' });
     });
-
-    it('synthesizes a discriminator for the Stripe billing union', () => {
-        const union = ApiSchemaComponents.StripeBillingStatusResponse;
-        expect(union.oneOf).toEqual([
-            { $ref: '#/components/schemas/StripeBillingEnabled' },
-            { $ref: '#/components/schemas/StripeBillingDisabled' },
-        ]);
-        expect(union.discriminator).toEqual({
-            propertyName: 'status',
-            mapping: {
-                enabled: '#/components/schemas/StripeBillingEnabled',
-                disabled: '#/components/schemas/StripeBillingDisabled',
-            },
-        });
-    });
 });
 
 describe('gate 3 — AJV validates the same canonical objects that are published', () => {
@@ -141,15 +99,6 @@ describe('gate 3 — AJV validates the same canonical objects that are published
         const validate = compile('Account');
         const { email_domains: _dropped, ...incomplete } = VALID_ACCOUNT;
         expect(validate(incomplete)).toBe(false);
-    });
-
-    it('enforces the discriminated union per branch', () => {
-        const validate = compile('StripeBillingStatusResponse');
-        expect(validate({ status: 'enabled', billing_method: 'stripe', portal_url: 'https://x' })).toBe(true);
-        expect(validate({ status: 'enabled', billing_method: 'stripe', portal_url: null })).toBe(true);
-        expect(validate({ status: 'disabled', billing_method: null, reason: 'No billing method' })).toBe(true);
-        // The flattened interface allowed this; a real discriminated union does not.
-        expect(validate({ status: 'enabled', billing_method: 'stripe', reason: 'nope' })).toBe(false);
     });
 });
 
@@ -261,7 +210,7 @@ describe('gate 8 — runtime enforcement uses the published components', () => {
     it('accepts a conforming request body and hands back the component type', () => {
         const result = validateApiRequest('UpdateAccountPayload', {
             name: 'Acme',
-            billing: { method: 'stripe' },
+            billing: { method: 'invoice' },
         });
 
         expect(result.valid).toBe(true);
@@ -295,25 +244,5 @@ describe('gate 8 — runtime enforcement uses the published components', () => {
         // here. That is precisely the bug the mapper's date normalization prevents.
         const withDate = { ...VALID_ACCOUNT, created_at: new Date('2026-07-29T10:00:00.000Z') };
         expect(validateApiResponse('Account', withDate).valid).toBe(false);
-    });
-
-    it('honours the Stripe discriminator, which the generated Go client does not', () => {
-        // The one backstop the Go client cannot provide. Its oneOf decoder picks a branch by
-        // required-property presence and never reads `status`, so it happily decodes the first
-        // payload below as the *enabled* branch (see openapi/go/tests). AJV does honour `const`,
-        // which is what lets the server detect its own drift: routing every branch of the handler
-        // through checkResponseContract turns "the server never emits a contradictory payload"
-        // from an assumption into something that shows up in the logs when it stops being true.
-        const enabled = { status: 'enabled', billing_method: 'stripe', portal_url: 'https://x' };
-        const disabled = { status: 'disabled', billing_method: null, reason: 'No billing method' };
-        expect(validateApiResponse('StripeBillingStatusResponse', enabled).valid).toBe(true);
-        expect(validateApiResponse('StripeBillingStatusResponse', disabled).valid).toBe(true);
-
-        // Enabled body, disabled discriminator: matches neither branch.
-        expect(validateApiResponse('StripeBillingStatusResponse', { ...enabled, status: 'disabled' }).valid).toBe(
-            false,
-        );
-        // Both branches' required properties: a real oneOf must match exactly one.
-        expect(validateApiResponse('StripeBillingStatusResponse', { ...enabled, reason: 'nope' }).valid).toBe(false);
     });
 });

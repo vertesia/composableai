@@ -132,11 +132,6 @@ describe('findUnprunablePaths reports where a component is not closed', () => {
         expect(findUnprunableApiPaths('Account')).toEqual([]);
     });
 
-    it('returns nothing for the discriminated Stripe union', () => {
-        // A discriminated union IS prunable — the discriminator selects the branch.
-        expect(findUnprunableApiPaths('StripeBillingStatusResponse')).toEqual([]);
-    });
-
     it('reports the path of a nested ambiguous schema', () => {
         const components = toOpenApiComponents({
             Outer: {

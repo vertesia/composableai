@@ -8,7 +8,6 @@ import type {
     InviteUserResponsePayload,
     OnboardingProgress,
     ProjectRef,
-    StripeBillingStatusResponse,
     UpdateAccountPayload,
     User,
     UserInviteToken,
@@ -100,9 +99,5 @@ export default class AccountApi extends ApiTopic {
      */
     onboardingProgress(): Promise<OnboardingProgress> {
         return this.get('/onboarding');
-    }
-
-    getStripeBillingStatus(): Promise<StripeBillingStatusResponse> {
-        return this.get('/stripe-billing-status');
     }
 }
