@@ -143,8 +143,8 @@ async function changeCallbacks(
     }
     // Report what the server saved, not what was asked: a URL can be missing from the manifest and still be
     // accepted by the registration, or the reverse.
-    const saved = new Set(appCallbacks(updated));
-    const before = new Set(appCallbacks(app));
+    const saved = new Set(appCallbacks(updated).map((url) => url.trim()));
+    const before = new Set(appCallbacks(app).map((url) => url.trim()));
     const done = unique.filter((url) => (change === 'add' ? saved.has(url) : before.has(url) && !saved.has(url)));
     if (change === 'remove' && done.length < unique.length) {
         const absent = unique.filter((url) => !done.includes(url));
@@ -164,7 +164,7 @@ async function changeCallbacks(
         registration = undefined;
     }
     if (registration) {
-        const accepted = new Set(registration.redirect_uris);
+        const accepted = new Set(registration.redirect_uris.map((url) => url.trim()));
         const pending = unique.filter((url) => accepted.has(url) !== (change === 'add'));
         if (pending.length) {
             console.log(
