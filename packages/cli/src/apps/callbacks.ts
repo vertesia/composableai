@@ -67,7 +67,8 @@ export function checkCallbackUrls(urls: readonly string[]): void {
 function refusal(error: unknown, app: AppManifest): Error {
     if (hasStatus(error, 409)) {
         return new Error(
-            `The app ${app.name} was changed while its callbacks were being updated. Run the command again.`,
+            `Could not change the callbacks of the app ${app.name}: ${errorMessage(error)}\n` +
+                'If the app was edited while the command ran, run it again.',
         );
     }
     if (hasStatus(error, 403)) {
@@ -88,10 +89,10 @@ interface AppRegistration {
 }
 
 /**
- * The app's shared OAuth registration. `undefined` until the app has a callback, or when the caller may not read it.
+ * The app's shared OAuth registration, read whatever the manifest declares: turning standalone sign-in off can leave
+ * one behind. `undefined` when there is none, or when the caller may not read it.
  */
 export async function appRegistration(client: VertesiaClient, app: AppManifest): Promise<AppRegistration | undefined> {
-    if (!appCallbacks(app).length) return undefined;
     try {
         const registration = await client.apps.getOAuthClient(app.id);
         return {

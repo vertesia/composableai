@@ -138,7 +138,9 @@ describe('apps callbacks add', () => {
     it('asks to run the command again when the app changed meanwhile', async () => {
         updateError = { status: 409, message: 'Edit revision mismatch' };
 
-        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow('Run the command again');
+        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow(
+            /Edit revision mismatch[\s\S]*If the app was edited while the command ran, run it again/,
+        );
     });
 
     it('succeeds when the change is saved but the client ID cannot be read', async () => {
@@ -262,9 +264,11 @@ describe('apps callbacks list', () => {
         });
     });
 
-    it('lists no client ID for an app without callbacks', async () => {
+    it('lists no client ID for an app without callbacks or a registration', async () => {
         const { oauth_client: _client, ...noClient } = record;
-        const getOAuthClient = vi.fn();
+        const getOAuthClient = vi.fn(async () => {
+            throw Object.assign(new Error('Not Found'), { status: 404 });
+        });
         mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [noClient]), getOAuthClient } });
 
         await command('list', 'my-app', '--json');
@@ -276,6 +280,15 @@ describe('apps callbacks list', () => {
             client_id: null,
             client_status: null,
         });
-        expect(getOAuthClient).not.toHaveBeenCalled();
+    });
+
+    it('lists a registration left behind when the manifest declares no callbacks', async () => {
+        const { oauth_client: _client, ...noClient } = record;
+        const getOAuthClient = vi.fn(async () => registration);
+        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [noClient]), getOAuthClient } });
+
+        await command('list', 'my-app', '--json');
+
+        expect(JSON.parse(printed())).toMatchObject({ callbacks: [], client_id: 'vts_my_app' });
     });
 });
