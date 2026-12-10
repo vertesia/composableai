@@ -60,7 +60,7 @@ Apps created through App Builder are already registered, installed in the curren
 Vertesia Git. The CLI steps below apply when scaffolding and managing an app manually.
 
 ```bash
-PROFILE=<profile>   # vertesia profiles list: the environment and project you develop against
+PROFILE=my-dev-profile   # replace with your profile: vertesia profiles list
 vertesia -p "$PROFILE" apps create --install -f manifest.json
 ```
 
@@ -83,7 +83,7 @@ Where `manifest.json` describes your app:
 }
 ```
 
-The `--install` flag installs the app in the profile's project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
+The `--install` flag installs the app in the profile's project and grants permissions to the creator. Granting them needs the `account:admin` or `account:membership:manage` permission: without it the command stops with `403` after the app is installed; do not run it again, ask an account administrator to give you access. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
 
 To sign in to the app from `pnpm dev`, register `https://localhost/` as one of its callbacks: run
 `vertesia -p "$PROFILE" apps callbacks add my-plugin https://localhost/`, or open the app's settings in Vertesia and
@@ -107,8 +107,8 @@ VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
 ```
 
 `apps callbacks list` shows the callbacks the app's OAuth client registers, and says when the client is disabled.
-For `pnpm dev` to sign in, one of them must be an `https://localhost` URL with the dev server's path, `/`: the port
-is not compared, so `https://localhost/` (recommended) and `https://localhost:5173/` both work.
+For `pnpm dev` to sign in, one of them must be an `https://localhost` URL with the dev server's path, `/`, and no query
+string: the port is not compared, so `https://localhost/` (recommended) and `https://localhost:5173/` both work.
 
 `PROFILE` must be the environment you chose when scaffolding: `.env.app` holds that environment's Vertesia URLs
 (`VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, `VITE_VERTESIA_STS_URL`, `VITE_AUTH_SERVER_URL`). For another

@@ -60,7 +60,7 @@ export function checkCallbackUrls(urls: readonly string[]): void {
         }
     });
     if (invalid.length) {
-        throw new Error(`Not an absolute http(s) URL: ${invalid.join(', ')}. Example: ${LOCALHOST_CALLBACK}`);
+        throw new Error(`Not an absolute http(s) URL: ${printableList(invalid)}. Example: ${LOCALHOST_CALLBACK}`);
     }
 }
 
@@ -118,6 +118,10 @@ function printable(value: string): string {
         .join('');
 }
 
+function printableList(urls: readonly string[]): string {
+    return urls.map(printable).join(', ');
+}
+
 function urlList(urls: readonly string[]): string {
     return urls.map((url) => `  ${printable(url)}`).join('\n');
 }
@@ -165,14 +169,14 @@ async function changeCallbacks(
         change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
     if (missing.length) {
         throw new Error(
-            `The app ${app.name} does not list ${missing.join(', ')}. Run "vertesia apps callbacks list ${app.name}".`,
+            `The app ${app.name} does not list ${printableList(missing)}. Run "vertesia apps callbacks list ${app.name}".`,
         );
     }
     const callbacks =
         change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !removed.has(url));
     if (!callbacks.length) {
         throw new Error(
-            `The app ${app.name} keeps at least one callback. Add the new one before removing ${unique.join(', ')}.`,
+            `The app ${app.name} keeps at least one callback. Add the new one before removing ${printableList(unique)}.`,
         );
     }
     // The whole manifest goes back as it was read, with its revision, as the app's settings in Vertesia send it. The
@@ -190,7 +194,7 @@ async function changeCallbacks(
     // sign-in accepts.
     console.log(
         `${colors.green('✓')} The app ${updated.name} ${change === 'add' ? 'lists' : 'no longer lists'} ` +
-            `${unique.join(', ')}.`,
+            `${printableList(unique)}.`,
     );
     // The change is saved; a failed registration lookup must not turn it into an error.
     let registration: AppRegistration | undefined;

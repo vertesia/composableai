@@ -214,6 +214,12 @@ describe('apps callbacks remove', () => {
         expect(updates()).toHaveLength(0);
     });
 
+    it('escapes control characters in the URLs its messages repeat', async () => {
+        await expect(command('remove', 'my-app', 'https://evil.example/\u001b[2Jx')).rejects.toThrow(
+            'does not list https://evil.example/\\u001b[2Jx',
+        );
+    });
+
     it('refuses to remove the last callback before sending anything', async () => {
         await expect(command('remove', 'my-app', 'https://my-app.example.com/app')).rejects.toThrow(
             'keeps at least one callback',
