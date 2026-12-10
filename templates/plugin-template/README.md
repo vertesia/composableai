@@ -106,8 +106,14 @@ VITE_VERTESIA_PROJECT_ID=your-project-id
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
 ```
 
-`apps callbacks list` shows the callbacks the app's OAuth client registers: `https://localhost/` must be among
-them for `pnpm dev` to sign in, and it says when the client is disabled. An installation made with an older,
+`apps callbacks list` shows the callbacks the app's OAuth client registers, and says when the client is disabled.
+For `pnpm dev` to sign in, one of them must be an `https://localhost` URL with the dev server's path, `/`: the port
+is not compared, so `https://localhost/` (recommended) and `https://localhost:5173/` both work.
+
+`PROFILE` must be the environment you chose when scaffolding: `.env.app` holds that environment's Vertesia URLs
+(`VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, `VITE_VERTESIA_STS_URL`, `VITE_AUTH_SERVER_URL`). For another
+environment, override those four in `.env.app.local` too, or sign-in goes to a token service that does not know the
+client. An installation made with an older,
 per-installation client keeps its own client ID: copy it from the installed app's settings instead. The app must be
 installed in the profile's project, the one you develop against.
 
@@ -878,12 +884,12 @@ restore the last project for that account. These settings select a workspace; th
 
 In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
 which the token service accepts on any port. The CLI can register it too, keeping the other callbacks the app lists:
-`vertesia apps callbacks add my-plugin https://localhost/`. Changing callbacks needs the `app:manage`
+`vertesia -p "$PROFILE" apps callbacks add my-plugin https://localhost/`. Changing callbacks needs the `app:manage`
 permission, from Vertesia or from the CLI. A server too old to accept the change from the CLI answers `403`;
 use the app's settings there.
 
 Install the app in the project you develop against, then set
-the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia apps callbacks list my-plugin` prints
+the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia -p "$PROFILE" apps callbacks list my-plugin` prints
 the app's shared client ID and says when its client is disabled; with `--json`, use `client_id` only when
 `client_status` is `active`. An installation made with an older, per-installation client keeps its own: copy it
 from the installed app's settings.

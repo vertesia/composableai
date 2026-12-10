@@ -108,8 +108,18 @@ export async function appRegistration(client: VertesiaClient, app: AppManifest):
     }
 }
 
+/** The value with its control characters escaped, so a stored URL cannot drive the terminal. */
+function printable(value: string): string {
+    return [...value]
+        .map((char) => {
+            const code = char.charCodeAt(0);
+            return code < 0x20 || (code >= 0x7f && code < 0xa0) ? `\\u${code.toString(16).padStart(4, '0')}` : char;
+        })
+        .join('');
+}
+
 function urlList(urls: readonly string[]): string {
-    return urls.map((url) => `  ${url}`).join('\n');
+    return urls.map((url) => `  ${printable(url)}`).join('\n');
 }
 
 function printCallbacks(app: AppManifest, registration?: AppRegistration): void {

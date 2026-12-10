@@ -247,6 +247,19 @@ describe('apps callbacks list', () => {
         expect(JSON.parse(printed()).client_status).toBeNull();
     });
 
+    it('escapes control characters in the URLs it prints', async () => {
+        registration.redirect_uris.push('https://evil.example/\u001b[2Jx');
+
+        await command('list', 'my-app');
+
+        const output = vi
+            .mocked(console.log)
+            .mock.calls.map((call) => call.join(' '))
+            .join('\n');
+        expect(output).not.toContain('\u001b[2J');
+        expect(output).toContain('https://evil.example/\\u001b[2Jx');
+    });
+
     it('says when the OAuth client is disabled', async () => {
         registration.status = 'disabled';
 
