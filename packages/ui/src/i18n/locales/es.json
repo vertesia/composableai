@@ -686,6 +686,7 @@
     "store.createdBy": "Creado por",
     "store.createType": "Crear tipo",
     "store.deleteCollection": "Eliminar colección",
+    "store.diversifyResults": "Diversificar los resultados",
     "store.documentExported": "Documento exportado",
     "store.documentInformation": "Información del documento",
     "store.documentListRefreshed": "Lista de documentos actualizada",

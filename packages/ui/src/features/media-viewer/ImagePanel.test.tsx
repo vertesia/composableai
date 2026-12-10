@@ -3,8 +3,12 @@ import type { ContentObject } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImagePanel } from './ImagePanel.js';
 
-const { download, rendition } = vi.hoisted(() => ({ download: vi.fn(), rendition: vi.fn() }));
-const client = { files: { getDownloadUrl: download }, objects: { getRendition: rendition } };
+const { download, downloadFile, rendition } = vi.hoisted(() => ({
+    download: vi.fn(),
+    downloadFile: vi.fn(),
+    rendition: vi.fn(),
+}));
+const client = { files: { getDownloadUrl: download, downloadFile }, objects: { getRendition: rendition } };
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => ({ client }) }));
 vi.mock('@vertesia/ui/i18n', () => ({ useUITranslation: () => ({ t: (key: string) => key }) }));
 
@@ -93,5 +97,49 @@ describe('image preview lifecycle', () => {
         rerender(<ImagePanel url="https://example.com/second.png" />);
         expect(screen.getByRole('img').getAttribute('src')).toBe('https://example.com/second.png');
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+});
+
+describe('SVG objects', () => {
+    const svgObject = {
+        id: 'svg',
+        name: 'Poster',
+        content: { source: 'gs://bucket/poster.svg', type: 'image/svg+xml' },
+    } as ContentObject;
+    const body = (text: string) => new Response(text).body;
+
+    beforeEach(() => {
+        URL.createObjectURL = vi.fn(() => 'blob:frame');
+        URL.revokeObjectURL = vi.fn();
+    });
+
+    it('shows the document itself in a sandboxed frame instead of its rendition', async () => {
+        downloadFile.mockResolvedValue(
+            body('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><text>Hi</text></svg>'),
+        );
+        render(<ImagePanel object={svgObject} />);
+        const frame = await screen.findByTitle('Poster');
+        expect(frame.getAttribute('sandbox')).toBe('');
+        expect(frame.getAttribute('src')).toBe('blob:frame');
+        expect(frame.style.aspectRatio).toBe('900 / 1200');
+        expect(downloadFile).toHaveBeenCalledTimes(1);
+        expect(rendition).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['text that is not an SVG', () => downloadFile.mockResolvedValue(body('<html/>'))],
+        [
+            'an SVG without a size',
+            () => downloadFile.mockResolvedValue(body('<svg xmlns="http://www.w3.org/2000/svg"/>')),
+        ],
+        ['a failed download', () => downloadFile.mockRejectedValue(new Error('gone'))],
+    ])('falls back to the rendition for %s', async (_name, arrange) => {
+        arrange();
+        rendition.mockResolvedValue({ status: 'found', renditions: ['https://example.com/preview.jpg'] });
+        render(<ImagePanel object={svgObject} />);
+        expect((await screen.findByRole('img', { name: 'Poster' })).getAttribute('src')).toBe(
+            'https://example.com/preview.jpg',
+        );
+        expect(downloadFile).toHaveBeenCalledTimes(1);
     });
 });

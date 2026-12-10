@@ -1044,6 +1044,7 @@
     "store.created": "Created",
     "store.createdBy": "Created By",
     "store.deleteCollection": "Delete Collection",
+    "store.diversifyResults": "Diversify results",
     "store.documentExported": "Document exported",
     "store.documentInformation": "Document Information",
     "store.documentListRefreshed": "Document list refreshed",

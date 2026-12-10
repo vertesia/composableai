@@ -38,6 +38,7 @@ export type scoreAggregationTypes = Wire.scoreAggregationTypes;
 export type dynamicScalingTypes = Wire.dynamicScalingTypes;
 
 export type VectorSearchQuery = Wire.VectorSearchQuery;
+export type SearchDiversity = Wire.SearchDiversity;
 
 export interface SimpleSearchQuery {
     name?: string;

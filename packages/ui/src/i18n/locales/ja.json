@@ -682,6 +682,7 @@
     "store.createdBy": "作成者",
     "store.createType": "タイプを作成",
     "store.deleteCollection": "コレクションを削除",
+    "store.diversifyResults": "結果を多様化",
     "store.documentExported": "ドキュメントがエクスポートされました",
     "store.documentInformation": "ドキュメント情報",
     "store.documentListRefreshed": "ドキュメントリストが更新されました",
