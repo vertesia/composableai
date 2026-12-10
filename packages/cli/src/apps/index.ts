@@ -21,6 +21,7 @@ import {
     updateAppInstallationSettings,
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
+import { registerAppInitCommands } from './init.js';
 import { registerAppPermissionsCommands } from './permissions.js';
 import { registerAppVanityNameCommands } from './vanity-names.js';
 import { registerAppVersionCommands } from './versions.js';
@@ -95,6 +96,8 @@ function sourceRefOption(description: string): Option {
 
 export function registerAppsCommand(program: Command) {
     const apps = program.command('apps').description('Manage applications and app installations');
+
+    registerAppInitCommands(apps, program);
 
     const scaffolds = apps.command('scaffolds').description('Create source-backed App Builder applications');
     scaffolds

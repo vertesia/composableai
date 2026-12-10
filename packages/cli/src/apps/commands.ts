@@ -825,28 +825,29 @@ export async function createApp(program: Command, options: ManifestOptions) {
     // If --install flag is set, install the app and grant permissions
     if (options.install) {
         console.log();
-
-        // Install the app
         const installation = await client.apps.install(result.id);
         console.log(`${colors.green('✓')} App installed successfully`);
         console.log(`  Installation ID: ${installation.id}`);
-
-        // Get current user ID from JWT
-        const jwt = await client.getDecodedJWT();
-
-        if (jwt?.sub) {
-            // Grant app_member role to the current user
-            await client.iam.aces.create({
-                principal: jwt.sub,
-                principal_type: AccessControlPrincipalType.user,
-                resource: installation.id,
-                resource_type: AccessControlResourceType.app,
-                role: SystemRoles.app_member,
-            });
-
-            console.log(`${colors.green('✓')} Permissions granted to ${jwt.email || jwt.sub}`);
-        }
+        const user = await grantAppMember(client, installation.id);
+        if (user) console.log(`${colors.green('✓')} Permissions granted to ${user}`);
     }
+}
+
+/**
+ * Gives the signed-in user the app_member role on the installation, as `apps create --install` does. Returns who got
+ * it, or undefined when the token names no user. Needs account:admin or account:membership:manage.
+ */
+export async function grantAppMember(client: VertesiaClient, installationId: string): Promise<string | undefined> {
+    const jwt = await client.getDecodedJWT();
+    if (!jwt?.sub) return undefined;
+    await client.iam.aces.create({
+        principal: jwt.sub,
+        principal_type: AccessControlPrincipalType.user,
+        resource: installationId,
+        resource_type: AccessControlResourceType.app,
+        role: SystemRoles.app_member,
+    });
+    return jwt.email || jwt.sub;
 }
 
 export async function updateApp(program: Command, appId: string, options: ManifestOptions) {

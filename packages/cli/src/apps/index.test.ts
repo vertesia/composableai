@@ -9,7 +9,10 @@ import { registerAppsCommand } from './index.js';
 
 const mocks = vi.hoisted(() => ({ getClient: vi.fn(), readStdin: vi.fn() }));
 vi.mock('../client.js', () => ({ getClient: mocks.getClient }));
-vi.mock('../utils/stdio.js', () => ({ readStdin: mocks.readStdin }));
+vi.mock('../utils/stdio.js', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../utils/stdio.js')>()),
+    readStdin: mocks.readStdin,
+}));
 
 const installation = {
     id: 'install-eu',

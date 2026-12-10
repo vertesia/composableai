@@ -6,6 +6,8 @@ import { execSync } from 'node:child_process';
 import chalk from 'chalk';
 import prompts from 'prompts';
 
+export type PackageManager = 'pnpm' | 'npm';
+
 export function buildPackageManagerEnv(packageManager: string): NodeJS.ProcessEnv {
     const env = { ...process.env };
 
@@ -36,9 +38,9 @@ function commandExists(command: string): boolean {
  * @param nonInteractive - If true, auto-select pnpm (if available) or npm without prompting
  */
 export async function selectPackageManager(
-    forcedPackageManager?: 'pnpm' | 'npm',
+    forcedPackageManager?: PackageManager,
     nonInteractive = false,
-): Promise<string> {
+): Promise<PackageManager> {
     const hasPnpm = commandExists('pnpm');
     const hasNpm = commandExists('npm');
 
@@ -90,7 +92,7 @@ export async function selectPackageManager(
     );
 
     console.log();
-    return response.packageManager;
+    return response.packageManager as PackageManager;
 }
 
 /**

@@ -18,7 +18,7 @@ It is a pnpm and Turbo monorepo. Most packages are published under the `@vertesi
 | `@vertesia/cli`              | Command-line tools for working with Vertesia projects and resources.                     |
 | `@vertesia/workflow`         | Workflow DSL and helpers for Vertesia workflow definitions.                              |
 | `@vertesia/tools-sdk`        | SDK helpers for building remote tools and tool servers.                                  |
-| `@vertesia/create-plugin`    | CLI for creating Vertesia UI plugins and tool-server plugins.                            |
+| `@vertesia/create-plugin`    | Project generator for Vertesia apps; `vertesia apps init` builds on it.                  |
 | `@vertesia/plugin-builder`   | Vite integration for building Vertesia UI plugins.                                       |
 | `@vertesia/api-fetch-client` | Fetch-based foundation for generated and hand-written REST API clients.                  |
 | `@vertesia/json`             | JSON parsing, schema, and utility helpers.                                               |
@@ -109,14 +109,14 @@ See [packages/cli](./packages/cli/) and the [CLI documentation](https://docs.ver
 
 ### Plugins
 
-Create a new Vertesia plugin project:
+Create a new Vertesia app, registered in your CLI profile's project and ready for `pnpm dev`:
 
 ```bash
-pnpm dlx @vertesia/create-plugin my-plugin
+vertesia apps init my-app
 ```
 
-Then follow the prompts to choose the plugin type and configure the generated project.
-The generated project is based on [templates/plugin-template](./templates/plugin-template/).
+The generated project is based on [templates/plugin-template](./templates/plugin-template/). To generate the project
+only, without registering an app, run `pnpm dlx @vertesia/create-plugin my-app`.
 
 ## License
 

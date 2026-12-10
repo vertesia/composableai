@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import type { Profile } from '../profiles/index.js';
+import { environmentAnswers, mergeEnv, parseEnv, stsRegion } from './init.js';
+
+function profile(overrides: Partial<Profile>): Profile {
+    return {
+        name: 'test',
+        config_url: 'https://cloud.us1.vertesia.io/cli',
+        account: 'acc',
+        project: 'proj',
+        studio_server_url: 'https://api.us1.vertesia.io',
+        zeno_server_url: 'https://api.us1.vertesia.io',
+        ...overrides,
+    };
+}
+
+describe('stsRegion', () => {
+    it.each([
+        ['https://sts.vertesia.io', 'us1'],
+        ['https://sts.eu1.vertesia.io', 'eu1'],
+        ['https://sts-preview.us1.vertesia.io', 'us1'],
+        ['https://sts.dev1.vertesia.io', 'dev1'],
+        ['https://sts.example.com', undefined],
+    ])('%s is in %s', (url, region) => {
+        expect(stsRegion(url)).toBe(region);
+    });
+});
+
+describe('environmentAnswers', () => {
+    it("takes the profile's URLs and the broker of its region", () => {
+        expect(
+            environmentAnswers(
+                profile({
+                    studio_server_url: 'https://api.eu1.vertesia.io',
+                    zeno_server_url: 'https://api.eu1.vertesia.io',
+                    oauth_server_url: 'https://sts.eu1.vertesia.io/',
+                }),
+            ),
+        ).toEqual({
+            STUDIO_URL: 'https://api.eu1.vertesia.io',
+            ZENO_URL: 'https://api.eu1.vertesia.io',
+            STS_URL: 'https://sts.eu1.vertesia.io',
+            AUTH_SERVER_URL: 'https://auth.eu1.vertesia.io/',
+        });
+    });
+
+    it('derives the token service of a dev branch profile', () => {
+        const answers = environmentAnswers(
+            profile({
+                studio_server_url: 'https://studio-server-dev-main.api.dev1.vertesia.io',
+                zeno_server_url: 'https://zeno-server-dev-main.api.dev1.vertesia.io',
+            }),
+        );
+        expect(answers.STS_URL).toBe('https://sts.dev1.vertesia.io');
+        expect(answers.AUTH_SERVER_URL).toBe('https://auth.dev1.vertesia.io/');
+    });
+
+    it('falls back to the default broker for an unknown token service', () => {
+        const answers = environmentAnswers(profile({ oauth_server_url: 'https://sts.example.com' }));
+        expect(answers.AUTH_SERVER_URL).toBe('https://auth.vertesia.io/');
+    });
+});
+
+describe('parseEnv', () => {
+    it('reads KEY=value lines and skips comments', () => {
+        const values = parseEnv('# comment\nA=1\n  B = "two" \n# C=3\nexport D=\'four\'\nnot a line\n');
+        expect([...values]).toEqual([
+            ['A', '1'],
+            ['B', 'two'],
+            ['D', 'four'],
+        ]);
+    });
+});
+
+describe('mergeEnv', () => {
+    it('creates the file content when there is none', () => {
+        const merge = mergeEnv('', { A: '1', B: '2' });
+        expect(merge.written).toEqual(['A', 'B']);
+        expect(merge.content).toBe('# Written by "vertesia apps link"\nA=1\nB=2\n');
+    });
+
+    it('appends only missing keys, and keeps and reports different values', () => {
+        const merge = mergeEnv('# mine\nA=1\nB=old', { A: '1', B: 'new', C: '3' });
+        expect(merge.written).toEqual(['C']);
+        expect(merge.kept).toEqual(['B']);
+        expect(merge.content).toBe('# mine\nA=1\nB=old\n\n# Written by "vertesia apps link"\nC=3\n');
+    });
+
+    it('leaves the content as it is when nothing is missing', () => {
+        const merge = mergeEnv('A=1\n', { A: '1' });
+        expect(merge).toEqual({ content: 'A=1\n', written: [], kept: [] });
+    });
+});

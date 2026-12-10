@@ -13,13 +13,14 @@ import { getCliVersion } from './version.js';
  * 1. Explicit --branch flag from user (override for testing)
  * 2. Release CLI version (no -dev. suffix) → templates@{version} tag
  * 3. Dev/snapshot CLI version → main branch
+ *
+ * @param version - Version to resolve from; defaults to this package's version
  */
-function resolveTemplateRef(branchOverride?: string): string {
+function resolveTemplateRef(branchOverride?: string, version = getCliVersion()): string {
     if (branchOverride) {
         return branchOverride;
     }
 
-    const version = getCliVersion();
     if (!version.includes('-dev.')) {
         return `v${version}`;
     }
@@ -32,8 +33,13 @@ function resolveTemplateRef(branchOverride?: string): string {
  * Returns the selected template definition with the resolved git ref applied
  * @param branchOverride - Optional branch to use instead of the auto-resolved ref
  * @param templateName - Optional template name for non-interactive selection
+ * @param version - Version that selects the template ref; defaults to this package's version
  */
-export async function selectTemplate(branchOverride?: string, templateName?: string): Promise<TemplateDefinition> {
+export async function selectTemplate(
+    branchOverride?: string,
+    templateName?: string,
+    version?: string,
+): Promise<TemplateDefinition> {
     const templates = config.templates;
 
     let selectedTemplate: TemplateDefinition;
@@ -76,7 +82,7 @@ export async function selectTemplate(branchOverride?: string, templateName?: str
     }
 
     // Apply resolved git ref (branch or tag)
-    const ref = resolveTemplateRef(branchOverride);
+    const ref = resolveTemplateRef(branchOverride, version);
     return {
         ...selectedTemplate,
         repository: `${selectedTemplate.repository}#${ref}`,

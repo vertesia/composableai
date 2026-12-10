@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgDir = resolve(__dirname, '..');
-const cliPath = resolve(pkgDir, 'lib/index.js');
+const cliPath = resolve(pkgDir, 'lib/bin.js');
 const localTemplates = resolve(pkgDir, '../../templates');
 const cliPackage = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
 

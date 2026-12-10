@@ -272,7 +272,7 @@ function applyProfileAuthorizationEndpoint(
     };
 }
 
-function getOAuthServerUrlCandidates(
+export function getOAuthServerUrlCandidates(
     profile: Pick<Profile, 'studio_server_url'> & Partial<Pick<Profile, 'oauth_server_url'>>,
 ): string[] {
     if (process.env.VERTESIA_TOKEN_SERVER_URL) {
