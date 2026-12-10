@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../profiles/index.js';
 import { environmentAnswers, mergeEnv, parseEnv, stsRegion } from './init.js';
 
@@ -61,6 +61,19 @@ describe('environmentAnswers', () => {
     });
 });
 
+describe('environmentAnswers and VERTESIA_TOKEN_SERVER_URL', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it("uses the profile's token service, not this process's override", () => {
+        vi.stubEnv('VERTESIA_TOKEN_SERVER_URL', 'https://sts.eu1.vertesia.io');
+        const answers = environmentAnswers(profile({ oauth_server_url: 'https://sts.us1.vertesia.io/' }));
+        expect(answers.STS_URL).toBe('https://sts.us1.vertesia.io');
+        expect(answers.AUTH_SERVER_URL).toBe('https://auth.us1.vertesia.io/');
+    });
+});
+
 describe('parseEnv', () => {
     it('reads KEY=value lines and skips comments', () => {
         const values = parseEnv('# comment\nA=1\n  B = "two" \n# C=3\nexport D=\'four\'\nnot a line\n');
@@ -73,12 +86,12 @@ describe('parseEnv', () => {
 });
 
 describe('parseEnv comments', () => {
-    it('ends an unquoted value before a comment, and keeps a # inside quotes', () => {
+    it('ends an unquoted value at the first #, as dotenv does, and keeps a # inside quotes', () => {
         const values = parseEnv('A=my-app # local dev\nB="x # y" # note\nC=#\nD=a#b\n');
         expect(values.get('A')).toBe('my-app');
         expect(values.get('B')).toBe('x # y');
         expect(values.get('C')).toBe('');
-        expect(values.get('D')).toBe('a#b');
+        expect(values.get('D')).toBe('a');
     });
 });
 

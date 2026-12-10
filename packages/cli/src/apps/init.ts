@@ -5,11 +5,11 @@ import type { AppManifest, AppManifestData } from '@vertesia/common';
 import { createProject, type PackageManager, parseModuleOption, validateProjectName } from '@vertesia/create-plugin';
 import createPluginPackage from '@vertesia/create-plugin/package.json' with { type: 'json' };
 import colors from 'ansi-colors';
-import type { Command } from 'commander';
+import { type Command, Option } from 'commander';
 import enquirer from 'enquirer';
 import { getClient } from '../client.js';
 import { config, type Profile } from '../profiles/index.js';
-import { getOAuthServerUrlCandidates } from '../profiles/oauth.js';
+import { getProfileOAuthServerUrlCandidates } from '../profiles/oauth.js';
 import { errorMessage, hasErrorCode, hasStatus } from '../utils/options.js';
 import { appCallbacks, appRegistration, LOCALHOST_CALLBACK, saveCallbacks } from './callbacks.js';
 import { grantAppMember } from './commands.js';
@@ -52,7 +52,8 @@ export const LINK_HELP = `
 after switching profiles, or when "init" could not finish. It reads the app name from VITE_APP_NAME in
 .env.app, then:
 
-  1. creates the app when it does not exist, and installs it in the profile's project when it is not;
+  1. creates the app, private to your account, when the profile's environment has none of that name,
+     and installs it in the profile's project when it is not;
   2. registers ${LOCALHOST_CALLBACK} as a callback when the app has no localhost callback;
   3. writes the account and project IDs, the app's client ID and, when .env.app points to another
      environment, the profile's URLs into .env.app.local.
@@ -92,9 +93,12 @@ export function stsRegion(stsUrl: string): string | undefined {
     return /^sts(?:-preview)?\.([a-z]+\d+)\.vertesia\.io$/.exec(host)?.[1];
 }
 
-/** The Vertesia URLs of the profile's environment, as the template's variables. */
+/**
+ * The Vertesia URLs of the profile's environment, as the template's variables. VERTESIA_TOKEN_SERVER_URL, which
+ * redirects this CLI's own sign-in, does not change the environment the app is configured for.
+ */
 export function environmentAnswers(profile: Profile): EnvironmentAnswers {
-    const stsUrl = getOAuthServerUrlCandidates(profile)[0];
+    const stsUrl = getProfileOAuthServerUrlCandidates(profile)[0];
     if (!stsUrl) {
         throw new Error(
             `The profile ${profile.name} names no token service. Set oauth_server_url with "vertesia profiles edit".`,
@@ -119,8 +123,8 @@ function templateVersions(): Record<string, string> | undefined {
 }
 
 /**
- * `KEY=value` lines of a dotenv file, read as dotenv does: a quoted value is taken between its quotes, and an
- * unquoted one ends before a ` #` comment. An absent file has none.
+ * `KEY=value` lines of a dotenv file, read as dotenv (and so Vite) does: a quoted value is taken between its quotes,
+ * and an unquoted one ends at the first `#`. An absent file has none.
  */
 export function parseEnv(content: string): Map<string, string> {
     const values = new Map<string, string>();
@@ -128,7 +132,7 @@ export function parseEnv(content: string): Map<string, string> {
         const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
         if (!match) continue;
         const quoted = /^(['"`])(.*?)\1/.exec(match[2]);
-        values.set(match[1], quoted ? quoted[2] : match[2].replace(/\s+#.*$/, '').replace(/^#.*$/, ''));
+        values.set(match[1], quoted ? quoted[2] : match[2].replace(/#.*$/, '').trim());
     }
     return values;
 }
@@ -267,10 +271,14 @@ async function linkProject(
     workspace: Workspace,
     dir: string,
     name: string,
-    options: { title?: string; description?: string },
+    options: { title?: string; description?: string; allowExisting: boolean },
 ): Promise<{ complete: boolean }> {
     let complete = true;
     let app = await findAppByName(client, name);
+    if (app && !options.allowExisting) {
+        // Created by someone else since "init" checked the name: their app is not this project's to change.
+        throw new Error(`The app ${name} was created in the meantime by someone else. ${existingAppHint(name)}`);
+    }
     if (app) {
         step(`App ${name} found`);
     } else {
@@ -310,8 +318,9 @@ async function linkProject(
         }
     }
 
-    const registration = await appRegistration(client, app);
-    const clientId = registration?.client_id ?? installation?.oauth_client_id;
+    // The installation's own client, kept by older installations, comes first: the server signs them in with it.
+    const registration = installation?.oauth_client_id ? undefined : await appRegistration(client, app);
+    const clientId = installation?.oauth_client_id ?? registration?.client_id;
     if (!clientId) {
         complete = false;
         warn(
@@ -354,6 +363,13 @@ async function linkProject(
     return { complete };
 }
 
+function existingAppHint(name: string): string {
+    return (
+        `To work on its code, clone it and run "vertesia apps local link" in the clone; to start a new project ` +
+        `for ${name}, pass --existing.`
+    );
+}
+
 async function promptName(): Promise<string> {
     const { name } = await enquirer.prompt<{ name: string }>({
         type: 'input',
@@ -374,10 +390,7 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
     const workspace = await profileWorkspace(client, profile);
     const existing = await findAppByName(client, name);
     if (existing && !options.existing) {
-        throw new Error(
-            `The app ${name} exists already in this account. To work on its code, clone it and run ` +
-                `"vertesia apps local link" in the clone; to start a new project for it, pass --existing.`,
-        );
+        throw new Error(`The app ${name} exists already in this account. ${existingAppHint(name)}`);
     }
     console.log(`Creating ${name} against ${profile.name} (${profile.studio_server_url})\n`);
 
@@ -397,10 +410,17 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
         },
         version: createPluginPackage.version,
         templateVersions: templateVersions(),
-        beforeInstall: async (projectPath) => {
+        beforeInstall: async (projectPath, answers) => {
             step(`Project files written in ${projectPath}`);
+            const prompted = answers.PROJECT_DESCRIPTION;
+            const description =
+                options.description ?? (typeof prompted === 'string' && prompted ? prompted : undefined);
             try {
-                const { complete } = await linkProject(client, profile, workspace, projectPath, name, options);
+                const { complete } = await linkProject(client, profile, workspace, projectPath, name, {
+                    title: options.title,
+                    description,
+                    allowExisting: options.existing === true,
+                });
                 link.state = complete ? 'complete' : 'incomplete';
             } catch (error: unknown) {
                 warn(errorMessage(error));
@@ -427,11 +447,16 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
 export async function linkApp(program: Command, nameArg: string | undefined, options: LinkOptions): Promise<void> {
     const profile = requireProfile();
     const dir = path.resolve(options.dir ?? '.');
-    const envFile = path.join(dir, '.env.app');
-    const localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
+    // The name Vite reads: .env.app.local overrides .env.app.
+    let envFile = path.join(dir, '.env.app.local');
+    let localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
+    if (!localName) {
+        envFile = path.join(dir, '.env.app');
+        localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
+    }
     const name = nameArg?.trim() || localName;
     if (!name) {
-        throw new Error(`No VITE_APP_NAME in ${envFile}: pass the app name.`);
+        throw new Error(`No VITE_APP_NAME in ${path.join(dir, '.env.app')}: pass the app name.`);
     }
     // The UI looks for VITE_APP_NAME among the apps the client grants: another app's client signs in to Access Denied.
     if (localName && name !== localName) {
@@ -441,7 +466,7 @@ export async function linkApp(program: Command, nameArg: string | undefined, opt
     }
     const client = await getClient(program);
     const workspace = await profileWorkspace(client, profile);
-    const { complete } = await linkProject(client, profile, workspace, dir, name, options);
+    const { complete } = await linkProject(client, profile, workspace, dir, name, { ...options, allowExisting: true });
     if (!complete) process.exitCode = 1;
 }
 
@@ -459,7 +484,9 @@ export function registerAppInitCommands(apps: Command, program: Command): void {
             'Comma-separated template modules to add: assistant, content-app, examples, service',
             (value: string, previous: string[] = []) => parseModuleOption([...previous, value]),
         )
-        .option('--package-manager <manager>', 'pnpm or npm. Default: pnpm when it is installed')
+        .addOption(
+            new Option('--package-manager <manager>', 'Default: pnpm when it is installed').choices(['pnpm', 'npm']),
+        )
         .option('--no-install', 'Do not install the dependencies')
         .option('-y, --yes', 'Accept the default answer of every template question')
         .option('--branch <ref>', 'Take the template from this git branch or tag of the template repository')

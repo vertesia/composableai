@@ -64,9 +64,10 @@ export interface CreateProjectOptions {
     templateVersions?: Record<string, string>;
     /**
      * Runs once the project files are written, before the install hooks and the dependency installation, with the
-     * project's absolute path. A rejection stops the creation before anything is installed.
+     * project's absolute path and the template variables. A rejection stops the creation before anything is
+     * installed.
      */
-    beforeInstall?: (projectPath: string) => Promise<void>;
+    beforeInstall?: (projectPath: string, answers: Record<string, unknown>) => Promise<void>;
 }
 
 export interface CreateProjectResult {
@@ -193,7 +194,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     removeMetaFiles(projectName, templateConfig);
 
     if (options.beforeInstall) {
-        await options.beforeInstall(projectPath);
+        await options.beforeInstall(projectPath, answers);
     }
 
     // Step 11: Run pre-install hooks (if any) - e.g., CLI authentication for private registries

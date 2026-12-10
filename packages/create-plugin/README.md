@@ -156,7 +156,8 @@ console.log(result.projectPath, result.packageManager);
 `createProject` creates `./<projectName>` in the current working directory and throws when a step fails, with two
 exceptions that match the command: when a template pre-install hook fails, dependencies are not installed and the
 result says `dependenciesInstalled: false`; a failed post-install hook is only reported as a warning.
-`beforeInstall`, when given, runs once the files are written and before anything is installed.
+`beforeInstall`, when given, runs once the files are written and before anything is installed, with the project
+path and the template variables (the prompted answers included).
 A caller that ships its own copy of the version map passes `version` and `templateVersions`; otherwise
 they come from this package's `package.json`.
 

@@ -278,6 +278,16 @@ export function getOAuthServerUrlCandidates(
     if (process.env.VERTESIA_TOKEN_SERVER_URL) {
         return [process.env.VERTESIA_TOKEN_SERVER_URL];
     }
+    return getProfileOAuthServerUrlCandidates(profile);
+}
+
+/**
+ * The token service URLs of the profile itself, without the VERTESIA_TOKEN_SERVER_URL override of this process: the
+ * ones an app configured for the profile's environment signs in with.
+ */
+export function getProfileOAuthServerUrlCandidates(
+    profile: Pick<Profile, 'studio_server_url'> & Partial<Pick<Profile, 'oauth_server_url'>>,
+): string[] {
     if (profile.oauth_server_url) {
         return [profile.oauth_server_url.replace(/\/+$/, '')];
     }
