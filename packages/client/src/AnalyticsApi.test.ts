@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import type { RunsTimeSeriesResult } from '@vertesia/common';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
 
 function clientAnswering(body: unknown) {
@@ -45,12 +46,24 @@ describe('AnalyticsApi', () => {
         expect(new URL(requests[0].url).searchParams.get('effective_range')).toBe('true');
     });
 
+    it('types the opted-in timestamps as the ISO strings the response carries', async () => {
+        const { client } = clientAnswering({ points, effectiveRange: { start: range.start, end: range.end } });
+
+        const result = await client.analytics.runsTimeSeries(range, undefined, { effectiveRange: true });
+
+        expectTypeOf(result).toEqualTypeOf<RunsTimeSeriesResult>();
+        expectTypeOf(result.points[0].timestamp).toEqualTypeOf<string>();
+        expect(typeof result.points[0].timestamp).toBe('string');
+    });
+
     it('wraps the bare array of a server that predates the effective range', async () => {
         const { client } = clientAnswering(points);
 
         const result = await client.analytics.runsTimeSeries(range, undefined, { effectiveRange: true });
 
         expect(result).toEqual({ points });
+        expectTypeOf(result.points[0].timestamp).toEqualTypeOf<string>();
+        expect(typeof result.points[0].timestamp).toBe('string');
     });
 
     it('sends the effective range option on the summary and token usage', async () => {

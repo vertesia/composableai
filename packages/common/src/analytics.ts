@@ -75,7 +75,8 @@ export interface RunsAnalyticsOptions {
 
 /** Run count for one day of the runs time series */
 export interface RunsTimeSeriesPoint {
-    timestamp: Date;
+    /** Start of the day (UTC) in ISO format: the JSON response carries a string, not a `Date` */
+    timestamp: string;
     count: number;
 }
 

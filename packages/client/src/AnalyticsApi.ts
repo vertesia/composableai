@@ -8,6 +8,13 @@ import type {
     TokenUsageSummary,
 } from '@vertesia/common';
 
+/**
+ * The point type the time series has always declared without the effective range option. The response
+ * carries the timestamp as an ISO string, not a `Date`; the type is kept so existing callers still compile.
+ * Use the `effectiveRange` option for points typed as they arrive ({@link RunsTimeSeriesPoint}).
+ */
+type LegacyRunsTimeSeriesPoint = { timestamp: Date; count: number };
+
 export default class AnalyticsApi extends ApiTopic {
     constructor(parent: ClientBase) {
         super(parent, '/api/v1/analytics');
@@ -38,17 +45,17 @@ export default class AnalyticsApi extends ApiTopic {
         query?: DateRangeQuery,
         environmentId?: string,
         options?: RunsAnalyticsOptions & { effectiveRange?: false },
-    ): Promise<RunsTimeSeriesPoint[]>;
+    ): Promise<LegacyRunsTimeSeriesPoint[]>;
     runsTimeSeries(
         query?: DateRangeQuery,
         environmentId?: string,
         options?: RunsAnalyticsOptions,
-    ): Promise<RunsTimeSeriesPoint[] | RunsTimeSeriesResult>;
+    ): Promise<LegacyRunsTimeSeriesPoint[] | RunsTimeSeriesResult>;
     async runsTimeSeries(
         query?: DateRangeQuery,
         environmentId?: string,
         options?: RunsAnalyticsOptions,
-    ): Promise<RunsTimeSeriesPoint[] | RunsTimeSeriesResult> {
+    ): Promise<RunsTimeSeriesPoint[] | LegacyRunsTimeSeriesPoint[] | RunsTimeSeriesResult> {
         const result: RunsTimeSeriesPoint[] | RunsTimeSeriesResult = await this.get(
             `/runs/time-series${runsQueryString(query, environmentId, options)}`,
         );
