@@ -160,6 +160,13 @@ describe('apps callbacks remove', () => {
         expect(printed()).toContain('Sign-in still accepts https://old.example.com/app');
     });
 
+    it('compares the URLs as the server trims them', async () => {
+        await command('remove', 'my-app', ' https://my-app.example.com/app ');
+
+        expect(sent).toEqual([{ remove: ['https://my-app.example.com/app'] }]);
+        expect(printed()).not.toContain('did not list');
+    });
+
     it('reports the server refusing to remove the last callback', async () => {
         updateError = { status: 400, message: 'An app with standalone sign-in keeps at least one callback' };
 

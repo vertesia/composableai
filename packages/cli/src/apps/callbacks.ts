@@ -131,7 +131,8 @@ async function changeCallbacks(
 ): Promise<void> {
     if (change === 'add') checkCallbackUrls(urls);
     const app = await findApp(client, appIdOrName);
-    const unique = [...new Set(urls)];
+    // The server trims each URL; compare what it will hold.
+    const unique = [...new Set(urls.map((url) => url.trim()))];
     // The server changes only the URLs named, and provisions the app's OAuth client when it has none yet, so the
     // request goes out even when the app already lists them.
     let updated: AppManifest;

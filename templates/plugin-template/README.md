@@ -106,8 +106,9 @@ PROFILE=<profile>
 {
   vertesia profiles show "$PROFILE" \
     | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
-  # The app's shared client; else, for an installation made with an older release, its own client.
-  CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json | jq -r '.client_id // empty')
+  # The app's shared client, unless it is disabled; else, for an installation made with an older release, its own.
+  CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
+    | jq -r 'if .client_status == "disabled" then empty else .client_id // empty end')
   [ -n "$CLIENT_ID" ] || CLIENT_ID=$(vertesia -p "$PROFILE" apps get-installation my-plugin 2>/dev/null \
     | jq -r '.oauth_client_id // empty' 2>/dev/null)
   if [ -n "$CLIENT_ID" ]; then echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"; else echo 'No client ID yet: add a callback first' >&2; fi
