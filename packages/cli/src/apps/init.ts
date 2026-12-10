@@ -55,8 +55,8 @@ after switching profiles, or when "init" could not finish. It reads the app name
   1. creates the app, private to your account, when the profile's environment has none of that name,
      and installs it in the profile's project when it is not;
   2. registers ${LOCALHOST_CALLBACK} as a callback when the app has no localhost callback;
-  3. writes the account and project IDs, the app's client ID and, when .env.app points to another
-     environment, the profile's URLs into .env.app.local.
+  3. writes the account and project IDs, the app's client ID, VITE_APP_NAME when the project has none and,
+     when .env.app points to another environment, the profile's URLs into .env.app.local.
 
 Values already in .env.app.local are kept; the command says which ones differ from the profile.`;
 
@@ -202,6 +202,10 @@ function titleCase(name: string): string {
 }
 
 /** The account and project a command changes: those of the profile, which the client's credentials must select. */
+function sameUrl(a: string, b: string): boolean {
+    return a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+}
+
 interface Workspace {
     account: string;
     project: string;
@@ -213,6 +217,19 @@ interface Workspace {
  * the one written into .env.app.local.
  */
 async function profileWorkspace(client: VertesiaClient, profile: Profile): Promise<Workspace> {
+    // Without -p, VERTESIA_SERVER_URL and VERTESIA_STORE_URL redirect the client: the app would be changed in another
+    // deployment than the one written into the project.
+    const endpoints: [string, string, string][] = [
+        ['VERTESIA_SERVER_URL', client.baseUrl, profile.studio_server_url],
+        ['VERTESIA_STORE_URL', client.storeUrl, profile.zeno_server_url],
+    ];
+    for (const [variable, used, wanted] of endpoints) {
+        if (sameUrl(used, wanted)) continue;
+        throw new Error(
+            `This command would call ${used}, but the profile ${profile.name} uses ${wanted}. Unset ${variable}, ` +
+                'or pass -p <profile>.',
+        );
+    }
     const jwt = await client.getDecodedJWT();
     const account = jwt?.account?.id ?? profile.account;
     const project = jwt?.project?.id ?? profile.project;
@@ -271,7 +288,7 @@ async function linkProject(
     workspace: Workspace,
     dir: string,
     name: string,
-    options: { title?: string; description?: string; allowExisting: boolean },
+    options: { title?: string; description?: string; allowExisting: boolean; writeName?: boolean },
 ): Promise<{ complete: boolean }> {
     let complete = true;
     let app = await findAppByName(client, name);
@@ -319,7 +336,7 @@ async function linkProject(
     }
 
     // The installation's own client, kept by older installations, comes first: the server signs them in with it.
-    const registration = installation?.oauth_client_id ? undefined : await appRegistration(client, app);
+    const registration = await appRegistration(client, app);
     const clientId = installation?.oauth_client_id ?? registration?.client_id;
     if (!clientId) {
         complete = false;
@@ -327,7 +344,8 @@ async function linkProject(
             'Could not read the app client ID: it needs app:manage in the account that publishes the app. ' +
                 'Ask its publisher, then set VITE_OAUTH_CLIENT_ID in .env.app.local.',
         );
-    } else if (registration?.status === 'disabled') {
+    } else if (registration?.client_id === clientId && registration.status === 'disabled') {
+        complete = false;
         warn('The app OAuth client is disabled: nobody can sign in with it until it is enabled again.');
     }
 
@@ -342,6 +360,8 @@ async function linkProject(
         VITE_VERTESIA_PROJECT_ID: workspace.project,
     };
     if (clientId) wanted.VITE_OAUTH_CLIENT_ID = clientId;
+    // The UI opens the app named VITE_APP_NAME: a project without one gets the name it was linked to.
+    if (options.writeName) wanted.VITE_APP_NAME = name;
     const answers = environmentAnswers(profile);
     for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
         if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
@@ -456,7 +476,9 @@ export async function linkApp(program: Command, nameArg: string | undefined, opt
     }
     const name = nameArg?.trim() || localName;
     if (!name) {
-        throw new Error(`No VITE_APP_NAME in ${path.join(dir, '.env.app')}: pass the app name.`);
+        throw new Error(
+            `No VITE_APP_NAME in ${path.join(dir, '.env.app')}: pass the app name, which link writes into .env.app.local.`,
+        );
     }
     // The UI looks for VITE_APP_NAME among the apps the client grants: another app's client signs in to Access Denied.
     if (localName && name !== localName) {
@@ -466,7 +488,11 @@ export async function linkApp(program: Command, nameArg: string | undefined, opt
     }
     const client = await getClient(program);
     const workspace = await profileWorkspace(client, profile);
-    const { complete } = await linkProject(client, profile, workspace, dir, name, { ...options, allowExisting: true });
+    const { complete } = await linkProject(client, profile, workspace, dir, name, {
+        ...options,
+        allowExisting: true,
+        writeName: !localName,
+    });
     if (!complete) process.exitCode = 1;
 }
 
