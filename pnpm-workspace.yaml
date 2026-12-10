@@ -140,7 +140,10 @@ overrides:
   # GHSA-2v37-7h3g-55p8: zero-sized custom generators can loop indefinitely.
   # PostCSS remains on nanoid 3; only vulnerable releases are redirected to the latest 3.x patch.
   "nanoid@<3.3.17": 3.3.18
-  protobufjs@<=7.6.4: 7.6.5
+  # GHSA-vr58-973w-rrxh (unbounded recursion in Any.fromObject) and GHSA-85hq-9rm8-3w8q (malformed input
+  # decoded across field and message boundaries), fixed in 7.6.6 and 8.8.0.
+  "protobufjs@<7.6.6": 7.6.6
+  "protobufjs@>=8.0.0 <8.8.0": 8.8.0
   # GHSA-x5fp-wj9c-mxmx and GHSA-4mjr-xmp4-gh2g (resource exhaustion and DoS), GHSA-6pq8-jhm2-2vcw
   # (stringify DoS with arrayFormat comma).
   "qs@<6.16.1": 6.16.1
