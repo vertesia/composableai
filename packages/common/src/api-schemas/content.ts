@@ -1022,8 +1022,9 @@ export const SearchDiversitySchema = z
             .meta({
                 description:
                     'How many of the most relevant results the reranker chooses from. Never less than `limit`. ' +
-                    'Default: three times `limit`, at least 50. At most 500, and fewer for large embeddings: ' +
-                    'at most 400,000 divided by the embedding dimensions (130 for 3,072 dimensions).',
+                    'Default: three times `limit`, at least 50. At most 500, and fewer for large embeddings ' +
+                    'and large pages, to bound the reranking cost: at most 400,000 divided by the embedding ' +
+                    'dimensions (130 for 3,072 dimensions), and about 110 for a `limit` of 100 at 3,072 dimensions.',
             })
             .optional(),
     })
