@@ -1349,6 +1349,10 @@ interface Checks {
         W.CostModelPricesQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostModelPricesQuerySchema>
     >;
+    CostUsedPricingQuery: Same<
+        W.CostUsedPricingQuery,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingQuerySchema>
+    >;
     CostExportQuery: Same<
         W.CostExportQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostExportQuerySchema>
@@ -1374,6 +1378,10 @@ interface Checks {
     CostAnalyticsResponse: Same<
         W.CostAnalyticsResponse,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostAnalyticsResponseSchema>
+    >;
+    CostUsedPricingResponse: Same<
+        W.CostUsedPricingResponse,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingResponseSchema>
     >;
     CostRunPriceQuery: Same<
         W.CostRunPriceQuery,
@@ -8412,6 +8420,10 @@ interface Checks {
         W.ApiComponentTypes['CostModelPricesQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostModelPricesQuerySchema>
     >;
+    'component:CostUsedPricingQuery': Same<
+        W.ApiComponentTypes['CostUsedPricingQuery'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingQuerySchema>
+    >;
     'component:CostExportQuery': Same<
         W.ApiComponentTypes['CostExportQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostExportQuerySchema>
@@ -8447,6 +8459,10 @@ interface Checks {
     'component:CostRunPriceResponse': Same<
         W.ApiComponentTypes['CostRunPriceResponse'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostRunPriceResponseSchema>
+    >;
+    'component:CostUsedPricingResponse': Same<
+        W.ApiComponentTypes['CostUsedPricingResponse'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingResponseSchema>
     >;
     'component:ObjectIntakeCostQuery': Same<
         W.ApiComponentTypes['ObjectIntakeCostQuery'],
@@ -12558,6 +12574,7 @@ const checks: Checks = {
     UpdateInferenceBudget: true,
     CostAnalyticsQuery: true,
     CostModelPricesQuery: true,
+    CostUsedPricingQuery: true,
     CostExportQuery: true,
     CostSummary: true,
     CostByDimension: true,
@@ -12566,6 +12583,7 @@ const checks: Checks = {
     ModelPriceComparison: true,
     ModelPriceComparisonResponse: true,
     CostAnalyticsResponse: true,
+    CostUsedPricingResponse: true,
     CostRunPriceQuery: true,
     CostRunPriceResponse: true,
     ObjectIntakeCostQuery: true,
@@ -14436,6 +14454,7 @@ const checks: Checks = {
     'component:UpdateInferenceBudget': true,
     'component:CostRunPriceQuery': true,
     'component:CostModelPricesQuery': true,
+    'component:CostUsedPricingQuery': true,
     'component:CostExportQuery': true,
     'component:ModelPricing': true,
     'component:CostTimeSeriesPoint': true,
@@ -14445,6 +14464,7 @@ const checks: Checks = {
     'component:ModelPriceComparisonResponse': true,
     'component:CostAnalyticsResponse': true,
     'component:CostRunPriceResponse': true,
+    'component:CostUsedPricingResponse': true,
     'component:ObjectIntakeCostQuery': true,
     'component:IntakeRunCost': true,
     'component:IntakeCostVersion': true,
@@ -15385,6 +15405,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3188);
+        expect(Object.keys(checks)).toHaveLength(3192);
     });
 });

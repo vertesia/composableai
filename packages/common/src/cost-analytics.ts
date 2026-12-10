@@ -14,6 +14,8 @@ export type CostAnalyticsQuery = Wire.CostAnalyticsQuery;
 
 export type CostModelPricesQuery = Wire.CostModelPricesQuery;
 
+export type CostUsedPricingQuery = Wire.CostUsedPricingQuery;
+
 export type CostExportQuery = Wire.CostExportQuery;
 
 // ============================================================================
@@ -33,6 +35,9 @@ export type ModelPriceComparison = Wire.ModelPriceComparison;
 export type ModelPriceComparisonResponse = Wire.ModelPriceComparisonResponse;
 
 export type CostAnalyticsResponse = Wire.CostAnalyticsResponse;
+
+/** The rates the calls of a window were priced with. */
+export type CostUsedPricingResponse = Wire.CostUsedPricingResponse;
 
 export type CostRunPriceQuery = Wire.CostRunPriceQuery;
 
