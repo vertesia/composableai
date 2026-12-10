@@ -23980,6 +23980,17 @@
     },
     "additionalProperties": false
   },
+  "ViewCatalogQuery": {
+    "type": "object",
+    "properties": {
+      "tag": {
+        "type": "string",
+        "description": "Only the Views that carry this tag."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Filters a listing of the View catalog."
+  },
   "UpdateAppInstallationOAuthApprovalPayload": {
     "type": "object",
     "properties": {
@@ -30619,11 +30630,11 @@
     "properties": {
       "id": {
         "type": "string",
-        "description": "App-local id. The platform normalizes it to app:<app-name>:<id>."
+        "description": "View id. An app sends its local id, which the platform normalizes to app:<app-name>:<id>; a built-in View has the id sys:<name>."
       },
       "name": {
         "type": "string",
-        "description": "App-local name used for lookup and diagnostics."
+        "description": "Local name used for lookup and diagnostics."
       },
       "title": {
         "type": "string"
@@ -30647,7 +30658,7 @@
       "definition"
     ],
     "additionalProperties": false,
-    "description": "A View definition contributed by application code through the app package endpoint."
+    "description": "A View defined in code: contributed by an app through its package endpoint, or built into the platform."
   },
   "ViewExperienceConfiguration": {
     "type": "object",

@@ -254,8 +254,12 @@ export const MCPOAuthConfigMapSchema = z.object({}).catchall(MCPOAuthConfigSchem
 
 export const InCodeViewDefinitionSchema = z
     .strictObject({
-        id: z.string().meta({ description: 'App-local id. The platform normalizes it to app:<app-name>:<id>.' }),
-        name: z.string().meta({ description: 'App-local name used for lookup and diagnostics.' }),
+        id: z.string().meta({
+            description:
+                'View id. An app sends its local id, which the platform normalizes to app:<app-name>:<id>; ' +
+                'a built-in View has the id sys:<name>.',
+        }),
+        name: z.string().meta({ description: 'Local name used for lookup and diagnostics.' }),
         title: z.string().optional(),
         description: z.string().optional(),
         tags: z.array(z.string()).optional(),
@@ -263,7 +267,8 @@ export const InCodeViewDefinitionSchema = z
     })
     .meta({
         id: 'InCodeViewDefinition',
-        description: 'A View definition contributed by application code through the app package endpoint.',
+        description:
+            'A View defined in code: contributed by an app through its package endpoint, or built into the platform.',
     });
 
 export const InCodeTypeDefinitionArraySchema = z
