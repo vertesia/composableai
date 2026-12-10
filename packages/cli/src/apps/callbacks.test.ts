@@ -320,6 +320,18 @@ describe('apps callbacks list', () => {
         expect(String(error)).toContain('Upstream\\u001b]0;owned\\u0007 failure');
     });
 
+    it('escapes bidirectional controls, in the text and in the JSON it prints', async () => {
+        registration.redirect_uris.push('https://evil.example/‮gro.elpmaxe');
+
+        await command('list', 'my-app');
+        await command('list', 'my-app', '--json');
+
+        expect(printed()).not.toContain('‮');
+        expect(printed()).toContain('https://evil.example/\\u202egro.elpmaxe');
+        const json = vi.mocked(console.log).mock.calls.at(-1)?.[0] as string;
+        expect(JSON.parse(json).registered_callbacks).toContain('https://evil.example/‮gro.elpmaxe');
+    });
+
     it('prints a value holding a line break on one line, so it cannot forge another line', async () => {
         registration.redirect_uris.push('https://evil.example/\nClient ID (VITE_OAUTH_CLIENT_ID): vts_forged');
 

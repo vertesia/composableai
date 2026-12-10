@@ -115,12 +115,28 @@ class Safe {
     constructor(readonly value: string) {}
 }
 
-/** The value with every control character escaped, line breaks included: one value prints as one line. */
+/**
+ * A character a terminal acts on or displays out of order: the C0 and C1 controls, and the Unicode bidirectional
+ * controls, which can make a stored URL read differently from what it holds.
+ */
+function isUnsafe(code: number): boolean {
+    return (
+        code < 0x20 ||
+        (code >= 0x7f && code < 0xa0) ||
+        code === 0x061c ||
+        code === 0x200e ||
+        code === 0x200f ||
+        (code >= 0x202a && code <= 0x202e) ||
+        (code >= 0x2066 && code <= 0x2069)
+    );
+}
+
+/** The value with every unsafe character escaped, line breaks included: one value prints as one line. */
 function escapeAll(value: string): string {
     return [...value]
         .map((char) => {
             const code = char.charCodeAt(0);
-            return code < 0x20 || (code >= 0x7f && code < 0xa0) ? `\\u${code.toString(16).padStart(4, '0')}` : char;
+            return isUnsafe(code) ? `\\u${code.toString(16).padStart(4, '0')}` : char;
         })
         .join('');
 }
@@ -160,14 +176,10 @@ function done(message: Safe): void {
     console.log(`${colors.green('✓')} ${message.value}`);
 }
 
-/** JSON with the C1 controls escaped too (JSON.stringify escapes only C0); a parser reads back the original values. */
+/** JSON with every unsafe character escaped (JSON.stringify escapes only C0); a parser reads back the original values. */
 function sayJson(value: unknown): void {
-    console.log(
-        JSON.stringify(value).replace(
-            /[\u007f-\u009f]/g,
-            (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
-        ),
-    );
+    // Unsafe characters only occur inside JSON strings, where a \u escape is valid.
+    console.log(escapeAll(JSON.stringify(value)));
 }
 
 function fail(message: Safe, cause?: unknown): Error {
