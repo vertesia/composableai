@@ -106,19 +106,15 @@ PROFILE=<profile>
 {
   vertesia profiles show "$PROFILE" \
     | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
-  # The app's shared client, unless it is disabled; else, for an installation made with an older release, its own.
-  CALLBACKS=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json)
-  CLIENT_ID=$(jq -r 'if .client_status == "disabled" then empty else .client_id // empty end' <<< "$CALLBACKS")
-  DISABLED=$(jq -r 'if .client_status == "disabled" then .client_id else "" end' <<< "$CALLBACKS")
-  [ -n "$CLIENT_ID" ] || CLIENT_ID=$(vertesia -p "$PROFILE" apps get-installation my-plugin 2>/dev/null \
-    | jq -r --arg disabled "$DISABLED" '.oauth_client_id // empty | select(. != $disabled)' 2>/dev/null)
-  if [ -n "$CLIENT_ID" ]; then echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"; else echo 'No usable client ID: add a callback, or enable the app client' >&2; fi
+  # The app's client ID, only when its client is active; otherwise nothing is written.
+  vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
+    | jq -r 'if .client_status == "active" then "VITE_OAUTH_CLIENT_ID=\(.client_id)" else empty end'
 } >> .env.app.local
 ```
 
-`client_id` is `null` until the app has a callback, and the snippet then writes no client ID. It is the app's shared
-client. An installation made with an older, per-installation client keeps its own, which
-`vertesia apps get-installation my-plugin` shows as `oauth_client_id`: the snippet uses it when the app has no shared one. The app must be installed in the profile's
+No client ID is written until the app has a callback, nor while an administrator has disabled its client. An
+installation made with an older, per-installation client keeps its own: copy it from the installed app's settings,
+or from `oauth_client_id` in `vertesia apps get-installation my-plugin`, to `VITE_OAUTH_CLIENT_ID`. The app must be installed in the profile's
 project, the one you develop against.
 
 Once created, keep the app name in `.env.app`:

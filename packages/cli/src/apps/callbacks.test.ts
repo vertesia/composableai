@@ -91,9 +91,8 @@ describe('apps callbacks add', () => {
         const [update] = updates();
         expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1/callbacks');
         expect(sent[0]).toEqual({ add: ['https://localhost/'] });
-        expect(printed()).toContain('The app my-app has https://localhost/.');
-        // The registration the mock returns still lacks the new URL: say so, and show the declared list beside it.
-        expect(printed()).toContain('Sign-in does not accept https://localhost/');
+        expect(printed()).toContain('The app my-app lists https://localhost/.');
+        // The registration the mock returns still lacks the new URL, so the declared list is shown beside it.
         expect(printed()).toContain('Its manifest declares:\n  https://my-app.example.com/app\n  https://localhost/');
         expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
     });
@@ -139,7 +138,7 @@ describe('apps callbacks add', () => {
 
         await command('add', 'my-app', 'https://localhost/');
 
-        expect(printed()).toContain('The app my-app has https://localhost/.');
+        expect(printed()).toContain('The app my-app lists https://localhost/.');
         expect(printed()).not.toContain('Client ID');
     });
 });
@@ -151,20 +150,21 @@ describe('apps callbacks remove', () => {
         expect(sent).toEqual([{ remove: ['com.example.app:/callback'] }]);
     });
 
-    it('does not claim a removal the manifest did not need, and warns that sign-in still accepts the URL', async () => {
+    it('reports what the saved manifest lists, and the registration as it is', async () => {
         registration.redirect_uris.push('https://old.example.com/app');
 
         await command('remove', 'my-app', 'https://old.example.com/app');
 
-        expect(printed()).not.toContain('no longer has');
-        expect(printed()).toContain('Sign-in still accepts https://old.example.com/app');
+        expect(printed()).toContain('The app my-app no longer lists https://old.example.com/app.');
+        expect(printed()).toContain(
+            'registers the callbacks:\n  https://my-app.example.com/app\n  https://old.example.com/app',
+        );
     });
 
     it('compares the URLs as the server trims them', async () => {
         await command('remove', 'my-app', ' https://my-app.example.com/app ');
 
         expect(sent).toEqual([{ remove: ['https://my-app.example.com/app'] }]);
-        expect(printed()).not.toContain('did not list');
     });
 
     it('reports the server refusing to remove the last callback', async () => {
@@ -179,7 +179,7 @@ describe('apps callbacks remove', () => {
 describe('apps callbacks list', () => {
     it('prints the callbacks and the client ID, or them as JSON', async () => {
         await command('list', 'my-app');
-        expect(printed()).toContain('signs people in with the callbacks:\n  https://my-app.example.com/app');
+        expect(printed()).toContain('registers the callbacks:\n  https://my-app.example.com/app');
         expect(printed()).toContain('Client ID (VITE_OAUTH_CLIENT_ID): vts_my_app');
 
         vi.mocked(console.log).mockClear();

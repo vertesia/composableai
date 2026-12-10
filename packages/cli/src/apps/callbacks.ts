@@ -22,7 +22,7 @@ Changing callbacks needs the app:manage permission. A server that does not accep
 CLI answers 403 or 404: change the callbacks in the app's settings in Vertesia instead. Removing the
 last callback is refused.
 
-"list" prints the callbacks the app's OAuth client accepts and its client ID, the value of
+"list" prints the callbacks the app's OAuth client registers and its client ID, the value of
 VITE_OAUTH_CLIENT_ID; with only the right to read the app, it prints the callbacks the manifest declares.
 
 Examples:
@@ -103,7 +103,7 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
     const declared = appCallbacks(app);
     if (registration) {
         console.log(
-            `The app ${app.name} signs people in with the callbacks:\n${urlList(registration.redirect_uris)}\n` +
+            `The OAuth client of the app ${app.name} registers the callbacks:\n${urlList(registration.redirect_uris)}\n` +
                 `Client ID (VITE_OAUTH_CLIENT_ID): ${registration.client_id}`,
         );
         if (registration.status === 'disabled') {
@@ -141,39 +141,18 @@ async function changeCallbacks(
     } catch (error: unknown) {
         throw refusal(error, app);
     }
-    // Report what the server saved, not what was asked: a URL can be missing from the manifest and still be
-    // accepted by the registration, or the reverse.
-    const saved = new Set(appCallbacks(updated).map((url) => url.trim()));
-    const before = new Set(appCallbacks(app).map((url) => url.trim()));
-    const done = unique.filter((url) => (change === 'add' ? saved.has(url) : before.has(url) && !saved.has(url)));
-    if (change === 'remove' && done.length < unique.length) {
-        const absent = unique.filter((url) => !done.includes(url));
-        console.log(`The app ${updated.name} did not list ${absent.join(', ')}.`);
-    }
-    if (done.length) {
-        console.log(
-            `${colors.green('✓')} The app ${updated.name} ` +
-                `${change === 'add' ? 'has' : 'no longer has'} ${done.join(', ')}.`,
-        );
-    }
+    // On success the server guarantees the saved manifest lists every URL added and none removed. What its OAuth
+    // client registers is printed below as it is, without drawing conclusions about what sign-in accepts.
+    console.log(
+        `${colors.green('✓')} The app ${updated.name} ${change === 'add' ? 'lists' : 'no longer lists'} ` +
+            `${unique.join(', ')}.`,
+    );
     // The change is saved; a failed registration lookup must not turn it into an error.
     let registration: AppRegistration | undefined;
     try {
         registration = await appRegistration(client, updated);
     } catch {
         registration = undefined;
-    }
-    if (registration) {
-        const accepted = new Set(registration.redirect_uris.map((url) => url.trim()));
-        const pending = unique.filter((url) => accepted.has(url) !== (change === 'add'));
-        if (pending.length) {
-            console.log(
-                colors.yellow(
-                    `Sign-in ${change === 'add' ? 'does not accept' : 'still accepts'} ${pending.join(', ')}: ` +
-                        "the app's OAuth client differs from its manifest. Check the app's settings in Vertesia.",
-                ),
-            );
-        }
     }
     printCallbacks(updated, registration);
 }
