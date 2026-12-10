@@ -3196,15 +3196,15 @@
         "type": "string"
       },
       "model": {
-        "type": "string"
+        "type": "string",
+        "description": "Model to use. When absent, runs use the environment's default model."
       }
     },
     "required": [
-      "environment",
-      "model"
+      "environment"
     ],
     "additionalProperties": false,
-    "description": "Environment and model pair for a default configuration."
+    "description": "Environment and model pair for a default configuration. A missing model means the environment's default model."
   },
   "ModalityDefaults": {
     "type": "object",
