@@ -103,16 +103,21 @@ Or write them in one step:
 
 ```bash
 PROFILE=<profile>
-{
-  vertesia profiles show "$PROFILE" \
-    | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
-  # The app's client ID, only when its client is active; otherwise nothing is written.
-  vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
-    | jq -r 'if .client_status == "active" then "VITE_OAUTH_CLIENT_ID=\(.client_id)" else empty end'
-} >> .env.app.local
+CLIENT_ID=$(vertesia -p "$PROFILE" apps callbacks list my-plugin --json \
+  | jq -r 'if .client_status == "active" then .client_id else empty end')
+if [ -n "$CLIENT_ID" ]; then
+  {
+    vertesia profiles show "$PROFILE" \
+      | jq -r '"VITE_VERTESIA_ACCOUNT_ID=\(.account)\nVITE_VERTESIA_PROJECT_ID=\(.project)"'
+    echo "VITE_OAUTH_CLIENT_ID=$CLIENT_ID"
+  } >> .env.app.local
+else
+  echo "my-plugin has no active client: set VITE_OAUTH_CLIENT_ID by hand, from the app's settings" >&2
+fi
 ```
 
-No client ID is written until the app has a callback, nor while an administrator has disabled its client. An
+Nothing is written until the app has a callback, nor while an administrator has disabled its client, so the
+file never pairs new account and project IDs with an old client ID. An
 installation made with an older, per-installation client keeps its own: copy it from the installed app's settings,
 or from `oauth_client_id` in `vertesia apps get-installation my-plugin`, to `VITE_OAUTH_CLIENT_ID`. The app must be installed in the profile's
 project, the one you develop against.

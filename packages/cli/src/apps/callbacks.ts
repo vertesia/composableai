@@ -31,9 +31,10 @@ Examples:
   vertesia apps callbacks add my-app https://my-app.vercel.app/app
   vertesia apps callbacks remove my-app https://old.example.com/app`;
 
-/** The callback URLs registered for the app, in the order the record holds them. */
+/** The callback URLs the app's manifest declares, in the order the record holds them. */
 export function appCallbacks(app: Pick<AppManifest, 'oauth_client'>): string[] {
-    return [...(app.oauth_client?.redirect_uris ?? [])];
+    // Trimmed, without blanks or duplicates, as the server saves them; a legacy manifest may hold either.
+    return [...new Set((app.oauth_client?.redirect_uris ?? []).map((url) => url.trim()).filter(Boolean))];
 }
 
 /** Refuses a value that is not an absolute http(s) URL, before anything is sent. */
