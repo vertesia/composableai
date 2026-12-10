@@ -553,23 +553,6 @@ export const UpdateAppPayloadSchema = AppManifestDataSchema.extend({
     publisher: z.string().min(1).meta({ description: 'The publisher of the app. Must not be empty.' }),
 }).meta({ id: 'UpdateAppPayload' });
 
-export const UpdateAppCallbacksPayloadSchema = z
-    .strictObject({
-        add: z.array(z.string().url()).optional().meta({
-            description:
-                "Callback URLs to register on the app's OAuth client, kept with the ones it has. A URL it already has is left as it is.",
-        }),
-        remove: z.array(z.string()).optional().meta({
-            description:
-                'Callback URLs to remove, matched exactly. A URL the app does not have is ignored. The app must keep at least one callback.',
-        }),
-    })
-    .meta({
-        id: 'UpdateAppCallbacksPayload',
-        description:
-            "Changes only the callback URLs of the app's standalone OAuth client; every other field of the app is left as stored.",
-    });
-
 export const CompositeAppMenuNavItemSchema: z.ZodType<CompositeAppMenuNavItem> = z
     .strictObject({
         id: z.string().meta({ description: 'Stable unique identifier' }),

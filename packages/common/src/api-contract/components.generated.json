@@ -29631,28 +29631,6 @@
     ],
     "additionalProperties": false
   },
-  "UpdateAppCallbacksPayload": {
-    "type": "object",
-    "properties": {
-      "add": {
-        "type": "array",
-        "items": {
-          "type": "string",
-          "format": "uri"
-        },
-        "description": "Callback URLs to register on the app's OAuth client, kept with the ones it has. A URL it already has is left as it is."
-      },
-      "remove": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        },
-        "description": "Callback URLs to remove, matched exactly. A URL the app does not have is ignored. The app must keep at least one callback."
-      }
-    },
-    "additionalProperties": false,
-    "description": "Changes only the callback URLs of the app's standalone OAuth client; every other field of the app is left as stored."
-  },
   "AppManifest": {
     "type": "object",
     "properties": {

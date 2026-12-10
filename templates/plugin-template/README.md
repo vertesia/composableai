@@ -890,7 +890,7 @@ restore the last project for that account. These settings select a workspace; th
 In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
 which the token service accepts on any port. The CLI can register it too, keeping the app's other callbacks:
 `vertesia apps callbacks add my-plugin https://localhost/`. Changing callbacks needs the `app:manage`
-permission, from Vertesia or from the CLI. A server too old to accept the change from the CLI answers `403` or `404`;
+permission, from Vertesia or from the CLI. A server too old to accept the change from the CLI answers `403`;
 use the app's settings there.
 
 Install the app in the project you develop against, then set

@@ -51,7 +51,6 @@ import type {
     StartAppGithubAuthorizationResponse,
     StartAppScaffoldRequest,
     StartAppScaffoldResponse,
-    UpdateAppCallbacksPayload,
     UpdateAppInstallationOAuthApprovalPayload,
     UpdateAppInstallationToolAllowlistPayload,
     UpdateAppInstallationToolPermissionsPayload,
@@ -95,14 +94,6 @@ export default class AppsApi extends ApiTopic {
 
     update(id: string, manifest: UpdateAppPayload): Promise<AppManifest> {
         return this.put(`/${id}`, { payload: manifest });
-    }
-
-    /**
-     * Add and remove callback URLs on the app's OAuth client, leaving every other field of the app as stored.
-     * Needs `app:manage`. A server without this route answers 404.
-     */
-    updateCallbacks(appId: string, payload: UpdateAppCallbacksPayload): Promise<AppManifest> {
-        return this.put(`/${encodeURIComponent(appId)}/callbacks`, { payload });
     }
 
     /**

@@ -5,6 +5,7 @@ import type { Command } from 'commander';
 import { getClient } from '../client.js';
 import { errorMessage, hasStatus } from '../utils/options.js';
 import { findApp } from './commands.js';
+import { appManifestUpdate } from './permissions.js';
 
 /** The callback that lets the app sign people in from a local development server, on any port. */
 export const LOCALHOST_CALLBACK = 'https://localhost/';
@@ -12,15 +13,15 @@ export const LOCALHOST_CALLBACK = 'https://localhost/';
 export const CALLBACKS_HELP = `
 An app that signs people in by itself, outside Vertesia, returns them to one of its callback URLs: the
 exact URLs registered on the app's OAuth client. "add" and "remove" change only the URLs named and keep
-the others; the app's other settings are left as they are.
+the others; the rest of the app's manifest is sent back as it was read, as the app's settings in Vertesia do.
 
 ${LOCALHOST_CALLBACK} lets the app sign people in from a local development server, on any port; with
 plain HTTP, use http://localhost/. Register each deployment's callback, such as
 https://my-app.vercel.app/app, exactly: wildcards are refused.
 
 Changing callbacks needs the app:manage permission. A server that does not accept the change from the
-CLI answers 403 or 404: change the callbacks in the app's settings in Vertesia instead. Removing the
-last callback is refused.
+CLI answers 403: change the callbacks in the app's settings in Vertesia instead. Removing the last
+callback is refused.
 
 "list" prints the callbacks the app's OAuth client registers and its client ID, the value of
 VITE_OAUTH_CLIENT_ID; with only the right to read the app, it prints the callbacks the manifest declares.
@@ -53,10 +54,9 @@ export function checkCallbackUrls(urls: readonly string[]): void {
 }
 
 function refusal(error: unknown, app: AppManifest): Error {
-    if (hasStatus(error, 404)) {
+    if (hasStatus(error, 409)) {
         return new Error(
-            `This Vertesia server cannot change the callbacks of the app ${app.name} from the CLI yet. ` +
-                "Change them in the app's settings in Vertesia.",
+            `The app ${app.name} was changed while its callbacks were being updated. Run the command again.`,
         );
     }
     if (hasStatus(error, 403)) {
@@ -132,18 +132,28 @@ async function changeCallbacks(
 ): Promise<void> {
     if (change === 'add') checkCallbackUrls(urls);
     const app = await findApp(client, appIdOrName);
-    // The server trims each URL; compare what it will hold.
     const unique = [...new Set(urls.map((url) => url.trim()))];
-    // The server changes only the URLs named, and provisions the app's OAuth client when it has none yet, so the
-    // request goes out even when the app already lists them.
+    const current = appCallbacks(app);
+    const callbacks =
+        change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !unique.includes(url));
+    if (!callbacks.length) {
+        throw new Error(
+            `The app ${app.name} keeps at least one callback. Add the new one before removing ${unique.join(', ')}.`,
+        );
+    }
+    // The whole manifest goes back as it was read, with its revision, as the app's settings in Vertesia send it. The
+    // request goes out even when nothing changes, so the server provisions the app's OAuth client if it has none yet.
     let updated: AppManifest;
     try {
-        updated = await client.apps.updateCallbacks(app.id, change === 'add' ? { add: unique } : { remove: unique });
+        updated = await client.apps.update(
+            app.id,
+            appManifestUpdate(app, { oauth_client: { ...app.oauth_client, redirect_uris: callbacks } }),
+        );
     } catch (error: unknown) {
         throw refusal(error, app);
     }
-    // On success the server guarantees the saved manifest lists every URL added and none removed. What its OAuth
-    // client registers is printed below as it is, without drawing conclusions about what sign-in accepts.
+    // What the app's OAuth client registers is printed below as it is, without drawing conclusions about what
+    // sign-in accepts.
     console.log(
         `${colors.green('✓')} The app ${updated.name} ${change === 'add' ? 'lists' : 'no longer lists'} ` +
             `${unique.join(', ')}.`,

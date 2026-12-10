@@ -387,8 +387,6 @@ export type AppAccessControl = Wire.AppAccessControl;
 export type AppMcpProfile = Wire.AppMcpProfile;
 export type AppManifestData = Wire.AppManifestData;
 export type UpdateAppPayload = Wire.UpdateAppPayload;
-/** Callback URLs to add to and remove from an app's OAuth client. */
-export type UpdateAppCallbacksPayload = Wire.UpdateAppCallbacksPayload;
 
 export type AppGitSourceConfig = Wire.AppGitSourceConfig;
 export type AppGitSourceProvider = Wire.AppGitSourceProvider;

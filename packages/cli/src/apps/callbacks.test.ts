@@ -30,6 +30,7 @@ let requests: Request[];
 let sent: Record<string, unknown>[];
 let updateError: { status: number; message: string } | undefined;
 let registration: { client_id: string; redirect_uris: string[]; status: string };
+let stored: typeof record;
 
 async function command(...args: string[]) {
     const program = new Command().exitOverride().configureOutput({ writeErr: () => undefined });
@@ -39,6 +40,10 @@ async function command(...args: string[]) {
 
 function updates() {
     return requests.filter((request) => request.method === 'PUT');
+}
+
+function sentCallbacks() {
+    return sent.map((body) => (body.oauth_client as { redirect_uris: string[] }).redirect_uris);
 }
 
 function printed() {
@@ -54,6 +59,7 @@ beforeEach(() => {
     requests = [];
     sent = [];
     updateError = undefined;
+    stored = structuredClone(record);
     registration = { client_id: 'vts_my_app', redirect_uris: ['https://my-app.example.com/app'], status: 'active' };
     const client = new VertesiaClient({
         serverUrl: 'https://api.example.test',
@@ -65,15 +71,14 @@ beforeEach(() => {
             if (path.endsWith('/refs/resolve'))
                 return Response.json([{ id: 'u1', name: 'Ada Lovelace', type: 'User' }]);
             if (request.method === 'PUT') {
-                const body = (await request.json()) as { add?: string[]; remove?: string[] };
+                const body = (await request.json()) as Record<string, unknown>;
                 sent.push(body);
                 if (updateError) return Response.json({ message: updateError.message }, { status: updateError.status });
-                const current = record.oauth_client.redirect_uris.filter((url) => !body.remove?.includes(url));
-                const redirect_uris = [...new Set([...current, ...(body.add ?? [])])];
-                return Response.json({ ...record, oauth_client: { redirect_uris }, edit_revision: 5 });
+                const { expected_edit_revision: _revision, ...manifest } = body;
+                return Response.json({ ...stored, ...manifest, edit_revision: stored.edit_revision + 1 });
             }
             if (path.endsWith('/oauth-client')) return Response.json(registration);
-            if (path.endsWith('/apps')) return Response.json([record]);
+            if (path.endsWith('/apps')) return Response.json([stored]);
             return Response.json({});
         }),
     });
@@ -85,12 +90,19 @@ afterEach(() => {
 });
 
 describe('apps callbacks add', () => {
-    it('sends only the URLs to add to the callbacks route', async () => {
+    it('sends the manifest back as it was read, with the URL added and the revision it was read at', async () => {
         await command('add', 'my-app', 'https://localhost/');
 
         const [update] = updates();
-        expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1/callbacks');
-        expect(sent[0]).toEqual({ add: ['https://localhost/'] });
+        expect(new URL(update.url).pathname).toBe('/api/v1/apps/app-1');
+        expect(sent[0]).toMatchObject({
+            name: 'my-app',
+            title: 'My App',
+            oauth_scopes: record.oauth_scopes,
+            source: record.source,
+            oauth_client: { redirect_uris: ['https://my-app.example.com/app', 'https://localhost/'] },
+            expected_edit_revision: 4,
+        });
         expect(printed()).toContain('The app my-app lists https://localhost/.');
         // The registration the mock returns still lacks the new URL, so the declared list is shown beside it.
         expect(printed()).toContain('Its manifest declares:\n  https://my-app.example.com/app\n  https://localhost/');
@@ -100,7 +112,7 @@ describe('apps callbacks add', () => {
     it('sends the request even when the app already lists the URL, so a missing client is provisioned', async () => {
         await command('add', 'my-app', 'https://my-app.example.com/app');
 
-        expect(sent).toEqual([{ add: ['https://my-app.example.com/app'] }]);
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
     });
 
     it('refuses a value that is not an absolute URL before reading the app', async () => {
@@ -116,16 +128,14 @@ describe('apps callbacks add', () => {
         );
     });
 
-    it('says the server is too old when it has no callbacks route', async () => {
-        updateError = { status: 404, message: 'Not Found' };
+    it('asks to run the command again when the app changed meanwhile', async () => {
+        updateError = { status: 409, message: 'Edit revision mismatch' };
 
-        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow(
-            'cannot change the callbacks of the app my-app from the CLI yet',
-        );
+        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow('Run the command again');
     });
 
     it('succeeds when the change is saved but the client ID cannot be read', async () => {
-        const updateCallbacks = vi.fn(async () => ({
+        const update = vi.fn(async () => ({
             ...record,
             oauth_client: { redirect_uris: [...record.oauth_client.redirect_uris, 'https://localhost/'] },
         }));
@@ -133,7 +143,7 @@ describe('apps callbacks add', () => {
             throw new Error('socket hang up');
         });
         mocks.getClient.mockResolvedValue({
-            apps: { list: vi.fn(async () => [record]), updateCallbacks, getOAuthClient },
+            apps: { list: vi.fn(async () => [record]), update, getOAuthClient },
         });
 
         await command('add', 'my-app', 'https://localhost/');
@@ -144,35 +154,39 @@ describe('apps callbacks add', () => {
 });
 
 describe('apps callbacks remove', () => {
-    it('sends only the URLs to remove, including one that is not an http(s) URL', async () => {
+    it('removes only the URLs named, including one that is not an http(s) URL, and keeps the others', async () => {
+        stored.oauth_client.redirect_uris.push('com.example.app:/callback');
+
         await command('remove', 'my-app', 'com.example.app:/callback');
 
-        expect(sent).toEqual([{ remove: ['com.example.app:/callback'] }]);
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
+        expect(printed()).toContain('The app my-app no longer lists com.example.app:/callback.');
     });
 
-    it('reports what the saved manifest lists, and the registration as it is', async () => {
+    it('prints the registration as it is', async () => {
+        stored.oauth_client.redirect_uris.push('https://old.example.com/app');
         registration.redirect_uris.push('https://old.example.com/app');
 
         await command('remove', 'my-app', 'https://old.example.com/app');
 
-        expect(printed()).toContain('The app my-app no longer lists https://old.example.com/app.');
         expect(printed()).toContain(
             'registers the callbacks:\n  https://my-app.example.com/app\n  https://old.example.com/app',
         );
     });
 
-    it('compares the URLs as the server trims them', async () => {
-        await command('remove', 'my-app', ' https://my-app.example.com/app ');
+    it('compares the URLs trimmed', async () => {
+        stored.oauth_client.redirect_uris.push('https://old.example.com/app');
 
-        expect(sent).toEqual([{ remove: ['https://my-app.example.com/app'] }]);
+        await command('remove', 'my-app', ' https://old.example.com/app ');
+
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app']]);
     });
 
-    it('reports the server refusing to remove the last callback', async () => {
-        updateError = { status: 400, message: 'An app with standalone sign-in keeps at least one callback' };
-
+    it('refuses to remove the last callback before sending anything', async () => {
         await expect(command('remove', 'my-app', 'https://my-app.example.com/app')).rejects.toThrow(
             'keeps at least one callback',
         );
+        expect(updates()).toHaveLength(0);
     });
 });
 
