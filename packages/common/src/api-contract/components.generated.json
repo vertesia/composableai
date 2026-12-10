@@ -3790,6 +3790,16 @@
           "type": "string"
         }
       },
+      "media_resolution": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          "ultra_high"
+        ],
+        "description": "Resolution at which input images, video frames and PDF pages are read. Higher levels use more input tokens. ultra_high applies to images; other media are read at high."
+      },
       "image_aspect_ratio": {
         "type": "string",
         "enum": [
@@ -38943,6 +38953,10 @@
       "match": {
         "type": "object",
         "additionalProperties": true
+      },
+      "diversity": {
+        "$ref": "#/components/schemas/SearchDiversity",
+        "description": "Diversify the results. Applies only with `vector`; ignored otherwise."
       }
     },
     "additionalProperties": false,
@@ -38995,6 +39009,33 @@
       "rsf",
       "smart"
     ]
+  },
+  "SearchDiversity": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "mmr",
+        "description": "Diversity method. Only `mmr` (maximal marginal relevance) exists."
+      },
+      "lambda": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Balance between relevance and diversity, from 0 to 1. 1 keeps the relevance order; lower values push results that look like ones already chosen further down. Default 0.6."
+      },
+      "rank_window_size": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 500,
+        "description": "How many of the most relevant results the reranker chooses from. Never less than `limit`. Default: three times `limit`, at least 50. At most 500, and fewer for large embeddings and large pages, to bound the reranking cost: at most 400,000 divided by the embedding dimensions (130 for 3,072 dimensions), and about 110 for a `limit` of 100 at 3,072 dimensions."
+      }
+    },
+    "required": [
+      "type"
+    ],
+    "additionalProperties": false,
+    "description": "Rerank vector search results so that near-duplicates do not fill the page. Similarity between results uses their stored embeddings. A page with a `limit` above the largest reranking window (see `rank_window_size`) keeps the relevance order."
   },
   "ExportPropertiesPayload": {
     "type": "object",

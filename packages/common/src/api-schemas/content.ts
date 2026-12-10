@@ -1002,6 +1002,43 @@ export const UpdateContentObjectPayloadSchema = z
 
 export const ContentObjectApiTypeRefSchema = ContentObjectTypeRefSchema.meta({ id: 'ContentObjectApiTypeRef' });
 
+export const SearchDiversitySchema = z
+    .strictObject({
+        type: z
+            .literal('mmr')
+            .meta({ description: 'Diversity method. Only `mmr` (maximal marginal relevance) exists.' }),
+        lambda: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({
+                description:
+                    'Balance between relevance and diversity, from 0 to 1. 1 keeps the relevance order; ' +
+                    'lower values push results that look like ones already chosen further down. Default 0.6.',
+            })
+            .optional(),
+        rank_window_size: z
+            .int()
+            .min(1)
+            .max(500)
+            .meta({
+                description:
+                    'How many of the most relevant results the reranker chooses from. Never less than `limit`. ' +
+                    'Default: three times `limit`, at least 50. At most 500, and fewer for large embeddings ' +
+                    'and large pages, to bound the reranking cost: at most 400,000 divided by the embedding ' +
+                    'dimensions (130 for 3,072 dimensions), and about 110 for a `limit` of 100 at 3,072 dimensions.',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'SearchDiversity',
+        description:
+            'Rerank vector search results so that near-duplicates do not fill the page. ' +
+            'Similarity between results uses their stored embeddings. ' +
+            'A page with a `limit` above the largest reranking window (see `rank_window_size`) keeps the ' +
+            'relevance order.',
+    });
+
 export const ComplexSearchQuerySchema = z
     .strictObject({
         name: z.string().optional(),
@@ -1039,6 +1076,9 @@ export const ComplexSearchQuerySchema = z
             })
             .optional(),
         match: z.looseObject({}).optional(),
+        diversity: SearchDiversitySchema.meta({
+            description: 'Diversify the results. Applies only with `vector`; ignored otherwise.',
+        }).optional(),
     })
     .meta({
         id: 'ComplexSearchQuery',

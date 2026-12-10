@@ -20,6 +20,16 @@ interface DocumentSearchResult {
     hasMore?: boolean;
 }
 
+/** The query fields that make up a scored (full-text, vector or hybrid) search. */
+const SCORED_SEARCH_FIELDS = [
+    'full_text',
+    'vector',
+    'weights',
+    'score_aggregation',
+    'dynamic_scaling',
+    'diversity',
+] as const satisfies readonly (keyof ComplexSearchQuery)[];
+
 export class DocumentSearch implements SearchInterface {
     collectionId?: string;
     facets = new SharedState<ComputedFacetResponse>({});
@@ -85,8 +95,7 @@ export class DocumentSearch implements SearchInterface {
 
     /** Replace the scored-search mode while preserving unrelated filters. */
     setScoredSearchQuery(query: ComplexSearchQuery) {
-        const fields = ['full_text', 'vector', 'weights', 'score_aggregation', 'dynamic_scaling'] as const;
-        for (const field of fields) {
+        for (const field of SCORED_SEARCH_FIELDS) {
             const value = query[field];
             if (value === undefined) {
                 delete this.query[field];
@@ -103,18 +112,15 @@ export class DocumentSearch implements SearchInterface {
 
     clearFilters(autoSearch: boolean = true) {
         // Preserve search-related fields when clearing filters
-        const { parent, full_text, vector, weights, score_aggregation, dynamic_scaling, limit, all_revisions } =
-            this.query;
-        this.query = {
-            parent,
-            ...(full_text !== undefined && { full_text }),
-            ...(vector !== undefined && { vector }),
-            ...(weights !== undefined && { weights }),
-            ...(score_aggregation !== undefined && { score_aggregation }),
-            ...(dynamic_scaling !== undefined && { dynamic_scaling }),
-            ...(limit !== undefined && { limit }),
-            ...(all_revisions !== undefined && { all_revisions }),
-        };
+        const { parent, limit, all_revisions } = this.query;
+        const query: ComplexSearchQuery = { parent };
+        for (const field of SCORED_SEARCH_FIELDS) {
+            const value = this.query[field];
+            if (value !== undefined) (query[field] as typeof value) = value;
+        }
+        if (limit !== undefined) query.limit = limit;
+        if (all_revisions !== undefined) query.all_revisions = all_revisions;
+        this.query = query;
 
         if (autoSearch) {
             void this.search();

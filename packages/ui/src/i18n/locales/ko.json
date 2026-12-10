@@ -682,6 +682,7 @@
     "store.createdBy": "생성자",
     "store.createType": "유형 만들기",
     "store.deleteCollection": "컬렉션 삭제",
+    "store.diversifyResults": "결과 다양화",
     "store.documentExported": "문서가 내보내기되었습니다",
     "store.documentInformation": "문서 정보",
     "store.documentListRefreshed": "문서 목록이 새로고침되었습니다",
