@@ -4,7 +4,7 @@ import { useUserSession } from '@vertesia/ui/session';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { retrieveRendition } from '../../../utils';
 import { objectProjectId, useObjectOrigin } from '../ObjectOriginContext';
-import { ContentNatureIcon } from './ContentNatureIcon';
+import { ContentNatureIcon, objectContentType } from './ContentNatureIcon';
 
 interface ObjectCoverProps {
     object: ContentObjectItem;
@@ -96,7 +96,7 @@ export function ObjectCover({ object, children }: ObjectCoverProps) {
             {shownUrl ? (
                 <img src={shownUrl} alt="" loading="lazy" className="size-full object-cover object-top" />
             ) : (
-                <ContentNatureIcon contentType={object.content?.type} className="size-6" />
+                <ContentNatureIcon contentType={objectContentType(object)} className="size-6" />
             )}
             {children && <div className="absolute inset-s-1.5 top-1.5 flex gap-1">{children}</div>}
             {duration && (

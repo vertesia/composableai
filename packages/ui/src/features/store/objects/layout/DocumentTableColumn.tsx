@@ -1,7 +1,7 @@
 import type { ColumnLayout, ContentObjectItem } from '@vertesia/common';
 import { CopyButton, DataTableCell, type DataTableColumnWidth } from '@vertesia/ui/core';
 import type React from 'react';
-import { ContentNatureIcon } from '../components/ContentNatureIcon';
+import { ContentNatureIcon, objectContentType } from '../components/ContentNatureIcon';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import renderers from './renderers';
 
@@ -151,7 +151,10 @@ export class DocumentTableColumn {
             return (
                 <DataTableCell key={index}>
                     <div className="flex min-w-0 items-center gap-2">
-                        <ContentNatureIcon contentType={object.content?.type} className="size-4 shrink-0 text-muted" />
+                        <ContentNatureIcon
+                            contentType={objectContentType(object)}
+                            className="size-4 shrink-0 text-muted"
+                        />
                         <span className="truncate" title={name}>
                             {name ?? '—'}
                         </span>

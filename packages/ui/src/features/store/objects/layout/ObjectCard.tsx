@@ -4,7 +4,7 @@ import { useLocaleFormat } from '@vertesia/ui/i18n';
 import { CopyableId } from '@vertesia/ui/layout';
 import { CheckIcon } from 'lucide-react';
 import type { ChangeEvent, ReactNode } from 'react';
-import { ContentNatureIcon } from '../components/ContentNatureIcon';
+import { ContentNatureIcon, objectContentType } from '../components/ContentNatureIcon';
 import { ObjectCover } from '../components/ObjectCover';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import { SharedFromBadge } from '../components/SharedFromBadge';
@@ -94,7 +94,7 @@ export function ObjectCard({ object, selected, highlighted, onOpen, select, chil
                     <div className="line-clamp-2 text-sm leading-5 font-medium wrap-break-word">{title}</div>
                 )}
                 <div className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-muted">
-                    <ContentNatureIcon contentType={object.content?.type} className="size-3.5 shrink-0" />
+                    <ContentNatureIcon contentType={objectContentType(object)} className="size-3.5 shrink-0" />
                     <span className="truncate">{object.type?.name ?? '—'}</span>
                     {object.updated_at && (
                         <>
