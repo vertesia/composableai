@@ -294,6 +294,8 @@ async function linkProject(
     name: string,
     options: { title?: string; description?: string; allowExisting: boolean; writeName?: boolean },
 ): Promise<{ complete: boolean }> {
+    // Read first: a profile whose token service is unknown must fail before the app is created or changed.
+    const answers = environmentAnswers(profile);
     let complete = true;
     let app = await findAppByName(client, name);
     if (app && !options.allowExisting) {
@@ -351,7 +353,14 @@ async function linkProject(
     } else if (registration?.client_id === clientId && registration.status === 'disabled') {
         complete = false;
         warn('The app OAuth client is disabled: nobody can sign in with it until it is enabled again.');
-    } else if (registration?.client_id === clientId && !registration.redirect_uris.some(isLocalhostCallback)) {
+    } else if (registration?.client_id !== clientId) {
+        // An older installation's own client: this command cannot read its status or callbacks.
+        warn(
+            `The installation signs in with its own OAuth client ${clientId}, which this command cannot check: if ` +
+                'sign-in fails, ask the app publisher whether that client is enabled and accepts ' +
+                `${LOCALHOST_CALLBACK}.`,
+        );
+    } else if (!registration.redirect_uris.some(isLocalhostCallback)) {
         // A callback edited on the client itself is kept through manifest saves, so the client can differ from the app.
         complete = false;
         warn(
@@ -373,7 +382,6 @@ async function linkProject(
     if (clientId) wanted.VITE_OAUTH_CLIENT_ID = clientId;
     // The UI opens the app named VITE_APP_NAME: a project without one gets the name it was linked to.
     if (options.writeName) wanted.VITE_APP_NAME = name;
-    const answers = environmentAnswers(profile);
     for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
         if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
     }
@@ -413,7 +421,11 @@ async function promptName(): Promise<string> {
 
 export async function initApp(program: Command, nameArg: string | undefined, options: InitOptions): Promise<void> {
     const profile = requireProfile();
-    const name = nameArg?.trim() || (await promptName());
+    let name = nameArg?.trim();
+    if (!name) {
+        if (options.yes || !process.stdin.isTTY) throw new Error('Pass the app name: vertesia apps local init <name>.');
+        name = await promptName();
+    }
     const invalid = validateProjectName(name);
     if (invalid) throw new Error(invalid);
 
@@ -495,6 +507,10 @@ export async function linkApp(program: Command, nameArg: string | undefined, opt
     if (!localName) {
         envFile = path.join(dir, '.env.app');
         localName = parseEnv(await readOptional(envFile)).get('VITE_APP_NAME') || undefined;
+    }
+    // Vite expands ${VAR} references, which this command does not: it would look up another name than the UI uses.
+    if (localName?.includes('$')) {
+        throw new Error(`${envFile} builds VITE_APP_NAME from other variables: write the app name there literally.`);
     }
     const name = nameArg?.trim() || localName;
     if (!name) {
