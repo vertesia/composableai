@@ -1,5 +1,5 @@
 import type { AppManifestData } from '@vertesia/common';
-import { type Command, Option } from 'commander';
+import { Command, Option } from 'commander';
 import { approvalModeOption } from '../utils/approval-mode.js';
 import { registerAppCallbacksCommands } from './callbacks.js';
 import {
@@ -21,6 +21,7 @@ import {
     updateAppInstallationSettings,
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
+import { registerAppInitCommands } from './init.js';
 import { registerAppPermissionsCommands } from './permissions.js';
 import { registerAppVanityNameCommands } from './vanity-names.js';
 import { registerAppVersionCommands } from './versions.js';
@@ -64,7 +65,7 @@ Starting points for --from (each is resolved to an exact commit):
   live                  the version end users get now (the promoted version)
   task:<taskId>         the latest saved work of that task, promoted or not
   version:<versionId>   the source of that version, such as version:20261130T100505919Z (its name in
-                        "apps versions list <appId>")
+                        "apps builder versions list <appId>")
   template              the empty scaffold the app was created from, without any task's work
 
 ${TASK_START_GUIDE}
@@ -94,8 +95,38 @@ function sourceRefOption(description: string): Option {
 }
 
 export function registerAppsCommand(program: Command) {
-    const apps = program.command('apps').description('Manage applications and app installations');
+    const apps = program
+        .command('apps')
+        .description(
+            'Create and manage apps: develop one on your machine ("apps local"), build one with App Builder ' +
+                '("apps builder"), manage app records (manifests) and their installations',
+        );
 
+    const local = apps
+        .command('local')
+        .description('Develop an app on your machine: your code, in your repository, signed in from localhost');
+    registerAppInitCommands(local, program);
+
+    const builder = apps
+        .command('builder')
+        .description('Build an app with App Builder: its code is hosted, developed and built in Vertesia');
+    registerBuilderCommands(builder, program);
+    // The App Builder commands were first under "apps" itself: scripts and App Builder agents still call them there.
+    // Built on a copy of "apps" so they inherit its settings, then moved to "apps" itself, hidden from its help.
+    const legacy = new Command('apps').copyInheritedSettings(apps);
+    registerBuilderCommands(legacy, program);
+    for (const command of [...legacy.commands]) apps.addCommand(command, { hidden: true });
+
+    registerAppRecordCommands(apps, program);
+    registerAppPermissionsCommands(apps, program);
+    registerAppCallbacksCommands(apps, program);
+    registerAppVanityNameCommands(apps, program);
+    registerAppCredentialsCommands(apps, program);
+    groupAppsHelp(apps);
+}
+
+/** The App Builder commands: scaffolds, development tasks and versions, under `apps`. */
+function registerBuilderCommands(apps: Command, program: Command) {
     const scaffolds = apps.command('scaffolds').description('Create source-backed App Builder applications');
     scaffolds
         .command('create <appName>')
@@ -104,7 +135,7 @@ export function registerAppsCommand(program: Command) {
                 'version build of the template until that build completes or fails. With --description, the scaffold ' +
                 'also starts development task "initial", which builds what the description asks for and then a ' +
                 'version of the app. The task starts once the scaffold is ready, and this command does not wait ' +
-                'for it: follow it with "apps development-tasks get <appName> initial" until it says the work is done ' +
+                'for it: follow it with "apps builder development-tasks get <appName> initial" until it says the work is done ' +
                 '(task_outcome.state "done" in its JSON; before the task starts, that command says whether the ' +
                 'scaffold is still running or failed). ' +
                 'If the scaffold fails, run the same create command again: it reuses the app and retries the scaffold',
@@ -144,7 +175,7 @@ export function registerAppsCommand(program: Command) {
         )
         .option(
             '--no-follow',
-            'Print workflow_id and run_id and return; check later with "apps scaffolds status <workflowId> <runId>"',
+            'Print workflow_id and run_id and return; check later with "apps builder scaffolds status <workflowId> <runId>"',
         )
         .option('--json', JSON_OPTION)
         .addHelpText(
@@ -246,6 +277,11 @@ export function registerAppsCommand(program: Command) {
             getDevelopmentTask(program, appId, taskId, options),
         );
 
+    registerAppVersionCommands(apps, program);
+}
+
+/** The commands on app records and their installations, under `apps`. */
+function registerAppRecordCommands(apps: Command, program: Command) {
     apps.command('list')
         .description(
             'List all available app manifests: a few lines each in a terminal; piped, redirected or with --json, ' +
@@ -357,10 +393,57 @@ ${JSON.stringify(exampleManifest, null, 2)}
         .action(async (appId: string, options: Record<string, unknown>) => {
             await updateAppInstallationSettings(program, appId, options);
         });
+}
 
-    registerAppVersionCommands(apps, program);
-    registerAppPermissionsCommands(apps, program);
-    registerAppCallbacksCommands(apps, program);
-    registerAppVanityNameCommands(apps, program);
-    registerAppCredentialsCommands(apps, program);
+/**
+ * The sections of "apps --help", by subcommand: the three ways to make an app (on your machine, with App Builder,
+ * or as a bare manifest) and the installations, each under its own heading. A subcommand left out is listed under
+ * the default heading.
+ */
+export const APPS_HELP_GROUPS: Record<string, readonly string[]> = {
+    'Develop an app on your machine (your code, your repository):': ['local'],
+    'Build an app with App Builder (code hosted and built in Vertesia):': ['builder'],
+    'Manage app records (manifests), whoever builds the code:': [
+        'list',
+        'get',
+        'create',
+        'update',
+        'permissions',
+        'callbacks',
+        'vanity-names',
+    ],
+    'Manage installations in the current project:': [
+        'install',
+        'uninstall',
+        'list-installed',
+        'get-installation',
+        'settings',
+        'api-key',
+        'connections',
+    ],
+};
+
+/** Shorter lines for "apps --help" where a command's description runs over several lines. */
+const APPS_HELP_SUMMARIES: Record<string, string> = {
+    local: 'init: create a local app project and register the app; link: connect a project to its app',
+    builder: 'scaffolds, development-tasks, versions: create and develop an app in App Builder',
+    list: 'List the app manifests you can see',
+    get: 'Get an app manifest by ID or name',
+    create: 'Register an app from a manifest, without creating code (see "local init" for a local project)',
+    permissions: "List, allow or remove an app's permissions, such as content:read",
+};
+
+function groupAppsHelp(apps: Command): void {
+    const builderGroup = Object.entries(APPS_HELP_GROUPS).find(([, names]) => names.includes('builder'))?.[0];
+    for (const command of apps.commands) {
+        const name = command.name();
+        const group = Object.entries(APPS_HELP_GROUPS).find(([, names]) => names.includes(name))?.[0];
+        // A hidden command still orders the sections of the help: the App Builder aliases go with "builder".
+        if (group) command.helpGroup(group);
+        else if (builderGroup && ['scaffolds', 'development-tasks', 'versions'].includes(name)) {
+            command.helpGroup(builderGroup);
+        }
+        const summary = APPS_HELP_SUMMARIES[name];
+        if (summary) command.summary(summary);
+    }
 }

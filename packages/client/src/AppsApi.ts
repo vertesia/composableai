@@ -658,13 +658,15 @@ export default class AppsApi extends ApiTopic {
     }
 
     getAppInstallationByName(appName: string): Promise<AppInstallationWithManifest | null> {
-        return this.get<AppInstallationWithManifest>(`/installations/name/${appName}`).catch((err: ServerError) => {
-            if (err.status === 404) {
-                return null;
-            } else {
-                throw err;
-            }
-        });
+        return this.get<AppInstallationWithManifest>(`/installations/name/${encodeURIComponent(appName)}`).catch(
+            (err: ServerError) => {
+                if (err.status === 404) {
+                    return null;
+                } else {
+                    throw err;
+                }
+            },
+        );
     }
 
     /**

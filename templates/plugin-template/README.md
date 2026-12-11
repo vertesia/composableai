@@ -36,9 +36,9 @@ The default scaffold is intentionally small. User-owned app code always lives in
 Other modules can be selected when scaffolding to start from a richer feature set:
 
 ```bash
-pnpm create @vertesia/plugin my-plugin -- --module assistant
-pnpm create @vertesia/plugin my-plugin -- --module content-app
-pnpm create @vertesia/plugin my-plugin -- --module appgen,assistant
+vertesia apps local init my-plugin --modules assistant
+vertesia apps local init my-plugin --modules content-app
+vertesia apps local init my-plugin --modules service,assistant
 ```
 
 - `app` is always active and owns the root route `/` plus user-owned resources.
@@ -54,73 +54,36 @@ change module route/provider/resource exports instead.
 
 ## Prerequisites
 
-Your plugin must be registered as an app in Vertesia and installed in a project before users can access it. Use the CLI to create and install in one step:
-
-Apps created through App Builder are already registered, installed in the current project, and connected to
-Vertesia Git. The CLI steps below apply when scaffolding and managing an app manually.
-
-```bash
-PROFILE=my-dev-profile   # replace with your profile: vertesia profiles list
-vertesia -p "$PROFILE" apps create --install -f manifest.json
-```
-
-Where `manifest.json` describes your app:
-
-```json
-{
-  "name": "my-plugin",
-  "title": "My Plugin",
-  "description": "What this plugin does",
-  "publisher": "your-org",
-  "visibility": "private",
-  "status": "beta",
-  "capabilities": [
-    "ui",
-    "tools",
-    "interactions"
-  ],
-  "endpoint": ""
-}
-```
-
-The `--install` flag installs the app in the profile's project and grants permissions to the creator. Granting them needs the `account:admin` or `account:membership:manage` permission: without it the command stops with `403` after the app is installed; do not run it again, ask an account administrator to give you access. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
-
-To sign in to the app from `pnpm dev`, register `https://localhost/` as one of its callbacks: run
-`vertesia -p "$PROFILE" apps callbacks add my-plugin https://localhost/`, or open the app's settings in Vertesia and
-turn on **Allow localhost sign-in**. Vertesia then registers an OAuth client for the app, whose ID the app
-needs in `.env.app.local` (see [Local development](#local-development)). Either way needs the `app:manage`
-permission.
-
-Then read the values for `.env.app.local` with the CLI:
+The app must be registered in Vertesia and installed in a project before anyone can sign in to it. Apps created
+through App Builder already are. For local development, the [Vertesia CLI](https://docs.vertesiahq.com/cli) does it in
+one command, against the environment and project of your CLI profile (`vertesia profiles list`):
 
 ```bash
-vertesia profiles show "$PROFILE"                      # the profile's account and project IDs
-vertesia -p "$PROFILE" apps callbacks list my-plugin   # the app's callbacks and its client ID
+vertesia -p my-profile apps local init my-plugin
+cd my-plugin
+{{PM_RUN}} dev
 ```
 
-Copy them into `.env.app.local`:
+`apps local init` creates the project from this template with the profile's Vertesia URLs in `.env.app`, creates the app
+`my-plugin` and installs it in the profile's project, registers `https://localhost/` as a callback so `{{PM_RUN}} dev`
+can sign in on any port, writes `VITE_VERTESIA_ACCOUNT_ID`, `VITE_VERTESIA_PROJECT_ID` and `VITE_OAUTH_CLIENT_ID` into
+`.env.app.local`, and installs the dependencies. `vertesia apps local init --help` lists its options.
 
-```dotenv
-VITE_VERTESIA_ACCOUNT_ID=your-account-id
-VITE_VERTESIA_PROJECT_ID=your-project-id
-VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
+In a clone of an existing app, or to develop against another profile, run in the project folder:
+
+```bash
+vertesia -p my-profile apps local link
 ```
 
-`apps callbacks list` shows the callbacks the app's OAuth client registers, and says when the client is disabled
-or standalone sign-in is off; `apps callbacks add` turns standalone sign-in back on.
-For `pnpm dev` to sign in, one of them must be an `https://localhost` URL with the dev server's path, `/`, and no query
-string: the port is not compared, so `https://localhost/` (recommended) and `https://localhost:5173/` both work.
+It reads the app name from `VITE_APP_NAME` in `.env.app`, installs the app in the profile's project if it is not,
+adds the localhost callback if it is missing, and writes the same values into `.env.app.local`, with the profile's
+Vertesia URLs when `.env.app` names another environment. It keeps values `.env.app.local` already has and says which
+ones differ from the profile. It is safe to run again.
 
-`PROFILE` must be the environment you chose when scaffolding: `.env.app` holds that environment's Vertesia URLs
-(`VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, `VITE_VERTESIA_STS_URL`, `VITE_AUTH_SERVER_URL`). For another
-environment, override those four in `.env.app.local` too, or sign-in goes to a token service that does not know the
-client. An installation made with an older,
-per-installation client keeps its own client ID, which `apps callbacks list` does not show: copy the
-`oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin` instead.
-Reading the client ID needs `app:manage` in the account that publishes the app: without it, `apps callbacks list`
-shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one (that command also needs
-`account:read` or `account:membership:read`), or ask the app's publisher. The app must be
-installed in the profile's project, the one you develop against.
+Creating the app and changing its callbacks need the `app:manage` permission; giving yourself access to the new
+installation needs `account:admin` or `account:membership:manage`. When a step is refused, the command says what is
+missing and goes on with the rest: once someone with the permission has done that step, run `vertesia apps local link`
+again. To change the app's manifest later (title, `endpoint`, capabilities), use `vertesia apps update`.
 
 Once created, keep the app name in `.env.app`:
 
@@ -887,20 +850,15 @@ restore the last project for that account. These settings select a workspace; th
 
 #### Local development
 
-In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
-which the token service accepts on any port. The CLI can register it too, keeping the other callbacks the app lists:
-`vertesia -p "$PROFILE" apps callbacks add my-plugin https://localhost/`. Changing callbacks needs the `app:manage`
-permission, from Vertesia or from the CLI. A server too old to accept the change from the CLI answers `403`;
-use the app's settings there.
+`vertesia apps local init` and `vertesia apps local link` (see [Prerequisites](#prerequisites)) set this up: they register
+`https://localhost/`, which the token service accepts on any port, and write the app's client ID into `.env.app.local`.
+Run `vertesia apps local link` again after changing profiles, then restart `{{PM_RUN}} dev`.
 
-Install the app in the project you develop against, then set
-the app's client ID in `.env.app.local` and restart `pnpm dev`. `vertesia -p "$PROFILE" apps callbacks list my-plugin` prints
-the app's shared client ID and says when its client is disabled; with `--json`, use `client_id` only when
-`client_status` is `active` and `standalone_sign_in` is `true`. An installation made with an older, per-installation client keeps its own: copy the
-`oauth_client_id` printed by `vertesia -p "$PROFILE" apps get-installation my-plugin`.
-Reading the client ID needs `app:manage` in the account that publishes the app: without it, `apps callbacks list`
-shows no client ID; copy the `oauth_client_id` of `apps get-installation` when it has one (that command also needs
-`account:read` or `account:membership:read`), or ask the app's publisher.
+When the CLI cannot read the client ID (it needs `app:manage` in the account that publishes the app), ask the app's
+publisher for it, or turn on **Allow localhost sign-in** in the app's settings in Vertesia and read it there.
+`vertesia apps callbacks list my-plugin` shows the app's callbacks and client ID, and says when the client is
+disabled. An installation made with an older, per-installation client keeps its own client ID: copy the
+`oauth_client_id` printed by `vertesia apps get-installation my-plugin`.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id

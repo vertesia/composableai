@@ -226,6 +226,26 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
     }
 }
 
+/**
+ * Saves the app's callbacks, sending the rest of the manifest back as it was read, with its revision. The request
+ * goes out even when nothing changes, so the server provisions the app's OAuth client if it has none yet. A refusal
+ * says what to do instead.
+ */
+export async function saveCallbacks(
+    client: VertesiaClient,
+    app: AppManifest,
+    callbacks: readonly string[],
+): Promise<AppManifest> {
+    try {
+        return await client.apps.update(
+            app.id,
+            appManifestUpdate(app, { oauth_client: { ...app.oauth_client, redirect_uris: [...callbacks] } }),
+        );
+    } catch (error: unknown) {
+        throw refusal(error, app);
+    }
+}
+
 async function changeCallbacks(
     client: VertesiaClient,
     appIdOrName: string,
@@ -255,17 +275,7 @@ async function changeCallbacks(
             text`The app ${app.name} keeps at least one callback. Add the new one before removing ${joined(unique)}.`,
         );
     }
-    // The whole manifest goes back as it was read, with its revision, as the app's settings in Vertesia send it. The
-    // request goes out even when nothing changes, so the server provisions the app's OAuth client if it has none yet.
-    let updated: AppManifest;
-    try {
-        updated = await client.apps.update(
-            app.id,
-            appManifestUpdate(app, { oauth_client: { ...app.oauth_client, redirect_uris: callbacks } }),
-        );
-    } catch (error: unknown) {
-        throw refusal(error, app);
-    }
+    const updated = await saveCallbacks(client, app, callbacks);
     // What the app's OAuth client registers is printed below as it is, without drawing conclusions about what
     // sign-in accepts.
     done(text`The app ${updated.name} ${new Safe(change === 'add' ? 'lists' : 'no longer lists')} ${joined(unique)}.`);

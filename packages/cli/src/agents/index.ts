@@ -300,8 +300,8 @@ export function registerAgentsCommand(program: Command) {
             if (!AGENT_RUN_ID_PATTERN.test(runId)) {
                 throw new Error(
                     `"${givenRunId}" is not an agent run id. Agent run ids are 24 hex characters, shown as "id" by ` +
-                        '"agents start" and "apps development-tasks start". A scaffold run_id is a Temporal run id: ' +
-                        'check it with "apps scaffolds status <workflowId> <runId>".',
+                        '"agents start" and "apps builder development-tasks start". A scaffold run_id is a Temporal run id: ' +
+                        'check it with "apps builder scaffolds status <workflowId> <runId>".',
                 );
             }
             await inspectAgentRun(program, runId, options);

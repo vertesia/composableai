@@ -158,23 +158,23 @@ A development task works on its own `agent/<taskId>` branch. A new task says whe
 (piped or with `--json`, `create` prints the branch as JSON on stdout and that line on stderr):
 
 ```bash
-vertesia apps development-tasks start my-app footer --from live --build-version --prompt "Add a footer"
-vertesia apps development-tasks create my-app reviews --from task:footer
+vertesia apps builder development-tasks start my-app footer --from live --build-version --prompt "Add a footer"
+vertesia apps builder development-tasks create my-app reviews --from task:footer
 ```
 
-| `--from`              | Starts at                                                          |
-| --------------------- | ------------------------------------------------------------------ |
-| `live`                | the source of the promoted version, what end users get             |
-| `task:<taskId>`       | the latest saved work of that task, promoted or not                |
-| `version:<versionId>` | the source of that version (`vertesia apps versions list my-app`)  |
-| `template`            | the empty scaffold the app was created from, without any task work |
+| `--from`              | Starts at                                                                 |
+| --------------------- | ------------------------------------------------------------------------- |
+| `live`                | the source of the promoted version, what end users get                    |
+| `task:<taskId>`       | the latest saved work of that task, promoted or not                       |
+| `version:<versionId>` | the source of that version (`vertesia apps builder versions list my-app`) |
+| `template`            | the empty scaffold the app was created from, without any task work        |
 
 To continue an app, start from `live`, or from `task:<taskId>` to carry on with work not promoted yet. The app's
 default branch holds only the template. Run `create` without `--from` to list the app's starting points, each with
 its version or branch, commit and date. If the task exists already, `create` and `start --from` fail and say how to
 continue it: start it without `--from`.
 
-`apps versions list`, `apps development-tasks get`, `apps scaffolds status` and `apps development-tasks create` print
+`apps builder versions list`, `apps builder development-tasks get`, `apps builder scaffolds status` and `apps builder development-tasks create` print
 readable lines in a terminal: what the result means and what to do next. Piped or redirected, or with `--json`, stdout
 is only the JSON, so scripts can read it with tools such as `jq`, and the readable lines go to stderr.
 

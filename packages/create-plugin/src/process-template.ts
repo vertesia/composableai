@@ -342,6 +342,7 @@ export function adjustPackageJson(
     isDev: boolean,
     packageManager: string,
     dependencyMode: 'dev' | 'pinned' = isDev ? 'dev' : 'pinned',
+    templateVersions?: Record<string, string>,
 ): void {
     console.log(chalk.blue('Adjusting package.json...\n'));
 
@@ -393,7 +394,7 @@ export function adjustPackageJson(
 
         // 3. Replace workspace:* with pinned versions
         const internalScopes = ['@vertesia/', '@llumiverse/', '@dglabs/'];
-        const versionMap = dependencyMode === 'pinned' ? getTemplateVersions() : undefined;
+        const versionMap = dependencyMode === 'pinned' ? (templateVersions ?? getTemplateVersions()) : undefined;
         let workspaceReplacements = 0;
 
         if (versionMap) {
