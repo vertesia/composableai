@@ -129,6 +129,10 @@ describe('assertExportedAppName', () => {
         expect(() => assertExportedAppName('my-app', { VITE_APP_NAME: 'my-app' })).not.toThrow();
     });
 
+    it('refuses an empty exported name, which Vite uses as it is', () => {
+        expect(() => assertExportedAppName('my-app', { VITE_APP_NAME: '' })).toThrow(/is set in your environment/);
+    });
+
     it('refuses an exported name Vite would open instead', () => {
         expect(() => assertExportedAppName('my-app', { VITE_APP_NAME: 'other-app' })).toThrow(
             /VITE_APP_NAME=other-app is set in your environment/,

@@ -301,11 +301,13 @@ async function linkProject(
     }
 
     // Before installing: the server gives an installation the app's OAuth client only when the app has one then.
+    let saved = false;
     if (hasLocalhostCallback(app)) {
         step('The app signs in from localhost');
     } else {
         try {
             app = await saveCallbacks(client, app, [...appCallbacks(app), LOCALHOST_CALLBACK]);
+            saved = true;
             step(`Callback ${LOCALHOST_CALLBACK} added`);
         } catch (error: unknown) {
             complete = false;
@@ -348,7 +350,17 @@ async function linkProject(
     }
 
     // The installation's own client, kept by older installations, comes first: the server signs them in with it.
-    const registration = await appRegistration(client, app);
+    let registration = await appRegistration(client, app);
+    if (!installation?.oauth_client_id && !registration && !saved) {
+        // An app saved before the shared client existed has none: saving its callbacks again provisions it, when
+        // this user publishes the app. Otherwise the hint below applies.
+        try {
+            app = await saveCallbacks(client, app, appCallbacks(app));
+            registration = await appRegistration(client, app);
+        } catch {
+            // Reported below as a client ID this command cannot read.
+        }
+    }
     const clientId = installation?.oauth_client_id ?? registration?.client_id;
     if (!clientId) {
         complete = false;
@@ -392,7 +404,12 @@ async function linkProject(
         if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
     }
 
-    const overridden = exportedOverrides(wanted);
+    // Every setting the app needs, whether or not it is written: an exported variable overrides a matching file too.
+    const effective: Record<string, string> = { ...wanted, VITE_APP_NAME: name };
+    for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
+        effective[key] = answers[variable];
+    }
+    const overridden = exportedOverrides(effective);
     if (overridden.length) {
         complete = false;
         warn(
@@ -421,8 +438,9 @@ async function linkProject(
  * files: linking another app than the one the UI opens would configure the wrong app.
  */
 export function assertExportedAppName(name: string, env: NodeJS.ProcessEnv = process.env): void {
+    // An empty export hides the name too: Vite uses it as it is.
     const exported = env.VITE_APP_NAME;
-    if (exported && exported !== name) {
+    if (exported !== undefined && exported !== name) {
         throw new Error(
             `VITE_APP_NAME=${exported} is set in your environment, and Vite opens that app instead of ${name}: ` +
                 'unset it, or link that app.',
@@ -430,7 +448,7 @@ export function assertExportedAppName(name: string, env: NodeJS.ProcessEnv = pro
     }
 }
 
-/** The wanted settings that a variable of the environment overrides, as Vite reads it before both env files. */
+/** The settings that a variable of the environment overrides, as Vite reads it before both env files. */
 export function exportedOverrides(wanted: Record<string, string>, env: NodeJS.ProcessEnv = process.env): string[] {
     return Object.keys(wanted).filter((key) => env[key] !== undefined && env[key] !== wanted[key]);
 }
