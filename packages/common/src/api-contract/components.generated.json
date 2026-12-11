@@ -11155,6 +11155,7 @@
       "openrouter",
       "virtual_lb",
       "virtual_mediator",
+      "virtual_fusion",
       "test"
     ]
   },
@@ -11591,6 +11592,92 @@
     ],
     "additionalProperties": false
   },
+  "FusionEnvConfig": {
+    "type": "object",
+    "properties": {
+      "entries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FusionEnvEntryConfig"
+        }
+      },
+      "goal": {
+        "$ref": "#/components/schemas/FusionOptimizationGoal"
+      },
+      "default_model": {
+        "type": "string",
+        "description": "Fallback candidate model (`{environment_id}/{model_id}`) used when scoring fails or no candidate matches."
+      },
+      "failover": {
+        "type": "boolean"
+      },
+      "scorer": {
+        "$ref": "#/components/schemas/FusionScorer"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Configuration for dynamic Pareto-optimizing Fusion router environments."
+  },
+  "FusionEnvEntryConfig": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Concrete backing model identifier in `{environment_id}/{model_id}` format."
+      },
+      "profile_id": {
+        "type": "string",
+        "description": "Optional InferenceProfile ID in the executing project whose model options and effort defaults apply when this candidate is selected."
+      },
+      "tier": {
+        "$ref": "#/components/schemas/FusionRoutingTier"
+      },
+      "effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      },
+      "priority": {
+        "type": "number",
+        "description": "Tie-breaker priority within the same tier (higher is preferred)."
+      },
+      "cost_weight": {
+        "type": "number",
+        "description": "Relative cost weight used by Pareto scoring when comparing candidates (default 1)."
+      },
+      "supports_multimodal": {
+        "type": "boolean",
+        "description": "Optional explicit override indicating whether this candidate accepts multimodal inputs."
+      }
+    },
+    "required": [
+      "model"
+    ],
+    "additionalProperties": false
+  },
+  "FusionRoutingTier": {
+    "type": "string",
+    "enum": [
+      "fast",
+      "balanced",
+      "frontier"
+    ],
+    "description": "Capability and cost tier assigned to a Fusion candidate entry."
+  },
+  "FusionOptimizationGoal": {
+    "type": "string",
+    "enum": [
+      "eco",
+      "balanced",
+      "max"
+    ],
+    "description": "Pareto optimization goal for Fusion routing: `eco` minimizes cost and latency, `balanced` targets the quality-cost Pareto knee, and `max` maximizes quality."
+  },
+  "FusionScorer": {
+    "type": "string",
+    "enum": [
+      "heuristic_v0"
+    ],
+    "description": "Scoring algorithm used by a Fusion router environment to rank candidates."
+  },
   "ExecutionEnvironmentConfigUpdatePayload": {
     "type": "object",
     "properties": {
@@ -11607,6 +11694,9 @@
           },
           {
             "$ref": "#/components/schemas/LoadBalancingEnvConfig"
+          },
+          {
+            "$ref": "#/components/schemas/FusionEnvConfig"
           }
         ]
       }

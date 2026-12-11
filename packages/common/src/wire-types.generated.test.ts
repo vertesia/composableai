@@ -2007,6 +2007,23 @@ interface Checks {
         W.MediatorEnvConfig,
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
     >;
+    FusionOptimizationGoal: Same<
+        W.FusionOptimizationGoal,
+        z.infer<typeof import('./api-schemas/environment.js').FusionOptimizationGoalSchema>
+    >;
+    FusionRoutingTier: Same<
+        W.FusionRoutingTier,
+        z.infer<typeof import('./api-schemas/environment.js').FusionRoutingTierSchema>
+    >;
+    FusionScorer: Same<W.FusionScorer, z.infer<typeof import('./api-schemas/environment.js').FusionScorerSchema>>;
+    FusionEnvEntryConfig: Same<
+        W.FusionEnvEntryConfig,
+        z.infer<typeof import('./api-schemas/environment.js').FusionEnvEntryConfigSchema>
+    >;
+    FusionEnvConfig: Same<
+        W.FusionEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').FusionEnvConfigSchema>
+    >;
     ExecutionEnvironmentSettings: Same<
         W.ExecutionEnvironmentSettings,
         z.infer<typeof import('./api-schemas/environment.js').ExecutionEnvironmentSettingsSchema>
@@ -6823,6 +6840,26 @@ interface Checks {
     'component:MediatorEnvConfig': Same<
         W.ApiComponentTypes['MediatorEnvConfig'],
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
+    >;
+    'component:FusionOptimizationGoal': Same<
+        W.ApiComponentTypes['FusionOptimizationGoal'],
+        z.infer<typeof import('./api-schemas/environment.js').FusionOptimizationGoalSchema>
+    >;
+    'component:FusionRoutingTier': Same<
+        W.ApiComponentTypes['FusionRoutingTier'],
+        z.infer<typeof import('./api-schemas/environment.js').FusionRoutingTierSchema>
+    >;
+    'component:FusionScorer': Same<
+        W.ApiComponentTypes['FusionScorer'],
+        z.infer<typeof import('./api-schemas/environment.js').FusionScorerSchema>
+    >;
+    'component:FusionEnvEntryConfig': Same<
+        W.ApiComponentTypes['FusionEnvEntryConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').FusionEnvEntryConfigSchema>
+    >;
+    'component:FusionEnvConfig': Same<
+        W.ApiComponentTypes['FusionEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').FusionEnvConfigSchema>
     >;
     'component:AIModel': Same<
         W.ApiComponentTypes['AIModel'],
@@ -12768,6 +12805,11 @@ const checks: Checks = {
     LoadBalancingEnvConfig: true,
     LoadBalancingEnvEntryConfig: true,
     MediatorEnvConfig: true,
+    FusionOptimizationGoal: true,
+    FusionRoutingTier: true,
+    FusionScorer: true,
+    FusionEnvEntryConfig: true,
+    FusionEnvConfig: true,
     ExecutionEnvironmentSettings: true,
     OpenAICompatibleApi: true,
     ExecutionEnvironment: true,
@@ -14068,6 +14110,11 @@ const checks: Checks = {
     'component:LoadBalancingEnvConfig': true,
     'component:LoadBalancingEnvEntryConfig': true,
     'component:MediatorEnvConfig': true,
+    'component:FusionOptimizationGoal': true,
+    'component:FusionRoutingTier': true,
+    'component:FusionScorer': true,
+    'component:FusionEnvEntryConfig': true,
+    'component:FusionEnvConfig': true,
     'component:AIModel': true,
     'component:AIModelArray': true,
     'component:AIModelStatus': true,
@@ -15422,6 +15469,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3196);
+        expect(Object.keys(checks)).toHaveLength(3206);
     });
 });

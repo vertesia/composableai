@@ -489,6 +489,11 @@ import {
     ExecutionEnvironmentSchema,
     ExecutionEnvironmentSettingsSchema,
     ExecutionEnvironmentUpdatePayloadSchema,
+    FusionEnvConfigSchema,
+    FusionEnvEntryConfigSchema,
+    FusionOptimizationGoalSchema,
+    FusionRoutingTierSchema,
+    FusionScorerSchema,
     ListEnvironmentsQuerySchema,
     LoadBalancingEnvConfigSchema,
     LoadBalancingEnvEntryConfigSchema,
@@ -1230,11 +1235,16 @@ const ENVIRONMENT_SCHEMAS = {
     EnvironmentSpendStatus: EnvironmentSpendStatusSchema,
     MigrateInteractionsPayload: MigrateInteractionsPayloadSchema,
     MigrateInteractionsResult: MigrateInteractionsResultSchema,
-    // Virtual-environment configuration — the two shapes `config` may take on a virtual provider.
+    // Virtual-environment configuration — the shapes `config` may take on a virtual provider.
     VirtualEnvEntry: VirtualEnvEntrySchema,
     LoadBalancingEnvConfig: LoadBalancingEnvConfigSchema,
     LoadBalancingEnvEntryConfig: LoadBalancingEnvEntryConfigSchema,
     MediatorEnvConfig: MediatorEnvConfigSchema,
+    FusionOptimizationGoal: FusionOptimizationGoalSchema,
+    FusionRoutingTier: FusionRoutingTierSchema,
+    FusionScorer: FusionScorerSchema,
+    FusionEnvEntryConfig: FusionEnvEntryConfigSchema,
+    FusionEnvConfig: FusionEnvConfigSchema,
     // Models, from `@llumiverse/common/schemas`. `ModelSearchPayload` is a query contract, so it is
     // expanded into four parameters rather than published as a component body.
     AIModel: AIModelSchema,
@@ -3813,6 +3823,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'LoadBalancingEnvConfig',
     'LoadBalancingEnvEntryConfig',
     'MediatorEnvConfig',
+    'FusionEnvEntryConfig',
+    'FusionEnvConfig',
     'AIModel',
     'AvailableAIModel',
     'RunAnalyticsQuery',

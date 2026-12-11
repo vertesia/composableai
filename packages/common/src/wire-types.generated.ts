@@ -4502,6 +4502,25 @@ export type MediatorEnvConfig = {
     mediators?: VirtualEnvEntry[] | undefined;
     model_options?: TextFallbackOptions | undefined;
 };
+export type FusionOptimizationGoal = 'eco' | 'balanced' | 'max';
+export type FusionRoutingTier = 'fast' | 'balanced' | 'frontier';
+export type FusionScorer = 'heuristic_v0';
+export type FusionEnvEntryConfig = {
+    model: string;
+    profile_id?: string | undefined;
+    tier?: FusionRoutingTier | undefined;
+    effort?: ReasoningEffort | undefined;
+    priority?: number | undefined;
+    cost_weight?: number | undefined;
+    supports_multimodal?: boolean | undefined;
+};
+export type FusionEnvConfig = {
+    entries?: FusionEnvEntryConfig[] | undefined;
+    goal?: FusionOptimizationGoal | undefined;
+    default_model?: string | undefined;
+    failover?: boolean | undefined;
+    scorer?: FusionScorer | undefined;
+};
 export type ExecutionEnvironmentSettings = {
     default_headers?: StringValueMap | undefined;
     openai_api?: OpenAICompatibleApi | undefined;
@@ -4569,7 +4588,7 @@ export type ExecutionEnvironmentUpdatePayload = {
 };
 export type ExecutionEnvironmentConfigUpdatePayload = {
     enabled_models?: AIModel[] | undefined;
-    config?: MediatorEnvConfig | LoadBalancingEnvConfig | undefined;
+    config?: MediatorEnvConfig | LoadBalancingEnvConfig | FusionEnvConfig | undefined;
 };
 export type EnableEnvironmentModelPayload = {
     model_id: string;
@@ -13259,6 +13278,11 @@ export interface ApiComponentTypes {
     LoadBalancingEnvConfig: LoadBalancingEnvConfig;
     LoadBalancingEnvEntryConfig: LoadBalancingEnvEntryConfig;
     MediatorEnvConfig: MediatorEnvConfig;
+    FusionOptimizationGoal: FusionOptimizationGoal;
+    FusionRoutingTier: FusionRoutingTier;
+    FusionScorer: FusionScorer;
+    FusionEnvEntryConfig: FusionEnvEntryConfig;
+    FusionEnvConfig: FusionEnvConfig;
     AIModel: AIModel;
     AIModelArray: AIModel[];
     AIModelStatus: (typeof AIModelStatus)[keyof typeof AIModelStatus];

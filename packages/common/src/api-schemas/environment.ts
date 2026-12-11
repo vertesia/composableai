@@ -1,4 +1,4 @@
-import { AIModelSchema, TextFallbackOptionsSchema } from '@llumiverse/common/schemas';
+import { AIModelSchema, ReasoningEffortSchema, TextFallbackOptionsSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
 import { SupportedProviders } from '../environment.js';
 import { StringValueMapSchema } from './files.js';
@@ -40,6 +40,79 @@ export const MediatorEnvConfigSchema = z
         model_options: TextFallbackOptionsSchema.optional(),
     })
     .meta({ id: 'MediatorEnvConfig' });
+
+export const FusionOptimizationGoalSchema = z.enum(['eco', 'balanced', 'max']).meta({
+    id: 'FusionOptimizationGoal',
+    description:
+        'Pareto optimization goal for Fusion routing: `eco` minimizes cost and latency, `balanced` targets the ' +
+        'quality-cost Pareto knee, and `max` maximizes quality.',
+});
+
+export const FusionRoutingTierSchema = z.enum(['fast', 'balanced', 'frontier']).meta({
+    id: 'FusionRoutingTier',
+    description: 'Capability and cost tier assigned to a Fusion candidate entry.',
+});
+
+export const FusionScorerSchema = z.enum(['heuristic_v0']).meta({
+    id: 'FusionScorer',
+    description: 'Scoring algorithm used by a Fusion router environment to rank candidates.',
+});
+
+export const FusionEnvEntryConfigSchema = z
+    .strictObject({
+        model: z.string().meta({
+            description: 'Concrete backing model identifier in `{environment_id}/{model_id}` format.',
+        }),
+        profile_id: z
+            .string()
+            .meta({
+                description:
+                    'Optional InferenceProfile ID in the executing project whose model options and effort defaults ' +
+                    'apply when this candidate is selected.',
+            })
+            .optional(),
+        tier: FusionRoutingTierSchema.optional(),
+        effort: ReasoningEffortSchema.optional(),
+        priority: z
+            .number()
+            .meta({
+                description: 'Tie-breaker priority within the same tier (higher is preferred).',
+            })
+            .optional(),
+        cost_weight: z
+            .number()
+            .meta({
+                description: 'Relative cost weight used by Pareto scoring when comparing candidates (default 1).',
+            })
+            .optional(),
+        supports_multimodal: z
+            .boolean()
+            .meta({
+                description: 'Optional explicit override indicating whether this candidate accepts multimodal inputs.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'FusionEnvEntryConfig' });
+
+export const FusionEnvConfigSchema = z
+    .strictObject({
+        entries: z.array(FusionEnvEntryConfigSchema).optional(),
+        goal: FusionOptimizationGoalSchema.optional(),
+        default_model: z
+            .string()
+            .meta({
+                description:
+                    'Fallback candidate model (`{environment_id}/{model_id}`) used when scoring fails or no ' +
+                    'candidate matches.',
+            })
+            .optional(),
+        failover: z.boolean().optional(),
+        scorer: FusionScorerSchema.optional(),
+    })
+    .meta({
+        id: 'FusionEnvConfig',
+        description: 'Configuration for dynamic Pareto-optimizing Fusion router environments.',
+    });
 
 export const OpenAICompatibleApiSchema = z.enum(['responses', 'chat_completions']).meta({
     id: 'OpenAICompatibleApi',
@@ -185,7 +258,7 @@ export const MigrateInteractionsResultSchema = z
 export const ExecutionEnvironmentConfigUpdatePayloadSchema = z
     .strictObject({
         enabled_models: z.array(AIModelSchema).optional(),
-        config: z.union([MediatorEnvConfigSchema, LoadBalancingEnvConfigSchema]).optional(),
+        config: z.union([MediatorEnvConfigSchema, LoadBalancingEnvConfigSchema, FusionEnvConfigSchema]).optional(),
     })
     .meta({ id: 'ExecutionEnvironmentConfigUpdatePayload' });
 
