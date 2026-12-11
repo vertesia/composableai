@@ -8,6 +8,7 @@ import {
     EditableValue,
     PageBody,
     PageBreadcrumbs,
+    PageCanvas,
     PageHeader,
     PageLayout,
     PagePanel,
@@ -115,6 +116,24 @@ describe('@vertesia/ui accessibility (axe): page layout', () => {
             </PropertyList>,
         );
         expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('a page with a canvas (content with its own gutters) has no violations', async () => {
+        const { container } = renderWithProviders(
+            <PageLayout>
+                <PageHeader>
+                    <PageTitle>report.pdf</PageTitle>
+                </PageHeader>
+                <PageCanvas>
+                    <div>
+                        <p>Content</p>
+                        <aside aria-label="Details">Details</aside>
+                    </div>
+                </PageCanvas>
+            </PageLayout>,
+        );
+        expect(await axe(container)).toHaveNoViolations();
+        expect(container.querySelector('[data-slot=page-body]')).not.toBeNull();
     });
 
     it('page tabs have no violations', async () => {

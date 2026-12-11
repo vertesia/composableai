@@ -8,6 +8,7 @@ export { EditableText } from './EditableText.js';
 export { EditableValue } from './EditableValue.js';
 export { PageBody } from './PageBody.js';
 export { type PageBreadcrumbItem, PageBreadcrumbs } from './PageBreadcrumbs.js';
+export { PageCanvas } from './PageCanvas.js';
 export { PageDescription } from './PageDescription.js';
 export { PageHeader } from './PageHeader.js';
 export { PageLayout } from './PageLayout.js';
