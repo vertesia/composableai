@@ -23,6 +23,7 @@ import {
 import { registerAppCredentialsCommands } from './credentials.js';
 import { registerAppInitCommands } from './init.js';
 import { registerAppPermissionsCommands } from './permissions.js';
+import { registerAppSourceTokenCommand } from './source-token.js';
 import { registerAppVanityNameCommands } from './vanity-names.js';
 import { registerAppVersionCommands } from './versions.js';
 
@@ -122,6 +123,7 @@ export function registerAppsCommand(program: Command) {
     registerAppCallbacksCommands(apps, program);
     registerAppVanityNameCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
+    registerAppSourceTokenCommand(apps, program);
     groupAppsHelp(apps);
 }
 
@@ -411,6 +413,7 @@ export const APPS_HELP_GROUPS: Record<string, readonly string[]> = {
         'permissions',
         'callbacks',
         'vanity-names',
+        'source-token',
     ],
     'Manage installations in the current project:': [
         'install',
