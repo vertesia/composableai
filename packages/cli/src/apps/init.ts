@@ -393,17 +393,19 @@ async function linkProject(
     }
 
     const merge = mergeEnv(localContent, wanted);
+    if (merge.kept.length) {
+        // Writing the rest would mix two environments' settings: nothing is written until the file is consistent.
+        warn(
+            `.env.app.local sets ${merge.kept.join(', ')} to other values than the profile ${profile.name}, so it ` +
+                'was left unchanged. Remove those lines and run "vertesia apps local link" again to use the profile.',
+        );
+        return { complete: false };
+    }
     if (merge.written.length) {
         await writeFile(localFile, merge.content, 'utf8');
         step(`.env.app.local: ${merge.written.join(', ')}`);
     } else {
         step('.env.app.local is up to date');
-    }
-    if (merge.kept.length) {
-        warn(
-            `.env.app.local keeps its own ${merge.kept.join(', ')}, which differ from the profile ${profile.name}. ` +
-                'Remove those lines and run "vertesia apps local link" again to use the profile.',
-        );
     }
     return { complete };
 }
