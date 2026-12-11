@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../profiles/index.js';
-import { authBrokerUrl, environmentAnswers, mergeEnv, parseEnv } from './init.js';
+import { authBrokerUrl, environmentAnswers, grantRefusalHint, mergeEnv, parseEnv } from './init.js';
 
 function profile(overrides: Partial<Profile>): Profile {
     return {
@@ -121,5 +121,18 @@ describe('parseEnv multiline values', () => {
         const values = parseEnv('NOTE="first\nVITE_OAUTH_CLIENT_ID=example\nlast"\nA=1\n');
         expect(values.has('VITE_OAUTH_CLIENT_ID')).toBe(false);
         expect(values.get('A')).toBe('1');
+    });
+});
+
+describe('grantRefusalHint', () => {
+    it('sends an account administrator back to sign in with every permission', () => {
+        const hint = grantRefusalHint(['admin'], 'dev');
+        expect(hint).toContain('vertesia auth login dev');
+        expect(hint).toContain('select all the permissions');
+    });
+
+    it('sends anyone else to an account administrator', () => {
+        expect(grantRefusalHint(['member'], 'dev')).toContain('ask an account administrator');
+        expect(grantRefusalHint(undefined, 'dev')).toContain('ask an account administrator');
     });
 });

@@ -1,7 +1,7 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { VertesiaClient } from '@vertesia/client';
-import type { AppManifest, AppManifestData } from '@vertesia/common';
+import { type AppManifest, type AppManifestData, SystemRoles } from '@vertesia/common';
 import { createProject, type PackageManager, parseModuleOption, validateProjectName } from '@vertesia/create-plugin';
 import createPluginPackage from '@vertesia/create-plugin/package.json' with { type: 'json' };
 import colors from 'ansi-colors';
@@ -340,9 +340,10 @@ async function linkProject(
             if (user) step(`Access to the app given to ${user}`);
         } catch (error: unknown) {
             complete = false;
+            const jwt = await client.getDecodedJWT().catch(() => null);
             warn(
                 `Could not give you access to the installation: ${errorMessage(error)}\n` +
-                    '  This needs account:admin or account:membership:manage: ask an account administrator.',
+                    `  ${grantRefusalHint(jwt?.account_roles, profile.name)}`,
             );
         }
     }
@@ -408,6 +409,21 @@ async function linkProject(
         step('.env.app.local is up to date');
     }
     return { complete };
+}
+
+/**
+ * What to do when giving yourself access to the installation is refused. An account administrator holds the right,
+ * so the refusal comes from the sign-in: the token holds only the permissions approved at sign-in, and giving the
+ * app_member role needs every permission of that role.
+ */
+export function grantRefusalHint(accountRoles: readonly string[] | undefined, profileName: string): string {
+    if (accountRoles?.includes(SystemRoles.admin)) {
+        return (
+            'Your sign-in did not approve every permission the app_member role needs. Sign in again with ' +
+            `"vertesia auth login ${profileName}", select all the permissions, then run "vertesia apps local link".`
+        );
+    }
+    return 'This needs account:admin or account:membership:manage: ask an account administrator.';
 }
 
 function existingAppHint(name: string): string {
