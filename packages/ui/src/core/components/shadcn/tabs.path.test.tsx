@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NestedRouterProvider } from '../../../router/NestedRouterProvider';
+import { useRouterContext } from '../../../router/Router';
 import { RouterProvider } from '../../../router/RouterProvider';
 import { type Tab, Tabs, TabsBar, TabsPanel } from './tabs';
 import { buildTabPath } from './tabsRoute';
@@ -194,6 +196,54 @@ describe('Tabs updatePath', () => {
         expect(screen.getByText('Inner i2 panel')).toBeDefined();
     });
 
+    it('links each tab to the URL that selecting it writes, so it opens in a new browser tab', () => {
+        renderAt('/settings/apps?p=1#i1');
+
+        expect(screen.getByRole('tab', { name: 'General' }).getAttribute('href')).toBe('/settings/general?p=1');
+        expect(screen.getByRole('tab', { name: 'Inner i2' }).getAttribute('href')).toBe('/settings/apps?p=1#i2');
+        // Deeper tabs are not in the URL, so they have nothing to open.
+        expect(screen.getByRole('tab', { name: 'Deep d2' }).tagName).toBe('BUTTON');
+    });
+
+    it('links the path a tab writes even when the tab declares a hash href', () => {
+        window.history.replaceState(null, '', '/settings/general');
+        render(
+            <RouterProvider
+                routes={[
+                    {
+                        path: '/settings/:tab',
+                        Component: () => (
+                            <Tabs
+                                tabs={[
+                                    { name: 'general', label: 'General', content: <div /> },
+                                    { name: 'keys', label: 'Keys', href: '#keys', content: <div /> },
+                                ]}
+                                defaultValue="general"
+                                updatePath
+                            >
+                                <TabsBar />
+                            </Tabs>
+                        ),
+                    },
+                ]}
+            />,
+        );
+
+        expect(screen.getByRole('tab', { name: 'Keys' }).getAttribute('href')).toBe('/settings/keys');
+    });
+
+    it('leaves a modified click on a tab to the browser', () => {
+        renderAt('/settings/apps');
+        // jsdom logs that it cannot follow the link, which the browser would open in a new tab.
+        const general = screen.getByRole('tab', { name: 'General' });
+        fireEvent.mouseDown(general, { metaKey: true });
+        // `true`: nothing prevented the default, so the browser follows the link.
+        expect(fireEvent.click(general, { metaKey: true })).toBe(true);
+
+        expect(currentUrl()).toBe('/settings/apps');
+        expect(screen.getByText('Deep d1 panel')).toBeDefined();
+    });
+
     it('keeps deeper tabs out of the URL', () => {
         renderAt('/settings/apps#i1');
 
@@ -290,6 +340,45 @@ function renderLiteralAt(url: string) {
     window.history.replaceState(null, '', url);
     return render(<RouterProvider routes={literalRoutes} />);
 }
+
+describe('Tabs updatePath links in a nested router', () => {
+    afterEach(() => {
+        cleanup();
+        window.history.replaceState(null, '', '/');
+    });
+
+    function NestedSettings() {
+        const { router } = useRouterContext();
+        // Sticky params set on the router, not yet in the address bar: the link must still carry them.
+        router.getTopRouter().navigator.stickyParams = { a: 'acc' };
+        return (
+            <Tabs tabs={panelTabs('Nested', ['general', 'apps'])} defaultValue="general" updatePath>
+                <TabsBar />
+                <TabsPanel />
+            </Tabs>
+        );
+    }
+
+    it('includes the nested base path and the sticky params', async () => {
+        window.history.replaceState(null, '', '/store/settings/general');
+        render(
+            <RouterProvider
+                routes={[
+                    {
+                        path: '/store/*',
+                        Component: () => (
+                            <NestedRouterProvider routes={[{ path: '/settings/:tab', Component: NestedSettings }]} />
+                        ),
+                    },
+                ]}
+            />,
+        );
+
+        const apps = await screen.findByRole('tab', { name: 'Nested apps' });
+        fireEvent.pointerEnter(apps);
+        expect(apps.getAttribute('href')).toBe('/store/settings/apps?a=acc');
+    });
+});
 
 describe('Tabs updatePath with one literal route per tab', () => {
     afterEach(() => {

@@ -6,6 +6,7 @@ import { usePortalContainer } from '../../../hooks/PortalContainerProvider';
 import { cn } from '../../libs/utils';
 import { VisuallyHidden } from '../../libs/visuallyHidden';
 import { Button } from '../button';
+import { TabLinksContext } from '../tabsLinkScope';
 
 interface ModalProps {
     children: React.ReactNode | React.ReactNode[];
@@ -101,7 +102,9 @@ export function Modal({
                         )}
                     </div>
                 </div>
-                <ModalContextProvider>{children}</ModalContextProvider>
+                <ModalContextProvider>
+                    <TabLinksContext.Provider value={false}>{children}</TabLinksContext.Provider>
+                </ModalContextProvider>
             </DialogContent>
         </Dialog>
     );

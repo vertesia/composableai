@@ -7,11 +7,17 @@ import * as React from 'react';
 import { cn } from '../libs/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './dropdown';
 import { SelectBox } from './selectBox';
+import { TabLinksContext } from './tabsLinkScope';
 import { buildTabPath, readTabFromRoute, TabsRouteContext } from './tabsRoute';
 
 export interface Tab {
     name: string;
     current?: boolean;
+    /**
+     * URL of the tab, for opening it in a new browser tab. Needed only when the page controls the tab (`current`)
+     * and keeps it in the URL itself; otherwise `Tabs` derives it, and its URL wins. In plain hash mode a click
+     * also pushes it. New pages keep their tab in the path with `updatePath` instead.
+     */
     href?: string;
     label: ReactNode;
     content: ReactNode;
@@ -50,6 +56,17 @@ const TabsContext = React.createContext<{
     /** Whether `TabsBar` pushes a tab's legacy `href` (plain hash mode, tab not controlled by the page). */
     writeHref?: boolean;
     canChangeTab?: CanChangeTab;
+    /**
+     * URL a tab opens in a new browser tab: the path or hash its selection writes. Undefined when the selection
+     * is not in the URL (controlled by the page, or kept in component state), so the tab stays a plain button.
+     */
+    getTabHref?: (name: string) => string | undefined;
+    /**
+     * Whether the tabs may be links at all: not in a modal or side panel, and not nested in a `Tabs` that keeps
+     * its own tab out of the path, since a URL naming only this level's tab would open the level above on its
+     * default tab.
+     */
+    linkable?: boolean;
     /** URL slot of this `Tabs` by position, which decides the slot of the `Tabs` nested inside it. */
     urlLevel?: 'path' | 'hash' | 'none';
     /** Whether an ancestor `Tabs` (or this one) uses `updatePath`. */
@@ -101,6 +118,24 @@ interface TabsProps {
     canChangeTab?: CanChangeTab;
 }
 
+/**
+ * The URL of a tab's `href` as the browser should load it. A bare `#tab` is taken against the current page: a link
+ * or `pushState` would resolve it against the `<base href>` of an app served under a mount, not the page.
+ */
+function resolveTabHref(href: string) {
+    return href.startsWith('#') ? `${window.location.pathname}${window.location.search}${href}` : href;
+}
+
+/** Whether `url` is the page already shown, compared as the browser parses it (so `#mes réglages` matches `#mes%20r…`). */
+function isCurrentUrl(url: string) {
+    return new URL(url, window.location.href).href === window.location.href;
+}
+
+/** Pushes `url` unless it is already the current URL, keeping the history state (breadcrumbs). */
+function pushTabUrl(url: string) {
+    if (!isCurrentUrl(url)) window.history.pushState(window.history.state, '', url);
+}
+
 function readHashTab(visibleTabs: Tab[]) {
     const hash = window.location.hash;
     const hashTab = hash ? hash.substring(1) : undefined;
@@ -128,6 +163,10 @@ const Tabs = ({
 }: TabsProps) => {
     const parent = React.useContext(TabsContext);
     const route = React.useContext(TabsRouteContext);
+    const linksAllowed = React.useContext(TabLinksContext);
+    // `parent.tabs` is only set inside another `Tabs`. Below an `updatePath` one, every level the URL holds is
+    // restored from it; below any other, the level above restores only its own tab.
+    const linkable = linksAllowed && (!parent.tabs || !!parent.underPath);
 
     // Filter tabs based on is_allowed (undefined or true means visible)
     const visibleTabs = React.useMemo(
@@ -246,9 +285,16 @@ const Tabs = ({
             // Bail before touching the value or the history so a cancelled switch is a no-op.
             if (newValue !== previous && canChangeTab && !canChangeTab(newValue, previous)) return;
 
-            // A path or hash-replace switch to the tab already shown would add a duplicate entry or rewrite
-            // the URL for nothing; plain hash mode keeps its historical push.
-            if (newValue === previous && (mode === 'path' || mode === 'hash-replace')) return;
+            // One click reaches this up to three times (Radix's focus and mousedown handlers, then the bar's click).
+            // Selecting the tab already shown changes nothing and must not reach `onTabChange` again: a page that
+            // writes the URL there would add a history entry each time. Plain hash mode only puts its hash back if
+            // something else replaced it.
+            if (newValue === previous) {
+                if (mode === 'hash' && !current) {
+                    pushTabUrl(`${window.location.pathname + window.location.search}#${newValue}`);
+                }
+                return;
+            }
 
             valueRef.current = newValue;
             setValue(newValue);
@@ -266,7 +312,7 @@ const Tabs = ({
                     const currentState = window.history.state;
                     const newUrl = `${window.location.pathname + window.location.search}#${newValue}`;
                     if (mode === 'hash') {
-                        window.history.pushState(currentState, '', newUrl);
+                        pushTabUrl(newUrl);
                     } else {
                         window.history.replaceState(currentState, '', newUrl);
                     }
@@ -287,6 +333,24 @@ const Tabs = ({
         [handleValueChange],
     );
 
+    // Read from `window.location` when called: the bar refreshes a link's href before it is followed, so a query
+    // string changed since the last render is kept.
+    const getTabHref = React.useCallback(
+        (name: string) => {
+            if (current) return undefined;
+            if (mode === 'path') {
+                return route?.resolveHref?.(
+                    `${buildTabPath(route, pathParam, name, tabNames)}${window.location.search}`,
+                );
+            }
+            if (mode === 'hash' || mode === 'hash-replace') {
+                return `${window.location.pathname}${window.location.search}#${name}`;
+            }
+            return undefined;
+        },
+        [current, mode, route, pathParam, tabNames],
+    );
+
     return (
         <TabsContext.Provider
             value={{
@@ -299,6 +363,8 @@ const Tabs = ({
                 variant,
                 writeHref: mode === 'hash' && !current,
                 canChangeTab,
+                getTabHref,
+                linkable,
                 urlLevel,
                 underPath,
             }}
@@ -329,8 +395,19 @@ interface TabsBarProps {
 }
 
 const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
-    const { tabs, size, current, setTab, responsive, variant, writeHref, canChangeTab, orientation } =
-        React.useContext(TabsContext);
+    const {
+        tabs,
+        size,
+        current,
+        setTab,
+        responsive,
+        variant,
+        writeHref,
+        canChangeTab,
+        getTabHref,
+        linkable,
+        orientation,
+    } = React.useContext(TabsContext);
     const barDirection = direction ?? orientation ?? 'horizontal';
 
     const fullWidth = size !== 0;
@@ -347,14 +424,25 @@ const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
             // Only the plain hash mode honours the legacy `href`: the other modes derive the URL themselves,
             // and a page that controls the tab or opted out of the URL must not have it rewritten.
             if (tab?.href && writeHref) {
-                // Preserve existing history state when changing tabs
-                const currentState = window.history.state;
-                window.history.pushState(currentState, '', tab.href);
+                // Radix's mousedown has usually written the same URL already.
+                pushTabUrl(resolveTabHref(tab.href));
             }
 
             setTab(tabName);
         },
         [tabs, setTab, writeHref, canChangeTab, current],
+    );
+
+    const tabHref = React.useCallback(
+        (tab: Tab) => {
+            if (tab.disabled || !linkable) return undefined;
+            // In plain hash mode a declared `href` is what a click pushes, so the link names it. Elsewhere the URL
+            // `Tabs` derives wins, and a declared `href` only serves a page that controls the tab and keeps it in the
+            // URL itself.
+            if (tab.href && writeHref) return resolveTabHref(tab.href);
+            return getTabHref?.(tab.name) ?? (tab.href ? resolveTabHref(tab.href) : undefined);
+        },
+        [linkable, writeHref, getTabHref],
     );
 
     if (!tabs || !setTab) {
@@ -368,6 +456,7 @@ const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
                 tabs={tabs}
                 current={current ?? ''}
                 onTabChange={handleTabChange}
+                getHref={tabHref}
                 variant={variant}
                 className={cn(sticky && 'sticky top-0 bg-background z-10', className)}
             />
@@ -409,9 +498,11 @@ const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
                         key={tab.name}
                         value={tab.name}
                         disabled={tab.disabled}
-                        href={tab.href}
+                        href={tabHref(tab)}
                         variant={variant}
                         onClick={() => handleTabChange(tab.name)}
+                        onPointerEnter={(event) => refreshTabHref(event, tabHref(tab))}
+                        onFocus={(event) => refreshTabHref(event, tabHref(tab))}
                     >
                         {tab.label}
                     </TabsTrigger>
@@ -555,8 +646,11 @@ export interface OverflowMoreMenuProps {
     triggerClassName?: string;
     /** Icon after the label; the hidden measurement row must render the same one. */
     icon?: ReactNode;
-    /** The menu entries, normally `DropdownMenuItem`s rendered by the caller. */
-    children: ReactNode;
+    /**
+     * The menu entries, normally `DropdownMenuItem`s rendered by the caller. As a function it gets `close`, for an
+     * entry that handles its own click and so stops Radix from closing the menu.
+     */
+    children: ReactNode | ((close: () => void) => ReactNode);
 }
 
 /** Trailing "More" dropdown of overflowed tabs; opens on hover, click, or keyboard. */
@@ -620,7 +714,7 @@ export function OverflowMoreMenu({ label, triggerClassName, icon, children }: Ov
                     if (openedByHover.current) e.preventDefault();
                 }}
             >
-                {children}
+                {typeof children === 'function' ? children(() => setOpen(false)) : children}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -649,6 +743,8 @@ interface OverflowTabsListProps {
     tabs: Tab[];
     current: string;
     onTabChange: (name: string) => void;
+    /** URL of a tab's link (see `TabsBar`); undefined renders a button. */
+    getHref?: (tab: Tab) => string | undefined;
     variant?: OverflowTabsVariant;
     className?: string;
 }
@@ -657,7 +753,7 @@ interface OverflowTabsListProps {
  * `TabsBar overflow` row: tabs that don't fit collapse into a trailing "More" dropdown. The
  * visible/overflow split is measured from a hidden full-width row.
  */
-function OverflowTabsList({ tabs, current, onTabChange, variant = 'tabs', className }: OverflowTabsListProps) {
+function OverflowTabsList({ tabs, current, onTabChange, getHref, variant = 'tabs', className }: OverflowTabsListProps) {
     const { t } = useUITranslation();
     const styles = OVERFLOW_VARIANT_CLASSES[variant];
     const { containerRef, setItemRef, setMoreRef, visible, overflow, activeInOverflow } = useOverflowTabs(
@@ -696,6 +792,25 @@ function OverflowTabsList({ tabs, current, onTabChange, variant = 'tabs', classN
             <div role="tablist" className={cn('flex gap-1 overflow-hidden', variant === 'tabs' && '-mb-px border-b')}>
                 {visible.map((tab) => {
                     const isActive = tab.name === current;
+                    const href = getHref?.(tab);
+                    if (href) {
+                        return (
+                            // A link, so the tab opens in a new browser tab; a plain click switches in place.
+                            <a
+                                href={href}
+                                role="tab"
+                                key={tab.name}
+                                aria-selected={isActive}
+                                onClick={(event) => handleTabLinkClick(event, () => onTabChange(tab.name))}
+                                onKeyDown={handleTabLinkKeyDown}
+                                onPointerEnter={(event) => refreshTabHref(event, getHref?.(tab))}
+                                onFocus={(event) => refreshTabHref(event, getHref?.(tab))}
+                                className={cn(styles.base, isActive ? styles.active : styles.inactive)}
+                            >
+                                {tab.label}
+                            </a>
+                        );
+                    }
                     return (
                         // Tab-bar primitive: raw button mirrors core TabsTrigger styling and keeps the
                         // tab role, so the row reads like a Radix TabsList to assistive tech and tests.
@@ -723,16 +838,43 @@ function OverflowTabsList({ tabs, current, onTabChange, variant = 'tabs', classN
                         triggerClassName={cn(styles.base, activeInOverflow ? styles.active : styles.inactive)}
                         icon={<ChevronDownIcon className={styles.icon} />}
                     >
-                        {overflow.map((tab) => (
-                            <DropdownMenuItem
-                                key={tab.name}
-                                disabled={tab.disabled}
-                                onClick={() => onTabChange(tab.name)}
-                                className={cn(tab.name === current && 'text-info')}
-                            >
-                                {tab.label}
-                            </DropdownMenuItem>
-                        ))}
+                        {(close) =>
+                            overflow.map((tab) => {
+                                const href = getHref?.(tab);
+                                const className = cn(tab.name === current && 'text-info');
+                                if (href) {
+                                    return (
+                                        <DropdownMenuItem key={tab.name} asChild className={className}>
+                                            <a
+                                                href={href}
+                                                // Runs before Radix's own click handler: a plain click is handled
+                                                // here (closing the menu), a modified one is left to the browser.
+                                                onClick={(event) =>
+                                                    handleTabLinkClick(event, () => {
+                                                        onTabChange(tab.name);
+                                                        close();
+                                                    })
+                                                }
+                                                onPointerEnter={(event) => refreshTabHref(event, getHref?.(tab))}
+                                                onFocus={(event) => refreshTabHref(event, getHref?.(tab))}
+                                            >
+                                                {tab.label}
+                                            </a>
+                                        </DropdownMenuItem>
+                                    );
+                                }
+                                return (
+                                    <DropdownMenuItem
+                                        key={tab.name}
+                                        disabled={tab.disabled}
+                                        onClick={() => onTabChange(tab.name)}
+                                        className={className}
+                                    >
+                                        {tab.label}
+                                    </DropdownMenuItem>
+                                );
+                            })
+                        }
                     </OverflowMoreMenu>
                 )}
             </div>
@@ -787,57 +929,127 @@ const TabsList: React.ForwardRefExoticComponent<
 TabsList.displayName = TabsPrimitive.List.displayName;
 
 type TabsTriggerProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger> & {
+    /**
+     * Renders the trigger as a link to this URL, so the tab can be opened in a new browser tab (right-click,
+     * middle-click, Cmd/Ctrl-click). A plain click still switches in place; without an `onClick`, it also pushes
+     * `href` onto the history. The trigger is then an `<a>`: the ref and the events given to `onClick`,
+     * `onMouseDown` and `onKeyDown` come from it, not from a button.
+     */
     href?: string;
     variant?: 'tabs' | 'pills';
 };
 
-const TabsTrigger: React.ForwardRefExoticComponent<
-    TabsTriggerProps & React.RefAttributes<React.ElementRef<typeof TabsPrimitive.Trigger>>
-> = React.forwardRef<React.ElementRef<typeof TabsPrimitive.Trigger>, TabsTriggerProps>(
-    ({ className, href, variant = 'tabs', ...props }, ref) => {
-        const { size } = React.useContext(TabsContext);
+/**
+ * True when the browser should open a tab link itself: in a new tab or window, or from a non-primary button. Alt is
+ * not one of them: the browser would download the page, which nobody means on a tab, so Alt-click switches as before.
+ */
+function isModifiedClick(event: React.MouseEvent) {
+    return event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
+}
 
-        const handleClick = React.useCallback(
-            (event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-                if (href) {
-                    event.preventDefault();
-                    // Preserve existing history state when changing tabs
-                    const currentState = window.history.state;
-                    window.history.pushState(currentState, '', href);
-                }
-                if (props.onClick) {
-                    (props.onClick as React.MouseEventHandler<HTMLButtonElement>)(event);
-                }
-            },
-            [href, props.onClick],
-        );
+/** Click on a tab link: a modified click is left to the browser, a plain one switches the tab in place. */
+function handleTabLinkClick(event: React.MouseEvent<HTMLElement>, activate: () => void) {
+    if (isModifiedClick(event)) {
+        // Keep the click from reaching a clickable ancestor that would also act on it.
+        event.stopPropagation();
+        return;
+    }
+    event.preventDefault();
+    activate();
+}
 
-        return (
-            <TabsPrimitive.Trigger
-                ref={ref}
-                className={cn(
-                    variant === 'tabs'
-                        ? cn(
-                              'border-b-2 px-2 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer',
-                              'border-transparent text-muted hover:border-border hover:text-foreground',
-                              'data-[state=active]:border-primary data-[state=active]:text-info',
-                              'disabled:pointer-events-none disabled:opacity-50',
-                          )
-                        : cn(
-                              'px-3 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer rounded-sm transition-colors',
-                              'border border-input bg-muted shadow-xs hover:bg-muted ring-inset',
-                              'data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm',
-                              'disabled:pointer-events-none disabled:opacity-50',
-                          ),
-                    className,
-                    size ? `w-1/${size}` : '',
-                )}
-                onClick={handleClick}
-                {...props}
-            />
-        );
-    },
-);
+/** Space activates a button but scrolls the page from a link, so a tab link turns it into its click. */
+function handleTabLinkKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    if (event.key === ' ' && !event.defaultPrevented) {
+        event.preventDefault();
+        event.currentTarget.click();
+    }
+}
+
+/** Re-reads a tab link's URL before it is followed, since the query string can change without a re-render. */
+function refreshTabHref(event: React.SyntheticEvent<HTMLElement>, href: string | undefined) {
+    if (href && event.currentTarget.getAttribute('href') !== href) {
+        event.currentTarget.setAttribute('href', href);
+    }
+}
+
+// The ref is an `HTMLElement`: a button, or the `<a>` of a trigger with an `href`.
+const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefAttributes<HTMLElement>> =
+    React.forwardRef<HTMLElement, TabsTriggerProps>(
+        ({ className, href, variant = 'tabs', children, onClick, onMouseDown, onKeyDown, ...props }, ref) => {
+            const { size } = React.useContext(TabsContext);
+            // Radix types its trigger's ref as a button; it lands on the `<a>` for a link, which the public type says.
+            const triggerRef = ref as React.Ref<HTMLButtonElement>;
+
+            const classes = cn(
+                variant === 'tabs'
+                    ? cn(
+                          'border-b-2 px-2 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer',
+                          'border-transparent text-muted hover:border-border hover:text-foreground',
+                          'data-[state=active]:border-primary data-[state=active]:text-info',
+                          'disabled:pointer-events-none disabled:opacity-50',
+                      )
+                    : cn(
+                          'px-3 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer rounded-sm transition-colors',
+                          'border border-input bg-muted shadow-xs hover:bg-muted ring-inset',
+                          'data-[state=active]:bg-primary data-[state=active]:text-primary data-[state=active]:shadow-sm',
+                          'disabled:pointer-events-none disabled:opacity-50',
+                      ),
+                className,
+                size ? `w-1/${size}` : '',
+            );
+
+            // A disabled link cannot be disabled, so a disabled tab stays a button.
+            if (!href || props.disabled) {
+                return (
+                    <TabsPrimitive.Trigger
+                        ref={triggerRef}
+                        className={classes}
+                        onClick={onClick}
+                        onMouseDown={onMouseDown}
+                        onKeyDown={onKeyDown}
+                        {...props}
+                    >
+                        {children}
+                    </TabsPrimitive.Trigger>
+                );
+            }
+
+            return (
+                <TabsPrimitive.Trigger
+                    ref={triggerRef}
+                    asChild
+                    className={classes}
+                    {...props}
+                    onMouseDown={(event) => {
+                        onMouseDown?.(event);
+                        // Radix selects the tab on mousedown for any primary-button press but Ctrl; a modified click
+                        // opens the link elsewhere instead, so it must not also switch this page.
+                        if (isModifiedClick(event)) event.preventDefault();
+                    }}
+                    onClick={(event) =>
+                        handleTabLinkClick(event, () => {
+                            if (onClick) {
+                                onClick(event);
+                            } else {
+                                pushTabUrl(resolveTabHref(href));
+                            }
+                        })
+                    }
+                    onKeyDown={(event) => {
+                        onKeyDown?.(event);
+                        // Without an `onClick` the click only pushes the URL, so Radix's own Space handling is kept.
+                        if (onClick) handleTabLinkKeyDown(event);
+                    }}
+                >
+                    {/* Radix gives its trigger `type="button"`, which means nothing on a link. */}
+                    <a href={href} type={undefined}>
+                        {children}
+                    </a>
+                </TabsPrimitive.Trigger>
+            );
+        },
+    );
 TabsTrigger.displayName = TabsPrimitive.Trigger.displayName;
 
 type TabsContentProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.Content>;
