@@ -62,6 +62,7 @@ export function VTooltip({
 }: TooltipPopoverProps) {
     const [open, setOpen] = React.useState(false);
     const suppressRef = React.useRef(false);
+    const triggerRef = React.useRef<HTMLButtonElement>(null);
 
     React.useEffect(() => {
         const suppress = () => {
@@ -89,10 +90,24 @@ export function VTooltip({
             >
                 {/* A tooltip alone does not make its trigger clickable: a trigger of its own (not `asChild`) keeps the
                     cursor around it (a pointer in a clickable row, the arrow elsewhere). */}
-                <TooltipTrigger className={asChild ? 'cursor-pointer' : 'cursor-[inherit]'} asChild={asChild}>
+                <TooltipTrigger
+                    ref={triggerRef}
+                    className={asChild ? 'cursor-pointer' : 'cursor-[inherit]'}
+                    asChild={asChild}
+                >
                     {children}
                 </TooltipTrigger>
-                <TooltipContent side={placement} className={`max-w-${size} ${className ?? ''}`.trim()}>
+                <TooltipContent
+                    side={placement}
+                    className={`max-w-${size} ${className ?? ''}`.trim()}
+                    // A press on the trigger is not "outside" the tooltip: the trigger closes it itself, unless its
+                    // handlers prevent that to keep the tooltip open (a copy button turning "Copy" into "Copied!").
+                    onPointerDownOutside={(event) => {
+                        if (event.target instanceof Node && triggerRef.current?.contains(event.target)) {
+                            event.preventDefault();
+                        }
+                    }}
+                >
                     {description}
                 </TooltipContent>
             </Tooltip>

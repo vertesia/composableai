@@ -512,6 +512,7 @@
     "mcpOAuth.stepUpInvalidScope": "Die Anmeldung hat die vollständige Berechtigungsliste abgelehnt. Versuchen Sie es nur mit der fehlenden Berechtigung erneut.",
     "mcpOAuth.stepUpNotConfirmed": "Die Berechtigung wurde nicht bestätigt. Wenn die Anmeldeseite die Liste der Berechtigungen abgelehnt hat, fordern Sie nur die fehlende Berechtigung an.",
     "mcpOAuth.stepUpRetry": "Erneut versuchen",
+    "misc.copied": "Kopiert!",
     "misc.copiedToClipboard": "In die Zwischenablage kopiert",
     "misc.copy": "Kopieren",
     "misc.failedToCopy": "Kopieren fehlgeschlagen",

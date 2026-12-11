@@ -544,6 +544,7 @@
     "mcpOAuth.stepUpInvalidScope": "رفض تسجيل الدخول قائمة الأذونات الكاملة. أعد المحاولة باستخدام الإذن المفقود فقط.",
     "mcpOAuth.stepUpNotConfirmed": "لم يتم تأكيد الإذن. إذا رفضت صفحة تسجيل الدخول قائمة الأذونات، فاطلب الإذن المفقود وحده.",
     "mcpOAuth.stepUpRetry": "إعادة المحاولة",
+    "misc.copied": "تم النسخ!",
     "misc.copiedToClipboard": "تم النسخ إلى الحافظة",
     "misc.copy": "نسخ",
     "misc.failedToCopy": "فشل النسخ",

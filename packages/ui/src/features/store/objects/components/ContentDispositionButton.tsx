@@ -1,4 +1,4 @@
-import { Button } from '@vertesia/ui/core';
+import { Button, VTooltip } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { LayoutGrid, TableProperties } from 'lucide-react';
 import { useState } from 'react';
@@ -32,16 +32,20 @@ export function ContentDispositionButton({ onUpdate }: Readonly<ContentDispositi
         onUpdate(false);
     };
 
+    // The view a click switches to: the button's name and its tooltip.
+    const label = isGridView ? t('misc.tableView') : t('misc.thumbnailView');
     return (
-        <Button
-            variant="outline"
-            onClick={updateView}
-            title={isGridView ? t('misc.tableView') : t('misc.thumbnailView')}
-            // Icon-only: square, the height of the toolbar's other controls.
-            className="size-9 px-0"
-        >
-            {isGridView ? <TableProperties /> : <LayoutGrid />}
-        </Button>
+        <VTooltip description={label} asChild>
+            <Button
+                variant="outline"
+                onClick={updateView}
+                aria-label={label}
+                // Icon-only: square, the height of the toolbar's other controls.
+                className="size-9 px-0"
+            >
+                {isGridView ? <TableProperties aria-hidden="true" /> : <LayoutGrid aria-hidden="true" />}
+            </Button>
+        </VTooltip>
     );
 }
 

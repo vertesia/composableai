@@ -514,6 +514,7 @@
     "mcpOAuth.stepUpInvalidScope": "El inicio de sesión rechazó la lista completa de permisos. Vuelve a intentarlo solo con el permiso que falta.",
     "mcpOAuth.stepUpNotConfirmed": "El permiso no se confirmó. Si la página de inicio de sesión rechazó la lista de permisos, solicite solo el permiso que falta.",
     "mcpOAuth.stepUpRetry": "Reintentar",
+    "misc.copied": "¡Copiado!",
     "misc.copiedToClipboard": "Copiado al portapapeles",
     "misc.copy": "Copiar",
     "misc.failedToCopy": "Error al copiar",

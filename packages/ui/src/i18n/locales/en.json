@@ -822,6 +822,7 @@
     "mcpOAuth.stepUpInvalidScope": "The sign-in refused the full permission list. Try again with only the missing permission.",
     "mcpOAuth.stepUpNotConfirmed": "The permission was not confirmed. If the sign-in page rejected the permission list, ask for the missing permission alone.",
     "mcpOAuth.stepUpRetry": "Try again",
+    "misc.copied": "Copied!",
     "misc.copiedToClipboard": "Copied to clipboard",
     "misc.copy": "Copy",
     "misc.failedToCopy": "Failed to copy",

@@ -514,6 +514,7 @@
     "mcpOAuth.stepUpInvalidScope": "La connexion a refusé la liste complète des autorisations. Réessayez avec seulement l'autorisation manquante.",
     "mcpOAuth.stepUpNotConfirmed": "L'autorisation n'a pas été confirmée. Si la page de connexion a refusé la liste des autorisations, demandez seulement l'autorisation manquante.",
     "mcpOAuth.stepUpRetry": "Réessayer",
+    "misc.copied": "Copié !",
     "misc.copiedToClipboard": "Copié dans le presse-papiers",
     "misc.copy": "Copier",
     "misc.failedToCopy": "Échec de la copie",

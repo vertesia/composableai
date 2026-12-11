@@ -512,6 +512,7 @@
     "mcpOAuth.stepUpInvalidScope": "Oturum açma, izin listesinin tamamını reddetti. Yalnızca eksik izinle tekrar deneyin.",
     "mcpOAuth.stepUpNotConfirmed": "İzin onaylanmadı. Oturum açma sayfası izin listesini reddettiyse yalnızca eksik izni isteyin.",
     "mcpOAuth.stepUpRetry": "Tekrar dene",
+    "misc.copied": "Kopyalandı!",
     "misc.copiedToClipboard": "Panoya kopyalandı",
     "misc.copy": "Kopyala",
     "misc.failedToCopy": "Kopyalama başarısız",

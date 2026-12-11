@@ -514,6 +514,7 @@
     "mcpOAuth.stepUpInvalidScope": "O login recusou a lista completa de permissões. Tente novamente apenas com a permissão em falta.",
     "mcpOAuth.stepUpNotConfirmed": "A permissão não foi confirmada. Se a página de login recusou a lista de permissões, solicite apenas a permissão que falta.",
     "mcpOAuth.stepUpRetry": "Tentar novamente",
+    "misc.copied": "Copiado!",
     "misc.copiedToClipboard": "Copiado para a área de transferência",
     "misc.copy": "Copiar",
     "misc.failedToCopy": "Falha ao copiar",

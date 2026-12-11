@@ -512,6 +512,7 @@
     "mcpOAuth.stepUpInvalidScope": "登入拒絕了完整的權限清單。請僅使用缺少的權限重試。",
     "mcpOAuth.stepUpNotConfirmed": "權限未獲確認。如果登入頁面拒絕了權限清單，請僅要求缺少的權限。",
     "mcpOAuth.stepUpRetry": "重試",
+    "misc.copied": "已複製！",
     "misc.copiedToClipboard": "已複製到剪貼簿",
     "misc.copy": "複製",
     "misc.failedToCopy": "複製失敗",
