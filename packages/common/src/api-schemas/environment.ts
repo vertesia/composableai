@@ -53,9 +53,12 @@ export const FusionRoutingTierSchema = z.enum(['fast', 'balanced', 'frontier']).
     description: 'Capability and cost tier assigned to a Fusion candidate entry.',
 });
 
-export const FusionScorerSchema = z.enum(['heuristic_v0']).meta({
+export const FusionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0']).meta({
     id: 'FusionScorer',
-    description: 'Scoring algorithm used by a Fusion router environment to rank candidates.',
+    description:
+        'Scoring algorithm used by a Fusion router environment to rank candidates. `heuristic_v0` uses ' +
+        'rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer trained on ' +
+        'held-out multi-model benchmarks.',
 });
 
 export const FusionEnvEntryConfigSchema = z
