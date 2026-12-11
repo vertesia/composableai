@@ -127,8 +127,8 @@ describe('parseEnv multiline values', () => {
 describe('grantRefusalHint', () => {
     it('sends an account administrator back to sign in with every permission', () => {
         const hint = grantRefusalHint(['admin'], 'dev');
-        expect(hint).toContain('vertesia auth login dev');
-        expect(hint).toContain('select all the permissions');
+        expect(hint).toContain('vertesia profiles edit dev');
+        expect(hint).toContain('selecting all the permissions');
     });
 
     it('sends anyone else to an account administrator', () => {

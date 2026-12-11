@@ -324,28 +324,29 @@ async function linkProject(
         denied = true;
     }
     if (denied) {
-        complete = false;
-        warn(
-            `The app is installed in the project ${workspace.project}, but you have no access to it: ask an account ` +
-                'administrator to give you access to the installation.',
+        // Installed, but not given to this user: give it, as after a new install, which an account administrator may.
+        const existing = (await client.apps.getAllAppInstallations().catch(() => [])).find(
+            (entry) => entry.manifest?.name === name,
         );
+        const noAccess = `The app is installed in the project ${workspace.project}, but you have no access to it`;
+        if (!existing) {
+            complete = false;
+            warn(`${noAccess}: ask an account administrator to give you access to the installation.`);
+        } else if (await giveAccess(client, existing.id, profile.name, `${noAccess}, and giving it was refused`)) {
+            step(`Installed in the project ${workspace.project}`);
+            // The client refreshes its token once on a 403, so it reads the installation with the new grant.
+            installation = await client.apps.getAppInstallationByName(name).catch(() => null);
+        } else {
+            complete = false;
+        }
     } else if (installation) {
         step(`Installed in the project ${workspace.project}`);
     } else {
         const installed = await client.apps.install(app.id);
         installation = installed;
         step(`Installed in the project ${workspace.project}`);
-        try {
-            const user = await grantAppMember(client, installed.id);
-            if (user) step(`Access to the app given to ${user}`);
-        } catch (error: unknown) {
-            complete = false;
-            const jwt = await client.getDecodedJWT().catch(() => null);
-            warn(
-                `Could not give you access to the installation: ${errorMessage(error)}\n` +
-                    `  ${grantRefusalHint(jwt?.account_roles, profile.name)}`,
-            );
-        }
+        const lead = 'Could not give you access to the installation';
+        if (!(await giveAccess(client, installed.id, profile.name, lead))) complete = false;
     }
 
     // The installation's own client, kept by older installations, comes first: the server signs them in with it.
@@ -411,6 +412,24 @@ async function linkProject(
     return { complete };
 }
 
+/** Gives the signed-in user the app_member role on the installation, or says why it could not and what to do. */
+async function giveAccess(
+    client: VertesiaClient,
+    installationId: string,
+    profileName: string,
+    refusal: string,
+): Promise<boolean> {
+    try {
+        const user = await grantAppMember(client, installationId);
+        if (user) step(`Access to the app given to ${user}`);
+        return true;
+    } catch (error: unknown) {
+        const jwt = await client.getDecodedJWT().catch(() => null);
+        warn(`${refusal}: ${errorMessage(error)}\n` + `  ${grantRefusalHint(jwt?.account_roles, profileName)}`);
+        return false;
+    }
+}
+
 /**
  * What to do when giving yourself access to the installation is refused. An account administrator holds the right,
  * so the refusal comes from the sign-in: the token holds only the permissions approved at sign-in, and giving the
@@ -419,8 +438,8 @@ async function linkProject(
 export function grantRefusalHint(accountRoles: readonly string[] | undefined, profileName: string): string {
     if (accountRoles?.includes(SystemRoles.admin)) {
         return (
-            'Your sign-in did not approve every permission the app_member role needs. Sign in again with ' +
-            `"vertesia auth login ${profileName}", select all the permissions, then run "vertesia apps local link".`
+            'Your sign-in did not approve every permission the app_member role needs. Approve them with ' +
+            `"vertesia profiles edit ${profileName}", selecting all the permissions, then run "vertesia apps local link".`
         );
     }
     return 'This needs account:admin or account:membership:manage: ask an account administrator.';
