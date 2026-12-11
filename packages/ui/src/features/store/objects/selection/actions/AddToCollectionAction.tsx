@@ -159,7 +159,7 @@ function AddToCollectionForm({ onClose, objectIds }: AddToCollectionFormProps) {
     ];
 
     return (
-        <Tabs defaultValue="select" tabs={tabs} fullWidth>
+        <Tabs defaultValue="select" tabs={tabs} fullWidth updateHash={false}>
             <TabsBar />
             <TabsPanel />
         </Tabs>
