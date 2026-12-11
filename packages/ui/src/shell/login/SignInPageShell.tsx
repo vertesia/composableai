@@ -15,6 +15,11 @@ interface SignInPageShellProps {
     darkLogo?: string;
     /** Rendered between the step and the footer — e.g. a generic authentication error. */
     notice?: ReactNode;
+    /**
+     * Replaces the footer's region tag — e.g. a control that switches the sign-in to another region.
+     * Without it the footer shows the read-only tag of `Env.region`.
+     */
+    region?: ReactNode;
     children: ReactNode;
 }
 
@@ -22,6 +27,7 @@ export function SignInPageShell({
     lightLogo,
     darkLogo,
     notice,
+    region,
     children,
     logoAlt = 'Vertesia',
     footer,
@@ -53,7 +59,7 @@ export function SignInPageShell({
                             {t('auth.termsOfService')}
                         </a>
                         <span className="text-border">·</span>
-                        <RegionTag className="cursor-default" />
+                        {region ?? <RegionTag className="cursor-default" />}
                     </div>
                 )}
             </div>
