@@ -181,6 +181,7 @@ export abstract class ApiTopic extends ClientBase {
         //TODO we should refactor the way ClientBase and ApiTopic is created
         // to avoid cloning all customizations
         super(client.getUrl(basePath), client._fetch);
+        this.hasCustomFetch = client.hasCustomFetch;
         this.createServerError = client.createServerError;
         this.verboseErrors = client.verboseErrors;
     }

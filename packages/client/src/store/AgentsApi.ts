@@ -56,7 +56,7 @@ import {
     type WorkflowToolParametersQuery,
 } from '@vertesia/common';
 import type { VertesiaClient } from '../client.js';
-import { EventSourceProvider } from '../execute.js';
+import { resolveEventSourceOpener } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
@@ -631,8 +631,6 @@ export class AgentsApi extends ApiTopic {
         const setupStream = async (mode: 'initial' | 'reconnect' | 'resume' = 'initial') => {
             if (isClosed) return;
             try {
-                const EventSourceImpl = await EventSourceProvider();
-                if (isClosed) return;
                 const client = this.client as VertesiaClient;
                 const streamUrl = new URL(`${client.agents.baseUrl}/${id}/stream`);
 
@@ -645,17 +643,14 @@ export class AgentsApi extends ApiTopic {
                 // stream started): a stream can stay open far longer than the access token TTL,
                 // so a pinned token makes every reconnect fail with 401/403 until the retry
                 // budget is exhausted. The auth callback owns refreshing.
-                const bearerToken = client._auth ? await client._auth() : undefined;
+                const openEventSource = await resolveEventSourceOpener(client);
                 if (isClosed) return;
-                if (!bearerToken) {
+                if (!openEventSource) {
                     isClosed = true;
                     cleanup();
                     rejectFn(new Error('No auth token available'));
                     return;
                 }
-
-                const token = bearerToken.split(' ')[1];
-                streamUrl.searchParams.set('access_token', token);
 
                 if (mode === 'reconnect') {
                     console.log(
@@ -664,7 +659,7 @@ export class AgentsApi extends ApiTopic {
                 }
 
                 if (isClosed) return;
-                const sse = new EventSourceImpl(streamUrl.href);
+                const sse = openEventSource(streamUrl);
                 currentSse = sse;
                 interval = setInterval(() => {}, 1000);
 
@@ -767,19 +762,16 @@ export class AgentsApi extends ApiTopic {
         onEvent?: (event: AgentRunDetailsStreamEvent) => void,
         signal?: AbortSignal,
     ): Promise<void> {
-        const EventSourceImpl = await EventSourceProvider();
         const client = this.client as VertesiaClient;
         const streamUrl = new URL(`${client.agents.baseUrl}/${id}/details/stream`);
 
-        const bearerToken = client._auth ? await client._auth() : undefined;
-        if (!bearerToken) {
+        const openEventSource = await resolveEventSourceOpener(client);
+        if (!openEventSource) {
             throw new Error('No auth token available');
         }
-        const token = bearerToken.split(' ')[1];
-        streamUrl.searchParams.set('access_token', token);
 
         return new Promise<void>((resolve, reject) => {
-            const sse = new EventSourceImpl(streamUrl.href);
+            const sse = openEventSource(streamUrl);
             let abortHandler: (() => void) | null = null;
 
             const cleanup = () => {

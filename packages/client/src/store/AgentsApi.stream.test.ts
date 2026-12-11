@@ -492,3 +492,62 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(vi.getTimerCount()).toBe(0);
     });
 });
+
+describe('AgentsApi.streamMessages without a token', () => {
+    function eventStream(messages: CompactMessage[]): Response {
+        const body = messages.map((message) => `data: ${JSON.stringify(message)}\n\n`).join('');
+        return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('streams through the fetch of the client, as an application behind the session of the app gateway does', async () => {
+        // Given a client with a fetch of its own and no auth callback, like the client of a gateway session
+        const streamRequests: Request[] = [];
+        const fetchMock = vi.fn(async (input: Request | string, init?: RequestInit) => {
+            const request = new Request(input, init);
+            const { pathname } = new URL(request.url);
+            if (pathname.endsWith('/updates')) return Response.json({ messages: [] });
+            if (pathname.endsWith(`/${AGENT_RUN_ID}/stream`)) {
+                streamRequests.push(request);
+                return eventStream([
+                    { t: AgentMessageType.ANSWER, m: 'The Great Tit is larger.', w: 'main', ts: 1_000 },
+                    { t: AgentMessageType.COMPLETE, m: 'Conversation complete', w: 'main', ts: 2_000 },
+                ]);
+            }
+            return Response.json({ error: 'not found' }, { status: 404 });
+        });
+        const client = new VertesiaClient({
+            serverUrl: 'https://studio.example.test',
+            storeUrl: STORE_URL,
+            fetch: fetchMock as unknown as typeof fetch,
+        });
+
+        // When
+        const received: AgentMessage[] = [];
+        await client.agents.streamMessages(AGENT_RUN_ID, (message) => received.push(message));
+
+        // Then the messages arrive through that fetch, which carries the credentials instead of the URL
+        expect(received.map((message) => message.message)).toEqual([
+            'The Great Tit is larger.',
+            'Conversation complete',
+        ]);
+        expect(streamRequests).toHaveLength(1);
+        expect(new URL(streamRequests[0].url).searchParams.has('access_token')).toBe(false);
+        expect(streamRequests[0].headers.get('accept')).toBe('text/event-stream');
+    });
+
+    it('refuses a client that has neither a token nor a fetch of its own', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => Response.json({ messages: [] })),
+        );
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const client = new VertesiaClient({ serverUrl: 'https://studio.example.test', storeUrl: STORE_URL });
+
+        await expect(client.agents.streamMessages(AGENT_RUN_ID)).rejects.toThrow('No auth token available');
+    });
+});
