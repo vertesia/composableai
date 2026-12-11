@@ -16,7 +16,7 @@ interface ItemCellProps {
     description?: string;
     /** What a click on the row does; the title then becomes a button, the keyboard way to it. */
     onOpen?: () => void;
-    /** Marks shown under the id, before the title (where a shared item comes from). */
+    /** Marks shown beside the id, before the title (where an item comes from: a source system, a sharing project). */
     children?: ReactNode;
     /** Badges shown under the title, before the description (what kind of item it is: a run's `sys`, `code`). */
     badges?: ReactNode;
@@ -43,8 +43,10 @@ export function ItemCell({
             <div className="flex min-w-0 items-start gap-3">
                 {media && <div className="shrink-0">{media}</div>}
                 <div className="min-w-0 flex-1">
-                    <CopyableId id={id} href={href} topLevelNav={topLevelNav} short />
-                    {children}
+                    <div className="flex min-w-0 items-center gap-2">
+                        <CopyableId id={id} href={href} topLevelNav={topLevelNav} short />
+                        {children}
+                    </div>
                     {onOpen ? (
                         // The keyboard way to what a click on the row does (open the preview, pick the item): the
                         // row itself is not focusable, it holds other controls. A raw button: the title as text,

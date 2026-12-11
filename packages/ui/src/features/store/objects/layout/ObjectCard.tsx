@@ -5,6 +5,7 @@ import { CopyableId } from '@vertesia/ui/layout';
 import { CheckIcon } from 'lucide-react';
 import type { ChangeEvent, ReactNode } from 'react';
 import { ContentNatureIcon, objectContentType } from '../components/ContentNatureIcon';
+import { ContentSourceIcon } from '../components/ContentSourceIcon';
 import { ObjectCover } from '../components/ObjectCover';
 import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import { SharedFromBadge } from '../components/SharedFromBadge';
@@ -75,8 +76,11 @@ export function ObjectCard({ object, selected, highlighted, onOpen, select, chil
                 <CheckIcon className="absolute inset-e-3.5 top-3.5 size-4 rounded-full bg-background text-info" />
             )}
             <div className="flex min-w-0 flex-col gap-0.5 px-1 pb-1">
-                <CopyableId id={object.id} href={pageHref?.(object)} />
-                <SharedFromBadge object={object} />
+                <div className="flex min-w-0 items-center gap-2">
+                    <CopyableId id={object.id} href={pageHref?.(object)} />
+                    <ContentSourceIcon source={object.content?.source} className="size-3.5 shrink-0" />
+                    <SharedFromBadge object={object} />
+                </div>
                 {onOpen ? (
                     // A raw button: the card's title as text that opens it, which Button's base styles (centred,
                     // one line, medium weight) would not let it be.

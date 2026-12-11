@@ -1,6 +1,7 @@
 export * from './ContentDispositionButton';
 export * from './ContentNatureIcon';
 export * from './ContentOverview';
+export * from './ContentSourceIcon';
 export * from './DocumentEditingPanel';
 export * from './DocumentIcon';
 export * from './DocumentInput';

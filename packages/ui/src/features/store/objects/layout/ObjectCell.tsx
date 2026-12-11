@@ -1,5 +1,6 @@
 import type { ContentObjectItem } from '@vertesia/common';
 import { ItemCell } from '@vertesia/ui/layout';
+import { ContentSourceIcon } from '../components/ContentSourceIcon';
 import { ObjectCover } from '../components/ObjectCover';
 import { SharedFromBadge } from '../components/SharedFromBadge';
 import { useObjectPreview } from '../ObjectPreviewContext';
@@ -11,8 +12,8 @@ interface ObjectCellProps {
 }
 
 /**
- * The first cell of an object row (`ItemCell`): a 16:9 cover, then the object's id, where it is shared from,
- * its title and one line of its description.
+ * The first cell of an object row (`ItemCell`): a 16:9 cover, then the object's id with where it comes from (the
+ * system it is synced from, the project sharing it), its title and one line of its description.
  */
 export function ObjectCell({ object, onOpen }: ObjectCellProps) {
     const pageHref = useObjectPreview()?.pageHref;
@@ -35,6 +36,7 @@ export function ObjectCell({ object, onOpen }: ObjectCellProps) {
             description={description}
             onOpen={onOpen}
         >
+            <ContentSourceIcon source={object.content?.source} className="size-3.5 shrink-0" />
             <SharedFromBadge object={object} />
         </ItemCell>
     );

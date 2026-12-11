@@ -20,6 +20,20 @@ describe('ContentNatureIcon', () => {
         expect(iconOf('video/mp4')).toBe('lucide-video');
         expect(iconOf('image/jpeg')).toBe('lucide-image');
         expect(iconOf('application/pdf')).toBe('lucide-file-text');
+        expect(iconOf('text/plain')).toBe('lucide-file-text');
+    });
+
+    it('draws a spreadsheet for Excel, OpenDocument, CSV and TSV files, not a document', () => {
+        expect(iconOf('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')).toBe(
+            'lucide-file-spreadsheet',
+        );
+        expect(iconOf('application/vnd.ms-excel')).toBe('lucide-file-spreadsheet');
+        expect(iconOf('application/vnd.oasis.opendocument.spreadsheet')).toBe('lucide-file-spreadsheet');
+        expect(iconOf('text/csv')).toBe('lucide-file-spreadsheet');
+        expect(iconOf('text/tab-separated-values')).toBe('lucide-file-spreadsheet');
+        expect(iconOf('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe(
+            'lucide-file-text',
+        );
     });
 });
 

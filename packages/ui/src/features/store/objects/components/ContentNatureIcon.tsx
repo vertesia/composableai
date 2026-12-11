@@ -1,5 +1,15 @@
-import { File, FileText, Image, Music, Video } from 'lucide-react';
+import { File, FileSpreadsheet, FileText, Image, Music, Video } from 'lucide-react';
 import { FileOff } from './FileOff';
+
+/** Excel (`vnd.ms-excel`, `…spreadsheetml.sheet`), OpenDocument (`…opendocument.spreadsheet`), CSV and TSV. */
+function isSpreadsheet(contentType: string) {
+    return (
+        contentType.includes('spreadsheet') ||
+        contentType.includes('ms-excel') ||
+        contentType === 'text/csv' ||
+        contentType === 'text/tab-separated-values'
+    );
+}
 
 function natureIcon(contentType?: string | null) {
     // No file at all: the object is only its properties, data rather than a file.
@@ -8,6 +18,8 @@ function natureIcon(contentType?: string | null) {
     if (contentType.startsWith('video/')) return Video;
     if (contentType.startsWith('image/')) return Image;
     if (contentType.startsWith('audio/')) return Music;
+    // Before the documents: an xlsx's type holds "officedocument", a csv's starts with "text/".
+    if (isSpreadsheet(contentType)) return FileSpreadsheet;
     if (contentType.startsWith('text/') || contentType === 'application/pdf' || contentType.includes('document')) {
         return FileText;
     }
@@ -15,7 +27,8 @@ function natureIcon(contentType?: string | null) {
 }
 
 /**
- * An icon of what a content is (video, image, audio, document, other file), from its MIME type. Decorative.
+ * An icon of what a content is (video, image, audio, spreadsheet, document, other file), from its MIME type.
+ * Decorative.
  * `null` is an object without a file (only its properties): a crossed-out file. `undefined` is a file of an unknown
  * type, or nothing known yet: the plain file.
  */
