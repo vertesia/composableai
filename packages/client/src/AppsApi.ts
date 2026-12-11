@@ -9,6 +9,7 @@ import type {
     AppGithubConfiguration,
     AppGithubRepositoryList,
     AppGithubRepositorySetup,
+    AppGithubSourceToken,
     AppInspectionResult,
     AppInstallation,
     AppInstallationKind,
@@ -274,6 +275,14 @@ export default class AppsApi extends ApiTopic {
      */
     getGithubConfiguration(): Promise<AppGithubConfiguration> {
         return this.get('/source-providers/github');
+    }
+
+    /**
+     * Issue repository-scoped GitHub source credentials for an app. Requires app:manage in its
+     * development project. Keep the token out of logs; call again after expires_at to reauthorize.
+     */
+    createGithubSourceToken(appIdOrName: string): Promise<AppGithubSourceToken> {
+        return this.post(`/${encodeURIComponent(appIdOrName)}/source-token`, { retryPolicy: false });
     }
 
     /**

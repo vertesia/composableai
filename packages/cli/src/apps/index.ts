@@ -20,6 +20,7 @@ import {
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
 import { registerAppPermissionsCommands } from './permissions.js';
+import { registerAppSourceTokenCommand } from './source-token.js';
 import { registerAppVersionCommands } from './versions.js';
 
 const exampleManifest: AppManifestData = {
@@ -356,4 +357,5 @@ ${JSON.stringify(exampleManifest, null, 2)}
     registerAppVersionCommands(apps, program);
     registerAppPermissionsCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
+    registerAppSourceTokenCommand(apps, program);
 }
