@@ -106,6 +106,7 @@ import {
     AppGithubRepositorySchema,
     AppGithubRepositorySetupQuerySchema,
     AppGithubRepositorySetupSchema,
+    AppGithubSourceTokenSchema,
     AppInspectionCapabilityReportSchema,
     AppInspectionIssueSchema,
     AppInspectionResultSchema,
@@ -2613,6 +2614,7 @@ const APP_LIFECYCLE_SCHEMAS = {
     AppRepoDocumentCommit: AppRepoDocumentCommitSchema,
     AppVersionGitSource: AppVersionGitSourceSchema,
     AppGithubConfiguration: AppGithubConfigurationSchema,
+    AppGithubSourceToken: AppGithubSourceTokenSchema,
     StartAppGithubAuthorizationResponse: StartAppGithubAuthorizationResponseSchema,
     ExchangeAppGithubAuthorizationRequest: ExchangeAppGithubAuthorizationRequestSchema,
     AppGithubRepositoriesQuery: AppGithubRepositoriesQuerySchema,
@@ -2964,6 +2966,7 @@ const API_SCHEMAS: Readonly<Record<string, z.ZodType>> = mergeComponentGroups(AP
  * objects, so a body carrying an undeclared property is rejected rather than quietly accepted.
  */
 const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
+    'AppGithubSourceToken',
     'TokenUpgradeRequest',
     'TokenUpgradeResponse',
     'TokenUpgradeErrorResponse',

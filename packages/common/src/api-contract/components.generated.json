@@ -25081,6 +25081,40 @@
       "enabled"
     ]
   },
+  "AppGithubSourceToken": {
+    "type": "object",
+    "properties": {
+      "token": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Secret GitHub installation token. Do not log or cache it."
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Expiry supplied by GitHub, normally one hour after issuance."
+      },
+      "repository": {
+        "type": "string",
+        "description": "Verified owner/name repository bound to the target app."
+      },
+      "repository_url": {
+        "type": "string",
+        "format": "uri",
+        "description": "HTTPS clone URL without credentials."
+      },
+      "default_branch": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "token",
+      "expires_at",
+      "repository",
+      "repository_url"
+    ],
+    "additionalProperties": false
+  },
   "StartAppGithubAuthorizationResponse": {
     "type": "object",
     "properties": {
