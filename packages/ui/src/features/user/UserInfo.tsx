@@ -84,6 +84,24 @@ interface InfoProps {
     size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 }
 
+/**
+ * Someone an agent acts for: their avatar, with the agent's mark (a cloud) at its bottom corner, as a status dot
+ * sits on an avatar. Who first, then by what means; the tooltip says it in words.
+ */
+function AgentBadge({ size = 'md', children }: { size?: InfoProps['size']; children: ReactNode }) {
+    const badgeSize = size === 'sm' ? 'size-3' : size === 'md' ? 'size-3.5' : 'size-4';
+    return (
+        <span className="relative inline-flex shrink-0">
+            {children}
+            <span
+                className={`absolute -inset-e-0.5 -bottom-0.5 flex ${badgeSize} items-center justify-center rounded-full bg-info p-px text-info ring-2 ring-background`}
+            >
+                <CloudIcon className="size-full" />
+            </span>
+        </span>
+    );
+}
+
 function SystemAvatar({ showTitle = false, size = 'md' }: InfoProps) {
     const { t } = useUITranslation();
     return (
@@ -155,14 +173,9 @@ function EmailAgentAvatar({ email, showTitle = false, size = 'md' }: EmailAgentA
     return (
         <UserPopoverPanel title={'Email Agent'} description={description}>
             <div className="flex items-center gap-2">
-                <div className="flex items-center -space-x-2">
-                    <CloudAvatar
-                        size={size}
-                        color="bg-attention text-attention"
-                        className="border-2 border-background"
-                    />
-                    <Avatar name={email} size={size} className="border-2 border-background" />
-                </div>
+                <AgentBadge size={size}>
+                    <Avatar name={email} size={size} />
+                </AgentBadge>
                 {showTitle && <div className="text-sm font-semibold truncate">Agent&#8194;({email})</div>}
             </div>
         </UserPopoverPanel>
@@ -236,25 +249,18 @@ function AgentAvatar({
     return (
         <UserPopoverPanel title={_title} description={description}>
             <div className="flex items-center gap-2">
-                <div className="flex items-center -space-x-2">
-                    <CloudAvatar size={size} color="bg-info text-info" className="border-2 border-background" />
-                    {user && (
-                        <Avatar
-                            src={user.picture}
-                            name={user.name}
-                            size={size}
-                            className="border-2 border-background"
-                        />
-                    )}
-                    {apiKey && (
-                        <Avatar
-                            name="API"
-                            color="bg-secondary text-secondary"
-                            size={size}
-                            className="border-2 border-background"
-                        />
-                    )}
-                </div>
+                {/* The person or key it acts for, with the agent's mark; the agent alone without one. */}
+                {user ? (
+                    <AgentBadge size={size}>
+                        <Avatar src={user.picture} name={user.name} size={size} />
+                    </AgentBadge>
+                ) : apiKey ? (
+                    <AgentBadge size={size}>
+                        <Avatar name="API" color="bg-secondary text-secondary" size={size} />
+                    </AgentBadge>
+                ) : (
+                    <CloudAvatar size={size} color="bg-info text-info" />
+                )}
                 {showTitle && (
                     <div className="text-sm font-semibold truncate">
                         {user
