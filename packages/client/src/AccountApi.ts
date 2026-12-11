@@ -8,6 +8,7 @@ import type {
     InviteUserResponsePayload,
     OnboardingProgress,
     ProjectRef,
+    StripeBillingStatusResponse,
     UpdateAccountPayload,
     User,
     UserInviteToken,
@@ -99,5 +100,15 @@ export default class AccountApi extends ApiTopic {
      */
     onboardingProgress(): Promise<OnboardingProgress> {
         return this.get('/onboarding');
+    }
+
+    /**
+     * Get the Stripe billing status of the current account.
+     *
+     * @deprecated Stripe billing is no longer offered. The endpoint stays available for existing callers and may be
+     * removed in a future release.
+     */
+    getStripeBillingStatus(): Promise<StripeBillingStatusResponse> {
+        return this.get('/stripe-billing-status');
     }
 }

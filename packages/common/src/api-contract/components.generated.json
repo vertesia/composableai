@@ -912,6 +912,9 @@
     "properties": {
       "method": {
         "$ref": "#/components/schemas/BillingMethod"
+      },
+      "stripe_customer_id": {
+        "type": "string"
       }
     },
     "required": [
@@ -922,6 +925,7 @@
   "BillingMethod": {
     "type": "string",
     "enum": [
+      "stripe",
       "invoice"
     ]
   },
@@ -1043,6 +1047,85 @@
       }
     },
     "additionalProperties": false
+  },
+  "StripeBillingEnabled": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "const": "enabled"
+      },
+      "billing_method": {
+        "type": "string",
+        "const": "stripe"
+      },
+      "portal_url": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Interactive billing portal URL; null for account API keys."
+      }
+    },
+    "required": [
+      "status",
+      "billing_method",
+      "portal_url"
+    ],
+    "additionalProperties": false
+  },
+  "StripeBillingDisabled": {
+    "type": "object",
+    "properties": {
+      "status": {
+        "type": "string",
+        "const": "disabled"
+      },
+      "billing_method": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/BillingMethod"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "reason": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "status",
+      "billing_method",
+      "reason"
+    ],
+    "additionalProperties": false
+  },
+  "StripeBillingStatusResponse": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/StripeBillingEnabled"
+      },
+      {
+        "$ref": "#/components/schemas/StripeBillingDisabled"
+      }
+    ],
+    "discriminator": {
+      "propertyName": "status",
+      "mapping": {
+        "enabled": "#/components/schemas/StripeBillingEnabled",
+        "disabled": "#/components/schemas/StripeBillingDisabled"
+      }
+    },
+    "type": "object",
+    "required": [
+      "status"
+    ]
   },
   "ApiKeyListQuery": {
     "type": "object",

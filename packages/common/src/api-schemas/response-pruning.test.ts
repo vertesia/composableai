@@ -23,7 +23,7 @@ const ACCOUNT: ApiComponentType<'Account'> = {
     onboarding: { completed: true, completed_at: '2026-07-29T10:00:00.000Z' },
     datacenter: 'gcp',
     account_type: AccountType.customer,
-    billing: { method: BillingMethod.invoice },
+    billing: { method: BillingMethod.stripe, stripe_customer_id: 'cus_1' },
     feature_flags: { new_editor: true, beta_agents: 'on' },
     created_by: 'u1',
     updated_by: 'u1',
@@ -134,31 +134,21 @@ describe('pruneAndValidateApiResponse is the sound entry point for untyped paylo
 
 describe('response pruning through structural schema features', () => {
     it('follows the discriminator to the matching union branch', () => {
-        const ref = (name: string) => `#/components/schemas/${name}`;
-        const branch = (status: string, field: string): JsonObject => ({
-            type: 'object',
-            properties: { status: { const: status }, [field]: { type: 'string' } },
-            required: ['status', field],
-            additionalProperties: false,
-        });
-        const components: Record<string, JsonObject> = {
-            Status: {
-                oneOf: [{ $ref: ref('Enabled') }, { $ref: ref('Disabled') }],
-                discriminator: {
-                    propertyName: 'status',
-                    mapping: { enabled: ref('Enabled'), disabled: ref('Disabled') },
-                },
-            },
-            Enabled: branch('enabled', 'url'),
-            Disabled: branch('disabled', 'reason'),
-        };
-        const statusRef = { $ref: ref('Status') };
+        const enabled = pruneApiResponse('StripeBillingStatusResponse', {
+            status: 'enabled',
+            billing_method: 'stripe',
+            portal_url: 'https://billing',
+            internal_session_id: 'leak',
+        } as never);
+        expect(enabled).toEqual({ status: 'enabled', billing_method: 'stripe', portal_url: 'https://billing' });
 
-        const enabled = pruneToSchema({ status: 'enabled', url: 'https://x', internal: 'leak' }, statusRef, components);
-        expect(enabled).toEqual({ status: 'enabled', url: 'https://x' });
-
-        const disabled = pruneToSchema({ status: 'disabled', reason: 'none', internal: 'leak' }, statusRef, components);
-        expect(disabled).toEqual({ status: 'disabled', reason: 'none' });
+        const disabled = pruneApiResponse('StripeBillingStatusResponse', {
+            status: 'disabled',
+            billing_method: null,
+            reason: 'No billing method',
+            internal_trace: 'leak',
+        } as never);
+        expect(disabled).toEqual({ status: 'disabled', billing_method: null, reason: 'No billing method' });
     });
 
     it('prunes inside arrays', () => {

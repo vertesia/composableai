@@ -40,6 +40,7 @@ export const QuotaTierSchema = z.enum(QuotaTier).meta({
 export const AccountBillingSchema = z
     .object({
         method: BillingMethodSchema,
+        stripe_customer_id: z.string().optional(),
     })
     .meta({ id: 'AccountBilling' });
 
@@ -112,6 +113,36 @@ export const UpdateAccountPayloadSchema = z
     })
     .meta({ id: 'UpdateAccountPayload' });
 
+/** Stripe billing status. Account API keys receive status without a billing portal session. */
+export const StripeBillingEnabledSchema = z
+    .object({
+        status: z.literal('enabled'),
+        /**
+         * Only ever `stripe`. The handler returns the enabled branch exclusively after checking
+         * `account.billing.method === BillingMethod.stripe`, so widening this to the full enum
+         * would describe states the server cannot produce.
+         */
+        billing_method: z.literal(BillingMethod.stripe),
+        portal_url: z
+            .string()
+            .nullable()
+            .meta({ description: 'Interactive billing portal URL; null for account API keys.' }),
+    })
+    .meta({ id: 'StripeBillingEnabled' });
+
+export const StripeBillingDisabledSchema = z
+    .object({
+        status: z.literal('disabled'),
+        billing_method: BillingMethodSchema.nullable(),
+        reason: z.string(),
+    })
+    .meta({ id: 'StripeBillingDisabled' });
+
+export const StripeBillingStatusResponseSchema = z
+    .discriminatedUnion('status', [StripeBillingEnabledSchema, StripeBillingDisabledSchema])
+    .meta({ id: 'StripeBillingStatusResponse' });
+
 export type AccountBillingFromSchema = Wire.AccountBillingFromSchema;
 export type AccountFromSchema = Wire.AccountFromSchema;
 export type UpdateAccountPayloadFromSchema = Wire.UpdateAccountPayloadFromSchema;
+export type StripeBillingStatusResponseFromSchema = Wire.StripeBillingStatusResponseFromSchema;

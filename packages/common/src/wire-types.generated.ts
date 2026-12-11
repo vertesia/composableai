@@ -204,6 +204,7 @@ export type SystemRoleDefinitionFromSchema = {
 export type SystemRoleDefinitionArrayFromSchema = SystemRoleDefinitionFromSchema[];
 export type AccountBillingFromSchema = {
     method: (typeof BillingMethod)[keyof typeof BillingMethod];
+    stripe_customer_id?: string | undefined;
 };
 export type AccountFromSchema = {
     id: string;
@@ -231,6 +232,7 @@ export type UpdateAccountPayloadFromSchema = {
     email_domains?: string[] | undefined;
     billing?: AccountBillingFromSchema | undefined;
 };
+export type StripeBillingStatusResponseFromSchema = StripeBillingEnabled | StripeBillingDisabled;
 export type ApiKeyListQueryFromSchema = {
     level?: 'account' | 'project' | undefined;
 };
@@ -5837,6 +5839,25 @@ export type UpdateExecutionRunPayload = {
     updated_by?: string | undefined;
     workflow?: ExecutionRunWorkflow | undefined;
     interaction?: string | undefined;
+};
+/**
+ * Stripe billing status, derived from `StripeBillingStatusResponseSchema`.
+ *
+ * A real discriminated union rather than the flat object this used to be: the server sets
+ * `portal_url` only when enabled and `reason` only when disabled, and the flat shape gave every
+ * generated client two unrelated optionals with no way to tell which was populated. Narrowing on
+ * `status` now tells TypeScript which fields exist.
+ */
+export type StripeBillingStatusResponse = StripeBillingStatusResponseFromSchema;
+export type StripeBillingEnabled = {
+    status: 'enabled';
+    billing_method: (typeof BillingMethod)['stripe'];
+    portal_url: string | null;
+};
+export type StripeBillingDisabled = {
+    status: 'disabled';
+    billing_method: (typeof BillingMethod)[keyof typeof BillingMethod] | null;
+    reason: string;
 };
 /** How a project signs its workflow notifications: with one secret of its own, or not at all. */
 export type NotificationSigning = {
@@ -13025,6 +13046,7 @@ export interface ApiComponentTypes {
     PermissionArray: PermissionArray;
     Account: AccountFromSchema;
     UpdateAccountPayload: UpdateAccountPayloadFromSchema;
+    StripeBillingStatusResponse: StripeBillingStatusResponseFromSchema;
     ApiKeyListQuery: ApiKeyListQueryFromSchema;
     QuotaStandingResponse: QuotaStandingResponseFromSchema;
     QuotaTierResponse: QuotaTierResponseFromSchema;

@@ -68,6 +68,7 @@ export * from './integrations.js';
 export * from './interaction.js';
 export * from './json.js';
 export * from './json-schema.js';
+export * from './meters.js';
 export * from './model_utility.js';
 export * from './notification-signing.js';
 export * from './notifications.js';

@@ -18,6 +18,7 @@ export enum Datacenters {
 }
 
 export enum BillingMethod {
+    stripe = 'stripe',
     invoice = 'invoice',
 }
 

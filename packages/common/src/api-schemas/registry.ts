@@ -48,7 +48,7 @@ import {
     RoleDefinitionArraySchema,
     SystemRoleDefinitionArraySchema,
 } from './access-control.js';
-import { AccountSchema, UpdateAccountPayloadSchema } from './account.js';
+import { AccountSchema, StripeBillingStatusResponseSchema, UpdateAccountPayloadSchema } from './account.js';
 import { type JsonObject, toOpenApiComponents } from './adapter.js';
 import * as AgentCommunicationSchemas from './agent-communication.js';
 import * as AgentRunSchemas from './agent-runs.js';
@@ -954,7 +954,7 @@ import * as WorkflowRunSchemas from './workflow-runs.js';
  * Endpoint-level API schemas, keyed by the OpenAPI component name they publish under.
  *
  * Schemas referenced directly by an endpoint belong here. Nested schemas carrying an id
- * (`AccountBilling`) are hoisted into components automatically by the
+ * (`AccountBilling`, the Stripe union members) are hoisted into components automatically by the
  * adapter, so listing them here would be redundant.
  *
  * Entries named by no endpoint are roots or leaves referenced by another registered component.
@@ -976,6 +976,7 @@ const IAM_AND_ACCOUNT_SCHEMAS = {
     PermissionArray: PermissionArraySchema,
     Account: AccountSchema,
     UpdateAccountPayload: UpdateAccountPayloadSchema,
+    StripeBillingStatusResponse: StripeBillingStatusResponseSchema,
     ApiKeyListQuery: ApiKeyListQuerySchema,
     QuotaStandingResponse: QuotaStandingResponseSchema,
     QuotaTierResponse: QuotaTierResponseSchema,
@@ -3110,6 +3111,8 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'Account',
     'AccountBilling',
     'UpdateAccountPayload',
+    'StripeBillingEnabled',
+    'StripeBillingDisabled',
     // STS token contracts. The request root is a discriminated union; its six object branches and
     // both response objects are the closed components that carry the property policy.
     'ApiKeyTokenRequest',

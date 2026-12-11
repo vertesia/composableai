@@ -96,6 +96,10 @@ interface Checks {
         W.UpdateAccountPayloadFromSchema,
         z.infer<typeof import('./api-schemas/account.js').UpdateAccountPayloadSchema>
     >;
+    StripeBillingStatusResponseFromSchema: Same<
+        W.StripeBillingStatusResponseFromSchema,
+        z.infer<typeof import('./api-schemas/account.js').StripeBillingStatusResponseSchema>
+    >;
     ApiKeyListQueryFromSchema: Same<
         W.ApiKeyListQueryFromSchema,
         z.infer<typeof import('./api-schemas/apikey.js').ApiKeyListQuerySchema>
@@ -2491,6 +2495,18 @@ interface Checks {
     UpdateExecutionRunPayload: Same<
         W.UpdateExecutionRunPayload,
         z.infer<typeof import('./api-schemas/interaction.js').UpdateExecutionRunPayloadSchema>
+    >;
+    StripeBillingStatusResponse: Same<
+        W.StripeBillingStatusResponse,
+        z.infer<typeof import('./api-schemas/account.js').StripeBillingStatusResponseSchema>
+    >;
+    StripeBillingEnabled: Same<
+        W.StripeBillingEnabled,
+        z.infer<typeof import('./api-schemas/account.js').StripeBillingEnabledSchema>
+    >;
+    StripeBillingDisabled: Same<
+        W.StripeBillingDisabled,
+        z.infer<typeof import('./api-schemas/account.js').StripeBillingDisabledSchema>
     >;
     NotificationSigning: Same<
         W.NotificationSigning,
@@ -5984,6 +6000,10 @@ interface Checks {
     'component:UpdateAccountPayload': Same<
         W.ApiComponentTypes['UpdateAccountPayload'],
         z.infer<typeof import('./api-schemas/account.js').UpdateAccountPayloadSchema>
+    >;
+    'component:StripeBillingStatusResponse': Same<
+        W.ApiComponentTypes['StripeBillingStatusResponse'],
+        z.infer<typeof import('./api-schemas/account.js').StripeBillingStatusResponseSchema>
     >;
     'component:ApiKeyListQuery': Same<
         W.ApiComponentTypes['ApiKeyListQuery'],
@@ -12218,6 +12238,7 @@ const checks: Checks = {
     AccountBillingFromSchema: true,
     AccountFromSchema: true,
     UpdateAccountPayloadFromSchema: true,
+    StripeBillingStatusResponseFromSchema: true,
     ApiKeyListQueryFromSchema: true,
     ProjectRefArrayFromSchema: true,
     ApiKeyFromSchema: true,
@@ -12874,6 +12895,9 @@ const checks: Checks = {
     ResolvedRuntimeConfig: true,
     ResolvedInteractionExecutionInfo: true,
     UpdateExecutionRunPayload: true,
+    StripeBillingStatusResponse: true,
+    StripeBillingEnabled: true,
+    StripeBillingDisabled: true,
     NotificationSigning: true,
     NotificationSigningMutationResponse: true,
     NotificationKind: true,
@@ -13830,6 +13854,7 @@ const checks: Checks = {
     'component:PermissionArray': true,
     'component:Account': true,
     'component:UpdateAccountPayload': true,
+    'component:StripeBillingStatusResponse': true,
     'component:ApiKeyListQuery': true,
     'component:QuotaStandingResponse': true,
     'component:QuotaTierResponse': true,
@@ -15387,6 +15412,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3189);
+        expect(Object.keys(checks)).toHaveLength(3194);
     });
 });
