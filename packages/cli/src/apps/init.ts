@@ -301,13 +301,11 @@ async function linkProject(
     }
 
     // Before installing: the server gives an installation the app's OAuth client only when the app has one then.
-    let saved = false;
     if (hasLocalhostCallback(app)) {
         step('The app signs in from localhost');
     } else {
         try {
             app = await saveCallbacks(client, app, [...appCallbacks(app), LOCALHOST_CALLBACK]);
-            saved = true;
             step(`Callback ${LOCALHOST_CALLBACK} added`);
         } catch (error: unknown) {
             complete = false;
@@ -350,17 +348,7 @@ async function linkProject(
     }
 
     // The installation's own client, kept by older installations, comes first: the server signs them in with it.
-    let registration = await appRegistration(client, app);
-    if (!installation?.oauth_client_id && !registration && !saved) {
-        // An app saved before the shared client existed has none: saving its callbacks again provisions it, when
-        // this user publishes the app. Otherwise the hint below applies.
-        try {
-            app = await saveCallbacks(client, app, appCallbacks(app));
-            registration = await appRegistration(client, app);
-        } catch {
-            // Reported below as a client ID this command cannot read.
-        }
-    }
+    const registration = await appRegistration(client, app);
     const clientId = installation?.oauth_client_id ?? registration?.client_id;
     if (!clientId) {
         complete = false;
@@ -404,19 +392,6 @@ async function linkProject(
         if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
     }
 
-    // Every setting the app needs, whether or not it is written: an exported variable overrides a matching file too.
-    const effective: Record<string, string> = { ...wanted, VITE_APP_NAME: name };
-    for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
-        effective[key] = answers[variable];
-    }
-    const overridden = exportedOverrides(effective);
-    if (overridden.length) {
-        complete = false;
-        warn(
-            `Your environment sets ${overridden.join(', ')}, which Vite uses instead of .env.app.local: unset ` +
-                'them before running pnpm dev.',
-        );
-    }
     const merge = mergeEnv(localContent, wanted);
     if (merge.written.length) {
         await writeFile(localFile, merge.content, 'utf8');
@@ -431,26 +406,6 @@ async function linkProject(
         );
     }
     return { complete };
-}
-
-/**
- * Vite gives a VITE_APP_NAME already in the environment (exported by the shell or direnv) precedence over both env
- * files: linking another app than the one the UI opens would configure the wrong app.
- */
-export function assertExportedAppName(name: string, env: NodeJS.ProcessEnv = process.env): void {
-    // An empty export hides the name too: Vite uses it as it is.
-    const exported = env.VITE_APP_NAME;
-    if (exported !== undefined && exported !== name) {
-        throw new Error(
-            `VITE_APP_NAME=${exported} is set in your environment, and Vite opens that app instead of ${name}: ` +
-                'unset it, or link that app.',
-        );
-    }
-}
-
-/** The settings that a variable of the environment overrides, as Vite reads it before both env files. */
-export function exportedOverrides(wanted: Record<string, string>, env: NodeJS.ProcessEnv = process.env): string[] {
-    return Object.keys(wanted).filter((key) => env[key] !== undefined && env[key] !== wanted[key]);
 }
 
 function existingAppHint(name: string): string {
@@ -477,7 +432,6 @@ export async function initApp(program: Command, nameArg: string | undefined, opt
         if (options.yes || !process.stdin.isTTY) throw new Error('Pass the app name: vertesia apps local init <name>.');
         name = await promptName();
     }
-    assertExportedAppName(name);
     const invalid = validateProjectName(name);
     if (invalid) throw new Error(invalid);
 
@@ -570,7 +524,6 @@ export async function linkApp(program: Command, nameArg: string | undefined, opt
             `No VITE_APP_NAME in ${path.join(dir, '.env.app')}: pass the app name, which link writes into .env.app.local.`,
         );
     }
-    assertExportedAppName(name);
     // The UI looks for VITE_APP_NAME among the apps the client grants: another app's client signs in to Access Denied.
     if (localName && name !== localName) {
         throw new Error(
