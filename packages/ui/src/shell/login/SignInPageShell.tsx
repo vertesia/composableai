@@ -50,7 +50,7 @@ export function SignInPageShell({
                 {footer ? (
                     <p className="mt-10 text-xs text-muted">{footer}</p>
                 ) : (
-                    <div className="flex items-center gap-5 mt-10 text-xs text-muted">
+                    <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 mt-10 text-xs text-muted">
                         <a href="https://vertesiahq.com/privacy" className="hover:text-foreground transition">
                             {t('auth.privacyPolicy')}
                         </a>
