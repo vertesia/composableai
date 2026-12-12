@@ -53,12 +53,12 @@ export const FusionRoutingTierSchema = z.enum(['fast', 'balanced', 'frontier']).
     description: 'Capability and cost tier assigned to a Fusion candidate entry.',
 });
 
-export const FusionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0']).meta({
+export const FusionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0', 'llm_v0']).meta({
     id: 'FusionScorer',
     description:
         'Scoring algorithm used by a Fusion router environment to rank candidates. `heuristic_v0` uses ' +
-        'rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer trained on ' +
-        'held-out multi-model benchmarks.',
+        'rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a ' +
+        'fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`).',
 });
 
 export const FusionEnvEntryConfigSchema = z
@@ -111,6 +111,25 @@ export const FusionEnvConfigSchema = z
             .optional(),
         failover: z.boolean().optional(),
         scorer: FusionScorerSchema.optional(),
+        router_model: z
+            .string()
+            .meta({
+                description:
+                    'Optional backing model (`{environment_id}/{model_id}`) used as the Turn-0 classifier when ' +
+                    '`scorer` is `llm_v0`. Defaults to the first `fast`-tier entry when omitted.',
+            })
+            .optional(),
+        router_timeout_ms: z
+            .number()
+            .int()
+            .min(200)
+            .max(15_000)
+            .meta({
+                description:
+                    'Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` ' +
+                    '(default 2500).',
+            })
+            .optional(),
     })
     .meta({
         id: 'FusionEnvConfig',

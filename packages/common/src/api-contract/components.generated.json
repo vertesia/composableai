@@ -11613,6 +11613,16 @@
       },
       "scorer": {
         "$ref": "#/components/schemas/FusionScorer"
+      },
+      "router_model": {
+        "type": "string",
+        "description": "Optional backing model (`{environment_id}/{model_id}`) used as the Turn-0 classifier when `scorer` is `llm_v0`. Defaults to the first `fast`-tier entry when omitted."
+      },
+      "router_timeout_ms": {
+        "type": "integer",
+        "minimum": 200,
+        "maximum": 15000,
+        "description": "Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` (default 2500)."
       }
     },
     "additionalProperties": false,
@@ -11675,9 +11685,10 @@
     "type": "string",
     "enum": [
       "heuristic_v0",
-      "logistic_v0"
+      "logistic_v0",
+      "llm_v0"
     ],
-    "description": "Scoring algorithm used by a Fusion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer trained on held-out multi-model benchmarks."
+    "description": "Scoring algorithm used by a Fusion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`)."
   },
   "ExecutionEnvironmentConfigUpdatePayload": {
     "type": "object",

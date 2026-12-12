@@ -4650,7 +4650,7 @@ export type MediatorEnvConfig = {
 };
 export type FusionOptimizationGoal = 'eco' | 'balanced' | 'max';
 export type FusionRoutingTier = 'fast' | 'balanced' | 'frontier';
-export type FusionScorer = 'heuristic_v0' | 'logistic_v0';
+export type FusionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
 export type FusionEnvEntryConfig = {
     model: string;
     profile_id?: string | undefined;
@@ -4666,6 +4666,8 @@ export type FusionEnvConfig = {
     default_model?: string | undefined;
     failover?: boolean | undefined;
     scorer?: FusionScorer | undefined;
+    router_model?: string | undefined;
+    router_timeout_ms?: number | undefined;
 };
 export type ExecutionEnvironmentSettings = {
     default_headers?: StringValueMap | undefined;
