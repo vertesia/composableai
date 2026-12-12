@@ -4649,6 +4649,7 @@ export type MediatorEnvConfig = {
     model_options?: TextFallbackOptions | undefined;
 };
 export type FusionOptimizationGoal = 'eco' | 'balanced' | 'max';
+export type FusionRoutingMode = 'model_and_effort' | 'effort_only';
 export type FusionRoutingTier = 'fast' | 'balanced' | 'frontier';
 export type FusionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
 export type FusionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
@@ -4663,6 +4664,7 @@ export type FusionEnvEntryConfig = {
     strengths?: FusionTaskDomain[] | undefined;
 };
 export type FusionEnvConfig = {
+    mode?: FusionRoutingMode | undefined;
     entries?: FusionEnvEntryConfig[] | undefined;
     goal?: FusionOptimizationGoal | undefined;
     default_model?: string | undefined;

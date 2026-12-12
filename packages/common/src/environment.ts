@@ -79,6 +79,8 @@ export type MediatorEnvConfig = Wire.MediatorEnvConfig;
 
 export type FusionOptimizationGoal = Wire.FusionOptimizationGoal;
 
+export type FusionRoutingMode = Wire.FusionRoutingMode;
+
 export type FusionRoutingTier = Wire.FusionRoutingTier;
 
 export type FusionTaskDomain = Wire.FusionTaskDomain;

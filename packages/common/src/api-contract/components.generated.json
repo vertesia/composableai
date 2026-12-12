@@ -11595,6 +11595,9 @@
   "FusionEnvConfig": {
     "type": "object",
     "properties": {
+      "mode": {
+        "$ref": "#/components/schemas/FusionRoutingMode"
+      },
       "entries": {
         "type": "array",
         "items": {
@@ -11627,6 +11630,14 @@
     },
     "additionalProperties": false,
     "description": "Configuration for dynamic Pareto-optimizing Fusion router environments."
+  },
+  "FusionRoutingMode": {
+    "type": "string",
+    "enum": [
+      "model_and_effort",
+      "effort_only"
+    ],
+    "description": "Controls whether Fusion modulates both model selection and reasoning effort (`model_and_effort`, default) or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`)."
   },
   "FusionEnvEntryConfig": {
     "type": "object",

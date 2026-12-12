@@ -115,8 +115,16 @@ export const FusionEnvEntryConfigSchema = z
     })
     .meta({ id: 'FusionEnvEntryConfig' });
 
+export const FusionRoutingModeSchema = z.enum(['model_and_effort', 'effort_only']).meta({
+    id: 'FusionRoutingMode',
+    description:
+        'Controls whether Fusion modulates both model selection and reasoning effort (`model_and_effort`, default) ' +
+        'or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`).',
+});
+
 export const FusionEnvConfigSchema = z
     .strictObject({
+        mode: FusionRoutingModeSchema.optional(),
         entries: z.array(FusionEnvEntryConfigSchema).optional(),
         goal: FusionOptimizationGoalSchema.optional(),
         default_model: z
