@@ -71,10 +71,9 @@ export type VertesiaClientProps = {
      * This is used to determine the API backend. It should not include the protocol. For more
      * advanced configurations, use `serverUrl` and `storeUrl` instead.
      *
-     * @example api.vertesia.io
      * @example api.us1.vertesia.io
      * @example api-preview.eu1.vertesia.io
-     * @default api.vertesia.io
+     * @default api.us1.vertesia.io
      * @since 0.52.0
      */
     site?:
@@ -199,7 +198,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
 
     constructor(
         opts: VertesiaClientProps = {
-            site: 'api.vertesia.io',
+            site: 'api.us1.vertesia.io',
         },
     ) {
         warnUnknownOptions('VertesiaClient', opts, KNOWN_CLIENT_OPTIONS);
@@ -611,7 +610,7 @@ function getRuntimeStsUrl() {
 
 export function decodeEndpoints(endpoints: string | Record<string, string> | undefined): Record<string, string> {
     if (!endpoints) {
-        return getEndpointsFromDomain('api.vertesia.io');
+        return getEndpointsFromDomain('api.us1.vertesia.io');
     }
     if (typeof endpoints === 'string') {
         return getEndpointsFromDomain(endpoints);
