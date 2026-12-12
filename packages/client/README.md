@@ -19,7 +19,7 @@ import { VertesiaClient } from "@vertesia/client";
 
 // Using an API key
 const client = new VertesiaClient({
-  site: "api.vertesia.io",
+  site: "api.us1.vertesia.io",
     // API key for authentication
   apikey: "sk-your-api-key",
 });
@@ -30,7 +30,7 @@ const client = new VertesiaClient({
 ```typescript
 const client = new VertesiaClient({
   // The Vertesia site to connect to
-  site: "api.vertesia.io", // or "api-preview.vertesia.io", "api.us1.vertesia.io", "api-preview.eu1.vertesia.io"
+  site: "api.us1.vertesia.io", // or "api-preview.us1.vertesia.io", "api.eu1.vertesia.io", "api-preview.eu1.vertesia.io"
 
   // Or use custom URLs
   serverUrl: "https://custom-api.example.com",

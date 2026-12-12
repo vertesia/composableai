@@ -111,7 +111,7 @@
       "choices": [
         {
           "title": "Global (us1)",
-          "description": "Default region — api.vertesia.io / sts.vertesia.io",
+          "description": "Default region — api.us1.vertesia.io / sts.vertesia.io",
           "value": "us1"
         },
         {
@@ -149,7 +149,7 @@
       "from": "REGION",
       "transform": "map",
       "map": {
-        "us1": "https://api.vertesia.io",
+        "us1": "https://api.us1.vertesia.io",
         "eu1": "https://api.eu1.vertesia.io",
         "dev1": "https://api.dev1.vertesia.io",
         "dev2": "https://api.dev2.vertesia.io"
@@ -159,7 +159,7 @@
       "from": "REGION",
       "transform": "map",
       "map": {
-        "us1": "https://api.vertesia.io",
+        "us1": "https://api.us1.vertesia.io",
         "eu1": "https://api.eu1.vertesia.io",
         "dev1": "https://api.dev1.vertesia.io",
         "dev2": "https://api.dev2.vertesia.io"

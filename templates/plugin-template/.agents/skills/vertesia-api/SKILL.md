@@ -235,7 +235,7 @@ When creating the client directly (outside Vertesia host):
 import { VertesiaClient } from "@vertesia/client";
 
 const client = new VertesiaClient({
-    site: 'api.vertesia.io',  // or 'api-preview.vertesia.io'
+    site: 'api.us1.vertesia.io',  // or 'api-preview.us1.vertesia.io'
     apikey: 'your-api-key',
     sessionTags: ['your-session-tag'],
 });
