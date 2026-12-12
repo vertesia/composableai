@@ -11656,6 +11656,13 @@
       "supports_multimodal": {
         "type": "boolean",
         "description": "Optional explicit override indicating whether this candidate accepts multimodal inputs."
+      },
+      "strengths": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FusionTaskDomain"
+        },
+        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), used by Fusion external scoring to break within-tier ties without baking model names into the router."
       }
     },
     "required": [
@@ -11671,6 +11678,18 @@
       "frontier"
     ],
     "description": "Capability and cost tier assigned to a Fusion candidate entry."
+  },
+  "FusionTaskDomain": {
+    "type": "string",
+    "enum": [
+      "factual",
+      "coding",
+      "doc_research",
+      "quant_math",
+      "writing",
+      "legal_security"
+    ],
+    "description": "Model-agnostic task domain signal emitted by a Fusion router and matched against external candidate capability calibration."
   },
   "FusionOptimizationGoal": {
     "type": "string",

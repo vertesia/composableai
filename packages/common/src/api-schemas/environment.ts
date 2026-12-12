@@ -53,6 +53,15 @@ export const FusionRoutingTierSchema = z.enum(['fast', 'balanced', 'frontier']).
     description: 'Capability and cost tier assigned to a Fusion candidate entry.',
 });
 
+export const FusionTaskDomainSchema = z
+    .enum(['factual', 'coding', 'doc_research', 'quant_math', 'writing', 'legal_security'])
+    .meta({
+        id: 'FusionTaskDomain',
+        description:
+            'Model-agnostic task domain signal emitted by a Fusion router and matched against external candidate ' +
+            'capability calibration.',
+    });
+
 export const FusionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0', 'llm_v0']).meta({
     id: 'FusionScorer',
     description:
@@ -92,6 +101,15 @@ export const FusionEnvEntryConfigSchema = z
             .boolean()
             .meta({
                 description: 'Optional explicit override indicating whether this candidate accepts multimodal inputs.',
+            })
+            .optional(),
+        strengths: z
+            .array(FusionTaskDomainSchema)
+            .meta({
+                description:
+                    'Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, ' +
+                    '`legal_security`), used by Fusion external scoring to break within-tier ties without baking ' +
+                    'model names into the router.',
             })
             .optional(),
     })

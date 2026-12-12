@@ -81,6 +81,8 @@ export type FusionOptimizationGoal = Wire.FusionOptimizationGoal;
 
 export type FusionRoutingTier = Wire.FusionRoutingTier;
 
+export type FusionTaskDomain = Wire.FusionTaskDomain;
+
 export type FusionScorer = Wire.FusionScorer;
 
 export type FusionEnvEntryConfig = Wire.FusionEnvEntryConfig;

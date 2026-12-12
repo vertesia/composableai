@@ -4650,6 +4650,7 @@ export type MediatorEnvConfig = {
 };
 export type FusionOptimizationGoal = 'eco' | 'balanced' | 'max';
 export type FusionRoutingTier = 'fast' | 'balanced' | 'frontier';
+export type FusionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
 export type FusionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
 export type FusionEnvEntryConfig = {
     model: string;
@@ -4659,6 +4660,7 @@ export type FusionEnvEntryConfig = {
     priority?: number | undefined;
     cost_weight?: number | undefined;
     supports_multimodal?: boolean | undefined;
+    strengths?: FusionTaskDomain[] | undefined;
 };
 export type FusionEnvConfig = {
     entries?: FusionEnvEntryConfig[] | undefined;

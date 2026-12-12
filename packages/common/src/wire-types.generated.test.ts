@@ -2079,6 +2079,10 @@ interface Checks {
         W.FusionRoutingTier,
         z.infer<typeof import('./api-schemas/environment.js').FusionRoutingTierSchema>
     >;
+    FusionTaskDomain: Same<
+        W.FusionTaskDomain,
+        z.infer<typeof import('./api-schemas/environment.js').FusionTaskDomainSchema>
+    >;
     FusionScorer: Same<W.FusionScorer, z.infer<typeof import('./api-schemas/environment.js').FusionScorerSchema>>;
     FusionEnvEntryConfig: Same<
         W.FusionEnvEntryConfig,
@@ -12951,6 +12955,7 @@ const checks: Checks = {
     MediatorEnvConfig: true,
     FusionOptimizationGoal: true,
     FusionRoutingTier: true,
+    FusionTaskDomain: true,
     FusionScorer: true,
     FusionEnvEntryConfig: true,
     FusionEnvConfig: true,
@@ -15629,6 +15634,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3238);
+        expect(Object.keys(checks)).toHaveLength(3239);
     });
 });
