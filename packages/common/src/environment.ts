@@ -6,7 +6,7 @@ import type * as Wire from './wire-types.generated.js';
 export enum CustomProviders {
     virtual_lb = 'virtual_lb',
     virtual_mediator = 'virtual_mediator',
-    virtual_fusion = 'virtual_fusion',
+    virtual_modion = 'virtual_modion',
     test = 'test',
 }
 
@@ -39,9 +39,9 @@ const CustomProvidersList: Record<CustomProviders, SupportedProviderParams> = {
         requiresEndpointUrl: false,
         supportSearch: false,
     },
-    virtual_fusion: {
-        id: CustomProviders.virtual_fusion,
-        name: 'Virtual - Fusion Router',
+    virtual_modion: {
+        id: CustomProviders.virtual_modion,
+        name: 'Virtual - Modion Router',
         requiresApiKey: false,
         requiresEndpointUrl: false,
         supportSearch: false,
@@ -77,19 +77,19 @@ export type LoadBalancingEnvEntryConfig = Wire.LoadBalancingEnvEntryConfig;
 
 export type MediatorEnvConfig = Wire.MediatorEnvConfig;
 
-export type FusionOptimizationGoal = Wire.FusionOptimizationGoal;
+export type ModionOptimizationGoal = Wire.ModionOptimizationGoal;
 
-export type FusionRoutingMode = Wire.FusionRoutingMode;
+export type ModionRoutingMode = Wire.ModionRoutingMode;
 
-export type FusionRoutingTier = Wire.FusionRoutingTier;
+export type ModionRoutingTier = Wire.ModionRoutingTier;
 
-export type FusionTaskDomain = Wire.FusionTaskDomain;
+export type ModionTaskDomain = Wire.ModionTaskDomain;
 
-export type FusionScorer = Wire.FusionScorer;
+export type ModionScorer = Wire.ModionScorer;
 
-export type FusionEnvEntryConfig = Wire.FusionEnvEntryConfig;
+export type ModionEnvEntryConfig = Wire.ModionEnvEntryConfig;
 
-export type FusionEnvConfig = Wire.FusionEnvConfig;
+export type ModionEnvConfig = Wire.ModionEnvConfig;
 
 // Re-exported, not restated. This file carried a byte-for-byte copy of llumiverse's interface, which
 // published under the same component name — so which of the two the OpenAPI document described

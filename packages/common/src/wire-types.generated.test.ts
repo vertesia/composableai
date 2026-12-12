@@ -2071,30 +2071,30 @@ interface Checks {
         W.MediatorEnvConfig,
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
     >;
-    FusionOptimizationGoal: Same<
-        W.FusionOptimizationGoal,
-        z.infer<typeof import('./api-schemas/environment.js').FusionOptimizationGoalSchema>
+    ModionOptimizationGoal: Same<
+        W.ModionOptimizationGoal,
+        z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
     >;
-    FusionRoutingMode: Same<
-        W.FusionRoutingMode,
-        z.infer<typeof import('./api-schemas/environment.js').FusionRoutingModeSchema>
+    ModionRoutingMode: Same<
+        W.ModionRoutingMode,
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingModeSchema>
     >;
-    FusionRoutingTier: Same<
-        W.FusionRoutingTier,
-        z.infer<typeof import('./api-schemas/environment.js').FusionRoutingTierSchema>
+    ModionRoutingTier: Same<
+        W.ModionRoutingTier,
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
     >;
-    FusionTaskDomain: Same<
-        W.FusionTaskDomain,
-        z.infer<typeof import('./api-schemas/environment.js').FusionTaskDomainSchema>
+    ModionTaskDomain: Same<
+        W.ModionTaskDomain,
+        z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
     >;
-    FusionScorer: Same<W.FusionScorer, z.infer<typeof import('./api-schemas/environment.js').FusionScorerSchema>>;
-    FusionEnvEntryConfig: Same<
-        W.FusionEnvEntryConfig,
-        z.infer<typeof import('./api-schemas/environment.js').FusionEnvEntryConfigSchema>
+    ModionScorer: Same<W.ModionScorer, z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>>;
+    ModionEnvEntryConfig: Same<
+        W.ModionEnvEntryConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
     >;
-    FusionEnvConfig: Same<
-        W.FusionEnvConfig,
-        z.infer<typeof import('./api-schemas/environment.js').FusionEnvConfigSchema>
+    ModionEnvConfig: Same<
+        W.ModionEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvConfigSchema>
     >;
     ExecutionEnvironmentSettings: Same<
         W.ExecutionEnvironmentSettings,
@@ -6913,25 +6913,25 @@ interface Checks {
         W.ApiComponentTypes['MediatorEnvConfig'],
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
     >;
-    'component:FusionOptimizationGoal': Same<
-        W.ApiComponentTypes['FusionOptimizationGoal'],
-        z.infer<typeof import('./api-schemas/environment.js').FusionOptimizationGoalSchema>
+    'component:ModionOptimizationGoal': Same<
+        W.ApiComponentTypes['ModionOptimizationGoal'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
     >;
-    'component:FusionRoutingTier': Same<
-        W.ApiComponentTypes['FusionRoutingTier'],
-        z.infer<typeof import('./api-schemas/environment.js').FusionRoutingTierSchema>
+    'component:ModionRoutingTier': Same<
+        W.ApiComponentTypes['ModionRoutingTier'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
     >;
-    'component:FusionScorer': Same<
-        W.ApiComponentTypes['FusionScorer'],
-        z.infer<typeof import('./api-schemas/environment.js').FusionScorerSchema>
+    'component:ModionScorer': Same<
+        W.ApiComponentTypes['ModionScorer'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>
     >;
-    'component:FusionEnvEntryConfig': Same<
-        W.ApiComponentTypes['FusionEnvEntryConfig'],
-        z.infer<typeof import('./api-schemas/environment.js').FusionEnvEntryConfigSchema>
+    'component:ModionEnvEntryConfig': Same<
+        W.ApiComponentTypes['ModionEnvEntryConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
     >;
-    'component:FusionEnvConfig': Same<
-        W.ApiComponentTypes['FusionEnvConfig'],
-        z.infer<typeof import('./api-schemas/environment.js').FusionEnvConfigSchema>
+    'component:ModionEnvConfig': Same<
+        W.ApiComponentTypes['ModionEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvConfigSchema>
     >;
     'component:AIModel': Same<
         W.ApiComponentTypes['AIModel'],
@@ -12957,13 +12957,13 @@ const checks: Checks = {
     LoadBalancingEnvConfig: true,
     LoadBalancingEnvEntryConfig: true,
     MediatorEnvConfig: true,
-    FusionOptimizationGoal: true,
-    FusionRoutingMode: true,
-    FusionRoutingTier: true,
-    FusionTaskDomain: true,
-    FusionScorer: true,
-    FusionEnvEntryConfig: true,
-    FusionEnvConfig: true,
+    ModionOptimizationGoal: true,
+    ModionRoutingMode: true,
+    ModionRoutingTier: true,
+    ModionTaskDomain: true,
+    ModionScorer: true,
+    ModionEnvEntryConfig: true,
+    ModionEnvConfig: true,
     ExecutionEnvironmentSettings: true,
     OpenAICompatibleApi: true,
     ExecutionEnvironment: true,
@@ -14264,11 +14264,11 @@ const checks: Checks = {
     'component:LoadBalancingEnvConfig': true,
     'component:LoadBalancingEnvEntryConfig': true,
     'component:MediatorEnvConfig': true,
-    'component:FusionOptimizationGoal': true,
-    'component:FusionRoutingTier': true,
-    'component:FusionScorer': true,
-    'component:FusionEnvEntryConfig': true,
-    'component:FusionEnvConfig': true,
+    'component:ModionOptimizationGoal': true,
+    'component:ModionRoutingTier': true,
+    'component:ModionScorer': true,
+    'component:ModionEnvEntryConfig': true,
+    'component:ModionEnvConfig': true,
     'component:AIModel': true,
     'component:AIModelArray': true,
     'component:AIModelStatus': true,

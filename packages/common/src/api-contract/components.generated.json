@@ -11155,7 +11155,7 @@
       "openrouter",
       "virtual_lb",
       "virtual_mediator",
-      "virtual_fusion",
+      "virtual_modion",
       "test"
     ]
   },
@@ -11592,20 +11592,20 @@
     ],
     "additionalProperties": false
   },
-  "FusionEnvConfig": {
+  "ModionEnvConfig": {
     "type": "object",
     "properties": {
       "mode": {
-        "$ref": "#/components/schemas/FusionRoutingMode"
+        "$ref": "#/components/schemas/ModionRoutingMode"
       },
       "entries": {
         "type": "array",
         "items": {
-          "$ref": "#/components/schemas/FusionEnvEntryConfig"
+          "$ref": "#/components/schemas/ModionEnvEntryConfig"
         }
       },
       "goal": {
-        "$ref": "#/components/schemas/FusionOptimizationGoal"
+        "$ref": "#/components/schemas/ModionOptimizationGoal"
       },
       "default_model": {
         "type": "string",
@@ -11615,7 +11615,7 @@
         "type": "boolean"
       },
       "scorer": {
-        "$ref": "#/components/schemas/FusionScorer"
+        "$ref": "#/components/schemas/ModionScorer"
       },
       "router_model": {
         "type": "string",
@@ -11629,17 +11629,17 @@
       }
     },
     "additionalProperties": false,
-    "description": "Configuration for dynamic Pareto-optimizing Fusion router environments."
+    "description": "Configuration for dynamic Pareto-optimizing Modion router environments."
   },
-  "FusionRoutingMode": {
+  "ModionRoutingMode": {
     "type": "string",
     "enum": [
       "model_and_effort",
       "effort_only"
     ],
-    "description": "Controls whether Fusion modulates both model selection and reasoning effort (`model_and_effort`, default) or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`)."
+    "description": "Controls whether Modion modulates both model selection and reasoning effort (`model_and_effort`, default) or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`)."
   },
-  "FusionEnvEntryConfig": {
+  "ModionEnvEntryConfig": {
     "type": "object",
     "properties": {
       "model": {
@@ -11651,7 +11651,7 @@
         "description": "Optional InferenceProfile ID in the executing project whose model options and effort defaults apply when this candidate is selected."
       },
       "tier": {
-        "$ref": "#/components/schemas/FusionRoutingTier"
+        "$ref": "#/components/schemas/ModionRoutingTier"
       },
       "effort": {
         "$ref": "#/components/schemas/ReasoningEffort"
@@ -11671,9 +11671,9 @@
       "strengths": {
         "type": "array",
         "items": {
-          "$ref": "#/components/schemas/FusionTaskDomain"
+          "$ref": "#/components/schemas/ModionTaskDomain"
         },
-        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), used by Fusion external scoring to break within-tier ties without baking model names into the router."
+        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), used by Modion external scoring to break within-tier ties without baking model names into the router."
       }
     },
     "required": [
@@ -11681,16 +11681,16 @@
     ],
     "additionalProperties": false
   },
-  "FusionRoutingTier": {
+  "ModionRoutingTier": {
     "type": "string",
     "enum": [
       "fast",
       "balanced",
       "frontier"
     ],
-    "description": "Capability and cost tier assigned to a Fusion candidate entry."
+    "description": "Capability and cost tier assigned to a Modion candidate entry."
   },
-  "FusionTaskDomain": {
+  "ModionTaskDomain": {
     "type": "string",
     "enum": [
       "factual",
@@ -11700,25 +11700,25 @@
       "writing",
       "legal_security"
     ],
-    "description": "Model-agnostic task domain signal emitted by a Fusion router and matched against external candidate capability calibration."
+    "description": "Model-agnostic task domain signal emitted by a Modion router and matched against external candidate capability calibration."
   },
-  "FusionOptimizationGoal": {
+  "ModionOptimizationGoal": {
     "type": "string",
     "enum": [
       "eco",
       "balanced",
       "max"
     ],
-    "description": "Pareto optimization goal for Fusion routing: `eco` minimizes cost and latency, `balanced` targets the quality-cost Pareto knee, and `max` maximizes quality."
+    "description": "Pareto optimization goal for Modion routing: `eco` minimizes cost and latency, `balanced` targets the quality-cost Pareto knee, and `max` maximizes quality."
   },
-  "FusionScorer": {
+  "ModionScorer": {
     "type": "string",
     "enum": [
       "heuristic_v0",
       "logistic_v0",
       "llm_v0"
     ],
-    "description": "Scoring algorithm used by a Fusion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`)."
+    "description": "Scoring algorithm used by a Modion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`)."
   },
   "ExecutionEnvironmentConfigUpdatePayload": {
     "type": "object",
@@ -11738,7 +11738,7 @@
             "$ref": "#/components/schemas/LoadBalancingEnvConfig"
           },
           {
-            "$ref": "#/components/schemas/FusionEnvConfig"
+            "$ref": "#/components/schemas/ModionEnvConfig"
           }
         ]
       }

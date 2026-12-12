@@ -4648,28 +4648,28 @@ export type MediatorEnvConfig = {
     mediators?: VirtualEnvEntry[] | undefined;
     model_options?: TextFallbackOptions | undefined;
 };
-export type FusionOptimizationGoal = 'eco' | 'balanced' | 'max';
-export type FusionRoutingMode = 'model_and_effort' | 'effort_only';
-export type FusionRoutingTier = 'fast' | 'balanced' | 'frontier';
-export type FusionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
-export type FusionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
-export type FusionEnvEntryConfig = {
+export type ModionOptimizationGoal = 'eco' | 'balanced' | 'max';
+export type ModionRoutingMode = 'model_and_effort' | 'effort_only';
+export type ModionRoutingTier = 'fast' | 'balanced' | 'frontier';
+export type ModionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
+export type ModionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
+export type ModionEnvEntryConfig = {
     model: string;
     profile_id?: string | undefined;
-    tier?: FusionRoutingTier | undefined;
+    tier?: ModionRoutingTier | undefined;
     effort?: ReasoningEffort | undefined;
     priority?: number | undefined;
     cost_weight?: number | undefined;
     supports_multimodal?: boolean | undefined;
-    strengths?: FusionTaskDomain[] | undefined;
+    strengths?: ModionTaskDomain[] | undefined;
 };
-export type FusionEnvConfig = {
-    mode?: FusionRoutingMode | undefined;
-    entries?: FusionEnvEntryConfig[] | undefined;
-    goal?: FusionOptimizationGoal | undefined;
+export type ModionEnvConfig = {
+    mode?: ModionRoutingMode | undefined;
+    entries?: ModionEnvEntryConfig[] | undefined;
+    goal?: ModionOptimizationGoal | undefined;
     default_model?: string | undefined;
     failover?: boolean | undefined;
-    scorer?: FusionScorer | undefined;
+    scorer?: ModionScorer | undefined;
     router_model?: string | undefined;
     router_timeout_ms?: number | undefined;
 };
@@ -4740,7 +4740,7 @@ export type ExecutionEnvironmentUpdatePayload = {
 };
 export type ExecutionEnvironmentConfigUpdatePayload = {
     enabled_models?: AIModel[] | undefined;
-    config?: MediatorEnvConfig | LoadBalancingEnvConfig | FusionEnvConfig | undefined;
+    config?: MediatorEnvConfig | LoadBalancingEnvConfig | ModionEnvConfig | undefined;
 };
 export type EnableEnvironmentModelPayload = {
     model_id: string;
@@ -13430,11 +13430,11 @@ export interface ApiComponentTypes {
     LoadBalancingEnvConfig: LoadBalancingEnvConfig;
     LoadBalancingEnvEntryConfig: LoadBalancingEnvEntryConfig;
     MediatorEnvConfig: MediatorEnvConfig;
-    FusionOptimizationGoal: FusionOptimizationGoal;
-    FusionRoutingTier: FusionRoutingTier;
-    FusionScorer: FusionScorer;
-    FusionEnvEntryConfig: FusionEnvEntryConfig;
-    FusionEnvConfig: FusionEnvConfig;
+    ModionOptimizationGoal: ModionOptimizationGoal;
+    ModionRoutingTier: ModionRoutingTier;
+    ModionScorer: ModionScorer;
+    ModionEnvEntryConfig: ModionEnvEntryConfig;
+    ModionEnvConfig: ModionEnvConfig;
     AIModel: AIModel;
     AIModelArray: AIModel[];
     AIModelStatus: (typeof AIModelStatus)[keyof typeof AIModelStatus];
