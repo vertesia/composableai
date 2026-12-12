@@ -6,6 +6,7 @@ import type * as Wire from './wire-types.generated.js';
 export enum CustomProviders {
     virtual_lb = 'virtual_lb',
     virtual_mediator = 'virtual_mediator',
+    virtual_fusion = 'virtual_fusion',
     test = 'test',
 }
 
@@ -34,6 +35,13 @@ const CustomProvidersList: Record<CustomProviders, SupportedProviderParams> = {
     virtual_mediator: {
         id: CustomProviders.virtual_mediator,
         name: 'Virtual - Mediator',
+        requiresApiKey: false,
+        requiresEndpointUrl: false,
+        supportSearch: false,
+    },
+    virtual_fusion: {
+        id: CustomProviders.virtual_fusion,
+        name: 'Virtual - Fusion Router',
         requiresApiKey: false,
         requiresEndpointUrl: false,
         supportSearch: false,
@@ -68,6 +76,20 @@ export type LoadBalancingEnvConfig = Wire.LoadBalancingEnvConfig;
 export type LoadBalancingEnvEntryConfig = Wire.LoadBalancingEnvEntryConfig;
 
 export type MediatorEnvConfig = Wire.MediatorEnvConfig;
+
+export type FusionOptimizationGoal = Wire.FusionOptimizationGoal;
+
+export type FusionRoutingMode = Wire.FusionRoutingMode;
+
+export type FusionRoutingTier = Wire.FusionRoutingTier;
+
+export type FusionTaskDomain = Wire.FusionTaskDomain;
+
+export type FusionScorer = Wire.FusionScorer;
+
+export type FusionEnvEntryConfig = Wire.FusionEnvEntryConfig;
+
+export type FusionEnvConfig = Wire.FusionEnvConfig;
 
 // Re-exported, not restated. This file carried a byte-for-byte copy of llumiverse's interface, which
 // published under the same component name — so which of the two the OpenAPI document described

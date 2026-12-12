@@ -24,6 +24,7 @@ import { ApiKeysApi } from './ApiKeysApi.js';
 import AppsApi from './AppsApi.js';
 import AuditTrailApi from './AuditTrailApi.js';
 import CommandsApi from './CommandsApi.js';
+import ComparisonExperimentsApi from './ComparisonExperimentsApi.js';
 import DelegationGrantsApi from './DelegationGrantsApi.js';
 import EnvironmentsApi from './EnvironmentsApi.js';
 import { GoogleDriveReadersApi } from './GoogleDriveReadersApi.js';
@@ -555,6 +556,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     projects = new ProjectsApi(this);
     interactionConfigurations = new InteractionConfigurationsApi(this);
     inferenceProfiles = new InferenceProfilesApi(this);
+    comparisonExperiments = new ComparisonExperimentsApi(this);
     environments = new EnvironmentsApi(this);
     interactions = new InteractionsApi(this);
     skills = new SkillsApi(this);

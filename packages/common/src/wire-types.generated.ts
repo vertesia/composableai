@@ -2472,6 +2472,152 @@ export type MigrationListResponse = {
         name: string;
     }[];
 };
+export type ComparisonExperimentId = string;
+export type ComparisonExperimentMode = 'e2e_replay' | 'turn_compare' | 'auto';
+export type ComparisonVerdictOutcome = 'candidate_win' | 'tie' | 'baseline_win' | 'error' | 'skipped';
+export type ComparisonRunMetrics = {
+    duration_ms?: number | undefined;
+    llm_calls?: number | undefined;
+    tool_calls?: number | undefined;
+    input_tokens?: number | undefined;
+    cached_input_tokens?: number | undefined;
+    cache_write_tokens?: number | undefined;
+    output_tokens?: number | undefined;
+    cache_hit_rate?: number | undefined;
+    estimated_cost_usd?: number | undefined;
+};
+export type CreateComparisonExperimentPayload = {
+    name: string;
+    description?: string | undefined;
+    enabled?: boolean | undefined;
+    candidate_profile_id: InferenceProfileId;
+    baseline_profile_ids?: InferenceProfileId[] | undefined;
+    interactions?: string[] | undefined;
+    mode?: ComparisonExperimentMode | undefined;
+    sample_rate?: number | undefined;
+    max_concurrent_runs?: number | undefined;
+    budget_cap_usd?: number | undefined;
+    judge_profile_id?: InferenceProfileId | undefined;
+    allow_side_effecting_tools?: boolean | undefined;
+    expires_at?: string | undefined;
+};
+export type UpdateComparisonExperimentPayload = {
+    name?: string | undefined;
+    description?: string | null | undefined;
+    enabled?: boolean | undefined;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    baseline_profile_ids?: InferenceProfileId[] | undefined;
+    interactions?: string[] | undefined;
+    mode?: ComparisonExperimentMode | undefined;
+    sample_rate?: number | undefined;
+    max_concurrent_runs?: number | undefined;
+    budget_cap_usd?: number | null | undefined;
+    judge_profile_id?: InferenceProfileId | null | undefined;
+    allow_side_effecting_tools?: boolean | undefined;
+    expires_at?: string | null | undefined;
+};
+export type ComparisonExperimentRecord = {
+    id: ComparisonExperimentId;
+    project: string;
+    name: string;
+    description?: string | undefined;
+    enabled: boolean;
+    candidate_profile_id: InferenceProfileId;
+    baseline_profile_ids?: InferenceProfileId[] | undefined;
+    interactions?: string[] | undefined;
+    mode: ComparisonExperimentMode;
+    sample_rate: number;
+    max_concurrent_runs: number;
+    budget_cap_usd?: number | undefined;
+    judge_profile_id?: InferenceProfileId | undefined;
+    allow_side_effecting_tools: boolean;
+    expires_at?: string | undefined;
+    created_at: string;
+    updated_at: string;
+};
+export type ComparisonExperimentRecordArray = ComparisonExperimentRecord[];
+export type ListComparisonExperimentsQuery = {
+    enabled?: 'true' | 'false' | undefined;
+};
+export type RecordComparisonVerdictPayload = {
+    baseline_agent_run_id: string;
+    candidate_agent_run_id?: string | undefined;
+    interaction: string;
+    baseline_model?: string | undefined;
+    candidate_model?: string | undefined;
+    baseline_provider?: string | undefined;
+    candidate_provider?: string | undefined;
+    outcome: ComparisonVerdictOutcome;
+    judge_model?: string | undefined;
+    judge_rationale?: string | undefined;
+    judge_position_swapped?: boolean | undefined;
+    baseline_metrics?: ComparisonRunMetrics | undefined;
+    candidate_metrics?: ComparisonRunMetrics | undefined;
+    cost_delta_usd?: number | undefined;
+    latency_delta_ms?: number | undefined;
+    cache_hit_rate_delta?: number | undefined;
+    error_message?: string | undefined;
+};
+export type ComparisonVerdictRecord = {
+    baseline_agent_run_id: string;
+    candidate_agent_run_id?: string | undefined;
+    interaction: string;
+    baseline_model?: string | undefined;
+    candidate_model?: string | undefined;
+    baseline_provider?: string | undefined;
+    candidate_provider?: string | undefined;
+    outcome: ComparisonVerdictOutcome;
+    judge_model?: string | undefined;
+    judge_rationale?: string | undefined;
+    judge_position_swapped?: boolean | undefined;
+    baseline_metrics?: ComparisonRunMetrics | undefined;
+    candidate_metrics?: ComparisonRunMetrics | undefined;
+    cost_delta_usd?: number | undefined;
+    latency_delta_ms?: number | undefined;
+    cache_hit_rate_delta?: number | undefined;
+    error_message?: string | undefined;
+    id: string;
+    experiment_id: ComparisonExperimentId;
+    project: string;
+    created_at: string;
+};
+export type ComparisonVerdictRecordArray = ComparisonVerdictRecord[];
+export type ListComparisonVerdictsQuery = {
+    limit?: number | undefined;
+    offset?: number | undefined;
+    outcome?: ComparisonVerdictOutcome | undefined;
+};
+export type ComparisonExperimentScorecard = {
+    experiment_id: ComparisonExperimentId;
+    total_runs: number;
+    completed_judged: number;
+    candidate_wins: number;
+    ties: number;
+    baseline_wins: number;
+    errors: number;
+    skipped: number;
+    candidate_win_rate?: number | undefined;
+    candidate_non_inferior_rate?: number | undefined;
+    mean_baseline_cost_usd?: number | undefined;
+    mean_candidate_cost_usd?: number | undefined;
+    mean_cost_savings_pct?: number | undefined;
+    median_baseline_duration_ms?: number | undefined;
+    median_candidate_duration_ms?: number | undefined;
+    median_latency_delta_pct?: number | undefined;
+    mean_baseline_cache_hit_rate?: number | undefined;
+    mean_candidate_cache_hit_rate?: number | undefined;
+    total_shadow_spend_usd: number;
+};
+export type TriggerComparisonRunPayload = {
+    baseline_agent_run_id: string;
+};
+export type TriggerComparisonRunResponse = {
+    experiment_id: ComparisonExperimentId;
+    baseline_agent_run_id: string;
+    workflow_id: string;
+    run_id?: string | undefined;
+    status: 'started' | 'already_running';
+};
 export type ContentQueryPayload = {
     sql?: string | undefined;
     esql?: string | undefined;
@@ -4502,6 +4648,31 @@ export type MediatorEnvConfig = {
     mediators?: VirtualEnvEntry[] | undefined;
     model_options?: TextFallbackOptions | undefined;
 };
+export type FusionOptimizationGoal = 'eco' | 'balanced' | 'max';
+export type FusionRoutingMode = 'model_and_effort' | 'effort_only';
+export type FusionRoutingTier = 'fast' | 'balanced' | 'frontier';
+export type FusionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
+export type FusionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
+export type FusionEnvEntryConfig = {
+    model: string;
+    profile_id?: string | undefined;
+    tier?: FusionRoutingTier | undefined;
+    effort?: ReasoningEffort | undefined;
+    priority?: number | undefined;
+    cost_weight?: number | undefined;
+    supports_multimodal?: boolean | undefined;
+    strengths?: FusionTaskDomain[] | undefined;
+};
+export type FusionEnvConfig = {
+    mode?: FusionRoutingMode | undefined;
+    entries?: FusionEnvEntryConfig[] | undefined;
+    goal?: FusionOptimizationGoal | undefined;
+    default_model?: string | undefined;
+    failover?: boolean | undefined;
+    scorer?: FusionScorer | undefined;
+    router_model?: string | undefined;
+    router_timeout_ms?: number | undefined;
+};
 export type ExecutionEnvironmentSettings = {
     default_headers?: StringValueMap | undefined;
     openai_api?: OpenAICompatibleApi | undefined;
@@ -4569,7 +4740,7 @@ export type ExecutionEnvironmentUpdatePayload = {
 };
 export type ExecutionEnvironmentConfigUpdatePayload = {
     enabled_models?: AIModel[] | undefined;
-    config?: MediatorEnvConfig | LoadBalancingEnvConfig | undefined;
+    config?: MediatorEnvConfig | LoadBalancingEnvConfig | FusionEnvConfig | undefined;
 };
 export type EnableEnvironmentModelPayload = {
     model_id: string;
@@ -13259,6 +13430,11 @@ export interface ApiComponentTypes {
     LoadBalancingEnvConfig: LoadBalancingEnvConfig;
     LoadBalancingEnvEntryConfig: LoadBalancingEnvEntryConfig;
     MediatorEnvConfig: MediatorEnvConfig;
+    FusionOptimizationGoal: FusionOptimizationGoal;
+    FusionRoutingTier: FusionRoutingTier;
+    FusionScorer: FusionScorer;
+    FusionEnvEntryConfig: FusionEnvEntryConfig;
+    FusionEnvConfig: FusionEnvConfig;
     AIModel: AIModel;
     AIModelArray: AIModel[];
     AIModelStatus: (typeof AIModelStatus)[keyof typeof AIModelStatus];
@@ -13322,6 +13498,22 @@ export interface ApiComponentTypes {
     UpdateInteractionConfigurationPayload: UpdateInteractionConfigurationPayload;
     InteractionConfigurationRecord: InteractionConfigurationRecord;
     InteractionConfigurationResult: InteractionConfigurationResult;
+    ComparisonExperimentId: ComparisonExperimentId;
+    ComparisonExperimentMode: ComparisonExperimentMode;
+    ComparisonVerdictOutcome: ComparisonVerdictOutcome;
+    ComparisonRunMetrics: ComparisonRunMetrics;
+    CreateComparisonExperimentPayload: CreateComparisonExperimentPayload;
+    UpdateComparisonExperimentPayload: UpdateComparisonExperimentPayload;
+    ComparisonExperimentRecord: ComparisonExperimentRecord;
+    ComparisonExperimentRecordArray: ComparisonExperimentRecordArray;
+    ListComparisonExperimentsQuery: ListComparisonExperimentsQuery;
+    RecordComparisonVerdictPayload: RecordComparisonVerdictPayload;
+    ComparisonVerdictRecord: ComparisonVerdictRecord;
+    ComparisonVerdictRecordArray: ComparisonVerdictRecordArray;
+    ListComparisonVerdictsQuery: ListComparisonVerdictsQuery;
+    ComparisonExperimentScorecard: ComparisonExperimentScorecard;
+    TriggerComparisonRunPayload: TriggerComparisonRunPayload;
+    TriggerComparisonRunResponse: TriggerComparisonRunResponse;
     CreateInferenceProfilePayload: CreateInferenceProfilePayload;
     UpdateInferenceProfilePayload: UpdateInferenceProfilePayload;
     InferenceProfileRecord: InferenceProfileRecord;

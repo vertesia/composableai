@@ -11155,6 +11155,7 @@
       "openrouter",
       "virtual_lb",
       "virtual_mediator",
+      "virtual_fusion",
       "test"
     ]
   },
@@ -11591,6 +11592,134 @@
     ],
     "additionalProperties": false
   },
+  "FusionEnvConfig": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "$ref": "#/components/schemas/FusionRoutingMode"
+      },
+      "entries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FusionEnvEntryConfig"
+        }
+      },
+      "goal": {
+        "$ref": "#/components/schemas/FusionOptimizationGoal"
+      },
+      "default_model": {
+        "type": "string",
+        "description": "Fallback candidate model (`{environment_id}/{model_id}`) used when scoring fails or no candidate matches."
+      },
+      "failover": {
+        "type": "boolean"
+      },
+      "scorer": {
+        "$ref": "#/components/schemas/FusionScorer"
+      },
+      "router_model": {
+        "type": "string",
+        "description": "Optional backing model (`{environment_id}/{model_id}`) used as the Turn-0 classifier when `scorer` is `llm_v0`. Defaults to the first `fast`-tier entry when omitted."
+      },
+      "router_timeout_ms": {
+        "type": "integer",
+        "minimum": 200,
+        "maximum": 15000,
+        "description": "Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` (default 4000)."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Configuration for dynamic Pareto-optimizing Fusion router environments."
+  },
+  "FusionRoutingMode": {
+    "type": "string",
+    "enum": [
+      "model_and_effort",
+      "effort_only"
+    ],
+    "description": "Controls whether Fusion modulates both model selection and reasoning effort (`model_and_effort`, default) or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`)."
+  },
+  "FusionEnvEntryConfig": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Concrete backing model identifier in `{environment_id}/{model_id}` format."
+      },
+      "profile_id": {
+        "type": "string",
+        "description": "Optional InferenceProfile ID in the executing project whose model options and effort defaults apply when this candidate is selected."
+      },
+      "tier": {
+        "$ref": "#/components/schemas/FusionRoutingTier"
+      },
+      "effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      },
+      "priority": {
+        "type": "number",
+        "description": "Tie-breaker priority within the same tier (higher is preferred)."
+      },
+      "cost_weight": {
+        "type": "number",
+        "description": "Relative cost weight used by Pareto scoring when comparing candidates (default 1)."
+      },
+      "supports_multimodal": {
+        "type": "boolean",
+        "description": "Optional explicit override indicating whether this candidate accepts multimodal inputs."
+      },
+      "strengths": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FusionTaskDomain"
+        },
+        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), used by Fusion external scoring to break within-tier ties without baking model names into the router."
+      }
+    },
+    "required": [
+      "model"
+    ],
+    "additionalProperties": false
+  },
+  "FusionRoutingTier": {
+    "type": "string",
+    "enum": [
+      "fast",
+      "balanced",
+      "frontier"
+    ],
+    "description": "Capability and cost tier assigned to a Fusion candidate entry."
+  },
+  "FusionTaskDomain": {
+    "type": "string",
+    "enum": [
+      "factual",
+      "coding",
+      "doc_research",
+      "quant_math",
+      "writing",
+      "legal_security"
+    ],
+    "description": "Model-agnostic task domain signal emitted by a Fusion router and matched against external candidate capability calibration."
+  },
+  "FusionOptimizationGoal": {
+    "type": "string",
+    "enum": [
+      "eco",
+      "balanced",
+      "max"
+    ],
+    "description": "Pareto optimization goal for Fusion routing: `eco` minimizes cost and latency, `balanced` targets the quality-cost Pareto knee, and `max` maximizes quality."
+  },
+  "FusionScorer": {
+    "type": "string",
+    "enum": [
+      "heuristic_v0",
+      "logistic_v0",
+      "llm_v0"
+    ],
+    "description": "Scoring algorithm used by a Fusion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`)."
+  },
   "ExecutionEnvironmentConfigUpdatePayload": {
     "type": "object",
     "properties": {
@@ -11607,6 +11736,9 @@
           },
           {
             "$ref": "#/components/schemas/LoadBalancingEnvConfig"
+          },
+          {
+            "$ref": "#/components/schemas/FusionEnvConfig"
           }
         ]
       }
@@ -12903,6 +13035,671 @@
       "configuration"
     ],
     "additionalProperties": false
+  },
+  "ComparisonExperimentId": {
+    "type": "string",
+    "pattern": "^[a-fA-F0-9]{24}$",
+    "description": "MongoDB ObjectId of a project comparison experiment."
+  },
+  "ComparisonExperimentMode": {
+    "type": "string",
+    "enum": [
+      "e2e_replay",
+      "turn_compare",
+      "auto"
+    ],
+    "description": "How shadow comparison executes candidate runs against completed baseline runs. `e2e_replay` replays the task end-to-end with read-only tool enforcement; `turn_compare` compares individual turns; `auto` picks based on run characteristics."
+  },
+  "ComparisonVerdictOutcome": {
+    "type": "string",
+    "enum": [
+      "candidate_win",
+      "tie",
+      "baseline_win",
+      "error",
+      "skipped"
+    ],
+    "description": "Blind pairwise comparison outcome between the candidate profile and the baseline run."
+  },
+  "ComparisonRunMetrics": {
+    "type": "object",
+    "properties": {
+      "duration_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "llm_calls": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "tool_calls": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "input_tokens": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "cached_input_tokens": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "cache_write_tokens": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "output_tokens": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "cache_hit_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "estimated_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "description": "Cache-aware token, cost, latency, and turn metrics for one side of a comparison pair."
+  },
+  "CreateComparisonExperimentPayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "pattern": "\\S"
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "candidate_profile_id": {
+        "$ref": "#/components/schemas/InferenceProfileId"
+      },
+      "baseline_profile_ids": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "interactions": {
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "mode": {
+        "$ref": "#/components/schemas/ComparisonExperimentMode"
+      },
+      "sample_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "max_concurrent_runs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      },
+      "budget_cap_usd": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "judge_profile_id": {
+        "$ref": "#/components/schemas/InferenceProfileId"
+      },
+      "allow_side_effecting_tools": {
+        "type": "boolean"
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "name",
+      "candidate_profile_id"
+    ],
+    "description": "Create a project-scoped shadow comparison experiment for evaluating a candidate profile or router."
+  },
+  "UpdateComparisonExperimentPayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "pattern": "\\S"
+      },
+      "description": {
+        "anyOf": [
+          {
+            "type": "string",
+            "maxLength": 1000
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "candidate_profile_id": {
+        "$ref": "#/components/schemas/InferenceProfileId"
+      },
+      "baseline_profile_ids": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "interactions": {
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "mode": {
+        "$ref": "#/components/schemas/ComparisonExperimentMode"
+      },
+      "sample_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "max_concurrent_runs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      },
+      "budget_cap_usd": {
+        "anyOf": [
+          {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "judge_profile_id": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/InferenceProfileId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "allow_side_effecting_tools": {
+        "type": "boolean"
+      },
+      "expires_at": {
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "description": "Update mutable settings on an existing comparison experiment."
+  },
+  "ComparisonExperimentRecord": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "$ref": "#/components/schemas/ComparisonExperimentId"
+      },
+      "project": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "candidate_profile_id": {
+        "$ref": "#/components/schemas/InferenceProfileId"
+      },
+      "baseline_profile_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "interactions": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "mode": {
+        "$ref": "#/components/schemas/ComparisonExperimentMode"
+      },
+      "sample_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "max_concurrent_runs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      },
+      "budget_cap_usd": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      },
+      "judge_profile_id": {
+        "$ref": "#/components/schemas/InferenceProfileId"
+      },
+      "allow_side_effecting_tools": {
+        "type": "boolean"
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "id",
+      "project",
+      "name",
+      "enabled",
+      "candidate_profile_id",
+      "mode",
+      "sample_rate",
+      "max_concurrent_runs",
+      "allow_side_effecting_tools",
+      "created_at",
+      "updated_at"
+    ],
+    "description": "A persisted per-project shadow comparison experiment."
+  },
+  "ComparisonExperimentRecordArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/ComparisonExperimentRecord"
+    }
+  },
+  "ListComparisonExperimentsQuery": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "string",
+        "enum": [
+          "true",
+          "false"
+        ]
+      }
+    }
+  },
+  "RecordComparisonVerdictPayload": {
+    "type": "object",
+    "properties": {
+      "baseline_agent_run_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "candidate_agent_run_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "interaction": {
+        "type": "string",
+        "minLength": 1
+      },
+      "baseline_model": {
+        "type": "string"
+      },
+      "candidate_model": {
+        "type": "string"
+      },
+      "baseline_provider": {
+        "type": "string"
+      },
+      "candidate_provider": {
+        "type": "string"
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/ComparisonVerdictOutcome"
+      },
+      "judge_model": {
+        "type": "string"
+      },
+      "judge_rationale": {
+        "type": "string",
+        "maxLength": 4000
+      },
+      "judge_position_swapped": {
+        "type": "boolean"
+      },
+      "baseline_metrics": {
+        "$ref": "#/components/schemas/ComparisonRunMetrics"
+      },
+      "candidate_metrics": {
+        "$ref": "#/components/schemas/ComparisonRunMetrics"
+      },
+      "cost_delta_usd": {
+        "type": "number"
+      },
+      "latency_delta_ms": {
+        "type": "number"
+      },
+      "cache_hit_rate_delta": {
+        "type": "number"
+      },
+      "error_message": {
+        "type": "string",
+        "maxLength": 2000
+      }
+    },
+    "required": [
+      "baseline_agent_run_id",
+      "interaction",
+      "outcome"
+    ],
+    "description": "Idempotently record the blind pairwise verdict and Pareto metrics for one shadowed run."
+  },
+  "ComparisonVerdictRecord": {
+    "type": "object",
+    "properties": {
+      "baseline_agent_run_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "candidate_agent_run_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "interaction": {
+        "type": "string",
+        "minLength": 1
+      },
+      "baseline_model": {
+        "type": "string"
+      },
+      "candidate_model": {
+        "type": "string"
+      },
+      "baseline_provider": {
+        "type": "string"
+      },
+      "candidate_provider": {
+        "type": "string"
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/ComparisonVerdictOutcome"
+      },
+      "judge_model": {
+        "type": "string"
+      },
+      "judge_rationale": {
+        "type": "string",
+        "maxLength": 4000
+      },
+      "judge_position_swapped": {
+        "type": "boolean"
+      },
+      "baseline_metrics": {
+        "$ref": "#/components/schemas/ComparisonRunMetrics"
+      },
+      "candidate_metrics": {
+        "$ref": "#/components/schemas/ComparisonRunMetrics"
+      },
+      "cost_delta_usd": {
+        "type": "number"
+      },
+      "latency_delta_ms": {
+        "type": "number"
+      },
+      "cache_hit_rate_delta": {
+        "type": "number"
+      },
+      "error_message": {
+        "type": "string",
+        "maxLength": 2000
+      },
+      "id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "experiment_id": {
+        "$ref": "#/components/schemas/ComparisonExperimentId"
+      },
+      "project": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "baseline_agent_run_id",
+      "interaction",
+      "outcome",
+      "id",
+      "experiment_id",
+      "project",
+      "created_at"
+    ],
+    "description": "Persisted blind pairwise comparison verdict between a baseline run and a shadow candidate run."
+  },
+  "ComparisonVerdictRecordArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/ComparisonVerdictRecord"
+    }
+  },
+  "ListComparisonVerdictsQuery": {
+    "type": "object",
+    "properties": {
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/ComparisonVerdictOutcome"
+      }
+    }
+  },
+  "ComparisonExperimentScorecard": {
+    "type": "object",
+    "properties": {
+      "experiment_id": {
+        "$ref": "#/components/schemas/ComparisonExperimentId"
+      },
+      "total_runs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "completed_judged": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "candidate_wins": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "ties": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "baseline_wins": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "errors": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "skipped": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "candidate_win_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "candidate_non_inferior_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "mean_baseline_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "mean_candidate_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "mean_cost_savings_pct": {
+        "type": "number"
+      },
+      "median_baseline_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "median_candidate_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "median_latency_delta_pct": {
+        "type": "number"
+      },
+      "mean_baseline_cache_hit_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "mean_candidate_cache_hit_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "total_shadow_spend_usd": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "experiment_id",
+      "total_runs",
+      "completed_judged",
+      "candidate_wins",
+      "ties",
+      "baseline_wins",
+      "errors",
+      "skipped",
+      "total_shadow_spend_usd"
+    ],
+    "description": "Aggregated Pareto scorecard (quality win/tie/loss, 4-bucket cost, latency, and cache) for an experiment."
+  },
+  "TriggerComparisonRunPayload": {
+    "type": "object",
+    "properties": {
+      "baseline_agent_run_id": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "required": [
+      "baseline_agent_run_id"
+    ],
+    "description": "Trigger an on-demand shadow comparison workflow against a completed baseline agent run."
+  },
+  "TriggerComparisonRunResponse": {
+    "type": "object",
+    "properties": {
+      "experiment_id": {
+        "$ref": "#/components/schemas/ComparisonExperimentId"
+      },
+      "baseline_agent_run_id": {
+        "type": "string"
+      },
+      "workflow_id": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "started",
+          "already_running"
+        ]
+      }
+    },
+    "required": [
+      "experiment_id",
+      "baseline_agent_run_id",
+      "workflow_id",
+      "status"
+    ],
+    "description": "Result of triggering an on-demand shadow comparison workflow."
   },
   "InferenceProfileName": {
     "type": "string",
