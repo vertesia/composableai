@@ -11622,7 +11622,7 @@
         "type": "integer",
         "minimum": 200,
         "maximum": 15000,
-        "description": "Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` (default 2500)."
+        "description": "Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` (default 4000)."
       }
     },
     "additionalProperties": false,

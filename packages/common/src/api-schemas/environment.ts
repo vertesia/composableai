@@ -127,7 +127,7 @@ export const FusionEnvConfigSchema = z
             .meta({
                 description:
                     'Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` ' +
-                    '(default 2500).',
+                    '(default 4000).',
             })
             .optional(),
     })
