@@ -1105,6 +1105,10 @@ interface Checks {
         W.MigrationListResponse,
         z.infer<typeof import('./api-schemas/commands.js').MigrationListResponseSchema>
     >;
+    ComparisonCandidateModel: Same<
+        W.ComparisonCandidateModel,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
     ComparisonExperimentId: Same<
         W.ComparisonExperimentId,
         z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
@@ -7121,6 +7125,10 @@ interface Checks {
         W.ApiComponentTypes['InteractionConfigurationResult'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InteractionConfigurationResultSchema>
     >;
+    'component:ComparisonCandidateModel': Same<
+        W.ApiComponentTypes['ComparisonCandidateModel'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
     'component:ComparisonExperimentId': Same<
         W.ApiComponentTypes['ComparisonExperimentId'],
         z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
@@ -12731,6 +12739,7 @@ const checks: Checks = {
     RunMigrationPayload: true,
     RunMigrationResponse: true,
     MigrationListResponse: true,
+    ComparisonCandidateModel: true,
     ComparisonExperimentId: true,
     ComparisonExperimentMode: true,
     ComparisonVerdictOutcome: true,
@@ -14348,6 +14357,7 @@ const checks: Checks = {
     'component:UpdateInteractionConfigurationPayload': true,
     'component:InteractionConfigurationRecord': true,
     'component:InteractionConfigurationResult': true,
+    'component:ComparisonCandidateModel': true,
     'component:ComparisonExperimentId': true,
     'component:ComparisonExperimentMode': true,
     'component:ComparisonVerdictOutcome': true,
@@ -15679,6 +15689,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3248);
+        expect(Object.keys(checks)).toHaveLength(3250);
     });
 });

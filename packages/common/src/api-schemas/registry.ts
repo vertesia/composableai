@@ -267,6 +267,7 @@ import {
     RunMigrationResponseSchema,
 } from './commands.js';
 import {
+    ComparisonCandidateModelSchema,
     ComparisonExperimentIdSchema,
     ComparisonExperimentModeSchema,
     ComparisonExperimentRecordArraySchema,
@@ -1341,6 +1342,7 @@ const INTERACTION_SCHEMAS = {
     UpdateInteractionConfigurationPayload: UpdateInteractionConfigurationPayloadSchema,
     InteractionConfigurationRecord: InteractionConfigurationRecordSchema,
     InteractionConfigurationResult: InteractionConfigurationResultSchema,
+    ComparisonCandidateModel: ComparisonCandidateModelSchema,
     ComparisonExperimentId: ComparisonExperimentIdSchema,
     ComparisonExperimentMode: ComparisonExperimentModeSchema,
     ComparisonVerdictOutcome: ComparisonVerdictOutcomeSchema,

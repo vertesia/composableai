@@ -2472,6 +2472,11 @@ export type MigrationListResponse = {
         name: string;
     }[];
 };
+export type ComparisonCandidateModel = {
+    environment: string;
+    model: string;
+    effort?: ReasoningEffort | undefined;
+};
 export type ComparisonExperimentId = string;
 export type ComparisonExperimentMode = 'e2e_replay' | 'turn_compare' | 'auto';
 export type ComparisonVerdictOutcome = 'candidate_win' | 'tie' | 'baseline_win' | 'error' | 'skipped';
@@ -2490,7 +2495,10 @@ export type CreateComparisonExperimentPayload = {
     name: string;
     description?: string | undefined;
     enabled?: boolean | undefined;
-    candidate_profile_id: InferenceProfileId;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode?: ComparisonExperimentMode | undefined;
@@ -2505,7 +2513,10 @@ export type UpdateComparisonExperimentPayload = {
     name?: string | undefined;
     description?: string | null | undefined;
     enabled?: boolean | undefined;
-    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_id?: InferenceProfileId | null | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | null | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode?: ComparisonExperimentMode | undefined;
@@ -2522,7 +2533,10 @@ export type ComparisonExperimentRecord = {
     name: string;
     description?: string | undefined;
     enabled: boolean;
-    candidate_profile_id: InferenceProfileId;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode: ComparisonExperimentMode;
@@ -13533,6 +13547,7 @@ export interface ApiComponentTypes {
     UpdateInteractionConfigurationPayload: UpdateInteractionConfigurationPayload;
     InteractionConfigurationRecord: InteractionConfigurationRecord;
     InteractionConfigurationResult: InteractionConfigurationResult;
+    ComparisonCandidateModel: ComparisonCandidateModel;
     ComparisonExperimentId: ComparisonExperimentId;
     ComparisonExperimentMode: ComparisonExperimentMode;
     ComparisonVerdictOutcome: ComparisonVerdictOutcome;

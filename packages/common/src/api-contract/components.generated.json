@@ -13042,6 +13042,28 @@
     ],
     "additionalProperties": false
   },
+  "ComparisonCandidateModel": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      }
+    },
+    "required": [
+      "environment",
+      "model"
+    ],
+    "description": "Direct backing environment + model target (with optional reasoning effort) to evaluate in shadow mode."
+  },
   "ComparisonExperimentId": {
     "type": "string",
     "pattern": "^[a-fA-F0-9]{24}$",
@@ -13135,6 +13157,24 @@
       "candidate_profile_id": {
         "$ref": "#/components/schemas/InferenceProfileId"
       },
+      "candidate_profile_ids": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
       "baseline_profile_ids": {
         "maxItems": 20,
         "type": "array",
@@ -13181,10 +13221,9 @@
       }
     },
     "required": [
-      "name",
-      "candidate_profile_id"
+      "name"
     ],
-    "description": "Create a project-scoped shadow comparison experiment for evaluating a candidate profile or router."
+    "description": "Create a project-scoped shadow comparison experiment targeting a candidate profile, a set of candidate profiles/models, or a virtual_modion pool for org-level calibration."
   },
   "UpdateComparisonExperimentPayload": {
     "type": "object",
@@ -13210,7 +13249,39 @@
         "type": "boolean"
       },
       "candidate_profile_id": {
-        "$ref": "#/components/schemas/InferenceProfileId"
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/InferenceProfileId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "candidate_profile_ids": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "baseline_profile_ids": {
         "maxItems": 20,
@@ -13301,6 +13372,22 @@
       "candidate_profile_id": {
         "$ref": "#/components/schemas/InferenceProfileId"
       },
+      "candidate_profile_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
       "baseline_profile_ids": {
         "type": "array",
         "items": {
@@ -13357,7 +13444,6 @@
       "project",
       "name",
       "enabled",
-      "candidate_profile_id",
       "mode",
       "sample_rate",
       "max_concurrent_runs",

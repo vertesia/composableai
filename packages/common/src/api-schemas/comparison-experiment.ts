@@ -43,11 +43,29 @@ export const ComparisonRunMetricsSchema = z
         description: 'Cache-aware token, cost, latency, and turn metrics for one side of a comparison pair.',
     });
 
+export const ComparisonCandidateModelSchema = z
+    .strictObject({
+        environment: z.string().regex(/^[a-fA-F0-9]{24}$/),
+        model: z.string().min(1).max(200),
+        effort: ReasoningEffortSchema.optional(),
+    })
+    .meta({
+        id: 'ComparisonCandidateModel',
+        description:
+            'Direct backing environment + model target (with optional reasoning effort) to evaluate in shadow mode.',
+    });
+
 const comparisonExperimentFields = {
     name: z.string().min(1).max(100).regex(/\S/),
     description: z.string().max(1000).optional(),
     enabled: z.boolean().optional(),
-    candidate_profile_id: InferenceProfileIdSchema,
+    candidate_profile_id: InferenceProfileIdSchema.optional(),
+    candidate_profile_ids: z.array(InferenceProfileIdSchema).max(12).optional(),
+    candidate_models: z.array(ComparisonCandidateModelSchema).max(12).optional(),
+    calibrate_modion_environment_id: z
+        .string()
+        .regex(/^[a-fA-F0-9]{24}$/)
+        .optional(),
     baseline_profile_ids: z.array(InferenceProfileIdSchema).max(20).optional(),
     interactions: z.array(z.string().min(1).max(200)).max(50).optional(),
     mode: ComparisonExperimentModeSchema.optional(),
@@ -61,7 +79,9 @@ const comparisonExperimentFields = {
 
 export const CreateComparisonExperimentPayloadSchema = z.strictObject(comparisonExperimentFields).meta({
     id: 'CreateComparisonExperimentPayload',
-    description: 'Create a project-scoped shadow comparison experiment for evaluating a candidate profile or router.',
+    description:
+        'Create a project-scoped shadow comparison experiment targeting a candidate profile, a set of candidate ' +
+        'profiles/models, or a virtual_modion pool for org-level calibration.',
 });
 
 export const UpdateComparisonExperimentPayloadSchema = z
@@ -69,7 +89,14 @@ export const UpdateComparisonExperimentPayloadSchema = z
         name: z.string().min(1).max(100).regex(/\S/).optional(),
         description: z.string().max(1000).nullable().optional(),
         enabled: z.boolean().optional(),
-        candidate_profile_id: InferenceProfileIdSchema.optional(),
+        candidate_profile_id: InferenceProfileIdSchema.nullable().optional(),
+        candidate_profile_ids: z.array(InferenceProfileIdSchema).max(12).optional(),
+        candidate_models: z.array(ComparisonCandidateModelSchema).max(12).optional(),
+        calibrate_modion_environment_id: z
+            .string()
+            .regex(/^[a-fA-F0-9]{24}$/)
+            .nullable()
+            .optional(),
         baseline_profile_ids: z.array(InferenceProfileIdSchema).max(20).optional(),
         interactions: z.array(z.string().min(1).max(200)).max(50).optional(),
         mode: ComparisonExperimentModeSchema.optional(),
@@ -92,7 +119,13 @@ export const ComparisonExperimentRecordSchema = z
         name: z.string(),
         description: z.string().optional(),
         enabled: z.boolean(),
-        candidate_profile_id: InferenceProfileIdSchema,
+        candidate_profile_id: InferenceProfileIdSchema.optional(),
+        candidate_profile_ids: z.array(InferenceProfileIdSchema).optional(),
+        candidate_models: z.array(ComparisonCandidateModelSchema).optional(),
+        calibrate_modion_environment_id: z
+            .string()
+            .regex(/^[a-fA-F0-9]{24}$/)
+            .optional(),
         baseline_profile_ids: z.array(InferenceProfileIdSchema).optional(),
         interactions: z.array(z.string()).optional(),
         mode: ComparisonExperimentModeSchema,

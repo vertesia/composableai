@@ -1,5 +1,6 @@
 import type * as Wire from './wire-types.generated.js';
 
+export type ComparisonCandidateModel = Wire.ComparisonCandidateModel;
 export type ComparisonExperimentId = Wire.ComparisonExperimentId;
 export type ComparisonExperimentMode = Wire.ComparisonExperimentMode;
 export type ComparisonVerdictOutcome = Wire.ComparisonVerdictOutcome;
