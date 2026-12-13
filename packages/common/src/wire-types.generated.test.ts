@@ -1105,6 +1105,70 @@ interface Checks {
         W.MigrationListResponse,
         z.infer<typeof import('./api-schemas/commands.js').MigrationListResponseSchema>
     >;
+    ComparisonExperimentId: Same<
+        W.ComparisonExperimentId,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
+    >;
+    ComparisonExperimentMode: Same<
+        W.ComparisonExperimentMode,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentModeSchema>
+    >;
+    ComparisonVerdictOutcome: Same<
+        W.ComparisonVerdictOutcome,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictOutcomeSchema>
+    >;
+    ComparisonRunMetrics: Same<
+        W.ComparisonRunMetrics,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonRunMetricsSchema>
+    >;
+    CreateComparisonExperimentPayload: Same<
+        W.CreateComparisonExperimentPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').CreateComparisonExperimentPayloadSchema>
+    >;
+    UpdateComparisonExperimentPayload: Same<
+        W.UpdateComparisonExperimentPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').UpdateComparisonExperimentPayloadSchema>
+    >;
+    ComparisonExperimentRecord: Same<
+        W.ComparisonExperimentRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordSchema>
+    >;
+    ComparisonExperimentRecordArray: Same<
+        W.ComparisonExperimentRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordArraySchema>
+    >;
+    ListComparisonExperimentsQuery: Same<
+        W.ListComparisonExperimentsQuery,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonExperimentsQuerySchema>
+    >;
+    RecordComparisonVerdictPayload: Same<
+        W.RecordComparisonVerdictPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').RecordComparisonVerdictPayloadSchema>
+    >;
+    ComparisonVerdictRecord: Same<
+        W.ComparisonVerdictRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordSchema>
+    >;
+    ComparisonVerdictRecordArray: Same<
+        W.ComparisonVerdictRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordArraySchema>
+    >;
+    ListComparisonVerdictsQuery: Same<
+        W.ListComparisonVerdictsQuery,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonVerdictsQuerySchema>
+    >;
+    ComparisonExperimentScorecard: Same<
+        W.ComparisonExperimentScorecard,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentScorecardSchema>
+    >;
+    TriggerComparisonRunPayload: Same<
+        W.TriggerComparisonRunPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunPayloadSchema>
+    >;
+    TriggerComparisonRunResponse: Same<
+        W.TriggerComparisonRunResponse,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
     ContentQueryPayload: Same<
         W.ContentQueryPayload,
         z.infer<typeof import('./api-schemas/content-query.js').ContentQueryPayloadSchema>
@@ -2006,6 +2070,31 @@ interface Checks {
     MediatorEnvConfig: Same<
         W.MediatorEnvConfig,
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
+    >;
+    ModionOptimizationGoal: Same<
+        W.ModionOptimizationGoal,
+        z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
+    >;
+    ModionRoutingMode: Same<
+        W.ModionRoutingMode,
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingModeSchema>
+    >;
+    ModionRoutingTier: Same<
+        W.ModionRoutingTier,
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
+    >;
+    ModionTaskDomain: Same<
+        W.ModionTaskDomain,
+        z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
+    >;
+    ModionScorer: Same<W.ModionScorer, z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>>;
+    ModionEnvEntryConfig: Same<
+        W.ModionEnvEntryConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
+    >;
+    ModionEnvConfig: Same<
+        W.ModionEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvConfigSchema>
     >;
     ExecutionEnvironmentSettings: Same<
         W.ExecutionEnvironmentSettings,
@@ -6824,6 +6913,26 @@ interface Checks {
         W.ApiComponentTypes['MediatorEnvConfig'],
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
     >;
+    'component:ModionOptimizationGoal': Same<
+        W.ApiComponentTypes['ModionOptimizationGoal'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
+    >;
+    'component:ModionRoutingTier': Same<
+        W.ApiComponentTypes['ModionRoutingTier'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
+    >;
+    'component:ModionScorer': Same<
+        W.ApiComponentTypes['ModionScorer'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>
+    >;
+    'component:ModionEnvEntryConfig': Same<
+        W.ApiComponentTypes['ModionEnvEntryConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
+    >;
+    'component:ModionEnvConfig': Same<
+        W.ApiComponentTypes['ModionEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvConfigSchema>
+    >;
     'component:AIModel': Same<
         W.ApiComponentTypes['AIModel'],
         z.infer<typeof import('@llumiverse/common/schemas').AIModelSchema>
@@ -6995,6 +7104,70 @@ interface Checks {
     'component:InteractionConfigurationResult': Same<
         W.ApiComponentTypes['InteractionConfigurationResult'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InteractionConfigurationResultSchema>
+    >;
+    'component:ComparisonExperimentId': Same<
+        W.ApiComponentTypes['ComparisonExperimentId'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
+    >;
+    'component:ComparisonExperimentMode': Same<
+        W.ApiComponentTypes['ComparisonExperimentMode'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentModeSchema>
+    >;
+    'component:ComparisonVerdictOutcome': Same<
+        W.ApiComponentTypes['ComparisonVerdictOutcome'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictOutcomeSchema>
+    >;
+    'component:ComparisonRunMetrics': Same<
+        W.ApiComponentTypes['ComparisonRunMetrics'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonRunMetricsSchema>
+    >;
+    'component:CreateComparisonExperimentPayload': Same<
+        W.ApiComponentTypes['CreateComparisonExperimentPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').CreateComparisonExperimentPayloadSchema>
+    >;
+    'component:UpdateComparisonExperimentPayload': Same<
+        W.ApiComponentTypes['UpdateComparisonExperimentPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').UpdateComparisonExperimentPayloadSchema>
+    >;
+    'component:ComparisonExperimentRecord': Same<
+        W.ApiComponentTypes['ComparisonExperimentRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordSchema>
+    >;
+    'component:ComparisonExperimentRecordArray': Same<
+        W.ApiComponentTypes['ComparisonExperimentRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordArraySchema>
+    >;
+    'component:ListComparisonExperimentsQuery': Same<
+        W.ApiComponentTypes['ListComparisonExperimentsQuery'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonExperimentsQuerySchema>
+    >;
+    'component:RecordComparisonVerdictPayload': Same<
+        W.ApiComponentTypes['RecordComparisonVerdictPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').RecordComparisonVerdictPayloadSchema>
+    >;
+    'component:ComparisonVerdictRecord': Same<
+        W.ApiComponentTypes['ComparisonVerdictRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordSchema>
+    >;
+    'component:ComparisonVerdictRecordArray': Same<
+        W.ApiComponentTypes['ComparisonVerdictRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordArraySchema>
+    >;
+    'component:ListComparisonVerdictsQuery': Same<
+        W.ApiComponentTypes['ListComparisonVerdictsQuery'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonVerdictsQuerySchema>
+    >;
+    'component:ComparisonExperimentScorecard': Same<
+        W.ApiComponentTypes['ComparisonExperimentScorecard'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentScorecardSchema>
+    >;
+    'component:TriggerComparisonRunPayload': Same<
+        W.ApiComponentTypes['TriggerComparisonRunPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunPayloadSchema>
+    >;
+    'component:TriggerComparisonRunResponse': Same<
+        W.ApiComponentTypes['TriggerComparisonRunResponse'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
     >;
     'component:CreateInferenceProfilePayload': Same<
         W.ApiComponentTypes['CreateInferenceProfilePayload'],
@@ -12526,6 +12699,22 @@ const checks: Checks = {
     RunMigrationPayload: true,
     RunMigrationResponse: true,
     MigrationListResponse: true,
+    ComparisonExperimentId: true,
+    ComparisonExperimentMode: true,
+    ComparisonVerdictOutcome: true,
+    ComparisonRunMetrics: true,
+    CreateComparisonExperimentPayload: true,
+    UpdateComparisonExperimentPayload: true,
+    ComparisonExperimentRecord: true,
+    ComparisonExperimentRecordArray: true,
+    ListComparisonExperimentsQuery: true,
+    RecordComparisonVerdictPayload: true,
+    ComparisonVerdictRecord: true,
+    ComparisonVerdictRecordArray: true,
+    ListComparisonVerdictsQuery: true,
+    ComparisonExperimentScorecard: true,
+    TriggerComparisonRunPayload: true,
+    TriggerComparisonRunResponse: true,
     ContentQueryPayload: true,
     ContentQueryResult: true,
     ExternalContentSource: true,
@@ -12768,6 +12957,13 @@ const checks: Checks = {
     LoadBalancingEnvConfig: true,
     LoadBalancingEnvEntryConfig: true,
     MediatorEnvConfig: true,
+    ModionOptimizationGoal: true,
+    ModionRoutingMode: true,
+    ModionRoutingTier: true,
+    ModionTaskDomain: true,
+    ModionScorer: true,
+    ModionEnvEntryConfig: true,
+    ModionEnvConfig: true,
     ExecutionEnvironmentSettings: true,
     OpenAICompatibleApi: true,
     ExecutionEnvironment: true,
@@ -14068,6 +14264,11 @@ const checks: Checks = {
     'component:LoadBalancingEnvConfig': true,
     'component:LoadBalancingEnvEntryConfig': true,
     'component:MediatorEnvConfig': true,
+    'component:ModionOptimizationGoal': true,
+    'component:ModionRoutingTier': true,
+    'component:ModionScorer': true,
+    'component:ModionEnvEntryConfig': true,
+    'component:ModionEnvConfig': true,
     'component:AIModel': true,
     'component:AIModelArray': true,
     'component:AIModelStatus': true,
@@ -14111,6 +14312,22 @@ const checks: Checks = {
     'component:UpdateInteractionConfigurationPayload': true,
     'component:InteractionConfigurationRecord': true,
     'component:InteractionConfigurationResult': true,
+    'component:ComparisonExperimentId': true,
+    'component:ComparisonExperimentMode': true,
+    'component:ComparisonVerdictOutcome': true,
+    'component:ComparisonRunMetrics': true,
+    'component:CreateComparisonExperimentPayload': true,
+    'component:UpdateComparisonExperimentPayload': true,
+    'component:ComparisonExperimentRecord': true,
+    'component:ComparisonExperimentRecordArray': true,
+    'component:ListComparisonExperimentsQuery': true,
+    'component:RecordComparisonVerdictPayload': true,
+    'component:ComparisonVerdictRecord': true,
+    'component:ComparisonVerdictRecordArray': true,
+    'component:ListComparisonVerdictsQuery': true,
+    'component:ComparisonExperimentScorecard': true,
+    'component:TriggerComparisonRunPayload': true,
+    'component:TriggerComparisonRunResponse': true,
     'component:CreateInferenceProfilePayload': true,
     'component:UpdateInferenceProfilePayload': true,
     'component:InferenceProfileRecord': true,
@@ -15422,6 +15639,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3196);
+        expect(Object.keys(checks)).toHaveLength(3240);
     });
 });
