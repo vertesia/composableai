@@ -130,7 +130,8 @@ export type ToolErrorClass =
 
 /**
  * Reason codes recorded on a successful tool call whose result looks suspicious. They only measure: none of them
- * proves the result wrong, and apart from `attachment_omitted_for_model` the model sees the result unchanged.
+ * proves the result wrong, and apart from `attachment_omitted_for_model` and `output_truncated` the model sees the result
+ * unchanged.
  *
  * - `empty_success`: no content and no files.
  * - `error_shaped_success`: a body shaped like an error (`{"error": …}`, `success: false`, an HTTP error page).
@@ -140,6 +141,9 @@ export type ToolErrorClass =
  * - `attachment_omitted_for_model`: the result carries an attachment the run's model cannot read in a tool result
  *   (audio for Claude or Gemini, an image type Claude refuses, …). Unlike the other codes this one does change what
  *   the model sees: the LLM driver replaces the attachment with a text note. The user still sees the attachment.
+ * - `output_truncated`: a builtin tool's model call (an analysis or summary) stopped at a token limit
+ *   (`finish_reason: length`), so its answer is incomplete. A free-text answer gets a note saying so before it; an
+ *   answer to a caller's `result_schema` is left as it is, so this code does not mean the agent was warned.
  *
  * The list may grow; readers must accept codes they do not know.
  */
@@ -150,6 +154,7 @@ export const ToolResultChecks = {
     schema_invalid: 'schema_invalid',
     schema_missing_structured: 'schema_missing_structured',
     attachment_omitted_for_model: 'attachment_omitted_for_model',
+    output_truncated: 'output_truncated',
 } as const;
 
 export type ToolResultCheck = (typeof ToolResultChecks)[keyof typeof ToolResultChecks];
@@ -430,7 +435,7 @@ export interface ToolCallEvent extends BaseAgentEvent {
     /** On a skill load: digest of the instructions the skill returned, to tell skill versions apart */
     skillDigest?: string;
     /**
-     * On a successful remote tool call: why its result looks suspicious ({@link ToolResultChecks}). Omitted when no
+     * On a successful remote or builtin tool call: why its result looks suspicious ({@link ToolResultChecks}). Omitted when no
      * check fired. Typed as strings so a producer may send a code this reader does not know yet.
      */
     resultChecks?: string[];
