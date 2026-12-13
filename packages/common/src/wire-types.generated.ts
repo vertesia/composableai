@@ -8855,6 +8855,31 @@ export type AgentRunEvaluation = {
     deployment_env?: string | undefined;
     updated_at: string;
 };
+export type ModelModulationAuditEvent = {
+    timestamp: string;
+    kind: ModelModulationKindWire;
+    turn?: number | undefined;
+    strategy?: string | undefined;
+    from_model?: string | undefined;
+    to_model?: string | undefined;
+    from_effort?: string | undefined;
+    to_effort?: string | undefined;
+    provider?: string | undefined;
+    reason: string;
+    switched?: boolean | undefined;
+};
+export type AgentRunModulationAudit = {
+    strategy?: string | undefined;
+    initial_model?: string | undefined;
+    initial_effort?: string | undefined;
+    final_model?: string | undefined;
+    effort_counts?: Record<string, number> | undefined;
+    effort_upshifts: number;
+    effort_downshifts: number;
+    model_switches: number;
+    verify_triggered?: boolean | undefined;
+    events: ModelModulationAuditEvent[];
+};
 export type SignalAgentResponse = {
     status: string;
     message: string;
@@ -12173,6 +12198,7 @@ export type AgentRunWire = {
     lessons_learned?: string[] | undefined;
     evaluate?: boolean | undefined;
     evaluation?: AgentRunEvaluation | undefined;
+    modulation_audit?: AgentRunModulationAudit | undefined;
     feedback?: AgentRunFeedbackEntry[] | undefined;
     archived_at?: string | undefined;
     archive_version?: number | undefined;
@@ -12895,6 +12921,7 @@ export type AutonomousRunResponseWire = {
     lessons_learned?: string[] | undefined;
     evaluate?: boolean | undefined;
     evaluation?: AgentRunEvaluation | undefined;
+    modulation_audit?: AgentRunModulationAudit | undefined;
     feedback?: AgentRunFeedbackEntry[] | undefined;
     archived_at?: string | undefined;
     archive_version?: number | undefined;
@@ -12973,6 +13000,7 @@ export type UpdateAgentRunStatusPayloadWire = {
     process_state?: ProcessState | undefined;
     evaluation_rollup?: AgentRunEvaluationRollup | undefined;
 };
+export type ModelModulationKindWire = 'route' | 'effort' | 'escalate' | 'verify';
 export type TurnTerminalTypeWire = 'answer' | 'user_stopped' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
 export type EvaluationSeverityWire = 'none' | 'low' | 'medium' | 'high';
 export type TurnEvaluationFlagWire =
@@ -14379,6 +14407,9 @@ export interface ApiComponentTypes {
     AgentRunLlmEvaluationResult: AgentRunLlmEvaluationResult;
     AgentRunContradictionReason: AgentRunContradictionReason;
     AgentRunEvaluation: AgentRunEvaluation;
+    ModelModulationKind: ModelModulationKindWire;
+    ModelModulationAuditEvent: ModelModulationAuditEvent;
+    AgentRunModulationAudit: AgentRunModulationAudit;
     TurnTerminalType: TurnTerminalTypeWire;
     EvaluationSeverity: EvaluationSeverityWire;
     TurnEvaluationFlag: TurnEvaluationFlagWire;

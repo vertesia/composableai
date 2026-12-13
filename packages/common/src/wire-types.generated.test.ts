@@ -3855,6 +3855,14 @@ interface Checks {
         W.AgentRunEvaluation,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
     >;
+    ModelModulationAuditEvent: Same<
+        W.ModelModulationAuditEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    AgentRunModulationAudit: Same<
+        W.AgentRunModulationAudit,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
+    >;
     SignalAgentResponse: Same<
         W.SignalAgentResponse,
         z.infer<typeof import('./api-schemas/agent-runs.js').SignalAgentResponseSchema>
@@ -5738,6 +5746,10 @@ interface Checks {
     UpdateAgentRunStatusPayloadWire: Same<
         W.UpdateAgentRunStatusPayloadWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').UpdateAgentRunStatusPayloadSchema>
+    >;
+    ModelModulationKindWire: Same<
+        W.ModelModulationKindWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
     >;
     TurnTerminalTypeWire: Same<
         W.TurnTerminalTypeWire,
@@ -10446,6 +10458,18 @@ interface Checks {
         W.ApiComponentTypes['AgentRunEvaluation'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
     >;
+    'component:ModelModulationKind': Same<
+        W.ApiComponentTypes['ModelModulationKind'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
+    'component:ModelModulationAuditEvent': Same<
+        W.ApiComponentTypes['ModelModulationAuditEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    'component:AgentRunModulationAudit': Same<
+        W.ApiComponentTypes['AgentRunModulationAudit'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
+    >;
     'component:TurnTerminalType': Same<
         W.ApiComponentTypes['TurnTerminalType'],
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -13477,6 +13501,8 @@ const checks: Checks = {
     AgentRunLlmEvaluationResult: true,
     AgentRunContradictionReason: true,
     AgentRunEvaluation: true,
+    ModelModulationAuditEvent: true,
+    AgentRunModulationAudit: true,
     SignalAgentResponse: true,
     AllocateAgentRunBudgetPayload: true,
     AgentRunUpdatesResponse: true,
@@ -14008,6 +14034,7 @@ const checks: Checks = {
     RecordAgentRunPayloadWire: true,
     RecordRunPayloadWire: true,
     UpdateAgentRunStatusPayloadWire: true,
+    ModelModulationKindWire: true,
     TurnTerminalTypeWire: true,
     EvaluationSeverityWire: true,
     TurnEvaluationFlagWire: true,
@@ -15188,6 +15215,9 @@ const checks: Checks = {
     'component:AgentRunLlmEvaluationResult': true,
     'component:AgentRunContradictionReason': true,
     'component:AgentRunEvaluation': true,
+    'component:ModelModulationKind': true,
+    'component:ModelModulationAuditEvent': true,
+    'component:AgentRunModulationAudit': true,
     'component:TurnTerminalType': true,
     'component:EvaluationSeverity': true,
     'component:TurnEvaluationFlag': true,
@@ -15689,6 +15719,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3250);
+        expect(Object.keys(checks)).toHaveLength(3256);
     });
 });
