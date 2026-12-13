@@ -1169,6 +1169,22 @@ interface Checks {
         W.TriggerComparisonRunResponse,
         z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
     >;
+    OrgModelDifficultyBandStats: Same<
+        W.OrgModelDifficultyBandStats,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    OrgModelDomainCalibration: Same<
+        W.OrgModelDomainCalibration,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    OrgModelCalibrationRecord: Same<
+        W.OrgModelCalibrationRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    OrgModelCalibrationRecordArray: Same<
+        W.OrgModelCalibrationRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
+    >;
     ContentQueryPayload: Same<
         W.ContentQueryPayload,
         z.infer<typeof import('./api-schemas/content-query.js').ContentQueryPayloadSchema>
@@ -7169,6 +7185,22 @@ interface Checks {
         W.ApiComponentTypes['TriggerComparisonRunResponse'],
         z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
     >;
+    'component:OrgModelDifficultyBandStats': Same<
+        W.ApiComponentTypes['OrgModelDifficultyBandStats'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    'component:OrgModelDomainCalibration': Same<
+        W.ApiComponentTypes['OrgModelDomainCalibration'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    'component:OrgModelCalibrationRecord': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    'component:OrgModelCalibrationRecordArray': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
+    >;
     'component:CreateInferenceProfilePayload': Same<
         W.ApiComponentTypes['CreateInferenceProfilePayload'],
         z.infer<typeof import('./api-schemas/inference-profile.js').CreateInferenceProfilePayloadSchema>
@@ -12715,6 +12747,10 @@ const checks: Checks = {
     ComparisonExperimentScorecard: true,
     TriggerComparisonRunPayload: true,
     TriggerComparisonRunResponse: true,
+    OrgModelDifficultyBandStats: true,
+    OrgModelDomainCalibration: true,
+    OrgModelCalibrationRecord: true,
+    OrgModelCalibrationRecordArray: true,
     ContentQueryPayload: true,
     ContentQueryResult: true,
     ExternalContentSource: true,
@@ -14328,6 +14364,10 @@ const checks: Checks = {
     'component:ComparisonExperimentScorecard': true,
     'component:TriggerComparisonRunPayload': true,
     'component:TriggerComparisonRunResponse': true,
+    'component:OrgModelDifficultyBandStats': true,
+    'component:OrgModelDomainCalibration': true,
+    'component:OrgModelCalibrationRecord': true,
+    'component:OrgModelCalibrationRecordArray': true,
     'component:CreateInferenceProfilePayload': true,
     'component:UpdateInferenceProfilePayload': true,
     'component:InferenceProfileRecord': true,
@@ -15639,6 +15679,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3240);
+        expect(Object.keys(checks)).toHaveLength(3248);
     });
 });

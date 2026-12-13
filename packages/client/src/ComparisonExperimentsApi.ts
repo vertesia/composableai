@@ -7,6 +7,7 @@ import type {
     DeleteByIdResult,
     ListComparisonExperimentsQuery,
     ListComparisonVerdictsQuery,
+    OrgModelCalibrationRecord,
     RecordComparisonVerdictPayload,
     TriggerComparisonRunPayload,
     TriggerComparisonRunResponse,
@@ -52,5 +53,13 @@ export default class ComparisonExperimentsApi extends ApiTopic {
 
     triggerRun(id: string, payload: TriggerComparisonRunPayload): Promise<TriggerComparisonRunResponse> {
         return this.post(`/${encodeURIComponent(id)}/run`, { payload });
+    }
+
+    listCalibrations(): Promise<OrgModelCalibrationRecord[]> {
+        return this.get('/calibrations');
+    }
+
+    deleteCalibration(modelKey: string): Promise<DeleteByIdResult> {
+        return this.del(`/calibrations/${encodeURIComponent(modelKey)}`);
     }
 }

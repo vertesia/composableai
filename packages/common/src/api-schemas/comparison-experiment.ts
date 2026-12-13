@@ -1,4 +1,6 @@
+import { ReasoningEffortSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
+import { ModionTaskDomainSchema } from './environment.js';
 import { InferenceProfileIdSchema } from './inference-profile.js';
 
 export const ComparisonExperimentIdSchema = z
@@ -136,6 +138,9 @@ export const RecordComparisonVerdictPayloadSchema = z
         cost_delta_usd: z.number().optional(),
         latency_delta_ms: z.number().optional(),
         cache_hit_rate_delta: z.number().optional(),
+        routing_difficulty: z.number().min(0).max(1).optional(),
+        routing_domain: ModionTaskDomainSchema.optional(),
+        routing_effort: ReasoningEffortSchema.optional(),
         error_message: z.string().max(2000).optional(),
     })
     .meta({
@@ -214,3 +219,54 @@ export const TriggerComparisonRunResponseSchema = z
         id: 'TriggerComparisonRunResponse',
         description: 'Result of triggering an on-demand shadow comparison workflow.',
     });
+
+export const OrgModelDifficultyBandStatsSchema = z
+    .strictObject({
+        n: z.number().int().nonnegative(),
+        non_inferior: z.number().int().nonnegative(),
+        avg_cost_usd: z.number().nonnegative().optional(),
+        avg_duration_ms: z.number().nonnegative().optional(),
+    })
+    .meta({
+        id: 'OrgModelDifficultyBandStats',
+        description: 'Empirical Shadow Lab parity and efficiency statistics for one difficulty band.',
+    });
+
+export const OrgModelDomainCalibrationSchema = z
+    .strictObject({
+        domain: ModionTaskDomainSchema,
+        total_runs: z.number().int().nonnegative(),
+        non_inferior_rate: z.number().min(0).max(1),
+        difficulty_ceiling: z.number().min(0).max(1),
+        easy: OrgModelDifficultyBandStatsSchema,
+        medium: OrgModelDifficultyBandStatsSchema,
+        hard: OrgModelDifficultyBandStatsSchema,
+        avg_cost_usd: z.number().nonnegative().optional(),
+        avg_duration_ms: z.number().nonnegative().optional(),
+    })
+    .meta({
+        id: 'OrgModelDomainCalibration',
+        description:
+            'Org-level empirical model calibration for a single task domain, blended with global benchmark priors ' +
+            'via Bayesian shrinkage.',
+    });
+
+export const OrgModelCalibrationRecordSchema = z
+    .strictObject({
+        id: z.string().regex(/^[a-fA-F0-9]{24}$/),
+        account: z.string(),
+        model_key: z.string(),
+        total_runs: z.number().int().nonnegative(),
+        avg_cost_usd: z.number().nonnegative().optional(),
+        avg_duration_ms: z.number().nonnegative().optional(),
+        domains: z.array(OrgModelDomainCalibrationSchema),
+        updated_at: z.string().datetime(),
+    })
+    .meta({
+        id: 'OrgModelCalibrationRecord',
+        description: 'Account/org-level Shadow Lab model calibration profile used by Modion difficulty-curve routing.',
+    });
+
+export const OrgModelCalibrationRecordArraySchema = z
+    .array(OrgModelCalibrationRecordSchema)
+    .meta({ id: 'OrgModelCalibrationRecordArray' });

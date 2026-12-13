@@ -2556,6 +2556,9 @@ export type RecordComparisonVerdictPayload = {
     cost_delta_usd?: number | undefined;
     latency_delta_ms?: number | undefined;
     cache_hit_rate_delta?: number | undefined;
+    routing_difficulty?: number | undefined;
+    routing_domain?: ModionTaskDomain | undefined;
+    routing_effort?: ReasoningEffort | undefined;
     error_message?: string | undefined;
 };
 export type ComparisonVerdictRecord = {
@@ -2575,6 +2578,9 @@ export type ComparisonVerdictRecord = {
     cost_delta_usd?: number | undefined;
     latency_delta_ms?: number | undefined;
     cache_hit_rate_delta?: number | undefined;
+    routing_difficulty?: number | undefined;
+    routing_domain?: ModionTaskDomain | undefined;
+    routing_effort?: ReasoningEffort | undefined;
     error_message?: string | undefined;
     id: string;
     experiment_id: ComparisonExperimentId;
@@ -2618,6 +2624,34 @@ export type TriggerComparisonRunResponse = {
     run_id?: string | undefined;
     status: 'started' | 'already_running';
 };
+export type OrgModelDifficultyBandStats = {
+    n: number;
+    non_inferior: number;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+};
+export type OrgModelDomainCalibration = {
+    domain: ModionTaskDomain;
+    total_runs: number;
+    non_inferior_rate: number;
+    difficulty_ceiling: number;
+    easy: OrgModelDifficultyBandStats;
+    medium: OrgModelDifficultyBandStats;
+    hard: OrgModelDifficultyBandStats;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+};
+export type OrgModelCalibrationRecord = {
+    id: string;
+    account: string;
+    model_key: string;
+    total_runs: number;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+    domains: OrgModelDomainCalibration[];
+    updated_at: string;
+};
+export type OrgModelCalibrationRecordArray = OrgModelCalibrationRecord[];
 export type ContentQueryPayload = {
     sql?: string | undefined;
     esql?: string | undefined;
@@ -4662,6 +4696,7 @@ export type ModionEnvEntryConfig = {
     cost_weight?: number | undefined;
     supports_multimodal?: boolean | undefined;
     strengths?: ModionTaskDomain[] | undefined;
+    difficulty_ceiling?: number | undefined;
 };
 export type ModionEnvConfig = {
     mode?: ModionRoutingMode | undefined;
@@ -13514,6 +13549,10 @@ export interface ApiComponentTypes {
     ComparisonExperimentScorecard: ComparisonExperimentScorecard;
     TriggerComparisonRunPayload: TriggerComparisonRunPayload;
     TriggerComparisonRunResponse: TriggerComparisonRunResponse;
+    OrgModelDifficultyBandStats: OrgModelDifficultyBandStats;
+    OrgModelDomainCalibration: OrgModelDomainCalibration;
+    OrgModelCalibrationRecord: OrgModelCalibrationRecord;
+    OrgModelCalibrationRecordArray: OrgModelCalibrationRecordArray;
     CreateInferenceProfilePayload: CreateInferenceProfilePayload;
     UpdateInferenceProfilePayload: UpdateInferenceProfilePayload;
     InferenceProfileRecord: InferenceProfileRecord;

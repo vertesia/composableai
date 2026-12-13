@@ -16,3 +16,7 @@ export type ListComparisonVerdictsQuery = Wire.ListComparisonVerdictsQuery;
 export type ComparisonExperimentScorecard = Wire.ComparisonExperimentScorecard;
 export type TriggerComparisonRunPayload = Wire.TriggerComparisonRunPayload;
 export type TriggerComparisonRunResponse = Wire.TriggerComparisonRunResponse;
+export type OrgModelDifficultyBandStats = Wire.OrgModelDifficultyBandStats;
+export type OrgModelDomainCalibration = Wire.OrgModelDomainCalibration;
+export type OrgModelCalibrationRecord = Wire.OrgModelCalibrationRecord;
+export type OrgModelCalibrationRecordArray = Wire.OrgModelCalibrationRecordArray;

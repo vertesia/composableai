@@ -65,9 +65,10 @@ export const ModionTaskDomainSchema = z
 export const ModionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0', 'llm_v0']).meta({
     id: 'ModionScorer',
     description:
-        'Scoring algorithm used by a Modion router environment to rank candidates. `heuristic_v0` uses ' +
-        'rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a ' +
-        'fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`).',
+        'Scoring algorithm used by a Modion router environment to classify Turn-0 task difficulty, domain, and ' +
+        'effort. `heuristic_v0` uses rule-based features; `logistic_v0` uses a calibrated CPU linear scorer; ' +
+        '`llm_v0` uses a fast LLM router emitting `{ difficulty, domain, effort, confidence }` matched against ' +
+        'org-level model calibration (failing open to `heuristic_v0`).',
 });
 
 export const ModionEnvEntryConfigSchema = z
@@ -108,8 +109,17 @@ export const ModionEnvEntryConfigSchema = z
             .meta({
                 description:
                     'Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, ' +
-                    '`legal_security`), used by Modion external scoring to break within-tier ties without baking ' +
-                    'model names into the router.',
+                    '`legal_security`), overriding org/global domain priors.',
+            })
+            .optional(),
+        difficulty_ceiling: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({
+                description:
+                    'Optional explicit maximum task difficulty (0..1) this candidate handles at parity, overriding ' +
+                    'org-level Shadow Lab and global benchmark capability ceilings.',
             })
             .optional(),
     })
