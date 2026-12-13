@@ -2679,6 +2679,7 @@ export type ContentQueryPayload = {
           }
         | undefined;
     format?: 'json' | 'csv' | 'table' | undefined;
+    collection_id?: string | undefined;
 };
 export type ContentQueryResult = {
     type: 'sql' | 'esql' | 'dsl';
