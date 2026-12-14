@@ -9,13 +9,14 @@ short-lived Vertesia token through an OIDC federation connection. The README's
 
 - **Users provisioned through SCIM.** The exchange only accepts users your Vertesia organization provisioned
   through SCIM, whose `externalId` is the user's Entra object ID (the `oid` claim). Entra's default SCIM
-  mapping sends `mailNickname` as `externalId`: map `objectId` instead. A user who signed up with
+  mapping sends `mailNickname` as `externalId`: map `objectId` instead, and check the stored `externalId` after
+  provisioning, since remapping does not always update users provisioned earlier. A user who signed up with
   "Sign in with Microsoft" is not matched, even with the same email.
 - **Access to the project and the app.** Each user needs a role on the project (consumer or more) and, once
   the app is installed, the `app_member` role on its installation.
-- **An administrator of the Vertesia organization**, to create the connection in Studio. Federation
-  connections can only be managed from a Studio session: the `vertesia` CLI is refused
-  (`Delegated clients cannot manage federation`).
+- **An administrator of the Vertesia organization**, to create the connection in Studio. The CLI's
+  usual sign-in is a delegated credential, which federation management refuses
+  (`Delegated clients cannot manage federation`), so this guide uses Studio.
 - **Access to the Entra tenant** with the right to create app registrations.
 
 ## 1. Register the app in Entra
@@ -54,23 +55,23 @@ In Studio, open the organization the users belong to, then Settings → Organiza
 Create. Give the connection a name and turn on **Enabled**: a new connection starts disabled, and a disabled
 connection refuses every sign-in.
 
-| Field              | Value                                                                 |
-| ------------------ | --------------------------------------------------------------------- |
-| Issuer             | `https://login.microsoftonline.com/<tenant-id>/v2.0`                  |
-| Allowed audiences  | the app registration's client ID                                      |
-| Algorithms         | `RS256`                                                               |
-| Subject token type | ID token (`urn:ietf:params:oauth:token-type:id_token`)                |
-| External ID claim  | `oid`                                                                 |
-| Required claims    | `{"tid": "<tenant-id>"}`                                              |
-| Projects           | turn off **All projects** and select the app's project                |
-| App                | empty for now; see below                                              |
-| Client IDs         | empty, unless you add the confidential client described in the README |
-| Max token TTL      | 300 (whole seconds, from 30 to 300)                                   |
+| Field              | Value                                                                   |
+| ------------------ | ----------------------------------------------------------------------- |
+| Issuer             | `https://login.microsoftonline.com/<tenant-id>/v2.0`                    |
+| Allowed audiences  | the app registration's client ID                                        |
+| Algorithms         | `RS256`                                                                 |
+| Subject token type | ID token, under **Advanced settings** (the default is JWT access token) |
+| External ID claim  | `oid`                                                                   |
+| Required claims    | `{"tid": "<tenant-id>"}`                                                |
+| Projects           | turn off **All projects** and select the app's project                  |
+| App                | empty for now; see below                                                |
+| Client IDs         | empty, unless you add the confidential client described in the README   |
+| Max token TTL      | 300 (whole seconds, from 30 to 300)                                     |
 
-**App** limits exchanged tokens to one app. Set it to the app's name once the app is installed in the
-organization (step 4), and only where your Vertesia region supports app binding: elsewhere saving the
-connection fails. Left empty, tokens from this connection can be used with any
-app of the selected projects.
+**App** limits which app the exchanged tokens can access; it does not narrow the user's Vertesia API permissions in the
+project, which **Restrict Vertesia permissions** controls. Set it to the app's name once the app is installed in the
+organization (step 4), and only where your Vertesia region supports app binding: elsewhere saving the connection fails.
+Left empty, tokens from this connection can be used with any app of the selected projects.
 
 Use the tenant-specific issuer, never `common` or `organizations`: the issuer is matched exactly, so one
 connection serves one Entra tenant.
@@ -101,9 +102,11 @@ while the user's Microsoft session is alive it signs them back in without a prom
 
 ## 4. Register and install the app
 
-The standalone `/app` page checks that the signed-in user may use an app of this name in the project. A project
-created with `vertesia apps local init` already has its app registered and installed: skip to granting access
-below. Otherwise register and install it, for example with the CLI signed in to the organization and project:
+The standalone `/app` page checks that the signed-in user may use an app of this name in the project. A project created
+with `vertesia apps local init` already has its app registered and installed in the project the profile had then: if
+that is the project chosen in step 2, skip to granting access below; if the app exists but is not installed there, run
+`vertesia apps install <app id>` in that project. Otherwise register and install it, for example with the CLI signed in
+to the organization and project:
 
 ```bash
 vertesia apps create --install -f manifest.json
@@ -147,11 +150,11 @@ server's developer overview).
 
 ## Troubleshooting
 
-| What you see                                                     | Why                                                                                                                                                                                                                                                            |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401` on `POST /api/auth/federation/token` with `login_required` | Normal while signed out: the page asks its server whether a session exists, and the browser logs the answer in red.                                                                                                                                            |
-| `AADSTS50011` (redirect URI mismatch)                            | The origin, including its port, is not registered as a Web redirect URI.                                                                                                                                                                                       |
-| `AADSTS9002327`                                                  | The redirect URI is on the single-page application platform. Move it to Web.                                                                                                                                                                                   |
-| "not accepted" after Microsoft's page                            | The token service refused the exchange and gives the same answer for every cause. Check the connection (enabled, issuer, audience = client ID, `tid`, project) and that a SCIM user with `externalId` = the user's `oid` exists and has a role on the project. |
-| Access denied on `/app/`                                         | The sign-in worked, but the app isn't installed in the project or the user lacks `app_member`.                                                                                                                                                                 |
-| "Starting auth flow" logged twice                                | React StrictMode runs effects twice in development.                                                                                                                                                                                                            |
+| What you see                                                     | Why                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401` on `POST /api/auth/federation/token` with `login_required` | Normal while signed out: the page asks its server whether a session exists, and the browser logs the answer in red.                                                                                                                                                                                                                    |
+| `AADSTS50011` (redirect URI mismatch)                            | The full redirect URI (`<origin>/api/auth/federation/callback`) is not registered as a Web redirect URI; on `localhost` the port does not matter.                                                                                                                                                                                      |
+| `AADSTS9002327`                                                  | The redirect URI is on the single-page application platform. Move it to Web.                                                                                                                                                                                                                                                           |
+| "not accepted" after Microsoft's page                            | The token service refused the exchange and gives the same answer for every cause. Check the connection (enabled, issuer, audience = client ID, `tid`, project) and that a SCIM user with `externalId` = the user's `oid` exists and has a role on the project. With **App** set, the user also needs `app_member` on its installation. |
+| Access denied on `/app/`                                         | The sign-in worked, but the app isn't installed in the project or the user lacks `app_member`.                                                                                                                                                                                                                                         |
+| "Starting auth flow" logged twice                                | React StrictMode runs effects twice in development.                                                                                                                                                                                                                                                                                    |
