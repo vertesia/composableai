@@ -24,7 +24,11 @@ import { AgentToolApprovalModes } from '../store/agent-approval.js';
 import { LlmCallType } from '../workflow-analytics.js';
 import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { ProjectRefSchema } from './apikey.js';
-import { ExecutionEnvironmentRefSchema } from './environment.js';
+import {
+    ExecutionEnvironmentRefSchema,
+    ModionEnvConfigSchema,
+    ModionTurn0RoutingSummarySchema,
+} from './environment.js';
 import { InferenceProfileIdSchema, InferenceProfileSnapshotSchema } from './inference-profile.js';
 import { AccountRefSchema } from './invites.js';
 import { ProcessAgentExecutionPolicySchema } from './process-agent-policy.js';
@@ -864,6 +868,11 @@ export const ResolvedRuntimeConfigSchema = z
         model_source: ModelSourceSchema,
         inference_profile: InferenceProfileSnapshotSchema.optional(),
         model_options: ModelOptionsSchema.optional(),
+        modion_config: ModionEnvConfigSchema.meta({
+            description:
+                'Sanitized Modion environment configuration returned when the resolved environment uses the ' +
+                '`virtual_modion` provider.',
+        }).optional(),
     })
     .meta({ id: 'ResolvedRuntimeConfig', description: 'Resolved runtime configuration for an interaction' });
 
@@ -1724,6 +1733,9 @@ export const InteractionExecutionResultSchema = z
         tool_use: z.array(ToolUseSchema).optional(),
         conversation: z.unknown().optional(),
         options: StatelessExecutionOptionsSchema.optional(),
+        modion_routing: ModionTurn0RoutingSummarySchema.meta({
+            description: 'Turn-0 routing summary emitted when executed through a `virtual_modion` environment.',
+        }).optional(),
     })
     .meta({ id: 'InteractionExecutionResult' });
 
@@ -2072,6 +2084,9 @@ export const ConversationStateSchema = z
                     'The exact app version this run is pinned to, derived from the `@version` on the started interaction ref / the `x-vertesia-app-version` header at start. Persisted on the state so it survives resume, and applied to the activity client (`withAppVersion`) so every app-owned ref the run resolves — interactions, types, processes, tools — targets this version instead of the current/promoted one. Undefined → current/promoted. Resolution-time only; never a stored capability-ref version.',
             })
             .optional(),
+        modion_routing: ModionTurn0RoutingSummarySchema.meta({
+            description: 'Turn-0 routing summary captured from a `virtual_modion` conversation start.',
+        }).optional(),
     })
     .meta({
         id: 'ConversationState',
@@ -2842,6 +2857,9 @@ export const ExecutionResponseSchema = z
         prompt: z.unknown(),
         execution_time: z.number().optional(),
         chunks: z.number().optional(),
+        modion_routing: ModionTurn0RoutingSummarySchema.meta({
+            description: 'Turn-0 routing summary emitted when executed through a `virtual_modion` environment.',
+        }).optional(),
     })
     .meta({ id: 'ExecutionResponse' });
 
