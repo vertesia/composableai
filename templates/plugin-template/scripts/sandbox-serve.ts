@@ -66,6 +66,8 @@ async function loadBundle(): Promise<Bundle> {
     const source = await readFile('lib/server-sandbox.js', 'utf8').catch(() => {
         throw new Error('lib/server-sandbox.js is missing: run the build:sandbox script first');
     });
+    if (Buffer.byteLength(source) > 8 * 1024 * 1024)
+        throw new Error('lib/server-sandbox.js exceeds 8 MiB, the hosted limit for the JavaScript bundle');
     const raw = await readFile('lib/server-sandbox.json', 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return undefined;
         throw error;
@@ -242,12 +244,14 @@ function createOutboundProxy(
                     'Platform calls need VERTESIA_TOKEN, VERTESIA_SERVER_URL and VERTESIA_STORE_URL (see `vertesia profiles show <name>`)',
                 );
             url = new URL(target.pathname.slice(service.length + 1) + target.search, base);
-            // `/store//host/...` would otherwise become a protocol-relative URL to another host.
+            // A path such as `//other.host/x` must not move the call off the configured platform host.
             if (url.origin !== new URL(base).origin) throw new Error('Unsupported platform route');
-            for (const name of ['accept', 'content-type', 'if-match', 'if-none-match', 'range', 'x-api-version']) {
-                const value = incoming.headers[name];
-                if (typeof value === 'string') headers.set(name, value);
-            }
+            for (const [name, value] of Object.entries(incoming.headers))
+                if (
+                    typeof value === 'string' &&
+                    !/^(host|connection|content-length|transfer-encoding|authorization|cookie|proxy-.*)$/i.test(name)
+                )
+                    headers.set(name, value);
             headers.set('authorization', `Bearer ${token}`);
             // The hosted runtime pins platform calls to the version under test; set it to test a candidate.
             if (process.env.VERTESIA_APP_VERSION)
@@ -271,6 +275,12 @@ function createOutboundProxy(
             redirect: 'manual',
             signal,
         });
+        // Remote responses must not be compressed once hosted; Node's fetch would quietly decode them here.
+        const encoding = response.headers.get('content-encoding');
+        if (target.origin !== 'https://platform.invalid' && encoding && encoding.toLowerCase() !== 'identity') {
+            await response.body?.cancel();
+            throw new Error(`Outbound response is compressed (${encoding}), which the hosted runtime refuses`);
+        }
         // Count while reading, so an oversized response is refused instead of buffered.
         const chunks: Uint8Array[] = [];
         let size = 0;
@@ -397,9 +407,11 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
             `import app from './app.js';
 export default { fetch: (request, env, ctx) => app.fetch(request, { sandboxSession: env.session }, ctx) };`,
         );
-        const modules = bundle.wasmModules
-            .map((module) => `, (name = ${JSON.stringify(module.name)}, wasm = embed ${JSON.stringify(module.name)})`)
-            .join('');
+        const wasmEntries = bundle.wasmModules.map((wasm) => {
+            const name = JSON.stringify(wasm.name);
+            return `, (name = ${name}, wasm = embed ${name})`;
+        });
+        const modules = wasmEntries.join('');
         await writeFile(
             join(directory, 'config.capnp'),
             `using Workerd = import "/workerd/workerd.capnp";

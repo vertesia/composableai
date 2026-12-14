@@ -477,7 +477,7 @@ const context = { token, payload, getClient: async () => client, scratch: create
 Each request runs in a fresh process under limits set by the deployment, by default a deadline of up
 to 240 s, about 512 MiB of memory, 1,024 outbound calls with at most two in flight,
 16 MiB per outbound request or response body, 8 MiB for the request the app receives and the response it
-returns, and 128 MiB of scratch storage. Nothing persists between
+returns, 8 MiB of bundled JavaScript, and 128 MiB of scratch storage. Nothing persists between
 requests and work stops when the response is sent: keep state in Store objects or files through
 `context.getClient()`, and run long or stateful work on a self-hosted service. Outbound
 `fetch` may use HTTP or HTTPS on any port, but private, loopback, and link-local addresses are

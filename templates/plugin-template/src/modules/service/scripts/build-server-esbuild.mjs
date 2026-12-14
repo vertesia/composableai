@@ -119,18 +119,9 @@ const sandboxRuntimePlugin = {
                 pluginData: { vertesiaSandbox: true },
             });
             if (!installed.errors.length && !installed.external) return installed;
-            // workerd loads Node built-ins as ES modules: a CommonJS require() of one would stay a dynamic
-            // require in the bundle and fail when the sandbox loads it.
-            if (args.kind === 'require-call')
-                return {
-                    errors: [
-                        {
-                            text:
-                                `require('${args.path}') cannot run in the Vertesia sandbox. Import the module ` +
-                                'instead, or use a dependency that ships an ES module build.',
-                        },
-                    ],
-                };
+            // workerd loads Node built-ins as ES modules, so a CommonJS require() of one is left to esbuild: an
+            // unguarded call fails the build, and one inside try/catch keeps its fallback, as before.
+            if (args.kind === 'require-call') return undefined;
             return { path: `node:${name}`, external: true, sideEffects: false };
         });
         b.onResolve({ filter: WASM_IMPORT }, async (args) => {
