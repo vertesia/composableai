@@ -1,0 +1,410 @@
+/**
+ * Runs the sandbox bundle (`lib/server-sandbox.js`) the way Vertesia hosts a `service` version, so code that only
+ * works on Node fails here instead of after publishing.
+ *
+ *   node scripts/sandbox-serve.ts            serve on http://localhost:8788 (PORT to change it)
+ *   node scripts/sandbox-serve.ts --check    load the bundle, fetch its package descriptor, exit 0 or 1
+ *
+ * Like the hosted runtime, every request runs in a fresh workerd process: nothing kept in memory survives to the
+ * next request. The process gets the hosted compatibility flags, the WebAssembly modules and Node.js compatibility
+ * declared in `lib/server-sandbox.json`, a deadline, a memory threshold, and an outbound broker that refuses private
+ * addresses, makes one call at a time and caps their number and size. Platform calls (`context.getClient()`) go to
+ * Vertesia with `VERTESIA_TOKEN`, as the hosted runtime forwards the caller's credential.
+ *
+ * It is a development harness, not a security boundary, and the hosted limits can differ per deployment.
+ */
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createRequire } from 'node:module';
+import { BlockList, isIP } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+// Keep in step with the Vertesia app runtime (GET <gateway>/runtime-info).
+const COMPATIBILITY_DATE = '2026-10-02';
+const NO_NODE_FLAGS = ['no_nodejs_compat', 'no_nodejs_compat_v2'];
+const NODE_FLAGS = ['nodejs_compat_do_not_populate_process_env'];
+const LIMITS = {
+    timeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS || 240_000),
+    maxRssBytes: 256 * 1024 * 1024,
+    maxBodyBytes: 12 * 1024 * 1024,
+    maxHostCalls: 1024,
+    maxHostBodyBytes: 16 * 1024 * 1024,
+    maxScratchBytes: 64 * 1024 * 1024,
+};
+const DESCRIPTOR_FIELDS = new Set(['descriptor_version', 'nodejs_compat', 'wasm_modules']);
+const MODULE_PATTERN = /^sandbox-modules\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}\.wasm$/;
+
+const workerd = createRequire(import.meta.url)('workerd') as { default: string; version: string };
+
+interface Bundle {
+    source: string;
+    nodejsCompat: boolean;
+    wasmModules: { name: string; bytes: Buffer }[];
+}
+
+async function loadBundle(): Promise<Bundle> {
+    const source = await readFile('lib/server-sandbox.js', 'utf8').catch(() => {
+        throw new Error('lib/server-sandbox.js is missing: run the build:sandbox script first');
+    });
+    const raw = await readFile('lib/server-sandbox.json', 'utf8').catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+    });
+    if (raw === undefined) return { source, nodejsCompat: false, wasmModules: [] };
+    const descriptor = JSON.parse(raw) as {
+        descriptor_version?: unknown;
+        nodejs_compat?: unknown;
+        wasm_modules?: unknown;
+    };
+    const unknown = Object.keys(descriptor).filter((key) => !DESCRIPTOR_FIELDS.has(key));
+    if (descriptor.descriptor_version !== 1 || unknown.length)
+        throw new Error(`Unsupported lib/server-sandbox.json: ${raw}`);
+    const names = descriptor.wasm_modules ?? [];
+    if (!Array.isArray(names) || names.length > 8 || names.some((name) => !MODULE_PATTERN.test(String(name))))
+        throw new Error('lib/server-sandbox.json lists invalid WebAssembly modules');
+    const wasmModules = await Promise.all(
+        names.map(async (name: string) => ({ name, bytes: await readFile(join('lib', name)) })),
+    );
+    if (wasmModules.reduce((total, module) => total + module.bytes.byteLength, 0) > 16 * 1024 * 1024)
+        throw new Error('WebAssembly modules exceed 16 MiB');
+    return { source, nodejsCompat: descriptor.nodejs_compat === true, wasmModules };
+}
+
+/** The caller claims the hosted runtime passes in; decoded, not verified, from VERTESIA_TOKEN. */
+function sessionClaims(): Record<string, unknown> | null {
+    const token = process.env.VERTESIA_TOKEN;
+    if (!token) return null;
+    const payload = token.split('.')[1];
+    if (!payload) throw new Error('VERTESIA_TOKEN is not a JWT: use `vertesia auth token`');
+    return JSON.parse(Buffer.from(payload, 'base64url').toString()) as Record<string, unknown>;
+}
+
+const privateRanges = new BlockList();
+for (const [network, prefix] of [
+    ['0.0.0.0', 8],
+    ['10.0.0.0', 8],
+    ['100.64.0.0', 10],
+    ['127.0.0.0', 8],
+    ['169.254.0.0', 16],
+    ['172.16.0.0', 12],
+    ['192.168.0.0', 16],
+] as const)
+    privateRanges.addSubnet(network, prefix, 'ipv4');
+for (const [network, prefix] of [
+    ['::', 127],
+    ['fc00::', 7],
+    ['fe80::', 10],
+] as const)
+    privateRanges.addSubnet(network, prefix, 'ipv6');
+
+async function assertPublic(hostname: string) {
+    const host = hostname.replace(/^\[|\]$/g, '');
+    const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true });
+    for (const { address, family } of addresses)
+        if (privateRanges.check(address, family === 6 ? 'ipv6' : 'ipv4'))
+            throw new Error(`${hostname} resolves to a private address, which the hosted runtime refuses`);
+}
+
+async function readBody(stream: IncomingMessage, maxBytes: number): Promise<Buffer> {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of stream as AsyncIterable<Buffer>) {
+        size += chunk.byteLength;
+        if (size > maxBytes) throw Object.assign(new Error('Body exceeds limit'), { status: 413 });
+        chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+}
+
+interface Invocation {
+    hostCalls: number;
+    peakRssBytes: number;
+    error?: string;
+}
+
+/** The outbound side of one invocation: scratch, platform calls and public fetch, with the hosted limits. */
+function createBroker(session: Record<string, unknown> | null, invocation: Invocation) {
+    const scratch = new Map<string, { bytes: Buffer; type: string }>();
+    let scratchBytes = 0;
+    let queue: Promise<unknown> = Promise.resolve();
+    const endpoints = (session?.endpoints ?? {}) as { studio?: string; store?: string };
+    const platform: Record<string, string | undefined> = {
+        studio: process.env.VERTESIA_SERVER_URL || endpoints.studio,
+        store: process.env.VERTESIA_STORE_URL || endpoints.store,
+    };
+
+    const handleScratch = async (incoming: IncomingMessage, target: URL, outgoing: ServerResponse) => {
+        const key = target.pathname.slice(1).split('/').map(decodeURIComponent).join('/');
+        if (incoming.method === 'GET' && key === '') {
+            const entries = [...scratch].map(([name, entry]) => ({
+                key: name,
+                size: entry.bytes.byteLength,
+                type: entry.type,
+            }));
+            outgoing.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ entries }));
+            return;
+        }
+        if (!key || key.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+            outgoing.writeHead(400).end('Invalid scratch key');
+            return;
+        }
+        const existing = scratch.get(key);
+        if (incoming.method === 'PUT') {
+            const bytes = await readBody(incoming, LIMITS.maxScratchBytes);
+            const next = scratchBytes - (existing?.bytes.byteLength ?? 0) + bytes.byteLength;
+            if (next > LIMITS.maxScratchBytes) {
+                outgoing.writeHead(507).end('Scratch storage quota exceeded');
+                return;
+            }
+            scratchBytes = next;
+            scratch.set(key, { bytes, type: incoming.headers['content-type'] ?? 'application/octet-stream' });
+            outgoing.writeHead(204).end();
+        } else if (!existing) {
+            outgoing.writeHead(404).end();
+        } else if (incoming.method === 'DELETE') {
+            scratch.delete(key);
+            scratchBytes -= existing.bytes.byteLength;
+            outgoing.writeHead(204).end();
+        } else {
+            outgoing.writeHead(200, { 'content-type': existing.type }).end(existing.bytes);
+        }
+    };
+
+    const forward = async (incoming: IncomingMessage, target: URL, outgoing: ServerResponse) => {
+        if (++invocation.hostCalls > LIMITS.maxHostCalls) throw new Error('Outbound call limit exceeded');
+        const body = await readBody(incoming, LIMITS.maxHostBodyBytes);
+        const headers = new Headers();
+        let url = target;
+        if (target.origin === 'https://platform.invalid') {
+            const service = /^\/(studio|store)\//.exec(target.pathname)?.[1];
+            const base = service && platform[service];
+            const token = process.env.VERTESIA_TOKEN;
+            if (!base || !token)
+                throw new Error(
+                    'Platform calls need VERTESIA_TOKEN, VERTESIA_SERVER_URL and VERTESIA_STORE_URL (see `vertesia profiles show <name>`)',
+                );
+            url = new URL(target.pathname.slice(service.length + 1) + target.search, base);
+            for (const name of ['accept', 'content-type', 'if-match', 'if-none-match', 'range', 'x-api-version']) {
+                const value = incoming.headers[name];
+                if (typeof value === 'string') headers.set(name, value);
+            }
+            headers.set('authorization', `Bearer ${token}`);
+        } else {
+            if (!['http:', 'https:'].includes(target.protocol))
+                throw new Error(`Unsupported protocol ${target.protocol}`);
+            await assertPublic(target.hostname);
+            for (const [name, value] of Object.entries(incoming.headers))
+                if (
+                    typeof value === 'string' &&
+                    !/^(host|connection|content-length|transfer-encoding|proxy-.*)$/i.test(name)
+                )
+                    headers.set(name, value);
+            headers.set('accept-encoding', 'identity');
+        }
+        const response = await fetch(url, {
+            method: incoming.method,
+            headers,
+            body: ['GET', 'HEAD'].includes(incoming.method ?? 'GET') ? undefined : new Uint8Array(body),
+            redirect: 'manual',
+            signal: AbortSignal.timeout(LIMITS.timeoutMs),
+        });
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.byteLength > LIMITS.maxHostBodyBytes) throw new Error('Outbound response exceeds 16 MiB');
+        const responseHeaders = Object.fromEntries(response.headers);
+        delete responseHeaders['set-cookie'];
+        delete responseHeaders['content-encoding'];
+        delete responseHeaders['content-length'];
+        outgoing.writeHead(response.status, responseHeaders).end(bytes);
+    };
+
+    // workerd proxy-style HTTP carries the absolute URL in the request line.
+    return createServer({ requireHostHeader: false }, (incoming, outgoing) => {
+        const target = URL.parse(incoming.url ?? '');
+        const work = async () => {
+            if (!target) throw new Error('Invalid outbound URL');
+            if (target.hostname === 'scratch.invalid') return handleScratch(incoming, target, outgoing);
+            // The hosted runtime makes one outbound call at a time.
+            const turn = queue.then(() => forward(incoming, target, outgoing));
+            queue = turn.catch(() => undefined);
+            return turn;
+        };
+        work().catch((error: unknown) => {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error(`[sandbox] outbound ${incoming.method} ${incoming.url} refused: ${message}`);
+            if (!outgoing.headersSent) outgoing.writeHead(502).end('Host operation denied or failed');
+        });
+    });
+}
+
+function rssBytes(pid: number): Promise<number> {
+    return new Promise((resolve) => {
+        const ps = spawn('ps', ['-o', 'rss=', '-p', String(pid)]);
+        let out = '';
+        ps.stdout.on('data', (chunk: Buffer) => {
+            out += chunk.toString();
+        });
+        ps.on('close', () => resolve(Number(out.trim()) * 1024 || 0));
+        ps.on('error', () => resolve(0));
+    });
+}
+
+/** Runs one request in a fresh workerd process and writes its response. */
+async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: ServerResponse, origin: string) {
+    const started = Date.now();
+    const invocation: Invocation = { hostCalls: 0, peakRssBytes: 0 };
+    const directory = await mkdtemp(join(tmpdir(), 'vertesia-sandbox-'));
+    const broker = createBroker(sessionClaims(), invocation);
+    const nonce = randomBytes(16).toString('hex');
+    const socketPath = join(directory, 'http.sock');
+    let child: ReturnType<typeof spawn> | undefined;
+    let monitor: NodeJS.Timeout | undefined;
+    let failure: string | undefined;
+    const fail = (reason: string) => {
+        failure ??= reason;
+        child?.kill('SIGKILL');
+    };
+    const deadline = setTimeout(() => fail('deadline exceeded'), LIMITS.timeoutMs);
+    const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: Buffer }) =>
+        new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>(
+            (resolve, reject) => {
+                const req = httpRequest(
+                    {
+                        socketPath,
+                        path,
+                        method: init.method ?? 'GET',
+                        headers: { ...init.headers, 'x-workerd-nonce': nonce },
+                    },
+                    (res) => {
+                        readBody(res, LIMITS.maxBodyBytes).then(
+                            (body) => resolve({ status: res.statusCode ?? 502, headers: res.headers, body }),
+                            reject,
+                        );
+                    },
+                );
+                req.on('error', reject);
+                req.end(init.body);
+            },
+        );
+    try {
+        const body = await readBody(incoming, LIMITS.maxBodyBytes);
+        await new Promise<void>((resolve) => broker.listen(0, '127.0.0.1', resolve));
+        const address = broker.address();
+        if (!address || typeof address === 'string') throw new Error('Broker address unavailable');
+        await writeFile(join(directory, 'guest.js'), bundle.source);
+        if (bundle.wasmModules.length) await mkdir(join(directory, 'sandbox-modules'));
+        for (const module of bundle.wasmModules) await writeFile(join(directory, module.name), module.bytes);
+        await writeFile(
+            join(directory, 'entry.js'),
+            `import app from './guest.js';
+export default {fetch(request, env, ctx) {
+if (request.headers.get('x-workerd-nonce') !== ${JSON.stringify(nonce)}) return new Response('Forbidden', {status: 403});
+if (!request.headers.has('x-workerd-url')) return new Response(${JSON.stringify(nonce)});
+const headers = new Headers(request.headers);
+const url = headers.get('x-workerd-url');
+headers.delete('x-workerd-url');
+headers.delete('x-workerd-nonce');
+return app.fetch(new Request(url, {method: request.method, headers, body: request.body}), {sandboxSession: env.session}, ctx);
+}};`,
+        );
+        const modules = bundle.wasmModules
+            .map((module) => `, (name = ${JSON.stringify(module.name)}, wasm = embed ${JSON.stringify(module.name)})`)
+            .join('');
+        await writeFile(
+            join(directory, 'config.capnp'),
+            `using Workerd = import "/workerd/workerd.capnp";
+const config :Workerd.Config = (
+services = [
+(name = "guest", worker = (modules = [
+(name = "entry.js", esModule = embed "entry.js"), (name = "guest.js", esModule = embed "guest.js")${modules}],
+compatibilityDate = ${JSON.stringify(COMPATIBILITY_DATE)},
+compatibilityFlags = ${JSON.stringify(bundle.nodejsCompat ? NODE_FLAGS : NO_NODE_FLAGS)},
+bindings = [(name = "session", json = ${JSON.stringify(JSON.stringify(sessionClaims()))})],
+globalOutbound = "broker")),
+(name = "broker", external = (address = "127.0.0.1:${address.port}", http = (style = proxy)))],
+sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, http = (), service = "guest")]);`,
+        );
+        // Unlike the hosted runtime, the guest's console output is shown here.
+        child = spawn(workerd.default, ['serve', 'config.capnp'], {
+            cwd: directory,
+            env: {},
+            stdio: ['ignore', 'inherit', 'inherit'],
+        });
+        child.once('exit', () => fail('process exited'));
+        const pid = child.pid ?? 0;
+        monitor = setInterval(() => {
+            void rssBytes(pid).then((rss) => {
+                invocation.peakRssBytes = Math.max(invocation.peakRssBytes, rss);
+                if (rss > LIMITS.maxRssBytes) fail('memory threshold exceeded (256 MiB)');
+            });
+        }, 50);
+        while (true) {
+            if (failure) throw new Error(failure);
+            const ready = await call('/', {}).catch(() => undefined);
+            if (ready?.body.toString() === nonce) break;
+            if (ready) throw new Error(`worker initialization failed: ${ready.body.toString()}`);
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        const headers: Record<string, string> = { 'x-workerd-url': new URL(incoming.url ?? '/', origin).href };
+        for (const [name, value] of Object.entries(incoming.headers))
+            if (typeof value === 'string' && !/^(host|connection|content-length|transfer-encoding)$/i.test(name))
+                headers[name] = value;
+        const result = await call(incoming.url ?? '/', { method: incoming.method, headers, body });
+        if (failure) throw new Error(failure);
+        outgoing.writeHead(result.status, result.headers).end(result.body);
+        return result.status;
+    } catch (error: unknown) {
+        invocation.error = failure ?? (error instanceof Error ? error.message : String(error));
+        if (!outgoing.headersSent)
+            outgoing.writeHead(failure === 'deadline exceeded' ? 504 : 502).end(invocation.error);
+        return outgoing.statusCode;
+    } finally {
+        clearTimeout(deadline);
+        clearInterval(monitor);
+        child?.removeAllListeners('exit');
+        child?.kill('SIGKILL');
+        broker.close();
+        await rm(directory, { recursive: true, force: true });
+        console.log(
+            `[sandbox] ${incoming.method} ${incoming.url} -> ${outgoing.statusCode} in ${Date.now() - started} ms, ` +
+                `peak ${Math.round(invocation.peakRssBytes / 1048576)} MiB, ${invocation.hostCalls} outbound calls` +
+                (invocation.error ? `, failed: ${invocation.error}` : ''),
+        );
+    }
+}
+
+const bundle = await loadBundle();
+const check = process.argv.includes('--check');
+const port = check ? 0 : Number(process.env.PORT || 8788);
+const server = createServer((incoming, outgoing) => {
+    const address = server.address();
+    const origin = `http://localhost:${address && typeof address !== 'string' ? address.port : port}`;
+    void invoke(bundle, incoming, outgoing, origin);
+});
+await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+const address = server.address();
+const origin = `http://localhost:${address && typeof address !== 'string' ? address.port : port}`;
+const features = [
+    bundle.nodejsCompat && 'Node.js compatibility',
+    bundle.wasmModules.length && `${bundle.wasmModules.length} WebAssembly module(s)`,
+];
+console.log(
+    `[sandbox] workerd ${workerd.version}, ${features.filter(Boolean).join(', ') || 'no optional features'}, ` +
+        `${process.env.VERTESIA_TOKEN ? 'platform calls as VERTESIA_TOKEN' : 'no VERTESIA_TOKEN: anonymous, no platform calls'}`,
+);
+
+if (check) {
+    const response = await fetch(`${origin}/api/package`);
+    const text = await response.text();
+    server.close();
+    if (!response.ok) {
+        console.error(`[sandbox] check failed: GET /api/package returned ${response.status}: ${text.slice(0, 500)}`);
+        process.exit(1);
+    }
+    console.log('[sandbox] check passed: the bundle loads and serves its package descriptor');
+} else {
+    console.log(`[sandbox] serving ${origin} (one fresh process per request)`);
+}

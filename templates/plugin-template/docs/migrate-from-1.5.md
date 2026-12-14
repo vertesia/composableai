@@ -402,19 +402,41 @@ Without the dev dependency the publish build provisions the same workerd version
 Everything reachable from `src/tool-server/server.ts` is bundled into the sandbox. `server-node.ts`
 remains the Node entry for local and self-hosted serving and is not part of that bundle.
 
-| 1.5 pattern                                                        | 1.6 replacement                                                                                                                                                                |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `node:fs`, `node:os` `tmpdir()`, or temp files                     | `context.scratch` (S4)                                                                                                                                                         |
-| `Buffer`                                                           | `Uint8Array`, `TextEncoder`/`TextDecoder`, `btoa`/`atob`                                                                                                                       |
-| `node:crypto`                                                      | Web Crypto: `crypto.subtle`, `crypto.getRandomValues`, `crypto.randomUUID`                                                                                                     |
-| `eval` or `new Function`                                           | Explicit parsing; code generation from strings is disabled. See the template's [calculator tool](../src/modules/examples/resources/tools/calculator/calculator.ts)             |
-| `loadToolsFromDirectory`, `loadSkillsFromDirectory`                | Static imports and `?skills` imports, as the template's resource indexes do                                                                                                    |
-| Forwarding `context.token`, or building a `VertesiaClient` from it | `await context.getClient()`; in the sandbox `context.token` is a placeholder, not a credential                                                                                 |
-| `process.env` values                                               | Compile non-secret constants into the bundle. Secret credentials are not yet available in the service runtime: keep a tool that needs one on a self-hosted tool server for now |
-| Node-only npm packages                                             | Packages that bundle for the browser platform                                                                                                                                  |
+| 1.5 pattern                                                        | 1.6 replacement                                                                                                                                                       |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node:os` `tmpdir()`, or temp files that outlive one call          | `context.scratch` (S4)                                                                                                                                                |
+| `eval` or `new Function`                                           | Explicit parsing; code generation from strings is disabled. See the template's [calculator tool](../src/modules/examples/resources/tools/calculator/calculator.ts)    |
+| `loadToolsFromDirectory`, `loadSkillsFromDirectory`                | Static imports and `?skills` imports, as the template's resource indexes do                                                                                           |
+| Forwarding `context.token`, or building a `VertesiaClient` from it | `await context.getClient()`; in the sandbox `context.token` is a placeholder, not a credential                                                                        |
+| `process.env` values                                               | Compile non-secret constants into the bundle. Declare credentials in the tool's `required_secrets`: they arrive in `payload.metadata.secrets` (agent tool calls only) |
+| Native addons, `child_process`, worker threads                     | Not available in the sandbox. Keep that code on a self-hosted tool server                                                                                             |
 
-`pnpm build:sandbox` fails on an unresolvable Node import; the publish-time validation also rejects
-a bundle that cannot load in workerd.
+`pnpm build:sandbox` fails on an unresolvable import; the publish-time validation also rejects a
+bundle that cannot load in workerd.
+
+#### Node.js built-ins and WebAssembly
+
+The template builder declares two optional runtime features in `lib/server-sandbox.json`, next to
+the bundle. A version that uses neither has no descriptor and runs exactly as before.
+
+- **Node.js built-ins.** Importing a `node:*` module (or a bare built-in name such as `crypto` that no
+  installed package provides) turns on the runtime's Node.js compatibility for that version: `Buffer`,
+  `node:crypto`, `node:stream`, `node:events`, `node:util`, `node:path`, `AsyncLocalStorage`, and a
+  `node:fs` limited to the bundle (read-only) and a `/tmp` that lasts one request. `process.env` stays
+  empty. Network modules go through the runtime's outbound broker: the `http` and `https` clients
+  work, raw `node:net`/`node:tls` sockets are refused. `child_process`, `worker_threads` and `vm` are
+  stubs that throw.
+- **Precompiled WebAssembly.** Import a `.wasm` file (`import wasm from './engine.wasm'`) to receive a
+  compiled `WebAssembly.Module`, then instantiate it with `WebAssembly.instantiate(wasm, imports)`. The
+  builder copies it to `lib/sandbox-modules/` and the runtime loads it as a module. Compiling
+  WebAssembly from bytes at runtime (`WebAssembly.compile`, `instantiate(bytes)`, `instantiateStreaming`)
+  stays refused, so a library that fetches or inlines its `.wasm` needs its loader pointed at the
+  imported module. A version may hold up to 8 modules, 16 MiB in total. The Node build and the Vite
+  dev server give the same import a `WebAssembly.Module`, so the code runs unchanged locally.
+
+These features need a template builder that writes the descriptor (copy
+`src/modules/service/scripts/build-server-esbuild.mjs` from the 1.6 template) and a Vertesia release
+whose runtime advertises them; publishing refuses a version that needs a feature the runtime lacks.
 
 ### S4. Use `context.scratch` for temporary files
 
@@ -434,7 +456,8 @@ async run(payload, context) {
 Keys are `/`-separated relative paths. Storage starts empty and is discarded when the request ends;
 write anything that must outlive it as an agent artifact or a file through `context.getClient()`.
 Failures throw a `ScratchError` with code `quota_exceeded`, `invalid_key`, or `unavailable`. The quota
-is 128 MiB by default; on Node, set `VERTESIA_SCRATCH_MAX_BYTES` to match a deployment with another quota.
+is 128 MiB by default on Node; Vertesia-hosted deployments currently allow 64 MiB. Set
+`VERTESIA_SCRATCH_MAX_BYTES` on Node to match the deployment you target.
 
 Unit tests that construct a `ToolExecutionContext` by hand must now supply one:
 
@@ -446,8 +469,11 @@ const context = { token, payload, getClient: async () => client, scratch: create
 
 ### S5. Respect the runtime limits
 
-Each request runs under limits set by the deployment, by default a deadline of up to 240 s, 1,024
-outbound calls, 16 MiB per outbound request or response body, and 128 MiB of scratch storage. Outbound
+Each request runs in a fresh process under limits set by the deployment, by default a deadline of up
+to 240 s (120 s in some regions), about 256 MiB of memory, 1,024 outbound calls made one at a time,
+16 MiB per outbound request or response body, and 64 MiB of scratch storage. Nothing persists between
+requests and work stops when the response is sent: keep state in Store objects or files through
+`context.getClient()`, and run long or stateful work on a self-hosted service. Outbound
 `fetch` may use HTTP or HTTPS on any port, but private, loopback, and link-local addresses are
 blocked: a tool that calls a service on `localhost` or a private network during development will fail
 when hosted. Remote responses must not be compressed; the runtime requests identity encoding.

@@ -4,8 +4,10 @@
 // vertesia import transformers (?skill/?template/?prompt/?raw) to esbuild so skill/interaction
 // apps bundle too. write-app-package.mjs still emits dist/app-package*.json afterwards.
 
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { builtinModules } from 'node:module';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { renderTransformerModule, validateBuiltInteractionPrompts } from './build-server-support.mjs';
@@ -78,7 +80,90 @@ const plugin = {
     },
 };
 
+// The Vertesia sandbox runs the service bundle in workerd. Two optional features are declared to it in
+// lib/server-sandbox.json, which the publish build archives with the bundle:
+//   - Node.js compatibility: a Node built-in no npm package provides stays an import (`node:fs`, `node:crypto`…).
+//     workerd implements most of them in memory; child_process, worker_threads and native addons do not work there.
+//   - WebAssembly: `import engine from './engine.wasm'` gives a compiled WebAssembly.Module. Each file is copied to
+//     lib/sandbox-modules/ and declared as a module; the sandbox refuses to compile WebAssembly from bytes at runtime.
+// A bundle that needs neither gets no descriptor and runs with Node compatibility off, as before.
+const SANDBOX_DESCRIPTOR = 'lib/server-sandbox.json';
+const SANDBOX_MODULES = 'lib/sandbox-modules';
+const NODE_BUILTINS = new Set(builtinModules.filter((name) => !name.startsWith('_')));
+const WASM_IMPORT = /\.wasm(\?module)?$/;
+const sandboxFeatures = { nodejs: false, wasmModules: new Map() };
+
+function wasmModuleName(file) {
+    const stem =
+        basename(file, '.wasm')
+            .replace(/[^A-Za-z0-9_-]/g, '_')
+            .slice(0, 64) || 'module';
+    const digest = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+    return `sandbox-modules/${stem}-${digest}.wasm`;
+}
+
+const sandboxRuntimePlugin = {
+    name: 'vertesia-sandbox-runtime',
+    setup(b) {
+        b.onResolve({ filter: /^(node:)?[a-z_][a-z0-9_/]*$/ }, async (args) => {
+            if (args.pluginData?.vertesiaSandbox) return undefined;
+            const prefixed = args.path.startsWith('node:');
+            const name = prefixed ? args.path.slice('node:'.length) : args.path;
+            if (!NODE_BUILTINS.has(name)) return undefined;
+            if (!prefixed) {
+                // A browser polyfill installed under the same name (`buffer`, `events`…) is bundled as before.
+                const installed = await b.resolve(args.path, {
+                    kind: args.kind,
+                    importer: args.importer,
+                    resolveDir: args.resolveDir,
+                    pluginData: { vertesiaSandbox: true },
+                });
+                if (!installed.errors.length && !installed.external) return installed;
+            }
+            sandboxFeatures.nodejs = true;
+            return { path: `node:${name}`, external: true };
+        });
+        b.onResolve({ filter: WASM_IMPORT }, async (args) => {
+            if (args.pluginData?.vertesiaSandbox) return undefined;
+            const resolved = await b.resolve(args.path.replace(/\?module$/, ''), {
+                kind: args.kind,
+                importer: args.importer,
+                resolveDir: args.resolveDir,
+                pluginData: { vertesiaSandbox: true },
+            });
+            if (resolved.errors.length) return { errors: resolved.errors };
+            const name = wasmModuleName(resolved.path);
+            sandboxFeatures.wasmModules.set(name, resolved.path);
+            copyFileSync(resolved.path, resolve('lib', name));
+            return { path: `./${name}`, external: true };
+        });
+    },
+};
+
+// The Node build inlines each WebAssembly file, so lib/server.js stays self-contained.
+const nodeWasmPlugin = {
+    name: 'vertesia-node-wasm',
+    setup(b) {
+        b.onResolve({ filter: WASM_IMPORT }, (args) => ({
+            path: resolve(args.resolveDir, args.path.replace(/\?module$/, '')),
+            namespace: 'vertesia-wasm',
+        }));
+        b.onLoad({ filter: /.*/, namespace: 'vertesia-wasm' }, (args) => ({
+            contents: `export default new WebAssembly.Module(Buffer.from(${JSON.stringify(
+                readFileSync(args.path).toString('base64'),
+            )}, 'base64'));`,
+            loader: 'js',
+        }));
+    },
+};
+
 mkdirSync('lib', { recursive: true });
+if (sandbox) {
+    // Only what this build declares is archived: the publish check refuses a module the descriptor does not list.
+    rmSync(SANDBOX_DESCRIPTOR, { force: true });
+    rmSync(SANDBOX_MODULES, { recursive: true, force: true });
+    mkdirSync(SANDBOX_MODULES);
+}
 await build({
     entryPoints: sandbox
         ? { 'server-sandbox': 'src/tool-server/server.ts' }
@@ -93,9 +178,22 @@ await build({
     format: 'esm',
     target: sandbox ? 'es2022' : 'node24',
     outdir: 'lib',
-    plugins: [plugin],
+    plugins: [plugin, sandbox ? sandboxRuntimePlugin : nodeWasmPlugin],
     logLevel: 'warning',
 });
+if (sandbox) {
+    const wasmModules = [...sandboxFeatures.wasmModules.keys()].sort();
+    if (!wasmModules.length) rmSync(SANDBOX_MODULES, { recursive: true, force: true });
+    if (sandboxFeatures.nodejs || wasmModules.length) {
+        const descriptor = {
+            descriptor_version: 1,
+            ...(sandboxFeatures.nodejs ? { nodejs_compat: true } : {}),
+            ...(wasmModules.length ? { wasm_modules: wasmModules } : {}),
+        };
+        writeFileSync(SANDBOX_DESCRIPTOR, `${JSON.stringify(descriptor, null, 4)}\n`);
+        console.log(`[sandbox] runtime features -> ${SANDBOX_DESCRIPTOR}: ${JSON.stringify(descriptor)}`);
+    }
+}
 console.log(
     sandbox
         ? '[sandbox] browser bundle -> lib/server-sandbox.js'
