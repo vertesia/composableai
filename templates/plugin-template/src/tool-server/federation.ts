@@ -55,6 +55,9 @@ export type { SessionStore, VersionedValue } from './federation-store.js';
  * - `APP_SESSION_SECRET`: at least 32 characters, encrypting the sessions and their cookies. Rotating it signs
  *   everyone out.
  * - `APP_SESSION_MAX_AGE_SECONDS`: how long a session lasts at most (default 12 hours).
+ * - `APP_OIDC_PROVIDER_SIGN_OUT`: `false` keeps a sign-out in the app: it ends this app's session and, where the provider
+ *   offers revocation, revokes its refresh token (best effort), but leaves the user signed in at the provider, so the next sign-in may not ask for credentials.
+ *   By default (`true`) the browser also goes through the provider's sign-out.
  * - `APP_PUBLIC_ORIGIN`: the origin the browser uses for this app (`https://app.example.com`). Set it behind a proxy
  *   that ends TLS (Cloud Run, Fly.io, Docker), where the request this server receives is plain HTTP; by default the
  *   origin is taken from the request, which is right on Vercel and the HTTPS dev server.
@@ -116,6 +119,8 @@ interface FederationServerConfig {
     audience?: string;
     sessionSecret: string;
     sessionMaxAgeSeconds: number;
+    /** `APP_OIDC_PROVIDER_SIGN_OUT`: whether a sign-out also ends the user's session at the provider. */
+    providerSignOut: boolean;
     /** `APP_PUBLIC_ORIGIN`, when the request's own URL does not show the browser's origin. */
     publicOrigin?: string;
     store: SessionStore;
@@ -241,6 +246,10 @@ function readConfig(options: FederationRouteOptions): FederationServerConfig | u
         throw new FederationConfigurationError('APP_FEDERATION_SUBJECT_TOKEN must be id_token or access_token');
     }
     const publicOrigin = readPublicOrigin(env.APP_PUBLIC_ORIGIN?.trim());
+    const providerSignOut = env.APP_OIDC_PROVIDER_SIGN_OUT?.trim().toLowerCase() || 'true';
+    if (providerSignOut !== 'true' && providerSignOut !== 'false') {
+        throw new FederationConfigurationError('APP_OIDC_PROVIDER_SIGN_OUT must be true or false');
+    }
     const maxAge = Number(env.APP_SESSION_MAX_AGE_SECONDS || 12 * 60 * 60);
     if (!Number.isInteger(maxAge) || maxAge < 300) {
         throw new FederationConfigurationError('APP_SESSION_MAX_AGE_SECONDS must be at least 300');
@@ -259,6 +268,7 @@ function readConfig(options: FederationRouteOptions): FederationServerConfig | u
         audience: env.APP_OIDC_AUDIENCE?.trim() || undefined,
         sessionSecret,
         sessionMaxAgeSeconds: maxAge,
+        providerSignOut: providerSignOut === 'true',
         publicOrigin,
         store: options.store ?? sessionStoreFromEnv(env, isSecureEndpoint),
     };
@@ -809,7 +819,7 @@ async function logout(c: Context, config: FederationServerConfig) {
             await revokeRefreshToken(config, metadata.revocation_endpoint, session.refresh_token);
         }
         // A newer session in the request's cookie signed in with the provider's session: leave that one too.
-        if (metadata.end_session_endpoint && !newerSession) {
+        if (config.providerSignOut && metadata.end_session_endpoint && !newerSession) {
             // The ID token hint stays in an httpOnly cookie: the page navigates, and this server redirects.
             await writeLogoutHint(c, config.sessionSecret, session?.id_token);
             endSessionUrl = END_SESSION_PATH;
@@ -830,7 +840,7 @@ async function logout(c: Context, config: FederationServerConfig) {
 async function endSession(c: Context, config: FederationServerConfig) {
     const home = new URL(DEFAULT_RETURN_PATH, appOrigin(c, config)).toString();
     const hint = await takeLogoutHint(c, config.sessionSecret);
-    if (!hint) return c.redirect(home, 302);
+    if (!hint || !config.providerSignOut) return c.redirect(home, 302);
     if (await signedInAgain(c, config)) return c.redirect(home, 302);
     try {
         const metadata = await providerMetadata(config.issuer);
