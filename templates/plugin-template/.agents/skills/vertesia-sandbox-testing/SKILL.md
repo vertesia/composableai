@@ -1,11 +1,12 @@
 ---
 name: vertesia-sandbox-testing
-description: Tests tool-server code the way Vertesia hosts it, in workerd, before publishing. Use after adding or changing anything under src/tool-server or src/modules/*/resources (tools, routes, skills, activities), before calling such a feature done, and whenever code works locally on Node but may fail once published (Node built-ins, WebAssembly, in-memory state, background work, localhost calls, native binaries).
+description: Tests a service app's tool-server code the way Vertesia hosts it, in workerd, before publishing. Use after adding or changing anything under src/tool-server or src/modules/*/resources (tools, routes, skills, activities), before calling such a feature done, and whenever code works locally on Node but may fail once published (Node built-ins, WebAssembly, in-memory state, background work, localhost calls, native binaries).
 ---
 
 # Testing in the Vertesia sandbox
 
-A version published with target `service` does not run on Node. Vertesia runs `src/tool-server/server.ts`,
+Applies to apps with the `service` module (the project has a `build:sandbox` script). A version published with
+target `service` does not run on Node. Vertesia runs `src/tool-server/server.ts`,
 bundled as `lib/server-sandbox.js`, in workerd, with **a fresh process for every request**. `npm run dev` and
 `server-node.ts` run on Node, so they hide every difference below. A feature is not done until it passes here.
 
@@ -29,7 +30,9 @@ bundled as `lib/server-sandbox.js`, in workerd, with **a fresh process for every
     npm run serve:sandbox
     ```
 
-    The two URLs are in `vertesia profiles show <profile>`; agent runs already export all three variables.
+    The two URLs are in `vertesia profiles show <profile>`; agent runs already export all three variables. Set
+    `VERTESIA_APP_VERSION=<version id>` to resolve app-owned types and interactions against an unpromoted candidate,
+    as the hosted runtime does for the version it runs.
     It serves `http://localhost:8788` (`PORT` to change it). Without a token, requests are anonymous and tool
     calls answer `401 Missing sandbox host session`.
 
@@ -40,7 +43,8 @@ bundled as `lib/server-sandbox.js`, in workerd, with **a fresh process for every
       -d '{"tool_use":{"id":"t1","tool_name":"<tool>","tool_input":{...}}}'
     ```
 
-    Call app routes (`/api/...`) with `curl` too, or point the Playwright API tests at `http://localhost:8788`.
+    Call app routes (`/api/...`) with `curl` too, or point the Playwright API tests at `http://localhost:8788`. As when
+    hosted, the app never sees the request's `Authorization` or `Cookie` headers: identity comes from the session.
     Each request prints one line: status, duration, peak memory and outbound calls, plus the reason when the
     harness killed it or refused an outbound call. The guest's `console` output is shown (it is not when hosted).
 
@@ -57,12 +61,12 @@ bundled as `lib/server-sandbox.js`, in workerd, with **a fresh process for every
 | `ERR_METHOD_NOT_IMPLEMENTED`, `No such module "node:..."`     | `child_process`, worker threads, `vm`, native addons, or a Node module workerd lacks                                | Use a Web API or pure-JS package; run binaries (ImageMagick, ffmpeg) on a self-hosted service                       |
 | Outbound call answers `502`, log says `private address`       | `fetch` to `localhost`, a LAN or a metadata address                                                                 | Call public hosts only; a service you run locally must be reachable publicly once hosted                            |
 | `502`, log says `Platform calls need ...`                     | No `VERTESIA_TOKEN` or URLs for `context.getClient()`                                                               | Set the three variables from step 2                                                                                 |
-| `504 deadline exceeded`                                       | Request longer than 240 s (`SANDBOX_TIMEOUT_MS` to try 120 s, the limit in some regions)                            | Split the work or make it asynchronous                                                                              |
-| `memory threshold exceeded (256 MiB)`                         | Large buffers or documents held in memory                                                                           | Stream, page, or use `context.scratch` (64 MiB per request)                                                         |
+| `504 deadline exceeded`                                       | Request longer than 240 s (`SANDBOX_TIMEOUT_MS` to try a shorter deadline)                                          | Split the work or make it asynchronous                                                                              |
+| `memory threshold exceeded (512 MiB)`                         | Large buffers or documents held in memory                                                                           | Stream, page, or use `context.scratch` (128 MiB and 1,024 entries per request)                                      |
 | `EvalError` / `Code generation from strings disallowed`       | `eval`, `new Function`, template engines that compile strings                                                       | Precompiled templates or explicit parsing                                                                           |
 | Works, then `Outbound call limit exceeded`                    | More than 1,024 outbound calls in one request                                                                       | Batch calls (`objects/find`), fewer round trips                                                                     |
 
-Outbound calls run one at a time, so parallel `Promise.all` fetches are serialized: measure the duration here.
+At most two outbound calls run at once; more parallel `fetch` calls wait their turn: measure the duration here.
 
 ## What this harness does not check
 

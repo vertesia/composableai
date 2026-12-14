@@ -456,7 +456,7 @@ async run(payload, context) {
 Keys are `/`-separated relative paths. Storage starts empty and is discarded when the request ends;
 write anything that must outlive it as an agent artifact or a file through `context.getClient()`.
 Failures throw a `ScratchError` with code `quota_exceeded`, `invalid_key`, or `unavailable`. The quota
-is 128 MiB by default on Node; Vertesia-hosted deployments currently allow 64 MiB. Set
+is 128 MiB by default, as on Vertesia-hosted deployments. Set
 `VERTESIA_SCRATCH_MAX_BYTES` on Node to match the deployment you target.
 
 Unit tests that construct a `ToolExecutionContext` by hand must now supply one:
@@ -470,8 +470,8 @@ const context = { token, payload, getClient: async () => client, scratch: create
 ### S5. Respect the runtime limits
 
 Each request runs in a fresh process under limits set by the deployment, by default a deadline of up
-to 240 s (120 s in some regions), about 256 MiB of memory, 1,024 outbound calls made one at a time,
-16 MiB per outbound request or response body, and 64 MiB of scratch storage. Nothing persists between
+to 240 s, about 512 MiB of memory, 1,024 outbound calls with at most two in flight,
+16 MiB per outbound request or response body, and 128 MiB of scratch storage. Nothing persists between
 requests and work stops when the response is sent: keep state in Store objects or files through
 `context.getClient()`, and run long or stateful work on a self-hosted service. Outbound
 `fetch` may use HTTP or HTTPS on any port, but private, loopback, and link-local addresses are

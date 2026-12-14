@@ -8,7 +8,7 @@
  * Like the hosted runtime, every request runs in a fresh workerd process: nothing kept in memory survives to the
  * next request. The process gets the hosted compatibility flags, the WebAssembly modules and Node.js compatibility
  * declared in `lib/server-sandbox.json`, a deadline, a memory threshold, and an outbound broker that refuses private
- * addresses, makes one call at a time and caps their number and size. Platform calls (`context.getClient()`) go to
+ * addresses, runs at most two calls at once and caps their number and size. Platform calls (`context.getClient()`) go to
  * Vertesia with `VERTESIA_TOKEN`, as the hosted runtime forwards the caller's credential.
  *
  * It is a development harness, not a security boundary, and the hosted limits can differ per deployment.
@@ -29,11 +29,13 @@ const NO_NODE_FLAGS = ['no_nodejs_compat', 'no_nodejs_compat_v2'];
 const NODE_FLAGS = ['nodejs_compat_do_not_populate_process_env'];
 const LIMITS = {
     timeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS || 240_000),
-    maxRssBytes: 256 * 1024 * 1024,
+    maxRssBytes: 512 * 1024 * 1024,
     maxBodyBytes: 12 * 1024 * 1024,
     maxHostCalls: 1024,
+    maxConcurrentHostCalls: 2,
     maxHostBodyBytes: 16 * 1024 * 1024,
-    maxScratchBytes: 64 * 1024 * 1024,
+    maxScratchBytes: 128 * 1024 * 1024,
+    maxScratchEntries: 1024,
 };
 const DESCRIPTOR_FIELDS = new Set(['descriptor_version', 'nodejs_compat', 'wasm_modules']);
 const MODULE_PATTERN = /^sandbox-modules\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}\.wasm$/;
@@ -127,10 +129,19 @@ interface Invocation {
 }
 
 /** The outbound side of one invocation: scratch, platform calls and public fetch, with the hosted limits. */
-function createBroker(session: Record<string, unknown> | null, invocation: Invocation) {
+function createBroker(session: Record<string, unknown> | null, invocation: Invocation, signal: AbortSignal) {
     const scratch = new Map<string, { bytes: Buffer; type: string }>();
     let scratchBytes = 0;
-    let queue: Promise<unknown> = Promise.resolve();
+    let inFlight = 0;
+    const waiting: (() => void)[] = [];
+    const acquire = async () => {
+        while (inFlight >= LIMITS.maxConcurrentHostCalls) await new Promise<void>((wake) => waiting.push(wake));
+        inFlight++;
+    };
+    const release = () => {
+        inFlight--;
+        waiting.shift()?.();
+    };
     const endpoints = (session?.endpoints ?? {}) as { studio?: string; store?: string };
     const platform: Record<string, string | undefined> = {
         studio: process.env.VERTESIA_SERVER_URL || endpoints.studio,
@@ -154,6 +165,10 @@ function createBroker(session: Record<string, unknown> | null, invocation: Invoc
         }
         const existing = scratch.get(key);
         if (incoming.method === 'PUT') {
+            if (!existing && scratch.size >= LIMITS.maxScratchEntries) {
+                outgoing.writeHead(507).end('Scratch storage entry limit exceeded');
+                return;
+            }
             const bytes = await readBody(incoming, LIMITS.maxScratchBytes);
             const next = scratchBytes - (existing?.bytes.byteLength ?? 0) + bytes.byteLength;
             if (next > LIMITS.maxScratchBytes) {
@@ -188,11 +203,16 @@ function createBroker(session: Record<string, unknown> | null, invocation: Invoc
                     'Platform calls need VERTESIA_TOKEN, VERTESIA_SERVER_URL and VERTESIA_STORE_URL (see `vertesia profiles show <name>`)',
                 );
             url = new URL(target.pathname.slice(service.length + 1) + target.search, base);
+            // `/store//host/...` would otherwise become a protocol-relative URL to another host.
+            if (url.origin !== new URL(base).origin) throw new Error('Unsupported platform route');
             for (const name of ['accept', 'content-type', 'if-match', 'if-none-match', 'range', 'x-api-version']) {
                 const value = incoming.headers[name];
                 if (typeof value === 'string') headers.set(name, value);
             }
             headers.set('authorization', `Bearer ${token}`);
+            // The hosted runtime pins platform calls to the version under test; set it to test a candidate.
+            if (process.env.VERTESIA_APP_VERSION)
+                headers.set('x-vertesia-app-version', process.env.VERTESIA_APP_VERSION);
         } else {
             if (!['http:', 'https:'].includes(target.protocol))
                 throw new Error(`Unsupported protocol ${target.protocol}`);
@@ -210,10 +230,20 @@ function createBroker(session: Record<string, unknown> | null, invocation: Invoc
             headers,
             body: ['GET', 'HEAD'].includes(incoming.method ?? 'GET') ? undefined : new Uint8Array(body),
             redirect: 'manual',
-            signal: AbortSignal.timeout(LIMITS.timeoutMs),
+            signal,
         });
-        const bytes = Buffer.from(await response.arrayBuffer());
-        if (bytes.byteLength > LIMITS.maxHostBodyBytes) throw new Error('Outbound response exceeds 16 MiB');
+        // Count while reading, so an oversized response is refused instead of buffered.
+        const chunks: Uint8Array[] = [];
+        let size = 0;
+        for await (const chunk of response.body ?? []) {
+            size += chunk.byteLength;
+            if (size > LIMITS.maxHostBodyBytes) {
+                await response.body?.cancel();
+                throw new Error('Outbound response exceeds 16 MiB');
+            }
+            chunks.push(chunk);
+        }
+        const bytes = Buffer.concat(chunks);
         const responseHeaders = Object.fromEntries(response.headers);
         delete responseHeaders['set-cookie'];
         delete responseHeaders['content-encoding'];
@@ -227,10 +257,14 @@ function createBroker(session: Record<string, unknown> | null, invocation: Invoc
         const work = async () => {
             if (!target) throw new Error('Invalid outbound URL');
             if (target.hostname === 'scratch.invalid') return handleScratch(incoming, target, outgoing);
-            // The hosted runtime makes one outbound call at a time.
-            const turn = queue.then(() => forward(incoming, target, outgoing));
-            queue = turn.catch(() => undefined);
-            return turn;
+            // The hosted runtime runs at most two outbound calls of an invocation at once.
+            await acquire();
+            try {
+                signal.throwIfAborted();
+                return await forward(incoming, target, outgoing);
+            } finally {
+                release();
+            }
         };
         work().catch((error: unknown) => {
             const message = error instanceof Error ? error.message : String(error);
@@ -257,7 +291,9 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
     const started = Date.now();
     const invocation: Invocation = { hostCalls: 0, peakRssBytes: 0 };
     const directory = await mkdtemp(join(tmpdir(), 'vertesia-sandbox-'));
-    const broker = createBroker(sessionClaims(), invocation);
+    // Ends every outbound call when the invocation ends, as the hosted runtime cancels host calls.
+    const lifetime = new AbortController();
+    const broker = createBroker(sessionClaims(), invocation, lifetime.signal);
     const nonce = randomBytes(16).toString('hex');
     const socketPath = join(directory, 'http.sock');
     let child: ReturnType<typeof spawn> | undefined;
@@ -265,6 +301,7 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
     let failure: string | undefined;
     const fail = (reason: string) => {
         failure ??= reason;
+        lifetime.abort();
         child?.kill('SIGKILL');
     };
     const deadline = setTimeout(() => fail('deadline exceeded'), LIMITS.timeoutMs);
@@ -338,7 +375,7 @@ sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, ht
         monitor = setInterval(() => {
             void rssBytes(pid).then((rss) => {
                 invocation.peakRssBytes = Math.max(invocation.peakRssBytes, rss);
-                if (rss > LIMITS.maxRssBytes) fail('memory threshold exceeded (256 MiB)');
+                if (rss > LIMITS.maxRssBytes) fail(`memory threshold exceeded (${LIMITS.maxRssBytes / 1048576} MiB)`);
             });
         }, 50);
         while (true) {
@@ -349,8 +386,14 @@ sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, ht
             await new Promise((resolve) => setTimeout(resolve, 20));
         }
         const headers: Record<string, string> = { 'x-workerd-url': new URL(incoming.url ?? '/', origin).href };
+        // The hosted runtime never hands the caller's credentials or routing headers to the app.
         for (const [name, value] of Object.entries(incoming.headers))
-            if (typeof value === 'string' && !/^(host|connection|content-length|transfer-encoding)$/i.test(name))
+            if (
+                typeof value === 'string' &&
+                !/^(host|connection|content-length|transfer-encoding|authorization|cookie|proxy-.*|x-forwarded-.*|x-vertesia-.*)$/i.test(
+                    name,
+                )
+            )
                 headers[name] = value;
         const result = await call(incoming.url ?? '/', { method: incoming.method, headers, body });
         if (failure) throw new Error(failure);
@@ -366,6 +409,7 @@ sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, ht
         clearInterval(monitor);
         child?.removeAllListeners('exit');
         child?.kill('SIGKILL');
+        lifetime.abort();
         broker.close();
         await rm(directory, { recursive: true, force: true });
         console.log(

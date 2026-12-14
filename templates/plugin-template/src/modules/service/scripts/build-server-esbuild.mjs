@@ -97,7 +97,7 @@ function wasmModuleName(file) {
     const stem =
         basename(file, '.wasm')
             .replace(/[^A-Za-z0-9_-]/g, '_')
-            .slice(0, 64) || 'module';
+            .slice(0, 48) || 'module';
     const digest = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
     return `sandbox-modules/${stem}-${digest}.wasm`;
 }
@@ -120,6 +120,18 @@ const sandboxRuntimePlugin = {
                 });
                 if (!installed.errors.length && !installed.external) return installed;
             }
+            // workerd loads Node built-ins as ES modules: a CommonJS require() of one would stay a dynamic
+            // require in the bundle and fail when the sandbox loads it.
+            if (args.kind === 'require-call')
+                return {
+                    errors: [
+                        {
+                            text:
+                                `require('${args.path}') cannot run in the Vertesia sandbox. Import the module ` +
+                                'instead, or use a dependency that ships an ES module build.',
+                        },
+                    ],
+                };
             sandboxFeatures.nodejs = true;
             return { path: `node:${name}`, external: true };
         });
@@ -144,10 +156,18 @@ const sandboxRuntimePlugin = {
 const nodeWasmPlugin = {
     name: 'vertesia-node-wasm',
     setup(b) {
-        b.onResolve({ filter: WASM_IMPORT }, (args) => ({
-            path: resolve(args.resolveDir, args.path.replace(/\?module$/, '')),
-            namespace: 'vertesia-wasm',
-        }));
+        b.onResolve({ filter: WASM_IMPORT }, async (args) => {
+            if (args.pluginData?.vertesiaWasm) return undefined;
+            // esbuild's resolver, so a module imported from a package (`pkg/engine.wasm`) resolves as in the sandbox.
+            const resolved = await b.resolve(args.path.replace(/\?module$/, ''), {
+                kind: args.kind,
+                importer: args.importer,
+                resolveDir: args.resolveDir,
+                pluginData: { vertesiaWasm: true },
+            });
+            if (resolved.errors.length) return { errors: resolved.errors };
+            return { path: resolved.path, namespace: 'vertesia-wasm' };
+        });
         b.onLoad({ filter: /.*/, namespace: 'vertesia-wasm' }, (args) => ({
             contents: `export default new WebAssembly.Module(Buffer.from(${JSON.stringify(
                 readFileSync(args.path).toString('base64'),
