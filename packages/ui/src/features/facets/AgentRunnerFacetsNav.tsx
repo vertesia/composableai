@@ -1,15 +1,16 @@
 import type { FacetBucket } from '@vertesia/common';
 import {
     type Filter as BaseFilter,
-    Button,
     FilterBar,
     FilterBtn,
     FilterClear,
     type FilterGroup,
+    FilterGroupButton,
     FilterProvider,
 } from '@vertesia/ui/core';
-import { RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListCount, ListRefreshButton, ListToolbar } from '@vertesia/ui/layout';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useUITranslation } from '../../i18n/index.js';
 import {
     createSearchQueryKeyGuard,
     filterValueToQueryValue,
@@ -182,6 +183,7 @@ export function AgentRunnerFacetsNav({
     setFilters: controlledSetFilters,
     filterGroups: controlledFilterGroups,
 }: AgentRunnerFacetsNavProps) {
+    const { t } = useUITranslation();
     const [internalFilters, setInternalFilters] = useState<BaseFilter[]>([]);
     const filters = controlledFilters ?? internalFilters;
     const setFilters = controlledSetFilters ?? setInternalFilters;
@@ -213,36 +215,30 @@ export function AgentRunnerFacetsNav({
 
     return (
         <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={setFilters}>
-            <div className="gap-2 items-center w-full">
-                <div className="flex justify-between mb-1">
-                    <FilterBtn />
-                    <div className="flex justify-end">
-                        {!selectionCount && (
-                            <div className="flex items-center justify-between px-2 py-1">
-                                <div className="text-sm text-muted">
-                                    {search.initialized ? `${search.totalCount} runs` : 'Loading runs...'}
-                                </div>
-                            </div>
+            {/* As the runs list's toolbar (`RunsFacetsNav`): the filters on the left, their chips under them; the
+                count (or the selection's actions), then refresh on the right. */}
+            <ListToolbar
+                actions={
+                    <>
+                        {/* No count when the server gave none. */}
+                        {!selectionCount && search.initialized && typeof search.totalCount === 'number' && (
+                            <ListCount>{t('facets.runCount', { count: search.totalCount })}</ListCount>
                         )}
-                        {actions && actions.length > 0 ? (
-                            <div className="flex items-center gap-2 mb-1 me-2">
-                                {actions.map((action, index) => (
-                                    <div key={`action-${index}`}>{action}</div>
-                                ))}
-                            </div>
-                        ) : null}
-                        <Button onClick={handleRefetch} variant="outline" title="Refresh">
-                            <RefreshCw className="size-5" />
-                        </Button>
-                    </div>
-                </div>
-                {filters.length > 0 && (
-                    <div className="flex items-center gap-2 mb-1">
-                        <FilterBar />
-                        <FilterClear />
-                    </div>
-                )}
-            </div>
+                        {actions?.map((action, index) => (
+                            <Fragment key={index}>{action}</Fragment>
+                        ))}
+                        <ListRefreshButton onRefresh={handleRefetch} />
+                    </>
+                }
+            >
+                {/* The main filters shown directly, as the runs list's; the others stay in Filter. */}
+                <FilterGroupButton name="interaction" />
+                <FilterGroupButton name="status" />
+                <FilterGroupButton name="initiated_by" />
+                <FilterBtn />
+                <FilterClear />
+                <FilterBar />
+            </ListToolbar>
         </FilterProvider>
     );
 }
