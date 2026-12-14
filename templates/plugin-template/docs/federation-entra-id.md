@@ -47,6 +47,9 @@ APP_SESSION_SECRET=<at least 32 random characters, for example from openssl rand
 APP_SESSION_STORE=memory
 ```
 
+Remove `VITE_VERTESIA_AUTH_TOKEN` from the env files and your shell if it is set: in development the app signs in with
+that token first and never reaches the federated sign-in.
+
 `APP_SESSION_STORE=memory` is for a single local server; the README lists the shared stores for a deployment.
 
 ## 2. Create the OIDC federation connection
