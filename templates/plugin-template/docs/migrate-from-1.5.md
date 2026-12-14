@@ -423,7 +423,7 @@ the bundle. A version that uses neither has no descriptor and runs exactly as be
   installed package provides) turns on the runtime's Node.js compatibility for that version: `Buffer`,
   `node:crypto`, `node:stream`, `node:events`, `node:util`, `node:path`, `AsyncLocalStorage`, and a
   `node:fs` limited to the bundle (read-only) and a `/tmp` that lasts one request. `process.env` stays
-  empty. Network modules go through the runtime's outbound broker: the `http` and `https` clients
+  empty. Network modules follow the outbound rules below: the `http` and `https` clients
   work, raw `node:net`/`node:tls` sockets are refused. `child_process`, `worker_threads` and `vm` are
   stubs that throw.
 - **Precompiled WebAssembly.** Import a `.wasm` file (`import wasm from './engine.wasm'`) to receive a

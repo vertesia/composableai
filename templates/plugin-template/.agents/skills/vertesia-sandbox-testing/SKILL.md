@@ -46,7 +46,7 @@ bundled as `lib/server-sandbox.js`, in workerd, with **a fresh process for every
     Call app routes (`/api/...`) with `curl` too, or point the Playwright API tests at `http://localhost:8788`. As when
     hosted, the app never sees the request's `Authorization` or `Cookie` headers: identity comes from the session.
     Each request prints one line: status, duration, peak memory and outbound calls, plus the reason when the
-    harness killed it or refused an outbound call. The guest's `console` output is shown (it is not when hosted).
+    harness killed it or refused an outbound call. The app's `console` output is shown (it is not when hosted).
 
 3. Repeat every call that depends on an earlier one (create then read, start then poll). The second request runs
    in a new process, as it will when hosted: if it fails here, the feature keeps state in memory.

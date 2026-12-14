@@ -7,30 +7,42 @@
  *
  * Like the hosted runtime, every request runs in a fresh workerd process: nothing kept in memory survives to the
  * next request. The process gets the hosted compatibility flags, the WebAssembly modules and Node.js compatibility
- * declared in `lib/server-sandbox.json`, a deadline, a memory threshold, and an outbound broker that refuses private
+ * declared in `lib/server-sandbox.json`, a deadline, a memory threshold, and an outbound proxy that refuses private
  * addresses, runs at most two calls at once and caps their number and size. Platform calls (`context.getClient()`) go to
  * Vertesia with `VERTESIA_TOKEN`, as the hosted runtime forwards the caller's credential.
  *
  * It is a development harness, not a security boundary, and the hosted limits can differ per deployment.
  */
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, connect, isIP } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// Keep in step with the Vertesia app runtime (GET <gateway>/runtime-info).
+// The hosted runtime's documented behaviour: this compatibility date, Node.js compatibility only when the descriptor
+// asks for it (it is on by default from this date), and an empty `process.env` either way. Update these with the
+// template when Vertesia publishes a newer runtime.
 const COMPATIBILITY_DATE = '2026-10-02';
 const NO_NODE_FLAGS = ['no_nodejs_compat', 'no_nodejs_compat_v2'];
 const NODE_FLAGS = ['nodejs_compat_do_not_populate_process_env'];
+// Request headers the hosted runtime documents as never reaching the app: the caller's credentials, and
+// connection and routing headers.
+const WITHHELD_HEADERS = new Set([
+    'authorization',
+    'cookie',
+    'host',
+    'connection',
+    'content-length',
+    'transfer-encoding',
+]);
+const WITHHELD_HEADER_PREFIXES = ['proxy-', 'x-forwarded-', 'x-vertesia-'];
 const LIMITS = {
     timeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS || 240_000),
     maxRssBytes: 512 * 1024 * 1024,
-    // The hosted executor caps the request it hands to the app and the response it takes back at 8 MiB.
+    // The hosted runtime's limit on the request an app receives and the response it returns.
     maxBodyBytes: 8 * 1024 * 1024,
     maxHostCalls: 1024,
     maxConcurrentHostCalls: 2,
@@ -141,7 +153,7 @@ interface Invocation {
 }
 
 /** The outbound side of one invocation: scratch, platform calls and public fetch, with the hosted limits. */
-function createBroker(
+function createOutboundProxy(
     session: Record<string, unknown> | null,
     invocation: Invocation,
     signal: AbortSignal,
@@ -313,6 +325,17 @@ function rssBytes(pid: number): Promise<number> {
     });
 }
 
+function canConnect(socketPath: string): Promise<boolean> {
+    return new Promise((resolve) => {
+        const socket = connect(socketPath);
+        socket.once('connect', () => {
+            socket.destroy();
+            resolve(true);
+        });
+        socket.once('error', () => resolve(false));
+    });
+}
+
 /** Runs one request in a fresh workerd process and writes its response. */
 async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: ServerResponse, origin: string) {
     const started = Date.now();
@@ -320,7 +343,6 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
     const directory = await mkdtemp(join(tmpdir(), 'vertesia-sandbox-'));
     // Ends every outbound call when the invocation ends, as the hosted runtime cancels host calls.
     const lifetime = new AbortController();
-    const nonce = randomBytes(16).toString('hex');
     const socketPath = join(directory, 'http.sock');
     let child: ReturnType<typeof spawn> | undefined;
     let monitor: NodeJS.Timeout | undefined;
@@ -330,8 +352,8 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
         lifetime.abort();
         child?.kill('SIGKILL');
     };
-    const broker = createBroker(sessionClaims(), invocation, lifetime.signal, fail);
-    // A caller that goes away cancels the invocation, as hosted dispatch does.
+    const proxy = createOutboundProxy(sessionClaims(), invocation, lifetime.signal, fail);
+    // A caller that goes away cancels the request, as it does once hosted.
     outgoing.once('close', () => {
         if (!outgoing.writableFinished) fail('caller disconnected');
     });
@@ -348,7 +370,6 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
                         headers: {
                             ...init.headers,
                             ...(init.body?.byteLength ? { 'content-length': String(init.body.byteLength) } : {}),
-                            'x-workerd-nonce': nonce,
                         },
                     },
                     (res) => {
@@ -364,24 +385,17 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
         );
     try {
         const body = await readBody(incoming, LIMITS.maxBodyBytes);
-        await new Promise<void>((resolve) => broker.listen(0, '127.0.0.1', resolve));
-        const address = broker.address();
-        if (!address || typeof address === 'string') throw new Error('Broker address unavailable');
-        await writeFile(join(directory, 'guest.js'), bundle.source);
+        await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+        const address = proxy.address();
+        if (!address || typeof address === 'string') throw new Error('Outbound proxy address unavailable');
+        await writeFile(join(directory, 'app.js'), bundle.source);
         if (bundle.wasmModules.length) await mkdir(join(directory, 'sandbox-modules'));
         for (const module of bundle.wasmModules) await writeFile(join(directory, module.name), module.bytes);
         await writeFile(
-            join(directory, 'entry.js'),
-            `import app from './guest.js';
-export default {fetch(request, env, ctx) {
-if (request.headers.get('x-workerd-nonce') !== ${JSON.stringify(nonce)}) return new Response('Forbidden', {status: 403});
-if (!request.headers.has('x-workerd-url')) return new Response(${JSON.stringify(nonce)});
-const headers = new Headers(request.headers);
-const url = headers.get('x-workerd-url');
-headers.delete('x-workerd-url');
-headers.delete('x-workerd-nonce');
-return app.fetch(new Request(url, {method: request.method, headers, body: request.body}), {sandboxSession: env.session}, ctx);
-}};`,
+            join(directory, 'worker.js'),
+            // The sandbox entry of @vertesia/tools-sdk reads the caller's claims from `env.sandboxSession`.
+            `import app from './app.js';
+export default { fetch: (request, env, ctx) => app.fetch(request, { sandboxSession: env.session }, ctx) };`,
         );
         const modules = bundle.wasmModules
             .map((module) => `, (name = ${JSON.stringify(module.name)}, wasm = embed ${JSON.stringify(module.name)})`)
@@ -391,16 +405,17 @@ return app.fetch(new Request(url, {method: request.method, headers, body: reques
             `using Workerd = import "/workerd/workerd.capnp";
 const config :Workerd.Config = (
 services = [
-(name = "guest", worker = (modules = [
-(name = "entry.js", esModule = embed "entry.js"), (name = "guest.js", esModule = embed "guest.js")${modules}],
-compatibilityDate = ${JSON.stringify(COMPATIBILITY_DATE)},
-compatibilityFlags = ${JSON.stringify(bundle.nodejsCompat ? NODE_FLAGS : NO_NODE_FLAGS)},
-bindings = [(name = "session", json = ${JSON.stringify(JSON.stringify(sessionClaims()))})],
-globalOutbound = "broker")),
-(name = "broker", external = (address = "127.0.0.1:${address.port}", http = (style = proxy)))],
-sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, http = (), service = "guest")]);`,
+(name = "app", worker = (
+  modules = [(name = "worker.js", esModule = embed "worker.js"), (name = "app.js", esModule = embed "app.js")${modules}],
+  compatibilityDate = ${JSON.stringify(COMPATIBILITY_DATE)},
+  compatibilityFlags = ${JSON.stringify(bundle.nodejsCompat ? NODE_FLAGS : NO_NODE_FLAGS)},
+  bindings = [(name = "session", json = ${JSON.stringify(JSON.stringify(sessionClaims()))})],
+  # Every fetch() of the app goes to the local proxy below, which applies the outbound rules.
+  globalOutbound = "outbound")),
+(name = "outbound", external = (address = "127.0.0.1:${address.port}", http = (style = proxy)))],
+sockets = [(name = "app", address = ${JSON.stringify(`unix:${socketPath}`)}, http = (), service = "app")]);`,
         );
-        // Unlike the hosted runtime, the guest's console output is shown here.
+        // Unlike the hosted runtime, the app's console output is shown here.
         child = spawn(workerd.default, ['serve', 'config.capnp'], {
             cwd: directory,
             env: {},
@@ -414,23 +429,18 @@ sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, ht
                 if (rss > LIMITS.maxRssBytes) fail(`memory threshold exceeded (${LIMITS.maxRssBytes / 1048576} MiB)`);
             });
         }, 50);
-        while (true) {
+        // Wait until workerd listens on the app's socket.
+        while (!(await canConnect(socketPath))) {
             if (failure) throw new Error(failure);
-            const ready = await call('/', {}).catch(() => undefined);
-            if (ready?.body.toString() === nonce) break;
-            if (ready) throw new Error(`worker initialization failed: ${ready.body.toString()}`);
             await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        const headers: Record<string, string> = { 'x-workerd-url': new URL(incoming.url ?? '/', origin).href };
-        // The hosted runtime never hands the caller's credentials or routing headers to the app.
-        for (const [name, value] of Object.entries(incoming.headers))
-            if (
-                typeof value === 'string' &&
-                !/^(host|connection|content-length|transfer-encoding|authorization|cookie|proxy-.*|x-forwarded-.*|x-vertesia-.*)$/i.test(
-                    name,
-                )
-            )
-                headers[name] = value;
+        const headers: Record<string, string> = { host: new URL(origin).host };
+        for (const [name, value] of Object.entries(incoming.headers)) {
+            const lower = name.toLowerCase();
+            if (typeof value !== 'string' || WITHHELD_HEADERS.has(lower)) continue;
+            if (WITHHELD_HEADER_PREFIXES.some((prefix) => lower.startsWith(prefix))) continue;
+            headers[name] = value;
+        }
         const result = await call(incoming.url ?? '/', { method: incoming.method, headers, body });
         if (failure) throw new Error(failure);
         outgoing.writeHead(result.status, result.headers).end(result.body);
@@ -446,7 +456,7 @@ sockets = [(name = "http", address = ${JSON.stringify(`unix:${socketPath}`)}, ht
         child?.removeAllListeners('exit');
         child?.kill('SIGKILL');
         lifetime.abort();
-        broker.close();
+        proxy.close();
         await rm(directory, { recursive: true, force: true });
         console.log(
             `[sandbox] ${incoming.method} ${incoming.url} -> ${outgoing.statusCode} in ${Date.now() - started} ms, ` +
