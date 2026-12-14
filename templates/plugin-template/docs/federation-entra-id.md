@@ -128,8 +128,9 @@ with a manifest such as:
 ```
 
 Then give each user `app_member` on the installation: in Studio, **Manage Permissions** on the installed app, or
-with the CLI. `vertesia apps create --install` prints the installation ID; for an app installed earlier,
-`vertesia apps get-installation <app name>` shows it as `id`.
+with the CLI. `vertesia apps create --install` and `vertesia apps install` print the installation ID: keep it. For an
+app installed earlier, `vertesia apps get-installation <app name>` shows it as `id`, but only to someone who already has
+access to the app; otherwise use **Manage Permissions** in Studio.
 
 ```bash
 vertesia iam create --principal <user id> --principal-type user \
