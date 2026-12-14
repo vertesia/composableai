@@ -65,7 +65,7 @@ connection refuses every sign-in.
 | Projects           | turn off **All projects** and select the app's project                |
 | App                | empty for now; see below                                              |
 | Client IDs         | empty, unless you add the confidential client described in the README |
-| Max token TTL      | 300 seconds or less                                                   |
+| Max token TTL      | 300 (whole seconds, from 30 to 300)                                   |
 
 **App** limits exchanged tokens to one app. Set it to the app's name once the app is installed in the
 organization (step 4), and only where your Vertesia region supports app binding: elsewhere saving the
@@ -125,14 +125,16 @@ with a manifest such as:
 ```
 
 Then give each user `app_member` on the installation: in Studio, **Manage Permissions** on the installed app, or
-with the CLI, using the installation ID that `vertesia apps create --install` prints:
+with the CLI. `vertesia apps create --install` prints the installation ID; for an app installed earlier,
+`vertesia apps get-installation <app name>` shows it as `id`.
 
 ```bash
 vertesia iam create --principal <user id> --principal-type user \
     --resource <installation id> --resource-type application --role app_member
 ```
 
-The global `-p` option of the CLI is `--profile`; pass the project as `--project`.
+The CLI commands act on the profile's current project: switch it first with `vertesia projects use <project id>`.
+The global `-p` option is `--profile`, not a project.
 
 ## 5. Run it
 
@@ -140,7 +142,8 @@ The global `-p` option of the CLI is `--profile`; pass the project as `--project
 pnpm dev
 ```
 
-Open `https://localhost:5173/app/` (the page at `/` is the tool server's developer overview).
+Open `/app/` on the address Vite prints, usually `https://localhost:5173/app/` (the page at `/` is the tool
+server's developer overview).
 
 ## Troubleshooting
 

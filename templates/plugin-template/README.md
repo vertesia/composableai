@@ -585,9 +585,9 @@ When the session ends or the exchange is refused, the app shows its own signed-o
 starts your provider's sign-in, never Vertesia's. A refusal right after a sign-in (a user without access to the
 project or the app) is shown as such, without signing in again in a loop.
 
-By default the provider's sign-in starts as soon as there is no session, and a sign-out also signs the user out
-of the provider. `VITE_FEDERATION_SIGN_IN=click` waits on the signed-out page until the user clicks its button
-instead. With the server exchange, `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's
+By default the provider's sign-in starts as soon as there is no session, and a sign-out also goes through the
+provider's sign-out when the provider offers one. `VITE_FEDERATION_SIGN_IN=click` waits on the signed-out page
+until the user clicks its button instead. With the server exchange, `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's
 session ends and its refresh token is revoked when the provider offers revocation (best effort), but the user stays
 signed in at the provider, so the next sign-in may not ask for credentials. In browser mode,
 `src/ui/federation-provider.ts` decides what a sign-out does at the provider.
