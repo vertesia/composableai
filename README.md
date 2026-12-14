@@ -74,7 +74,7 @@ Create a client with an API key:
 import { VertesiaClient } from '@vertesia/client';
 
 const client = new VertesiaClient({
-    site: 'api.vertesia.io',
+    site: 'api.us1.vertesia.io',
     apikey: process.env.VERTESIA_API_KEY,
 });
 

@@ -1,4 +1,4 @@
-import { AIModelSchema, TextFallbackOptionsSchema } from '@llumiverse/common/schemas';
+import { AIModelSchema, ReasoningEffortSchema, TextFallbackOptionsSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
 import { SupportedProviders } from '../environment.js';
 import { StringValueMapSchema } from './files.js';
@@ -40,6 +40,127 @@ export const MediatorEnvConfigSchema = z
         model_options: TextFallbackOptionsSchema.optional(),
     })
     .meta({ id: 'MediatorEnvConfig' });
+
+export const ModionOptimizationGoalSchema = z.enum(['eco', 'balanced', 'max']).meta({
+    id: 'ModionOptimizationGoal',
+    description:
+        'Pareto optimization goal for Modion routing: `eco` minimizes cost and latency, `balanced` targets the ' +
+        'quality-cost Pareto knee, and `max` maximizes quality.',
+});
+
+export const ModionRoutingTierSchema = z.enum(['fast', 'balanced', 'frontier']).meta({
+    id: 'ModionRoutingTier',
+    description: 'Capability and cost tier assigned to a Modion candidate entry.',
+});
+
+export const ModionTaskDomainSchema = z
+    .enum(['factual', 'coding', 'doc_research', 'quant_math', 'writing', 'legal_security'])
+    .meta({
+        id: 'ModionTaskDomain',
+        description:
+            'Model-agnostic task domain signal emitted by a Modion router and matched against external candidate ' +
+            'capability calibration.',
+    });
+
+export const ModionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0', 'llm_v0']).meta({
+    id: 'ModionScorer',
+    description:
+        'Scoring algorithm used by a Modion router environment to rank candidates. `heuristic_v0` uses ' +
+        'rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a ' +
+        'fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`).',
+});
+
+export const ModionEnvEntryConfigSchema = z
+    .strictObject({
+        model: z.string().meta({
+            description: 'Concrete backing model identifier in `{environment_id}/{model_id}` format.',
+        }),
+        profile_id: z
+            .string()
+            .meta({
+                description:
+                    'Optional InferenceProfile ID in the executing project whose model options and effort defaults ' +
+                    'apply when this candidate is selected.',
+            })
+            .optional(),
+        tier: ModionRoutingTierSchema.optional(),
+        effort: ReasoningEffortSchema.optional(),
+        priority: z
+            .number()
+            .meta({
+                description: 'Tie-breaker priority within the same tier (higher is preferred).',
+            })
+            .optional(),
+        cost_weight: z
+            .number()
+            .meta({
+                description: 'Relative cost weight used by Pareto scoring when comparing candidates (default 1).',
+            })
+            .optional(),
+        supports_multimodal: z
+            .boolean()
+            .meta({
+                description: 'Optional explicit override indicating whether this candidate accepts multimodal inputs.',
+            })
+            .optional(),
+        strengths: z
+            .array(ModionTaskDomainSchema)
+            .meta({
+                description:
+                    'Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, ' +
+                    '`legal_security`), used by Modion external scoring to break within-tier ties without baking ' +
+                    'model names into the router.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'ModionEnvEntryConfig' });
+
+export const ModionRoutingModeSchema = z.enum(['model_and_effort', 'effort_only']).meta({
+    id: 'ModionRoutingMode',
+    description:
+        'Controls whether Modion modulates both model selection and reasoning effort (`model_and_effort`, default) ' +
+        'or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`).',
+});
+
+export const ModionEnvConfigSchema = z
+    .strictObject({
+        mode: ModionRoutingModeSchema.optional(),
+        entries: z.array(ModionEnvEntryConfigSchema).optional(),
+        goal: ModionOptimizationGoalSchema.optional(),
+        default_model: z
+            .string()
+            .meta({
+                description:
+                    'Fallback candidate model (`{environment_id}/{model_id}`) used when scoring fails or no ' +
+                    'candidate matches.',
+            })
+            .optional(),
+        failover: z.boolean().optional(),
+        scorer: ModionScorerSchema.optional(),
+        router_model: z
+            .string()
+            .meta({
+                description:
+                    'Optional backing model (`{environment_id}/{model_id}`) used as the Turn-0 classifier when ' +
+                    '`scorer` is `llm_v0`. Defaults to the first `fast`-tier entry when omitted.',
+            })
+            .optional(),
+        router_timeout_ms: z
+            .number()
+            .int()
+            .min(200)
+            .max(15_000)
+            .meta({
+                description:
+                    'Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` ' +
+                    '(default 4000).',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'ModionEnvConfig',
+        description: 'Configuration for dynamic Pareto-optimizing Modion router environments.',
+    });
 
 export const OpenAICompatibleApiSchema = z.enum(['responses', 'chat_completions']).meta({
     id: 'OpenAICompatibleApi',
@@ -185,7 +306,7 @@ export const MigrateInteractionsResultSchema = z
 export const ExecutionEnvironmentConfigUpdatePayloadSchema = z
     .strictObject({
         enabled_models: z.array(AIModelSchema).optional(),
-        config: z.union([MediatorEnvConfigSchema, LoadBalancingEnvConfigSchema]).optional(),
+        config: z.union([MediatorEnvConfigSchema, LoadBalancingEnvConfigSchema, ModionEnvConfigSchema]).optional(),
     })
     .meta({ id: 'ExecutionEnvironmentConfigUpdatePayload' });
 

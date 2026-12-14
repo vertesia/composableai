@@ -55,6 +55,12 @@ describe('agent communication API contracts', () => {
 
     it('validates content query requests and results', () => {
         expect(validateApiRequest('ContentQueryPayload', { sql: 'SELECT * FROM content' }).valid).toBe(true);
+        expect(
+            validateApiRequest('ContentQueryPayload', {
+                dsl: { query: { match_all: {} } },
+                collection_id: '507f1f77bcf86cd799439011',
+            }).valid,
+        ).toBe(true);
         expect(validateApiRequest('ContentQueryPayload', { explain: true }).valid).toBe(false);
         expect(
             validateApiResponse('ContentQueryResult', {

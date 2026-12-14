@@ -18,6 +18,13 @@ export const ContentQueryPayloadSchema = z
             })
             .optional(),
         format: z.enum(['json', 'csv', 'table']).optional(),
+        collection_id: z
+            .string()
+            .meta({
+                description:
+                    'Optional collection ID to restrict a DSL query to the collection members (static or dynamic).',
+            })
+            .optional(),
     })
     .meta({
         id: 'ContentQueryPayload',

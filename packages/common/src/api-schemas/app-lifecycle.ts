@@ -185,8 +185,15 @@ export const AppVanityNameRecordSchema = z
         app_name: z.string().meta({ description: 'The app the name serves.' }),
         deployment_alias: AppDeploymentAliasSchema.meta({
             description:
-                "The deployment alias the name serves: the one the app's installation in this project follows, read when the name is resolved. Absent: the app's promoted version.",
+                "The deployment alias the name serves: its own when `pinned`, otherwise the one the app's installation in this project follows, read when the name is resolved. Absent: the app's promoted version.",
         }).optional(),
+        pinned: z
+            .boolean()
+            .meta({
+                description:
+                    "True when the name serves its own deployment alias, whatever the app's installation in this project follows. Absent from servers older than this field: the name follows the installation.",
+            })
+            .optional(),
         url: z
             .string()
             .meta({
@@ -199,6 +206,15 @@ export const AppVanityNameRecordSchema = z
         updated_at: z.string().meta({ format: 'date-time' }),
     })
     .meta({ id: 'AppVanityNameRecord', description: 'A vanity name of an app in the current project.' });
+
+export const SetAppVanityNamePayloadSchema = z
+    .object({
+        deployment_alias: AppDeploymentAliasSchema.meta({
+            description:
+                "Pin the name to this deployment alias of the app, such as `preview`: the name serves the version the alias points at, whatever the app's installation in the project follows, and stops serving if the alias is removed. Any member of the project who has the app can sign in on it. While the installation follows another alias, a sign-in there gets no more than the scopes the app record declares; while it follows the same one, the installation's approval applies as on any name. Absent: the name follows the installation.",
+        }).optional(),
+    })
+    .meta({ id: 'SetAppVanityNamePayload', description: 'What a vanity name serves.' });
 
 export const AppVanityNameRecordArraySchema = z
     .array(AppVanityNameRecordSchema)

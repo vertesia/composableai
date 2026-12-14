@@ -6,6 +6,7 @@ import type * as Wire from './wire-types.generated.js';
 export enum CustomProviders {
     virtual_lb = 'virtual_lb',
     virtual_mediator = 'virtual_mediator',
+    virtual_modion = 'virtual_modion',
     test = 'test',
 }
 
@@ -34,6 +35,13 @@ const CustomProvidersList: Record<CustomProviders, SupportedProviderParams> = {
     virtual_mediator: {
         id: CustomProviders.virtual_mediator,
         name: 'Virtual - Mediator',
+        requiresApiKey: false,
+        requiresEndpointUrl: false,
+        supportSearch: false,
+    },
+    virtual_modion: {
+        id: CustomProviders.virtual_modion,
+        name: 'Virtual - Modion Router',
         requiresApiKey: false,
         requiresEndpointUrl: false,
         supportSearch: false,
@@ -68,6 +76,20 @@ export type LoadBalancingEnvConfig = Wire.LoadBalancingEnvConfig;
 export type LoadBalancingEnvEntryConfig = Wire.LoadBalancingEnvEntryConfig;
 
 export type MediatorEnvConfig = Wire.MediatorEnvConfig;
+
+export type ModionOptimizationGoal = Wire.ModionOptimizationGoal;
+
+export type ModionRoutingMode = Wire.ModionRoutingMode;
+
+export type ModionRoutingTier = Wire.ModionRoutingTier;
+
+export type ModionTaskDomain = Wire.ModionTaskDomain;
+
+export type ModionScorer = Wire.ModionScorer;
+
+export type ModionEnvEntryConfig = Wire.ModionEnvEntryConfig;
+
+export type ModionEnvConfig = Wire.ModionEnvConfig;
 
 // Re-exported, not restated. This file carried a byte-for-byte copy of llumiverse's interface, which
 // published under the same component name — so which of the two the OpenAPI document described

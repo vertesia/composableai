@@ -2,7 +2,7 @@ import { VertesiaClient } from '@vertesia/client';
 
 // Initialize the client
 const client = new VertesiaClient({
-    site: 'api.vertesia.io',
+    site: 'api.us1.vertesia.io',
     apikey: 'your-api-key-here',
 });
 
