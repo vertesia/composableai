@@ -4,7 +4,7 @@ A unified template for building Vertesia plugins with a **Hono tool server** (ba
 
 ## Upgrading an existing app
 
-- [From 1.5 to 1.6: authentication, branding, workspace defaults, and (AppGen-hosted apps only) the sandboxed service runtime](docs/migrate-from-1.5.md)
+- [From 1.5 to 1.6 and later: authentication, branding, workspace defaults, and (AppGen-hosted apps only) the sandboxed service runtime](docs/migrate-from-1.5.md)
 - [From 1.4 to 1.5: iframe hosting and configurable auth](docs/migrate-from-1.4.md)
 
 ### AppGen compatibility metadata
@@ -36,9 +36,9 @@ The default scaffold is intentionally small. User-owned app code always lives in
 Other modules can be selected when scaffolding to start from a richer feature set:
 
 ```bash
-pnpm create @vertesia/plugin my-plugin -- --module assistant
-pnpm create @vertesia/plugin my-plugin -- --module content-app
-pnpm create @vertesia/plugin my-plugin -- --module appgen,assistant
+vertesia apps local init my-plugin --modules assistant
+vertesia apps local init my-plugin --modules content-app
+vertesia apps local init my-plugin --modules service,assistant
 ```
 
 - `app` is always active and owns the root route `/` plus user-owned resources.
@@ -54,35 +54,36 @@ change module route/provider/resource exports instead.
 
 ## Prerequisites
 
-Your plugin must be registered as an app in Vertesia and installed in a project before users can access it. Use the CLI to create and install in one step:
-
-Apps created through App Builder are already registered, installed in the current project, and connected to
-Vertesia Git. The CLI steps below apply when scaffolding and managing an app manually.
+The app must be registered in Vertesia and installed in a project before anyone can sign in to it. Apps created
+through App Builder already are. For local development, the [Vertesia CLI](https://docs.vertesiahq.com/cli) does it in
+one command, against the environment and project of your CLI profile (`vertesia profiles list`):
 
 ```bash
-vertesia apps create --install -f manifest.json
+vertesia -p my-profile apps local init my-plugin
+cd my-plugin
+{{PM_RUN}} dev
 ```
 
-Where `manifest.json` describes your app:
+`apps local init` creates the project from this template with the profile's Vertesia URLs in `.env.app`, creates the app
+`my-plugin` and installs it in the profile's project, registers `https://localhost/` as a callback so `{{PM_RUN}} dev`
+can sign in on any port, writes `VITE_VERTESIA_ACCOUNT_ID`, `VITE_VERTESIA_PROJECT_ID` and `VITE_OAUTH_CLIENT_ID` into
+`.env.app.local`, and installs the dependencies. `vertesia apps local init --help` lists its options.
 
-```json
-{
-  "name": "my-plugin",
-  "title": "My Plugin",
-  "description": "What this plugin does",
-  "publisher": "your-org",
-  "visibility": "private",
-  "status": "beta",
-  "capabilities": [
-    "ui",
-    "tools",
-    "interactions"
-  ],
-  "endpoint": ""
-}
+In a clone of an existing app, or to develop against another profile, run in the project folder:
+
+```bash
+vertesia -p my-profile apps local link
 ```
 
-The `--install` flag installs the app in the current project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
+It reads the app name from `VITE_APP_NAME` in `.env.app`, installs the app in the profile's project if it is not,
+adds the localhost callback if it is missing, and writes the same values into `.env.app.local`, with the profile's
+Vertesia URLs when `.env.app` names another environment. It keeps values `.env.app.local` already has and says which
+ones differ from the profile. It is safe to run again.
+
+Creating the app and changing its callbacks need the `app:manage` permission; giving yourself access to the new
+installation needs `account:admin` or `account:membership:manage`. When a step is refused, the command says what is
+missing and goes on with the rest: once someone with the permission has done that step, run `vertesia apps local link`
+again. To change the app's manifest later (title, `endpoint`, capabilities), use `vertesia apps update`.
 
 Once created, keep the app name in `.env.app`:
 
@@ -521,6 +522,85 @@ allowlist before serving that mode. Merely using an authorized hostname does not
 The existing `VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, and `VITE_VERTESIA_STS_URL`
 remain required for the app's API endpoints.
 
+### Your own identity provider (`VITE_AUTH_MODE=federated`)
+
+The app can sign users in with your organization's identity provider (Entra ID, Okta, Auth0, ...), with
+your own screens, and use Vertesia with the signed-in user's permissions. The provider's token is exchanged
+for a short-lived Vertesia token through an OIDC federation connection, so no Vertesia sign-in page is shown
+and no domain needs to be allowed for Firebase. Users must be provisioned in Vertesia through SCIM by your
+organization.
+
+1. Create the connection in Settings → Organization → OIDC Federation. Set **App** to this app's name to
+   restrict exchanged tokens to it, and choose its subject token type (`id_token` unless your provider issues
+   JWT access tokens for an API of yours).
+2. Register this app at your provider as a web client with the redirect URI
+   `<origin>/api/auth/federation/callback`, and set `APP_OIDC_ISSUER`, `APP_OIDC_CLIENT_ID` and
+   `APP_OIDC_CLIENT_SECRET`.
+3. Register a confidential Vertesia OAuth client that allows federation token exchange, list it in the
+   connection's allowed client IDs, and set `APP_FEDERATION_CLIENT_ID` and `APP_FEDERATION_CLIENT_SECRET`.
+4. Set `APP_SESSION_SECRET` to at least 32 random characters.
+5. Give the server instances a shared session store. On Vercel, add an Upstash Redis database from the
+   Marketplace: the template reads the variables it sets (`KV_REST_API_URL` and `KV_REST_API_TOKEN`, or
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`). Elsewhere, set `APP_SESSION_STORE_URL` and
+   `APP_SESSION_STORE_TOKEN` to a Redis HTTP API in Upstash's format, or pass your own store to
+   `registerFederationRoutes`. A server that runs as a single instance can set `APP_SESSION_STORE=memory`
+   instead; in production the sign-in routes answer 500 until one or the other is set.
+6. Set `VITE_AUTH_MODE=federated`, `VITE_OIDC_FEDERATION_CONNECTION_ID`, `VITE_VERTESIA_PROJECT_ID` and, when
+   it is not `id_token`, `VITE_FEDERATION_SUBJECT_TOKEN_TYPE`.
+7. Behind a proxy that ends TLS (`server-node.ts` on Cloud Run, Fly.io or Docker), set `APP_PUBLIC_ORIGIN` to
+   the origin users open the app at (`https://app.example.com`). The server receives plain HTTP there, and
+   without it the sign-in refuses the page's requests and sends the provider an `http://` redirect URI. Vercel
+   and the HTTPS dev server need no setting.
+
+Set the `APP_` variables in the server environment (Vercel's Environment Variables), never with a `VITE_`
+prefix, which would publish them in the page. `.env.app.template` lists the optional ones.
+
+The app's server (`src/tool-server/federation.ts`) runs the provider's sign-in (authorization code with
+PKCE) and keeps the provider's tokens, encrypted, in the session store; an httpOnly cookie only names the
+session, so the page never holds them. The page
+asks `POST /api/auth/federation/token` for a Vertesia token; the server accepts only requests from the app's
+own origin with a session, renews the provider's token with its refresh token when it is about to expire, and
+exchanges it. A provider token taken from elsewhere cannot be exchanged through the app. Vertesia tokens last
+five minutes and are renewed as requests need them; tabs renew one at a time, so a provider that rotates refresh
+tokens does not sign anyone out. If another tab signs in as a different user, the other tabs reload rather than
+act as that user. Only one request, on one server instance, renews a session at a time (a lease in the session
+store), so a provider that detects refresh token reuse never revokes the session. A refresh whose outcome is
+lost (no answer, or a renewal the store could not save) is never retried with the same refresh token: the user
+signs in again once the current token expires. A refresh token your provider refuses as `invalid_grant`
+(expired or revoked) is dropped, never sent again, with the same result. Every change is stored only over the
+version it read, so a renewal that finishes after a sign-out or a new sign-in changes nothing. Sign-out deletes the session (if the
+store is down, the page tries again, then offers to sign out again, ending only the session the user chose),
+revokes the refresh token when your provider has a revocation endpoint, then sends the browser through
+`/api/auth/federation/end-session` to your provider's sign-out: the ID token hint goes from the server to the
+provider in a redirect, never through page JavaScript. If another tab signed in meanwhile, the provider's
+session is left alone, since the new sign-in uses it. Your provider's issuer and endpoints, and the session
+store, must use HTTPS (plain HTTP is accepted on `localhost` only, for development).
+
+The Vertesia token service limits exchanges per connection and per calling IP address (about 1000 a minute
+per connection and address). With the server session, every exchange comes from your server's outgoing
+addresses, about one per signed-in tab every four and a half minutes: a large sign-in burst through one
+address can be refused for up to a minute.
+
+When the session ends or the exchange is refused, the app shows its own signed-out page with a button that
+starts your provider's sign-in, never Vertesia's. A refusal right after a sign-in (a user without access to the
+project or the app) is shown as such, without signing in again in a loop.
+
+By default the provider's sign-in starts as soon as there is no session, and a sign-out also goes through the
+provider's sign-out when the provider offers one. `VITE_FEDERATION_SIGN_IN=click` waits on the signed-out page
+until the user clicks its button instead. With the server exchange, `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's
+session ends and its refresh token is revoked when the provider offers revocation (best effort), but the user stays
+signed in at the provider, so the next sign-in may not ask for credentials. In browser mode,
+`src/ui/federation-provider.ts` decides what a sign-out does at the provider.
+
+For a step-by-step setup with Microsoft Entra ID, see
+[the Entra ID guide](https://github.com/vertesia/composableai/blob/main/templates/plugin-template/docs/federation-entra-id.md).
+
+`VITE_FEDERATION_EXCHANGE=browser` signs in and exchanges from the page instead, for an app without a server:
+implement `src/ui/federation-provider.ts` with your provider's SDK, and use it only with a connection whose
+audience and required claims pin the provider's token to this app, since no client authenticates the
+exchange. Federated mode applies to the standalone app only; inside Studio or behind the App Gateway, the
+host's session is used. The connection's **App** setting needs a Vertesia region where app binding is enabled.
+
 If the Vertesia CLI marker file `~/.vertesia/dev` exists, the bootstrap region menu also offers
 `dev1` and `dev2`. Their API and STS endpoints are set automatically; `dev2` uses the shared central
 auth broker. The marker does not enable the bootstrap's separate `--dev` scaffold settings.
@@ -537,7 +617,7 @@ The `api/index.js` adapter converts the Hono server to Vercel Functions. Static 
 After deploying, update the app manifest:
 
 ```bash
-vertesia apps update <appId> --manifest '{
+vertesia -p "$PROFILE" apps update <appId> --manifest '{
   "name": "my-plugin",
   "title": "My Plugin",
   "ui": {
@@ -550,6 +630,7 @@ vertesia apps update <appId> --manifest '{
 ### Node.js (Cloud Run, Railway, Docker)
 
 The template includes `src/tool-server/server-node.ts` as a standalone HTTP server entry.
+With `VITE_AUTH_MODE=federated`, also set `APP_PUBLIC_ORIGIN` (see the federated sign-in setup above).
 
 ```dockerfile
 FROM node:24-alpine
@@ -598,7 +679,7 @@ Cloudflare will print a public URL like `https://resorts-built-walnut-typical.tr
 
 ```bash
 # 3. Update the app manifest to use the tunnel URL
-vertesia apps update <appId> --manifest '{
+vertesia -p "$PROFILE" apps update <appId> --manifest '{
   "endpoint": "https://resorts-built-walnut-typical.trycloudflare.com/api/package"
 }'
 ```
@@ -758,6 +839,9 @@ VITE_VERTESIA_ACCOUNT_ID=your-account-id
 VITE_VERTESIA_PROJECT_ID=your-project-id
 ```
 
+`vertesia profiles show <profile> | jq -r '.account, .project'` prints the account and project of a CLI
+profile, and `vertesia -p <profile> projects` lists the projects you can use with their IDs.
+
 They also work as build defaults on Vercel. These are Vertesia workspace IDs;
 `VITE_FIREBASE_PROJECT_ID` identifies the Firebase authentication project instead.
 Explicit `?a=...&p=...` URL selections take precedence over this entire configured pair.
@@ -771,28 +855,42 @@ restore the last project for that account. These settings select a workspace; th
 | ------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | App gateway subdomain           | Gateway-owned OAuth and HttpOnly cookie session | Gateway publishes the app metadata from its manifest                   |
 | Vercel / independent HTTPS host | Browser authorization code + PKCE               | Public metadata document, or an explicitly registered public client ID |
-| Developer localhost             | Browser authorization code + PKCE               | Registered public development client ID required                       |
+| Developer localhost             | Browser authorization code + PKCE               | The app's client ID, with localhost sign-in allowed                    |
 | Embedded in Studio              | Host-provided app-scoped token                  | Host authentication takes precedence                                   |
 
 #### Local development
 
-Ask an account admin to create a public client in **Apps Accessing Vertesia** on the environment
-selected by `VITE_VERTESIA_STS_URL`. Use authorization code + PKCE, `token_endpoint_auth_method=none`,
-and allow the scopes requested in `src/app-permissions.ts`. Enable the refresh-token grant and
-`offline_access` when the app requests session renewal. A client ID is public configuration; no
-client secret belongs in a `VITE_*` variable.
+`vertesia apps local init` and `vertesia apps local link` (see [Prerequisites](#prerequisites)) set this up: they register
+`https://localhost/`, which the token service accepts on any port, and write the app's client ID into `.env.app.local`.
+Run `vertesia apps local link` again after changing profiles, then restart `{{PM_RUN}} dev`.
 
-Set the client ID and callback in `.env.app.local`, then restart `pnpm dev`:
+When the CLI cannot read the client ID (it needs `app:manage` in the account that publishes the app), ask the app's
+publisher for it, or turn on **Allow localhost sign-in** in the app's settings in Vertesia and read it there.
+`vertesia apps callbacks list my-plugin` shows the app's callbacks and client ID, and says when the client is
+disabled. An installation made with an older, per-installation client keeps its own client ID: copy the
+`oauth_client_id` printed by `vertesia apps get-installation my-plugin`.
 
 ```dotenv
-VITE_OAUTH_CLIENT_ID=my-app-development
-VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
-# Optional: otherwise src/app-permissions.ts supplies the requested scopes.
+VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
+# Optional: development defaults to https://localhost:<port>/.
+# VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
+# Optional: otherwise the client's registered scopes, from the app's permissions, apply.
 # VITE_OAUTH_SCOPES=openid profile account:member content:read offline_access
 ```
 
-Register that callback with the client. The template's default Vite server uses HTTPS. If running
-with `DEV_MODE=1`, use `http://localhost:5173/` instead; HTTP is allowed for bare loopback callbacks.
+`VITE_APP_NAME` must be the name of the app this client belongs to. The token service grants the signed-in
+user the client's app alone, and the page looks for `VITE_APP_NAME` among the apps it was granted: with
+another app's client, sign-in succeeds and the app shows **Access Denied** with no project to choose from.
+
+A public client that an account admin registers in **Apps Accessing Vertesia** also works. Use
+authorization code + PKCE and `token_endpoint_auth_method=none`, allow the app's permissions and set them
+as the client's **default scopes** too: the app asks for its client's default scopes, and a client
+registered with none signs people in with no project data access. Enable the refresh-token grant and
+`offline_access` when the app requests session renewal. A client ID is public configuration; no client
+secret belongs in a `VITE_*` variable.
+
+For a client registered by hand, register the callback with it. The template's default Vite server uses HTTPS. If running
+with `DEV_MODE=1`, use `http://localhost:5173/` (or `http://localhost/` on the app's own client) instead; HTTP is allowed for bare loopback callbacks.
 Match the scheme, hostname and path. Token Server permits varying ports for loopback callbacks,
 but the browser's configured callback must still match the app's actual origin. Development defaults
 to `/`; built apps default to `/app`. Set an explicit callback when serving a different mount.
@@ -834,8 +932,8 @@ Gateway and embedded sessions retain precedence over standalone build configurat
 
 The public metadata endpoint `api/oauth-client.ts` remains available for explicitly configured CIMD
 clients: use its full HTTPS URL as `VITE_OAUTH_CLIENT_ID` to opt in. It is never selected automatically.
-Its permissions come from `src/app-permissions.ts`, with `APP_OAUTH_SCOPES` as an optional override.
-Declare `account:member` with API permissions.
+It requests sign-in and session renewal only (`openid profile offline_access`); set `APP_OAUTH_SCOPES`
+to request project permissions, and declare `account:member` with them.
 
 Vercel builds use `/app/` asset URLs to match `dist/app/`. Gateway builds set `VITE_RELATIVE_BASE=1`
 to emit relative URLs; the gateway injects the versioned mount through `<base href>`. That explicit
@@ -852,7 +950,7 @@ After installing the app with its manifest callbacks, set these Vercel build env
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_registered_client_id
 VITE_OAUTH_REDIRECT_URI=https://my-app.vercel.app/app
-# Optional: otherwise src/app-permissions.ts supplies the requested scopes.
+# Optional: otherwise the client's registered scopes apply.
 # VITE_OAUTH_SCOPES=openid profile account:member content:read offline_access
 ```
 
@@ -872,13 +970,13 @@ self-declares trust. Expired or invalid attestations are handled by the authoriz
 
 Declare `oauth_scopes` in the app manifest when embedding the app in a host that supports app-scoped sessions, for example `"oauth_scopes": ["content:read"]`. This is a request, not a grant: the host issues a short-lived token limited to the installed app, current project, declared scopes, and the user's permissions. It does not include a refresh token. Request a new token through the iframe authentication protocol before expiry. Hosts may temporarily enable legacy authentication for manifests without this field; migrate manifests before that compatibility option is disabled.
 
-### App permission presets
+### App permissions
 
-Creation defaults to **Sign-in only** (`openid`, `profile`, `offline_access`), with no project data access.
-Choose **Browse content** to add `content:read`, or **Edit content** to add `content:read` and `content:write`.
-Users still approve access, and tokens remain limited to their own permissions in the selected project.
+The app's permissions are declared once, as `oauth_scopes` on its app record in Vertesia, not in its code.
+Without them the app gets sign-in and session renewal only (`openid`, `profile`, `offline_access`), with no
+project data access. Users still approve access, and tokens remain limited to their own permissions in the
+selected project.
 
-Edit `src/app-permissions.ts` to change the requested scopes, then rebuild and publish the app.
-The UI, Vercel CIMD, and server package share this definition; managed gateway deployments read it
-from the published version manifest. Existing app versions keep their previous permissions.
-Vercel environment overrides (`APP_OAUTH_SCOPES` and `VITE_OAUTH_SCOPES`) must match if used.
+Gateway deployments and registered clients follow the record: change the permissions there, and the next
+sign-in uses them without a rebuild. A standalone CIMD deployment declares its own scopes in
+`APP_OAUTH_SCOPES`; set `VITE_OAUTH_SCOPES` to the same value if used.

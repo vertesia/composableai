@@ -75,6 +75,8 @@ describe('cost analytics API contracts', () => {
             'CostAnalyticsResponse',
             'ModelPriceComparisonResponse',
             'CostRunPriceResponse',
+            'CostUsedPricingQuery',
+            'CostUsedPricingResponse',
         ]) {
             expect(ApiSchemaComponents[name]).toBeDefined();
         }

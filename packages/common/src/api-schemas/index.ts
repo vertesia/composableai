@@ -9,6 +9,7 @@
  *
  * Servers and the OpenAPI scanner import from this subpath explicitly.
  */
+export * from './a2a-connections.js';
 export * from './account.js';
 export * from './adapter.js';
 export * from './agent-communication.js';
@@ -30,6 +31,14 @@ export * from './environment.js';
 export * from './events.js';
 export * from './indexing.js';
 export * from './integrations.js';
+// Published components that contracts outside this package embed.
+export {
+    AsyncCompletionOptionsSchema,
+    ConversationStripOptionsSchema,
+    ExecutionRunDocRefSchema,
+    ToolResultSchema,
+} from './interaction.js';
+export * from './notification-signing.js';
 export * from './oauth-server.js';
 export * from './parameters.js';
 export * from './process.js';
@@ -38,6 +47,7 @@ export * from './quota.js';
 export * from './registry.js';
 export * from './run-budget.js';
 export * from './secrets.js';
+export * from './sharepoint-onboarding.js';
 export { CreateContentObjectTypePayloadSchema, InteractionExecutionConfigurationSchema } from './store.js';
 export * from './view-execution.js';
 export * from './workflow-runs.js';

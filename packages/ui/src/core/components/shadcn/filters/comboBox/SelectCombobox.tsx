@@ -51,7 +51,8 @@ export const SelectionCombobox = ({
             }}
         >
             <PopoverTrigger className="rounded-none p-1 h-8 bg-muted hover:bg-muted/50 transition text-muted hover:text-info shrink-0">
-                <div className="flex gap-1.5 items-center">
+                {/* Raw button: PopoverTrigger renders the Radix trigger asChild, which spreads its props onto it. */}
+                <button type="button" className="flex gap-1.5 items-center">
                     {filterValues?.length === 1
                         ? (() => {
                               const option = filterValues[0];
@@ -64,7 +65,7 @@ export const SelectionCombobox = ({
                               );
                           })()
                         : `${filterValues?.length} selected`}
-                </div>
+                </button>
             </PopoverTrigger>
             <PopoverContent className="w-[300px] p-0">
                 <AnimateChangeInHeight>

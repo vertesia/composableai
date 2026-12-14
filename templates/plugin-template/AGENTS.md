@@ -13,7 +13,7 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
 | Adding tools, skills, interactions, types, templates, hooks, or subscriptions | `vertesia-tool-server-resource` |
 | Building or modifying React UI pages or components                            | `vertesia-ui`                   |
 | Calling the Vertesia client API (objects, workflows, interactions, files)     | `vertesia-api`                  |
-| Writing or debugging DSL workflows that call remote activities                | `vertesia-dsl-workflow`         |
+| Migrating a deprecated DSL workflow or remote activity                        | `vertesia-dsl-workflow`         |
 | Seeding the store with realistic demo objects                                 | `vertesia-demo-content`         |
 
 ### Typical "build a feature" loop
@@ -21,9 +21,9 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
 1. If the requirement is fuzzy or comes from a discovery doc → `vertesia-gap-assessment` first.
 2. Need plugin context (build, layout, deployment) → `vertesia-plugin`.
 3. Pick the implementation skill:
-   - Backend resources (tools/skills/interactions/types/templates/hooks/subscriptions) → `vertesia-tool-server-resource`
-   - UI page or component → `vertesia-ui`
-   - Multi-step orchestration → `vertesia-dsl-workflow`
+    - Backend resources (tools/skills/interactions/types/templates/hooks/subscriptions) → `vertesia-tool-server-resource`
+    - UI page or component → `vertesia-ui`
+    - Multi-step orchestration → a process or an agent (`vertesia-tool-server-resource`); DSL workflows are deprecated
 4. Add `vertesia-api` whenever the implementation reads or writes the platform.
 5. Add `vertesia-demo-content` if you need real seed objects to exercise the feature end-to-end.
 
@@ -125,8 +125,9 @@ Rules of thumb:
 - Declare standalone auth with `VITE_AUTH_MODE=central` (OAuth) or `firebase` (Firebase configuration).
 - Standalone OAuth sign-in requires an explicit public client ID (PKCE, auth method `none`).
   For deployments, configure it in Vertesia app installation settings and set `VITE_OAUTH_CLIENT_ID`.
-  Set `VITE_OAUTH_CLIENT_ID` in `.env.app.local` and register the callback URL; the default is
-  <https://localhost:5173/>. HTTP loopback callbacks are also supported when local HTTPS is disabled.
+  For local development, `vertesia apps local link` registers `https://localhost/` (any port) and writes
+  `VITE_OAUTH_CLIENT_ID` into `.env.app.local`. HTTP loopback callbacks are also supported when local HTTPS is
+  disabled.
 - Set `VITE_APP_NAME` in `.env.app`; use `.env.app.local` for local overrides
 - Icons are SVG strings exported as default from `.ts` files
 

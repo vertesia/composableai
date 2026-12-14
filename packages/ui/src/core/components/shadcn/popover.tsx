@@ -22,6 +22,13 @@ interface PopoverProps {
 }
 const Popover = ({ hover = false, click = false, modal, children, _open, onOpenChange }: PopoverProps): JSX.Element => {
     const [open, setOpen] = React.useState(_open || false);
+    // `_open` is the controlled state: follow it when the owner changes it (e.g. closes the popover after
+    // an action), not only on the first render.
+    const [lastOpenProp, setLastOpenProp] = React.useState(_open);
+    if (_open !== lastOpenProp) {
+        setLastOpenProp(_open);
+        if (_open !== undefined) setOpen(_open);
+    }
 
     const handleOpenChange = (open: boolean) => {
         setOpen(open);

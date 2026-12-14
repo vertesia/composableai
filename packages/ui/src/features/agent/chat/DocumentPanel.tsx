@@ -5,6 +5,8 @@ import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer } from '@vertesia/ui/widgets';
 import { ArrowLeftIcon, ExternalLinkIcon, FileTextIcon, Loader2Icon } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { CitationDocumentView } from './CitationDocumentView.js';
+import type { DocumentCitations } from './types/document.js';
 
 interface DocumentPanelProps {
     /** Document currently displayed. */
@@ -16,6 +18,8 @@ interface DocumentPanelProps {
     onUpdateDocumentTitle?: (id: string, title: string) => void;
     refreshKey: number;
     runId?: string;
+    /** Citations of an answer on this document: the panel shows the cited pages instead of the text. */
+    citations?: DocumentCitations;
 }
 
 function DocumentPanelComponent({
@@ -25,6 +29,7 @@ function DocumentPanelComponent({
     onUpdateDocumentTitle,
     refreshKey,
     runId,
+    citations,
 }: DocumentPanelProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
@@ -96,8 +101,10 @@ function DocumentPanelComponent({
             </div>
 
             {/* Content area */}
-            <div className="flex-1 overflow-y-auto px-4 py-4">
-                {isLoading ? (
+            <div className={citations ? 'min-h-0 flex-1' : 'flex-1 overflow-y-auto px-4 py-4'}>
+                {citations ? (
+                    <CitationDocumentView view={citations} />
+                ) : isLoading ? (
                     <div className="flex items-center justify-center py-12">
                         <Loader2Icon className="size-5 animate-spin text-muted" />
                         <span className="ms-2 text-sm text-muted">{t('agent.loadingDocument')}</span>

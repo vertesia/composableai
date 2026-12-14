@@ -22,6 +22,7 @@ import {
 import { PromptSegmentDefType, PromptStatus, TemplateType } from '../prompt.js';
 import { AgentToolApprovalModes } from '../store/agent-approval.js';
 import { LlmCallType } from '../workflow-analytics.js';
+import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { ProjectRefSchema } from './apikey.js';
 import { ExecutionEnvironmentRefSchema } from './environment.js';
 import { InferenceProfileIdSchema, InferenceProfileSnapshotSchema } from './inference-profile.js';
@@ -36,6 +37,7 @@ import {
     OBJECT_ID_PATTERN,
     OPTIONAL_OBJECT_ID_PATTERN,
     PageCountSchema,
+    positiveHttpTimeoutRule,
 } from './schema-primitives.js';
 import { InteractionExecutionConfigurationSchema, RunDataStorageLevelSchema } from './store.js';
 
@@ -85,12 +87,39 @@ export const PendingMcpConnectionSchema = z
             .meta({ description: 'Manifest description of what the server provides (used for discovery).' })
             .optional(),
         namespace: z.string().meta({ description: 'Tool-name prefix for this collection.' }).optional(),
+        required_scope: z
+            .string()
+            .meta({
+                description:
+                    'The scope the server refused a tool call for (`insufficient_scope`): reconnecting asks for it too.',
+            })
+            .optional(),
+        refused_tool: z.string().meta({ description: 'The tool the server refused for `required_scope`.' }).optional(),
     })
     .meta({
         id: 'PendingMcpConnection',
         description:
             "An MCP server the user can connect to but hasn't yet (active + accessible, no OAuth token). Built at tool-discovery time and stored on the conversation state so the agent can discover it (by description) and ask the user to connect.",
     });
+
+export const HeldMcpReconnectSchema = PendingMcpConnectionSchema.extend({
+    held_at: z
+        .string()
+        .meta({
+            format: 'date-time',
+            description: 'When the hold was made: only an answer from the user after this time releases it.',
+        })
+        .optional(),
+    answered: z
+        .boolean()
+        .meta({ description: 'Whether the user has answered since the hold was made, so it can be offered again.' })
+        .optional(),
+}).meta({
+    id: 'HeldMcpReconnect',
+    description:
+        "A reconnect held for the user's answer after an MCP server refused a tool's scope again following a " +
+        'reconnect.',
+});
 
 export const ModelSourceSchema = z
     .enum(ModelSource)
@@ -598,7 +627,7 @@ export const GenerateTestDataPayloadSchema = z
         count: z.number().optional(),
         config: InteractionExecutionConfigurationSchema,
     })
-    .meta({ id: 'GenerateTestDataPayload' });
+    .meta({ id: 'GenerateTestDataPayload', ...positiveHttpTimeoutRule });
 
 export const InteractionSearchQuerySchema = z
     .strictObject({
@@ -642,6 +671,12 @@ export const InteractionListQuerySchema = InteractionSearchQuerySchema.extend({
         .string()
         .regex(/^(?:\s*[+-]?\d[\s\S]*)?$/)
         .meta({ description: 'Filter by version number. Must start with an integer.' })
+        .optional(),
+    // The routes cast a non-empty environment to an ObjectId, and an empty one applies no filter.
+    environment: z
+        .string()
+        .regex(OPTIONAL_OBJECT_ID_PATTERN)
+        .meta({ description: 'Environment ID, as 24 hexadecimal characters. An empty string applies no filter.' })
         .optional(),
     limit: z.number().min(1).max(Number.MAX_SAFE_INTEGER).multipleOf(1).optional(),
     offset: z.number().min(0).max(Number.MAX_SAFE_INTEGER).multipleOf(1).optional(),
@@ -832,6 +867,8 @@ export const ResolvedRuntimeConfigSchema = z
     })
     .meta({ id: 'ResolvedRuntimeConfig', description: 'Resolved runtime configuration for an interaction' });
 
+export { AgentA2AOptionsSchema };
+
 export const AgentRunnerOptionsSchema = z
     .strictObject({
         is_agent: z
@@ -891,6 +928,10 @@ export const AgentRunnerOptionsSchema = z
         budget: AgentBudgetConfigurationSchema.meta({
             description:
                 "Per-agent token budget. Field-wise it overrides the project's `configuration.agent.budget`; the per-run `budget` wins over both.",
+        }).optional(),
+        a2a: AgentA2AOptionsSchema.meta({
+            description:
+                'A2A exposure of this agent. Only used when is_agent is true. An agent is not exposed unless `a2a.enabled` is true.',
         }).optional(),
     })
     .meta({
@@ -1980,6 +2021,16 @@ export const ConversationStateSchema = z
                     'MCP servers that are active (not disabled) and accessible to the user but not yet OAuth-connected. Surfaced to the agent (via discover_tools) so it can offer to connect.',
             })
             .optional(),
+        held_mcp_reconnects: z
+            .array(HeldMcpReconnectSchema)
+            .meta({
+                description:
+                    'MCP reconnects held after a server refused a tool (`refused_tool`) again although the user ' +
+                    'reconnected to grant `required_scope`; the agent asked the user whether to reconnect, continue ' +
+                    'without it, or stop. Until the user answers, that tool does not run again and its server is not ' +
+                    'offered for reconnection; once they answer, the hold is offered as a reconnect.',
+            })
+            .optional(),
         active_activity_group_id: z
             .string()
             .meta({
@@ -2027,6 +2078,12 @@ export const ConversationStateSchema = z
         description:
             'Conversation state passed between workflow activities: the activity-safe, per-turn dynamic subset of a multi-turn agent conversation. Rides every conversation activity payload, so it deliberately excludes anything large or fetchable — the conversation history and tool definitions live in artifact storage (referenced via `tool_reference` / the conversation storage id), and catalog/activation data lives in the workflow-memory  {@link  ConversationCatalogState }  (persisted as catalog.json).',
     });
+
+const STANDBY_TOOLS_DESCRIPTION =
+    'Tools that may be offered in a later turn of the conversation, for example the tools a skill unlocks. They ' +
+    'cannot be called until a later request lists them in the tools. Declaring them in advance keeps the prompt ' +
+    'cache of Claude on Amazon Bedrock, Vertex AI and Microsoft Foundry when one is offered; other models ' +
+    'ignore them, and so does every request of a conversation after the one that first declares its tools.';
 
 // The run stores `parent`, `environment` and `interaction` as ObjectIds, and an update casts each value to one: the
 // populated references a read returns cannot be written back, so each is published as the ID it stores.
@@ -2158,6 +2215,10 @@ export const NamedInteractionExecutionPayloadSchema = z
             .array(ToolDefinitionSchema)
             .meta({ description: 'The tools to be used in the execution' })
             .optional(),
+        standby_tool_definitions: z
+            .array(ToolDefinitionSchema)
+            .meta({ description: STANDBY_TOOLS_DESCRIPTION })
+            .optional(),
         workflow: ExecutionRunWorkflowSchema.meta({
             description: 'The workflow related to this Interaction Run.',
         }).optional(),
@@ -2177,7 +2238,7 @@ export const NamedInteractionExecutionPayloadSchema = z
                 'The interaction name and suffixed by an optional tag or version separated from the name using a @ character If no version/tag part is specified then the latest version is used. Example: ReviewContract, ReviewContract@draft, ReviewContract@1, ReviewContract@some-tag',
         }),
     })
-    .meta({ id: 'NamedInteractionExecutionPayload' });
+    .meta({ id: 'NamedInteractionExecutionPayload', ...positiveHttpTimeoutRule });
 
 export const InteractionExecutionPayloadSchema = z
     .strictObject({
@@ -2205,6 +2266,10 @@ export const InteractionExecutionPayloadSchema = z
             .array(ToolDefinitionSchema)
             .meta({ description: 'The tools to be used in the execution' })
             .optional(),
+        standby_tool_definitions: z
+            .array(ToolDefinitionSchema)
+            .meta({ description: STANDBY_TOOLS_DESCRIPTION })
+            .optional(),
         workflow: ExecutionRunWorkflowSchema.meta({
             description: 'The workflow related to this Interaction Run.',
         }).optional(),
@@ -2220,7 +2285,7 @@ export const InteractionExecutionPayloadSchema = z
                 'Options for async completion and/or streaming LLM response chunks to Redis. Used by agent workflows for async activity completion and real-time streaming.',
         }).optional(),
     })
-    .meta({ id: 'InteractionExecutionPayload' });
+    .meta({ id: 'InteractionExecutionPayload', ...positiveHttpTimeoutRule });
 
 export const AsyncInteractionExecutionPayloadSchema = z
     .object({
@@ -2586,6 +2651,7 @@ export const RunCreatePayloadSchema = z
     })
     .meta({
         id: 'RunCreatePayload',
+        ...positiveHttpTimeoutRule,
         description:
             'Interaction execution payload for creating a new run It uses interaction field (from NamedInteractionExecutionPayload) to pass the interaction ID to run',
     });
@@ -2702,6 +2768,7 @@ const resumeConversationFields = {
     // exactly those callers — the first message of a conversation.
     conversation: z.unknown().optional(),
     tools: z.array(ToolDefinitionSchema),
+    standby_tools: z.array(ToolDefinitionSchema).meta({ description: STANDBY_TOOLS_DESCRIPTION }).optional(),
     strip_options: ConversationStripOptionsSchema.optional(),
     asyncCompletion: AsyncCompletionOptionsSchema.optional(),
 };

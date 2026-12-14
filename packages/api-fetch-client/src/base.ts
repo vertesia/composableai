@@ -137,6 +137,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface IRequestParams {
+    /** Disable a client's authentication/admission recovery for this request (for example the recovery call itself). */
+    recoverResponse?: boolean;
     query?: Record<string, IPrimitives> | null;
     headers?: Record<string, string> | null;
     /*
@@ -180,6 +182,12 @@ export interface IRequestParams {
 
 export interface IRequestParamsWithPayload extends IRequestParams {
     payload?: object | BodyInit | null;
+}
+
+/** A retry authorized by a client-specific pre-handler refusal, independently of ordinary HTTP retry policy. */
+export interface ResponseRecovery {
+    headers?: Record<string, string>;
+    delayMs?: number;
 }
 
 export function fetchPromise(fetchImpl?: FETCH_FN | Promise<FETCH_FN>) {
@@ -288,8 +296,28 @@ function rateLimitMetadata(res: Response): RateLimitMetadata | undefined {
     };
 }
 
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Wait `ms` milliseconds, or less: it resolves as soon as `signal` aborts (at once if it already has),
+ * and clears its timer and listener either way. The caller checks the signal afterwards.
+ */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve();
+    return new Promise((resolve) => {
+        const done = () => {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', done);
+            resolve();
+        };
+        const timer = setTimeout(done, ms);
+        signal?.addEventListener('abort', done, { once: true });
+    });
+}
+
+/** The error a fetch rejects with for an aborted signal: its reason, or an `AbortError` when it has none. */
+function abortReason(signal: AbortSignal): Error {
+    return signal.reason === undefined
+        ? new DOMException('This operation was aborted', 'AbortError')
+        : toError(signal.reason);
 }
 
 function retryDelayMs(policy: NormalizedRetryPolicy, attempt: number, res?: Response): number {
@@ -517,7 +545,8 @@ export abstract class ClientBase {
      * @param init
      * @returns
      */
-    createRequest(url: string, init: RequestInit): Promise<Request> {
+    /** `previous` is the request's earlier attempt, when this one is a retry or a replay. */
+    createRequest(url: string, init: RequestInit, _previous?: Request): Promise<Request> {
         return Promise.resolve(new Request(url, init));
     }
 
@@ -527,6 +556,25 @@ export abstract class ClientBase {
     }
 
     handleFetchResponse(_req: Request, _res: Response): void {}
+
+    /**
+     * Called once per request when the server answers 401 and `recoverResponse` did not recognize it. Resolve
+     * `true` when the credential was renewed, so the request is sent again with a fresh authorization header;
+     * `false` (the default) returns the 401.
+     */
+    handleUnauthorized(_req: Request): Promise<boolean> {
+        return Promise.resolve(false);
+    }
+
+    /** Return false for a recognized refusal that must surface; undefined leaves ordinary retry policy unchanged. */
+    async recoverResponse(
+        _req: Request,
+        _res: Response,
+        _attempt: number,
+        _signal?: AbortSignal,
+    ): Promise<ResponseRecovery | false | undefined> {
+        return undefined;
+    }
 
     createServerError(req: Request, res: Response, payload: unknown): RequestError {
         const status = res.status;
@@ -699,9 +747,12 @@ export abstract class ClientBase {
         // own independent budget and exact server-provided wait.
         let attempt = 0;
         let pacingAttemptsUsed = 0;
+        let recoveryAttempts = 0;
+        // A request is replayed at most once with a renewed credential; a second 401 is the answer.
+        let renewedAuthorization = false;
         let lastReq: Request | undefined;
         while (true) {
-            const req = await this.createRequest(url, createRequestInit());
+            const req = await this.createRequest(url, createRequestInit(), lastReq);
             lastReq = req;
             let res: Response;
             try {
@@ -721,25 +772,62 @@ export abstract class ClientBase {
                     if (!aborted) this.handleConnectionError(connectionError);
                     this.throwError(connectionError);
                 }
-                await this.waitBeforeRetry(retryPolicy, attempt);
+                await this.waitBeforeRetry(req, params?.signal, retryDelayMs(retryPolicy, attempt));
                 attempt++;
                 continue;
             }
             this.handleFetchResponse(req, res);
+            let recovery: ResponseRecovery | false | undefined;
+            if (!res.ok && replayableBody && params?.recoverResponse !== false) {
+                try {
+                    recovery = await this.recoverResponse(req, res, recoveryAttempts, req.signal);
+                } catch (error) {
+                    await discardBody(res);
+                    throw error;
+                }
+                if (recovery && recoveryAttempts < 3) {
+                    const delay = recovery.delayMs ?? 0;
+                    if (Number.isFinite(delay) && delay >= 0 && delay <= 60_000) {
+                        await discardBody(res);
+                        await this.waitBeforeRetry(req, params?.signal, delay);
+                        Object.assign(headers, recovery.headers);
+                        recoveryAttempts++;
+                        continue;
+                    }
+                }
+                if (recovery !== undefined) {
+                    // A recognized refusal remains an error even for SSE/custom readers after recovery is exhausted.
+                    this.throwError(this.createServerError(req, res, await this.readJSONPayload(res)));
+                }
+                if (
+                    res.status === 401 &&
+                    !renewedAuthorization &&
+                    // A renewal that fails leaves the caller with the server's own 401.
+                    (await this.handleUnauthorized(req).catch(() => false))
+                ) {
+                    renewedAuthorization = true;
+                    await discardBody(res);
+                    continue;
+                }
+            }
             if (pacing && pacingAttemptsUsed < pacing.attempts && replayableBody) {
                 const delay = pacingDelayMs(res, pacing);
                 if (delay !== undefined) {
                     await discardBody(res);
-                    await sleep(delay);
+                    await this.waitBeforeRetry(req, params?.signal, delay);
                     pacingAttemptsUsed++;
                     continue;
                 }
             }
-            if (retryPolicy && this.shouldRetryResponse(retryPolicy, normalizedMethod, attempt, replayableBody, res)) {
+            if (
+                recovery === undefined &&
+                retryPolicy &&
+                this.shouldRetryResponse(retryPolicy, normalizedMethod, attempt, replayableBody, res)
+            ) {
                 const delay = retryDelayMs(retryPolicy, attempt, res);
                 if (delay <= MAX_RETRY_TIMER_MS) {
                     await discardBody(res);
-                    await sleep(delay);
+                    await this.waitBeforeRetry(req, params?.signal, delay);
                     attempt++;
                     continue;
                 }
@@ -809,8 +897,16 @@ export abstract class ClientBase {
         );
     }
 
-    private waitBeforeRetry(policy: NormalizedRetryPolicy, attempt: number) {
-        return sleep(retryDelayMs(policy, attempt));
+    /**
+     * Wait before the next attempt. A caller abort ends the wait at once and rejects the request the
+     * same way an aborted fetch does: a ConnectionError for `req`, not reported, and not retried. The
+     * per-attempt timeout signal is not involved, since there is no attempt in flight to time out.
+     */
+    private async waitBeforeRetry(req: Request, callerSignal: AbortSignal | undefined, delayMs: number) {
+        await sleep(delayMs, callerSignal);
+        if (callerSignal?.aborted) {
+            this.throwError(new ConnectionError(req, abortReason(callerSignal)));
+        }
     }
 
     /**

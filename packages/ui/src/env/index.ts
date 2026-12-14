@@ -42,7 +42,14 @@ export interface EnvProps {
     oauth?: {
         clientId: string;
         redirectUri: string;
+        /** The scopes to request. Defaults to `openid profile`, or to the `scope` of a client ID metadata document. */
         scopes?: string[];
+        /**
+         * Without `scopes`, request none, so the authorization server grants the client's registered default scopes
+         * (RFC 6749 §3.3). Only for a registered client ID whose registration sets them, such as an installed app's
+         * client. A client ID metadata document URL ignores it.
+         */
+        useClientDefaultScopes?: boolean;
         offlineAccess?: boolean;
         /** Logical authorization server, optionally including a tenant path; defaults to endpoints.sts. */
         issuer?: string;
@@ -99,6 +106,12 @@ export interface EnvProps {
      * Standalone generated apps use the gateway cookie session instead.
      */
     authTokenProvider?: () => Promise<string | undefined>;
+    /**
+     * Sign users in with the app's own identity provider and flow, then exchange the provider's token
+     * through the organization's OIDC federation connection. With this set, Vertesia's sign-in (central
+     * auth, Firebase, OIDC) is never started.
+     */
+    federation?: FederationConfig;
     logger?: {
         info: (msg: string, ...args: unknown[]) => void;
         warn: (msg: string, ...args: unknown[]) => void;
@@ -107,6 +120,40 @@ export interface EnvProps {
     };
     onLogin?: (token: AuthTokenPayload) => void;
     onLogout?: () => void;
+}
+
+/** A Vertesia token from an OIDC federation exchange, with its expiry in milliseconds of this machine's clock. */
+export interface FederatedSessionToken {
+    access_token: string;
+    /** Compute it from `expires_in` and the time the exchange answered, never from the token's `exp`. */
+    expires_at: number;
+}
+
+export interface FederationConfig {
+    /**
+     * Return a Vertesia token for the project. Called before a request when the cached token has less than
+     * 30 seconds left, after a 401 with `forceRefresh`, and on a project change. It renews the identity
+     * provider's token silently when needed. Reject with an error whose `requiresSignIn` is `true` (as
+     * `FederatedTokenExchangeError` from `@vertesia/client` does for `invalid_grant`) when the user must sign
+     * in again.
+     */
+    getToken(projectId: string | undefined, opts: { forceRefresh?: boolean }): Promise<FederatedSessionToken>;
+    /**
+     * Start the app's own sign-in, for example a redirect to the identity provider. Called when the session ends
+     * (at most once every five minutes, so a provider that signs the user straight back in to a refused exchange
+     * cannot loop) and by the sign-in screen's button. Never redirect to Vertesia's sign-in.
+     *
+     * Resolve once the user is signed in without leaving the page (a popup, or an SDK that signs in in place):
+     * the sign-in screen then exchanges the new provider token and logs in. A redirect leaves the page, so return
+     * a promise that does not settle, or the screen would try to exchange before the provider answers.
+     */
+    signIn?: (reason?: unknown) => void | Promise<void>;
+    /**
+     * Called on sign-out, after the session's Vertesia token is dropped. End the provider session here, and reject
+     * when it could not end, or when its end was not confirmed (a lost answer): the signed-out page then says so and
+     * offers to sign out again.
+     */
+    onSignOut?: () => void | Promise<void>;
 }
 
 export type VertesiaRuntimeConfig = (
@@ -182,11 +229,12 @@ function buildRuntimeConfig(env?: AppBuildEnvironment): VertesiaRuntimeConfig | 
     if (!env) return undefined;
     const value = (name: string) => (typeof env[name] === 'string' ? env[name].trim() : '');
     const mode = value('VITE_AUTH_MODE');
-    if (mode && mode !== 'firebase' && mode !== 'central') {
-        throw new Error('VITE_AUTH_MODE must be firebase or central');
+    if (mode && mode !== 'firebase' && mode !== 'central' && mode !== 'federated') {
+        throw new Error('VITE_AUTH_MODE must be firebase, central or federated');
     }
-    // Firebase build settings are only consumed after an explicit opt-in.
-    if (!mode) return undefined;
+    // Firebase build settings are only consumed after an explicit opt-in. A federated app signs users in
+    // itself and selects that through `federation` in its props, so it has no runtime auth mode.
+    if (!mode || mode === 'federated') return undefined;
     if (mode === 'central') return { authMode: 'central' };
     const fields = {
         apiKey: 'VITE_FIREBASE_API_KEY',
@@ -354,6 +402,10 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
 
     get authTokenProvider() {
         return this._props?.authTokenProvider;
+    }
+
+    get federation() {
+        return this._props?.federation;
     }
 
     get logger() {

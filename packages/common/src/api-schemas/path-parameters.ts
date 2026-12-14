@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { APP_DEPLOYMENT_ALIAS_PATTERN } from '../apps.js';
+import { APP_DEPLOYMENT_ALIAS_PATTERN, APP_VANITY_NAME_PATTERN } from '../apps.js';
 
 /**
  * Path parameter components: the format of each identifier a route reads from its path.
@@ -109,6 +109,16 @@ export const AppVersionPathParamsSchema = z
     .partial()
     .meta({ id: 'AppVersionPathParams' });
 
+export const AppVanityNamePathParamsSchema = z
+    .object({
+        id: z.string().meta({ description: 'The app ID or name.' }),
+        name: z.string().regex(APP_VANITY_NAME_PATTERN).meta({
+            description: 'The vanity name: 3 to 40 lowercase letters, numbers, or inner hyphens.',
+        }),
+    })
+    .partial()
+    .meta({ id: 'AppVanityNamePathParams' });
+
 export const AppInstallationPathParamsSchema = z
     .object({
         installId: objectId('The app installation ID'),
@@ -191,3 +201,23 @@ export const ToolPathParamsSchema = z
     })
     .partial()
     .meta({ id: 'ToolPathParams' });
+
+/** A notification of the current user's inbox, read by its ID: the server refuses any other spelling with a 400. */
+export const NotificationPathParamsSchema = z
+    .object({ notificationId: objectId('The notification ID') })
+    .partial()
+    .meta({ id: 'NotificationPathParams' });
+
+/**
+ * A sync round of a content source: the server refuses a round ID that is not 1 to 64 letters, digits, `_` or `-`
+ * with a 400 before it looks the source up. The source ID is looked up, so a malformed one is a 404.
+ */
+export const ContentSourceRoundPathParamsSchema = z
+    .object({
+        roundId: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]{1,64}$/)
+            .meta({ description: 'The sync round ID: 1 to 64 letters, digits, `_` or `-`.' }),
+    })
+    .partial()
+    .meta({ id: 'ContentSourceRoundPathParams' });

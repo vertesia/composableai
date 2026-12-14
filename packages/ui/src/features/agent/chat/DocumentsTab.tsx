@@ -50,6 +50,7 @@ function DocumentsTabComponent({
                 onUpdateDocumentTitle={onUpdateDocumentTitle}
                 refreshKey={refreshKey}
                 runId={runId}
+                citations={activeDocument?.citations}
             />
         );
     }

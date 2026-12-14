@@ -1,4 +1,4 @@
-import { AIModelSchema, TextFallbackOptionsSchema } from '@llumiverse/common/schemas';
+import { AIModelSchema, ReasoningEffortSchema, TextFallbackOptionsSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
 import { SupportedProviders } from '../environment.js';
 import { StringValueMapSchema } from './files.js';
@@ -41,6 +41,135 @@ export const MediatorEnvConfigSchema = z
     })
     .meta({ id: 'MediatorEnvConfig' });
 
+export const ModionOptimizationGoalSchema = z.enum(['eco', 'balanced', 'max']).meta({
+    id: 'ModionOptimizationGoal',
+    description:
+        'Pareto optimization goal for Modion routing: `eco` minimizes cost and latency, `balanced` targets the ' +
+        'quality-cost Pareto knee, and `max` maximizes quality.',
+});
+
+export const ModionRoutingTierSchema = z.enum(['fast', 'balanced', 'frontier']).meta({
+    id: 'ModionRoutingTier',
+    description: 'Capability and cost tier assigned to a Modion candidate entry.',
+});
+
+export const ModionTaskDomainSchema = z
+    .enum(['factual', 'coding', 'doc_research', 'quant_math', 'writing', 'legal_security'])
+    .meta({
+        id: 'ModionTaskDomain',
+        description:
+            'Model-agnostic task domain signal emitted by a Modion router and matched against external candidate ' +
+            'capability calibration.',
+    });
+
+export const ModionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0', 'llm_v0']).meta({
+    id: 'ModionScorer',
+    description:
+        'Scoring algorithm used by a Modion router environment to rank candidates. `heuristic_v0` uses ' +
+        'rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a ' +
+        'fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`).',
+});
+
+export const ModionEnvEntryConfigSchema = z
+    .strictObject({
+        model: z.string().meta({
+            description: 'Concrete backing model identifier in `{environment_id}/{model_id}` format.',
+        }),
+        profile_id: z
+            .string()
+            .meta({
+                description:
+                    'Optional InferenceProfile ID in the executing project whose model options and effort defaults ' +
+                    'apply when this candidate is selected.',
+            })
+            .optional(),
+        tier: ModionRoutingTierSchema.optional(),
+        effort: ReasoningEffortSchema.optional(),
+        priority: z
+            .number()
+            .meta({
+                description: 'Tie-breaker priority within the same tier (higher is preferred).',
+            })
+            .optional(),
+        cost_weight: z
+            .number()
+            .meta({
+                description: 'Relative cost weight used by Pareto scoring when comparing candidates (default 1).',
+            })
+            .optional(),
+        supports_multimodal: z
+            .boolean()
+            .meta({
+                description: 'Optional explicit override indicating whether this candidate accepts multimodal inputs.',
+            })
+            .optional(),
+        strengths: z
+            .array(ModionTaskDomainSchema)
+            .meta({
+                description:
+                    'Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, ' +
+                    '`legal_security`), used by Modion external scoring to break within-tier ties without baking ' +
+                    'model names into the router.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'ModionEnvEntryConfig' });
+
+export const ModionRoutingModeSchema = z.enum(['model_and_effort', 'effort_only']).meta({
+    id: 'ModionRoutingMode',
+    description:
+        'Controls whether Modion modulates both model selection and reasoning effort (`model_and_effort`, default) ' +
+        'or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`).',
+});
+
+export const ModionEnvConfigSchema = z
+    .strictObject({
+        mode: ModionRoutingModeSchema.optional(),
+        entries: z.array(ModionEnvEntryConfigSchema).optional(),
+        goal: ModionOptimizationGoalSchema.optional(),
+        default_model: z
+            .string()
+            .meta({
+                description:
+                    'Fallback candidate model (`{environment_id}/{model_id}`) used when scoring fails or no ' +
+                    'candidate matches.',
+            })
+            .optional(),
+        failover: z.boolean().optional(),
+        scorer: ModionScorerSchema.optional(),
+        router_model: z
+            .string()
+            .meta({
+                description:
+                    'Optional backing model (`{environment_id}/{model_id}`) used as the Turn-0 classifier when ' +
+                    '`scorer` is `llm_v0`. Defaults to the first `fast`-tier entry when omitted.',
+            })
+            .optional(),
+        router_timeout_ms: z
+            .number()
+            .int()
+            .min(200)
+            .max(15_000)
+            .meta({
+                description:
+                    'Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` ' +
+                    '(default 4000).',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'ModionEnvConfig',
+        description: 'Configuration for dynamic Pareto-optimizing Modion router environments.',
+    });
+
+export const OpenAICompatibleApiSchema = z.enum(['responses', 'chat_completions']).meta({
+    id: 'OpenAICompatibleApi',
+    description:
+        'The OpenAI API the environment calls: `responses` or `chat_completions`. Supported by OpenAI-compatible, ' +
+        'OpenRouter, Groq, Together AI and xAI environments. When omitted, OpenAI-compatible and xAI environments ' +
+        'call `responses`, and OpenRouter, Groq and Together AI environments call `chat_completions`.',
+});
+
 /**
  * `z.object().catchall()`, not `strictObject`: the component publishes `additionalProperties: {}`,
  * because the interface carried an index signature. Driver-specific settings are passed straight
@@ -51,6 +180,7 @@ export const ExecutionEnvironmentSettingsSchema = z
         default_headers: StringValueMapSchema.meta({
             description: 'Custom HTTP headers sent by OpenAI-compatible environments.',
         }).optional(),
+        openai_api: OpenAICompatibleApiSchema.optional(),
     })
     .catchall(z.unknown())
     .meta({ id: 'ExecutionEnvironmentSettings' });
@@ -176,7 +306,7 @@ export const MigrateInteractionsResultSchema = z
 export const ExecutionEnvironmentConfigUpdatePayloadSchema = z
     .strictObject({
         enabled_models: z.array(AIModelSchema).optional(),
-        config: z.union([MediatorEnvConfigSchema, LoadBalancingEnvConfigSchema]).optional(),
+        config: z.union([MediatorEnvConfigSchema, LoadBalancingEnvConfigSchema, ModionEnvConfigSchema]).optional(),
     })
     .meta({ id: 'ExecutionEnvironmentConfigUpdatePayload' });
 
@@ -195,3 +325,56 @@ export const EnableEnvironmentModelPayloadSchema = z
 export const ListEnvironmentsQuerySchema = z
     .strictObject({ all: z.boolean().optional() })
     .meta({ id: 'ListEnvironmentsQuery' });
+
+/**
+ * Spend limits. An environment can carry two: one its account administrators set (a monthly limit
+ * in USD), and one Vertesia sets on an environment it manages (a total, used by free trials, with an
+ * optional end date). Inference on the environment is refused with HTTP 402 and the error code
+ * `inference_spend_limit_reached` once either is reached. Spend is counted from the moment a limit
+ * exists, when each call finishes: the cost the provider reported, else an estimate at list price.
+ */
+export const EnvironmentSpendLimitPayloadSchema = z
+    .strictObject({
+        monthly_limit_usd: z
+            .number()
+            .positive()
+            .max(1_000_000)
+            .meta({ description: 'The most the environment may spend in a calendar month (UTC), in US dollars.' }),
+    })
+    .meta({ id: 'EnvironmentSpendLimitPayload', description: "Set the account's monthly spend limit." });
+
+export const EnvironmentSpendLimitReasonSchema = z.enum(['monthly', 'vertesia', 'expired']).meta({
+    id: 'EnvironmentSpendLimitReason',
+    description:
+        'Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia ' +
+        'set on a managed environment; `expired`, the end date of that limit.',
+});
+
+export const EnvironmentVertesiaSpendLimitSchema = z
+    .strictObject({
+        limit_usd: z.number().meta({ description: 'The most Vertesia lets the environment spend, in US dollars.' }),
+        spent_usd: z.number().meta({ description: 'What the environment spent against that limit.' }),
+        expires_at: z
+            .string()
+            .meta({ format: 'date-time', description: 'When inference stops whatever the spend.' })
+            .optional(),
+    })
+    .meta({ id: 'EnvironmentVertesiaSpendLimit', description: 'A limit Vertesia set on a managed environment.' });
+
+export const EnvironmentSpendStatusSchema = z
+    .strictObject({
+        environment_id: z.string(),
+        month: z.string().meta({ description: 'The current calendar month, `YYYY-MM` (UTC).' }),
+        month_spent_usd: z.number().meta({
+            description:
+                'Spend this month since a limit was first set: provider-reported cost, else an estimate at list price.',
+        }),
+        monthly_limit_usd: z.number().meta({ description: 'The monthly limit, when one is set.' }).optional(),
+        vertesia_limit: EnvironmentVertesiaSpendLimitSchema.optional(),
+        unpriced_calls: z.number().int().meta({
+            description: 'Calls whose cost could not be measured, for example a call that failed mid-generation.',
+        }),
+        limit_reached: z.boolean().meta({ description: 'True when inference on the environment is refused.' }),
+        reached_limit: EnvironmentSpendLimitReasonSchema.optional(),
+    })
+    .meta({ id: 'EnvironmentSpendStatus', description: 'Spend and limits of an environment.' });

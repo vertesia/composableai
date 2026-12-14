@@ -4,6 +4,10 @@ export default class DelegationGrantsApi extends ApiTopic {
     constructor(parent: ClientBase) {
         super(parent, '/api/v1/iam/delegation-grants');
     }
+    /**
+     * @deprecated The platform creates a schedule's grant when the schedule is saved; servers refuse
+     * this route with 410. Removed in the next release.
+     */
     create(payload: CreateDelegationGrantPayload): Promise<DelegationGrant> {
         return this.post('/', { payload });
     }

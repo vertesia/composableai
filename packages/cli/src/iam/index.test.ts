@@ -2,9 +2,9 @@ import { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerIamCommand } from './index.js';
 
-const mocks = vi.hoisted(() => ({ create: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), bindFederationIdentity: vi.fn() }));
 vi.mock('../client.js', () => ({
-    getClient: async () => ({ users: { create: mocks.create } }),
+    getClient: async () => ({ users: mocks }),
 }));
 afterEach(() => {
     vi.restoreAllMocks();
@@ -52,6 +52,35 @@ describe('iam users CLI', () => {
             '--clearance must be a number',
         );
         expect(mocks.create).not.toHaveBeenCalled();
+    });
+    it('forwards federation identity values verbatim', async () => {
+        mocks.create.mockResolvedValue({ id: 'u1', email: 'new@acme.com' });
+        const identity = { connection_id: 'connection-id', external_id: ' Subject ' };
+        await command(
+            'users',
+            'create',
+            'new@acme.com',
+            '--federation-connection',
+            identity.connection_id,
+            '--federation-external-id',
+            identity.external_id,
+        );
+        expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ federation_identities: [identity] }));
+        await command(
+            'users',
+            'bind-federation-identity',
+            'u1',
+            '--connection',
+            identity.connection_id,
+            '--external-id',
+            identity.external_id,
+            '--previous-external-id',
+            ' Previous ',
+        );
+        expect(mocks.bindFederationIdentity).toHaveBeenCalledWith('u1', {
+            ...identity,
+            previous_external_id: ' Previous ',
+        });
     });
     it('prints the full user with --json', async () => {
         mocks.create.mockResolvedValue({ id: 'u1', email: 'new@acme.com' });

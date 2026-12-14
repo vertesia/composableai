@@ -101,6 +101,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             alt,
             isDisabled,
             isLoading,
+            disabled,
             title,
             tooltipPlacement = 'top',
             onClick,
@@ -149,12 +150,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         const buttonElement = (
             <Comp
                 className={cn(buttonVariants({ variant, size }), className)}
-                disabled={isDisabled || isLoading || props.disabled}
                 ref={ref}
                 onClick={onClick}
                 type={resolvedType}
                 autoFocus={false}
                 {...props}
+                // After the spread: an explicit `disabled={false}` must not re-enable a loading button.
+                disabled={isDisabled || isLoading || disabled}
                 aria-label={ariaLabel}
             >
                 {content}

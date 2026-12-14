@@ -591,8 +591,9 @@ interface UserPopoverPanelProps {
 function UserPopoverPanel({ title, description, children }: UserPopoverPanelProps) {
     return (
         <Popover hover>
-            <PopoverTrigger className="cursor-pointer flex items-center inline-block">
-                <div>{children}</div>
+            <PopoverTrigger className="cursor-pointer flex items-center inline-block text-start">
+                {/* Raw button: PopoverTrigger renders the Radix trigger asChild, which spreads its props onto it. */}
+                <button type="button">{children}</button>
             </PopoverTrigger>
             <PopoverContent align="center" sideOffset={8} side="right">
                 <div className="flex flex-col gap-1 rounded-md shadow-md p-2">

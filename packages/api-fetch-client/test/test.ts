@@ -1,7 +1,15 @@
 import assert from 'node:assert';
 import { mock } from 'node:test';
 import { KoaServer } from '@koa-stack/server';
-import { FetchClient, generateIdempotencyKey, RequestError, ResponseReadError, ServerError } from '../src/index.js';
+import {
+    AuthorizationChangedError,
+    ConnectionError,
+    FetchClient,
+    generateIdempotencyKey,
+    RequestError,
+    ResponseReadError,
+    ServerError,
+} from '../src/index.js';
 import Endpoints from './endpoints.js';
 
 const HOST = '127.0.0.1';
@@ -795,10 +803,315 @@ describe('Test requests', () => {
     });
 });
 
+describe('caller abort during a retry wait', () => {
+    // Every wait below is far longer than the test allows, so a wait that ignores the caller's signal
+    // shows up as a slow rejection (and a mocha timeout), not as a pass.
+    const LONG_WAIT_MS = 10_000;
+    const ABORT_AFTER_MS = 20;
+    const PROMPT_MS = 1_000;
+
+    class CancellationError extends Error {
+        override name = 'CancellationError';
+    }
+
+    async function expectPromptAbort(
+        request: (signal: AbortSignal) => Promise<unknown>,
+        reason?: Error,
+    ): Promise<ConnectionError> {
+        const errors: unknown[][] = [];
+        const original = console.error;
+        console.error = (...args: unknown[]) => {
+            errors.push(args);
+        };
+        // Track the long wait's timer, so the test can tell whether the abort cleared it.
+        const longTimers: unknown[] = [];
+        const setTimer = globalThis.setTimeout;
+        const timerSpy = mock.method(globalThis, 'setTimeout', (callback: () => void, delay?: number) => {
+            const handle = setTimer(callback, delay);
+            if (delay === LONG_WAIT_MS) longTimers.push(handle);
+            return handle;
+        });
+        const clearSpy = mock.method(globalThis, 'clearTimeout');
+        try {
+            const controller = new AbortController();
+            const started = Date.now();
+            const pending = request(controller.signal);
+            setTimeout(() => controller.abort(reason), ABORT_AFTER_MS);
+            let caught: unknown;
+            await assert.rejects(pending, (err: unknown) => {
+                caught = err;
+                return true;
+            });
+            const elapsed = Date.now() - started;
+            assert.ok(elapsed < PROMPT_MS, `the abort took ${elapsed} ms to reject the request`);
+            assert.ok(caught instanceof ConnectionError, 'an aborted wait rejects with a ConnectionError');
+            assert.deepEqual(errors, [], 'a caller abort must not log to console.error');
+            assert.equal(longTimers.length, 1, 'the request waited once');
+            const cleared = clearSpy.mock.calls.map((call) => call.arguments[0]);
+            assert.ok(cleared.includes(longTimers[0] as never), 'the aborted wait clears its timer');
+            return caught;
+        } finally {
+            console.error = original;
+            timerSpy.mock.restore();
+            clearSpy.mock.restore();
+        }
+    }
+
+    function pacing429(): Response {
+        return new Response(JSON.stringify({ error: 'rate_limited_pacing' }), {
+            status: 429,
+            headers: {
+                'content-type': 'application/json',
+                'x-ratelimit-reason': 'pacing',
+                'x-ratelimit-retry-ms': String(LONG_WAIT_MS),
+            },
+        });
+    }
+
+    it('ends a pacing-429 wait as soon as the caller aborts', async () => {
+        let attempts = 0;
+        const pacingClient = new FetchClient('http://example.test', async () => {
+            attempts++;
+            return pacing429();
+        });
+
+        const error = await expectPromptAbort((signal) =>
+            pacingClient.get('/objects', { signal, pacingRetry: { maxWaitMs: LONG_WAIT_MS * 2 } }),
+        );
+
+        assert.equal(attempts, 1, 'no request is sent after the abort');
+        assert.equal((error.payload as Error).name, 'AbortError');
+    });
+
+    it('ends a retry-policy backoff after a retryable status as soon as the caller aborts', async () => {
+        let attempts = 0;
+        const retryClient = new FetchClient('http://example.test', async () => {
+            attempts++;
+            return new Response(JSON.stringify({ error: 'unavailable' }), {
+                status: 503,
+                headers: { 'content-type': 'application/json' },
+            });
+        }).withRetryPolicy({ attempts: 3, baseDelayMs: LONG_WAIT_MS, maxDelayMs: LONG_WAIT_MS, jitter: false });
+
+        const reason = new CancellationError('cancelled');
+        const error = await expectPromptAbort((signal) => retryClient.get('/objects', { signal }), reason);
+
+        assert.equal(attempts, 1, 'no request is sent after the abort');
+        assert.equal(error.payload, reason, 'the error carries the signal reason, as an aborted fetch does');
+    });
+
+    it('ends a retry-policy backoff after a connection error as soon as the caller aborts', async () => {
+        let attempts = 0;
+        const retryClient = new FetchClient('http://example.test', async () => {
+            attempts++;
+            throw new TypeError('connection reset');
+        }).withRetryPolicy({ attempts: 3, baseDelayMs: LONG_WAIT_MS, maxDelayMs: LONG_WAIT_MS, jitter: false });
+        // The first failure is genuine and reported; only the abort that follows must stay silent.
+        retryClient.handleConnectionError = () => {};
+
+        await expectPromptAbort((signal) => retryClient.get('/objects', { signal }));
+
+        assert.equal(attempts, 1, 'no request is sent after the abort');
+    });
+
+    it('does not wait at all when the signal is already aborted after a retryable response', async () => {
+        const controller = new AbortController();
+        let attempts = 0;
+        const pacingClient = new FetchClient('http://example.test', async () => {
+            attempts++;
+            controller.abort();
+            return pacing429();
+        });
+
+        const started = Date.now();
+        await assert.rejects(
+            pacingClient.get('/objects', { signal: controller.signal, pacingRetry: { maxWaitMs: LONG_WAIT_MS * 2 } }),
+            ConnectionError,
+        );
+        assert.ok(Date.now() - started < PROMPT_MS);
+        assert.equal(attempts, 1);
+    });
+
+    it('still retries a timeout while the caller signal stays live', async () => {
+        const controller = new AbortController();
+        let attempts = 0;
+        const retryClient = new FetchClient('http://example.test', async () => {
+            attempts++;
+            if (attempts === 1) {
+                throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+            }
+            return new Response(JSON.stringify({ attempts }), {
+                status: 200,
+                headers: { 'content-type': 'application/json' },
+            });
+        }).withRetryPolicy({ attempts: 2, baseDelayMs: 1, jitter: false });
+
+        const payload = (await retryClient.get('/slow', { signal: controller.signal })) as { attempts: number };
+
+        assert.equal(payload.attempts, 2);
+    });
+});
+
 describe('generateIdempotencyKey', () => {
     it('generates RFC 4122 version 4 keys', () => {
         const key = generateIdempotencyKey();
         assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
         assert.notEqual(generateIdempotencyKey(), key);
+    });
+});
+
+describe('401 renewal', () => {
+    function json(status: number, body: unknown) {
+        return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    }
+    function renewingClient(responses: Response[]) {
+        const seen: (string | null)[] = [];
+        let token = 'expired';
+        const renewal = mock.fn(async () => {
+            token = 'fresh';
+            return true;
+        });
+        const renewing = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            const next = responses.shift();
+            if (!next) throw new Error('No response left');
+            return next;
+        })
+            .withAuthCallback(async () => `Bearer ${token}`)
+            .withUnauthorizedHandler(renewal);
+        return { client: renewing, seen, renewal };
+    }
+    const isUnauthorized = (error: unknown) => (error as ServerError).status === 401;
+
+    it('renews the credential once and replays the request with the new header', async () => {
+        const { client: renewing, seen, renewal } = renewingClient([json(401, {}), json(200, { ok: true })]);
+        assert.deepEqual(await renewing.post('/items', { payload: { a: 1 } }), { ok: true });
+        assert.equal(renewal.mock.callCount(), 1);
+        assert.deepEqual(seen, ['Bearer expired', 'Bearer fresh']);
+    });
+
+    it('returns the second 401 instead of renewing again', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {}), json(401, { message: 'refused' })]);
+        await assert.rejects(renewing.get('/items'), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 1);
+    });
+
+    it('does not replay a request whose authorization header the caller set itself', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {})]);
+        await assert.rejects(renewing.get('/items', { headers: { authorization: 'Bearer caller' } }), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 0);
+    });
+
+    it('returns the 401 when the renewal fails', async () => {
+        const failing = new FetchClient('http://example.test', async () => json(401, {}))
+            .withAuthCallback(async () => 'Bearer expired')
+            .withUnauthorizedHandler(async () => {
+                throw new Error('identity provider session ended');
+            });
+        await assert.rejects(failing.get('/items'), isUnauthorized);
+    });
+
+    it('does not replay as another sign-in that took over while the 401 was pending', async () => {
+        const seen: (string | null)[] = [];
+        let finishFirst!: (response: Response) => void;
+        const switching = new FetchClient('http://example.test', (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            return new Promise<Response>((resolve) => {
+                finishFirst = resolve;
+            });
+        });
+        const secondRenewal = mock.fn(async () => true);
+        switching.withAuthCallback(async () => 'Bearer first-user').withUnauthorizedHandler(async () => true);
+        const pending = switching.post('/items', { payload: { a: 1 } });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        // The first user signs out and another signs in before the server answers.
+        switching.withAuthCallback(async () => 'Bearer second-user').withUnauthorizedHandler(secondRenewal);
+        finishFirst(json(401, {}));
+        await assert.rejects(pending, isUnauthorized);
+        assert.equal(secondRenewal.mock.callCount(), 0);
+        assert.deepEqual(seen, ['Bearer first-user']);
+    });
+
+    it('does not replay when the sign-in changes during the renewal', async () => {
+        const seen: (string | null)[] = [];
+        const switching = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            return json(401, {});
+        });
+        switching
+            .withAuthCallback(async () => 'Bearer first-user')
+            .withUnauthorizedHandler(async () => {
+                switching.withAuthCallback(async () => 'Bearer second-user').withUnauthorizedHandler(async () => true);
+                return true;
+            });
+        await assert.rejects(switching.post('/items', { payload: { a: 1 } }), isUnauthorized);
+        assert.deepEqual(seen, ['Bearer first-user']);
+    });
+
+    it('does not retry as another sign-in, and says why', async () => {
+        const seen: (string | null)[] = [];
+        let switched = false;
+        const switching = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            if (!switched) {
+                switched = true;
+                switching.withAuthCallback(async () => 'Bearer second-user');
+            }
+            return json(503, {});
+        })
+            .withAuthCallback(async () => 'Bearer first-user')
+            .withRetryPolicy({ attempts: 2, baseDelayMs: 0, maxDelayMs: 1 });
+        await assert.rejects(switching.get('/items'), AuthorizationChangedError);
+        assert.deepEqual(seen, ['Bearer first-user']);
+    });
+
+    it('retries with the same sign-in as before', async () => {
+        const seen: (string | null)[] = [];
+        const responses = [json(503, {}), json(200, { ok: true })];
+        const retrying = new FetchClient('http://example.test', async (req: Request) => {
+            seen.push(req.headers.get('authorization'));
+            return responses.shift() ?? json(500, {});
+        })
+            .withAuthCallback(async () => 'Bearer same-user')
+            .withRetryPolicy({ attempts: 2, baseDelayMs: 0, maxDelayMs: 1 });
+        assert.deepEqual(await retrying.get('/items'), { ok: true });
+        assert.deepEqual(seen, ['Bearer same-user', 'Bearer same-user']);
+    });
+
+    it('leaves a 401 alone without a handler', async () => {
+        const plain = new FetchClient('http://example.test', async () => json(401, {})).withAuthCallback(
+            async () => 'Bearer expired',
+        );
+        await assert.rejects(plain.get('/items'), isUnauthorized);
+    });
+
+    it('lets a client-specific recovery handle the 401 it recognizes, and renews only the others', async () => {
+        const {
+            client: renewing,
+            seen,
+            renewal,
+        } = renewingClient([json(401, { errorCode: 'recognized' }), json(401, {}), json(200, { ok: true })]);
+        const recognized = mock.fn(async (_req: Request, res: Response) => {
+            const body = (await res.clone().json()) as { errorCode?: string };
+            return body.errorCode === 'recognized' ? {} : undefined;
+        });
+        renewing.recoverResponse = recognized;
+        assert.deepEqual(await renewing.post('/items', { payload: { a: 1 } }), { ok: true });
+        assert.equal(recognized.mock.callCount(), 2);
+        assert.equal(renewal.mock.callCount(), 1);
+        assert.deepEqual(seen, ['Bearer expired', 'Bearer expired', 'Bearer fresh']);
+    });
+
+    it('does not renew when a recognized refusal must surface', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {})]);
+        renewing.recoverResponse = async () => false;
+        await assert.rejects(renewing.get('/items'), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 0);
+    });
+
+    it('does not renew a request that disables recovery', async () => {
+        const { client: renewing, renewal } = renewingClient([json(401, {})]);
+        await assert.rejects(renewing.get('/items', { recoverResponse: false }), isUnauthorized);
+        assert.equal(renewal.mock.callCount(), 0);
     });
 });

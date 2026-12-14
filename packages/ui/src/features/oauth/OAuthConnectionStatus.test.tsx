@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 const mockClient = {
-    oauthProviders: { getStatus: mocks.getProviderStatus, authorize: mocks.authorize },
+    oauthProviders: { getStatus: mocks.getProviderStatus, authorize: mocks.authorize, disconnect: mocks.disconnect },
     remoteMcpConnections: {
         getCollectionStatus: mocks.getCollectionStatus,
         authorize: mocks.authorize,
@@ -68,6 +68,63 @@ describe('OAuthProviderConnectButton', () => {
         renderWithProviders(<OAuthProviderConnectButton oauthProviderId="provider" />);
 
         expect(await screen.findByRole('button', { name: 'Authenticate' })).not.toBeNull();
+    });
+
+    it('asks for a grant made for its resource, and shows a grant made for another one as not connected', async () => {
+        mocks.getProviderStatus.mockResolvedValueOnce({ authenticated: true, resource: 'https://b.example.test/rpc' });
+        mocks.authorize.mockResolvedValueOnce({});
+        renderWithProviders(
+            <OAuthProviderConnectButton oauthProviderId="provider" resource="https://a.example.test/rpc" />,
+        );
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Authenticate' }));
+
+        await waitFor(() =>
+            expect(mocks.authorize).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' }),
+        );
+        expect(mocks.getProviderStatus).toHaveBeenCalledWith('provider', { resource: 'https://a.example.test/rpc' });
+    });
+
+    it("does not show the previous provider's grant when the new provider's status is refused", async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const resource = 'https://a.example.test/rpc';
+        mocks.getProviderStatus.mockResolvedValueOnce({ authenticated: true, resource });
+        const { rerender } = renderWithProviders(
+            <OAuthProviderConnectButton oauthProviderId="first" resource={resource} />,
+        );
+        expect(await screen.findByText('Connected')).not.toBeNull();
+
+        mocks.getProviderStatus.mockRejectedValueOnce(Object.assign(new Error('Not found'), { status: 404 }));
+        rerender(<OAuthProviderConnectButton oauthProviderId="second" resource={resource} />);
+
+        expect(await screen.findByRole('button', { name: 'Authenticate' })).not.toBeNull();
+        expect(screen.queryByText('Connected')).toBeNull();
+    });
+
+    it('keeps the status of the grant it shows when a disconnect of the previous one ends', async () => {
+        const A = 'https://a.example.test/rpc';
+        const B = 'https://b.example.test/rpc';
+        let endDisconnect: () => void = () => {};
+        mocks.disconnect.mockReturnValueOnce(new Promise<void>((resolve) => (endDisconnect = resolve)));
+        mocks.getProviderStatus.mockImplementation(async (_id: string, { resource }: { resource?: string }) => ({
+            authenticated: resource === B,
+            resource,
+        }));
+        mocks.getProviderStatus.mockResolvedValueOnce({ authenticated: true, resource: A });
+        const { rerender } = renderWithProviders(
+            <OAuthProviderConnectButton oauthProviderId="provider" resource={A} />,
+        );
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+        rerender(<OAuthProviderConnectButton oauthProviderId="provider" resource={B} />);
+        expect(await screen.findByText('Connected')).not.toBeNull();
+        endDisconnect();
+
+        // The disconnect is over once its button is back.
+        expect(await screen.findByRole('button', { name: 'Disconnect' })).not.toBeNull();
+        expect(mocks.disconnect).toHaveBeenCalledWith('provider', { resource: A });
+        expect(screen.queryByText('Connected')).not.toBeNull();
+        expect(mocks.getProviderStatus).toHaveBeenCalledTimes(2);
     });
 
     it('shows a toast when authorizing fails', async () => {

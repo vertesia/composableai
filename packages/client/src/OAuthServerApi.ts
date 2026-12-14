@@ -39,6 +39,9 @@ export default class OAuthServerApi extends ClientBase {
             throw new Error('Use exactly one client authentication method');
         return this.post('/token', {
             payload,
+            // The server consumes a client assertion on first use, so a replay is refused as invalid_client
+            // even once the server recovers. Return the original error; the caller signs a new assertion.
+            ...(payload.client_assertion !== undefined ? { retryPolicy: false as const } : {}),
             ...(basic
                 ? {
                       headers: {
@@ -57,8 +60,8 @@ export default class OAuthServerApi extends ClientBase {
         return this.parent.headers;
     }
 
-    createRequest(url: string, init: RequestInit): Promise<Request> {
-        return this.parent.createRequest(url, init);
+    createRequest(url: string, init: RequestInit, previous?: Request): Promise<Request> {
+        return this.parent.createRequest(url, init, previous);
     }
 
     handleResponse<T = unknown>(

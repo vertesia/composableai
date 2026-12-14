@@ -1,4 +1,5 @@
 import { Breadcrumbs, VTooltip } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import clsx from 'clsx';
 import { capitalize } from 'lodash-es';
@@ -21,6 +22,11 @@ interface GenericPageNavHeaderProps {
     parentPath?: string;
     /** Label for {@link parentPath}; defaults to its last segment, title-cased. */
     parentLabel?: string;
+    /**
+     * The page's `h1` for screen readers, when it has no `title` and its last breadcrumb is a control rather than
+     * the page's name (a scope switch, say). Without it, that last breadcrumb is marked up as the `h1`.
+     */
+    heading?: string;
 }
 
 interface BreadcrumbElementProps {
@@ -52,8 +58,10 @@ export function GenericPageNavHeader({
     useDynamicBreadcrumbs = true,
     parentPath,
     parentLabel,
+    heading,
 }: GenericPageNavHeaderProps) {
     const navigate = useNavigate();
+    const { t } = useUITranslation();
 
     function formatTitle(title: string): string {
         return title
@@ -151,37 +159,45 @@ export function GenericPageNavHeader({
     // The description tooltip trails the last element of the header: the breadcrumbs when there
     // are any, otherwise the title.
     const showDescriptionWithTitle = !!title && breadcrumbItems.length === 0;
+    // The info button has a short name; the description is its tooltip. A long description is a poor name, and as
+    // a name it would match lookups for the page's own buttons ("Create" in "Create embedded databases...").
+    const descriptionIcon = (
+        <>
+            <Info className={clsx('size-4 text-muted', !showDescriptionWithTitle && 'ms-4')} />
+            <span className="sr-only">{t('layout.aboutThisPage')}</span>
+        </>
+    );
 
     return (
         <div className={clsx('pb-0 ps-4 pe-2 py-2 flex flex-col', className)}>
             <div className="flex items-start gap-4">
-                <div className="w-full flex place-content-between h-auto min-h-8 flex-col items-start justify-center">
+                <div className="flex-1 min-w-0 flex place-content-between h-auto min-h-8 flex-col items-start justify-center">
+                    {heading && !title && <h1 className="sr-only">{heading}</h1>}
                     <nav className="flex-1 flex justify-start text-sm">
                         {breadcrumbItems.length > 0 && (
                             <Breadcrumbs
                                 path={breadcrumbItems}
                                 separator={<ChevronRight className="size-3.5 cn-rtl-flip" />}
                                 maxItems={4}
+                                // Without a title or a heading, the current page's breadcrumb is the page heading.
+                                currentAsHeading={!title && !heading}
                             />
                         )}
                         {description && !showDescriptionWithTitle && (
-                            <VTooltip description={description}>
-                                <Info className="size-4 text-muted ms-4" />
-                            </VTooltip>
+                            <VTooltip description={description}>{descriptionIcon}</VTooltip>
                         )}
                     </nav>
                     {title && (
-                        <div className="flex gap-2 items-center">
-                            <h1 className="text-xl font-semibold break-all">{title}</h1>
+                        <div className="flex gap-2 items-center min-w-0">
+                            <h1 className="text-xl font-semibold wrap-break-word min-w-0">{title}</h1>
                             {description && showDescriptionWithTitle && (
-                                <VTooltip description={description}>
-                                    <Info className="size-4 text-muted" />
-                                </VTooltip>
+                                <VTooltip description={description}>{descriptionIcon}</VTooltip>
                             )}
                         </div>
                     )}
                 </div>
-                <div className="flex gap-x-2 shrink-0 items-center">{actions}</div>
+                {/* The actions keep their width while the title can give way, then wrap onto a new line. */}
+                <div className="flex flex-wrap justify-end gap-2 items-center">{actions}</div>
             </div>
             {children && <div className="w-full flex items-center">{children}</div>}
         </div>

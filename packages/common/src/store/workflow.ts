@@ -302,6 +302,11 @@ export interface AgentMessage {
     message: string;
     details?: AgentMessageDetails;
     workstream_id?: string;
+    /**
+     * The message's position in its run, from 1, in the order the messages were stored. Assigned by the server when
+     * it stores the message; absent on messages stored before it was introduced and on streaming chunks.
+     */
+    seq?: number;
 }
 
 export enum AgentMessageType {
@@ -485,6 +490,7 @@ export function toCompactMessage(legacy: LegacyAgentMessage): CompactMessage {
     if (legacy.message) compact.m = legacy.message;
     if (legacy.workstream_id && legacy.workstream_id !== 'main') compact.w = legacy.workstream_id;
     if (legacy.timestamp) compact.ts = legacy.timestamp;
+    if (typeof legacy.seq === 'number') compact.seq = legacy.seq;
 
     // Handle legacy streaming chunk details
     if (compact.t === AgentMessageType.STREAMING_CHUNK && legacy.details) {

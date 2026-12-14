@@ -153,7 +153,12 @@ describe('gate 2 — the closure is closed, bottom-up', () => {
         }
         // `.partial()` of the root, not a restatement: same properties minus the server-managed
         // read-only ones, none required.
-        const readOnly = ['annotations', 'last_activity_at'];
+        const readOnly = [
+            'annotations',
+            'last_activity_at',
+            'sharepoint_library_binding',
+            'sharepoint_library_attachments',
+        ];
         const project = ApiSchemaComponents.Project as JsonObject;
         const partial = ApiSchemaComponents.UpdateProjectPayload as JsonObject;
         expect(Object.keys(project.properties as JsonObject)).toEqual(expect.arrayContaining(readOnly));
@@ -252,6 +257,7 @@ describe('gate 2 — the closure is closed, bottom-up', () => {
         // one silently resolves to the project BASE default instead of the agent default.
         for (const endpoint of [
             'AppDevelopmentOrchestrator',
+            'AppBuilder',
             'AppSolutionArchitect',
             'AppDesigner',
             'AppDeveloper',

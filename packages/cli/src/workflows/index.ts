@@ -14,6 +14,12 @@ import {
 import { streamRun } from './streams.js';
 import { registerWorkflowUsage } from './usage.js';
 
+const DSL_DEPRECATION_WARNING =
+    'Warning: DSL workflow definitions are deprecated and will be removed. Up-to-date servers no longer create, ' +
+    'update or start them (they answer 410 Gone); list, get and delete still work so you can export and clean up ' +
+    'your definitions. ' +
+    'Use a workflow deployed on your own workers, an agent or a process instead.';
+
 export function registerWorkflowsCommand(program: Command) {
     const workflows = program.command('workflows');
     registerWorkflowUsage(program, workflows);
@@ -38,7 +44,7 @@ export function registerWorkflowsCommand(program: Command) {
         .description('Execute a workflow by name')
         .option('-o, --objectId [objectIds...]', 'Optional object to execute the workflow on.')
         .option('-v, --vars [vars]', 'The workflow vars as an inline JSON.')
-        .option('--queue [queue]', 'The task queue name. Defaults to zeno-content', 'zeno-content')
+        .option('--queue [queue]', "The task queue name. Defaults to the file's task_queue, else zeno-content")
         .option('-f, --file [file]', 'A file containing workflow execution payload.')
         .option('-s, --stream', 'Stream the execution')
         .option('-i, --interactive', 'Enable interactive mode to send messages during workflow execution', false)
@@ -51,7 +57,14 @@ export function registerWorkflowsCommand(program: Command) {
             console.debug('Executing workflow', workflowName, 'with options', options);
             await executeWorkflowByName(program, workflowName, options);
         });
-    const definitions = workflows.command('definitions').description('Manage workflow definitions (deprecated).');
+    const definitions = workflows
+        .command('definitions')
+        .description(
+            'Manage workflow definitions (deprecated: DSL workflows can no longer be created, changed or started).',
+        );
+    definitions.hook('preAction', () => {
+        console.warn(DSL_DEPRECATION_WARNING);
+    });
 
     workflows
         .command('stream <workflowId> <runId>')

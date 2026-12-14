@@ -20,6 +20,16 @@ interface DocumentSearchResult {
     hasMore?: boolean;
 }
 
+/** The query fields that make up a scored (full-text, vector or hybrid) search. */
+const SCORED_SEARCH_FIELDS = [
+    'full_text',
+    'vector',
+    'weights',
+    'score_aggregation',
+    'dynamic_scaling',
+    'diversity',
+] as const satisfies readonly (keyof ComplexSearchQuery)[];
+
 export class DocumentSearch implements SearchInterface {
     collectionId?: string;
     facets = new SharedState<ComputedFacetResponse>({});
@@ -39,6 +49,9 @@ export class DocumentSearch implements SearchInterface {
 
     /** Objects the server has returned so far, before hiding — `loadMore` pages on this, not on the visible count. */
     private loadedCount = 0;
+
+    /** Incremented by every request; a response whose id is no longer current belongs to a superseded query. */
+    private requestId = 0;
 
     constructor(
         public client: ZenoClient,
@@ -82,8 +95,7 @@ export class DocumentSearch implements SearchInterface {
 
     /** Replace the scored-search mode while preserving unrelated filters. */
     setScoredSearchQuery(query: ComplexSearchQuery) {
-        const fields = ['full_text', 'vector', 'weights', 'score_aggregation', 'dynamic_scaling'] as const;
-        for (const field of fields) {
+        for (const field of SCORED_SEARCH_FIELDS) {
             const value = query[field];
             if (value === undefined) {
                 delete this.query[field];
@@ -100,18 +112,15 @@ export class DocumentSearch implements SearchInterface {
 
     clearFilters(autoSearch: boolean = true) {
         // Preserve search-related fields when clearing filters
-        const { parent, full_text, vector, weights, score_aggregation, dynamic_scaling, limit, all_revisions } =
-            this.query;
-        this.query = {
-            parent,
-            ...(full_text !== undefined && { full_text }),
-            ...(vector !== undefined && { vector }),
-            ...(weights !== undefined && { weights }),
-            ...(score_aggregation !== undefined && { score_aggregation }),
-            ...(dynamic_scaling !== undefined && { dynamic_scaling }),
-            ...(limit !== undefined && { limit }),
-            ...(all_revisions !== undefined && { all_revisions }),
-        };
+        const { parent, limit, all_revisions } = this.query;
+        const query: ComplexSearchQuery = { parent };
+        for (const field of SCORED_SEARCH_FIELDS) {
+            const value = this.query[field];
+            if (value !== undefined) (query[field] as typeof value) = value;
+        }
+        if (limit !== undefined) query.limit = limit;
+        if (all_revisions !== undefined) query.all_revisions = all_revisions;
+        this.query = query;
 
         if (autoSearch) {
             void this.search();
@@ -205,9 +214,11 @@ export class DocumentSearch implements SearchInterface {
     }
 
     async _search(loadMore = false, noFacets = false): Promise<boolean> {
+        // A new search supersedes a request in flight; only a next-page load waits for it.
         if (this.isRunning && loadMore) {
             return false;
         }
+        const requestId = ++this.requestId;
         const previous = this.result.value;
         if (!loadMore) {
             this.initialized = true;
@@ -221,6 +232,9 @@ export class DocumentSearch implements SearchInterface {
         const offset = loadMore ? this.loadedCount : 0;
         try {
             const res = await this._searchRequest(this.query, limit, offset, !noFacets);
+            if (requestId !== this.requestId) {
+                return false;
+            }
             // Handle the new format with results and facets
             const results = res.results || [];
             const facets = res.facets || {};
@@ -242,7 +256,8 @@ export class DocumentSearch implements SearchInterface {
                 isLoading: false,
                 objects: loadMore ? this.objects.concat(visible) : visible,
                 // `results`, not `visible`: paging is the server's page size, not what we show.
-                hasMore: results.length === limit,
+                // Vector queries cannot page (see `loadMore`), so they never report more.
+                hasMore: !this.query.vector && results.length === limit,
             };
 
             // Update facets if they were requested and returned
@@ -252,6 +267,9 @@ export class DocumentSearch implements SearchInterface {
 
             return true;
         } catch (err: unknown) {
+            if (requestId !== this.requestId) {
+                return false;
+            }
             // index_not_found_exception means the data store has no index yet — treat as empty
             if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) {
                 this.result.value = { isLoading: false, objects: [], hasMore: false };
@@ -269,9 +287,6 @@ export class DocumentSearch implements SearchInterface {
     }
 
     search(noFacets = false) {
-        if (this.isRunning) {
-            return Promise.resolve(false);
-        }
         return this._search(false, noFacets);
     }
 

@@ -7,6 +7,12 @@ export const OAUTH_SCOPE_PROJECT_SWITCH = 'project_switch';
 
 export const OAUTH_STANDARD_SCOPES = [OAUTH_SCOPE_OPENID, OAUTH_SCOPE_PROFILE, OAUTH_SCOPE_OFFLINE_ACCESS] as const;
 
+/** Decode the standard OAuth space-delimited `scope` claim. */
+export function parseOAuthScope(scope: unknown): string[] {
+    if (typeof scope !== 'string' || !scope.trim()) return [];
+    return [...new Set(scope.trim().split(/\s+/).filter(Boolean))];
+}
+
 /**
  * Permissions that are never grantable as an OAuth scope: they administer persistent credentials,
  * hand out secret material, or are internal to the platform's own consoles.

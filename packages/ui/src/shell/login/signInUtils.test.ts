@@ -1,5 +1,6 @@
+import { InviteRequiredError } from '@vertesia/ui/session';
 import { describe, expect, it } from 'vitest';
-import { isInviteRequiredError } from './signInUtils';
+import { isInviteLinkRequiredError, isInviteRequiredError } from './signInUtils';
 
 // The server's 403 message. The token fetch (composable.ts) re-wraps it as
 // `new Error('Failed to get composable token', { cause })`, so the matcher must
@@ -37,5 +38,21 @@ describe('isInviteRequiredError', () => {
         const b = new Error('b', { cause: a });
         (a as { cause?: unknown }).cause = b;
         expect(isInviteRequiredError(a)).toBe(false);
+    });
+});
+
+describe('isInviteLinkRequiredError', () => {
+    it('reads the flag of the invite-required error, also through the cause chain', () => {
+        const linkRequired = new InviteRequiredError(INVITE_MESSAGE, 'jb@example.com', true);
+        expect(isInviteLinkRequiredError(linkRequired)).toBe(true);
+        expect(isInviteLinkRequiredError(new Error('Failed to get composable token', { cause: linkRequired }))).toBe(
+            true,
+        );
+    });
+
+    it('returns false for an invite-required error without the flag, or any other error', () => {
+        expect(isInviteLinkRequiredError(new InviteRequiredError(INVITE_MESSAGE, 'jb@example.com'))).toBe(false);
+        expect(isInviteLinkRequiredError(new Error(INVITE_MESSAGE))).toBe(false);
+        expect(isInviteLinkRequiredError(undefined)).toBe(false);
     });
 });

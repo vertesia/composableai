@@ -150,7 +150,6 @@ export function DocumentSearchResults({
 
     //TODO _setRefreshTrigger state not used
     const [refreshTrigger, _setRefreshTrigger] = useState(0);
-    const [loaded, setLoaded] = useState(0);
     const [isGridView, setIsGridView] = useState(
         localStorage.getItem(ContentDispositionButton.LAST_DISPLAYED_VIEW) === 'grid',
     );
@@ -181,7 +180,6 @@ export function DocumentSearchResults({
         }
 
         setIsReady(false);
-        setLoaded(0);
         void search
             .search()
             .catch((err: unknown) => {
@@ -200,16 +198,12 @@ export function DocumentSearchResults({
         };
     }, [search]);
 
-    useEffect(() => {
-        if (objects.length < loaded) {
-            setLoaded(objects.length);
-        }
-    }, [objects.length, loaded]);
-
+    // The sentinel renders only while `hasMore`, and the observer reports only transitions, so it is
+    // re-attached whenever a load settles: a sentinel still in view after a short page fires again.
     useIntersectionObserver(
         loadMoreRef,
         () => {
-            if (isReady && objects.length > 0 && objects.length !== loaded) {
+            if (isReady && hasMore && !isLoading && !error) {
                 setIsReady(false);
                 void search
                     .loadMore()
@@ -217,12 +211,11 @@ export function DocumentSearchResults({
                         console.error('Failed to load more search results:', err);
                     })
                     .finally(() => {
-                        setLoaded(objects.length);
                         setIsReady(true);
                     });
             }
         },
-        { deps: [isReady, objects.length] },
+        { threshold: 0.1, deps: [isReady, hasMore, isLoading, error] },
     );
 
     // Handler for vector search widget

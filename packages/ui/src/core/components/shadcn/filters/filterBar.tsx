@@ -43,6 +43,10 @@ const FilterProvider = ({ filters, setFilters, filterGroups, children, inModal }
     const [initialFiltersParam] = React.useState(() => new URLSearchParams(window.location.search).get('filters'));
     const processedUrlFilters = React.useRef<Set<string>>(new Set());
     const hasRestoredFromUrl = React.useRef(inModal || !initialFiltersParam);
+    // The page this provider belongs to. Once the app has navigated elsewhere, a late render must not write
+    // these filters into the next page's URL. A move into a sub-path is the page itself settling on a route
+    // (a list that opens on its first tab), so the provider follows it.
+    const ownerPathnameRef = React.useRef(window.location.pathname);
 
     useEffect(() => {
         if (inModal) return;
@@ -85,6 +89,11 @@ const FilterProvider = ({ filters, setFilters, filterGroups, children, inModal }
                 params.delete('filters');
             }
 
+            const pathname = window.location.pathname;
+            if (pathname !== ownerPathnameRef.current) {
+                if (!pathname.startsWith(`${ownerPathnameRef.current.replace(/\/$/, '')}/`)) return;
+                ownerPathnameRef.current = pathname;
+            }
             const newUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
             window.history.replaceState(window.history.state || {}, '', newUrl);
         } catch (error) {
@@ -187,6 +196,7 @@ const FilterBtn = ({ className }: { className?: string }) => {
     const [selectedView, setSelectedView] = React.useState<string | null>(null);
     const [commandInput, setCommandInput] = React.useState('');
     const commandInputRef = React.useRef<HTMLInputElement>(null);
+    const commandRef = React.useRef<HTMLDivElement>(null);
     const [selectedDate, setSelectedDate] = React.useState<Date | undefined>();
     const [textValue, setTextValue] = React.useState('');
 
@@ -326,8 +336,19 @@ const FilterBtn = ({ className }: { className?: string }) => {
                     {t('filter.filter')}
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-[300px] p-0" align="start" sideOffset={4}>
-                <Command>
+            <PopoverContent
+                className="w-[300px] p-0"
+                align="start"
+                sideOffset={4}
+                onOpenAutoFocus={(event) => {
+                    // The first view has no input, so put focus on the Command root, where cmdk listens for
+                    // the arrow keys and Enter. A view with an input focuses it itself.
+                    if (selectedView) return;
+                    event.preventDefault();
+                    commandRef.current?.focus();
+                }}
+            >
+                <Command ref={commandRef} tabIndex={-1} className="outline-none">
                     {filterGroups.find((group) => group.name === selectedView)?.type === 'select' && (
                         <CommandInput
                             placeholder={

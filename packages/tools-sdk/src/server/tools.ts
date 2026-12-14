@@ -1,3 +1,4 @@
+import { TOOL_SECRETS_DISCOVERY_HEADER } from '@vertesia/common';
 import { type Context, Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ToolCollection } from '../ToolCollection.js';
@@ -22,11 +23,13 @@ export function createToolsRoute(app: Hono, basePath: string, config: ToolServer
 
     app.get(basePath, (c) => {
         const url = new URL(c.req.url);
+        const includeToolSecrets = c.req.header(TOOL_SECRETS_DISCOVERY_HEADER) === 'true';
+        c.header('Vary', TOOL_SECRETS_DISCOVERY_HEADER, { append: true });
 
         const allTools: ToolDefinition[] = [];
 
         for (const coll of tools) {
-            allTools.push(...coll.getToolDefinitions());
+            allTools.push(...coll.getToolDefinitions(undefined, includeToolSecrets));
         }
 
         return c.json({
@@ -90,12 +93,13 @@ function createToolEndpoints(coll: ToolCollection): Hono {
         const importSourceUrl = c.req.query('import') != null;
 
         const url = new URL(c.req.url);
+        c.header('Vary', TOOL_SECRETS_DISCOVERY_HEADER, { append: true });
 
         const response: ToolCollectionDefinition = {
             src: importSourceUrl ? `${url.origin}/libs/vertesia-tools-${coll.name}.js` : `${url.origin}${url.pathname}`,
             title: coll.title || coll.name,
             description: coll.description || '',
-            tools: coll.getToolDefinitions(),
+            tools: coll.getToolDefinitions(undefined, c.req.header(TOOL_SECRETS_DISCOVERY_HEADER) === 'true'),
         };
 
         return c.json(response);

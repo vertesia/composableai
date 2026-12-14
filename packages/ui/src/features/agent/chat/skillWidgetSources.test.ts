@@ -14,6 +14,22 @@ describe('skillWidgetSources', () => {
         expect(sources).toEqual([packageSource]);
     });
 
+    it('reads no widgets from the host of an A2A agent card', () => {
+        const sources = skillWidgetSources([
+            {
+                tool_collections: [
+                    {
+                        type: 'a2a',
+                        id: 'reviewer',
+                        namespace: 'reviewer',
+                        url: 'https://agent.example.test/api/a2a/.well-known/agent-card.json',
+                    },
+                ],
+            },
+        ]);
+        expect(sources).toEqual([]);
+    });
+
     it('never authenticates a gateway-shaped endpoint on another origin', () => {
         const sources = skillWidgetSources(
             [{ endpoint: 'https://elsewhere.example.test/tenants/t/apps/a', capabilities: ['tools'] }],

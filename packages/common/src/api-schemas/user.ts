@@ -160,14 +160,39 @@ export const UpdateUserPayloadSchema = UserSchema.pick({
     .partial()
     .meta({ id: 'UpdateUserPayload' });
 
+const federationExternalIdSchema = z.string().max(1024).regex(/\S/);
+
+/** A user holds one identity per connection; an account has few connections. */
+const MAX_CREATE_FEDERATION_IDENTITIES = 16;
+
+export const IamFederationIdentitySchema = z
+    .strictObject({
+        connection_id: z.string().regex(OBJECT_ID_PATTERN).meta({
+            description: 'ID of an OIDC federation connection in the current account.',
+        }),
+        external_id: federationExternalIdSchema.meta({
+            description:
+                "Exact, case-sensitive value of the connection's claim in the signed IDP token, up to 1024 UTF-16 code units.",
+        }),
+    })
+    .meta({ id: 'IamFederationIdentity', description: 'A connection-scoped identity for an IAM-provisioned user.' });
+
+export const BindIamUserFederationIdentityPayloadSchema = IamFederationIdentitySchema.extend({
+    previous_external_id: federationExternalIdSchema.optional().meta({
+        description: 'Exact current value when correcting a binding. Requires an organization administrator session.',
+    }),
+}).meta({
+    id: 'BindIamUserFederationIdentityPayload',
+    description: 'Binds an IAM federation identity or corrects it when the previous value still matches.',
+});
+
 /**
  * The request to add a user to the current account without an invitation email and without a SCIM
  * directory: the record is created as a SCIM-provisioned one would be, and joins the account as a
  * `member`. Project roles are granted separately, through ACEs.
  *
- * `email` is the only identity field. `username` and `externalId` are login identifiers the STS
- * resolves a sign-in by, and stay with SCIM, where a directory owns them. The authorization
- * attributes are picked from {@link UserSchema} so they mean exactly what they mean on `User`.
+ * `username` and `externalId` stay with SCIM. Federation uses a separate connection-scoped identity.
+ * Authorization attributes are picked from {@link UserSchema} so they mean the same as on `User`.
  */
 export const CreateUserPayloadSchema = UserSchema.pick({
     name: true,
@@ -192,6 +217,18 @@ export const CreateUserPayloadSchema = UserSchema.pick({
             .array(z.string().regex(OBJECT_ID_PATTERN))
             .optional()
             .meta({ description: 'IDs of groups of the current account to add the user to.' }),
+        // The server refuses two identities for the same connection with a 400: a user holds one
+        // binding per connection, and JSON Schema cannot express uniqueness on one property.
+        federation_identities: z
+            .array(IamFederationIdentitySchema)
+            .min(1)
+            .max(MAX_CREATE_FEDERATION_IDENTITIES)
+            .optional()
+            .meta({
+                description:
+                    'Federation identities to bind when the user is created, at most one per connection. ' +
+                    'Repeating the request with identities already bound to the user returns the user.',
+            }),
     })
     .meta({
         id: 'CreateUserPayload',

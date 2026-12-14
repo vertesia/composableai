@@ -1,11 +1,6 @@
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { Route404Component } from '@vertesia/ui/router';
 
+/** The not-found page, as a route component for a path no route matches. */
 export function NotFoundView() {
-    const { t } = useUITranslation();
-    return (
-        <div className="text-center pt-32">
-            <h1 className="text-3xl font-bold text-destructive">404</h1>
-            <p className="text-2xl">{t('layout.pageNotFound')}</p>
-        </div>
-    );
+    return <Route404Component />;
 }

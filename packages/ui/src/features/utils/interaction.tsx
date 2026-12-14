@@ -61,10 +61,14 @@ interface InteractionStatusBadgeProps {
 }
 
 export function InteractionStatusBadge({ interaction, className }: InteractionStatusBadgeProps) {
-    let variant: 'success' | 'info' | 'destructive' | 'default' = 'success';
+    let variant: 'success' | 'info' | 'destructive' | 'attention' | 'default' = 'success';
     switch (interaction.status) {
         case InteractionStatus.published:
             variant = 'success';
+            break;
+        // Same as the prompt status badge: a draft is not live yet.
+        case InteractionStatus.draft:
+            variant = 'attention';
             break;
         case InteractionStatus.archived:
             variant = 'destructive';

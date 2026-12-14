@@ -93,7 +93,7 @@ try {
         console.log(`Vercel production function executes from its isolated package: ${entrypoint}`);
     }
 
-    for (const mode of ['central', 'firebase']) {
+    for (const mode of ['central', 'firebase', 'federated']) {
         const publicEnv = {
             DEV: false,
             PROD: true,
@@ -103,13 +103,15 @@ try {
             VITE_VERTESIA_STS_URL: 'https://sts.example.test',
             ...(mode === 'central'
                 ? { VITE_OAUTH_CLIENT_ID: 'vts_installed_app' }
-                : {
-                      VITE_FIREBASE_API_KEY: 'test-public-key',
-                      VITE_FIREBASE_AUTH_DOMAIN: 'test.firebaseapp.com',
-                      VITE_FIREBASE_PROJECT_ID: 'test',
-                      VITE_FIREBASE_APP_ID: 'test-app',
-                      VITE_FIREBASE_MESSAGING_SENDER_ID: '123',
-                  }),
+                : mode === 'federated'
+                  ? { VITE_OIDC_FEDERATION_CONNECTION_ID: 'test-connection' }
+                  : {
+                        VITE_FIREBASE_API_KEY: 'test-public-key',
+                        VITE_FIREBASE_AUTH_DOMAIN: 'test.firebaseapp.com',
+                        VITE_FIREBASE_PROJECT_ID: 'test',
+                        VITE_FIREBASE_APP_ID: 'test-app',
+                        VITE_FIREBASE_MESSAGING_SENDER_ID: '123',
+                    }),
         };
         const bundled = await bundleProbe({
             absWorkingDir: projectPath,
@@ -117,7 +119,12 @@ try {
                 contents: `import { Env } from '@vertesia/ui/env';
                 import { validateLocalAuthConfiguration } from './src/ui/env.ts';
                 validateLocalAuthConfiguration();
-                globalThis.authProbe = { mode: window.AUTH_MODE, oauth: Env.oauth, firebase: Env.firebase };`,
+                globalThis.authProbe = {
+                    mode: window.AUTH_MODE,
+                    oauth: Env.oauth,
+                    firebase: Env.firebase,
+                    federation: Env.federation && Object.keys(Env.federation).sort().join(','),
+                };`,
                 resolveDir: projectPath,
                 loader: 'ts',
             },
@@ -148,12 +155,33 @@ try {
         });
         const window = { location: new URL(`${origin}/app`) };
         window.parent = window;
-        const context = { window, document: {}, URL, console };
+        // The browser globals the SDK's dependencies use when the bundle loads (stream and encoding APIs).
+        const context = {
+            window,
+            document: {},
+            URL,
+            console,
+            TextEncoder,
+            TextDecoder,
+            TransformStream,
+            ReadableStream,
+            WritableStream,
+            AbortController,
+            setTimeout,
+            clearTimeout,
+        };
         runInNewContext(bundled.outputFiles[0].text, context);
-        assert.equal(context.authProbe.mode, mode);
+        // window.AUTH_MODE selects Firebase or the central broker; federated mode starts neither.
+        assert.equal(context.authProbe.mode, mode === 'federated' ? undefined : mode);
         if (mode === 'central') {
             assert.equal(context.authProbe.oauth.clientId, 'vts_installed_app');
             assert.equal(context.authProbe.oauth.redirectUri, `${origin}/app`);
+            assert.equal(context.authProbe.federation, undefined);
+        } else if (mode === 'federated') {
+            // The app signs users in itself: neither the central broker nor Firebase is configured.
+            assert.equal(context.authProbe.oauth, undefined);
+            assert.equal(context.authProbe.firebase, undefined);
+            assert.equal(context.authProbe.federation, 'getToken,onSignOut,signIn');
         } else {
             assert.equal(context.authProbe.oauth, undefined);
             assert.equal(context.authProbe.firebase.projectId, 'test');

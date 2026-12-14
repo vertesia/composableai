@@ -69,6 +69,7 @@ export const OAuthAuthorizationServerMetadataSchema = z
         client_id_metadata_document_supported: z.boolean().optional(),
         authorization_response_iss_parameter_supported: z.boolean().optional(),
         device_authorization_endpoint: z.string().optional(),
+        prompt_values_supported: z.array(z.string()).optional(),
     })
     .meta({ id: 'OAuthAuthorizationServerMetadata' });
 
@@ -92,6 +93,10 @@ const oauthAuthorizeQueryFields = {
     code_challenge_method: z.literal('S256'),
     account_id: z.string().optional(),
     project_id: z.string().optional(),
+    prompt: z.string().optional().meta({
+        description:
+            'OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value.',
+    }),
 };
 
 export const OAuthAuthorizeQuerySchema = z.strictObject(oauthAuthorizeQueryFields).meta({ id: 'OAuthAuthorizeQuery' });
@@ -108,6 +113,16 @@ export const OAuthAuthorizationRequestGeneratedAppSchema = z
         deployment_alias: z.string().optional(),
     })
     .meta({ id: 'OAuthAuthorizationRequestGeneratedApp' });
+
+export const OAuthAutoApprovalSchema = z
+    .strictObject({
+        project_id: z.string(),
+        granted_scopes: z.array(z.string()).meta({
+            description:
+                'The scopes to approve: those requested that the user may grant on this project, never an optional one.',
+        }),
+    })
+    .meta({ id: 'OAuthAutoApproval' });
 
 export const OAuthAuthorizationRequestSchema = z
     .strictObject({
@@ -143,6 +158,10 @@ export const OAuthAuthorizationRequestSchema = z
             description:
                 'False when the authorization server has determined this client may be approved without showing a consent screen. Absent or true means consent must be collected from the user. Granted scopes are clamped to the user permissions by the server in either case, so this controls only whether the user is prompted.',
         }),
+        auto_approve: OAuthAutoApprovalSchema.nullable().optional().meta({
+            description:
+                'The decision of the authorization server for the signed-in user, on an authenticated lookup. An object: the consent page approves the request on this project with these scopes without showing anything. null: the user decides on the consent screen. Absent: the server does not decide (an unauthenticated lookup, or a server that predates this field).',
+        }),
         status: OAuthAuthorizationRequestStatusSchema,
         created_at: z.string(),
         expires_at: z.string(),
@@ -162,6 +181,14 @@ export const OAuthGrantableScopesResponseSchema = z
         requested_permission_scopes: z.array(z.string()),
         grantable_permission_scopes: z.array(z.string()),
         unavailable_permission_scopes: z.array(z.string()),
+        optional_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Permissions the client did not request but may be granted, which the user holds in this project. A consent screen offers them unselected; a grant made without one never includes them.',
+        }),
+        default_permission_scopes: z.array(z.string()).optional().meta({
+            description:
+                'Requested permissions, among the grantable ones, that a consent screen selects by default. Absent or empty: it selects none.',
+        }),
     })
     .meta({ id: 'OAuthGrantableScopesResponse' });
 
@@ -513,6 +540,10 @@ export const OidcFederationConnectionPayloadSchema = z
             description:
                 'Optional restriction on delegable Vertesia permissions, excluding account:admin. Omit to use the user’s current permissions. An explicit list further restricts the grant.',
         }),
+        app_name: z.string().min(1).max(200).nullable().optional().meta({
+            description:
+                'Bind the connection to one app installed in this organization. Exchanged tokens are then entitled to this app only, and users who cannot use the app are refused. On create, omit it or send null for a connection that is not bound to an app. On update, null removes the binding and an omitted field keeps the current one.',
+        }),
         max_token_ttl_seconds: z.number().int().min(30).max(300),
         max_subject_token_age_seconds: z.number().int().min(30).max(86400).optional().meta({
             description:
@@ -522,6 +553,10 @@ export const OidcFederationConnectionPayloadSchema = z
     })
     .meta({ id: 'OidcFederationConnectionPayload' });
 export const OidcFederationConnectionSchema = OidcFederationConnectionPayloadSchema.extend({
+    app_name: z.string().min(1).max(200).optional().meta({
+        description:
+            'The one app this connection is bound to: exchanged tokens are entitled to this app only, and users who cannot use the app are refused. Absent for a connection that is not bound to an app.',
+    }),
     id: federationId,
     account_id: federationId,
     max_subject_token_age_seconds: z.number().int().min(30).max(86400),
@@ -541,7 +576,10 @@ export const OAuthTokenExchangeRequestSchema = z
         client_assertion: z.string().min(1).max(16384).optional(),
         client_assertion_type: z.literal('urn:ietf:params:oauth:client-assertion-type:jwt-bearer').optional(),
         project_id: federationId,
-        resource: z.string().min(1),
+        resource: z.string().min(1).optional().meta({
+            description:
+                "Target OAuth resource. Defaults to the deployment's API base URL or the OAuth tenant's resource.",
+        }),
         scope: z.string().min(1).max(4096).optional().meta({
             description:
                 'Optional space-separated permission subset. Omit to use current user permissions within the connection policy.',

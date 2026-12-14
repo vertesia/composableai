@@ -18,7 +18,10 @@ afterEach(() => {
 });
 
 describe('federation exchange with the real SDK', () => {
-    it.each([undefined, 'content:read'])('posts a credential-free exchange with optional scope %s', async (scope) => {
+    it.each([
+        { resource: undefined, scope: undefined },
+        { resource: 'https://api.example.com/', scope: 'content:read' },
+    ])('posts a credential-free exchange with resource $resource and scope $scope', async ({ resource, scope }) => {
         const requests: Request[] = [];
         const response = {
             access_token: 'scoped-access-token',
@@ -47,8 +50,7 @@ describe('federation exchange with the real SDK', () => {
                 '012345678901234567890124',
                 '--project',
                 '012345678901234567890123',
-                '--resource',
-                'https://api.example.com/',
+                ...(resource ? ['--resource', resource] : []),
                 ...(scope ? ['--scope', scope] : []),
                 '--subject-token-file',
                 '-',
@@ -65,7 +67,7 @@ describe('federation exchange with the real SDK', () => {
             subject_token_type: 'urn:ietf:params:oauth:token-type:jwt',
             federation_connection_id: '012345678901234567890124',
             project_id: '012345678901234567890123',
-            resource: 'https://api.example.com/',
+            ...(resource ? { resource } : {}),
             ...(scope ? { scope } : {}),
         });
         expect(JSON.parse(output.mock.calls[0][0])).toEqual(response);

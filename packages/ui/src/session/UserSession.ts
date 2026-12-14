@@ -5,6 +5,13 @@ import { createContext, useContext } from 'react';
 
 import { getComposableToken } from './auth/composable';
 import { authReturnUrl, centralAuthUrl, mountRootUrl, shouldRedirectToCentralAuth } from './auth/domainRouting';
+import {
+    clearFederatedSession,
+    FederatedSignOutIncompleteError,
+    getFederatedToken,
+    onFederatedSessionEnded,
+    startFederatedSignIn,
+} from './auth/federated';
 import { getFirebaseAuth } from './auth/firebase';
 import {
     gatewayFetch,
@@ -25,11 +32,14 @@ export { LastSelectedAccountId_KEY, LastSelectedProjectId_KEY };
 export interface UserSessionLoginOptions {
     /** Studio-only onboarding; custom apps leave this disabled. */
     loadOnboardingStatus?: boolean;
-    authMethod?: 'token' | 'oauth';
+    authMethod?: SessionAuthMethod;
 }
 
+/** Where the session's Vertesia token comes from: STS issuance, the app's OAuth client, or a federation exchange. */
+type SessionAuthMethod = 'token' | 'oauth' | 'federated';
+
 class UserSession {
-    private authMethod: 'token' | 'oauth' = 'token';
+    private authMethod: SessionAuthMethod = 'token';
     isLoading = true;
     client: VertesiaClient;
     authError?: Error;
@@ -38,6 +48,8 @@ class UserSession {
     lastSelectedAccount?: string | null;
     lastSelectedProject?: string | null;
     onboardingComplete?: boolean;
+    /** How the provider logs a federated session in, so a sign-in from the signed-out page logs in the same way. */
+    federatedLoginOptions: UserSessionLoginOptions = { authMethod: 'federated' };
 
     constructor(client?: VertesiaClient, setSession?: (session: UserSession) => void) {
         if (client) {
@@ -92,6 +104,14 @@ class UserSession {
 
     get rawAuthToken() {
         if (this.authMethod === 'oauth') return getAppOAuthToken();
+        if (this.authMethod === 'federated') {
+            // The app's provider session can change under this page, for example when another tab signs in as
+            // someone else: check each renewed token before anything is sent with it.
+            return getFederatedToken().then((token) => {
+                this.adoptToken(token);
+                return token;
+            });
+        }
         if (usesGatewaySession())
             return Promise.reject(new Error('Gateway session credentials are not available to application JavaScript'));
         return getComposableToken().then((res) => {
@@ -105,18 +125,21 @@ class UserSession {
     }
 
     /**
-     * Adopt a token refreshed for this session. A token for another account or project means the
-     * scope moved under the rendered view, which would then mix data from both: reload so the view
-     * starts over in one scope, and fail the call so nothing is sent with the other scope's token.
+     * Adopt a token refreshed for this session. A token for another user, account or project means the
+     * session moved under the rendered view, which would then mix data from both or send this view's
+     * requests as someone else: reload so the view starts over as one user in one scope, and fail the
+     * call so nothing is sent with the other token.
      */
     private adoptToken(token: string): AuthTokenPayload {
         const next = decodeJWT(token);
         const current = this.authToken;
         // An account-only session gaining a project rendered no project data, so it has nothing to mix.
         const projectChanged = !!current?.project && current.project.id !== next.project?.id;
-        if (current && (current.account?.id !== next.account?.id || projectChanged)) {
-            Env.logger.warn('Auth token scope changed under the session; reloading', {
+        const userChanged = !!current && current.sub !== next.sub;
+        if (current && (userChanged || current.account?.id !== next.account?.id || projectChanged)) {
+            Env.logger.warn('Auth token user or scope changed under the session; reloading', {
                 vertesia: {
+                    user_changed: userChanged,
                     account_id: current.account?.id,
                     project_id: current.project?.id,
                     next_account_id: next.account?.id,
@@ -124,7 +147,7 @@ class UserSession {
                 },
             });
             location.reload();
-            throw new Error('The session account or project changed; reloading');
+            throw new Error('The session user, account or project changed; reloading');
         }
         this.authToken = next;
         return next;
@@ -146,6 +169,11 @@ class UserSession {
             this.setSession?.(this.clone());
             return this.authToken;
         }
+        if (this.authMethod === 'federated') {
+            const payload = this.adoptToken(await getFederatedToken(true));
+            this.setSession?.(this.clone());
+            return payload;
+        }
         const res = await getComposableToken(undefined, undefined, undefined, true);
         const token = res?.rawToken;
         if (!token) {
@@ -161,6 +189,36 @@ class UserSession {
         this.logout();
     }
 
+    /**
+     * Sign in from the signed-out page: start the app's sign-in and, when it completes in the page (a popup, or a
+     * provider SDK that signs in without leaving it), exchange its token and log in. A redirect sign-in leaves the
+     * page, and the provider logs the user in when the app loads again.
+     */
+    async signInFederated(): Promise<void> {
+        if (!(await startFederatedSignIn())) return;
+        try {
+            const token = await getFederatedToken(true);
+            await this.login(token, this.federatedLoginOptions);
+        } catch (error: unknown) {
+            this.isLoading = false;
+            this.authError = error instanceof Error ? error : new Error(String(error));
+        }
+        this.setSession?.(this.clone());
+    }
+
+    /** Drop the federated session's token and user. `error` is what the sign-in screen shows; none on sign-out. */
+    private endFederatedSession(error: Error | undefined) {
+        clearFederatedSession();
+        onFederatedSessionEnded(undefined);
+        this.client.withAuthCallback(undefined);
+        this.client.withUnauthorizedHandler(undefined);
+        this.authToken = undefined;
+        this.authError = error;
+        this.isLoading = false;
+        Env.onLogout?.();
+        this.setSession?.(this.clone());
+    }
+
     getAccount() {
         return this.authToken?.account;
     }
@@ -171,6 +229,21 @@ class UserSession {
         this.authError = undefined;
         this.isLoading = false;
         this.client.withAuthCallback(() => this.authCallback);
+        // A federated token can expire between the check before a request and the server reading it, for
+        // example on a slow clock: renew it once and replay the request instead of failing.
+        // Only a federated login installs the handler, and its logout removes it, so other logins leave the
+        // client as they found it.
+        if (this.authMethod === 'federated') {
+            // The renewed token is checked like any other, so a replay is never sent as another user.
+            this.client.withUnauthorizedHandler(() =>
+                getFederatedToken(true).then((renewed) => {
+                    this.adoptToken(renewed);
+                    return true;
+                }),
+            );
+            // A refused renewal ends this session, so no later request keeps asking for a token.
+            onFederatedSessionEnded((error) => this.endFederatedSession(error));
+        }
         this.authToken = decodeJWT(token);
         console.log(
             `Logging in as ${this.authToken?.name} with account ${this.authToken?.account.name} (${this.authToken?.account.id}, and project ${this.authToken?.project?.name} (${this.authToken?.project?.id})`,
@@ -181,7 +254,9 @@ class UserSession {
         Env.onLogin?.(this.authToken);
 
         if (options.loadOnboardingStatus) {
-            await this.fetchOnboardingStatus();
+            // Not awaited: nothing on the first screen needs it, and waiting held every page's first request back by
+            // one round trip. It handles its own errors and publishes the status through setSession when it lands.
+            void this.fetchOnboardingStatus();
         }
 
         return Promise.resolve();
@@ -216,6 +291,19 @@ class UserSession {
                     this.authError = error instanceof Error ? error : new Error(String(error));
                     this.setSession?.(this.clone());
                 });
+            return;
+        }
+
+        if (this.authMethod === 'federated') {
+            // The identity provider session is the app's: drop the Vertesia token and let the app end it. If the
+            // app cannot, its session could sign the user straight back in: say so, and offer to sign out again.
+            this.endFederatedSession(undefined);
+            void Promise.resolve(Env.federation?.onSignOut?.()).catch((error: unknown) => {
+                Env.logger.warn('Federated sign-out hook failed', { vertesia: { error } });
+                if (this.authToken) return;
+                this.authError = new FederatedSignOutIncompleteError(error);
+                this.setSession?.(this.clone());
+            });
             return;
         }
 
@@ -403,6 +491,7 @@ class UserSession {
         session.lastSelectedAccount = this.lastSelectedAccount;
         session.switchAccount = this.switchAccount;
         session.onboardingComplete = this.onboardingComplete;
+        session.federatedLoginOptions = this.federatedLoginOptions;
         return session;
     }
 }

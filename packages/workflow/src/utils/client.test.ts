@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     getVertesiaClient,
     getVertesiaClientOptions,
+    withWorkflowApiRequestHeaders,
     withWorkflowHttpExecution,
     withWorkflowOperation,
     withWorkflowRequestHeaders,
@@ -227,6 +228,49 @@ function payloadWithToken(authToken: string): WorkflowExecutionBaseParams {
     return { ...payload(), auth_token: authToken };
 }
 
+it('recovers an activity request from its persisted old token without rewriting workflow input', async () => {
+    const claims = {
+        iss: 'https://sts.example',
+        type: PrincipalType.ServiceAccount,
+        trusted_request_identity: true,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+    };
+    const oldToken = tokenWithClaims(claims);
+    const newToken = tokenWithClaims({ ...claims, version: 1 });
+    const input = payloadWithToken(oldToken);
+    const requests: Array<{ id: string | null; auth: string | null; body: string }> = [];
+    let exchanges = 0;
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+        const req = request as Request;
+        if (req.url === 'https://sts.example/token/upgrade') {
+            exchanges++;
+            expect(req.headers.get('authorization')).toBe(`Bearer ${oldToken}`);
+            return Response.json({ token: newToken, token_type: 'Bearer', jwt_version: 1, expires_in: 3600 });
+        }
+        requests.push({
+            id: req.headers.get('x-request-id'),
+            auth: req.headers.get('authorization'),
+            body: await req.text(),
+        });
+        return req.headers.get('authorization') === `Bearer ${newToken}`
+            ? Response.json({ ok: true })
+            : Response.json({ errorCode: 'TOKEN_VERSION_TOO_OLD' }, { status: 401 });
+    });
+    try {
+        await mockEnvironment().run(async () => {
+            const client = getVertesiaClient(input);
+            await expect(client.store.post('/write', { payload: { name: 'document' } })).resolves.toEqual({ ok: true });
+        });
+        expect(exchanges).toBe(1);
+        expect(requests).toHaveLength(2);
+        expect(requests[0].id).toMatch(/^workflow:operation:/);
+        expect(requests[1]).toEqual({ ...requests[0], auth: `Bearer ${newToken}` });
+        expect(input.auth_token).toBe(oldToken);
+    } finally {
+        fetch.mockRestore();
+    }
+});
+
 describe('workflow client token server URL resolution', () => {
     const resolveTokenServerUrl = (claims: Record<string, unknown>) =>
         getVertesiaClientOptions(payloadWithToken(tokenWithClaims(claims))).tokenServerUrl;
@@ -294,8 +338,7 @@ function mockEnvironment(info?: ConstructorParameters<typeof MockActivityEnviron
     return {
         run<P extends unknown[], R>(activity: (...parameters: P) => Promise<R>, ...args: P): Promise<R> {
             const scoped = (...parameters: P) => withWorkflowHttpExecution(() => activity(...parameters));
-            // Temporal's result type is a separate generic and is not inferred from its function constraint.
-            return environment.run<P, R, typeof scoped>(scoped, ...args);
+            return environment.run(scoped, ...args);
         },
         cancel: () => environment.cancel(),
     };
@@ -500,5 +543,42 @@ describe('withWorkflowRequestHeaders', () => {
         expect(bundled.getVertesiaClient).not.toBe(getVertesiaClient);
         const client = withWorkflowRequestHeaders({ 'x-example': 'value' }, () => bundled.getVertesiaClient(payload));
         expect(client.headers['x-example']).toBe('value');
+    });
+});
+
+describe('withWorkflowApiRequestHeaders', () => {
+    const payload = {
+        account_id: 'account',
+        project_id: 'project',
+        auth_token: TOKEN,
+        config: { studio_url: 'https://studio.example', store_url: 'https://store.example' },
+        vars: {},
+    } as WorkflowExecutionBaseParams;
+
+    it('adds the headers to both the API and the content store clients created inside it, and only those', () => {
+        const client = withWorkflowApiRequestHeaders({ 'x-example': 'value' }, () => getVertesiaClient(payload));
+        expect(client.headers['x-example']).toBe('value');
+        expect(client.store.headers['x-example']).toBe('value');
+        const outside = getVertesiaClient(payload);
+        expect(outside.headers).not.toHaveProperty(['x-example']);
+        expect(outside.store.headers).not.toHaveProperty(['x-example']);
+    });
+
+    it('keeps the API-only headers off the content store', () => {
+        const client = withWorkflowApiRequestHeaders({ 'x-both': 'both' }, () =>
+            withWorkflowRequestHeaders({ 'x-api': 'api' }, () => getVertesiaClient(payload)),
+        );
+        expect(client.headers).toMatchObject({ 'x-both': 'both', 'x-api': 'api' });
+        expect(client.store.headers['x-both']).toBe('both');
+        expect(client.store.headers).not.toHaveProperty(['x-api']);
+    });
+
+    it('reaches a second copy of this module, as a worker loads with its bundled activities', async () => {
+        vi.resetModules();
+        const bundled = await import('./client.js');
+        const client = withWorkflowApiRequestHeaders({ 'x-example': 'value' }, () =>
+            bundled.getVertesiaClient(payload),
+        );
+        expect(client.store.headers['x-example']).toBe('value');
     });
 });

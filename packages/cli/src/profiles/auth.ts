@@ -113,18 +113,30 @@ async function refreshProfileAccessTokenUnlocked(
     return result;
 }
 
+export interface RefreshProfileAuthenticationOptions {
+    projectId?: string;
+    /**
+     * `false` only renews the stored sign-in: when that is not possible, throw instead of starting an interactive
+     * sign-in, which opens a browser. For callers with nobody at the screen.
+     */
+    browser?: boolean;
+}
+
 export async function refreshProfileAuthentication(
     profileName: string,
     onResult?: OnResultCallback,
     signal?: AbortSignal,
-    options: {
-        projectId?: string;
-    } = {},
+    options: RefreshProfileAuthenticationOptions = {},
 ): Promise<ConfigResult | undefined> {
     const profile = config.getProfile(profileName);
     if (!profile) {
         throw new Error(`Profile ${profileName} not found.`);
     }
+    const withoutBrowser = (reason: string) =>
+        new Error(
+            `Could not renew the sign-in of profile "${profileName}" without a browser: ${reason} ` +
+                `Run \`vertesia auth login ${profileName}\` to sign in again.`,
+        );
 
     try {
         const refreshed = await refreshProfileAccessToken(profile, onResult, options);
@@ -138,13 +150,25 @@ export async function refreshProfileAuthentication(
         if (options.projectId) {
             throw error;
         }
-        console.error(error instanceof Error ? error.message : String(error));
+        const message = error instanceof Error ? error.message : String(error);
+        if (options.browser === false) throw withoutBrowser(message);
+        console.error(message);
         console.error('Falling back to interactive authentication.');
+    }
+    if (options.browser === false) {
+        throw withoutBrowser('it has no stored refresh token, or cannot renew one for this endpoint.');
     }
 
     if (options.projectId) {
         throw new Error(
             'Project switching requires a stored OAuth refresh token. Run `vertesia auth refresh` without --project to authenticate again.',
+        );
+    }
+    if (canUseOAuthProfile(profile) && !(await readAuthBundle(profile.name))?.refreshToken) {
+        // Without this, a refresh that opens the browser looks like the CLI ignoring the stored login.
+        console.log(
+            `Profile "${profileName}" has no stored refresh token, so it has to sign in again. ` +
+                'Tick "Renew access" on the approval page to let this profile renew itself from now on.',
         );
     }
 
@@ -167,9 +191,7 @@ function logRefreshSuccess(profileName: string, result: ConfigResult): void {
 export async function refreshCurrentProfileAuthentication(
     onResult?: OnResultCallback,
     signal?: AbortSignal,
-    options: {
-        projectId?: string;
-    } = {},
+    options: RefreshProfileAuthenticationOptions = {},
 ): Promise<ConfigResult | undefined> {
     if (!config.current) {
         console.log('No profile is selected. Run `vertesia profiles use <name>` to select a profile');

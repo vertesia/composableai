@@ -88,14 +88,22 @@ update_package_versions() {
   pnpm -r --filter "./packages/**" --filter "./libraries/jst" exec npm pkg set "releaseIdentity=$RELEASE_IDENTITY" --json
 }
 
+create_plugin_published() {
+  [[ " ${PUBLISHED_PACKAGES} " == *" @vertesia/create-plugin "* ]]
+}
+
 publish_packages() {
   echo "=== Publishing composableai packages ==="
 
-  local create_plugin_dir="" pkg_name
+  local create_plugin_dir="" cli_dir="" pkg_name
   while IFS= read -r pkg_dir; do
     pkg_name=$(basename "$pkg_dir")
     if [ "$pkg_name" = "create-plugin" ]; then
       create_plugin_dir="$pkg_dir"
+      continue
+    fi
+    if [ "$pkg_name" = "cli" ]; then
+      cli_dir="$pkg_dir"
       continue
     fi
     publish_package "$pkg_dir"
@@ -104,8 +112,13 @@ publish_packages() {
   # create-plugin is the cohort manifest: its templateVersions map points to the
   # exact package versions appgen consumes. Publish it last, and only after every
   # dependency succeeded, so its track tag never advertises an incomplete cohort.
+  # The CLI depends on create-plugin at this exact version, so it follows it: a
+  # partial release never publishes a CLI that npm cannot install.
   if [ -z "${PUBLISH_FAILURES// /}" ] && [ -n "$create_plugin_dir" ]; then
     publish_package "$create_plugin_dir"
+    if [ -z "${PUBLISH_FAILURES// /}" ] && [ -n "$cli_dir" ]; then
+      publish_package "$cli_dir"
+    fi
   elif [ -z "$create_plugin_dir" ]; then
     PUBLISH_FAILURES="${PUBLISH_FAILURES} create-plugin-missing"
   fi
@@ -178,7 +191,7 @@ write_package_summary_rows() {
       status="failed"
     elif [[ " ${PUBLISHED_PACKAGES} " == *" ${package_name} "* ]]; then
       [ "$DRY_RUN" = "true" ] && status="planned" || status="published"
-    elif [ "$pkg_name" = "create-plugin" ] && [ "$PUBLISH_STATUS" = "partial" ]; then
+    elif { [ "$pkg_name" = "create-plugin" ] || [ "$pkg_name" = "cli" ]; } && [ "$PUBLISH_STATUS" = "partial" ]; then
       status="withheld"
     else
       status="not attempted"
@@ -269,7 +282,11 @@ EOF
     if [ "$DRY_RUN" = "true" ]; then
       partial_effect="The dry run failed before a complete cohort could be validated. No npm tag was changed."
     else
-      partial_effect="Successfully published packages already moved on \`${npm_tag}\`, but \`@vertesia/create-plugin\` was withheld."
+      if create_plugin_published; then
+        partial_effect="Successfully published packages, \`@vertesia/create-plugin\` included, already moved on \`${npm_tag}\`, but \`@vertesia/cli\` failed."
+      else
+        partial_effect="Successfully published packages already moved on \`${npm_tag}\`, but \`@vertesia/create-plugin\` was withheld."
+      fi
       if [ "$RELEASE_TYPE" = "snapshot" ]; then
         partial_effect="${partial_effect} The snapshot version bump was not pushed."
       else
@@ -452,7 +469,11 @@ publish_packages
 if [ -n "${PUBLISH_FAILURES// /}" ]; then
   PUBLISH_STATUS="partial"
   echo "=== Packages that FAILED to publish:${PUBLISH_FAILURES} ==="
-  echo "@vertesia/create-plugin was not published, so AppGen will not advertise this incomplete cohort."
+  if create_plugin_published; then
+    echo "@vertesia/create-plugin was published, so AppGen advertises this cohort; @vertesia/cli was not."
+  else
+    echo "@vertesia/create-plugin was not published, so AppGen will not advertise this incomplete cohort."
+  fi
   write_github_summary
   write_github_outputs
   exit 1

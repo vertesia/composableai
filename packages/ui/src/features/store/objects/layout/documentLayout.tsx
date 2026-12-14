@@ -39,15 +39,18 @@ export function DocumentTableView({
                 <tr>
                     {selection && (
                         <th>
-                            <input type="checkbox" onChange={toggleAll} />
+                            <input type="checkbox" aria-label={t('store.selectAllObjects')} onChange={toggleAll} />
                         </th>
                     )}
                     {columns.map((col) => (
                         <th key={col.name}>{col.name}</th>
                     ))}
+                    <th className="w-8">
+                        <span className="sr-only">{t('store.selectedColumn')}</span>
+                    </th>
                 </tr>
             </THead>
-            <TBody isLoading={isLoading} columns={columns.length + 1}>
+            <TBody isLoading={isLoading} columns={columns.length + 1 + (selection ? 1 : 0)}>
                 {objects?.map((obj: ContentObjectItem) => {
                     const isHighlighted = highlightRow?.(obj);
                     return (
@@ -64,7 +67,12 @@ export function DocumentTableView({
                                     <input
                                         checked={selection.isSelected(obj.id)}
                                         type="checkbox"
-                                        className={`${!selection.isSelected(obj.id) ? 'hidden group-hover:block' : ''}`}
+                                        aria-label={t('store.selectObject', { name: obj.name || obj.id })}
+                                        className={
+                                            !selection.isSelected(obj.id)
+                                                ? 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 focus-visible:opacity-100'
+                                                : ''
+                                        }
                                         onChange={(ev: ChangeEvent<HTMLInputElement>) => onSelectionChange(obj, ev)}
                                     />
                                 </td>
@@ -78,7 +86,7 @@ export function DocumentTableView({
                 })}
                 {objects.length === 0 && (
                     <tr>
-                        <td colSpan={columns.length + (selection ? 1 : 0)} className="text-center">
+                        <td colSpan={columns.length + 1 + (selection ? 1 : 0)} className="text-center">
                             {t('store.noObjectsDragAndDrop')}
                         </td>
                     </tr>

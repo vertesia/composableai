@@ -59,6 +59,7 @@ export type OAuthDeviceAuthorizationResponse = Wire.OAuthDeviceAuthorizationResp
 export type OAuthTokenResponse = Wire.OAuthTokenResponse;
 
 export type OAuthAuthorizationRequestGeneratedApp = Wire.OAuthAuthorizationRequestGeneratedApp;
+export type OAuthAutoApproval = Wire.OAuthAutoApproval;
 
 export type OAuthLoginPayload = Wire.OAuthLoginPayload;
 export type OAuthLoginDecisionResponse = Wire.OAuthLoginDecisionResponse;

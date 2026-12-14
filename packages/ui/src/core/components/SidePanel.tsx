@@ -4,6 +4,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { Portal } from './Portal.js';
 import { Button } from './shadcn/button';
+import { TabLinksContext } from './shadcn/tabsLinkScope';
 
 interface SidePanelProps {
     isOpen: boolean;
@@ -137,7 +138,11 @@ export function SidePanel({
                                                         contentClassName ?? 'flex-1 overflow-auto px-2 sm:px-4 py-4'
                                                     }
                                                 >
-                                                    <div className="w-full h-full flex-1 flex flex-col">{children}</div>
+                                                    <div className="w-full h-full flex-1 flex flex-col">
+                                                        <TabLinksContext.Provider value={false}>
+                                                            {children}
+                                                        </TabLinksContext.Provider>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>

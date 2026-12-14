@@ -92,5 +92,6 @@ export {
     isLocalhostAgentChatPlaybackEnabled,
 } from './playback';
 export * from './SkillWidgetProvider';
+export { getInstalledToolAppsShared, retrieveAgentRunShared } from './sharedReads';
 export { VegaLiteChart } from './VegaLiteChart';
 export * from './WaitingMessages';

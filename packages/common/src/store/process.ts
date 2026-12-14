@@ -47,6 +47,10 @@ export interface BranchNodeBranchDefinition {
 
 export type HumanTaskDefinition = Wire.HumanTaskDefinition;
 
+export type A2AInputRequiredPolicy = Wire.A2AInputRequiredPolicy;
+
+export type A2ANodeConfig = Wire.A2ANodeConfig;
+
 export type ProcessNodeReturnsDefinition = Wire.ProcessNodeReturnsDefinition;
 
 export type ParallelCollectDefinition = Wire.ParallelCollectDefinition;
@@ -76,7 +80,10 @@ export interface NodeDefinition extends ProcessModelSelection {
     tool?: string;
     /** Named entry in process resources.scripts for script nodes. */
     script?: string;
-    /** Script execution timeout in seconds. Defaults to 300 and is capped at 600. */
+    /**
+     * Timeout in seconds. Script nodes: execution timeout, default 300, capped at 600. `a2a` nodes: one deadline
+     * across waiting on the remote agent and on people, default 3600, capped at 604800.
+     */
     timeout?: number;
     interaction?: string;
     process?: string;
@@ -121,6 +128,8 @@ export interface NodeDefinition extends ProcessModelSelection {
     /** Process-owned successful-tool phases and completion behavior for this agent node. */
     agent_policy?: ProcessAgentExecutionPolicy;
     task?: HumanTaskDefinition;
+    /** Configuration of an `a2a` node: the remote agent to delegate to. */
+    a2a?: A2ANodeConfig;
     foreach?: string;
     as?: string;
     item_id?: string;

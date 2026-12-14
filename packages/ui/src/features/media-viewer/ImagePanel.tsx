@@ -2,15 +2,22 @@ import { ContentNature, type ContentObject, ImageRenditionFormat } from '@vertes
 import { Button, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { WEB_SUPPORTED_IMAGE_FORMATS } from './formats.js';
+import { SvgFrame } from './SvgFrame.js';
+
+const SVG_MIME = 'image/svg+xml';
 
 interface ImagePanelProps {
     /** Direct signed URL — used as-is, no resolution. */
     url?: string;
     /** Storage path; resolved via `client.files.getDownloadUrl`. */
     source?: string;
-    /** ContentObject — tries the JPEG rendition first, falls back to the original if web-supported. */
+    /**
+     * ContentObject — an SVG is shown as the document itself; anything else tries the JPEG rendition
+     * first and falls back to the original if web-supported.
+     */
     object?: ContentObject;
     /** Extra classes for the wrapper. */
     className?: string;
@@ -35,13 +42,21 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
     const { t } = useUITranslation();
     const [failed, setFailed] = useState(false);
     const { client } = useUserSession();
+    const browserFileUrl = useBrowserFileUrl(client.files, source ?? object?.content?.source ?? url);
     const [imageUrl, setImageUrl] = useState<string | undefined>(url);
     const [isLoading, setIsLoading] = useState<boolean>(!url && (!!source || !!object));
+    // The text of an SVG object, shown live, unless it turned out not to be showable that way.
+    const [svg, setSvg] = useState<string>();
+    const [svgUnusable, setSvgUnusable] = useState(false);
+    const svgFailed = useCallback(() => {
+        setSvg(undefined);
+        setSvgUnusable(true);
+    }, []);
 
     useEffect(() => {
         let active = true;
         setFailed(false);
-        if (url) {
+        if (url && !client.files.isAuthenticatedDownloadUrl?.(url)) {
             setImageUrl(url);
             setIsLoading(false);
             return;
@@ -51,9 +66,15 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
 
         const load = async () => {
             try {
+                if (url) {
+                    const resolved = await browserFileUrl({ url });
+                    if (active) setImageUrl(resolved);
+                    return;
+                }
                 if (source) {
                     const downloadUrl = await client.files.getDownloadUrl(source);
-                    if (active) setImageUrl(downloadUrl.url);
+                    const resolved = await browserFileUrl(downloadUrl);
+                    if (active) setImageUrl(resolved);
                     return;
                 }
 
@@ -65,6 +86,17 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
 
                 const isOriginalWebSupported = mime && WEB_SUPPORTED_IMAGE_FORMATS.includes(mime);
 
+                // The rendition of an SVG is drawn without the fonts it imports, so show the document.
+                if (mime === SVG_MIME && object.content?.source && !svgUnusable) {
+                    try {
+                        const text = await new Response(await client.files.downloadFile(object.content.source)).text();
+                        if (active) setSvg(text);
+                        return;
+                    } catch {
+                        // fall through to the rendition
+                    }
+                }
+
                 try {
                     const rendition = await client.objects.getRendition(object.id, {
                         format: ImageRenditionFormat.jpeg,
@@ -72,7 +104,8 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
                         sign_url: true,
                     });
                     if (rendition.status === 'found' && rendition.renditions?.length) {
-                        if (active) setImageUrl(rendition.renditions[0]);
+                        const resolved = await browserFileUrl({ url: rendition.renditions[0] });
+                        if (active) setImageUrl(resolved);
                         return;
                     }
                 } catch {
@@ -81,7 +114,8 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
 
                 if (isOriginalWebSupported && object.content?.source) {
                     const downloadUrl = await client.files.getDownloadUrl(object.content.source);
-                    if (active) setImageUrl(downloadUrl.url);
+                    const resolved = await browserFileUrl(downloadUrl);
+                    if (active) setImageUrl(resolved);
                 } else if (active) {
                     setFailed(true);
                 }
@@ -92,7 +126,7 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
             }
         };
 
-        if (source || object) {
+        if (url || source || object) {
             setIsLoading(true);
             void load();
         } else {
@@ -101,7 +135,7 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
         return () => {
             active = false;
         };
-    }, [url, source, object, client]);
+    }, [url, source, object, client, browserFileUrl, svgUnusable]);
 
     if (isLoading) {
         return (
@@ -119,6 +153,17 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
                     {t('agent.retry')}
                 </Button>
             </div>
+        );
+    }
+
+    if (svg) {
+        return (
+            <SvgFrame
+                xml={svg}
+                title={object?.name ?? t('intakePolicy.option.image')}
+                className={className}
+                onError={svgFailed}
+            />
         );
     }
 

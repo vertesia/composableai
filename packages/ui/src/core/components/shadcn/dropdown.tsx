@@ -2,6 +2,7 @@ import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '../libs/utils';
+import { Button, type ButtonProps } from './button';
 
 const HoverMenuContext = React.createContext(false);
 
@@ -241,6 +242,8 @@ export {
 // High-level convenience components
 
 const alignMap = { left: 'start', center: 'center', right: 'end' } as const;
+/** The `p-1.5` of the span around a dropdown trigger, in pixels. */
+const TRIGGER_WRAPPER_PADDING = 6;
 
 interface DropdownProps {
     trigger: React.ReactNode;
@@ -274,6 +277,29 @@ export function Dropdown({ trigger, children, align = 'right', hover }: Dropdown
                     </div>
                 )}
             </div>
+        );
+    }
+
+    // A Button trigger becomes the menu trigger itself, so the focusable control carries the menu semantics. The
+    // span stays for layout; the menu is offset by its padding so it opens where it did when the span triggered it.
+    if (React.isValidElement<ButtonProps>(trigger) && trigger.type === Button) {
+        const { disabled, isDisabled, isLoading } = trigger.props;
+        return (
+            <DropdownMenu>
+                <span className="-m-1.5 flex items-center p-1.5">
+                    <DropdownMenuTrigger asChild disabled={!!(disabled || isDisabled || isLoading)}>
+                        {trigger}
+                    </DropdownMenuTrigger>
+                </span>
+                <DropdownMenuContent
+                    align={alignMap[align]}
+                    sideOffset={4 + TRIGGER_WRAPPER_PADDING}
+                    alignOffset={align === 'center' ? 0 : -TRIGGER_WRAPPER_PADDING}
+                    className="w-max"
+                >
+                    {children}
+                </DropdownMenuContent>
+            </DropdownMenu>
         );
     }
 

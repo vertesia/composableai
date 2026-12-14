@@ -1,0 +1,128 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { renderWithProviders } from '../../../../__tests__/test-utils.js';
+import { FilterBar, FilterBtn, FilterProvider } from './filterBar';
+import type { Filter, FilterGroup } from './types';
+
+const groups: FilterGroup[] = [
+    {
+        name: 'status',
+        placeholder: 'Status',
+        type: 'select',
+        options: [
+            { value: 'running', label: 'running' },
+            { value: 'failed', label: 'failed' },
+        ],
+    },
+    { name: 'name', placeholder: 'Name', type: 'text' },
+];
+
+function Harness({ initial = [] }: { initial?: Filter[] }) {
+    const [filters, setFilters] = useState<Filter[]>(initial);
+    return (
+        <FilterProvider filters={filters} setFilters={setFilters} filterGroups={groups} inModal>
+            <FilterBtn />
+            <FilterBar />
+            <output data-testid="filters">{JSON.stringify(filters.map((f) => f.name))}</output>
+        </FilterProvider>
+    );
+}
+
+beforeAll(() => {
+    // cmdk scrolls the selected item into view; jsdom does not implement it.
+    Element.prototype.scrollIntoView ??= () => undefined;
+});
+
+describe('FilterBtn', () => {
+    it('opens with the keyboard and lets arrow keys and Enter pick a filter', async () => {
+        const user = userEvent.setup();
+        renderWithProviders(<Harness />);
+
+        screen.getByRole('combobox', { name: 'Filter' }).focus();
+        await user.keyboard('{Enter}');
+
+        // The first view lists the filters; focus must be where cmdk listens for keys.
+        await screen.findByRole('option', { name: 'Status' });
+        await user.keyboard('{ArrowDown}');
+        expect(screen.getByRole('option', { name: 'Name' }).getAttribute('aria-selected')).toBe('true');
+        await user.keyboard('{ArrowUp}{Enter}');
+
+        // Enter opened the Status view, whose search input takes focus.
+        expect(await screen.findByRole('option', { name: 'running' })).toBeTruthy();
+    });
+
+    it('closes after a filter is applied', async () => {
+        const user = userEvent.setup();
+        renderWithProviders(<Harness />);
+
+        await user.click(screen.getByRole('combobox', { name: 'Filter' }));
+        await user.click(await screen.findByRole('option', { name: 'Name' }));
+        const input = await screen.findByRole('textbox');
+        await user.type(input, 'report{Enter}');
+
+        expect(screen.getByTestId('filters').textContent).toBe('["name"]');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+});
+
+describe('FilterBar chips', () => {
+    it('renders the value chip as a real button and names the remove button', async () => {
+        renderWithProviders(
+            <Harness
+                initial={[{ name: 'status', placeholder: 'Status', type: 'select', value: [{ value: 'running' }] }]}
+            />,
+        );
+
+        const remove = screen.getByRole('button', { name: 'Remove Status filter' });
+        const chip = screen.getByRole('button', { name: /running/ });
+        expect(chip.tagName).toBe('BUTTON');
+        expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(chip.tabIndex).toBe(0);
+
+        fireEvent.click(remove);
+        await waitFor(() => expect(screen.getByTestId('filters').textContent).toBe('[]'));
+    });
+});
+
+describe('FilterProvider URL sync', () => {
+    function UrlHarness({ value }: { value: string }) {
+        const [filters, setFilters] = useState<Filter[]>([]);
+        return (
+            <FilterProvider filters={filters} setFilters={setFilters} filterGroups={groups}>
+                <button type="button" onClick={() => setFilters([{ name: 'name', type: 'text', value: [value] }])}>
+                    apply
+                </button>
+            </FilterProvider>
+        );
+    }
+
+    afterEach(() => {
+        window.history.replaceState({}, '', '/');
+    });
+
+    it('keeps writing after the page moves into one of its sub-routes', async () => {
+        window.history.replaceState({}, '', '/reports');
+        renderWithProviders(<UrlHarness value="report" />);
+        // The list settles on its first tab after mounting.
+        window.history.replaceState({}, '', '/reports/recent#list');
+
+        fireEvent.click(screen.getByRole('button', { name: 'apply' }));
+
+        await waitFor(() => expect(new URLSearchParams(window.location.search).get('filters')).toBe('name:report'));
+        expect(window.location.pathname).toBe('/reports/recent');
+        expect(window.location.hash).toBe('#list');
+    });
+
+    it('does not write its filters into another page', async () => {
+        window.history.replaceState({}, '', '/agents/runs');
+        renderWithProviders(<UrlHarness value="report" />);
+        window.history.replaceState({}, '', '/agents/schedules');
+
+        fireEvent.click(screen.getByRole('button', { name: 'apply' }));
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(window.location.search).toBe('');
+    });
+});

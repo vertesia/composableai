@@ -41,6 +41,10 @@ import {
     type ObjectSearchQuery,
     type ObjectSearchResponse,
     type ProjectedContentObjectApiResponse,
+    type ResolveCitationsPayload,
+    type ResolveCitationsResponse,
+    type SearchEvidencePayload,
+    type SearchEvidenceResponse,
     type SetObjectEmbeddingsResponse,
     type SetObjectTextPayload,
     type StartContentObjectExportRequest,
@@ -281,6 +285,27 @@ export class ObjectsApi extends ApiTopic {
         return this.put(`/${id}/text`, {
             payload,
         });
+    }
+
+    /**
+     * Rank the blocks of text of the given documents for a query. Blocks name their page and are cited by
+     * `object_id` and `block_id`; see {@link resolveCitations}. Documents with no text layout are listed in
+     * `unavailable`.
+     */
+    searchEvidence(payload: SearchEvidencePayload): Promise<SearchEvidenceResponse> {
+        return this.post('/evidence/search', { payload });
+    }
+
+    /**
+     * Resolve citations of one document (block IDs, quotes or both) to pages and regions on the PDF the viewer
+     * shows. Access is checked on every call.
+     */
+    resolveCitations(id: string, payload: ResolveCitationsPayload): Promise<ResolveCitationsResponse> {
+        return this.post(`/${encodeURIComponent(id)}/citations/resolve`, { payload });
+    }
+
+    importDriveText(id: string): Promise<ContentObjectTextResponse> {
+        return this.post(`/${encodeURIComponent(id)}/import-drive-text`);
     }
 
     async upload(source: StreamSource | File) {

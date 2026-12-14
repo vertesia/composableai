@@ -5,6 +5,7 @@ export { clearCentralAuthRoundTripMarker, markCentralAuthRoundTripStarted } from
 import { Env } from '@vertesia/ui/env';
 import { generateAuthState } from './authState';
 import { gatewayLoginUrl, usesGatewaySession } from './gateway';
+import { stashInviteLinkSecret } from './inviteLink';
 import { getAppOAuthToken, usesAppOAuth } from './oauth';
 import { usesOidcSignIn } from './oidc';
 
@@ -59,6 +60,8 @@ export function authReturnUrl(): URL {
     const base = new URL(document.baseURI);
     const current = new URL(window.location.href);
     const target = current.pathname.startsWith(base.pathname) ? current : base;
+    // An invitation link's secret stays in this tab rather than travel through the broker's URLs.
+    stashInviteLinkSecret(target);
     target.hash = '';
     return target;
 }
@@ -69,11 +72,12 @@ export function authReturnUrl(): URL {
  * Used for full-reload navigations that intentionally reset to the app root (logout, account /
  * project switch). Building these from a bare `/` drops a gateway-mounted app off its mount and
  * lands on a URL that serves no app; resolving against `document.baseURI` keeps the reload inside
- * the mount. For the Studio UI (no `<base>` element) `document.baseURI` is the origin root, so the
- * behavior is unchanged.
+ * the mount. Without a `<base>` element (the Studio UI) `document.baseURI` is the current page URL,
+ * not the origin root, so the origin root is used instead: otherwise an account switch reloads the
+ * current page, which may need a project the new account does not have.
  */
 export function mountRootUrl(): URL {
-    const url = new URL(document.baseURI);
+    const url = document.querySelector('base[href]') ? new URL(document.baseURI) : new URL('/', document.baseURI);
     url.hash = '';
     url.search = '';
     return url;
@@ -171,6 +175,8 @@ export function isCentralAuthRedirectPending(): boolean {
     if (usesGatewaySession() || usesAppOAuth()) return false;
     if (!shouldRedirectToCentralAuth()) return false;
     if (Env.authTokenProvider) return false;
+    // A federated app signs users in with its own identity provider and never uses the broker.
+    if (Env.federation) return false;
     if (Env.isLocalDev && Env.devAuthToken) return false;
     const hashParams = new URLSearchParams(window.location.hash.substring(1));
     return !(hashParams.get('token') && hashParams.get('state'));

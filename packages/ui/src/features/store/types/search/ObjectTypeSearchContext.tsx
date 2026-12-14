@@ -7,12 +7,16 @@ interface ObjectTypeSearchResult {
     objects: ContentObjectTypeItem[];
     error?: Error;
     isLoading: boolean;
+    hasMore?: boolean;
 }
 
 export class ObjectTypeSearch {
     result = new SharedState<ObjectTypeSearchResult>({ objects: [], isLoading: false });
 
     query: ObjectTypeSearchQuery = {};
+
+    /** Incremented by every request; a response whose id is no longer current belongs to a superseded query. */
+    private requestId = 0;
 
     constructor(
         public client: VertesiaClient | ZenoClient,
@@ -31,6 +35,10 @@ export class ObjectTypeSearch {
         return this.result.value.isLoading;
     }
 
+    get hasMore() {
+        return this.result.value.hasMore ?? false;
+    }
+
     getFilterValue(name: string) {
         return (this.query as Record<string, unknown>)[name];
     }
@@ -41,63 +49,62 @@ export class ObjectTypeSearch {
     }
 
     reset(isLoading = false) {
+        this.requestId++;
         this.result.value = {
             objects: [],
             isLoading,
+            hasMore: true,
         };
     }
 
-    _updateRunningState(value: boolean) {
-        const prev = this.result.value;
-        this.result.value = {
-            objects: prev.objects,
-            isLoading: value,
-            error: prev.error,
-        };
-    }
-
-    async _search(loadMore = false) {
-        if (this.isRunning) {
-            return Promise.resolve(false);
+    async _search(loadMore = false): Promise<boolean> {
+        // A new search supersedes a request in flight; only a next-page load waits for it.
+        if (loadMore && this.isRunning) {
+            return false;
         }
+        const requestId = ++this.requestId;
+        const objects = loadMore ? this.objects : [];
         this.result.value = {
             isLoading: true,
-            objects: loadMore ? this.objects : [],
+            objects,
+            hasMore: loadMore ? this.hasMore : true,
         };
         const limit = this.limit;
-        const offset = this.objects.length;
-        return this.client.types
-            .list({
+        try {
+            const result = await this.client.types.list({
                 limit,
-                offset,
+                offset: objects.length,
                 query: this.query,
-            })
-            .then(async (result) => {
-                this.result.value = {
-                    isLoading: false,
-                    objects: this.objects.concat(result),
-                };
-                return true;
-            })
-            .catch((err) => {
-                this.result.value = {
-                    error: err,
-                    isLoading: false,
-                    objects: this.objects,
-                };
-                throw err;
             });
+            if (requestId !== this.requestId) {
+                return false;
+            }
+            this.result.value = {
+                isLoading: false,
+                objects: objects.concat(result),
+                hasMore: result.length === limit,
+            };
+            return true;
+        } catch (err: unknown) {
+            if (requestId !== this.requestId) {
+                return false;
+            }
+            this.result.value = {
+                error: err instanceof Error ? err : new Error(String(err)),
+                isLoading: false,
+                objects,
+                hasMore: false,
+            };
+            return false;
+        }
     }
 
     search() {
-        if (this.isRunning) {
-            return Promise.resolve(false);
-        }
         return this._search(false);
     }
 
     loadMore() {
-        if (this.isRunning) {
+        if (this.isRunning || !this.hasMore) {
             return Promise.resolve(false);
         }
         return this._search(true);
