@@ -39,7 +39,8 @@ const LIMITS = {
     maxScratchEntries: 1024,
 };
 const DESCRIPTOR_FIELDS = new Set(['descriptor_version', 'nodejs_compat', 'wasm_modules']);
-const MODULE_PATTERN = /^sandbox-modules\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}\.wasm$/;
+// The hosted rules: a file name of at most 79 characters, so the path fits a 100-byte tar header.
+const MODULE_PATTERN = /^sandbox-modules\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,73}\.wasm$/;
 
 const workerd = createRequire(import.meta.url)('workerd') as { default: string; version: string };
 
@@ -62,12 +63,22 @@ async function loadBundle(): Promise<Bundle> {
         descriptor_version?: unknown;
         nodejs_compat?: unknown;
         wasm_modules?: unknown;
-    };
+    } | null;
+    if (!descriptor || typeof descriptor !== 'object' || Array.isArray(descriptor))
+        throw new Error('lib/server-sandbox.json must hold a JSON object');
     const unknown = Object.keys(descriptor).filter((key) => !DESCRIPTOR_FIELDS.has(key));
     if (descriptor.descriptor_version !== 1 || unknown.length)
         throw new Error(`Unsupported lib/server-sandbox.json: ${raw}`);
-    const names = descriptor.wasm_modules ?? [];
-    if (!Array.isArray(names) || names.length > 8 || names.some((name) => !MODULE_PATTERN.test(String(name))))
+    if (descriptor.nodejs_compat !== undefined && typeof descriptor.nodejs_compat !== 'boolean')
+        throw new Error('lib/server-sandbox.json: nodejs_compat must be true or false');
+    // The same rules the publish check applies: a missing list is empty, anything else must be valid.
+    const names = descriptor.wasm_modules === undefined ? [] : descriptor.wasm_modules;
+    if (
+        !Array.isArray(names) ||
+        names.length > 8 ||
+        new Set(names).size !== names.length ||
+        names.some((name) => typeof name !== 'string' || !MODULE_PATTERN.test(name))
+    )
         throw new Error('lib/server-sandbox.json lists invalid WebAssembly modules');
     const wasmModules = await Promise.all(
         names.map(async (name: string) => ({ name, bytes: await readFile(join('lib', name)) })),
@@ -130,7 +141,12 @@ interface Invocation {
 }
 
 /** The outbound side of one invocation: scratch, platform calls and public fetch, with the hosted limits. */
-function createBroker(session: Record<string, unknown> | null, invocation: Invocation, signal: AbortSignal) {
+function createBroker(
+    session: Record<string, unknown> | null,
+    invocation: Invocation,
+    signal: AbortSignal,
+    terminate: (reason: string) => void,
+) {
     const scratch = new Map<string, { bytes: Buffer; type: string }>();
     let scratchBytes = 0;
     let inFlight = 0;
@@ -197,7 +213,11 @@ function createBroker(session: Record<string, unknown> | null, invocation: Invoc
     };
 
     const forward = async (incoming: IncomingMessage, target: URL, outgoing: ServerResponse) => {
-        if (++invocation.hostCalls > LIMITS.maxHostCalls) throw new Error('Outbound call limit exceeded');
+        if (++invocation.hostCalls > LIMITS.maxHostCalls) {
+            // The hosted runtime ends the invocation here, rather than handing the app an error it could swallow.
+            terminate('outbound call limit exceeded');
+            throw new Error('Outbound call limit exceeded');
+        }
         const body = await readBody(incoming, LIMITS.maxHostBodyBytes);
         const headers = new Headers();
         let url = target;
@@ -300,7 +320,6 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
     const directory = await mkdtemp(join(tmpdir(), 'vertesia-sandbox-'));
     // Ends every outbound call when the invocation ends, as the hosted runtime cancels host calls.
     const lifetime = new AbortController();
-    const broker = createBroker(sessionClaims(), invocation, lifetime.signal);
     const nonce = randomBytes(16).toString('hex');
     const socketPath = join(directory, 'http.sock');
     let child: ReturnType<typeof spawn> | undefined;
@@ -311,6 +330,11 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
         lifetime.abort();
         child?.kill('SIGKILL');
     };
+    const broker = createBroker(sessionClaims(), invocation, lifetime.signal, fail);
+    // A caller that goes away cancels the invocation, as hosted dispatch does.
+    outgoing.once('close', () => {
+        if (!outgoing.writableFinished) fail('caller disconnected');
+    });
     const deadline = setTimeout(() => fail('deadline exceeded'), LIMITS.timeoutMs);
     const call = (path: string, init: { method?: string; headers?: Record<string, string>; body?: Buffer }) =>
         new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>(
@@ -320,7 +344,12 @@ async function invoke(bundle: Bundle, incoming: IncomingMessage, outgoing: Serve
                         socketPath,
                         path,
                         method: init.method ?? 'GET',
-                        headers: { ...init.headers, 'x-workerd-nonce': nonce },
+                        // Node frames a GET, DELETE or OPTIONS body only when told its length.
+                        headers: {
+                            ...init.headers,
+                            ...(init.body?.byteLength ? { 'content-length': String(init.body.byteLength) } : {}),
+                            'x-workerd-nonce': nonce,
+                        },
                     },
                     (res) => {
                         readBody(res, LIMITS.maxBodyBytes).then(

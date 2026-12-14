@@ -51,7 +51,8 @@
             "template",
             "templates",
             "prompt",
-            "raw"
+            "raw",
+            "wasm"
         ],
         "assetsDir": "./dist",
         "widgetConfig": {

@@ -110,16 +110,15 @@ const sandboxRuntimePlugin = {
             const prefixed = args.path.startsWith('node:');
             const name = prefixed ? args.path.slice('node:'.length) : args.path;
             if (!NODE_BUILTINS.has(name)) return undefined;
-            if (!prefixed) {
-                // A browser polyfill installed under the same name (`buffer`, `events`…) is bundled as before.
-                const installed = await b.resolve(args.path, {
-                    kind: args.kind,
-                    importer: args.importer,
-                    resolveDir: args.resolveDir,
-                    pluginData: { vertesiaSandbox: true },
-                });
-                if (!installed.errors.length && !installed.external) return installed;
-            }
+            // A browser polyfill installed under the same name (`buffer`, `events`…), or a package's `browser` field
+            // mapping (`"node:crypto": "./shim.js"`), is bundled as before; only an unresolved built-in goes to workerd.
+            const installed = await b.resolve(args.path, {
+                kind: args.kind,
+                importer: args.importer,
+                resolveDir: args.resolveDir,
+                pluginData: { vertesiaSandbox: true },
+            });
+            if (!installed.errors.length && !installed.external) return installed;
             // workerd loads Node built-ins as ES modules: a CommonJS require() of one would stay a dynamic
             // require in the bundle and fail when the sandbox loads it.
             if (args.kind === 'require-call')

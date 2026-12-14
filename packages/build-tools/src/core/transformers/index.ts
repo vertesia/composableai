@@ -28,3 +28,4 @@ export {
     templateTransformer,
 } from './template.js';
 export { templateCollectionTransformer } from './template-collection.js';
+export { wasmTransformer } from './wasm.js';

@@ -71,7 +71,7 @@ describe('wasmModulePlugin', () => {
             rmSync(root, { recursive: true, force: true });
         }
     });
-    it('loads a .wasm import made by an installed package, which Vite leaves to Node', async () => {
+    it('loads a .wasm import made by an installed package listed in ssr.noExternal', async () => {
         const root = mkdtempSync(join(tmpdir(), 'wasm-module-package-'));
         const pkg = join(root, 'node_modules', 'adder');
         mkdirSync(pkg, { recursive: true });
@@ -90,6 +90,7 @@ describe('wasmModulePlugin', () => {
             configFile: false,
             logLevel: 'silent',
             server: { middlewareMode: true, hmr: false, ws: false },
+            ssr: { noExternal: ['adder'] },
             plugins: [wasmModulePlugin()],
         });
         try {

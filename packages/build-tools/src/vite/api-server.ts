@@ -26,9 +26,7 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import * as nodeModule from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { getRequestListener } from '@hono/node-server';
 import type { Plugin, ViteDevServer } from 'vite';
 import { vertesiaDevServerPlugin } from './dev-server.js';
@@ -148,14 +146,15 @@ export function apiServerPlugin(options: ApiServerPluginOptions = {}): Plugin[] 
  * Loads a `.wasm` import of the tool server as a compiled `WebAssembly.Module` under `ssrLoadModule`, the way the
  * template's service builds do: the Vertesia sandbox declares the file as a WebAssembly module, and the Node build
  * inlines it. Vite's own handling only covers `?init` imports in browser code.
+ *
+ * Vite leaves installed packages to Node, which loads a `.wasm` file as an instance with named exports. A package
+ * whose own code default-imports a `.wasm` file the sandbox way goes in the app's `ssr.noExternal`, so it reaches
+ * this hook; every other package keeps Node's own loading.
  */
 export function wasmModulePlugin(): Plugin {
     return {
         name: 'vertesia-wasm-module',
         enforce: 'pre',
-        configResolved() {
-            registerNodeWasmModuleHook();
-        },
         load(id, options) {
             if (!options?.ssr) return null;
             const file = id.replace(/\?module$/, '');
@@ -166,32 +165,6 @@ export function wasmModulePlugin(): Plugin {
             ].join('\n');
         },
     };
-}
-
-let nodeWasmModuleHookRegistered = false;
-
-/**
- * Vite leaves installed packages to Node, so a package's own `import engine from './engine.wasm'` never reaches the
- * plugin's `load` hook. This Node module hook gives those imports the same default export, a compiled
- * `WebAssembly.Module`, as the service builds, which bundle the package and apply their own WebAssembly loaders.
- */
-export function registerNodeWasmModuleHook(): void {
-    if (nodeWasmModuleHookRegistered || typeof nodeModule.registerHooks !== 'function') return;
-    nodeWasmModuleHookRegistered = true;
-    nodeModule.registerHooks({
-        load(url, context, nextLoad) {
-            const file = url.startsWith('file:') ? fileURLToPath(url.replace(/[?#].*$/, '')) : '';
-            if (!file.endsWith('.wasm')) return nextLoad(url, context);
-            return {
-                format: 'module',
-                shortCircuit: true,
-                source: [
-                    "import { readFileSync } from 'node:fs';",
-                    `export default new WebAssembly.Module(readFileSync(${JSON.stringify(file)}));`,
-                ].join('\n'),
-            };
-        },
-    });
 }
 
 /**

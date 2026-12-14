@@ -431,12 +431,17 @@ the bundle. A version that uses neither has no descriptor and runs exactly as be
   builder copies it to `lib/sandbox-modules/` and the runtime loads it as a module. Compiling
   WebAssembly from bytes at runtime (`WebAssembly.compile`, `instantiate(bytes)`, `instantiateStreaming`)
   stays refused, so a library that fetches or inlines its `.wasm` needs its loader pointed at the
-  imported module. A version may hold up to 8 modules, 16 MiB in total. The Node build and the Vite
-  dev server give the same import a `WebAssembly.Module`, so the code runs unchanged locally.
+  imported module. A version may hold up to 8 modules, 16 MiB in total. The Node build, the Vite
+  dev server and `start` (the `wasm` transformer of `vertesia-build`) give the same import a
+  `WebAssembly.Module`, so the code runs unchanged locally. In the dev server, a package whose own code
+  imports a `.wasm` file this way goes in `ssr.noExternal` of `vite.config.ts`; Vite otherwise leaves it to
+  Node, which loads `.wasm` files as instances. `start` handles `.wasm` files of your own sources only.
 
 These features need a template builder that writes the descriptor (copy
 `src/modules/service/scripts/build-server-esbuild.mjs` from the 1.6 template) and a Vertesia release
 whose runtime advertises them; publishing refuses a version that needs a feature the runtime lacks.
+An older Vertesia release publishes the bundle without its descriptor: a version that needs these
+features and was published before the upgrade must be published again after it.
 
 ### S4. Use `context.scratch` for temporary files
 
