@@ -183,6 +183,7 @@ for local and self-hosted serving. Test every tool-server change with `{{PM_RUN}
 | State between requests | None. Every request starts in a fresh process. Keep state in Store objects or files through `context.getClient()`                            |
 | Background work        | None. Work stops when the response is sent; no timers, queues or long-running loops                                                          |
 | Request time           | Up to 240 s                                                                                                                                  |
+| Request/response size  | 8 MiB each, for the request the app receives and the response it returns                                                                     |
 | Memory                 | About 512 MiB per request                                                                                                                    |
 | Temporary files        | `context.scratch`, private to one request, 128 MiB                                                                                           |
 | Node.js built-ins      | `Buffer`, `crypto`, `stream`, `events`, `util`, `path`, `AsyncLocalStorage`; `node:fs` only for the bundle and a per-request `/tmp`          |

@@ -30,7 +30,8 @@ const NODE_FLAGS = ['nodejs_compat_do_not_populate_process_env'];
 const LIMITS = {
     timeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS || 240_000),
     maxRssBytes: 512 * 1024 * 1024,
-    maxBodyBytes: 12 * 1024 * 1024,
+    // The hosted executor caps the request it hands to the app and the response it takes back at 8 MiB.
+    maxBodyBytes: 8 * 1024 * 1024,
     maxHostCalls: 1024,
     maxConcurrentHostCalls: 2,
     maxHostBodyBytes: 16 * 1024 * 1024,
@@ -170,7 +171,13 @@ function createBroker(session: Record<string, unknown> | null, invocation: Invoc
                 return;
             }
             const bytes = await readBody(incoming, LIMITS.maxScratchBytes);
-            const next = scratchBytes - (existing?.bytes.byteLength ?? 0) + bytes.byteLength;
+            // Re-read after the body arrives: a concurrent write to the same key may have replaced it meanwhile.
+            const replaced = scratch.get(key);
+            if (!replaced && scratch.size >= LIMITS.maxScratchEntries) {
+                outgoing.writeHead(507).end('Scratch storage entry limit exceeded');
+                return;
+            }
+            const next = scratchBytes - (replaced?.bytes.byteLength ?? 0) + bytes.byteLength;
             if (next > LIMITS.maxScratchBytes) {
                 outgoing.writeHead(507).end('Scratch storage quota exceeded');
                 return;

@@ -91,7 +91,7 @@ const SANDBOX_DESCRIPTOR = 'lib/server-sandbox.json';
 const SANDBOX_MODULES = 'lib/sandbox-modules';
 const NODE_BUILTINS = new Set(builtinModules.filter((name) => !name.startsWith('_')));
 const WASM_IMPORT = /\.wasm(\?module)?$/;
-const sandboxFeatures = { nodejs: false, wasmModules: new Map() };
+const sandboxFeatures = { wasmModules: new Map() };
 
 function wasmModuleName(file) {
     const stem =
@@ -132,8 +132,7 @@ const sandboxRuntimePlugin = {
                         },
                     ],
                 };
-            sandboxFeatures.nodejs = true;
-            return { path: `node:${name}`, external: true };
+            return { path: `node:${name}`, external: true, sideEffects: false };
         });
         b.onResolve({ filter: WASM_IMPORT }, async (args) => {
             if (args.pluginData?.vertesiaSandbox) return undefined;
@@ -147,7 +146,7 @@ const sandboxRuntimePlugin = {
             const name = wasmModuleName(resolved.path);
             sandboxFeatures.wasmModules.set(name, resolved.path);
             copyFileSync(resolved.path, resolve('lib', name));
-            return { path: `./${name}`, external: true };
+            return { path: `./${name}`, external: true, sideEffects: false };
         });
     },
 };
@@ -184,7 +183,7 @@ if (sandbox) {
     rmSync(SANDBOX_MODULES, { recursive: true, force: true });
     mkdirSync(SANDBOX_MODULES);
 }
-await build({
+const result = await build({
     entryPoints: sandbox
         ? { 'server-sandbox': 'src/tool-server/server.ts' }
         : {
@@ -200,14 +199,28 @@ await build({
     outdir: 'lib',
     plugins: [plugin, sandbox ? sandboxRuntimePlugin : nodeWasmPlugin],
     logLevel: 'warning',
+    metafile: sandbox,
 });
 if (sandbox) {
+    // Resolution sees imports that tree-shaking later drops, so declare only what the emitted bundle still imports:
+    // an unused feature would make the publish check require a runtime the bundle does not need.
+    const emitted = new Set(
+        Object.values(result.metafile.outputs).flatMap((output) =>
+            output.imports.filter((entry) => entry.external).map((entry) => entry.path),
+        ),
+    );
+    const usesNodejs = [...emitted].some((path) => path.startsWith('node:'));
+    for (const name of sandboxFeatures.wasmModules.keys()) {
+        if (emitted.has(`./${name}`)) continue;
+        sandboxFeatures.wasmModules.delete(name);
+        rmSync(resolve('lib', name), { force: true });
+    }
     const wasmModules = [...sandboxFeatures.wasmModules.keys()].sort();
     if (!wasmModules.length) rmSync(SANDBOX_MODULES, { recursive: true, force: true });
-    if (sandboxFeatures.nodejs || wasmModules.length) {
+    if (usesNodejs || wasmModules.length) {
         const descriptor = {
             descriptor_version: 1,
-            ...(sandboxFeatures.nodejs ? { nodejs_compat: true } : {}),
+            ...(usesNodejs ? { nodejs_compat: true } : {}),
             ...(wasmModules.length ? { wasm_modules: wasmModules } : {}),
         };
         writeFileSync(SANDBOX_DESCRIPTOR, `${JSON.stringify(descriptor, null, 4)}\n`);

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'vite';
@@ -42,21 +42,48 @@ describe('apiServerPlugin runtime configuration marker', () => {
     });
 });
 
+// A WebAssembly module exporting `add(i32, i32) -> i32`.
+const ADD_WASM = Uint8Array.from([
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, 0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f, 0x03, 0x02,
+    0x01, 0x00, 0x07, 0x07, 0x01, 0x03, 0x61, 0x64, 0x64, 0x00, 0x00, 0x0a, 0x09, 0x01, 0x07, 0x00, 0x20, 0x00, 0x20,
+    0x01, 0x6a, 0x0b,
+]);
+
 describe('wasmModulePlugin', () => {
     it('loads a tool-server .wasm import as a compiled WebAssembly module', async () => {
         const root = mkdtempSync(join(tmpdir(), 'wasm-module-plugin-'));
-        // A WebAssembly module exporting `add(i32, i32) -> i32`.
-        writeFileSync(
-            join(root, 'add.wasm'),
-            Uint8Array.from([
-                0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x07, 0x01, 0x60, 0x02, 0x7f, 0x7f, 0x01, 0x7f,
-                0x03, 0x02, 0x01, 0x00, 0x07, 0x07, 0x01, 0x03, 0x61, 0x64, 0x64, 0x00, 0x00, 0x0a, 0x09, 0x01, 0x07,
-                0x00, 0x20, 0x00, 0x20, 0x01, 0x6a, 0x0b,
-            ]),
-        );
+        writeFileSync(join(root, 'add.wasm'), ADD_WASM);
         writeFileSync(
             join(root, 'server.js'),
             "import adder from './add.wasm'; export const sum = new WebAssembly.Instance(adder).exports.add(2, 3);",
+        );
+        const server = await createServer({
+            root,
+            configFile: false,
+            logLevel: 'silent',
+            server: { middlewareMode: true, hmr: false, ws: false },
+            plugins: [wasmModulePlugin()],
+        });
+        try {
+            expect((await server.ssrLoadModule(join(root, 'server.js'))).sum).toBe(5);
+        } finally {
+            await server.close();
+            rmSync(root, { recursive: true, force: true });
+        }
+    });
+    it('loads a .wasm import made by an installed package, which Vite leaves to Node', async () => {
+        const root = mkdtempSync(join(tmpdir(), 'wasm-module-package-'));
+        const pkg = join(root, 'node_modules', 'adder');
+        mkdirSync(pkg, { recursive: true });
+        writeFileSync(join(pkg, 'add.wasm'), ADD_WASM);
+        writeFileSync(
+            join(pkg, 'package.json'),
+            JSON.stringify({ name: 'adder', version: '1.0.0', type: 'module', exports: './index.js' }),
+        );
+        writeFileSync(join(pkg, 'index.js'), "import adder from './add.wasm'; export default adder;");
+        writeFileSync(
+            join(root, 'server.js'),
+            "import adder from 'adder'; export const sum = new WebAssembly.Instance(adder).exports.add(2, 3);",
         );
         const server = await createServer({
             root,
