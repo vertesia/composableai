@@ -32,8 +32,8 @@ In the Azure portal, under Microsoft Entra ID → App registrations:
 The redirect URIs must be on the Web platform. The app's server redeems the sign-in code with the client
 secret, and Entra refuses that for a single-page application's redirect URI (`AADSTS9002327`).
 
-A redirect URI includes the port: if Vite starts on another port because 5173 is taken, the sign-in fails
-until that origin is registered too. For a deployed app, add the same two paths on its origin.
+Entra ignores the port of a `localhost` redirect URI, so the sign-in still works if Vite moves to another port
+because 5173 is taken. For a deployed app, add the same two paths on its origin, which Entra matches exactly.
 
 Then set in `.env.app.local`, which is not committed:
 
@@ -51,7 +51,8 @@ APP_SESSION_STORE=memory
 ## 2. Create the OIDC federation connection
 
 In Studio, open the organization the users belong to, then Settings → Organization → OIDC Federation →
-Create:
+Create. Give the connection a name and turn on **Enabled**: a new connection starts disabled, and a disabled
+connection refuses every sign-in.
 
 | Field              | Value                                                                 |
 | ------------------ | --------------------------------------------------------------------- |
@@ -62,9 +63,13 @@ Create:
 | External ID claim  | `oid`                                                                 |
 | Required claims    | `{"tid": "<tenant-id>"}`                                              |
 | Projects           | turn off **All projects** and select the app's project                |
-| App                | the app's name, once it is registered (step 4), to limit tokens to it |
+| App                | empty for now; see below                                              |
 | Client IDs         | empty, unless you add the confidential client described in the README |
 | Max token TTL      | 300 seconds or less                                                   |
+
+**App** limits exchanged tokens to one app. Set it to the app's name once the app is installed in the
+organization (step 4), if the field is offered. Left empty, tokens from this connection can be used with any
+app of the selected projects.
 
 Use the tenant-specific issuer, never `common` or `organizations`: the issuer is matched exactly, so one
 connection serves one Entra tenant.
@@ -126,11 +131,11 @@ Open `https://localhost:5173/app/` (the page at `/` is the tool server's develop
 
 ## Troubleshooting
 
-| What you see                                                     | Why                                                                                                                                                                                                                    |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `401` on `POST /api/auth/federation/token` with `login_required` | Normal while signed out: the page asks its server whether a session exists, and the browser logs the answer in red.                                                                                                    |
-| `AADSTS50011` (redirect URI mismatch)                            | The origin, including its port, is not registered as a Web redirect URI.                                                                                                                                               |
-| `AADSTS9002327`                                                  | The redirect URI is on the single-page application platform. Move it to Web.                                                                                                                                           |
-| "not accepted" after Microsoft's page                            | The token service refused the exchange; every cause gives the same answer. The token service's log has the reason: issuer, audience or `tid` mismatch, no SCIM user with that `externalId`, or no role on the project. |
-| Access denied on `/app/`                                         | The sign-in worked, but the app isn't installed in the project or the user lacks `app_member`.                                                                                                                         |
-| "Starting auth flow" logged twice                                | React StrictMode runs effects twice in development.                                                                                                                                                                    |
+| What you see                                                     | Why                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `401` on `POST /api/auth/federation/token` with `login_required` | Normal while signed out: the page asks its server whether a session exists, and the browser logs the answer in red.                                                                                                                                            |
+| `AADSTS50011` (redirect URI mismatch)                            | The origin, including its port, is not registered as a Web redirect URI.                                                                                                                                                                                       |
+| `AADSTS9002327`                                                  | The redirect URI is on the single-page application platform. Move it to Web.                                                                                                                                                                                   |
+| "not accepted" after Microsoft's page                            | The token service refused the exchange and gives the same answer for every cause. Check the connection (enabled, issuer, audience = client ID, `tid`, project) and that a SCIM user with `externalId` = the user's `oid` exists and has a role on the project. |
+| Access denied on `/app/`                                         | The sign-in worked, but the app isn't installed in the project or the user lacks `app_member`.                                                                                                                                                                 |
+| "Starting auth flow" logged twice                                | React StrictMode runs effects twice in development.                                                                                                                                                                                                            |

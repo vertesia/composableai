@@ -821,7 +821,7 @@ test('federated sign-in server', async (t) => {
     }
     console.warn = quiet;
 
-    // 15g. APP_OIDC_PROVIDER_SIGN_OUT=false: the sign-out ends this app's session and revokes its refresh token, but
+    // 15h. APP_OIDC_PROVIDER_SIGN_OUT=false: the sign-out ends this app's session and revokes its refresh token, but
     // leaves the provider's session alone, so the page stays in the app. A value other than true or false is refused.
     process.env.APP_OIDC_PROVIDER_SIGN_OUT = 'false';
     ({ state } = await signIn());
@@ -836,6 +836,17 @@ test('federated sign-in server', async (t) => {
     assert.equal((await exchange()).status, 401);
     response = await call('GET', '/api/auth/federation/end-session', { origin: null });
     assert.equal(response.headers.get('location'), `${ORIGIN}/app/`, 'not to the provider');
+    // A sign-out hint issued before the setting changed is used up without going to the provider.
+    delete process.env.APP_OIDC_PROVIDER_SIGN_OUT;
+    ({ state } = await signIn());
+    await finish(state);
+    response = await call('POST', '/api/auth/federation/logout');
+    assert.equal((await response.json()).end_session_url, '/api/auth/federation/end-session');
+    assert.ok(jar.has('__Host-vertesia_fed_logout'), 'a hint for the provider sign-out');
+    process.env.APP_OIDC_PROVIDER_SIGN_OUT = 'false';
+    response = await call('GET', '/api/auth/federation/end-session', { origin: null });
+    assert.equal(response.headers.get('location'), `${ORIGIN}/app/`, 'an earlier hint does not reach the provider');
+    assert.ok(!jar.has('__Host-vertesia_fed_logout'), 'the earlier hint is used up');
     process.env.APP_OIDC_PROVIDER_SIGN_OUT = 'no';
     console.error = () => undefined;
     response = await call('POST', '/api/auth/federation/logout');

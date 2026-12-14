@@ -588,7 +588,7 @@ project or the app) is shown as such, without signing in again in a loop.
 By default the provider's sign-in starts as soon as there is no session, and a sign-out also signs the user out
 of the provider. `VITE_FEDERATION_SIGN_IN=click` waits on the signed-out page until the user clicks its button
 instead, and `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's session ends and its
-refresh token is revoked, but the user stays signed in at the provider, so the next sign-in may not ask for
+refresh token is revoked when the provider offers revocation (best effort), but the user stays signed in at the provider, so the next sign-in may not ask for
 credentials.
 
 For a step-by-step setup with Microsoft Entra ID, see

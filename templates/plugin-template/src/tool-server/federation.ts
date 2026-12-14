@@ -55,8 +55,8 @@ export type { SessionStore, VersionedValue } from './federation-store.js';
  * - `APP_SESSION_SECRET`: at least 32 characters, encrypting the sessions and their cookies. Rotating it signs
  *   everyone out.
  * - `APP_SESSION_MAX_AGE_SECONDS`: how long a session lasts at most (default 12 hours).
- * - `APP_OIDC_PROVIDER_SIGN_OUT`: `false` keeps a sign-out in the app: it ends this app's session and revokes the
- *   refresh token, but leaves the user signed in at the provider, so the next sign-in may not ask for credentials.
+ * - `APP_OIDC_PROVIDER_SIGN_OUT`: `false` keeps a sign-out in the app: it ends this app's session and, where the provider
+ *   offers revocation, revokes its refresh token (best effort), but leaves the user signed in at the provider, so the next sign-in may not ask for credentials.
  *   By default (`true`) the browser also goes through the provider's sign-out.
  * - `APP_PUBLIC_ORIGIN`: the origin the browser uses for this app (`https://app.example.com`). Set it behind a proxy
  *   that ends TLS (Cloud Run, Fly.io, Docker), where the request this server receives is plain HTTP; by default the
@@ -840,7 +840,7 @@ async function logout(c: Context, config: FederationServerConfig) {
 async function endSession(c: Context, config: FederationServerConfig) {
     const home = new URL(DEFAULT_RETURN_PATH, appOrigin(c, config)).toString();
     const hint = await takeLogoutHint(c, config.sessionSecret);
-    if (!hint) return c.redirect(home, 302);
+    if (!hint || !config.providerSignOut) return c.redirect(home, 302);
     if (await signedInAgain(c, config)) return c.redirect(home, 302);
     try {
         const metadata = await providerMetadata(config.issuer);
