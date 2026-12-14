@@ -45,6 +45,7 @@ import type {
     ProjectRef,
     PromoteAppVersionResponse,
     RequireAtLeastOne,
+    SetAppVanityNamePayload,
     SetMcpApiKeyRequest,
     StartAppBuildRequest,
     StartAppBuildResponse,
@@ -237,11 +238,24 @@ export default class AppsApi extends ApiTopic {
     }
 
     /**
-     * Give an app a vanity name in the current project. The name serves what the app's installation in the project
-     * follows. Answers 409 when the name is taken, by another app or project, now or before.
+     * Give an app a vanity name in the current project. Without `deployment_alias` the name serves what the app's
+     * installation in the project follows; with it, the name is pinned to that alias, such as `preview`. Setting a
+     * name again replaces what it serves. Answers 409 when the name is taken, by another app or project, now or before.
+     *
+     * Throws when a pin was asked for and the server is too old to pin names: it then set the name to follow the
+     * installation instead.
      */
-    setVanityName(appId: string, name: string): Promise<AppVanityNameRecord> {
-        return this.put(`/${encodeURIComponent(appId)}/vanity-names/${encodeURIComponent(name)}`);
+    async setVanityName(appId: string, name: string, payload?: SetAppVanityNamePayload): Promise<AppVanityNameRecord> {
+        const path = `/${encodeURIComponent(appId)}/vanity-names/${encodeURIComponent(name)}`;
+        const record: AppVanityNameRecord = await (payload ? this.put(path, { payload }) : this.put(path));
+        if (payload?.deployment_alias !== undefined && record.pinned !== true) {
+            // Detectable only after the write: an older server ignores the body. Say what it did instead.
+            throw new Error(
+                `The server cannot pin vanity names to a deployment alias, so it gave the app '${name}' following ` +
+                    'its installation instead. Remove the name, or set it again once the server supports pins.',
+            );
+        }
+        return record;
     }
 
     /**
