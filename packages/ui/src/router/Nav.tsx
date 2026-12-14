@@ -1,6 +1,6 @@
 import type { MouseEvent, SyntheticEvent } from 'react';
-import { withMountBasename } from './path';
 import { useNavigate, useRouterContext } from './Router';
+import { resolveRouterHref } from './resolveHref';
 
 /**
  * True when the click carries a modifier the browser uses for alternate link behavior
@@ -95,12 +95,11 @@ export function NavLink({
     // target never goes through the router, so its href is already app-absolute.
     const topRouter = router.getTopRouter();
     // The top router navigates to `href` as given, so only a nested navigation needs resolving.
-    const routedHref =
-        isInternalUrl && !isNativeNavigation && !topLevelNav
-            ? (ctx.resolvePath?.(href) ?? router.resolvePath(href))
-            : href;
     const resolvedHref = isInternalUrl
-        ? withMountBasename(!skipStickyParams ? topRouter.navigator.addStickyParams(routedHref) : routedHref)
+        ? resolveRouterHref(ctx, href, {
+              nested: !isNativeNavigation && !topLevelNav,
+              stickyParams: !skipStickyParams,
+          })
         : href;
     const _onClick = (ev: MouseEvent) => {
         if (ev.defaultPrevented || isAnchorOrEmpty) {

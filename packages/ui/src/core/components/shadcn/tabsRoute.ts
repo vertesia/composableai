@@ -15,6 +15,8 @@ export interface TabsRoute {
     /** Path that matched the route, e.g. `/settings/keys`. */
     matchedRoutePath: string;
     navigate: (to: string, options?: { replace?: boolean; keepHistoryChain?: boolean }) => void;
+    /** Browser URL that `navigate(to)` reaches, for a tab's `<a href>`. Optional: older routers don't provide it. */
+    resolveHref?: (to: string) => string;
 }
 
 export const TabsRouteContext = React.createContext<TabsRoute | undefined>(undefined);
