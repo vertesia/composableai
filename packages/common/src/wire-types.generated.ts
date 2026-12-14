@@ -2476,6 +2476,11 @@ export type MigrationListResponse = {
         name: string;
     }[];
 };
+export type ComparisonCandidateModel = {
+    environment: string;
+    model: string;
+    effort?: ReasoningEffort | undefined;
+};
 export type ComparisonExperimentId = string;
 export type ComparisonExperimentMode = 'e2e_replay' | 'turn_compare' | 'auto';
 export type ComparisonVerdictOutcome = 'candidate_win' | 'tie' | 'baseline_win' | 'error' | 'skipped';
@@ -2494,7 +2499,10 @@ export type CreateComparisonExperimentPayload = {
     name: string;
     description?: string | undefined;
     enabled?: boolean | undefined;
-    candidate_profile_id: InferenceProfileId;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode?: ComparisonExperimentMode | undefined;
@@ -2509,7 +2517,10 @@ export type UpdateComparisonExperimentPayload = {
     name?: string | undefined;
     description?: string | null | undefined;
     enabled?: boolean | undefined;
-    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_id?: InferenceProfileId | null | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | null | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode?: ComparisonExperimentMode | undefined;
@@ -2526,7 +2537,10 @@ export type ComparisonExperimentRecord = {
     name: string;
     description?: string | undefined;
     enabled: boolean;
-    candidate_profile_id: InferenceProfileId;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode: ComparisonExperimentMode;
@@ -2560,6 +2574,9 @@ export type RecordComparisonVerdictPayload = {
     cost_delta_usd?: number | undefined;
     latency_delta_ms?: number | undefined;
     cache_hit_rate_delta?: number | undefined;
+    routing_difficulty?: number | undefined;
+    routing_domain?: ModionTaskDomain | undefined;
+    routing_effort?: ReasoningEffort | undefined;
     error_message?: string | undefined;
 };
 export type ComparisonVerdictRecord = {
@@ -2579,6 +2596,9 @@ export type ComparisonVerdictRecord = {
     cost_delta_usd?: number | undefined;
     latency_delta_ms?: number | undefined;
     cache_hit_rate_delta?: number | undefined;
+    routing_difficulty?: number | undefined;
+    routing_domain?: ModionTaskDomain | undefined;
+    routing_effort?: ReasoningEffort | undefined;
     error_message?: string | undefined;
     id: string;
     experiment_id: ComparisonExperimentId;
@@ -2622,6 +2642,34 @@ export type TriggerComparisonRunResponse = {
     run_id?: string | undefined;
     status: 'started' | 'already_running';
 };
+export type OrgModelDifficultyBandStats = {
+    n: number;
+    non_inferior: number;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+};
+export type OrgModelDomainCalibration = {
+    domain: ModionTaskDomain;
+    total_runs: number;
+    non_inferior_rate: number;
+    difficulty_ceiling: number;
+    easy: OrgModelDifficultyBandStats;
+    medium: OrgModelDifficultyBandStats;
+    hard: OrgModelDifficultyBandStats;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+};
+export type OrgModelCalibrationRecord = {
+    id: string;
+    account: string;
+    model_key: string;
+    total_runs: number;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+    domains: OrgModelDomainCalibration[];
+    updated_at: string;
+};
+export type OrgModelCalibrationRecordArray = OrgModelCalibrationRecord[];
 export type ContentQueryPayload = {
     sql?: string | undefined;
     esql?: string | undefined;
@@ -4667,6 +4715,7 @@ export type ModionEnvEntryConfig = {
     cost_weight?: number | undefined;
     supports_multimodal?: boolean | undefined;
     strengths?: ModionTaskDomain[] | undefined;
+    difficulty_ceiling?: number | undefined;
 };
 export type ModionEnvConfig = {
     mode?: ModionRoutingMode | undefined;
@@ -8810,6 +8859,31 @@ export type AgentRunEvaluation = {
     deployment_env?: string | undefined;
     updated_at: string;
 };
+export type ModelModulationAuditEvent = {
+    timestamp: string;
+    kind: ModelModulationKindWire;
+    turn?: number | undefined;
+    strategy?: string | undefined;
+    from_model?: string | undefined;
+    to_model?: string | undefined;
+    from_effort?: string | undefined;
+    to_effort?: string | undefined;
+    provider?: string | undefined;
+    reason: string;
+    switched?: boolean | undefined;
+};
+export type AgentRunModulationAudit = {
+    strategy?: string | undefined;
+    initial_model?: string | undefined;
+    initial_effort?: string | undefined;
+    final_model?: string | undefined;
+    effort_counts?: Record<string, number> | undefined;
+    effort_upshifts: number;
+    effort_downshifts: number;
+    model_switches: number;
+    verify_triggered?: boolean | undefined;
+    events: ModelModulationAuditEvent[];
+};
 export type SignalAgentResponse = {
     status: string;
     message: string;
@@ -12128,6 +12202,7 @@ export type AgentRunWire = {
     lessons_learned?: string[] | undefined;
     evaluate?: boolean | undefined;
     evaluation?: AgentRunEvaluation | undefined;
+    modulation_audit?: AgentRunModulationAudit | undefined;
     feedback?: AgentRunFeedbackEntry[] | undefined;
     archived_at?: string | undefined;
     archive_version?: number | undefined;
@@ -12850,6 +12925,7 @@ export type AutonomousRunResponseWire = {
     lessons_learned?: string[] | undefined;
     evaluate?: boolean | undefined;
     evaluation?: AgentRunEvaluation | undefined;
+    modulation_audit?: AgentRunModulationAudit | undefined;
     feedback?: AgentRunFeedbackEntry[] | undefined;
     archived_at?: string | undefined;
     archive_version?: number | undefined;
@@ -12928,6 +13004,7 @@ export type UpdateAgentRunStatusPayloadWire = {
     process_state?: ProcessState | undefined;
     evaluation_rollup?: AgentRunEvaluationRollup | undefined;
 };
+export type ModelModulationKindWire = 'route' | 'effort' | 'escalate' | 'verify';
 export type TurnTerminalTypeWire = 'answer' | 'user_stopped' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
 export type EvaluationSeverityWire = 'none' | 'low' | 'medium' | 'high';
 export type TurnEvaluationFlagWire =
@@ -13503,6 +13580,7 @@ export interface ApiComponentTypes {
     UpdateInteractionConfigurationPayload: UpdateInteractionConfigurationPayload;
     InteractionConfigurationRecord: InteractionConfigurationRecord;
     InteractionConfigurationResult: InteractionConfigurationResult;
+    ComparisonCandidateModel: ComparisonCandidateModel;
     ComparisonExperimentId: ComparisonExperimentId;
     ComparisonExperimentMode: ComparisonExperimentMode;
     ComparisonVerdictOutcome: ComparisonVerdictOutcome;
@@ -13519,6 +13597,10 @@ export interface ApiComponentTypes {
     ComparisonExperimentScorecard: ComparisonExperimentScorecard;
     TriggerComparisonRunPayload: TriggerComparisonRunPayload;
     TriggerComparisonRunResponse: TriggerComparisonRunResponse;
+    OrgModelDifficultyBandStats: OrgModelDifficultyBandStats;
+    OrgModelDomainCalibration: OrgModelDomainCalibration;
+    OrgModelCalibrationRecord: OrgModelCalibrationRecord;
+    OrgModelCalibrationRecordArray: OrgModelCalibrationRecordArray;
     CreateInferenceProfilePayload: CreateInferenceProfilePayload;
     UpdateInferenceProfilePayload: UpdateInferenceProfilePayload;
     InferenceProfileRecord: InferenceProfileRecord;
@@ -14329,6 +14411,9 @@ export interface ApiComponentTypes {
     AgentRunLlmEvaluationResult: AgentRunLlmEvaluationResult;
     AgentRunContradictionReason: AgentRunContradictionReason;
     AgentRunEvaluation: AgentRunEvaluation;
+    ModelModulationKind: ModelModulationKindWire;
+    ModelModulationAuditEvent: ModelModulationAuditEvent;
+    AgentRunModulationAudit: AgentRunModulationAudit;
     TurnTerminalType: TurnTerminalTypeWire;
     EvaluationSeverity: EvaluationSeverityWire;
     TurnEvaluationFlag: TurnEvaluationFlagWire;

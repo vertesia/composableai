@@ -1109,6 +1109,10 @@ interface Checks {
         W.MigrationListResponse,
         z.infer<typeof import('./api-schemas/commands.js').MigrationListResponseSchema>
     >;
+    ComparisonCandidateModel: Same<
+        W.ComparisonCandidateModel,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
     ComparisonExperimentId: Same<
         W.ComparisonExperimentId,
         z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
@@ -1172,6 +1176,22 @@ interface Checks {
     TriggerComparisonRunResponse: Same<
         W.TriggerComparisonRunResponse,
         z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
+    OrgModelDifficultyBandStats: Same<
+        W.OrgModelDifficultyBandStats,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    OrgModelDomainCalibration: Same<
+        W.OrgModelDomainCalibration,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    OrgModelCalibrationRecord: Same<
+        W.OrgModelCalibrationRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    OrgModelCalibrationRecordArray: Same<
+        W.OrgModelCalibrationRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
     >;
     ContentQueryPayload: Same<
         W.ContentQueryPayload,
@@ -3839,6 +3859,14 @@ interface Checks {
         W.AgentRunEvaluation,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
     >;
+    ModelModulationAuditEvent: Same<
+        W.ModelModulationAuditEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    AgentRunModulationAudit: Same<
+        W.AgentRunModulationAudit,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
+    >;
     SignalAgentResponse: Same<
         W.SignalAgentResponse,
         z.infer<typeof import('./api-schemas/agent-runs.js').SignalAgentResponseSchema>
@@ -5723,6 +5751,10 @@ interface Checks {
         W.UpdateAgentRunStatusPayloadWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').UpdateAgentRunStatusPayloadSchema>
     >;
+    ModelModulationKindWire: Same<
+        W.ModelModulationKindWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
     TurnTerminalTypeWire: Same<
         W.TurnTerminalTypeWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -7109,6 +7141,10 @@ interface Checks {
         W.ApiComponentTypes['InteractionConfigurationResult'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InteractionConfigurationResultSchema>
     >;
+    'component:ComparisonCandidateModel': Same<
+        W.ApiComponentTypes['ComparisonCandidateModel'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
     'component:ComparisonExperimentId': Same<
         W.ApiComponentTypes['ComparisonExperimentId'],
         z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
@@ -7172,6 +7208,22 @@ interface Checks {
     'component:TriggerComparisonRunResponse': Same<
         W.ApiComponentTypes['TriggerComparisonRunResponse'],
         z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
+    'component:OrgModelDifficultyBandStats': Same<
+        W.ApiComponentTypes['OrgModelDifficultyBandStats'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    'component:OrgModelDomainCalibration': Same<
+        W.ApiComponentTypes['OrgModelDomainCalibration'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    'component:OrgModelCalibrationRecord': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    'component:OrgModelCalibrationRecordArray': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
     >;
     'component:CreateInferenceProfilePayload': Same<
         W.ApiComponentTypes['CreateInferenceProfilePayload'],
@@ -10410,6 +10462,18 @@ interface Checks {
         W.ApiComponentTypes['AgentRunEvaluation'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
     >;
+    'component:ModelModulationKind': Same<
+        W.ApiComponentTypes['ModelModulationKind'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
+    'component:ModelModulationAuditEvent': Same<
+        W.ApiComponentTypes['ModelModulationAuditEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    'component:AgentRunModulationAudit': Same<
+        W.ApiComponentTypes['AgentRunModulationAudit'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
+    >;
     'component:TurnTerminalType': Same<
         W.ApiComponentTypes['TurnTerminalType'],
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -12708,6 +12772,7 @@ const checks: Checks = {
     RunMigrationPayload: true,
     RunMigrationResponse: true,
     MigrationListResponse: true,
+    ComparisonCandidateModel: true,
     ComparisonExperimentId: true,
     ComparisonExperimentMode: true,
     ComparisonVerdictOutcome: true,
@@ -12724,6 +12789,10 @@ const checks: Checks = {
     ComparisonExperimentScorecard: true,
     TriggerComparisonRunPayload: true,
     TriggerComparisonRunResponse: true,
+    OrgModelDifficultyBandStats: true,
+    OrgModelDomainCalibration: true,
+    OrgModelCalibrationRecord: true,
+    OrgModelCalibrationRecordArray: true,
     ContentQueryPayload: true,
     ContentQueryResult: true,
     ExternalContentSource: true,
@@ -13441,6 +13510,8 @@ const checks: Checks = {
     AgentRunLlmEvaluationResult: true,
     AgentRunContradictionReason: true,
     AgentRunEvaluation: true,
+    ModelModulationAuditEvent: true,
+    AgentRunModulationAudit: true,
     SignalAgentResponse: true,
     AllocateAgentRunBudgetPayload: true,
     AgentRunUpdatesResponse: true,
@@ -13972,6 +14043,7 @@ const checks: Checks = {
     RecordAgentRunPayloadWire: true,
     RecordRunPayloadWire: true,
     UpdateAgentRunStatusPayloadWire: true,
+    ModelModulationKindWire: true,
     TurnTerminalTypeWire: true,
     EvaluationSeverityWire: true,
     TurnEvaluationFlagWire: true,
@@ -14321,6 +14393,7 @@ const checks: Checks = {
     'component:UpdateInteractionConfigurationPayload': true,
     'component:InteractionConfigurationRecord': true,
     'component:InteractionConfigurationResult': true,
+    'component:ComparisonCandidateModel': true,
     'component:ComparisonExperimentId': true,
     'component:ComparisonExperimentMode': true,
     'component:ComparisonVerdictOutcome': true,
@@ -14337,6 +14410,10 @@ const checks: Checks = {
     'component:ComparisonExperimentScorecard': true,
     'component:TriggerComparisonRunPayload': true,
     'component:TriggerComparisonRunResponse': true,
+    'component:OrgModelDifficultyBandStats': true,
+    'component:OrgModelDomainCalibration': true,
+    'component:OrgModelCalibrationRecord': true,
+    'component:OrgModelCalibrationRecordArray': true,
     'component:CreateInferenceProfilePayload': true,
     'component:UpdateInferenceProfilePayload': true,
     'component:InferenceProfileRecord': true,
@@ -15147,6 +15224,9 @@ const checks: Checks = {
     'component:AgentRunLlmEvaluationResult': true,
     'component:AgentRunContradictionReason': true,
     'component:AgentRunEvaluation': true,
+    'component:ModelModulationKind': true,
+    'component:ModelModulationAuditEvent': true,
+    'component:AgentRunModulationAudit': true,
     'component:TurnTerminalType': true,
     'component:EvaluationSeverity': true,
     'component:TurnEvaluationFlag': true,
@@ -15649,6 +15729,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3242);
+        expect(Object.keys(checks)).toHaveLength(3258);
     });
 });

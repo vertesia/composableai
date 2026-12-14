@@ -1,5 +1,6 @@
 import type * as Wire from './wire-types.generated.js';
 
+export type ComparisonCandidateModel = Wire.ComparisonCandidateModel;
 export type ComparisonExperimentId = Wire.ComparisonExperimentId;
 export type ComparisonExperimentMode = Wire.ComparisonExperimentMode;
 export type ComparisonVerdictOutcome = Wire.ComparisonVerdictOutcome;
@@ -16,3 +17,7 @@ export type ListComparisonVerdictsQuery = Wire.ListComparisonVerdictsQuery;
 export type ComparisonExperimentScorecard = Wire.ComparisonExperimentScorecard;
 export type TriggerComparisonRunPayload = Wire.TriggerComparisonRunPayload;
 export type TriggerComparisonRunResponse = Wire.TriggerComparisonRunResponse;
+export type OrgModelDifficultyBandStats = Wire.OrgModelDifficultyBandStats;
+export type OrgModelDomainCalibration = Wire.OrgModelDomainCalibration;
+export type OrgModelCalibrationRecord = Wire.OrgModelCalibrationRecord;
+export type OrgModelCalibrationRecordArray = Wire.OrgModelCalibrationRecordArray;
