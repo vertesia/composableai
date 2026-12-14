@@ -167,7 +167,28 @@ export function createFederationConfig(stsUrl: string): FederationConfig {
     if (!connectionId) {
         throw new Error('VITE_AUTH_MODE=federated needs VITE_OIDC_FEDERATION_CONNECTION_ID.');
     }
-    return import.meta.env.VITE_FEDERATION_EXCHANGE === 'browser'
-        ? browserSession(stsUrl, connectionId)
-        : serverSession();
+    const session =
+        import.meta.env.VITE_FEDERATION_EXCHANGE === 'browser' ? browserSession(stsUrl, connectionId) : serverSession();
+    return signInStart() === 'click' ? { ...session, signIn: signInOnClick(session.signIn) } : session;
+}
+
+/**
+ * `VITE_FEDERATION_SIGN_IN`: `auto` (default) starts the provider's sign-in as soon as there is no session; `click`
+ * waits on the signed-out page until the user clicks its sign-in button.
+ */
+function signInStart(): 'auto' | 'click' {
+    const configured = import.meta.env.VITE_FEDERATION_SIGN_IN?.trim() || 'auto';
+    if (configured !== 'auto' && configured !== 'click') {
+        throw new Error('VITE_FEDERATION_SIGN_IN must be auto or click.');
+    }
+    return configured;
+}
+
+/**
+ * @vertesia/ui calls `signIn` by itself when a session ends, passing the error that ended it; the sign-in button calls
+ * it with no reason. Resolving without a redirect for the automatic call leaves the user on the signed-out page.
+ */
+function signInOnClick(signIn: FederationConfig['signIn']): FederationConfig['signIn'] {
+    if (!signIn) return signIn;
+    return (reason) => (reason === undefined ? signIn() : undefined);
 }

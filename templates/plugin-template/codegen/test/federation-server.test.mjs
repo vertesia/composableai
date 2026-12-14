@@ -821,6 +821,28 @@ test('federated sign-in server', async (t) => {
     }
     console.warn = quiet;
 
+    // 15g. APP_OIDC_PROVIDER_SIGN_OUT=false: the sign-out ends this app's session and revokes its refresh token, but
+    // leaves the provider's session alone, so the page stays in the app. A value other than true or false is refused.
+    process.env.APP_OIDC_PROVIDER_SIGN_OUT = 'false';
+    ({ state } = await signIn());
+    await finish(state);
+    const revokedBeforeAppSignOut = idp.revoked.length;
+    response = await call('POST', '/api/auth/federation/logout');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {}, 'no provider sign-out to navigate to');
+    assert.ok(!jar.has('__Host-vertesia_fed_logout'), 'no hint for a provider sign-out');
+    assert.equal(await storedSession(), undefined, 'the session is deleted');
+    assert.equal(idp.revoked.length - revokedBeforeAppSignOut, 1, 'its refresh token is revoked');
+    assert.equal((await exchange()).status, 401);
+    response = await call('GET', '/api/auth/federation/end-session', { origin: null });
+    assert.equal(response.headers.get('location'), `${ORIGIN}/app/`, 'not to the provider');
+    process.env.APP_OIDC_PROVIDER_SIGN_OUT = 'no';
+    console.error = () => undefined;
+    response = await call('POST', '/api/auth/federation/logout');
+    console.error = quietError;
+    assert.equal(response.status, 500, 'a misconfigured setting fails closed');
+    delete process.env.APP_OIDC_PROVIDER_SIGN_OUT;
+
     assert.equal(idp.reuseDetected, 0, 'no refresh token is ever spent twice');
 
     // 15f. Each sealed value opens only as what it was sealed for: a sign-out ticket the page holds, a stored session, or a
