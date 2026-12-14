@@ -587,12 +587,13 @@ project or the app) is shown as such, without signing in again in a loop.
 
 By default the provider's sign-in starts as soon as there is no session, and a sign-out also signs the user out
 of the provider. `VITE_FEDERATION_SIGN_IN=click` waits on the signed-out page until the user clicks its button
-instead, and `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's session ends and its
-refresh token is revoked when the provider offers revocation (best effort), but the user stays signed in at the provider, so the next sign-in may not ask for
-credentials.
+instead. With the server exchange, `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's
+session ends and its refresh token is revoked when the provider offers revocation (best effort), but the user stays
+signed in at the provider, so the next sign-in may not ask for credentials. In browser mode,
+`src/ui/federation-provider.ts` decides what a sign-out does at the provider.
 
 For a step-by-step setup with Microsoft Entra ID, see
-[docs/federation-entra-id.md](docs/federation-entra-id.md).
+[the Entra ID guide](https://github.com/vertesia/composableai/blob/main/templates/plugin-template/docs/federation-entra-id.md).
 
 `VITE_FEDERATION_EXCHANGE=browser` signs in and exchanges from the page instead, for an app without a server:
 implement `src/ui/federation-provider.ts` with your provider's SDK, and use it only with a connection whose

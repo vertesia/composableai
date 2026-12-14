@@ -1,9 +1,9 @@
 // The page side of federated sign-in (src/ui/federation.ts): when the provider's sign-in starts.
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
@@ -20,6 +20,7 @@ const bundled = await build({
     define: { 'import.meta.env': 'globalThis.__federationTestEnv' },
 });
 const scratch = await mkdtemp(path.join(tmpdir(), 'federation-page-test-'));
+after(() => rm(scratch, { recursive: true, force: true }));
 const bundlePath = path.join(scratch, 'federation.mjs');
 await writeFile(bundlePath, bundled.outputFiles[0].text);
 const { createFederationConfig } = await import(pathToFileURL(bundlePath).href);

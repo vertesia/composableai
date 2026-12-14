@@ -68,7 +68,8 @@ connection refuses every sign-in.
 | Max token TTL      | 300 seconds or less                                                   |
 
 **App** limits exchanged tokens to one app. Set it to the app's name once the app is installed in the
-organization (step 4), if the field is offered. Left empty, tokens from this connection can be used with any
+organization (step 4), and only where your Vertesia region supports app binding: elsewhere saving the
+connection fails. Left empty, tokens from this connection can be used with any
 app of the selected projects.
 
 Use the tenant-specific issuer, never `common` or `organizations`: the issuer is matched exactly, so one
@@ -96,8 +97,9 @@ Microsoft accounts, then returns to `/app/`.
 
 ## 4. Register and install the app
 
-The standalone `/app` page checks that the signed-in user may use an app of this name in the project. Register
-and install it, for example with the CLI signed in to the organization and project:
+The standalone `/app` page checks that the signed-in user may use an app of this name in the project. A project
+created with `vertesia apps local init` already has its app registered and installed: skip to granting access
+below. Otherwise register and install it, for example with the CLI signed in to the organization and project:
 
 ```bash
 vertesia apps create --install -f manifest.json
