@@ -913,18 +913,22 @@ type TabsListProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.List> &
 const TabsList: React.ForwardRefExoticComponent<
     TabsListProps & React.RefAttributes<React.ElementRef<typeof TabsPrimitive.List>>
 > = React.forwardRef<React.ElementRef<typeof TabsPrimitive.List>, TabsListProps>(
-    ({ className, size, variant = 'tabs', ...props }, ref) => (
-        <TabsContext.Provider value={{ size, variant }}>
-            <TabsPrimitive.List
-                ref={ref}
-                className={cn(
-                    variant === 'tabs' ? 'border-b -mb-px flex gap-4' : 'flex gap-2 p-1 rounded-md',
-                    className,
-                )}
-                {...props}
-            />
-        </TabsContext.Provider>
-    ),
+    ({ className, size, variant = 'tabs', ...props }, ref) => {
+        // Keeps the enclosing `Tabs`' context, so a `TabsTrigger` placed by hand gets its tab's link like `TabsBar`'s.
+        const parent = React.useContext(TabsContext);
+        return (
+            <TabsContext.Provider value={{ ...parent, size, variant }}>
+                <TabsPrimitive.List
+                    ref={ref}
+                    className={cn(
+                        variant === 'tabs' ? 'border-b -mb-px flex gap-4' : 'flex gap-2 p-1 rounded-md',
+                        className,
+                    )}
+                    {...props}
+                />
+            </TabsContext.Provider>
+        );
+    },
 );
 TabsList.displayName = TabsPrimitive.List.displayName;
 
@@ -932,7 +936,8 @@ type TabsTriggerProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trig
     /**
      * Renders the trigger as a link to this URL, so the tab can be opened in a new browser tab (right-click,
      * middle-click, Cmd/Ctrl-click). A plain click still switches in place; without an `onClick`, it also pushes
-     * `href` onto the history. The trigger is then an `<a>`: the ref and the events given to `onClick`,
+     * `href` onto the history. Without `href`, a trigger inside a `Tabs` that keeps its tab in the URL links to the
+     * URL that `Tabs` writes, as `TabsBar`'s do. The trigger is then an `<a>`: the ref and the events given to `onClick`,
      * `onMouseDown` and `onKeyDown` come from it, not from a button.
      */
     href?: string;
@@ -976,8 +981,26 @@ function refreshTabHref(event: React.SyntheticEvent<HTMLElement>, href: string |
 // The ref is an `HTMLElement`: a button, or the `<a>` of a trigger with an `href`.
 const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefAttributes<HTMLElement>> =
     React.forwardRef<HTMLElement, TabsTriggerProps>(
-        ({ className, href, variant = 'tabs', children, onClick, onMouseDown, onKeyDown, ...props }, ref) => {
-            const { size } = React.useContext(TabsContext);
+        (
+            {
+                className,
+                href,
+                variant = 'tabs',
+                children,
+                onClick,
+                onMouseDown,
+                onKeyDown,
+                onPointerEnter,
+                onFocus,
+                ...props
+            },
+            ref,
+        ) => {
+            const { size, linkable, getTabHref, setTab } = React.useContext(TabsContext);
+            // The URL `Tabs` writes for this tab, for a trigger placed by hand. `TabsBar` passes it as `href`.
+            const deriveHref = () =>
+                href === undefined && linkable && !props.disabled ? getTabHref?.(props.value) : undefined;
+            const linkHref = href ?? deriveHref();
             // Radix types its trigger's ref as a button; it lands on the `<a>` for a link, which the public type says.
             const triggerRef = ref as React.Ref<HTMLButtonElement>;
 
@@ -1000,7 +1023,7 @@ const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefA
             );
 
             // A disabled link cannot be disabled, so a disabled tab stays a button.
-            if (!href || props.disabled) {
+            if (!linkHref || props.disabled) {
                 return (
                     <TabsPrimitive.Trigger
                         ref={triggerRef}
@@ -1008,6 +1031,8 @@ const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefA
                         onClick={onClick}
                         onMouseDown={onMouseDown}
                         onKeyDown={onKeyDown}
+                        onPointerEnter={onPointerEnter}
+                        onFocus={onFocus}
                         {...props}
                     >
                         {children}
@@ -1031,19 +1056,31 @@ const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefA
                         handleTabLinkClick(event, () => {
                             if (onClick) {
                                 onClick(event);
-                            } else {
+                            } else if (href) {
                                 pushTabUrl(resolveTabHref(href));
+                            } else {
+                                // A derived link: `Tabs` writes the URL itself.
+                                setTab?.(props.value);
                             }
                         })
                     }
                     onKeyDown={(event) => {
                         onKeyDown?.(event);
-                        // Without an `onClick` the click only pushes the URL, so Radix's own Space handling is kept.
-                        if (onClick) handleTabLinkKeyDown(event);
+                        // A click that only pushes a declared `href` would not select the tab, so Radix's own Space
+                        // handling is kept there.
+                        if (onClick || !href) handleTabLinkKeyDown(event);
+                    }}
+                    onPointerEnter={(event) => {
+                        onPointerEnter?.(event);
+                        refreshTabHref(event, deriveHref());
+                    }}
+                    onFocus={(event) => {
+                        onFocus?.(event);
+                        refreshTabHref(event, deriveHref());
                     }}
                 >
                     {/* Radix gives its trigger `type="button"`, which means nothing on a link. */}
-                    <a href={href} type={undefined}>
+                    <a href={linkHref} type={undefined}>
                         {children}
                     </a>
                 </TabsPrimitive.Trigger>

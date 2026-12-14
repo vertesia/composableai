@@ -458,3 +458,60 @@ describe('Tabs onTabChange and history', () => {
         expect(screen.getByRole('tab', { name: 'Second' }).tagName).toBe('BUTTON');
     });
 });
+
+describe('TabsTrigger placed by hand', () => {
+    beforeEach(() => {
+        window.history.replaceState(null, '', '/page');
+    });
+
+    function renderHandPlaced(props: Partial<React.ComponentProps<typeof Tabs>> = {}) {
+        return render(
+            <Tabs tabs={PLAIN_TABS} defaultValue="first" {...props}>
+                <TabsList>
+                    {PLAIN_TABS.map((tab) => (
+                        <TabsTrigger key={tab.name} value={tab.name}>
+                            {tab.label}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+                <TabsPanel />
+            </Tabs>,
+        );
+    }
+
+    it('links to the URL its Tabs writes, and switches in place on a plain click', () => {
+        renderHandPlaced();
+        const second = screen.getByRole('tab', { name: 'Second' });
+        expect(second.getAttribute('href')).toBe('/page#second');
+
+        const length = window.history.length;
+        fireEvent.mouseDown(second);
+        expect(fireEvent.click(second)).toBe(false);
+
+        expect(screen.getByText('Second panel')).toBeDefined();
+        expect(window.history.length).toBe(length + 1);
+        expect(window.location.hash).toBe('#second');
+    });
+
+    it('selects its tab on Space', () => {
+        renderHandPlaced();
+
+        expect(fireEvent.keyDown(screen.getByRole('tab', { name: 'Second' }), { key: ' ' })).toBe(false);
+        expect(screen.getByText('Second panel')).toBeDefined();
+    });
+
+    it('leaves a modified click to the browser', () => {
+        renderHandPlaced();
+        const second = screen.getByRole('tab', { name: 'Second' });
+
+        fireEvent.mouseDown(second, { metaKey: true });
+        expect(fireEvent.click(second, { metaKey: true })).toBe(true);
+        expect(screen.getByText('First panel')).toBeDefined();
+    });
+
+    it('stays a button when its Tabs keeps the tab out of the URL', () => {
+        renderHandPlaced({ updateHash: false });
+
+        expect(screen.getByRole('tab', { name: 'Second' }).tagName).toBe('BUTTON');
+    });
+});
