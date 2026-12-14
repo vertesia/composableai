@@ -433,6 +433,10 @@ interface Checks {
         W.DeleteAppVanityNameResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVanityNameResponseSchema>
     >;
+    SetAppVanityNamePayload: Same<
+        W.SetAppVanityNamePayload,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SetAppVanityNamePayloadSchema>
+    >;
     AppVersionRecord: Same<
         W.AppVersionRecord,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVersionRecordSchema>
@@ -11366,6 +11370,10 @@ interface Checks {
         W.ApiComponentTypes['DeleteAppVanityNameResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVanityNameResponseSchema>
     >;
+    'component:SetAppVanityNamePayload': Same<
+        W.ApiComponentTypes['SetAppVanityNamePayload'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SetAppVanityNamePayloadSchema>
+    >;
     'component:AppDeploymentAliasTarget': Same<
         W.ApiComponentTypes['AppDeploymentAliasTarget'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppDeploymentAliasTargetSchema>
@@ -12580,6 +12588,7 @@ const checks: Checks = {
     AppVanityName: true,
     AppVanityNameRecord: true,
     DeleteAppVanityNameResponse: true,
+    SetAppVanityNamePayload: true,
     AppVersionRecord: true,
     AppVersionLaunchTarget: true,
     CreateAppVersionLaunchRequest: true,
@@ -15442,6 +15451,7 @@ const checks: Checks = {
     'component:AppVanityNameRecord': true,
     'component:AppVanityNameRecordArray': true,
     'component:DeleteAppVanityNameResponse': true,
+    'component:SetAppVanityNamePayload': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
     'component:AppScaffoldDevelopmentTask': true,
@@ -15719,6 +15729,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3256);
+        expect(Object.keys(checks)).toHaveLength(3258);
     });
 });
