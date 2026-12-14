@@ -41,6 +41,8 @@ const nowSeconds = () => Math.floor(Date.now() / 1000);
 const quiet = console.warn;
 const quietError = console.error;
 
+// The default sign-out is tested with the setting unset, whatever the caller's environment holds.
+delete process.env.APP_OIDC_PROVIDER_SIGN_OUT;
 Object.assign(process.env, {
     VITE_OIDC_FEDERATION_CONNECTION_ID: 'conn-1',
     VITE_VERTESIA_STS_URL: 'https://sts.example.com',

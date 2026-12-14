@@ -95,6 +95,10 @@ environment the app's `VITE_VERTESIA_*` URLs point at.
 Microsoft's sign-out asks "Which account do you want to sign out of?" when the browser holds several
 Microsoft accounts, then returns to `/app/`.
 
+With `APP_OIDC_PROVIDER_SIGN_OUT=false` alone, a reload after the sign-out starts Microsoft's sign-in again, and
+while the user's Microsoft session is alive it signs them back in without a prompt. Set
+`VITE_FEDERATION_SIGN_IN=click` too, so the app stays signed out until someone clicks its sign-in button.
+
 ## 4. Register and install the app
 
 The standalone `/app` page checks that the signed-in user may use an app of this name in the project. A project
@@ -120,8 +124,15 @@ with a manifest such as:
 }
 ```
 
-Then give each user `app_member` on the installation (Studio: the project's access control, or
-`vertesia iam create`). The global `-p` option of the CLI is `--profile`; pass the project as `--project`.
+Then give each user `app_member` on the installation: in Studio, **Manage Permissions** on the installed app, or
+with the CLI, using the installation ID that `vertesia apps create --install` prints:
+
+```bash
+vertesia iam create --principal <user id> --principal-type user \
+    --resource <installation id> --resource-type application --role app_member
+```
+
+The global `-p` option of the CLI is `--profile`; pass the project as `--project`.
 
 ## 5. Run it
 
