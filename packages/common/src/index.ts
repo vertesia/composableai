@@ -30,6 +30,7 @@ export * from './audit-trail.js';
 export * from './browser-credentials.js';
 export * from './common.js';
 export type {
+    ComparisonCandidateModel,
     ComparisonExperimentId,
     ComparisonExperimentMode,
     ComparisonExperimentRecord,
@@ -42,6 +43,10 @@ export type {
     CreateComparisonExperimentPayload,
     ListComparisonExperimentsQuery,
     ListComparisonVerdictsQuery,
+    OrgModelCalibrationRecord,
+    OrgModelCalibrationRecordArray,
+    OrgModelDifficultyBandStats,
+    OrgModelDomainCalibration,
     RecordComparisonVerdictPayload,
     TriggerComparisonRunPayload,
     TriggerComparisonRunResponse,

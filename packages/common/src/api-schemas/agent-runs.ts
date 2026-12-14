@@ -576,6 +576,64 @@ const RunFailureStreakEventSchema = z.strictObject({
     ownerNotified: z.boolean(),
 });
 
+export const ModelModulationKindSchema = z
+    .enum(['route', 'effort', 'escalate', 'verify'])
+    .meta({ id: 'ModelModulationKind', description: 'Phase of a model or effort modulation decision.' });
+
+export const ModelModulationAuditEventSchema = z
+    .strictObject({
+        timestamp: z
+            .string()
+            .meta({ format: 'date-time', description: 'ISO-8601 timestamp of the modulation decision.' }),
+        kind: ModelModulationKindSchema,
+        turn: z.number().int().min(0).optional(),
+        strategy: z.string().optional(),
+        from_model: z.string().optional(),
+        to_model: z.string().optional(),
+        from_effort: z.string().optional(),
+        to_effort: z.string().optional(),
+        provider: z.string().optional(),
+        reason: z.string(),
+        switched: z.boolean().optional(),
+    })
+    .meta({
+        id: 'ModelModulationAuditEvent',
+        description: 'Single model or effort modulation decision recorded on a run.',
+    });
+
+export const AgentRunModulationAuditSchema = z
+    .strictObject({
+        strategy: z.string().optional(),
+        initial_model: z.string().optional(),
+        initial_effort: z.string().optional(),
+        final_model: z.string().optional(),
+        effort_counts: z.record(z.string(), z.number().int().min(0)).optional(),
+        effort_upshifts: z.number().int().min(0),
+        effort_downshifts: z.number().int().min(0),
+        model_switches: z.number().int().min(0),
+        verify_triggered: z.boolean().optional(),
+        events: z.array(ModelModulationAuditEventSchema),
+    })
+    .meta({
+        id: 'AgentRunModulationAudit',
+        description: 'Summary and bounded audit log of model and reasoning-effort modulation on an agent run.',
+    });
+
+const ModelModulationEventSchema = z.strictObject({
+    ...agentEventBase,
+    eventType: z.literal(AgentEventType.ModelModulation),
+    modulationKind: ModelModulationKindSchema,
+    turn: z.number().int().min(0).optional(),
+    strategy: z.string().optional(),
+    fromModel: z.string().optional(),
+    toModel: z.string().optional(),
+    fromEffort: z.string().optional(),
+    toEffort: z.string().optional(),
+    provider: z.string().optional(),
+    reason: z.string(),
+    switched: z.boolean().optional(),
+});
+
 export const AgentEventSchema: z.ZodType<AgentEvent> = z
     .discriminatedUnion('eventType', [
         AgentRunStartedEventSchema,
@@ -587,6 +645,7 @@ export const AgentEventSchema: z.ZodType<AgentEvent> = z
         TurnLlmEvaluationEventSchema,
         StallBreakerEventSchema,
         RunFailureStreakEventSchema,
+        ModelModulationEventSchema,
     ])
     .meta({ id: 'AgentEvent' });
 
@@ -924,6 +983,9 @@ export const AutonomousRunResponseSchema = z
             .optional(),
         evaluate: AgentEvaluateRequestSchema,
         evaluation: AgentRunEvaluationSchema.meta({ description: 'Evaluation summary of the run.' }).optional(),
+        modulation_audit: AgentRunModulationAuditSchema.meta({
+            description: 'Audit summary and event log of model and effort modulation during the run.',
+        }).optional(),
         feedback: z
             .array(AgentRunFeedbackEntrySchema)
             .meta({ description: 'Retained user ratings on the run.' })
@@ -1092,6 +1154,9 @@ export const AgentRunSchema = z
             .optional(),
         evaluate: AgentEvaluateRequestSchema,
         evaluation: AgentRunEvaluationSchema.meta({ description: 'Evaluation summary of the run.' }).optional(),
+        modulation_audit: AgentRunModulationAuditSchema.meta({
+            description: 'Audit summary and event log of model and effort modulation during the run.',
+        }).optional(),
         feedback: z
             .array(AgentRunFeedbackEntrySchema)
             .meta({ description: 'Retained user ratings on the run.' })

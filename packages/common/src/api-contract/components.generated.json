@@ -11673,7 +11673,13 @@
         "items": {
           "$ref": "#/components/schemas/ModionTaskDomain"
         },
-        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), used by Modion external scoring to break within-tier ties without baking model names into the router."
+        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), overriding org/global domain priors."
+      },
+      "difficulty_ceiling": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Optional explicit maximum task difficulty (0..1) this candidate handles at parity, overriding org-level Shadow Lab and global benchmark capability ceilings."
       }
     },
     "required": [
@@ -11718,7 +11724,7 @@
       "logistic_v0",
       "llm_v0"
     ],
-    "description": "Scoring algorithm used by a Modion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`)."
+    "description": "Scoring algorithm used by a Modion router environment to classify Turn-0 task difficulty, domain, and effort. `heuristic_v0` uses rule-based features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM router emitting `{ difficulty, domain, effort, confidence }` matched against org-level model calibration (failing open to `heuristic_v0`)."
   },
   "ExecutionEnvironmentConfigUpdatePayload": {
     "type": "object",
@@ -13036,6 +13042,28 @@
     ],
     "additionalProperties": false
   },
+  "ComparisonCandidateModel": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      }
+    },
+    "required": [
+      "environment",
+      "model"
+    ],
+    "description": "Direct backing environment + model target (with optional reasoning effort) to evaluate in shadow mode."
+  },
   "ComparisonExperimentId": {
     "type": "string",
     "pattern": "^[a-fA-F0-9]{24}$",
@@ -13129,6 +13157,24 @@
       "candidate_profile_id": {
         "$ref": "#/components/schemas/InferenceProfileId"
       },
+      "candidate_profile_ids": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
       "baseline_profile_ids": {
         "maxItems": 20,
         "type": "array",
@@ -13175,10 +13221,9 @@
       }
     },
     "required": [
-      "name",
-      "candidate_profile_id"
+      "name"
     ],
-    "description": "Create a project-scoped shadow comparison experiment for evaluating a candidate profile or router."
+    "description": "Create a project-scoped shadow comparison experiment targeting a candidate profile, a set of candidate profiles/models, or a virtual_modion pool for org-level calibration."
   },
   "UpdateComparisonExperimentPayload": {
     "type": "object",
@@ -13204,7 +13249,39 @@
         "type": "boolean"
       },
       "candidate_profile_id": {
-        "$ref": "#/components/schemas/InferenceProfileId"
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/InferenceProfileId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "candidate_profile_ids": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "baseline_profile_ids": {
         "maxItems": 20,
@@ -13295,6 +13372,22 @@
       "candidate_profile_id": {
         "$ref": "#/components/schemas/InferenceProfileId"
       },
+      "candidate_profile_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
       "baseline_profile_ids": {
         "type": "array",
         "items": {
@@ -13351,7 +13444,6 @@
       "project",
       "name",
       "enabled",
-      "candidate_profile_id",
       "mode",
       "sample_rate",
       "max_concurrent_runs",
@@ -13434,6 +13526,17 @@
       "cache_hit_rate_delta": {
         "type": "number"
       },
+      "routing_difficulty": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "routing_domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "routing_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      },
       "error_message": {
         "type": "string",
         "maxLength": 2000
@@ -13500,6 +13603,17 @@
       },
       "cache_hit_rate_delta": {
         "type": "number"
+      },
+      "routing_difficulty": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "routing_domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "routing_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
       },
       "error_message": {
         "type": "string",
@@ -13700,6 +13814,138 @@
       "status"
     ],
     "description": "Result of triggering an on-demand shadow comparison workflow."
+  },
+  "OrgModelDifficultyBandStats": {
+    "type": "object",
+    "properties": {
+      "n": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "non_inferior": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "avg_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "avg_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "n",
+      "non_inferior"
+    ],
+    "description": "Empirical Shadow Lab parity and efficiency statistics for one difficulty band."
+  },
+  "OrgModelDomainCalibration": {
+    "type": "object",
+    "properties": {
+      "domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "total_runs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "non_inferior_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "difficulty_ceiling": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "easy": {
+        "$ref": "#/components/schemas/OrgModelDifficultyBandStats"
+      },
+      "medium": {
+        "$ref": "#/components/schemas/OrgModelDifficultyBandStats"
+      },
+      "hard": {
+        "$ref": "#/components/schemas/OrgModelDifficultyBandStats"
+      },
+      "avg_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "avg_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "domain",
+      "total_runs",
+      "non_inferior_rate",
+      "difficulty_ceiling",
+      "easy",
+      "medium",
+      "hard"
+    ],
+    "description": "Org-level empirical model calibration for a single task domain, blended with global benchmark priors via Bayesian shrinkage."
+  },
+  "OrgModelCalibrationRecord": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "account": {
+        "type": "string"
+      },
+      "model_key": {
+        "type": "string"
+      },
+      "total_runs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "avg_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "avg_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "domains": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OrgModelDomainCalibration"
+        }
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "id",
+      "account",
+      "model_key",
+      "total_runs",
+      "domains",
+      "updated_at"
+    ],
+    "description": "Account/org-level Shadow Lab model calibration profile used by Modion difficulty-curve routing."
+  },
+  "OrgModelCalibrationRecordArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/OrgModelCalibrationRecord"
+    }
   },
   "InferenceProfileName": {
     "type": "string",
@@ -47199,6 +47445,122 @@
     "additionalProperties": false,
     "description": "Evaluation summary of an agent run."
   },
+  "ModelModulationAuditEvent": {
+    "type": "object",
+    "properties": {
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "ISO-8601 timestamp of the modulation decision."
+      },
+      "kind": {
+        "$ref": "#/components/schemas/ModelModulationKind"
+      },
+      "turn": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "strategy": {
+        "type": "string"
+      },
+      "from_model": {
+        "type": "string"
+      },
+      "to_model": {
+        "type": "string"
+      },
+      "from_effort": {
+        "type": "string"
+      },
+      "to_effort": {
+        "type": "string"
+      },
+      "provider": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "switched": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "timestamp",
+      "kind",
+      "reason"
+    ],
+    "additionalProperties": false,
+    "description": "Single model or effort modulation decision recorded on a run."
+  },
+  "ModelModulationKind": {
+    "type": "string",
+    "enum": [
+      "route",
+      "effort",
+      "escalate",
+      "verify"
+    ],
+    "description": "Phase of a model or effort modulation decision."
+  },
+  "AgentRunModulationAudit": {
+    "type": "object",
+    "properties": {
+      "strategy": {
+        "type": "string"
+      },
+      "initial_model": {
+        "type": "string"
+      },
+      "initial_effort": {
+        "type": "string"
+      },
+      "final_model": {
+        "type": "string"
+      },
+      "effort_counts": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "effort_upshifts": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "effort_downshifts": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "model_switches": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "verify_triggered": {
+        "type": "boolean"
+      },
+      "events": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModelModulationAuditEvent"
+        }
+      }
+    },
+    "required": [
+      "effort_upshifts",
+      "effort_downshifts",
+      "model_switches",
+      "events"
+    ],
+    "additionalProperties": false,
+    "description": "Summary and bounded audit log of model and reasoning-effort modulation on an agent run."
+  },
   "AgentRunFeedbackEntry": {
     "type": "object",
     "properties": {
@@ -47490,6 +47852,10 @@
         "$ref": "#/components/schemas/AgentRunEvaluation",
         "description": "Evaluation summary of the run."
       },
+      "modulation_audit": {
+        "$ref": "#/components/schemas/AgentRunModulationAudit",
+        "description": "Audit summary and event log of model and effort modulation during the run."
+      },
       "feedback": {
         "type": "array",
         "items": {
@@ -47775,6 +48141,10 @@
       "evaluation": {
         "$ref": "#/components/schemas/AgentRunEvaluation",
         "description": "Evaluation summary of the run."
+      },
+      "modulation_audit": {
+        "$ref": "#/components/schemas/AgentRunModulationAudit",
+        "description": "Audit summary and event log of model and effort modulation during the run."
       },
       "feedback": {
         "type": "array",
@@ -50701,6 +51071,127 @@
           "threshold",
           "failedRunIds",
           "ownerNotified"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "agentRunId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "environmentType": {
+            "type": "string"
+          },
+          "interactionId": {
+            "type": "string"
+          },
+          "parentRunId": {
+            "type": "string"
+          },
+          "ancestorRunIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "deployment": {
+            "type": "object",
+            "properties": {
+              "env": {
+                "type": "string"
+              },
+              "group": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "env",
+              "group",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "producer": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "eventType": {
+            "type": "string",
+            "const": "model_modulation"
+          },
+          "modulationKind": {
+            "$ref": "#/components/schemas/ModelModulationKind"
+          },
+          "turn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "fromModel": {
+            "type": "string"
+          },
+          "toModel": {
+            "type": "string"
+          },
+          "fromEffort": {
+            "type": "string"
+          },
+          "toEffort": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "switched": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "timestamp",
+          "runId",
+          "model",
+          "environmentId",
+          "environmentType",
+          "interactionId",
+          "eventType",
+          "modulationKind",
+          "reason"
         ],
         "additionalProperties": false
       }
