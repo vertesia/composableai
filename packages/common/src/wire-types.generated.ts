@@ -822,6 +822,7 @@ export type AppVanityNameRecord = {
     name: AppVanityName;
     app_name: string;
     deployment_alias?: AppDeploymentAlias | undefined;
+    pinned?: boolean | undefined;
     url?: string | undefined;
     created_by?: string | undefined;
     created_at: string;
@@ -830,6 +831,9 @@ export type AppVanityNameRecord = {
 export type DeleteAppVanityNameResponse = {
     name: AppVanityName;
     deleted: boolean;
+};
+export type SetAppVanityNamePayload = {
+    deployment_alias?: AppDeploymentAlias | undefined;
 };
 export type AppVersionRecord = {
     id: string;
@@ -14549,6 +14553,7 @@ export interface ApiComponentTypes {
     AppVanityNameRecord: AppVanityNameRecord;
     AppVanityNameRecordArray: AppVanityNameRecordArray;
     DeleteAppVanityNameResponse: DeleteAppVanityNameResponse;
+    SetAppVanityNamePayload: SetAppVanityNamePayload;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
     AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;

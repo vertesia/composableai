@@ -8,6 +8,7 @@ vi.mock('../client.js', () => ({ getClient: mocks.getClient }));
 
 let requests: Request[];
 let bodies: (string | undefined)[];
+let oldServer: boolean;
 
 async function command(...args: string[]) {
     const program = new Command().exitOverride().configureOutput({ writeErr: () => undefined });
@@ -20,6 +21,7 @@ beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     requests = [];
     bodies = [];
+    oldServer = false;
     const client = new VertesiaClient({
         serverUrl: 'https://api.example.test',
         storeUrl: 'https://store.example.test',
@@ -29,7 +31,10 @@ beforeEach(() => {
             bodies.push((await request.clone().text()) || undefined);
             const method = request.method;
             if (method === 'DELETE') return Response.json({ name: 'invoices', deleted: true });
-            if (method === 'PUT') return Response.json({ name: 'invoices', app_name: 'site' });
+            if (method === 'PUT') {
+                const pinned = Boolean(bodies.at(-1));
+                return Response.json({ name: 'invoices', app_name: 'site', ...(pinned ? { pinned: !oldServer } : {}) });
+            }
             return Response.json([{ name: 'invoices', app_name: 'site' }]);
         }),
     });
@@ -50,9 +55,15 @@ describe('apps vanity-names', () => {
         expect(bodies[0]).toBeUndefined();
     });
 
-    it('refuses the removed --alias option', async () => {
-        await expect(command('set', 'site', 'invoices', '--alias', 'staging')).rejects.toThrow();
-        expect(requests).toHaveLength(0);
+    it('pins a name to a deployment alias with --alias', async () => {
+        await command('set', 'site', 'invoices', '--alias', 'staging');
+        expect(requests[0].method).toBe('PUT');
+        expect(JSON.parse(bodies[0] ?? '')).toEqual({ deployment_alias: 'staging' });
+    });
+
+    it('fails when the server is too old to pin the name', async () => {
+        oldServer = true;
+        await expect(command('set', 'site', 'invoices', '--alias', 'staging')).rejects.toThrow(/cannot pin/);
     });
 
     it('deletes a name', async () => {
