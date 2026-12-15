@@ -92,6 +92,7 @@ export {
     TemplateType,
     templateCollectionTransformer,
     templateTransformer,
+    wasmTransformer,
 } from './core/transformers/index.js';
 // Types
 export type {

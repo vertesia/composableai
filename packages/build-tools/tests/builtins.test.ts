@@ -11,6 +11,7 @@ import { skillTransformer } from '../src/core/transformers/skill.js';
 import { skillCollectionTransformer } from '../src/core/transformers/skill-collection.js';
 import { templateTransformer } from '../src/core/transformers/template.js';
 import { templateCollectionTransformer } from '../src/core/transformers/template-collection.js';
+import { wasmTransformer } from '../src/core/transformers/wasm.js';
 import {
     BUILTIN_TRANSFORMER_NAMES,
     BUILTIN_TRANSFORMERS,
@@ -25,10 +26,19 @@ describe('BUILTIN_TRANSFORMERS', () => {
         expect(BUILTIN_TRANSFORMERS.templates).toBe(templateCollectionTransformer);
         expect(BUILTIN_TRANSFORMERS.prompt).toBe(promptTransformer);
         expect(BUILTIN_TRANSFORMERS.raw).toBe(rawTransformer);
+        expect(BUILTIN_TRANSFORMERS.wasm).toBe(wasmTransformer);
     });
 
     it('lists names in a stable order matching the registry keys', () => {
-        expect(BUILTIN_TRANSFORMER_NAMES).toEqual(['skill', 'skills', 'template', 'templates', 'prompt', 'raw']);
+        expect(BUILTIN_TRANSFORMER_NAMES).toEqual([
+            'skill',
+            'skills',
+            'template',
+            'templates',
+            'prompt',
+            'raw',
+            'wasm',
+        ]);
     });
 });
 
