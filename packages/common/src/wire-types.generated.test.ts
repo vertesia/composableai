@@ -2112,6 +2112,18 @@ interface Checks {
         z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
     >;
     ModionScorer: Same<W.ModionScorer, z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>>;
+    ModionEffortCacheRegime: Same<
+        W.ModionEffortCacheRegime,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortCacheRegimeSchema>
+    >;
+    ModionDomainCeilings: Same<
+        W.ModionDomainCeilings,
+        z.infer<typeof import('./api-schemas/environment.js').ModionDomainCeilingsSchema>
+    >;
+    ModionModelRoutingMetadata: Same<
+        W.ModionModelRoutingMetadata,
+        z.infer<typeof import('./api-schemas/environment.js').ModionModelRoutingMetadataSchema>
+    >;
     ModionEffortStrategy: Same<
         W.ModionEffortStrategy,
         z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
@@ -6992,6 +7004,18 @@ interface Checks {
     'component:ModionScorer': Same<
         W.ApiComponentTypes['ModionScorer'],
         z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>
+    >;
+    'component:ModionEffortCacheRegime': Same<
+        W.ApiComponentTypes['ModionEffortCacheRegime'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortCacheRegimeSchema>
+    >;
+    'component:ModionDomainCeilings': Same<
+        W.ApiComponentTypes['ModionDomainCeilings'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionDomainCeilingsSchema>
+    >;
+    'component:ModionModelRoutingMetadata': Same<
+        W.ApiComponentTypes['ModionModelRoutingMetadata'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionModelRoutingMetadataSchema>
     >;
     'component:ModionEffortStrategy': Same<
         W.ApiComponentTypes['ModionEffortStrategy'],
@@ -13096,6 +13120,9 @@ const checks: Checks = {
     ModionRoutingTier: true,
     ModionTaskDomain: true,
     ModionScorer: true,
+    ModionEffortCacheRegime: true,
+    ModionDomainCeilings: true,
+    ModionModelRoutingMetadata: true,
     ModionEffortStrategy: true,
     ModionEffortModulationConfig: true,
     ModionEscalationEnvConfig: true,
@@ -14412,6 +14439,9 @@ const checks: Checks = {
     'component:ModionRoutingTier': true,
     'component:ModionTaskDomain': true,
     'component:ModionScorer': true,
+    'component:ModionEffortCacheRegime': true,
+    'component:ModionDomainCeilings': true,
+    'component:ModionModelRoutingMetadata': true,
     'component:ModionEffortStrategy': true,
     'component:ModionEffortModulationConfig': true,
     'component:ModionEscalationEnvConfig': true,
@@ -15799,6 +15829,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3272);
+        expect(Object.keys(checks)).toHaveLength(3278);
     });
 });

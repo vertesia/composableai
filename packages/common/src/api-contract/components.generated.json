@@ -11627,6 +11627,16 @@
         "maximum": 15000,
         "description": "Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` (default 4000)."
       },
+      "router_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Optional explicit reasoning effort sent to `router_model` during Turn-0 and Turn-N classification, overriding built-in model capability heuristics."
+      },
+      "router_max_tokens": {
+        "type": "integer",
+        "minimum": 32,
+        "maximum": 2048,
+        "description": "Optional explicit max output tokens sent to `router_model` during Turn-0 and Turn-N classification (32–2048)."
+      },
       "effort_modulation": {
         "$ref": "#/components/schemas/ModionEffortModulationConfig"
       },
@@ -11657,7 +11667,7 @@
       },
       "profile_id": {
         "type": "string",
-        "description": "Optional InferenceProfile ID in the executing project whose model options and effort defaults apply when this candidate is selected."
+        "description": "Optional InferenceProfile ID in the executing project whose model options, effort defaults, and routing metadata apply when this candidate is selected."
       },
       "tier": {
         "$ref": "#/components/schemas/ModionRoutingTier"
@@ -11689,6 +11699,26 @@
         "minimum": 0,
         "maximum": 1,
         "description": "Optional explicit maximum task difficulty (0..1) this candidate handles at parity, overriding org-level Shadow Lab and global benchmark capability ceilings."
+      },
+      "domain_ceilings": {
+        "$ref": "#/components/schemas/ModionDomainCeilings"
+      },
+      "family": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Optional explicit model family identifier used for cross-family verification, overriding built-in model-name heuristics."
+      },
+      "cache_regime": {
+        "$ref": "#/components/schemas/ModionEffortCacheRegime"
+      },
+      "paid_cache_write": {
+        "type": "boolean",
+        "description": "Optional explicit override indicating whether switching into a cold effort cache bucket incurs a paid cache-write surcharge."
+      },
+      "max_normal_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Optional maximum reasoning effort allowed on normal turns before severe errors or stalls unlock higher effort."
       }
     },
     "required": [
@@ -11716,6 +11746,52 @@
       "legal_security"
     ],
     "description": "Model-agnostic task domain signal emitted by a Modion router and matched against external candidate capability calibration."
+  },
+  "ModionDomainCeilings": {
+    "type": "object",
+    "properties": {
+      "factual": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "coding": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "doc_research": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "quant_math": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "writing": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "legal_security": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Per-domain maximum task difficulty (0..1) a model handles at parity, overriding scalar ceilings and built-in priors for the listed domains."
+  },
+  "ModionEffortCacheRegime": {
+    "type": "string",
+    "enum": [
+      "unified",
+      "dual_bucket_lm",
+      "partitioned_parallel"
+    ],
+    "description": "Multi-turn prompt-cache behavior across reasoning-effort changes: `unified` shares KV cache across all effort levels, `dual_bucket_lm` shares KV cache between `low` and `medium` with a parallel `high` bucket, and `partitioned_parallel` maintains parallel KV buckets per effort."
   },
   "ModionOptimizationGoal": {
     "type": "string",
@@ -11808,9 +11884,9 @@
       },
       "escalate_after_tool_turns": {
         "type": "integer",
-        "minimum": 1,
+        "minimum": 0,
         "maximum": 50,
-        "description": "Completed tool turns before escalating an active fast or balanced run (1–50)."
+        "description": "Completed tool turns before escalating an active fast or balanced run (0 disables turn-count escalation; 1–50 enables it)."
       },
       "escalate_on_error_count": {
         "type": "integer",
@@ -11890,6 +11966,12 @@
       "effort": {
         "$ref": "#/components/schemas/ReasoningEffort",
         "description": "Optional reasoning effort applied during the verification pass."
+      },
+      "family": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Optional explicit model family identifier for this verifier, overriding built-in model-name heuristics."
       }
     },
     "additionalProperties": false,
@@ -12077,6 +12159,58 @@
       "modified_count"
     ],
     "additionalProperties": false
+  },
+  "ModionModelRoutingMetadata": {
+    "type": "object",
+    "properties": {
+      "tier": {
+        "$ref": "#/components/schemas/ModionRoutingTier"
+      },
+      "family": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Model family identifier (e.g. `claude`, `gemini`, `openai`, `ergo`, `inkling`, `qwen`, `deepseek`) used for cross-family verification without hardcoded model tables."
+      },
+      "cost_weight": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "Relative cost weight used by Pareto scoring when comparing candidates (default 1)."
+      },
+      "difficulty_ceiling": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Default maximum task difficulty (0..1) this model handles at parity."
+      },
+      "domain_ceilings": {
+        "$ref": "#/components/schemas/ModionDomainCeilings"
+      },
+      "strengths": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModionTaskDomain"
+        },
+        "description": "Calibrated task-domain strengths for this model (e.g. `doc_research`, `coding`, `legal_security`), overriding built-in domain priors."
+      },
+      "supports_multimodal": {
+        "type": "boolean",
+        "description": "Explicit override indicating whether this model accepts multimodal inputs."
+      },
+      "cache_regime": {
+        "$ref": "#/components/schemas/ModionEffortCacheRegime"
+      },
+      "paid_cache_write": {
+        "type": "boolean",
+        "description": "True when switching into a cold reasoning-effort cache bucket incurs a paid cache-write surcharge."
+      },
+      "max_normal_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Maximum reasoning effort allowed on normal turns before severe errors or stalls unlock higher effort."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Declarative routing, capability, and prompt-cache metadata attached to an inference profile so Modion can route, modulate effort, and cross-verify models without hardcoded model tables."
   },
   "ModionTurn0RoutingSummary": {
     "type": "object",
@@ -14235,6 +14369,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       }
     },
     "required": [
@@ -14279,6 +14416,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       }
     },
     "required": [
@@ -14323,6 +14463,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       },
       "id": {
         "type": "string",
@@ -14481,6 +14624,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       }
     },
     "required": [
