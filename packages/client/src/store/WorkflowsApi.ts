@@ -49,7 +49,7 @@ import {
     type WorkflowUpdatePublishResponse,
 } from '@vertesia/common';
 import type { VertesiaClient } from '../client.js';
-import { EventSourceProvider } from '../execute.js';
+import { resolveEventSourceOpener } from '../execute.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
 
 export class WorkflowsApi extends ApiTopic {
@@ -250,7 +250,6 @@ export class WorkflowsApi extends ApiTopic {
                 if (isClosed) return;
 
                 try {
-                    const EventSourceImpl = await EventSourceProvider();
                     const client = this.client as VertesiaClient;
                     const streamUrl = new URL(`${client.workflows.baseUrl}/runs/${workflowId}/${runId}/stream`);
 
@@ -262,17 +261,14 @@ export class WorkflowsApi extends ApiTopic {
                     // Skip historical messages - we already fetched them via GET /updates
                     streamUrl.searchParams.set('skipHistory', 'true');
 
-                    const bearerToken = client._auth ? await client._auth() : undefined;
+                    const openEventSource = await resolveEventSourceOpener(client);
                     if (isClosed) return;
-                    if (!bearerToken) {
+                    if (!openEventSource) {
                         isClosed = true;
                         cleanup();
                         reject(new Error('No auth token available'));
                         return;
                     }
-
-                    const token = bearerToken.split(' ')[1];
-                    streamUrl.searchParams.set('access_token', token);
 
                     if (isReconnect) {
                         console.log(
@@ -280,7 +276,7 @@ export class WorkflowsApi extends ApiTopic {
                         );
                     }
 
-                    const sse = new EventSourceImpl(streamUrl.href);
+                    const sse = openEventSource(streamUrl);
                     currentSse = sse;
 
                     // Prevent Node from exiting prematurely

@@ -427,6 +427,11 @@ export type RequestIdentityProvider = (request: { url: string; method: string; b
 
 export abstract class ClientBase {
     _fetch: Promise<FETCH_FN>;
+    /**
+     * Whether the client was built with a fetch of its own instead of the global one. Such a fetch may add the
+     * credentials to each request by itself, as the fetch of an application behind a session gateway does.
+     */
+    hasCustomFetch: boolean;
     baseUrl: string;
     errorFactory: (err: RequestError) => Error = (err) => err;
     verboseErrors = true;
@@ -440,6 +445,7 @@ export abstract class ClientBase {
     constructor(baseUrl: string, fetchImpl?: FETCH_FN | Promise<FETCH_FN>) {
         this.baseUrl = removeTrailingSlash(baseUrl);
         this._fetch = fetchPromise(fetchImpl);
+        this.hasCustomFetch = fetchImpl !== undefined;
     }
 
     /**
