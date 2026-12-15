@@ -74,3 +74,15 @@ declare module 'virtual:vertesia-branding' {
     const branding: import('@vertesia/ui/boot').AppBranding;
     export default branding;
 }
+
+// WebAssembly imports: a precompiled module, in the sandbox, the Node build and the dev server alike.
+// Instantiate it with `WebAssembly.instantiate(module, imports)`.
+declare module '*.wasm' {
+    const module: WebAssembly.Module;
+    export default module;
+}
+
+declare module '*.wasm?module' {
+    const module: WebAssembly.Module;
+    export default module;
+}

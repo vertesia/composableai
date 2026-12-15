@@ -59,7 +59,9 @@ export interface VertesiaDevServerPluginOptions {
 }
 
 export function vertesiaDevServerPlugin(options: VertesiaDevServerPluginOptions = {}): Plugin {
-    const names = options.transformers ?? BUILTIN_TRANSFORMER_NAMES;
+    // `wasm` is for the post-tsc build: in dev, wasmModulePlugin loads server `.wasm` imports and leaves browser ones
+    // to Vite.
+    const names = options.transformers ?? BUILTIN_TRANSFORMER_NAMES.filter((name) => name !== 'wasm');
     const transformers = resolveTransformerNames([...names]);
 
     // Resolved once, lazily: the catalog module is compiled output, so it may not exist when the
