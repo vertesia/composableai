@@ -118,7 +118,7 @@
         "react-vega": "^8.0.0",
         "use-sync-external-store": "^1.7.0",
         "vega": "^6.4.0",
-        "vega-embed": "^7.4.0",
+        "vega-embed": "^7.5.0",
         "vega-lite": "^6.5.0"
     }
 }
