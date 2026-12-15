@@ -7,5 +7,6 @@ export * from './PropertiesEditorModal';
 export * from './SaveVersionConfirmModal';
 export * from './SelectDocument';
 export * from './SelectDocumentModal';
+export type { SvgEditorComponent, SvgEditorProps } from './SvgEditAction';
 export * from './useDownloadFile';
 export * from './VectorSearchWidget';
