@@ -15,6 +15,8 @@ interface ItemLoadingRowsProps {
 /** The placeholder of a field cell, shaped like what the column holds once loaded. */
 const FIELD_PLACEHOLDER: Record<DataTableColumnWidth, string> = {
     icon: 'size-4 rounded-xs',
+    // An icon button's glyph.
+    action: 'size-4 rounded-xs',
     status: 'h-5 w-20 rounded-full',
     date: 'h-4 w-20 rounded-xs',
     change: 'h-4 w-28 rounded-xs',

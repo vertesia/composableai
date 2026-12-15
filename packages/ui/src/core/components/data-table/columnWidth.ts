@@ -6,6 +6,8 @@
 export type DataTableColumnWidth =
     /** A box or an icon alone (selection, check). */
     | 'icon'
+    /** A row's action: one icon button (size xs), last in the row. */
+    | 'action'
     /** A status pill. */
     | 'status'
     /** A date ("3 weeks ago", "Nov 13, 2026"). */
@@ -23,6 +25,7 @@ export type DataTableColumnWidth =
 
 export const COLUMN_WIDTH_CLASS: Record<DataTableColumnWidth, string> = {
     icon: 'w-10',
+    action: 'w-16',
     status: 'w-36',
     date: 'w-32',
     change: 'w-44',
