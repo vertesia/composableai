@@ -132,6 +132,235 @@ export const ModionRoutingModeSchema = z.enum(['model_and_effort', 'effort_only'
         'or pins a single backing model and modulates only its Turn-0 reasoning effort (`effort_only`).',
 });
 
+export const ModionEffortStrategySchema = z
+    .enum(['auto', 'shared_cache_adaptive', 'cache_aware_adaptive', 'escalate_once'])
+    .meta({
+        id: 'ModionEffortStrategy',
+        description:
+            'Per-turn reasoning-effort modulation strategy: `auto` selects based on provider prompt-cache behavior, ' +
+            '`shared_cache_adaptive` shifts freely on unified-cache models, `cache_aware_adaptive` uses two-bucket ' +
+            'hysteresis on partitioned-cache models, and `escalate_once` ratchets up once per run.',
+    });
+
+export const ModionEffortModulationConfigSchema = z
+    .strictObject({
+        enabled: z
+            .boolean()
+            .meta({ description: 'Enable per-turn reasoning-effort modulation during multi-turn conversations.' })
+            .optional(),
+        strategy: ModionEffortStrategySchema.optional(),
+        plan_effort: ReasoningEffortSchema.meta({
+            description: 'Initial planning turn reasoning effort when using adaptive strategies.',
+        }).optional(),
+        base_effort: ReasoningEffortSchema.meta({
+            description: 'Base reasoning effort for routine retrieval and exploration turns.',
+        }).optional(),
+        boost_effort: ReasoningEffortSchema.meta({
+            description: 'Elevated reasoning effort for errors, stalls, complex computation, or synthesis turns.',
+        }).optional(),
+        escalate_after_tool_turns: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .meta({
+                description: 'Completed tool turns before boosting reasoning effort for synthesis (1–50).',
+            })
+            .optional(),
+        escalate_on_error_count: z
+            .number()
+            .int()
+            .min(1)
+            .max(10)
+            .meta({
+                description: 'Consecutive erroring tool turns required to trigger an effort boost (1–10).',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'ModionEffortModulationConfig',
+        description: 'Per-turn dynamic reasoning-effort modulation policy for a Modion environment.',
+    });
+
+export const ModionEscalationEnvConfigSchema = z
+    .strictObject({
+        enabled: z
+            .boolean()
+            .meta({
+                description:
+                    'Enable mid-conversation escalation to a stronger target model when a run stalls, repeatedly ' +
+                    'errors, or crosses complexity thresholds.',
+            })
+            .optional(),
+        target_profile_id: z
+            .string()
+            .meta({
+                description:
+                    'Optional InferenceProfile ID in the executing project to escalate into. When omitted alongside ' +
+                    'target_environment/target_model, the highest-priority frontier-tier pool entry is selected.',
+            })
+            .optional(),
+        target_environment: z
+            .string()
+            .meta({ description: 'Optional concrete backing environment ID for mid-run escalation.' })
+            .optional(),
+        target_model: z
+            .string()
+            .meta({ description: 'Optional concrete model ID within `target_environment` for mid-run escalation.' })
+            .optional(),
+        target_effort: ReasoningEffortSchema.meta({
+            description: 'Optional reasoning effort pinned after escalating to the target model.',
+        }).optional(),
+        escalate_after_tool_turns: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .meta({
+                description: 'Completed tool turns before escalating an active fast or balanced run (1–50).',
+            })
+            .optional(),
+        escalate_on_error_count: z
+            .number()
+            .int()
+            .min(1)
+            .max(10)
+            .meta({
+                description: 'Consecutive erroring tool turns required to trigger model escalation (1–10).',
+            })
+            .optional(),
+        escalate_on_stall: z
+            .boolean()
+            .meta({ description: 'Escalate when the tool loop triggers stall or recovery handling.' })
+            .optional(),
+        escalate_on_uncertainty: z
+            .boolean()
+            .meta({
+                description: 'Escalate when a fast or balanced model emits an inability or uncertainty cue.',
+            })
+            .optional(),
+        min_turns_before_escalation: z
+            .number()
+            .int()
+            .min(0)
+            .max(50)
+            .meta({
+                description: 'Minimum completed tool turns before non-stall escalation may fire (0–50).',
+            })
+            .optional(),
+        cooldown_ms: z
+            .number()
+            .int()
+            .min(0)
+            .max(3_600_000)
+            .meta({
+                description: 'Minimum cooldown interval in milliseconds between model escalations (0–3600000).',
+            })
+            .optional(),
+        max_escalations: z
+            .number()
+            .int()
+            .min(1)
+            .max(5)
+            .meta({ description: 'Maximum mid-conversation model escalations allowed per run (1–5).' })
+            .optional(),
+    })
+    .meta({
+        id: 'ModionEscalationEnvConfig',
+        description: 'Mid-conversation model escalation policy for a Modion environment.',
+    });
+
+export const ModionVerifyTargetConfigSchema = z
+    .strictObject({
+        profile_id: z
+            .string()
+            .meta({ description: 'Optional InferenceProfile ID used for cross-family final verification.' })
+            .optional(),
+        environment: z
+            .string()
+            .meta({ description: 'Optional concrete backing environment ID for the verifier model.' })
+            .optional(),
+        model: z.string().meta({ description: 'Optional concrete model ID for the verifier model.' }).optional(),
+        effort: ReasoningEffortSchema.meta({
+            description: 'Optional reasoning effort applied during the verification pass.',
+        }).optional(),
+    })
+    .meta({
+        id: 'ModionVerifyTargetConfig',
+        description: 'Candidate verifier target specification for cross-family final verification.',
+    });
+
+export const ModionVerifyEnvConfigSchema = z
+    .strictObject({
+        enabled: z
+            .boolean()
+            .meta({ description: 'Enable cross-family final verification before completing complex runs.' })
+            .optional(),
+        targets: z
+            .array(ModionVerifyTargetConfigSchema)
+            .meta({
+                description:
+                    'Ordered verifier candidates; the first target from a different model family than the active ' +
+                    'solver is selected.',
+            })
+            .optional(),
+        max_verifiers: z
+            .number()
+            .int()
+            .min(1)
+            .max(3)
+            .meta({ description: 'Maximum verifier passes to run per conversation (1–3).' })
+            .optional(),
+    })
+    .meta({
+        id: 'ModionVerifyEnvConfig',
+        description: 'Cross-family final verification policy for a Modion environment.',
+    });
+
+export const ModionTurn0RoutingSummarySchema = z
+    .strictObject({
+        difficulty: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({ description: 'Intrinsic Turn-0 task difficulty score on [0, 1].' })
+            .optional(),
+        effective_difficulty: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({ description: 'Goal- and signal-adjusted Turn-0 difficulty score on [0, 1].' })
+            .optional(),
+        domain: ModionTaskDomainSchema.optional(),
+        recommended_tier: ModionRoutingTierSchema.optional(),
+        recommended_effort: ReasoningEffortSchema.optional(),
+        selected_tier: ModionRoutingTierSchema.optional(),
+        selected_effort: ReasoningEffortSchema.optional(),
+        stakes: z
+            .enum(['low', 'normal', 'high'])
+            .meta({ description: 'Estimated task stakes emitted by the Turn-0 router.' })
+            .optional(),
+        agent_depth: z
+            .enum(['single_turn', 'short_loop', 'deep_loop'])
+            .meta({ description: 'Estimated multi-turn loop depth emitted by the Turn-0 router.' })
+            .optional(),
+        confidence: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({ description: 'Turn-0 router classification confidence on [0, 1].' })
+            .optional(),
+        scorer: ModionScorerSchema.optional(),
+        reasons: z
+            .array(z.string())
+            .meta({ description: 'Compact diagnostic tags explaining the Turn-0 routing decision.' })
+            .optional(),
+    })
+    .meta({
+        id: 'ModionTurn0RoutingSummary',
+        description: 'Compact Turn-0 routing decision summary emitted by a Modion router environment.',
+    });
+
 export const ModionEnvConfigSchema = z
     .strictObject({
         mode: ModionRoutingModeSchema.optional(),
@@ -166,6 +395,9 @@ export const ModionEnvConfigSchema = z
                     '(default 4000).',
             })
             .optional(),
+        effort_modulation: ModionEffortModulationConfigSchema.optional(),
+        escalation: ModionEscalationEnvConfigSchema.optional(),
+        verification: ModionVerifyEnvConfigSchema.optional(),
     })
     .meta({
         id: 'ModionEnvConfig',

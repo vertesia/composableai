@@ -1,4 +1,5 @@
 import type { CompletionResult, ExecutionTokenUsage, StatelessExecutionOptions, ToolUse } from '@llumiverse/common';
+import type { ModionTurn0RoutingSummary } from '../environment.js';
 import type { ConversationStripOptions, ResolvedInteractionExecutionInfo, UserChannel } from '../interaction.js';
 import type { AgentBudgetConfiguration } from '../project.js';
 import type { ExecutionRunDocRef } from '../runs.js';
@@ -268,6 +269,9 @@ export interface ConversationState {
      * capability-ref version.
      */
     app_version?: string;
+
+    /** Turn-0 routing summary captured from a `virtual_modion` conversation start. */
+    modion_routing?: ModionTurn0RoutingSummary;
 }
 
 /**

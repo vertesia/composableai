@@ -2112,6 +2112,30 @@ interface Checks {
         z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
     >;
     ModionScorer: Same<W.ModionScorer, z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>>;
+    ModionEffortStrategy: Same<
+        W.ModionEffortStrategy,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
+    >;
+    ModionEffortModulationConfig: Same<
+        W.ModionEffortModulationConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortModulationConfigSchema>
+    >;
+    ModionEscalationEnvConfig: Same<
+        W.ModionEscalationEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEscalationEnvConfigSchema>
+    >;
+    ModionVerifyTargetConfig: Same<
+        W.ModionVerifyTargetConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyTargetConfigSchema>
+    >;
+    ModionVerifyEnvConfig: Same<
+        W.ModionVerifyEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyEnvConfigSchema>
+    >;
+    ModionTurn0RoutingSummary: Same<
+        W.ModionTurn0RoutingSummary,
+        z.infer<typeof import('./api-schemas/environment.js').ModionTurn0RoutingSummarySchema>
+    >;
     ModionEnvEntryConfig: Same<
         W.ModionEnvEntryConfig,
         z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
@@ -6953,13 +6977,45 @@ interface Checks {
         W.ApiComponentTypes['ModionOptimizationGoal'],
         z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
     >;
+    'component:ModionRoutingMode': Same<
+        W.ApiComponentTypes['ModionRoutingMode'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingModeSchema>
+    >;
     'component:ModionRoutingTier': Same<
         W.ApiComponentTypes['ModionRoutingTier'],
         z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
     >;
+    'component:ModionTaskDomain': Same<
+        W.ApiComponentTypes['ModionTaskDomain'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
+    >;
     'component:ModionScorer': Same<
         W.ApiComponentTypes['ModionScorer'],
         z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>
+    >;
+    'component:ModionEffortStrategy': Same<
+        W.ApiComponentTypes['ModionEffortStrategy'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
+    >;
+    'component:ModionEffortModulationConfig': Same<
+        W.ApiComponentTypes['ModionEffortModulationConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortModulationConfigSchema>
+    >;
+    'component:ModionEscalationEnvConfig': Same<
+        W.ApiComponentTypes['ModionEscalationEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEscalationEnvConfigSchema>
+    >;
+    'component:ModionVerifyTargetConfig': Same<
+        W.ApiComponentTypes['ModionVerifyTargetConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyTargetConfigSchema>
+    >;
+    'component:ModionVerifyEnvConfig': Same<
+        W.ApiComponentTypes['ModionVerifyEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyEnvConfigSchema>
+    >;
+    'component:ModionTurn0RoutingSummary': Same<
+        W.ApiComponentTypes['ModionTurn0RoutingSummary'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionTurn0RoutingSummarySchema>
     >;
     'component:ModionEnvEntryConfig': Same<
         W.ApiComponentTypes['ModionEnvEntryConfig'],
@@ -13040,6 +13096,12 @@ const checks: Checks = {
     ModionRoutingTier: true,
     ModionTaskDomain: true,
     ModionScorer: true,
+    ModionEffortStrategy: true,
+    ModionEffortModulationConfig: true,
+    ModionEscalationEnvConfig: true,
+    ModionVerifyTargetConfig: true,
+    ModionVerifyEnvConfig: true,
+    ModionTurn0RoutingSummary: true,
     ModionEnvEntryConfig: true,
     ModionEnvConfig: true,
     ExecutionEnvironmentSettings: true,
@@ -14346,8 +14408,16 @@ const checks: Checks = {
     'component:LoadBalancingEnvEntryConfig': true,
     'component:MediatorEnvConfig': true,
     'component:ModionOptimizationGoal': true,
+    'component:ModionRoutingMode': true,
     'component:ModionRoutingTier': true,
+    'component:ModionTaskDomain': true,
     'component:ModionScorer': true,
+    'component:ModionEffortStrategy': true,
+    'component:ModionEffortModulationConfig': true,
+    'component:ModionEscalationEnvConfig': true,
+    'component:ModionVerifyTargetConfig': true,
+    'component:ModionVerifyEnvConfig': true,
+    'component:ModionTurn0RoutingSummary': true,
     'component:ModionEnvEntryConfig': true,
     'component:ModionEnvConfig': true,
     'component:AIModel': true,
@@ -15729,6 +15799,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3258);
+        expect(Object.keys(checks)).toHaveLength(3272);
     });
 });

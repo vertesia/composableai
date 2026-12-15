@@ -8,7 +8,7 @@ import type {
     StatelessExecutionOptions,
     ToolUse,
 } from '@llumiverse/common';
-import type { ExecutionEnvironmentRef } from './environment.js';
+import type { ExecutionEnvironmentRef, ModionTurn0RoutingSummary } from './environment.js';
 import type { InferenceProfileSnapshot } from './inference-profile.js';
 import type { ProjectRef } from './project.js';
 import type { PopulatedPromptSegmentDef } from './prompt.js';
@@ -437,6 +437,7 @@ export interface InteractionExecutionResult<P = unknown>
     tool_use?: ToolUse[];
     conversation?: unknown;
     options?: StatelessExecutionOptions;
+    modion_routing?: ModionTurn0RoutingSummary;
 }
 
 export type ExecutionRunRef = Wire.ExecutionRunRef;

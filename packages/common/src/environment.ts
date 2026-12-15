@@ -87,6 +87,18 @@ export type ModionTaskDomain = Wire.ModionTaskDomain;
 
 export type ModionScorer = Wire.ModionScorer;
 
+export type ModionEffortStrategy = Wire.ModionEffortStrategy;
+
+export type ModionEffortModulationConfig = Wire.ModionEffortModulationConfig;
+
+export type ModionEscalationEnvConfig = Wire.ModionEscalationEnvConfig;
+
+export type ModionVerifyTargetConfig = Wire.ModionVerifyTargetConfig;
+
+export type ModionVerifyEnvConfig = Wire.ModionVerifyEnvConfig;
+
+export type ModionTurn0RoutingSummary = Wire.ModionTurn0RoutingSummary;
+
 export type ModionEnvEntryConfig = Wire.ModionEnvEntryConfig;
 
 export type ModionEnvConfig = Wire.ModionEnvConfig;
