@@ -71,6 +71,93 @@ export const ModionScorerSchema = z.enum(['heuristic_v0', 'logistic_v0', 'llm_v0
         'org-level model calibration (failing open to `heuristic_v0`).',
 });
 
+export const ModionEffortCacheRegimeSchema = z.enum(['unified', 'dual_bucket_lm', 'partitioned_parallel']).meta({
+    id: 'ModionEffortCacheRegime',
+    description:
+        'Multi-turn prompt-cache behavior across reasoning-effort changes: `unified` shares KV cache across all ' +
+        'effort levels, `dual_bucket_lm` shares KV cache between `low` and `medium` with a parallel `high` bucket, ' +
+        'and `partitioned_parallel` maintains parallel KV buckets per effort.',
+});
+
+export const ModionDomainCeilingsSchema = z
+    .strictObject({
+        factual: z.number().min(0).max(1).optional(),
+        coding: z.number().min(0).max(1).optional(),
+        doc_research: z.number().min(0).max(1).optional(),
+        quant_math: z.number().min(0).max(1).optional(),
+        writing: z.number().min(0).max(1).optional(),
+        legal_security: z.number().min(0).max(1).optional(),
+    })
+    .meta({
+        id: 'ModionDomainCeilings',
+        description:
+            'Per-domain maximum task difficulty (0..1) a model handles at parity, overriding scalar ceilings and ' +
+            'built-in priors for the listed domains.',
+    });
+
+export const ModionModelRoutingMetadataSchema = z
+    .strictObject({
+        tier: ModionRoutingTierSchema.optional(),
+        family: z
+            .string()
+            .min(1)
+            .max(64)
+            .meta({
+                description:
+                    'Model family identifier (e.g. `claude`, `gemini`, `openai`, `ergo`, `inkling`, `qwen`, ' +
+                    '`deepseek`) used for cross-family verification without hardcoded model tables.',
+            })
+            .optional(),
+        cost_weight: z
+            .number()
+            .positive()
+            .meta({
+                description: 'Relative cost weight used by Pareto scoring when comparing candidates (default 1).',
+            })
+            .optional(),
+        difficulty_ceiling: z
+            .number()
+            .min(0)
+            .max(1)
+            .meta({
+                description: 'Default maximum task difficulty (0..1) this model handles at parity.',
+            })
+            .optional(),
+        domain_ceilings: ModionDomainCeilingsSchema.optional(),
+        strengths: z
+            .array(ModionTaskDomainSchema)
+            .meta({
+                description:
+                    'Calibrated task-domain strengths for this model (e.g. `doc_research`, `coding`, ' +
+                    '`legal_security`), overriding built-in domain priors.',
+            })
+            .optional(),
+        supports_multimodal: z
+            .boolean()
+            .meta({
+                description: 'Explicit override indicating whether this model accepts multimodal inputs.',
+            })
+            .optional(),
+        cache_regime: ModionEffortCacheRegimeSchema.optional(),
+        paid_cache_write: z
+            .boolean()
+            .meta({
+                description:
+                    'True when switching into a cold reasoning-effort cache bucket incurs a paid cache-write surcharge.',
+            })
+            .optional(),
+        max_normal_effort: ReasoningEffortSchema.meta({
+            description:
+                'Maximum reasoning effort allowed on normal turns before severe errors or stalls unlock higher effort.',
+        }).optional(),
+    })
+    .meta({
+        id: 'ModionModelRoutingMetadata',
+        description:
+            'Declarative routing, capability, and prompt-cache metadata attached to an inference profile so Modion ' +
+            'can route, modulate effort, and cross-verify models without hardcoded model tables.',
+    });
+
 export const ModionEnvEntryConfigSchema = z
     .strictObject({
         model: z.string().meta({
@@ -80,8 +167,8 @@ export const ModionEnvEntryConfigSchema = z
             .string()
             .meta({
                 description:
-                    'Optional InferenceProfile ID in the executing project whose model options and effort defaults ' +
-                    'apply when this candidate is selected.',
+                    'Optional InferenceProfile ID in the executing project whose model options, effort defaults, ' +
+                    'and routing metadata apply when this candidate is selected.',
             })
             .optional(),
         tier: ModionRoutingTierSchema.optional(),
@@ -122,6 +209,31 @@ export const ModionEnvEntryConfigSchema = z
                     'org-level Shadow Lab and global benchmark capability ceilings.',
             })
             .optional(),
+        domain_ceilings: ModionDomainCeilingsSchema.optional(),
+        family: z
+            .string()
+            .min(1)
+            .max(64)
+            .meta({
+                description:
+                    'Optional explicit model family identifier used for cross-family verification, overriding ' +
+                    'built-in model-name heuristics.',
+            })
+            .optional(),
+        cache_regime: ModionEffortCacheRegimeSchema.optional(),
+        paid_cache_write: z
+            .boolean()
+            .meta({
+                description:
+                    'Optional explicit override indicating whether switching into a cold effort cache bucket incurs ' +
+                    'a paid cache-write surcharge.',
+            })
+            .optional(),
+        max_normal_effort: ReasoningEffortSchema.meta({
+            description:
+                'Optional maximum reasoning effort allowed on normal turns before severe errors or stalls unlock ' +
+                'higher effort.',
+        }).optional(),
     })
     .meta({ id: 'ModionEnvEntryConfig' });
 
@@ -214,10 +326,12 @@ export const ModionEscalationEnvConfigSchema = z
         escalate_after_tool_turns: z
             .number()
             .int()
-            .min(1)
+            .min(0)
             .max(50)
             .meta({
-                description: 'Completed tool turns before escalating an active fast or balanced run (1–50).',
+                description:
+                    'Completed tool turns before escalating an active fast or balanced run (0 disables turn-count ' +
+                    'escalation; 1–50 enables it).',
             })
             .optional(),
         escalate_on_error_count: z
@@ -284,6 +398,16 @@ export const ModionVerifyTargetConfigSchema = z
         effort: ReasoningEffortSchema.meta({
             description: 'Optional reasoning effort applied during the verification pass.',
         }).optional(),
+        family: z
+            .string()
+            .min(1)
+            .max(64)
+            .meta({
+                description:
+                    'Optional explicit model family identifier for this verifier, overriding built-in model-name ' +
+                    'heuristics.',
+            })
+            .optional(),
     })
     .meta({
         id: 'ModionVerifyTargetConfig',
@@ -393,6 +517,22 @@ export const ModionEnvConfigSchema = z
                 description:
                     'Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` ' +
                     '(default 4000).',
+            })
+            .optional(),
+        router_effort: ReasoningEffortSchema.meta({
+            description:
+                'Optional explicit reasoning effort sent to `router_model` during Turn-0 and Turn-N classification, ' +
+                'overriding built-in model capability heuristics.',
+        }).optional(),
+        router_max_tokens: z
+            .number()
+            .int()
+            .min(32)
+            .max(2048)
+            .meta({
+                description:
+                    'Optional explicit max output tokens sent to `router_model` during Turn-0 and Turn-N ' +
+                    'classification (32–2048).',
             })
             .optional(),
         effort_modulation: ModionEffortModulationConfigSchema.optional(),

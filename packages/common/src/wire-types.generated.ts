@@ -4706,6 +4706,27 @@ export type ModionRoutingMode = 'model_and_effort' | 'effort_only';
 export type ModionRoutingTier = 'fast' | 'balanced' | 'frontier';
 export type ModionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
 export type ModionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
+export type ModionEffortCacheRegime = 'unified' | 'dual_bucket_lm' | 'partitioned_parallel';
+export type ModionDomainCeilings = {
+    factual?: number | undefined;
+    coding?: number | undefined;
+    doc_research?: number | undefined;
+    quant_math?: number | undefined;
+    writing?: number | undefined;
+    legal_security?: number | undefined;
+};
+export type ModionModelRoutingMetadata = {
+    tier?: ModionRoutingTier | undefined;
+    family?: string | undefined;
+    cost_weight?: number | undefined;
+    difficulty_ceiling?: number | undefined;
+    domain_ceilings?: ModionDomainCeilings | undefined;
+    strengths?: ModionTaskDomain[] | undefined;
+    supports_multimodal?: boolean | undefined;
+    cache_regime?: ModionEffortCacheRegime | undefined;
+    paid_cache_write?: boolean | undefined;
+    max_normal_effort?: ReasoningEffort | undefined;
+};
 export type ModionEffortStrategy = 'auto' | 'shared_cache_adaptive' | 'cache_aware_adaptive' | 'escalate_once';
 export type ModionEffortModulationConfig = {
     enabled?: boolean | undefined;
@@ -4735,6 +4756,7 @@ export type ModionVerifyTargetConfig = {
     environment?: string | undefined;
     model?: string | undefined;
     effort?: ReasoningEffort | undefined;
+    family?: string | undefined;
 };
 export type ModionVerifyEnvConfig = {
     enabled?: boolean | undefined;
@@ -4765,6 +4787,11 @@ export type ModionEnvEntryConfig = {
     supports_multimodal?: boolean | undefined;
     strengths?: ModionTaskDomain[] | undefined;
     difficulty_ceiling?: number | undefined;
+    domain_ceilings?: ModionDomainCeilings | undefined;
+    family?: string | undefined;
+    cache_regime?: ModionEffortCacheRegime | undefined;
+    paid_cache_write?: boolean | undefined;
+    max_normal_effort?: ReasoningEffort | undefined;
 };
 export type ModionEnvConfig = {
     mode?: ModionRoutingMode | undefined;
@@ -4775,6 +4802,8 @@ export type ModionEnvConfig = {
     scorer?: ModionScorer | undefined;
     router_model?: string | undefined;
     router_timeout_ms?: number | undefined;
+    router_effort?: ReasoningEffort | undefined;
+    router_max_tokens?: number | undefined;
     effort_modulation?: ModionEffortModulationConfig | undefined;
     escalation?: ModionEscalationEnvConfig | undefined;
     verification?: ModionVerifyEnvConfig | undefined;
@@ -5039,6 +5068,7 @@ export type InferenceProfile = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
 };
 export type InferenceProfileInvocation = 'execute' | 'decide' | 'shadow';
 export type InferenceProfileSnapshot = {
@@ -5075,6 +5105,7 @@ export type CreateInferenceProfilePayload = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
 };
 export type UpdateInferenceProfilePayload = {
     name: InferenceProfileName;
@@ -5085,6 +5116,7 @@ export type UpdateInferenceProfilePayload = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
 };
 export type InferenceProfileRecord = {
     name: InferenceProfileName;
@@ -5095,6 +5127,7 @@ export type InferenceProfileRecord = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
     id: string;
     project: string;
     created_at: string;
@@ -13577,6 +13610,9 @@ export interface ApiComponentTypes {
     ModionRoutingTier: ModionRoutingTier;
     ModionTaskDomain: ModionTaskDomain;
     ModionScorer: ModionScorer;
+    ModionEffortCacheRegime: ModionEffortCacheRegime;
+    ModionDomainCeilings: ModionDomainCeilings;
+    ModionModelRoutingMetadata: ModionModelRoutingMetadata;
     ModionEffortStrategy: ModionEffortStrategy;
     ModionEffortModulationConfig: ModionEffortModulationConfig;
     ModionEscalationEnvConfig: ModionEscalationEnvConfig;
