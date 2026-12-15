@@ -43,23 +43,23 @@ Complete list of supported types:
 Built-in renderers with parameters:
 
 1. **string**
-   - `slice`: Take substring from index
-   - `max_length`: Maximum string length
-   - `upper`: Convert to uppercase
-   - `lower`: Convert to lowercase
-   - `capitalize`: Capitalize first letter
-   - `ellipsis`: Add ... at end
+    - `slice`: Take substring from index
+    - `max_length`: Maximum string length
+    - `upper`: Convert to uppercase
+    - `lower`: Convert to lowercase
+    - `capitalize`: Capitalize first letter
+    - `ellipsis`: Add ... at end
 
 2. **number**
-   - `currency`: Format as currency (e.g., USD)
-   - `decimals`: Number of decimal places (default: 2)
+    - `currency`: Format as currency (e.g., USD)
+    - `decimals`: Number of decimal places (default: 2)
 
 3. **date**
-   - `localized`: Use localized format (e.g., "LLL")
-   - `relative`: Use relative time ("fromNow"/"toNow")
+    - `localized`: Use localized format (e.g., "LLL")
+    - `relative`: Use relative time ("fromNow"/"toNow")
 
 4. **objectId**
-   - `slice`: Take substring from index
+    - `slice`: Take substring from index
 
 ### Parameter Syntax
 

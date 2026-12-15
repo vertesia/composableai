@@ -614,7 +614,7 @@ const projectId = searchParams.get('p')
 ### Session.login() Internal Flow
 
 ```typescript
-async login(token: string) {
+async login(token: string, options: UserSessionLoginOptions = {}) {
   // 1. Clear any previous errors
   this.authError = undefined;
   this.isLoading = false;
@@ -635,11 +635,11 @@ async login(token: string) {
   // 5. Notify host app
   Env.onLogin?.(this.authToken);
 
-  // 6. Load types and onboarding in parallel
-  await Promise.all([
-    this._loadTypes(),
-    this.fetchOnboardingStatus(),
-  ]);
+  // 6. Studio only: load the onboarding status in the background. Nothing on the first screen needs it;
+  //    it is published through setSession when it lands.
+  if (options.loadOnboardingStatus) {
+    void this.fetchOnboardingStatus();
+  }
 }
 ```
 

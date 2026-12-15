@@ -1,4 +1,5 @@
 import { Button, Styles, useClickOutside, useFlag } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 
 import { SquarePen, Trash2 } from 'lucide-react';
@@ -126,17 +127,20 @@ function EditableDataView<T>({
     onDelete,
     readonly: isReadonly,
 }: EditableDataViewProps<T>) {
+    const { t } = useUITranslation();
     const onClick = () => {
         if (editOnClick) onEdit();
     };
 
     const onKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
-        if (e.key === 'Enter') {
+        // Only the row's own Enter: an Enter on its delete button must not also open the editor.
+        if (e.key === 'Enter' && e.target === e.currentTarget) {
             onEdit();
         }
     };
 
-    const btnStyle = 'invisible group-hover:visible';
+    // Shown on hover and while the row or a button in it has keyboard focus (`invisible` cannot take focus).
+    const btnStyle = 'invisible group-hover:visible group-focus-within:visible';
 
     return (
         // biome-ignore lint/a11y/noStaticElementInteractions: container is interactive only when editOnClick is true; role/keyboard provided conditionally and onClick is a no-op otherwise.
@@ -152,12 +156,24 @@ function EditableDataView<T>({
             <Viewer value={value} placeholder={placeholder} />
             <div className="ms-auto flex gap-2">
                 {!isReadonly && onDelete && (
-                    <Button variant="ghost" size="sm" className={btnStyle} onClick={onDelete}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className={btnStyle}
+                        aria-label={t('widgets.schema.delete')}
+                        onClick={onDelete}
+                    >
                         <Trash2 className="size-4" />
                     </Button>
                 )}
                 {!isReadonly ? (
-                    <Button variant="ghost" size="sm" className={btnStyle} onClick={onEdit}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className={btnStyle}
+                        aria-label={t('widgets.schema.edit')}
+                        onClick={onEdit}
+                    >
                         <SquarePen className="size-4" />
                     </Button>
                 ) : null}

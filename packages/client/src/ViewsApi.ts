@@ -10,13 +10,18 @@ import type {
     ViewExperienceListQuery,
 } from '@vertesia/common';
 import type { StoreViewsApi } from './store/ViewsApi.js';
+import { ViewCatalogApi } from './ViewCatalogApi.js';
 
 export default class ViewsApi extends ApiTopic {
+    /** The Views defined in code rather than stored in the project. */
+    readonly catalog: ViewCatalogApi;
+
     constructor(
         parent: ClientBase,
         private readonly executionApi: StoreViewsApi,
     ) {
         super(parent, '/api/v1/views');
+        this.catalog = new ViewCatalogApi(parent);
     }
 
     list(query: ViewExperienceListQuery = {}): Promise<ViewExperience[]> {

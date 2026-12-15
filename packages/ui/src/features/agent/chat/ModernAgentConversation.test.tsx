@@ -1611,6 +1611,70 @@ describe('ModernAgentConversation send handling', () => {
         expect(latestMessageInputProps.isStreaming).toBe(false);
     });
 
+    it.each([
+        { state: 'idle', endType: AgentMessageType.IDLE },
+        { state: 'completed', endType: AgentMessageType.COMPLETE },
+    ])('keeps budget usage out of chat and preserves the $state state after late updates', async ({ endType }) => {
+        const budgetDetails = {
+            budget_mode: 'dollar',
+            budget_limit_tokens: 1_000_000,
+            budget_used_units: 1000,
+            budget_limit_usd: 2,
+            budget_reported_usd: 0,
+            budget_estimated_usd: 0.025,
+        };
+        const conversation = [
+            createMessage(AgentMessageType.QUESTION, 'Find the answer.'),
+            {
+                ...createMessage(AgentMessageType.UPDATE, 'Searching the document.'),
+                details: budgetDetails,
+            },
+            createMessage(AgentMessageType.ANSWER, 'I found the answer.'),
+            createMessage(endType, endType === AgentMessageType.IDLE ? 'Waiting for your command...' : 'Done.'),
+        ];
+        mockStreamState({
+            messages: [
+                ...conversation,
+                {
+                    ...createMessage(AgentMessageType.UPDATE, 'Run budget usage updated.'),
+                    details: { ...budgetDetails, budget_estimated_usd: 0.05 },
+                },
+                ...(endType === AgentMessageType.COMPLETE
+                    ? [
+                          {
+                              ...createMessage(
+                                  AgentMessageType.UPDATE,
+                                  'Run budget — approximate platform model usage: $0.0000 reported + $0.0500 estimated;',
+                              ),
+                              details: { ...budgetDetails, budget_estimated_usd: 0.05 },
+                          },
+                      ]
+                    : []),
+            ],
+            isCompleted: false,
+            agentRunStatus: 'RUNNING',
+        });
+
+        await act(async () => {
+            renderConversation({ hideMessageInput: false, viewMode: 'sliding' });
+        });
+
+        expect(latestAllMessagesMixedProps()).toMatchObject({
+            messages: conversation,
+            workstreamSourceMessages: conversation,
+            isCompleted: true,
+        });
+        if (endType === AgentMessageType.IDLE) {
+            expect(mocks.messageInputProps.mock.lastCall?.[0]).toMatchObject({
+                isCompleted: true,
+                isStreaming: false,
+                remainingBudget: { remainingUsd: 1.95 },
+            });
+        } else {
+            expect(screen.getByText('Workflow completed')).not.toBeNull();
+        }
+    });
+
     it('keeps live run controls enabled while the agent is idle waiting for user input', async () => {
         mocks.retrieve.mockResolvedValue({
             tool_approval_mode: 'ask',

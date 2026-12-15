@@ -36,7 +36,7 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
     const toast = useToast();
 
     const [isReady, setIsReady] = useState(false);
-    const { search, isLoading, error, objects } = useWatchSearchResult();
+    const { search, isLoading, error, objects, hasMore } = useWatchSearchResult();
 
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [showBulkDelete, setShowBulkDelete] = useState(false);
@@ -98,29 +98,22 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
     useIntersectionObserver(
         loadMoreRef,
         () => {
-            if (isReady) search.loadMore();
+            if (isReady && hasMore && !isLoading && !error) void search.loadMore();
         },
-        { deps: [isReady, search] },
+        { threshold: 0.1, deps: [isReady, hasMore, isLoading, error, search] },
     );
-
-    useEffect(() => {
-        search.search().then(() => setIsReady(true));
-    }, [search]);
-
-    useEffect(() => {
-        search.query.name = searchTerm;
-        search.search().then(() => setIsReady(true));
-    }, [searchTerm, search]);
 
     const [chunkable, setChunkable] = useState<string | undefined>(undefined);
     const onChunkableChange = (data: string | undefined) => {
         setChunkable(data);
     };
 
+    // One effect, so mounting searches once; it re-runs when the searched name or chunkable filter changes.
     useEffect(() => {
+        search.query.name = searchTerm;
         search.query.chunkable = chunkable ? chunkable === 'Yes' : undefined;
-        search.search().then(() => setIsReady(true));
-    }, [chunkable, search]);
+        void search.search().finally(() => setIsReady(true));
+    }, [searchTerm, chunkable, search]);
 
     useEffect(() => {
         if (isDirty && isReady) {

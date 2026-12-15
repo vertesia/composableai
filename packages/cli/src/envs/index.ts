@@ -1,5 +1,5 @@
 import type { AIModel, ModelSearchPayload } from '@llumiverse/common';
-import type { ExecutionEnvironment } from '@vertesia/common';
+import type { EnvironmentSpendStatus, ExecutionEnvironment } from '@vertesia/common';
 import colors from 'ansi-colors';
 import type { Command } from 'commander';
 import { getClient } from '../client.js';
@@ -48,6 +48,68 @@ export function registerEnvsCommand(program: Command) {
         .action((envId: string, modelId: string, options: JsonCommandOptions) =>
             disableEnvironmentModel(program, envId, modelId, options),
         );
+
+    envs.command('spend <envId>')
+        .description("Show an environment's spend this month and its spend limits")
+        .option('--json', 'Print raw JSON')
+        .action((envId: string, options: JsonCommandOptions) => showEnvironmentSpend(program, envId, options));
+
+    envs.command('spend-limit <envId> <monthlyLimitUsd>')
+        .description('Set the monthly spend limit of an environment, in US dollars')
+        .option('--json', 'Print raw JSON')
+        .action((envId: string, monthlyLimitUsd: string, options: JsonCommandOptions) =>
+            setEnvironmentSpendLimit(program, envId, monthlyLimitUsd, options),
+        );
+
+    envs.command('remove-spend-limit <envId>')
+        .description('Remove the monthly spend limit of an environment')
+        .option('--json', 'Print raw JSON')
+        .action((envId: string, options: JsonCommandOptions) => removeEnvironmentSpendLimit(program, envId, options));
+}
+
+export async function showEnvironmentSpend(program: Command, envId: string, options: JsonCommandOptions) {
+    const client = await getClient(program);
+    printSpend(await client.environments.getSpend(envId), options);
+}
+
+export async function setEnvironmentSpendLimit(
+    program: Command,
+    envId: string,
+    monthlyLimitUsd: string,
+    options: JsonCommandOptions,
+) {
+    const limit = Number(monthlyLimitUsd);
+    if (!Number.isFinite(limit) || limit <= 0) {
+        throw new Error(`Invalid monthly limit: ${monthlyLimitUsd}. Give a positive amount in US dollars.`);
+    }
+    const client = await getClient(program);
+    printSpend(await client.environments.setSpendLimit(envId, { monthly_limit_usd: limit }), options);
+}
+
+export async function removeEnvironmentSpendLimit(program: Command, envId: string, options: JsonCommandOptions) {
+    const client = await getClient(program);
+    printSpend(await client.environments.removeSpendLimit(envId), options);
+}
+
+function formatUsd(amount: number): string {
+    return `$${amount.toFixed(2)}`;
+}
+
+function printSpend(status: EnvironmentSpendStatus, options: JsonCommandOptions) {
+    if (getBooleanOption(options.json)) {
+        console.log(JSON.stringify(status, null, 2));
+        return;
+    }
+    const monthly = status.monthly_limit_usd === undefined ? 'none' : formatUsd(status.monthly_limit_usd);
+    console.log(colors.bold(`Spend in ${status.month}:`), formatUsd(status.month_spent_usd));
+    console.log(colors.bold('Monthly limit:'), monthly);
+    if (status.vertesia_limit) {
+        const { limit_usd, spent_usd, expires_at } = status.vertesia_limit;
+        const until = expires_at ? `, until ${expires_at}` : '';
+        console.log(colors.bold('Vertesia limit:'), `${formatUsd(spent_usd)} of ${formatUsd(limit_usd)}${until}`);
+    }
+    if (status.unpriced_calls > 0) console.log(colors.bold('Unpriced calls:'), status.unpriced_calls);
+    if (status.limit_reached) console.log(colors.red(`Inference refused: ${status.reached_limit} limit reached`));
 }
 
 export async function listEnvironments(program: Command, envId: string | undefined, options: Record<string, unknown>) {

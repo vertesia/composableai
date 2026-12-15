@@ -5,10 +5,14 @@ CLI tool to create Vertesia plugins:
 - UI Plugins
 - Tool Server Plugins.
 
+To create an app you develop on your machine, use the Vertesia CLI instead: `vertesia apps local init my-app` generates the
+project with this package, registers the app in your CLI profile's project and configures local sign-in. This command
+generates the project only.
+
 ## Usage
 
 ```bash
-# Using pnpm create (recommended)
+# Using pnpm create
 pnpm create @vertesia/plugin my-project
 
 # Using npm create
@@ -131,6 +135,31 @@ The template repository should include a `template.config.json` file:
 - **`files`** - List of files where variable replacement should occur
 - **`removeAfterInstall`** - Files/directories to remove after installation
 - **`conditionalRemove`** - Conditional file removal based on user answers
+
+## Use as a library
+
+The package also exports the engine behind the command, so other tools create projects the same way:
+
+```ts
+import { createProject, validateProjectName } from '@vertesia/create-plugin';
+
+const result = await createProject({
+    projectName: 'my-plugin',
+    nonInteractive: true,
+    modules: ['assistant'],
+    // Template variables set here are not prompted for, and derived variables set here are not derived.
+    answers: { REGION: 'us1' },
+});
+console.log(result.projectPath, result.packageManager);
+```
+
+`createProject` creates `./<projectName>` in the current working directory and throws when a step fails, with two
+exceptions that match the command: when a template pre-install hook fails, dependencies are not installed and the
+result says `dependenciesInstalled: false`; a failed post-install hook is only reported as a warning.
+`beforeInstall`, when given, runs once the files are written and before anything is installed, with the project
+path and the template variables (the prompted answers included).
+A caller that ships its own copy of the version map passes `version` and `templateVersions`; otherwise
+they come from this package's `package.json`.
 
 ## Development
 

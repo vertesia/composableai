@@ -130,6 +130,22 @@ describe('loginProfile on an existing profile', () => {
         expect(mocks.refresh).toHaveBeenCalledOnce();
     });
 
+    it('passes --no-browser on to the refresh', async () => {
+        await loginProfile('eu', { browser: false });
+        expect(mocks.refresh).toHaveBeenCalledWith('eu', undefined, undefined, {
+            projectId: undefined,
+            browser: false,
+        });
+    });
+
+    it('does not create a missing profile with --no-browser', async () => {
+        await expect(loginProfile('missing', { browser: false })).rejects.toThrow(
+            /Profile missing not found\. --no-browser only renews/,
+        );
+        expect(mocks.createProfile).not.toHaveBeenCalled();
+        expect(mocks.refresh).not.toHaveBeenCalled();
+    });
+
     it('reports an unusable --target without a stack trace', async () => {
         await expect(loginProfile('eu', { target: 'custom' })).rejects.toThrow(ExitError);
         expect(console.error).toHaveBeenCalledWith('Custom targets must be a valid http or https URL.');

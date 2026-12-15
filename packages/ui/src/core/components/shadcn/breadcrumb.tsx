@@ -14,11 +14,19 @@ interface BreadcrumbItemProps {
     className?: string;
     maxItems?: number;
     separator?: React.ReactNode;
+    /** Mark up the last item, the current page, as the page's `h1`. It keeps the breadcrumb look. */
+    currentAsHeading?: boolean;
 }
-export function Breadcrumbs({ path, maxItems = 3, className, separator }: BreadcrumbItemProps) {
+export function Breadcrumbs({ path, maxItems = 3, className, separator, currentAsHeading }: BreadcrumbItemProps) {
     const items = path || [];
 
-    const renderBreadcrumbItem = (item: BreadcrumbProps) => {
+    const renderBreadcrumbItem = (item: BreadcrumbProps, isLast: boolean) => {
+        const content = renderBreadcrumbContent(item);
+        // Preflight resets heading size and weight, so the h1 looks like the item it wraps.
+        return currentAsHeading && isLast ? <h1 className="flex items-center">{content}</h1> : content;
+    };
+
+    const renderBreadcrumbContent = (item: BreadcrumbProps) => {
         const shortenedLabel =
             typeof item.label === 'string' && item.label.length > 20 ? `${item.label.slice(0, 17)}...` : item.label;
         if (item.onClick) {
@@ -48,7 +56,7 @@ export function Breadcrumbs({ path, maxItems = 3, className, separator }: Breadc
                 <BreadcrumbList>
                     {items.map((item, index) => (
                         <React.Fragment key={`crumb-${index}`}>
-                            <BreadcrumbItem>{renderBreadcrumbItem(item)}</BreadcrumbItem>
+                            <BreadcrumbItem>{renderBreadcrumbItem(item, index === items.length - 1)}</BreadcrumbItem>
                             {index < items.length - 1 && (
                                 <BreadcrumbSeparator>
                                     {separator ?? <ChevronRight className="cn-rtl-flip" />}
@@ -73,7 +81,9 @@ export function Breadcrumbs({ path, maxItems = 3, className, separator }: Breadc
 
                 {lastThreeItems.map((item, index) => (
                     <React.Fragment key={`crumb-${index}`}>
-                        <BreadcrumbItem>{renderBreadcrumbItem(item)}</BreadcrumbItem>
+                        <BreadcrumbItem>
+                            {renderBreadcrumbItem(item, index === lastThreeItems.length - 1)}
+                        </BreadcrumbItem>
                         {index < lastThreeItems.length - 1 && (
                             <BreadcrumbSeparator>
                                 {separator ?? <ChevronRight className="cn-rtl-flip" />}

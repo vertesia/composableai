@@ -1,5 +1,6 @@
 import type { ContentObjectItem } from '@vertesia/common';
 import { Button, Card, CardContent, Separator, VTooltip } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { CheckIcon, Eye } from 'lucide-react';
 import { type ChangeEvent, useEffect, useState } from 'react';
@@ -57,6 +58,7 @@ export function DocumentIcon({
     selectedObject,
 }: Readonly<DocumentIconProps>) {
     const { client } = useUserSession();
+    const { t } = useUITranslation();
 
     const [renditionUrl, setRenditionUrl] = useState<string | undefined>(undefined);
     const [renditionAlt, setRenditionAlt] = useState<string | undefined>(undefined);
@@ -103,6 +105,7 @@ export function DocumentIcon({
                     <input
                         checked={selection.isSelected(document.id)}
                         type="checkbox"
+                        aria-label={t('store.selectObject', { name: title || document.id })}
                         onChange={handleSelect}
                         onClick={(e) => e.stopPropagation()}
                     />
@@ -113,7 +116,7 @@ export function DocumentIcon({
                 <Button
                     variant="ghost"
                     size="sm"
-                    title="Preview Object"
+                    title={t('store.previewObject')}
                     onClick={(e) => {
                         e.stopPropagation();
                         previewObject?.(document.id);
@@ -144,11 +147,12 @@ export function DocumentIcon({
                         <p className="text-xs text-muted">{'\u2002'}</p>
                     )}
                 </div>
-                {document.score && (
+                {/* A number check: a score of 0 must not render a stray "0". */}
+                {document.score ? (
                     <div className="text-xs text-muted w-full flex justify-end">
                         Score: {document.score.toFixed(4) ?? '-'}
                     </div>
-                )}
+                ) : null}
             </CardContent>
         </Card>
     );

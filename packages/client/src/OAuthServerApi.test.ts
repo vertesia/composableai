@@ -120,4 +120,27 @@ describe('authenticated federation exchange', () => {
         ).toThrow('exactly one');
         expect(requests).toHaveLength(1);
     });
+    it('never replays a signed assertion, which is single use, but retries other exchanges', async () => {
+        const requests: Request[] = [];
+        const client = new VertesiaClient({
+            serverUrl: 'https://studio.example.com',
+            storeUrl: 'https://zeno.example.com',
+            tokenServerUrl: 'https://sts.example.com',
+            retryPolicy: { methods: ['POST'], statuses: [503], attempts: 3, baseDelayMs: 0, maxDelayMs: 0 },
+            fetch: vi.fn(async () =>
+                Response.json({ error: 'temporarily_unavailable' }, { status: 503, headers: { 'Retry-After': '0' } }),
+            ),
+            onRequest: (request) => requests.push(request),
+        });
+        const signed = {
+            ...payload,
+            client_id: 'vts_client',
+            client_assertion: 'signed',
+            client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer' as const,
+        };
+        await expect(client.oauthServer.exchangeToken(signed)).rejects.toMatchObject({ status: 503 });
+        expect(requests).toHaveLength(1);
+        await expect(client.oauthServer.exchangeToken(payload)).rejects.toMatchObject({ status: 503 });
+        expect(requests).toHaveLength(4);
+    });
 });

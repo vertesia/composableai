@@ -1,5 +1,6 @@
 export * from './activity-catalog.js';
 export * from './agent-approval.js';
+export * from './agent-conversation.js';
 export * from './agent-run.js';
 export * from './bulk-import.js';
 export * from './collections.js';

@@ -42,6 +42,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     // Default to all types, or use prop if provided
     const [selectedTypes, setSelectedTypes] = useState<(keyof typeof SearchTypes)[]>(searchTypes || allTypes);
     const [limit, setLimit] = useState<number>(DEFAULT_LIMIT);
+    const [diversify, setDiversify] = useState(false);
     useEffect(() => {
         if (searchTypes) setSelectedTypes(searchTypes);
     }, [searchTypes]);
@@ -106,6 +107,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
                   }
                 : undefined,
             full_text: fullTextEnabled ? searchText : undefined,
+            diversity: vectorSearchEnabled && diversify ? { type: 'mmr' } : undefined,
             limit: limit,
         };
         onChange(query);
@@ -121,12 +123,13 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     const resetSettings = () => {
         setSelectedTypes(searchTypes || allTypes);
         setLimit(DEFAULT_LIMIT);
+        setDiversify(false);
     };
 
     // A change of settings applies at once to the search on screen: no "Apply" step.
     const fireSearchRef = useRef(fireSearch);
     fireSearchRef.current = fireSearch;
-    const settingsKey = `${selectedTypes.join(',')}|${limit}`;
+    const settingsKey = `${selectedTypes.join(',')}|${limit}|${diversify}`;
     const previousSettingsKey = useRef(settingsKey);
     useEffect(() => {
         if (previousSettingsKey.current === settingsKey) return;
@@ -150,6 +153,8 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
                     onToggleType={toggleType}
                     limit={limit}
                     onLimitChange={setLimit}
+                    diversify={diversify}
+                    onDiversifyChange={setDiversify}
                     onReset={resetSettings}
                 />
             }

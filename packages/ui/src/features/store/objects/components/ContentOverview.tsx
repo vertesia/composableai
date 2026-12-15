@@ -83,6 +83,8 @@ interface TextPanelProps {
     textContainerRef: RefObject<HTMLDivElement | null>;
     /** Cross-project file resolver, forwarded to the document viewer for embedded assets. */
     resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
+    /** The processing workflow never appeared, so the text is not being extracted. */
+    processingNotStarted?: boolean;
 }
 
 interface OfficePdfPreviewPanelProps {
@@ -185,6 +187,11 @@ export interface CrossProjectAccess {
 interface ContentOverviewProps {
     object: ContentObject;
     loadText?: boolean;
+    /**
+     * The caller is loading `object.text` itself and passes it in when it arrives: the text panel shows its
+     * loading state meanwhile instead of fetching the same text a second time.
+     */
+    isTextLoading?: boolean;
     refetch?: () => Promise<unknown>;
     canEditProperties?: boolean;
     canCollaborate?: boolean;
@@ -214,6 +221,7 @@ interface ContentOverviewProps {
 export function ContentOverview({
     object,
     loadText,
+    isTextLoading = false,
     refetch,
     canEditProperties = true,
     canCollaborate = false,
@@ -333,22 +341,32 @@ export function ContentOverview({
         }
     };
 
+    const dataPanel = (
+        <DataPanel
+            object={activeObject}
+            loadText={loadText ?? false}
+            // activeObject takes the caller's text one render later: still loading until then. A newer revision
+            // opened in place has its own text and never takes the caller's.
+            isTextLoading={
+                isTextLoading ||
+                (activeObject.id === object.id && object.text !== undefined && activeObject.text === undefined)
+            }
+            handleCopyContent={handleCopyContent}
+            refetch={refetch}
+            canCollaborate={effectiveCanCollaborate}
+            isCollaborating={isCollaborating}
+            onToggleCollaborate={toggleCollaboration}
+            access={access}
+            onTextEditingChange={setIsEditingText}
+        />
+    );
+
     return (
         <>
             {showProperties ? (
                 <ResizablePanelGroup direction="horizontal" className="h-full">
                     <ResizablePanel defaultSize={67} className="min-w-[100px]">
-                        <DataPanel
-                            object={activeObject}
-                            loadText={loadText ?? false}
-                            handleCopyContent={handleCopyContent}
-                            refetch={refetch}
-                            canCollaborate={effectiveCanCollaborate}
-                            isCollaborating={isCollaborating}
-                            onToggleCollaborate={toggleCollaboration}
-                            access={access}
-                            onTextEditingChange={setIsEditingText}
-                        />
+                        {dataPanel}
                     </ResizablePanel>
                     <ResizableHandle withHandle />
                     <ResizablePanel defaultSize={33} className="min-w-[100px]">
@@ -362,17 +380,7 @@ export function ContentOverview({
                     </ResizablePanel>
                 </ResizablePanelGroup>
             ) : (
-                <DataPanel
-                    object={activeObject}
-                    loadText={loadText ?? false}
-                    handleCopyContent={handleCopyContent}
-                    refetch={refetch}
-                    canCollaborate={effectiveCanCollaborate}
-                    isCollaborating={isCollaborating}
-                    onToggleCollaborate={toggleCollaboration}
-                    access={access}
-                    onTextEditingChange={setIsEditingText}
-                />
+                dataPanel
             )}
             {isCollaborating ? (
                 <DocumentEditingPanel
@@ -491,6 +499,7 @@ type IntakeDefaultView = NonNullable<NonNullable<ContentObjectTypeItem['intake']
 interface DataPanelProps {
     object: ContentObject;
     loadText: boolean;
+    isTextLoading: boolean;
     handleCopyContent: (content: string, type: 'text' | 'properties') => Promise<void>;
     refetch?: () => Promise<unknown>;
     canCollaborate: boolean;
@@ -532,6 +541,7 @@ function DataPanel(props: DataPanelProps) {
 function DataPanelContent({
     object,
     loadText,
+    isTextLoading,
     handleCopyContent,
     refetch,
     defaultView,
@@ -647,10 +657,11 @@ function DataPanelContent({
     const {
         fullText,
         displayText,
-        isLoading: isLoadingText,
+        isLoading: isFetchingText,
         isCropped: isTextCropped,
         loadText: reloadText,
-    } = useObjectText(object.id, object.text, loadText, object.revision?.root || object.id);
+    } = useObjectText(object.id, object.text, loadText && !isTextLoading, object.revision?.root || object.id);
+    const isLoadingText = isFetchingText || isTextLoading;
 
     // Only poll while the active panel can actually surface processing progress.
     const shouldPollProgress =
@@ -661,6 +672,7 @@ function DataPanelContent({
         progress: pdfProgress,
         status: pdfStatus,
         isComplete: processingComplete,
+        notStarted: processingNotStarted,
     } = usePdfProcessingStatus(object.id, shouldPollProgress);
 
     // Office document PDF conversion
@@ -913,6 +925,7 @@ function DataPanelContent({
                                 isTextCropped={isTextCropped}
                                 textContainerRef={textContainerRef}
                                 resolveUrl={resolveUrl}
+                                processingNotStarted={processingNotStarted}
                             />
                         </div>
                     )}
@@ -1125,7 +1138,8 @@ function TextActions({
     );
 }
 
-const TextPanel = memo(({ object, text, isTextCropped, textContainerRef, resolveUrl }: TextPanelProps) => {
+const TextPanel = memo((props: TextPanelProps) => {
+    const { object, text, isTextCropped, textContainerRef, resolveUrl, processingNotStarted } = props;
     const { t } = useUITranslation();
     const isCreatedOrProcessing = isCreatedOrProcessingStatus(object?.status);
     const source = getTextPanelSource(object, text);
@@ -1153,7 +1167,13 @@ const TextPanel = memo(({ object, text, isTextCropped, textContainerRef, resolve
         </>
     ) : (
         <div className="px-2">
-            <div>{isCreatedOrProcessing ? 'Extracting content...' : 'No content'}</div>
+            <div>
+                {isCreatedOrProcessing
+                    ? processingNotStarted
+                        ? t('store.contentNotProcessed')
+                        : t('store.extractingContent')
+                    : t('store.noContent')}
+            </div>
         </div>
     );
 });

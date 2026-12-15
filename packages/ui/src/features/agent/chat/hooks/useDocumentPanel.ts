@@ -1,6 +1,6 @@
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { OpenDocument } from '../types/document.js';
+import type { DocumentCitations, OpenDocument } from '../types/document.js';
 
 export interface UseDocumentPanelResult {
     openDocuments: OpenDocument[];
@@ -10,7 +10,8 @@ export interface UseDocumentPanelResult {
     closeDocPanel: () => void;
     /** Select a document to display, or `null` to go back to the document list. */
     selectDocument: (docId: string | null) => void;
-    openDocInPanel: (docId: string) => void;
+    /** Open a document in the panel: on the citations of an answer when given, else its text. */
+    openDocInPanel: (docId: string, citations?: DocumentCitations) => void;
     updateDocumentTitle: (docId: string, title: string) => void;
 }
 
@@ -141,10 +142,12 @@ export function useDocumentPanel(messages: AgentMessage[]): UseDocumentPanelResu
         setActiveDocumentId(docId);
     }, []);
 
-    const openDocInPanel = useCallback((docId: string) => {
+    const openDocInPanel = useCallback((docId: string, citations?: DocumentCitations) => {
         setOpenDocuments((prev) => {
-            if (prev.some((d) => d.id === docId)) return prev;
-            return [...prev, { id: docId, title: 'Document', revisionRootId: docId }];
+            const existing = prev.find((d) => d.id === docId);
+            // Opened from a citation, the document shows that answer's citations; opened from a link, its text.
+            if (existing) return prev.map((d) => (d.id === docId ? { ...d, citations } : d));
+            return [...prev, { id: docId, title: 'Document', revisionRootId: docId, citations }];
         });
         setActiveDocumentId(docId);
         setIsDocPanelOpen(true);

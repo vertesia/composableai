@@ -3,7 +3,7 @@ import { Button, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Maximize2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { PdfPageSlider } from './PdfPageSlider';
 
@@ -16,6 +16,10 @@ interface SimplePdfViewerProps {
     source?: string;
     /** Additional CSS class names */
     className?: string;
+    /** Content drawn over a page (e.g., highlights), in a box the size of the page drawn `width` wide. */
+    renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
+    /** Shows this page; every new object moves to its page again, even the page already shown. */
+    goTo?: { page: number };
 }
 
 /**
@@ -23,7 +27,7 @@ interface SimplePdfViewerProps {
  * Fetches the PDF URL from the content object and displays it using PdfThumbnailSlider.
  * Does not depend on any magic-pdf context.
  */
-export function SimplePdfViewer({ object, url, source, className }: SimplePdfViewerProps) {
+export function SimplePdfViewer({ object, url, source, className, renderPageOverlay, goTo }: SimplePdfViewerProps) {
     const { t } = useUITranslation();
     const { client } = useUserSession();
     const browserFileUrl = useBrowserFileUrl(client.files, url ?? source ?? object?.content?.source);
@@ -32,6 +36,10 @@ export function SimplePdfViewer({ object, url, source, className }: SimplePdfVie
     const [pdfUrlLoading, setPdfUrlLoading] = useState(!url);
     const [pageCount, setPageCount] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
+
+    useEffect(() => {
+        if (goTo) setCurrentPage(goTo.page);
+    }, [goTo]);
 
     // Fetch the PDF URL - priority: url > source > object.content.source
     useEffect(() => {
@@ -121,6 +129,7 @@ export function SimplePdfViewer({ object, url, source, className }: SimplePdfVie
                     onChange={setCurrentPage}
                     onPageCountChange={handlePageCountChange}
                     className="flex-1 min-h-0"
+                    renderPageOverlay={renderPageOverlay}
                 />
             </div>
         );
@@ -137,6 +146,7 @@ export function SimplePdfViewer({ object, url, source, className }: SimplePdfVie
                 onPageCountChange={handlePageCountChange}
                 className={className}
                 compact
+                renderPageOverlay={renderPageOverlay}
                 headerExtra={
                     <Button
                         title={t('pdf.fullscreen')}

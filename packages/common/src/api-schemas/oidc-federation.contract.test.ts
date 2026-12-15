@@ -13,8 +13,9 @@ const request = {
 describe('OIDC federation wire contracts', () => {
     it('accepts secretless exchanges and rejects missing selectors and unsupported token requests', () => {
         expect(validateApiRequest('OAuthTokenExchangeRequest', request).valid).toBe(true);
-        const { scope: _scope, ...defaultRequest } = request;
+        const { resource: _resource, scope: _scope, ...defaultRequest } = request;
         expect(validateApiRequest('OAuthTokenExchangeRequest', defaultRequest).valid).toBe(true);
+        expect(validateApiRequest('OAuthTokenExchangeRequest', { ...request, resource: '' }).valid).toBe(false);
         expect(validateApiRequest('OAuthTokenExchangeRequest', { ...request, scope: '' }).valid).toBe(false);
         for (const credentials of [
             { client_id: 'integration', client_secret: 'secret' },

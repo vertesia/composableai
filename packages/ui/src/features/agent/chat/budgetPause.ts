@@ -3,7 +3,18 @@ import {
     AGENT_BUDGET_STATUS_AWAITING,
     type AgentBudgetStatusDetails,
     type AgentMessage,
+    AgentMessageType,
 } from '@vertesia/common';
+
+/** Identifies the standalone accounting events in live and saved runs. */
+export function isRunBudgetUsageUpdate(message: AgentMessage): boolean {
+    return (
+        message.type === AgentMessageType.UPDATE &&
+        typeof message.details?.budget_used_units === 'number' &&
+        (message.message === 'Run budget usage updated.' ||
+            message.message.startsWith('Run budget — approximate platform model usage: '))
+    );
+}
 
 export interface BudgetPause {
     limitUsd?: number;

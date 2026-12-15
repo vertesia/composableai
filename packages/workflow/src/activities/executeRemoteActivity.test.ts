@@ -5,13 +5,17 @@ import { type ExecuteRemoteActivityParams, executeRemoteActivity } from './execu
 
 vi.stubGlobal('fetch', vi.fn());
 
-vi.mock('../utils/client.js', () => ({
-    getVertesiaClient: vi.fn().mockReturnValue({
-        apps: {
-            validateUrl: vi.fn().mockResolvedValue({ valid: true }),
-        },
-    }),
-}));
+vi.mock('../utils/client.js', async () => {
+    const { VertesiaClient } = await import('@vertesia/client');
+    const client = new VertesiaClient({
+        serverUrl: 'http://mock-studio',
+        storeUrl: 'http://mock-store',
+        tokenServerUrl: 'http://mock-token-server',
+        fetch: (input, init) => globalThis.fetch(input, init),
+    });
+    vi.spyOn(client.apps, 'validateUrl').mockResolvedValue({ valid: true });
+    return { getVertesiaClient: vi.fn().mockReturnValue(client) };
+});
 
 let testEnv: MockActivityEnvironment;
 const mockFetch = vi.mocked(fetch);
@@ -22,6 +26,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    mockFetch.mockReset();
 });
 
 const createPayload = (
@@ -54,6 +59,44 @@ const createPayload = (
 };
 
 describe('executeRemoteActivity', () => {
+    it('should upgrade a refused token before replaying the same remote activity payload', async () => {
+        const exp = Math.floor(Date.now() / 1000) + 3600;
+        const jwt = (version: number) =>
+            `e30.${Buffer.from(JSON.stringify({ version, exp })).toString('base64url')}.signature`;
+        const payload = { ...createPayload(), auth_token: jwt(0) };
+        const seen: RequestInit[] = [];
+        mockFetch.mockImplementation(async (input, init) => {
+            const req = new Request(input, init);
+            if (req.url === 'http://mock-token-server/token/upgrade') {
+                return Response.json({ token: jwt(1), token_type: 'Bearer', jwt_version: 1, expires_in: 3600 });
+            }
+            seen.push(init ?? {});
+            return req.headers.get('authorization') === `Bearer ${jwt(1)}`
+                ? Response.json({ result: 'done' })
+                : Response.json({ errorCode: 'TOKEN_VERSION_TOO_OLD' }, { status: 401 });
+        });
+        expect(await testEnv.run(executeRemoteActivity, payload)).toBe('done');
+        expect(seen).toHaveLength(2);
+        expect(seen[0].body).toBe(seen[1].body);
+        expect(seen.every((init) => init.redirect === 'manual')).toBe(true);
+        expect(mockFetch).toHaveBeenCalledTimes(3);
+        mockFetch.mockReset();
+    });
+
+    it('should preserve a definitive upgrade refusal as the activity error cause', async () => {
+        const exp = Math.floor(Date.now() / 1000) + 3500;
+        const payload = {
+            ...createPayload(),
+            auth_token: `e30.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.signature`,
+        };
+        mockFetch.mockResolvedValueOnce(Response.json({ errorCode: 'TOKEN_VERSION_TOO_OLD' }, { status: 401 }));
+        mockFetch.mockResolvedValueOnce(Response.json({ errorCode: 'TOKEN_UPGRADE_UNSUPPORTED' }, { status: 409 }));
+        await expect(testEnv.run(executeRemoteActivity, payload)).rejects.toMatchObject({
+            cause: { status: 409, payload: { errorCode: 'TOKEN_UPGRADE_UNSUPPORTED' } },
+        });
+        expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
     it('should post correct payload and return result on success', async () => {
         mockFetch.mockResolvedValueOnce(
             new Response(JSON.stringify({ result: { score: 0.95 }, is_error: false }), {
@@ -69,13 +112,10 @@ describe('executeRemoteActivity', () => {
         const [url, opts] = mockFetch.mock.calls[0];
         expect(url).toBe('https://tool-server.test/api/activities/nlp');
         expect(opts?.method).toBe('POST');
-        expect(opts?.headers).toMatchObject({
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-        });
+        expect(new Headers(opts?.headers).get('content-type')).toBe('application/json');
+        expect(new Headers(opts?.headers).get('accept')).toBe('application/json');
         // Verify the auth header is forwarded
-        const headers = opts?.headers as Record<string, string> | undefined;
-        expect(headers?.Authorization).toMatch(/^Bearer /);
+        expect(new Headers(opts?.headers).get('authorization')).toMatch(/^Bearer /);
 
         // Verify the body structure
         const body = JSON.parse(opts?.body as string);

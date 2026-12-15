@@ -39,15 +39,17 @@ const RUNTIME_CONFIG_MARKER = 'vertesia-runtime-config';
 const RUNTIME_CONFIG_VERSION = 'v1';
 
 export function injectRuntimeConfigMarker(html: string, authMode?: string): string {
-    if (authMode && authMode !== 'central' && authMode !== 'firebase') {
-        throw new Error('VITE_AUTH_MODE must be firebase or central');
+    if (authMode && authMode !== 'central' && authMode !== 'firebase' && authMode !== 'federated') {
+        throw new Error('VITE_AUTH_MODE must be firebase, central or federated');
     }
+    // A federated app signs users in itself: the serving gateway has no sign-in to select for it.
+    const gatewayAuthMode = authMode === 'federated' ? undefined : authMode;
     const metaTags = html.match(/<meta\b[^>]*>/gi) || [];
     const markerName = new RegExp(`\\bname\\s*=\\s*(["'])${RUNTIME_CONFIG_MARKER}\\1`, 'i');
     const existing = metaTags.find((tag) => markerName.test(tag));
-    const modeAttribute = authMode ? ` data-auth-mode="${authMode}"` : '';
+    const modeAttribute = gatewayAuthMode ? ` data-auth-mode="${gatewayAuthMode}"` : '';
     const marker = `<meta name="${RUNTIME_CONFIG_MARKER}" content="${RUNTIME_CONFIG_VERSION}"${modeAttribute} />`;
-    if (existing) return authMode ? html.replace(existing, marker) : html;
+    if (existing) return gatewayAuthMode ? html.replace(existing, marker) : html;
 
     return html.replace(/<\/head>/i, `  ${marker}\n</head>`);
 }
@@ -122,6 +124,9 @@ export function apiServerPlugin(options: ApiServerPluginOptions = {}): Plugin[] 
         // Vertesia query-import transformer (skill / raw / prompt / template etc.).
         vertesiaDevServerPlugin(transformers ? { transformers } : undefined),
 
+        // `import engine from './engine.wasm'` gives a WebAssembly.Module, as in the template's service builds.
+        wasmModulePlugin(),
+
         // Hono middleware bridge for dev + preview.
         {
             name: 'vertesia-api-server',
@@ -135,6 +140,31 @@ export function apiServerPlugin(options: ApiServerPluginOptions = {}): Plugin[] 
             },
         },
     ];
+}
+
+/**
+ * Loads a `.wasm` import of the tool server as a compiled `WebAssembly.Module` under `ssrLoadModule`, the way the
+ * template's service builds do: the Vertesia sandbox declares the file as a WebAssembly module, and the Node build
+ * inlines it. Vite's own handling only covers `?init` imports in browser code.
+ *
+ * Vite leaves installed packages to Node, which loads a `.wasm` file as an instance with named exports. A package
+ * whose own code default-imports a `.wasm` file the sandbox way goes in the app's `ssr.noExternal`, so it reaches
+ * this hook; every other package keeps Node's own loading.
+ */
+export function wasmModulePlugin(): Plugin {
+    return {
+        name: 'vertesia-wasm-module',
+        enforce: 'pre',
+        load(id, options) {
+            if (!options?.ssr) return null;
+            const file = id.replace(/\?module$/, '');
+            if (!file.endsWith('.wasm')) return null;
+            return [
+                "import { readFileSync } from 'node:fs';",
+                `export default new WebAssembly.Module(readFileSync(${JSON.stringify(file)}));`,
+            ].join('\n');
+        },
+    };
 }
 
 /**

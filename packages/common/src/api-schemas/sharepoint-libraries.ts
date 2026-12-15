@@ -18,7 +18,9 @@ export const ManagedSharePointLibrarySchema = z
         site_url: z.string(),
         drive_id: z.string(),
         audience,
-        reader_mode: z.literal('organization').optional(),
+        reader_mode: z.enum(['organization', 'delegated']).optional(),
+        is_trial: z.boolean().optional(),
+        trial_expires_at: z.iso.datetime().optional(),
         lifecycle: z.enum(['disconnecting', 'disconnected']).optional(),
     })
     .meta({ id: 'ManagedSharePointLibrary', readOnly: true });
@@ -79,7 +81,9 @@ export const SharePointLibraryConnectionSchema = z
         ]),
         project_id: objectId.optional(),
         project_mode: z.enum(['dedicated', 'existing']).optional(),
-        reader_mode: z.literal('organization').optional(),
+        reader_mode: z.enum(['organization', 'delegated']).optional(),
+        is_trial: z.boolean().optional(),
+        trial_expires_at: z.iso.datetime().optional(),
         organization_reader_available: z.boolean().optional(),
         source_id: objectId.optional(),
         approval: SharePointLibraryApprovalSchema.optional(),

@@ -63,6 +63,17 @@ export function VTooltip({
     const [open, setOpen] = React.useState(false);
     const suppressRef = React.useRef(false);
     const triggerRef = React.useRef<HTMLButtonElement>(null);
+    // Without asChild the trigger is a button VTooltip renders itself. When it wraps only an icon, it has no
+    // text of its own, so it takes its name from a string description.
+    const [ownTriggerHasText, setOwnTriggerHasText] = React.useState(true);
+    React.useLayoutEffect(() => {
+        const trigger = triggerRef.current;
+        if (asChild || !trigger) return;
+        // Text, an image's alt, a labelled element or an SVG title already name the trigger.
+        const named =
+            !!trigger.textContent?.trim() || !!trigger.querySelector('[alt]:not([alt=""]), [aria-label], title');
+        setOwnTriggerHasText(named);
+    });
 
     React.useEffect(() => {
         const suppress = () => {
@@ -90,26 +101,37 @@ export function VTooltip({
             >
                 {/* A tooltip alone does not make its trigger clickable: a trigger of its own (not `asChild`) keeps the
                     cursor around it (a pointer in a clickable row, the arrow elsewhere). */}
-                <TooltipTrigger
-                    ref={triggerRef}
-                    className={asChild ? 'cursor-pointer' : 'cursor-[inherit]'}
-                    asChild={asChild}
-                >
-                    {children}
-                </TooltipTrigger>
-                <TooltipContent
-                    side={placement}
-                    className={`max-w-${size} ${className ?? ''}`.trim()}
-                    // A press on the trigger is not "outside" the tooltip: the trigger closes it itself, unless its
-                    // handlers prevent that to keep the tooltip open (a copy button turning "Copy" into "Copied!").
-                    onPointerDownOutside={(event) => {
-                        if (event.target instanceof Node && triggerRef.current?.contains(event.target)) {
-                            event.preventDefault();
-                        }
-                    }}
-                >
-                    {description}
-                </TooltipContent>
+                {asChild ? (
+                    <TooltipTrigger ref={triggerRef} className="cursor-pointer" asChild>
+                        {children}
+                    </TooltipTrigger>
+                ) : (
+                    <TooltipTrigger
+                        ref={triggerRef}
+                        type="button"
+                        className="cursor-[inherit]"
+                        aria-label={!ownTriggerHasText && typeof description === 'string' ? description : undefined}
+                    >
+                        {children}
+                    </TooltipTrigger>
+                )}
+                {/* No description, no popup: an empty bubble would show on hover. */}
+                {description != null && description !== false && description !== '' && (
+                    <TooltipContent
+                        side={placement}
+                        className={`max-w-${size} ${className ?? ''}`.trim()}
+                        // A press on the trigger is not "outside" the tooltip: the trigger closes it itself, unless
+                        // its handlers prevent that to keep the tooltip open (a copy button turning "Copy" into
+                        // "Copied!").
+                        onPointerDownOutside={(event) => {
+                            if (event.target instanceof Node && triggerRef.current?.contains(event.target)) {
+                                event.preventDefault();
+                            }
+                        }}
+                    >
+                        {description}
+                    </TooltipContent>
+                )}
             </Tooltip>
         </TooltipProvider>
     );

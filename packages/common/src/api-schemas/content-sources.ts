@@ -151,8 +151,9 @@ export const SharePointContentSourceSchema = z
         ...commonSourceFields,
         type: z.literal('sharepoint'),
         oauth_provider_id: commonSourceFields.oauth_provider_id.optional(),
-        reader_mode: z.literal('organization').optional().meta({
-            description: 'The managed library uses its organization reader, without a project OAuth provider.',
+        reader_mode: z.enum(['organization', 'delegated']).optional().meta({
+            description:
+                'The managed library uses its organization reader or a delegated trial reader, without a project OAuth provider.',
         }),
         permissions: SharePointPermissionOptionsSchema.optional(),
         site_url: z.string().meta({ description: 'The SharePoint site URL the source was created from.' }),

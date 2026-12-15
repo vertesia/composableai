@@ -11,6 +11,7 @@ import { registerIamCommand } from './iam/index.js';
 import { registerInferenceProfilesCommand } from './inference-profiles/index.js';
 import { listInteractions } from './interactions/index.js';
 import { registerLicensesCommand } from './licenses/index.js';
+import { registerNotificationSigningCommand } from './notification-signing/index.js';
 import { registerNotificationsCommand } from './notifications/index.js';
 import { registerObjectsCommand } from './objects/index.js';
 import { registerOidcFederationCommand } from './oidc-federation/index.js';
@@ -100,7 +101,8 @@ authRoot
     )
     .option('--project <project>', 'Authenticate for the given project ID')
     .option('-a, --account <account>', 'The account ID to use when creating a profile')
-    .action(async (profile: string | undefined, options: CreateProfileOptions) => {
+    .option('--no-browser', 'Only renew the stored sign-in: fail instead of opening a browser sign-in')
+    .action(async (profile: string | undefined, options: CreateProfileOptions & { browser?: boolean }) => {
         await loginProfile(profile, options);
     });
 
@@ -130,7 +132,8 @@ authRoot
     .command('refresh')
     .description("Refresh the auth token used by the current profile. An alias to 'vertesia profiles refresh'.")
     .option('--project <project>', 'Refresh the current profile token for the given project ID')
-    .action((options: { project?: string }) => updateCurrentProfile(undefined, undefined, options));
+    .option('--no-browser', 'Only renew the stored sign-in: fail instead of opening a browser sign-in')
+    .action((options: { project?: string; browser?: boolean }) => updateCurrentProfile(undefined, undefined, options));
 
 const authGit = authRoot
     .command('git')
@@ -151,6 +154,7 @@ authGit
 
 registerEnvsCommand(program);
 registerInferenceProfilesCommand(program);
+registerNotificationSigningCommand(program);
 registerOidcFederationCommand(program);
 registerSharePointLibrariesCommand(program);
 registerSharePointOnboardingCommand(program);
@@ -271,7 +275,8 @@ profilesRoot
     .command('refresh')
     .description('Refresh token for the current configuration profile')
     .option('--project <project>', 'Refresh the current profile token for the given project ID')
-    .action(async (options: { project?: string }) => {
+    .option('--no-browser', 'Only renew the stored sign-in: fail instead of opening a browser sign-in')
+    .action(async (options: { project?: string; browser?: boolean }) => {
         await updateCurrentProfile(undefined, undefined, options);
     });
 profilesRoot

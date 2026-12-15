@@ -6,6 +6,7 @@ export * from './NestedRouterProvider.js';
 export * from './PathMatcher.js';
 export * as Path from './path.js';
 export * from './Redirect.js';
+export { Route404Component, type Route404ComponentProps } from './Route404.js';
 export * from './RouteComponent.js';
 export * from './Router.js';
 export * from './RouterProvider.js';

@@ -1,11 +1,14 @@
-import {
-    AbstractFetchClient,
-    type FETCH_FN,
-    type IPacingRetryPolicy,
-    type IRequestRetryPolicy,
-    type RequestIdentityProvider,
+import { decodeJWT } from './jwt.js';
+
+export { decodeJWT } from './jwt.js';
+
+import type {
+    FETCH_FN,
+    IPacingRetryPolicy,
+    IRequestRetryPolicy,
+    RequestIdentityProvider,
 } from '@vertesia/api-fetch-client';
-import type { AppSessionTokenRequest, AppSessionTokenResponse } from '@vertesia/common';
+import type { AppSessionTokenRequest, AppSessionTokenResponse, TokenUpgradeResponse } from '@vertesia/common';
 import {
     APP_VERSION_HEADER,
     type AuthTokenPayload,
@@ -13,6 +16,7 @@ import {
     type ContentSecurity,
 } from '@vertesia/common';
 import { resolveAbacClaim, TokenClaimReferenceError } from '@vertesia/studio-utils/token-claims';
+import A2AConnectionsApi from './A2AConnectionsApi.js';
 import AccountApi from './AccountApi.js';
 import AccountsApi from './AccountsApi.js';
 import AnalyticsApi from './AnalyticsApi.js';
@@ -20,6 +24,7 @@ import { ApiKeysApi } from './ApiKeysApi.js';
 import AppsApi from './AppsApi.js';
 import AuditTrailApi from './AuditTrailApi.js';
 import CommandsApi from './CommandsApi.js';
+import ComparisonExperimentsApi from './ComparisonExperimentsApi.js';
 import DelegationGrantsApi from './DelegationGrantsApi.js';
 import EnvironmentsApi from './EnvironmentsApi.js';
 import { GoogleDriveReadersApi } from './GoogleDriveReadersApi.js';
@@ -27,6 +32,7 @@ import { IamApi } from './IamApi.js';
 import InferenceProfilesApi from './InferenceProfilesApi.js';
 import InteractionConfigurationsApi from './InteractionConfigurationsApi.js';
 import InteractionsApi from './InteractionsApi.js';
+import NotificationSigningApi from './NotificationSigningApi.js';
 import OAuthClientsApi from './OAuthClientsApi.js';
 import OAuthGrantsApi from './OAuthGrantsApi.js';
 import OAuthProvidersApi from './OAuthProvidersApi.js';
@@ -47,6 +53,7 @@ import { ZenoClient } from './store/client.js';
 import { VERSION, VERSION_HEADER } from './store/version.js';
 import ToolsApi from './ToolsApi.js';
 import TrainingApi from './TrainingApi.js';
+import { VersionAwareFetchClient } from './token-version-recovery.js';
 import UsersApi from './UsersApi.js';
 import { warnUnknownOptions } from './unknown-options.js';
 import { clientUserAgentHeaders } from './user-agent.js';
@@ -64,10 +71,9 @@ export type VertesiaClientProps = {
      * This is used to determine the API backend. It should not include the protocol. For more
      * advanced configurations, use `serverUrl` and `storeUrl` instead.
      *
-     * @example api.vertesia.io
      * @example api.us1.vertesia.io
      * @example api-preview.eu1.vertesia.io
-     * @default api.vertesia.io
+     * @default api.us1.vertesia.io
      * @since 0.52.0
      */
     site?:
@@ -124,7 +130,7 @@ const KNOWN_CLIENT_OPTIONS: Record<keyof Required<VertesiaClientProps>, true> = 
     fetch: true,
 };
 
-export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
+export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     /**
      * The JWT token linked to the API KEY (sk or pk)
      */
@@ -156,6 +162,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
     oauthServer: OAuthServerApi;
     oauthProviders: OAuthProvidersApi;
     remoteMcpConnections: RemoteMcpConnectionsApi;
+    a2aConnections: A2AConnectionsApi;
     secrets: SecretsApi;
 
     /**
@@ -191,7 +198,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
 
     constructor(
         opts: VertesiaClientProps = {
-            site: 'api.vertesia.io',
+            site: 'api.us1.vertesia.io',
         },
     ) {
         warnUnknownOptions('VertesiaClient', opts, KNOWN_CLIENT_OPTIONS);
@@ -255,6 +262,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
             this.tokenServerUrl = 'https://sts.dev1.vertesia.io';
         }
 
+        this.enableTokenVersionRecovery(this.tokenServerUrl, [studioServerUrl, zenoServerUrl, this.tokenServerUrl]);
         this.store = new ZenoClient({
             serverUrl: zenoServerUrl,
             tokenServerUrl: this.tokenServerUrl,
@@ -268,6 +276,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
             timeout: opts.timeout,
             fetch: opts.fetch,
         });
+        this.store.tokenVersionRecovery = this.tokenVersionRecovery;
         this.views = new ViewsApi(this, this.store.views);
 
         if (opts.retryPolicy) {
@@ -302,6 +311,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
         this.oauthServer = new OAuthServerApi(this, this.tokenServerUrl);
         this.oauthProviders = new OAuthProvidersApi(this);
         this.remoteMcpConnections = new RemoteMcpConnectionsApi(this);
+        this.a2aConnections = new A2AConnectionsApi(this);
         this.secrets = new SecretsApi(this);
     }
 
@@ -337,6 +347,12 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
     withAuthCallback(authCb?: (() => Promise<string>) | null) {
         this.store.withAuthCallback(authCb);
         return super.withAuthCallback(authCb);
+    }
+
+    /** Keep store and composable clients synchronized on the 401 handler too. */
+    withUnauthorizedHandler(handler?: (() => Promise<boolean>) | null) {
+        this.store.withUnauthorizedHandler(handler);
+        return super.withUnauthorizedHandler(handler);
     }
 
     withRetryPolicy(policy?: IRequestRetryPolicy | null) {
@@ -495,6 +511,20 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
         return this.post<AppSessionTokenResponse>(`${this.tokenServerUrl}/token/app-session`, { payload: request });
     }
 
+    /**
+     * Transport helper for migrations and JWT feature upgrades only. Targets the STS's current version, never extends
+     * the token's lifetime, and does not replace the client's credentials automatically.
+     * Preparation returns the original JWT when current; other versions raise TOKEN_UPGRADE_UNSUPPORTED.
+     */
+    upgradeToken(token: string, signal?: AbortSignal): Promise<TokenUpgradeResponse> {
+        return this.post<TokenUpgradeResponse>(new URL('/token/upgrade', this.tokenServerUrl).toString(), {
+            headers: { authorization: `Bearer ${token}` },
+            payload: {},
+            signal,
+            recoverResponse: false,
+        });
+    }
+
     async getAuthToken(token?: string): Promise<AuthTokenResponse> {
         // Route through the base client (absolute URL) so the call benefits from the
         // retry policy. The default retry methods exclude POST as non-idempotent, but
@@ -526,6 +556,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
     projects = new ProjectsApi(this);
     interactionConfigurations = new InteractionConfigurationsApi(this);
     inferenceProfiles = new InferenceProfilesApi(this);
+    comparisonExperiments = new ComparisonExperimentsApi(this);
     environments = new EnvironmentsApi(this);
     interactions = new InteractionsApi(this);
     skills = new SkillsApi(this);
@@ -545,6 +576,7 @@ export class VertesiaClient extends AbstractFetchClient<VertesiaClient> {
     apps = new AppsApi(this);
     tools = new ToolsApi(this);
     quota = new QuotaApi(this);
+    notificationSigning = new NotificationSigningApi(this);
     views: ViewsApi;
 }
 
@@ -567,79 +599,18 @@ export function isTokenExpired(token: string | null) {
     return currentTime >= exp * 1000 - EXPIRATION_THRESHOLD;
 }
 
-export function decodeJWT(jwt: string): AuthTokenPayload {
-    // Never echo the token itself in these messages: it is a live credential, and decode failures
-    // are routinely logged. The shape of the failure is enough to identify the caller's mistake.
-    const segments = typeof jwt === 'string' ? jwt.split('.') : [];
-    if (segments.length !== 3 || !segments[1]) {
-        throw new Error(
-            `Invalid auth token: expected a JWT of three dot-separated segments, got ${segments.length || 'none'}`,
-        );
-    }
-
-    let decodedJson: string;
-    try {
-        decodedJson = base64UrlDecode(segments[1]);
-    } catch (err) {
-        throw new Error(`Invalid auth token: payload segment is not base64url (${(err as Error).message})`);
-    }
-
-    // Decoding is not authentication; servers verify the signature and permission contract.
-    try {
-        return JSON.parse(decodedJson);
-    } catch {
-        throw new Error('Invalid auth token: payload segment is not JSON');
-    }
-}
-
 type RuntimeProcess = {
     env?: Record<string, string | undefined>;
 };
-
-type RuntimeBuffer = {
-    from(
-        input: string,
-        encoding: string,
-    ): {
-        toString(encoding: string): string;
-    };
-};
-
-function getRuntimeBuffer() {
-    return (globalThis as typeof globalThis & { Buffer?: RuntimeBuffer }).Buffer;
-}
 
 function getRuntimeStsUrl() {
     const runtimeProcess = (globalThis as typeof globalThis & { process?: RuntimeProcess }).process;
     return runtimeProcess?.env?.STS_URL;
 }
 
-function base64UrlDecode(input: string): string {
-    // Convert base64url to base64
-    const base64 = input
-        .replace(/-/g, '+')
-        .replace(/_/g, '/')
-        // Pad with '=' to make length a multiple of 4
-        .padEnd(Math.ceil(input.length / 4) * 4, '=');
-
-    const runtimeBuffer = getRuntimeBuffer();
-    if (runtimeBuffer) {
-        // Node.js
-        return runtimeBuffer.from(base64, 'base64').toString('utf-8');
-    } else if (typeof atob !== 'undefined' && typeof TextDecoder !== 'undefined') {
-        // Browser
-        const binary = atob(base64);
-        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-        // decode to utf8
-        return new TextDecoder().decode(bytes);
-    } else {
-        throw new Error('No base64 decoder available');
-    }
-}
-
 export function decodeEndpoints(endpoints: string | Record<string, string> | undefined): Record<string, string> {
     if (!endpoints) {
-        return getEndpointsFromDomain('api.vertesia.io');
+        return getEndpointsFromDomain('api.us1.vertesia.io');
     }
     if (typeof endpoints === 'string') {
         return getEndpointsFromDomain(endpoints);

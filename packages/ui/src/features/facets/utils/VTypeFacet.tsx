@@ -1,6 +1,7 @@
 import type { FacetBucket } from '@vertesia/common';
 import type { FilterGroup } from '@vertesia/ui/core';
 import type { TypeRegistry } from '../../store/types/TypeRegistry.js';
+import { unknownTypeLabel, warnUnknownTypeOnce } from './unknownType';
 
 interface VTypeFacetProps {
     buckets: FacetBucket[];
@@ -9,15 +10,19 @@ interface VTypeFacetProps {
     multiple?: boolean;
 }
 
+let warnedNoRegistry = false;
+
 export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = false }: VTypeFacetProps) {
     // Create a map for quick lookups of type names and counts
     const typeDataMap = new Map();
-    if (!typeRegistry) {
+    if (!typeRegistry && !warnedNoRegistry) {
+        warnedNoRegistry = true;
         console.warn('Type names cannot be resolved');
     }
     buckets.forEach((bucket) => {
         let name: string | undefined;
         let typeId = bucket._id;
+        let unknown = false;
 
         if (bucket._id == null) {
             typeId = 'Document';
@@ -25,14 +30,17 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
         } else {
             name = typeRegistry?.getTypeName(bucket._id);
             if (!name) {
-                console.warn('Content Object Type not found', bucket._id);
-                name = bucket._id;
+                // Without a registry nothing resolves yet; only a registry that lacks the id is worth a warning.
+                if (typeRegistry) warnUnknownTypeOnce(bucket._id);
+                name = unknownTypeLabel(bucket._id);
+                unknown = true;
             }
         }
 
         typeDataMap.set(typeId, {
             name,
             count: bucket.count,
+            unknown,
         });
     });
 
@@ -61,9 +69,10 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
             }
 
             return (
-                // The rest of the line next to the menu's checkbox: the name is cut, the count always shows.
+                // The rest of the line next to the menu's checkbox: the name is cut, the count always shows. The
+                // full name on hover, or the id of a type that is not known.
                 <div className="flex min-w-0 flex-1 items-center">
-                    <span className="truncate text-sm" title={typeData.name}>
+                    <span className="truncate text-sm" title={typeData.unknown ? typeId : typeData.name}>
                         {typeData.name}
                     </span>
                     <span className="ms-2 shrink-0 text-xs">({typeData.count})</span>
@@ -76,7 +85,12 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
                 console.warn(`Type name not found for ${optionValue}`);
                 return false;
             }
-            return typeData.name.toLowerCase().includes(searchText.toLowerCase());
+            const search = searchText.toLowerCase();
+            // An unknown type is also found by its id, which its tooltip shows.
+            return (
+                typeData.name.toLowerCase().includes(search) ||
+                (typeData.unknown && optionValue.toLowerCase().includes(search))
+            );
         },
     };
 

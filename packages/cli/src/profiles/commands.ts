@@ -414,8 +414,17 @@ export async function loginProfile(name?: string, options: CreateProfileOptions 
         assertLoginOptionsMatchProfile(profile, options);
         await refreshProfileAuthentication(profile.name, options.onResult, undefined, {
             projectId: options.project,
+            browser: options.browser,
         });
         return profile.name;
+    }
+    if (options.browser === false) {
+        // Creating a profile always signs in through the browser.
+        throw new Error(
+            name
+                ? `Profile ${name} not found. --no-browser only renews the sign-in of an existing profile.`
+                : 'No profile is selected. --no-browser only renews the sign-in of an existing profile.',
+        );
     }
 
     return await createProfile(name, options);
@@ -435,6 +444,8 @@ export async function updateProfile(name?: string, onResult?: OnResultCallback, 
 
 export interface RefreshProfileOptions {
     project?: string;
+    /** `false` (`--no-browser`): only renew the stored sign-in, and fail instead of opening a browser sign-in. */
+    browser?: boolean;
 }
 
 export async function refreshProfile(
@@ -448,6 +459,7 @@ export async function refreshProfile(
     }
     return refreshProfileAuthentication(name, onResult, signal, {
         projectId: options.project,
+        browser: options.browser,
     });
 }
 
@@ -458,6 +470,7 @@ export function updateCurrentProfile(
 ): Promise<void> {
     return refreshCurrentProfileAuthentication(onResult, signal, {
         projectId: options.project,
+        browser: options.browser,
     }).then(() => undefined);
 }
 

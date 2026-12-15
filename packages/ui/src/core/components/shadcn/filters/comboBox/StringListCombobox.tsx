@@ -31,13 +31,14 @@ export const StringListCombobox = ({
             }}
         >
             <PopoverTrigger className="rounded-none p-1 h-8 bg-muted hover:bg-muted/50 text-muted hover:text-info shrink-0 transition">
-                <div className="flex gap-1.5 items-center">
+                {/* Raw button: PopoverTrigger renders the Radix trigger asChild, which spreads its props onto it. */}
+                <button type="button" className="flex gap-1.5 items-center">
                     {filterValues.length > 0
                         ? filterValues.length === 1
                             ? filterValues[0]
                             : `${filterValues.length} tags`
                         : 'Add tags...'}
-                </div>
+                </button>
             </PopoverTrigger>
             <PopoverContent className="w-[300px] p-3">
                 <div className="flex flex-col gap-3">

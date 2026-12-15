@@ -180,6 +180,16 @@ export const CostModelPricesQuerySchema = z
     })
     .meta({ id: 'CostModelPricesQuery', description: TIME_BOUND_DESCRIPTION });
 
+export const CostUsedPricingQuerySchema = z
+    .object({
+        from: timeBoundarySchema.meta({ description: 'Start time (ISO string or epoch ms)' }).optional(),
+        to: timeBoundarySchema.meta({ description: 'End time (ISO string or epoch ms)' }).optional(),
+    })
+    .meta({
+        id: 'CostUsedPricingQuery',
+        description: `${TIME_BOUND_DESCRIPTION} ${ANALYTICS_WINDOW_DESCRIPTION} The window defaults to the last 30 days.`,
+    });
+
 export const CostExportQuerySchema = z
     .object({
         from: timeBoundarySchema.meta({ description: 'Start time (ISO string or epoch ms)' }).optional(),
@@ -333,6 +343,24 @@ export const CostAnalyticsResponseSchema = z
         cached: z.boolean(),
     })
     .meta({ id: 'CostAnalyticsResponse' });
+
+export const CostUsedPricingResponseSchema = z
+    .strictObject({
+        pricing: z.array(ModelPricingSchema).meta({
+            description:
+                'The rates the calls of the window were priced with: those recorded on the calls at run time, the ' +
+                'latest set for each model, provider, service tier and long-context threshold, then the catalog ' +
+                'rates of the models with calls that recorded none. The same list as `pricing` in the cost ' +
+                'analytics response for the window, in no set order: a long-context rate carries the ' +
+                '`min_prompt_tokens` it applies from.',
+        }),
+        query_range: z.strictObject({
+            from: z.string(),
+            to: z.string(),
+        }),
+        cached: z.boolean(),
+    })
+    .meta({ id: 'CostUsedPricingResponse' });
 
 export const CostRunPriceResponseSchema = z
     .strictObject({

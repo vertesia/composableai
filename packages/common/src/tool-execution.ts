@@ -41,6 +41,11 @@ export interface ToolExecutionMetadata {
      */
     app_settings?: Record<string, unknown>;
     /**
+     * The project's tool secrets this app is allowed to receive, by name. Present only on tool calls.
+     * Never log this object or return a value in a tool result.
+     */
+    secrets?: Record<string, string>;
+    /**
      * Endpoint overrides from workflow config (takes precedence over JWT endpoints)
      */
     endpoints?: ToolEndpointOverrides;

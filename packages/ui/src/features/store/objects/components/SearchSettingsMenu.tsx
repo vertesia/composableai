@@ -35,6 +35,9 @@ interface SearchSettingsMenuProps {
     onToggleType: (type: SearchType, checked: boolean) => void;
     limit: number;
     onLimitChange: (limit: number) => void;
+    /** Vary the results of a search by meaning (MMR) rather than return the closest ones only. */
+    diversify: boolean;
+    onDiversifyChange: (diversify: boolean) => void;
     onReset: () => void;
 }
 
@@ -48,10 +51,14 @@ export function SearchSettingsMenu({
     onToggleType,
     limit,
     onLimitChange,
+    diversify,
+    onDiversifyChange,
     onReset,
 }: SearchSettingsMenuProps) {
     const { t } = useUITranslation();
-    const customized = selectedTypes.length !== SEARCH_KINDS.length || limit !== DEFAULT_LIMIT;
+    const customized = selectedTypes.length !== SEARCH_KINDS.length || limit !== DEFAULT_LIMIT || diversify;
+    // Diversity applies to a search by meaning (text, images, properties), not to a search by words.
+    const searchesByMeaning = selectedTypes.some((type) => type !== SearchTypes.full_text);
 
     return (
         <DropdownMenu>
@@ -96,6 +103,16 @@ export function SearchSettingsMenu({
                         </DropdownMenuCheckboxItem>
                     );
                 })}
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                    checked={diversify}
+                    disabled={!searchesByMeaning}
+                    onCheckedChange={(value) => onDiversifyChange(value === true)}
+                    onSelect={(event) => event.preventDefault()}
+                    className="px-3 py-2"
+                >
+                    {t('store.diversifyResults')}
+                </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="flex flex-col px-3 pt-2">
                     <span>{t('store.searchResults')}</span>

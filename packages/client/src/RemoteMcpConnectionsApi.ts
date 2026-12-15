@@ -70,6 +70,11 @@ export default class RemoteMcpConnectionsApi extends ApiTopic {
         return this.del(`/disconnect/${appInstallId}/${collectionId}`);
     }
 
+    /**
+     * The caller's own OAuth token for an MCP collection of an installed app. A shared project credential (an
+     * `api_key` collection, a `client_credentials` provider) is refused with 403 after the account's
+     * credential migration. Tools that need a project secret can use a tool secret in `metadata.secrets`.
+     */
     getCollectionToken(appInstallId: string, collectionId: string): Promise<McpOAuthTokenResponse> {
         return this.post('/token', {
             payload: { app_install_id: appInstallId, collection_id: collectionId } satisfies McpOAuthTokenRequest,

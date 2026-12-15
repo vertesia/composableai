@@ -24,7 +24,11 @@ import { AgentToolApprovalModes } from '../store/agent-approval.js';
 import { LlmCallType } from '../workflow-analytics.js';
 import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { ProjectRefSchema } from './apikey.js';
-import { ExecutionEnvironmentRefSchema } from './environment.js';
+import {
+    ExecutionEnvironmentRefSchema,
+    ModionEnvConfigSchema,
+    ModionTurn0RoutingSummarySchema,
+} from './environment.js';
 import { InferenceProfileIdSchema, InferenceProfileSnapshotSchema } from './inference-profile.js';
 import { AccountRefSchema } from './invites.js';
 import { ProcessAgentExecutionPolicySchema } from './process-agent-policy.js';
@@ -864,6 +868,11 @@ export const ResolvedRuntimeConfigSchema = z
         model_source: ModelSourceSchema,
         inference_profile: InferenceProfileSnapshotSchema.optional(),
         model_options: ModelOptionsSchema.optional(),
+        modion_config: ModionEnvConfigSchema.meta({
+            description:
+                'Sanitized Modion environment configuration returned when the resolved environment uses the ' +
+                '`virtual_modion` provider.',
+        }).optional(),
     })
     .meta({ id: 'ResolvedRuntimeConfig', description: 'Resolved runtime configuration for an interaction' });
 
@@ -1724,6 +1733,9 @@ export const InteractionExecutionResultSchema = z
         tool_use: z.array(ToolUseSchema).optional(),
         conversation: z.unknown().optional(),
         options: StatelessExecutionOptionsSchema.optional(),
+        modion_routing: ModionTurn0RoutingSummarySchema.meta({
+            description: 'Turn-0 routing summary emitted when executed through a `virtual_modion` environment.',
+        }).optional(),
     })
     .meta({ id: 'InteractionExecutionResult' });
 
@@ -2072,12 +2084,21 @@ export const ConversationStateSchema = z
                     'The exact app version this run is pinned to, derived from the `@version` on the started interaction ref / the `x-vertesia-app-version` header at start. Persisted on the state so it survives resume, and applied to the activity client (`withAppVersion`) so every app-owned ref the run resolves — interactions, types, processes, tools — targets this version instead of the current/promoted one. Undefined → current/promoted. Resolution-time only; never a stored capability-ref version.',
             })
             .optional(),
+        modion_routing: ModionTurn0RoutingSummarySchema.meta({
+            description: 'Turn-0 routing summary captured from a `virtual_modion` conversation start.',
+        }).optional(),
     })
     .meta({
         id: 'ConversationState',
         description:
             'Conversation state passed between workflow activities: the activity-safe, per-turn dynamic subset of a multi-turn agent conversation. Rides every conversation activity payload, so it deliberately excludes anything large or fetchable — the conversation history and tool definitions live in artifact storage (referenced via `tool_reference` / the conversation storage id), and catalog/activation data lives in the workflow-memory  {@link  ConversationCatalogState }  (persisted as catalog.json).',
     });
+
+const STANDBY_TOOLS_DESCRIPTION =
+    'Tools that may be offered in a later turn of the conversation, for example the tools a skill unlocks. They ' +
+    'cannot be called until a later request lists them in the tools. Declaring them in advance keeps the prompt ' +
+    'cache of Claude on Amazon Bedrock, Vertex AI and Microsoft Foundry when one is offered; other models ' +
+    'ignore them, and so does every request of a conversation after the one that first declares its tools.';
 
 // The run stores `parent`, `environment` and `interaction` as ObjectIds, and an update casts each value to one: the
 // populated references a read returns cannot be written back, so each is published as the ID it stores.
@@ -2209,6 +2230,10 @@ export const NamedInteractionExecutionPayloadSchema = z
             .array(ToolDefinitionSchema)
             .meta({ description: 'The tools to be used in the execution' })
             .optional(),
+        standby_tool_definitions: z
+            .array(ToolDefinitionSchema)
+            .meta({ description: STANDBY_TOOLS_DESCRIPTION })
+            .optional(),
         workflow: ExecutionRunWorkflowSchema.meta({
             description: 'The workflow related to this Interaction Run.',
         }).optional(),
@@ -2255,6 +2280,10 @@ export const InteractionExecutionPayloadSchema = z
         tool_definitions: z
             .array(ToolDefinitionSchema)
             .meta({ description: 'The tools to be used in the execution' })
+            .optional(),
+        standby_tool_definitions: z
+            .array(ToolDefinitionSchema)
+            .meta({ description: STANDBY_TOOLS_DESCRIPTION })
             .optional(),
         workflow: ExecutionRunWorkflowSchema.meta({
             description: 'The workflow related to this Interaction Run.',
@@ -2754,6 +2783,7 @@ const resumeConversationFields = {
     // exactly those callers — the first message of a conversation.
     conversation: z.unknown().optional(),
     tools: z.array(ToolDefinitionSchema),
+    standby_tools: z.array(ToolDefinitionSchema).meta({ description: STANDBY_TOOLS_DESCRIPTION }).optional(),
     strip_options: ConversationStripOptionsSchema.optional(),
     asyncCompletion: AsyncCompletionOptionsSchema.optional(),
 };
@@ -2827,6 +2857,9 @@ export const ExecutionResponseSchema = z
         prompt: z.unknown(),
         execution_time: z.number().optional(),
         chunks: z.number().optional(),
+        modion_routing: ModionTurn0RoutingSummarySchema.meta({
+            description: 'Turn-0 routing summary emitted when executed through a `virtual_modion` environment.',
+        }).optional(),
     })
     .meta({ id: 'ExecutionResponse' });
 

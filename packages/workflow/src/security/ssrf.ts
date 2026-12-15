@@ -9,6 +9,8 @@
  * and the error class.
  */
 
+import { redactUrlForLog } from '@vertesia/common';
+
 export class URLValidationError extends Error {
     constructor(message: string) {
         super(message);
@@ -51,7 +53,8 @@ export async function safeFetch(url: string, init: RequestInit = {}): Promise<Re
     // but carries no Location and must not be treated as a redirect.
     if (response.headers.has('location')) {
         throw new URLValidationError(
-            `Request to ${url} returned a redirect (${response.status}), which is not allowed`,
+            // Redacted: the message reaches logs and the workflow failure, and the URL may carry a credential.
+            `Request to ${redactUrlForLog(url)} returned a redirect (${response.status}), which is not allowed`,
         );
     }
     return response;

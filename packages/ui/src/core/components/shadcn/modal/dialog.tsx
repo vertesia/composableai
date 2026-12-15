@@ -7,6 +7,7 @@ import { usePortalContainer } from '../../../hooks/PortalContainerProvider';
 import { cn } from '../../libs/utils';
 import { VisuallyHidden } from '../../libs/visuallyHidden';
 import { Button, ButtonSizeProvider } from '../button';
+import { TabLinksContext } from '../tabsLinkScope';
 
 interface ModalProps {
     children: React.ReactNode | React.ReactNode[];
@@ -34,7 +35,7 @@ export function Modal({
     children,
     isOpen,
     onClose,
-    description = 'Modal Description',
+    description,
     noCloseButton = false,
     overlayClassName,
     allowOverflow = false,
@@ -75,9 +76,6 @@ export function Modal({
             }}
         >
             {allowOverflow && <DialogOverlay className="z-50 fixed inset-0 bg-black/80" />}
-            <VisuallyHidden>
-                <DialogDescription>{description}</DialogDescription>
-            </VisuallyHidden>
             <DialogContent
                 overlayClassName={overlayClassName}
                 className={cn(
@@ -92,7 +90,11 @@ export function Modal({
                     className,
                 )}
             >
-                <ModalContextProvider>{children}</ModalContextProvider>
+                {/* Only a real description is announced; Radix links it only while one is mounted. */}
+                {description && <DialogDescription className="sr-only">{description}</DialogDescription>}
+                <ModalContextProvider>
+                    <TabLinksContext.Provider value={false}>{children}</TabLinksContext.Provider>
+                </ModalContextProvider>
                 {/* After the content in the DOM, though shown in the corner: the focus a modal gets on opening goes to
                     its content (a field), not to the close button. No tooltip: it would open with that focus. */}
                 {/* Centred on the title's line (the padding, 1.5rem, plus half the title's line, minus half the button). */}

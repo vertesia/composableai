@@ -5,6 +5,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { createLocalJWKSet, decodeJwt, type JSONWebKeySet, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { createMemoryScratch, type ToolScratch } from './scratch.js';
+import { assertSupportedToolTokenVersion } from './token-version.js';
 import type { ToolExecutionContext } from './types.js';
 
 const cache: Record<string, JWTVerifyGetKey> = {};
@@ -37,6 +38,7 @@ export async function verifyToken(token: string) {
     }
     const jwks = await getJwks(`${decodedJwt.iss}/.well-known/jwks`);
     const verified = await jwtVerify<AuthTokenPayload>(token, jwks, { issuer: decodedJwt.iss });
+    assertSupportedToolTokenVersion(verified.payload.version);
     // This SDK has its own authentication boundary, independent of cloud's verifyAuthToken.
     // Validate once here so tool handlers can use the final claims directly.
     assertTokenPermissionClaims(verified.payload);

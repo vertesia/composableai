@@ -26,6 +26,8 @@ interface SwitchProps
 
 function Switch({ className, size = 'md', value, onChange, children, disabled, ...ariaProps }: SwitchProps) {
     const [trackSize, thumbSize, thumbTranslate] = sizes[size];
+    // ReactNode admits a Promise in React 19; Switch renders its label synchronously, so only truthiness counts.
+    const hasLabel = Boolean(children);
     const switchEl = (
         <SwitchPrimitive.Root
             data-slot="switch"
@@ -36,7 +38,7 @@ function Switch({ className, size = 'md', value, onChange, children, disabled, .
             className={cn(
                 'data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 shrink-0 rounded-full border focus-visible:ring-3 aria-invalid:ring-3 peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                 trackSize,
-                !children && className,
+                !hasLabel && className,
             )}
         >
             <SwitchPrimitive.Thumb
@@ -50,7 +52,7 @@ function Switch({ className, size = 'md', value, onChange, children, disabled, .
         </SwitchPrimitive.Root>
     );
 
-    if (children) {
+    if (hasLabel) {
         return (
             <div className={cn('flex items-center', className)}>
                 {switchEl}

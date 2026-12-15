@@ -140,7 +140,11 @@ export function DocumentTableView({
                             ? [head(`${col.name}-by`, t('store.byColumn'), undefined, false, 'person')]
                             : []),
                     ])}
-                    {highlightRow && <DataTableHead width="icon" />}
+                    {highlightRow && (
+                        <DataTableHead width="icon">
+                            <span className="sr-only">{t('store.selectedColumn')}</span>
+                        </DataTableHead>
+                    )}
                 </DataTableRow>
             </DataTableHeader>
             <DataTableBody>

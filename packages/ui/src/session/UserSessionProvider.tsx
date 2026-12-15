@@ -15,6 +15,7 @@ import {
     UserNotFoundError,
 } from './auth/composable';
 import { buildCentralAuthRedirectUrl, redirectToCentralAuth, shouldRedirectToCentralAuth } from './auth/domainRouting';
+import { getFederatedToken, setFederatedProject, usesFederatedAuth } from './auth/federated';
 import { getFirebaseAuth } from './auth/firebase';
 import { usesGatewaySession } from './auth/gateway';
 import { getAppOAuthToken, usesAppOAuth } from './auth/oauth';
@@ -160,6 +161,30 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
                     setSession(session.clone());
                 });
             return;
+        }
+
+        if (usesFederatedAuth()) {
+            // The app signed the user in with its own identity provider; its token provider exchanges that
+            // provider's token. Vertesia's own sign-in is never started, even when the exchange fails.
+            let cancelled = false;
+            session.setSession = setSession;
+            session.federatedLoginOptions = { loadOnboardingStatus, authMethod: 'federated' };
+            setFederatedProject(selectedProject);
+            void getFederatedToken()
+                .then((token) => session.login(token, session.federatedLoginOptions))
+                .then(() => {
+                    if (!cancelled) setSession(session.clone());
+                })
+                .catch((error: unknown) => {
+                    if (cancelled) return;
+                    session.isLoading = false;
+                    session.authError = error instanceof Error ? error : new Error(String(error));
+                    setSession(session.clone());
+                });
+            return () => {
+                cancelled = true;
+                hasInitiatedAuthRef.current = false;
+            };
         }
 
         if (usesGatewaySession() || usesAppOAuth()) {

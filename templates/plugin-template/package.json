@@ -1,6 +1,6 @@
 {
     "name": "plugin-template",
-    "version": "1.7.0-dev.20261120.100641Z",
+    "version": "1.7.0-dev.20261201.114024Z",
     "description": "A unified template for building custom UI plugins and tool servers for Vertesia",
     "type": "module",
     "main": "lib/tool-server/server.js",
@@ -31,7 +31,9 @@
         "test:codegen": "node --test codegen/test/*.test.mjs",
         "seed:content": "node src/modules/content-app/scripts/seed-content-app.ts",
         "exercise:content": "node src/modules/content-app/scripts/exercise-content-app.ts",
-        "build:sandbox": "node src/modules/service/scripts/build-server-esbuild.mjs --sandbox"
+        "build:sandbox": "node src/modules/service/scripts/build-server-esbuild.mjs --sandbox",
+        "serve:sandbox": "npm run build:sandbox && node scripts/sandbox-serve.ts",
+        "test:sandbox": "npm run build:sandbox && node scripts/sandbox-serve.ts --check"
     },
     "vertesia-appgen": {
         "name": "plugin-template",
@@ -49,7 +51,8 @@
             "template",
             "templates",
             "prompt",
-            "raw"
+            "raw",
+            "wasm"
         ],
         "assetsDir": "./dist",
         "widgetConfig": {
@@ -74,9 +77,9 @@
         "react-dom": "^19.3.1"
     },
     "devDependencies": {
-        "@biomejs/biome": "2.6.8",
+        "@biomejs/biome": "2.6.9",
         "@hono/vite-dev-server": "^0.26.1",
-        "@playwright/test": "^1.65.1",
+        "@playwright/test": "^1.65.2",
         "@tailwindcss/forms": "^0.5.11",
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "catalog:",
@@ -88,7 +91,7 @@
         "@vitejs/plugin-react": "^6.3.0",
         "concurrently": "^10.0.7",
         "esbuild": "^0.28.2",
-        "globals": "^17.14.0",
+        "globals": "^17.15.0",
         "react": "catalog:",
         "react-dom": "catalog:",
         "tailwindcss": "^4.3.5",
@@ -98,10 +101,10 @@
         "vite": "catalog:",
         "vitest": "catalog:",
         "vite-plugin-serve-static": "^2.2.1",
-        "workerd": "1.20261118.1"
+        "workerd": "1.20261201.1"
     },
     "dependencies": {
-        "@hono/node-server": "^2.1.9",
+        "@hono/node-server": "^2.1.11",
         "@llumiverse/common": "workspace:*",
         "@vertesia/client": "workspace:*",
         "@vertesia/common": "workspace:*",
@@ -109,13 +112,13 @@
         "@vertesia/tools-sdk": "workspace:*",
         "@vertesia/ui": "workspace:*",
         "dotenv": "^18.0.10",
-        "hono": "^4.13.19",
+        "hono": "^4.13.23",
         "html-parse-stringify": "^4.0.1",
-        "lucide-react": "^1.73.0",
+        "lucide-react": "^1.84.0",
         "react-vega": "^8.0.0",
         "use-sync-external-store": "^1.7.0",
         "vega": "^6.4.0",
-        "vega-embed": "^7.3.0",
+        "vega-embed": "^7.5.0",
         "vega-lite": "^6.5.0"
     }
 }

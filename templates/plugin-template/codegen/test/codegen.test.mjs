@@ -231,8 +231,15 @@ test('appgen Playwright support keeps authenticated output safe and transient ou
 
     assert.match(playwrightConfig, /VERTESIA_TOKEN/);
     assert.match(playwrightConfig, /hasVertesiaAuth \? 'off' : 'retain-on-failure'/);
+    // The suite must start Chromium in a container that refuses the browser's zygote.
+    assert.match(playwrightConfig, /args: \['--no-zygote', '--disable-gpu'\]/);
     assert.match(playwrightFixture, /__VERTESIA_AUTH_TOKEN__/);
     assert.match(playwrightFixture, /headers\.authorization = `Bearer \$\{token\}`/);
+    // Signed in by the platform as a user of the app, the token stays with the page under test, and the app's own
+    // requests to Vertesia keep the sign-in they carry.
+    assert.match(playwrightFixture, /process\.env\.VERTESIA_APP_ORIGIN/);
+    assert.match(playwrightFixture, /if \(window\.location\.origin !== origin\) return;/);
+    assert.match(playwrightFixture, /\(url\) => url\.origin === appOrigin/);
     assert.match(playwrightFixture, /createVertesiaClient\(/);
     assert.match(playwrightFixture, /PLAYWRIGHT_APP_VERSION/);
     // Client construction lives only in the shared factory; a second hand-rolled call site is how

@@ -7,7 +7,7 @@ import { vertesiaPluginBuilder } from '@vertesia/plugin-builder';
 import { createAppBrandingPlugin } from '@vertesia/ui/boot/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
-import { type ConfigEnv, defineConfig, type Plugin, type UserConfig } from 'vite';
+import { type ConfigEnv, defineConfig, loadEnv, type Plugin, type UserConfig } from 'vite';
 import serveStatic from 'vite-plugin-serve-static';
 import branding from './src/modules/app/branding';
 
@@ -201,11 +201,17 @@ function defineLibConfig({ command }: ConfigEnv): UserConfig {
  * or to build a standalone application.
  * @returns
  */
-function defineAppConfig({ command }: ConfigEnv): UserConfig {
+function defineAppConfig({ command, mode }: ConfigEnv): UserConfig {
     // Keep localhost on the same address family as the Studio dev server. Otherwise macOS can bind
     // Studio to 127.0.0.1:5173 and this app to [::1]:5173, bypassing Vite's next-port fallback.
     if (command === 'serve') {
         setDefaultResultOrder('ipv4first');
+        // The dev server runs the tool server in this process: give its federation routes the same
+        // .env.app(.local) values a deployment sets in its environment. Variables already set win.
+        const federationEnv = loadEnv(mode, process.cwd(), ['VITE_', 'APP_FEDERATION_', 'APP_OIDC_', 'APP_SESSION_']);
+        for (const [name, value] of Object.entries(federationEnv)) {
+            process.env[name] ??= value;
+        }
     }
 
     // DEV_MODE is used by appgen/sandbox previews. Vercel also proxies to the

@@ -9,6 +9,8 @@ import type {
     EmbeddingsApiRequest,
     EmbeddingsApiResult,
     EnableEnvironmentModelPayload,
+    EnvironmentSpendLimitPayload,
+    EnvironmentSpendStatus,
     ExecutionEnvironment,
     ExecutionEnvironmentConfigUpdatePayload,
     ExecutionEnvironmentCreatePayload,
@@ -46,6 +48,24 @@ export default class EnvironmentsApi extends ApiTopic {
 
     retrieve(id: string): Promise<ExecutionEnvironment> {
         return this.get(`/${id}`);
+    }
+
+    /** The environment's spend this month and its spend limits. */
+    getSpend(id: string): Promise<EnvironmentSpendStatus> {
+        return this.get(`/${id}/spend`);
+    }
+
+    /**
+     * Set the environment's monthly spend limit. Inference on the environment is refused with HTTP 402
+     * (`errorCode: 'inference_spend_limit_reached'`) once the month's estimated spend reaches it.
+     */
+    setSpendLimit(id: string, payload: EnvironmentSpendLimitPayload): Promise<EnvironmentSpendStatus> {
+        return this.put(`/${id}/spend-limit`, { payload });
+    }
+
+    /** Remove the environment's monthly spend limit. A limit Vertesia set stays. */
+    removeSpendLimit(id: string): Promise<EnvironmentSpendStatus> {
+        return this.del(`/${id}/spend-limit`);
     }
 
     update(id: string, payload: ExecutionEnvironmentUpdatePayload): Promise<ExecutionEnvironment> {

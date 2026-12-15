@@ -15,6 +15,7 @@ import {
     RunKindSchema,
     RunTypeSchema,
 } from './app-lifecycle.js';
+import { AnswerCitationSchema } from './evidence.js';
 import {
     AgentEvaluateRequestSchema,
     AgentResourceReferenceSchema,
@@ -575,6 +576,64 @@ const RunFailureStreakEventSchema = z.strictObject({
     ownerNotified: z.boolean(),
 });
 
+export const ModelModulationKindSchema = z
+    .enum(['route', 'effort', 'escalate', 'verify'])
+    .meta({ id: 'ModelModulationKind', description: 'Phase of a model or effort modulation decision.' });
+
+export const ModelModulationAuditEventSchema = z
+    .strictObject({
+        timestamp: z
+            .string()
+            .meta({ format: 'date-time', description: 'ISO-8601 timestamp of the modulation decision.' }),
+        kind: ModelModulationKindSchema,
+        turn: z.number().int().min(0).optional(),
+        strategy: z.string().optional(),
+        from_model: z.string().optional(),
+        to_model: z.string().optional(),
+        from_effort: z.string().optional(),
+        to_effort: z.string().optional(),
+        provider: z.string().optional(),
+        reason: z.string(),
+        switched: z.boolean().optional(),
+    })
+    .meta({
+        id: 'ModelModulationAuditEvent',
+        description: 'Single model or effort modulation decision recorded on a run.',
+    });
+
+export const AgentRunModulationAuditSchema = z
+    .strictObject({
+        strategy: z.string().optional(),
+        initial_model: z.string().optional(),
+        initial_effort: z.string().optional(),
+        final_model: z.string().optional(),
+        effort_counts: z.record(z.string(), z.number().int().min(0)).optional(),
+        effort_upshifts: z.number().int().min(0),
+        effort_downshifts: z.number().int().min(0),
+        model_switches: z.number().int().min(0),
+        verify_triggered: z.boolean().optional(),
+        events: z.array(ModelModulationAuditEventSchema),
+    })
+    .meta({
+        id: 'AgentRunModulationAudit',
+        description: 'Summary and bounded audit log of model and reasoning-effort modulation on an agent run.',
+    });
+
+const ModelModulationEventSchema = z.strictObject({
+    ...agentEventBase,
+    eventType: z.literal(AgentEventType.ModelModulation),
+    modulationKind: ModelModulationKindSchema,
+    turn: z.number().int().min(0).optional(),
+    strategy: z.string().optional(),
+    fromModel: z.string().optional(),
+    toModel: z.string().optional(),
+    fromEffort: z.string().optional(),
+    toEffort: z.string().optional(),
+    provider: z.string().optional(),
+    reason: z.string(),
+    switched: z.boolean().optional(),
+});
+
 export const AgentEventSchema: z.ZodType<AgentEvent> = z
     .discriminatedUnion('eventType', [
         AgentRunStartedEventSchema,
@@ -586,6 +645,7 @@ export const AgentEventSchema: z.ZodType<AgentEvent> = z
         TurnLlmEvaluationEventSchema,
         StallBreakerEventSchema,
         RunFailureStreakEventSchema,
+        ModelModulationEventSchema,
     ])
     .meta({ id: 'AgentEvent' });
 
@@ -889,8 +949,22 @@ export const AutonomousRunResponseSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -909,6 +983,9 @@ export const AutonomousRunResponseSchema = z
             .optional(),
         evaluate: AgentEvaluateRequestSchema,
         evaluation: AgentRunEvaluationSchema.meta({ description: 'Evaluation summary of the run.' }).optional(),
+        modulation_audit: AgentRunModulationAuditSchema.meta({
+            description: 'Audit summary and event log of model and effort modulation during the run.',
+        }).optional(),
         feedback: z
             .array(AgentRunFeedbackEntrySchema)
             .meta({ description: 'Retained user ratings on the run.' })
@@ -1043,8 +1120,22 @@ export const AgentRunSchema = z
         interactionRef: InteractionRefSchema,
         environmentRef: ResourceRefSchema.meta({
             description:
-                'Resolved environment reference (name resolved from `config.environment` id). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment`.',
+                'Resolved environment reference (name resolved from the `config.environment` id, or from `resolved_environment` when the run did not name one). Populated by the list endpoint; may be absent on other endpoints or when the id cannot be resolved, in which case consumers should fall back to `config.environment` or `resolved_environment`.',
         }).optional(),
+        resolved_environment: z
+            .string()
+            .meta({
+                description:
+                    'Environment the run resolved to when it started, for example from an inference profile when `config` names no environment. Absent until the run has started, and on runs started before it was recorded.',
+            })
+            .optional(),
+        resolved_model: z
+            .string()
+            .meta({
+                description:
+                    'Model the run resolved to when it started, for example from an inference profile when `config` names no model. Absent until the run has started, and on runs started before it was recorded. `config.model`, when set, is the model of later turns.',
+            })
+            .optional(),
         topic: z
             .string()
             .meta({ description: 'Conversation topic (longer description from topic analysis)' })
@@ -1063,6 +1154,9 @@ export const AgentRunSchema = z
             .optional(),
         evaluate: AgentEvaluateRequestSchema,
         evaluation: AgentRunEvaluationSchema.meta({ description: 'Evaluation summary of the run.' }).optional(),
+        modulation_audit: AgentRunModulationAuditSchema.meta({
+            description: 'Audit summary and event log of model and effort modulation during the run.',
+        }).optional(),
         feedback: z
             .array(AgentRunFeedbackEntrySchema)
             .meta({ description: 'Retained user ratings on the run.' })
@@ -1295,6 +1389,9 @@ export const AgentMessageDetailsSchema = z
         checkpoint_at: z.number().optional(),
         checkpoint_threshold: z.number().optional(),
         workflow_run_id: z.string().optional(),
+        citations: z.array(AnswerCitationSchema).optional().meta({
+            description: 'On an answer: its `[cite:…]` citations, located on their pages, in the order they appear.',
+        }),
         outputFiles: z.array(z.string()).optional(),
         files: z
             .array(
@@ -1338,6 +1435,15 @@ export const CompactMessageSchema = z
             })
             .optional(),
         ts: z.number().meta({ description: 'Timestamp (only for stored/persisted messages)' }).optional(),
+        seq: z
+            .number()
+            .int()
+            .meta({
+                description:
+                    'Position of the message in its run, from 1, in the order the messages were stored. Only on ' +
+                    'messages stored since it was introduced; never on streaming chunks.',
+            })
+            .optional(),
         i: z
             .string()
             .meta({ description: 'Activity ID for deduplication between streaming chunks and final messages' })
@@ -1635,6 +1741,16 @@ export const SearchAgentRunsQuerySchema = z
 
 export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
     skipHistory: z.boolean().optional(),
+    since_seq: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
+                'Messages without a `seq` are still filtered by `since`.',
+        })
+        .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z

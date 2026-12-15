@@ -34,6 +34,33 @@ describe('Modal', () => {
         expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Modal input' }));
     });
 
+    it('renders no placeholder description, and links a real one only while open', async () => {
+        const { rerender } = renderWithProviders(
+            <Modal isOpen={false} onClose={() => undefined} description="Pick a file to upload">
+                <ModalTitle>Upload</ModalTitle>
+            </Modal>,
+        );
+        // Closed: nothing of the modal is in the page for a screen reader to read.
+        expect(screen.queryByText('Pick a file to upload')).toBeNull();
+
+        rerender(
+            <Modal isOpen onClose={() => undefined} description="Pick a file to upload">
+                <ModalTitle>Upload</ModalTitle>
+            </Modal>,
+        );
+        const dialog = await screen.findByRole('dialog', { name: 'Upload' });
+        const description = screen.getByText('Pick a file to upload');
+        expect(dialog.getAttribute('aria-describedby')).toBe(description.id);
+
+        rerender(
+            <Modal isOpen onClose={() => undefined}>
+                <ModalTitle>Upload</ModalTitle>
+            </Modal>,
+        );
+        await waitFor(() => expect(screen.getByRole('dialog').hasAttribute('aria-describedby')).toBe(false));
+        expect(screen.queryByText('Modal Description')).toBeNull();
+    });
+
     // The close button came first and took the focus on opening, which opened its tooltip.
     it('gives the opening focus to the content, not to the close button, which has no tooltip', async () => {
         renderWithProviders(

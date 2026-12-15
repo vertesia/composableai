@@ -206,7 +206,6 @@ export function DocumentSearchResults({
 
     //TODO _setRefreshTrigger state not used
     const [refreshTrigger, _setRefreshTrigger] = useState(0);
-    const [loaded, setLoaded] = useState(0);
     // The order of the table, kept in the URL (`?sort=updated_at:desc`) like the filters and the preview.
     // Set on the search before its first request, so a shared link opens sorted.
     const [sort, setSort] = useState<DocumentSort | undefined>(() => {
@@ -268,7 +267,6 @@ export function DocumentSearchResults({
         }
 
         setIsReady(false);
-        setLoaded(0);
         void search
             .search()
             .catch((err: unknown) => {
@@ -287,15 +285,10 @@ export function DocumentSearchResults({
         };
     }, [search]);
 
-    useEffect(() => {
-        if (objects.length < loaded) {
-            setLoaded(objects.length);
-        }
-    }, [objects.length, loaded]);
-
-    // Asked by the spinner at the end of the list (`ListLoadMore`) while it is in view.
+    // Asked by the spinner at the end of the list (`ListLoadMore`) while it is in view. A new function each
+    // render re-attaches its observer, so a spinner still in view after a short page asks again.
     const loadMore = () => {
-        if (isReady && objects.length > 0 && objects.length !== loaded) {
+        if (isReady && hasMore && !isLoading && !error) {
             setIsReady(false);
             void search
                 .loadMore()
@@ -303,7 +296,6 @@ export function DocumentSearchResults({
                     console.error('Failed to load more search results:', err);
                 })
                 .finally(() => {
-                    setLoaded(objects.length);
                     setIsReady(true);
                 });
         }

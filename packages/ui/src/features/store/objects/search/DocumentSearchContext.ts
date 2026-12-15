@@ -21,6 +21,19 @@ interface DocumentSearchResult {
     hasMore?: boolean;
 }
 
+/** The query key a facet's filter sets, when it is not the facet's name (the Type filter sets `types`). */
+const FACET_FILTER_KEYS: Record<string, string> = { type: 'types' };
+
+/** The query fields that make up a scored (full-text, vector or hybrid) search. */
+const SCORED_SEARCH_FIELDS = [
+    'full_text',
+    'vector',
+    'weights',
+    'score_aggregation',
+    'dynamic_scaling',
+    'diversity',
+] as const satisfies readonly (keyof ComplexSearchQuery)[];
+
 /**
  * Where a search looks:
  * - `project`: this project only;
@@ -29,9 +42,6 @@ interface DocumentSearchResult {
  *   projects with compatible embeddings);
  * - `sharedByProject`: the objects this project explicitly shares (its shared roots; content admins).
  */
-/** The query key a facet's filter sets, when it is not the facet's name (the Type filter sets `types`). */
-const FACET_FILTER_KEYS: Record<string, string> = { type: 'types' };
-
 export type DocumentSearchScope = 'project' | 'withShared' | 'sharedOnly' | 'sharedByProject';
 
 export class DocumentSearch implements SearchInterface {
@@ -68,6 +78,9 @@ export class DocumentSearch implements SearchInterface {
      * set by an ID filter is a filter like the others: clearing the filters drops it.
      */
     private searchFieldId?: string;
+
+    /** Incremented by every request; a response whose id is no longer current belongs to a superseded query. */
+    private requestId = 0;
 
     constructor(
         public client: ZenoClient,
@@ -112,8 +125,7 @@ export class DocumentSearch implements SearchInterface {
     /** Replace the scored-search mode while preserving unrelated filters. */
     setScoredSearchQuery(query: ComplexSearchQuery) {
         // `id`: the search field looks an object up by id when it is given one.
-        const fields = ['full_text', 'vector', 'id', 'weights', 'score_aggregation', 'dynamic_scaling'] as const;
-        for (const field of fields) {
+        for (const field of [...SCORED_SEARCH_FIELDS, 'id'] as const) {
             const value = query[field];
             if (value === undefined) {
                 delete this.query[field];
@@ -132,19 +144,17 @@ export class DocumentSearch implements SearchInterface {
 
     clearFilters(autoSearch: boolean = true) {
         // Preserve search-related fields when clearing filters
-        const { parent, full_text, vector, id, weights, score_aggregation, dynamic_scaling, limit, all_revisions } =
-            this.query;
-        this.query = {
-            parent,
-            ...(full_text !== undefined && { full_text }),
-            ...(vector !== undefined && { vector }),
-            ...(id !== undefined && id === this.searchFieldId && { id }),
-            ...(weights !== undefined && { weights }),
-            ...(score_aggregation !== undefined && { score_aggregation }),
-            ...(dynamic_scaling !== undefined && { dynamic_scaling }),
-            ...(limit !== undefined && { limit }),
-            ...(all_revisions !== undefined && { all_revisions }),
-        };
+        const { parent, id, limit, all_revisions } = this.query;
+        const query: ComplexSearchQuery = { parent };
+        for (const field of SCORED_SEARCH_FIELDS) {
+            const value = this.query[field];
+            if (value !== undefined) (query[field] as typeof value) = value;
+        }
+        // The id the search field looked up stays; one set by an ID filter goes with the other filters.
+        if (id !== undefined && id === this.searchFieldId) query.id = id;
+        if (limit !== undefined) query.limit = limit;
+        if (all_revisions !== undefined) query.all_revisions = all_revisions;
+        this.query = query;
 
         if (autoSearch) {
             void this.search();
@@ -295,9 +305,11 @@ export class DocumentSearch implements SearchInterface {
     }
 
     async _search(loadMore = false, noFacets = false, keepRows = false): Promise<boolean> {
+        // A new search supersedes a request in flight; only a next-page load waits for it.
         if (this.isRunning && loadMore) {
             return false;
         }
+        const requestId = ++this.requestId;
         const previous = this.result.value;
         if (!loadMore) {
             this.initialized = true;
@@ -317,6 +329,9 @@ export class DocumentSearch implements SearchInterface {
                 this._searchRequest(this.query, limit, offset, !noFacets),
                 withFacets ? this._selfExcludedFacets() : Promise.resolve({}),
             ]);
+            if (requestId !== this.requestId) {
+                return false;
+            }
             // Handle the new format with results and facets
             // A shared search's hits carry their project and score: still content object items.
             const results = (res.results || []) as ContentObjectItemApiResponse[];
@@ -339,7 +354,8 @@ export class DocumentSearch implements SearchInterface {
                 isLoading: false,
                 objects: loadMore ? this.objects.concat(visible) : visible,
                 // `results`, not `visible`: paging is the server's page size, not what we show.
-                hasMore: results.length === limit,
+                // Vector queries cannot page (see `loadMore`), so they never report more.
+                hasMore: !this.query.vector && results.length === limit,
             };
 
             // Update facets if they were requested and returned
@@ -349,6 +365,9 @@ export class DocumentSearch implements SearchInterface {
 
             return true;
         } catch (err: unknown) {
+            if (requestId !== this.requestId) {
+                return false;
+            }
             // index_not_found_exception means the data store has no index yet — treat as empty
             if (typeof err === 'object' && err !== null && 'status' in err && err.status === 404) {
                 this.result.value = { isLoading: false, objects: [], hasMore: false };
@@ -368,16 +387,11 @@ export class DocumentSearch implements SearchInterface {
     /** Sorts the results again (`sort`), keeping the current rows on screen until the new order arrives. */
     reorder(sort: SortOption[] | undefined) {
         this.sort = sort;
-        if (this.isRunning) {
-            return Promise.resolve(false);
-        }
+        // Like a new search, it supersedes a request in flight.
         return this._search(false, false, true);
     }
 
     search(noFacets = false) {
-        if (this.isRunning) {
-            return Promise.resolve(false);
-        }
         return this._search(false, noFacets);
     }
 

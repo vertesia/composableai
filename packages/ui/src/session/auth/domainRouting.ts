@@ -5,6 +5,7 @@ export { clearCentralAuthRoundTripMarker, markCentralAuthRoundTripStarted } from
 import { Env } from '@vertesia/ui/env';
 import { generateAuthState } from './authState';
 import { gatewayLoginUrl, usesGatewaySession } from './gateway';
+import { stashInviteLinkSecret } from './inviteLink';
 import { getAppOAuthToken, usesAppOAuth } from './oauth';
 import { usesOidcSignIn } from './oidc';
 
@@ -59,6 +60,8 @@ export function authReturnUrl(): URL {
     const base = new URL(document.baseURI);
     const current = new URL(window.location.href);
     const target = current.pathname.startsWith(base.pathname) ? current : base;
+    // An invitation link's secret stays in this tab rather than travel through the broker's URLs.
+    stashInviteLinkSecret(target);
     target.hash = '';
     return target;
 }
@@ -172,6 +175,8 @@ export function isCentralAuthRedirectPending(): boolean {
     if (usesGatewaySession() || usesAppOAuth()) return false;
     if (!shouldRedirectToCentralAuth()) return false;
     if (Env.authTokenProvider) return false;
+    // A federated app signs users in with its own identity provider and never uses the broker.
+    if (Env.federation) return false;
     if (Env.isLocalDev && Env.devAuthToken) return false;
     const hashParams = new URLSearchParams(window.location.hash.substring(1));
     return !(hashParams.get('token') && hashParams.get('state'));

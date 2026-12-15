@@ -179,6 +179,16 @@ describe('@vertesia/ui accessibility (axe)', () => {
         expect(await axe(container)).toHaveNoViolations();
     });
 
+    it('FormItem label targets a child that brings its own id', async () => {
+        const { container } = renderWithProviders(
+            <FormItem label="Compress export" direction="row-reverse">
+                <Checkbox id="a11y-test-own-id" />
+            </FormItem>,
+        );
+        expect(container.querySelector('label')?.getAttribute('for')).toBe('a11y-test-own-id');
+        expect(await axe(container)).toHaveNoViolations();
+    });
+
     it('FormItem wires helpText to its child via aria-describedby', async () => {
         const { container } = renderWithProviders(
             <FormItem label="Email" helpText="We will never share your email.">

@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import type { WorkflowRuleInputType } from '../store/store.js';
+import type * as Wire from '../wire-types.generated.js';
 import { SystemRolesSchema } from './apikey.js';
 import { AgentRunStatusSchema } from './app-lifecycle.js';
 import * as AuditTrailSchemas from './audit-trail.js';
@@ -179,6 +180,31 @@ export const WebhookEventDeliveryTargetSchema = z
         secret_label: z
             .string()
             .meta({ description: 'Server-managed: label of the active signing secret.' })
+            .optional(),
+        secret_generation: z
+            .number()
+            .int()
+            .positive()
+            .meta({
+                description:
+                    'Server-managed: the generation of the current signing secret, which signs every delivery.',
+            })
+            .optional(),
+        previous_secret_generation: z
+            .number()
+            .int()
+            .positive()
+            .meta({
+                description:
+                    'Server-managed: the generation a rotation replaced, which also signs until `previous_secret_until`.',
+            })
+            .optional(),
+        previous_secret_until: z
+            .string()
+            .meta({
+                format: 'date-time',
+                description: 'Server-managed: until when the previous secret also signs, after a rotation.',
+            })
             .optional(),
         signing_mode: WebhookSigningModeSchema.optional(),
         payload_mode: WebhookPayloadModeSchema.optional(),
@@ -432,7 +458,13 @@ export const WebhookEventDeliveryTargetInputSchema = z
     .strictObject({
         rotate_signing_secret: z
             .boolean()
-            .meta({ description: 'Request rotation of the stored signing secret on update.' })
+            .meta({
+                description:
+                    'Request a new signing secret on update. The previous one keeps signing beside it for a day, ' +
+                    'so the receiver can switch without missing a delivery. A subscription still signed in the ' +
+                    'earlier format (`X-Vertesia-Signature` header) moves to Standard Webhooks at once, with no ' +
+                    'overlap: have the receiver accept both formats before rotating.',
+            })
             .optional(),
         type: z.literal('webhook'),
         url: z.string(),
@@ -448,6 +480,9 @@ export const WebhookEventDeliveryTargetInputSchema = z
             .string()
             .meta({ description: 'Server-managed: ignored on write, echoed back from a read.' })
             .optional(),
+        secret_generation: z.number().meta({ description: 'Server-managed: ignored on write.' }).optional(),
+        previous_secret_generation: z.number().meta({ description: 'Server-managed: ignored on write.' }).optional(),
+        previous_secret_until: z.string().meta({ description: 'Server-managed: ignored on write.' }).optional(),
         signing_mode: WebhookSigningModeSchema.optional(),
         payload_mode: WebhookPayloadModeSchema.optional(),
         headers: StringValueMapSchema.optional(),
@@ -1003,3 +1038,219 @@ export const StreamEventDeliveriesQuerySchema = z
         poll_interval_ms: z.number().optional(),
     })
     .meta({ id: 'StreamEventDeliveriesQuery' });
+
+export const EventFeedTypeSchema = z
+    .enum([
+        'document_intake_finished',
+        'agent_run_completed',
+        'agent_run_status_changed',
+        'data_import_finished',
+        'dashboard_export_finished',
+    ])
+    .meta({
+        id: 'EventFeedType',
+        description:
+            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed.',
+    });
+
+export const DocumentIntakeFinishedEventDataSchema = z
+    .strictObject({
+        object_id: z.string().meta({ description: 'The document whose intake ended.' }),
+        status: z
+            .enum(['completed', 'failed'])
+            .meta({ description: 'How the intake ended: `completed` when the document is ready, else `failed`.' }),
+    })
+    .meta({ id: 'DocumentIntakeFinishedEventData' });
+
+export const AgentRunCompletedEventDataSchema = z
+    .strictObject({
+        agent_run_id: z.string().meta({ description: 'The agent run that completed.' }),
+        interaction: z.string().meta({ description: 'The interaction the run executed, when known.' }).optional(),
+    })
+    .meta({ id: 'AgentRunCompletedEventData' });
+
+export const AgentRunFeedStatusSchema = z
+    .enum(['working', 'idle', 'input_required', 'completed', 'failed', 'canceled'])
+    .meta({
+        id: 'AgentRunFeedStatus',
+        description:
+            'The state an agent run moved to: `working`; `idle`, an interactive run waiting for its next message; `input_required`, a question of the agent waiting for its answer; or how it ended.',
+    });
+
+export const AgentRunStatusChangedEventDataSchema = z
+    .strictObject({
+        agent_run_id: z.string().meta({ description: 'The agent run whose status changed.' }),
+        status: AgentRunFeedStatusSchema,
+        message_seq: z
+            .number()
+            .int()
+            .positive()
+            .optional()
+            .meta({
+                description:
+                    "For `input_required`: the `seq` of the agent's question in the run's message stream, so a reader " +
+                    'behind later turns finds the question of this transition.',
+            }),
+    })
+    .meta({ id: 'AgentRunStatusChangedEventData' });
+
+export const DataImportFinishedEventDataSchema = z
+    .strictObject({
+        store_id: z.string().meta({ description: 'The data store the rows were imported into.' }),
+        import_id: z.string().meta({ description: 'The import job, as returned when the import was started.' }),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the import ended: `completed` when its rows are published as the current version, else `failed`, with nothing written.',
+        }),
+        rows_imported: z
+            .number()
+            .int()
+            .min(0)
+            .meta({ description: 'The number of rows imported, for a completed import.' })
+            .optional(),
+    })
+    .meta({ id: 'DataImportFinishedEventData' });
+
+export const DashboardExportFinishedEventDataSchema = z
+    .strictObject({
+        store_id: z.string().meta({ description: 'The data store whose data the dashboard renders.' }),
+        export_id: z.string().meta({ description: 'The export, as returned when the render was started.' }),
+        dashboard_id: z
+            .string()
+            .meta({ description: 'The saved dashboard that was rendered. Absent for the preview of an unsaved one.' })
+            .optional(),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the render ended: `completed` when the image is uploaded, else `failed`. Read the export for its image URL or the reason it failed.',
+        }),
+    })
+    .meta({ id: 'DashboardExportFinishedEventData' });
+
+/** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
+export const EVENT_FEED_DATA_SCHEMAS = {
+    document_intake_finished: DocumentIntakeFinishedEventDataSchema,
+    agent_run_completed: AgentRunCompletedEventDataSchema,
+    agent_run_status_changed: AgentRunStatusChangedEventDataSchema,
+    data_import_finished: DataImportFinishedEventDataSchema,
+    dashboard_export_finished: DashboardExportFinishedEventDataSchema,
+} as const satisfies Record<Wire.EventFeedType, z.ZodType>;
+
+export const PollEventFeedPayloadSchema = z
+    .strictObject({
+        type: EventFeedTypeSchema,
+        cursor: z
+            .string()
+            .nullable()
+            .meta({
+                description:
+                    'Cursor returned to this caller by an earlier poll of the same type and filters. Null or absent starts from now: the page is empty and carries a cursor for later polls.',
+            })
+            .optional(),
+        limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(200)
+            .meta({ description: 'Maximum number of events returned (default 50).' })
+            .optional(),
+        max_age_ms: z
+            .number()
+            .int()
+            .min(0)
+            .meta({
+                description:
+                    'Do not replay events older than this many milliseconds. Ignored when the cursor is null or absent.',
+            })
+            .optional(),
+        resource_id: z
+            .string()
+            .min(1)
+            .meta({
+                description:
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'PollEventFeedPayload' });
+
+export const DocumentIntakeFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('document_intake_finished'),
+        resource_id: z.string().meta({ description: 'The document ID.' }),
+        data: DocumentIntakeFinishedEventDataSchema,
+    })
+    .meta({ id: 'DocumentIntakeFinishedFeedItem' });
+
+export const AgentRunCompletedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('agent_run_completed'),
+        resource_id: z.string().meta({ description: 'The agent run ID.' }),
+        data: AgentRunCompletedEventDataSchema,
+    })
+    .meta({ id: 'AgentRunCompletedFeedItem' });
+
+export const AgentRunStatusChangedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('agent_run_status_changed'),
+        resource_id: z.string().meta({ description: 'The agent run ID.' }),
+        data: AgentRunStatusChangedEventDataSchema,
+    })
+    .meta({ id: 'AgentRunStatusChangedFeedItem' });
+
+export const DataImportFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('data_import_finished'),
+        resource_id: z.string().meta({ description: 'The data store ID.' }),
+        data: DataImportFinishedEventDataSchema,
+    })
+    .meta({ id: 'DataImportFinishedFeedItem' });
+
+export const DashboardExportFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('dashboard_export_finished'),
+        resource_id: z.string().meta({ description: 'The data store ID.' }),
+        data: DashboardExportFinishedEventDataSchema,
+    })
+    .meta({ id: 'DashboardExportFinishedFeedItem' });
+
+export const EventFeedItemSchema = z
+    .discriminatedUnion('type', [
+        DocumentIntakeFinishedFeedItemSchema,
+        AgentRunCompletedFeedItemSchema,
+        AgentRunStatusChangedFeedItemSchema,
+        DataImportFinishedFeedItemSchema,
+        DashboardExportFinishedFeedItemSchema,
+    ])
+    .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
+
+export const PollEventFeedResponseSchema = z
+    .strictObject({
+        events: z.array(EventFeedItemSchema).meta({ description: 'Events after the cursor, oldest first.' }),
+        cursor: z.string().meta({
+            description:
+                'Opaque cursor to pass to the next poll, by the same caller. It stays the same while there is nothing new to read.',
+        }),
+        truncated: z.boolean().meta({
+            description:
+                'True when events the caller could read were skipped: they expired, they were older than `max_age_ms`, or the cursor expired and the feed started again from now.',
+        }),
+        has_more: z.boolean().meta({ description: 'True when more events are available now; poll again at once.' }),
+        event_cursors: z
+            .array(z.string())
+            .meta({
+                description:
+                    'One opaque cursor per event of `events`, in the same order: the cursor to resume after that event, so that a client that stops partway through a page resumes without receiving the events it already has. The last one is `cursor`. Absent when the page has fewer than two events.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'PollEventFeedResponse' });

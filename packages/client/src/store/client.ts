@@ -1,12 +1,12 @@
-import {
-    AbstractFetchClient,
-    type FETCH_FN,
-    type IPacingRetryPolicy,
-    type IRequestRetryPolicy,
-    type RequestError,
-    type RequestIdentityProvider,
+import type {
+    FETCH_FN,
+    IPacingRetryPolicy,
+    IRequestRetryPolicy,
+    RequestError,
+    RequestIdentityProvider,
 } from '@vertesia/api-fetch-client';
 import { APP_VERSION_HEADER, type BulkOperationPayload, type BulkOperationResponse } from '@vertesia/common';
+import { VersionAwareFetchClient } from '../token-version-recovery.js';
 import { warnUnknownOptions } from '../unknown-options.js';
 import { clientUserAgentHeaders } from '../user-agent.js';
 import { AgentsApi } from './AgentsApi.js';
@@ -72,10 +72,11 @@ function ensureDefined(serverUrl: string | undefined) {
     return serverUrl;
 }
 
-export class ZenoClient extends AbstractFetchClient<ZenoClient> {
+export class ZenoClient extends VersionAwareFetchClient<ZenoClient> {
     constructor(opts: ZenoClientProps = {}) {
         warnUnknownOptions('ZenoClient', opts, KNOWN_STORE_OPTIONS);
         super(ensureDefined(opts.serverUrl), opts.fetch);
+        if (opts.tokenServerUrl) this.enableTokenVersionRecovery(opts.tokenServerUrl, [this.baseUrl]);
         if (opts.authCallback) {
             this.withAuthCallback(opts.authCallback);
         } else if (opts.apikey) {

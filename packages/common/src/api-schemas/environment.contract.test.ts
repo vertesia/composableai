@@ -24,7 +24,7 @@ describe('the provider vocabulary', () => {
 
     it('includes the studio-only virtual providers, which llumiverse does not know about', () => {
         expect(enumOf('SupportedProviders')).toEqual(
-            expect.arrayContaining(['virtual_lb', 'virtual_mediator', 'test']),
+            expect.arrayContaining(['virtual_lb', 'virtual_mediator', 'virtual_modion', 'test']),
         );
     });
 
@@ -180,6 +180,47 @@ describe('the embeddings request', () => {
             validateApiRequest('EmbeddingsApiRequest', {
                 embedding_type: 'audio',
                 inputs: [{ type: 'audio', source: { url: 'gs://b/o' } }],
+            }).valid,
+        ).toBe(false);
+    });
+});
+
+describe('ModionEnvConfig declarative model config', () => {
+    it('accepts per-entry routing/cache/family fields, router overrides, and zero turn-count escalation', () => {
+        const config = {
+            mode: 'model_and_effort',
+            goal: 'balanced',
+            scorer: 'llm_v0',
+            router_model: '507f1f77bcf86cd799439011/custom/router-v1',
+            router_effort: 'none',
+            router_max_tokens: 160,
+            entries: [
+                {
+                    model: '507f1f77bcf86cd799439012/custom/model-a',
+                    tier: 'balanced',
+                    family: 'acme',
+                    cost_weight: 0.6,
+                    difficulty_ceiling: 0.78,
+                    domain_ceilings: { doc_research: 0.86, coding: 0.72 },
+                    cache_regime: 'unified',
+                    paid_cache_write: false,
+                    max_normal_effort: 'medium',
+                },
+            ],
+            escalation: {
+                enabled: true,
+                escalate_after_tool_turns: 0,
+            },
+            verification: {
+                enabled: true,
+                targets: [{ profile_id: '507f1f77bcf86cd799439013', family: 'zephyr' }],
+            },
+        };
+        expect(validateApiRequest('ModionEnvConfig', config)).toMatchObject({ valid: true });
+        expect(validateApiRequest('ModionEnvConfig', { ...config, router_max_tokens: 10 }).valid).toBe(false);
+        expect(
+            validateApiRequest('ModionEnvConfig', {
+                entries: [{ model: 'env/m', cache_regime: 'invalid' }],
             }).valid,
         ).toBe(false);
     });

@@ -14,35 +14,35 @@ Prefer realistic generated content uploaded to Vertesia over hardcoded UI mock d
 ## Workflow
 
 1. Inspect the active target before mutation:
-   - Run `vertesia profiles show`.
-   - Identify the active/default profile, account, project, environment, and API base URL.
-   - Do not print full API tokens in the final answer.
-   - Ask the user to confirm the target project before uploading, deleting, or updating content.
+    - Run `vertesia profiles show`.
+    - Identify the active/default profile, account, project, environment, and API base URL.
+    - Do not print full API tokens in the final answer.
+    - Ask the user to confirm the target project before uploading, deleting, or updating content.
 
 2. Confirm the target content type:
-   - Prefer the actual type id from Vertesia’s type catalog or the app/tool-server package.
-   - For app-contributed in-code types, do not assume the local type name is the runtime create id.
-   - Distinguish:
-     - query/search type name, for example `clm_contract`
-     - app in-code create id, for example `app:<app-name>:clm:ClmContract`
-   - If uncertain, inspect available types with CLI, project app-type APIs, and app endpoints before uploading.
+    - Prefer the actual type id from Vertesia’s type catalog or the app/tool-server package.
+    - For app-contributed in-code types, do not assume the local type name is the runtime create id.
+    - Distinguish:
+        - query/search type name, for example `clm_contract`
+        - app in-code create id, for example `app:<app-name>:clm:ClmContract`
+    - If uncertain, inspect available types with CLI, project app-type APIs, and app endpoints before uploading.
 
 3. Generate useful files:
-   - Use Markdown for document-like demos unless the user requests DOCX, PDF, JSON, or another format.
-   - Include domain-specific details that make search, filters, extraction, summaries, and detail views meaningful.
-   - Include structured headings and bullet metadata so AI extraction has clear signals.
-   - Save generated files under `/tmp`, `/private/tmp`, or a user-approved fixture path. Do not commit generated seed data unless requested.
+    - Use Markdown for document-like demos unless the user requests DOCX, PDF, JSON, or another format.
+    - Include domain-specific details that make search, filters, extraction, summaries, and detail views meaningful.
+    - Include structured headings and bullet metadata so AI extraction has clear signals.
+    - Save generated files under `/tmp`, `/private/tmp`, or a user-approved fixture path. Do not commit generated seed data unless requested.
 
 4. Upload through the best available channel:
-   - Prefer `vertesia content post <file> --type <type> --mime text/markdown --name <name> --path <path>` when the CLI profile is confirmed and the target type is a stored/system type or the CLI is known to accept the app-defined type.
-   - Use the browser/plugin session when upload must happen as the signed-in UI user.
-   - Use direct API when the CLI rejects an app-defined type but the project app-type APIs and runtime create path accept it.
+    - Prefer `vertesia content post <file> --type <type> --mime text/markdown --name <name> --path <path>` when the CLI profile is confirmed and the target type is a stored/system type or the CLI is known to accept the app-defined type.
+    - Use the browser/plugin session when upload must happen as the signed-in UI user.
+    - Use direct API when the CLI rejects an app-defined type but the project app-type APIs and runtime create path accept it.
 
 5. Wire the app to real objects:
-   - Replace static arrays with `store.objects.search`, `store.objects.list`, or collection search.
-   - Filter by full text plus metadata fields such as `properties.status`, `properties.owner`, `properties.category`, `properties.risk_level`, or app-specific fields.
-   - After upload, trigger a refetch or insert the created object into local state.
-   - For metadata extraction, read object text, run the relevant interaction, then update object properties.
+    - Replace static arrays with `store.objects.search`, `store.objects.list`, or collection search.
+    - Filter by full text plus metadata fields such as `properties.status`, `properties.owner`, `properties.category`, `properties.risk_level`, or app-specific fields.
+    - After upload, trigger a refetch or insert the created object into local state.
+    - For metadata extraction, read object text, run the relevant interaction, then update object properties.
 
 ## App Type Rules
 

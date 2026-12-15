@@ -598,7 +598,8 @@ function UserPopoverPanel({ title, description, children }: UserPopoverPanelProp
                 </div>
             }
         >
-            <div className="flex items-center">{children}</div>
+            {/* Inside the tooltip's own trigger, a button (keyboard focus): phrasing content only. */}
+            <span className="flex items-center">{children}</span>
         </VTooltip>
     );
 }

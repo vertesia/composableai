@@ -66,7 +66,7 @@ export function registerOidcFederationCommand(program: Command) {
         .requiredOption('--sts-url <url>', 'Vertesia STS base URL')
         .requiredOption('--connection <id>', 'Federation connection ID')
         .requiredOption('--project <id>', 'Target project ID')
-        .requiredOption('--resource <uri>', 'Target Vertesia API audience')
+        .option('--resource <uri>', 'Target OAuth resource. Defaults to the deployment API.')
         .option(
             '--scope <scopes>',
             'Optional permission subset; defaults to the user’s current permissions within the trust policy',
@@ -85,7 +85,7 @@ export function registerOidcFederationCommand(program: Command) {
                 stsUrl: string;
                 connection: string;
                 project: string;
-                resource: string;
+                resource?: string;
                 scope?: string;
                 clientId?: string;
                 clientSecretFile?: string;
