@@ -124,6 +124,9 @@ export function apiServerPlugin(options: ApiServerPluginOptions = {}): Plugin[] 
         // Vertesia query-import transformer (skill / raw / prompt / template etc.).
         vertesiaDevServerPlugin(transformers ? { transformers } : undefined),
 
+        // `import engine from './engine.wasm'` gives a WebAssembly.Module, as in the template's service builds.
+        wasmModulePlugin(),
+
         // Hono middleware bridge for dev + preview.
         {
             name: 'vertesia-api-server',
@@ -137,6 +140,31 @@ export function apiServerPlugin(options: ApiServerPluginOptions = {}): Plugin[] 
             },
         },
     ];
+}
+
+/**
+ * Loads a `.wasm` import of the tool server as a compiled `WebAssembly.Module` under `ssrLoadModule`, the way the
+ * template's service builds do: the Vertesia sandbox declares the file as a WebAssembly module, and the Node build
+ * inlines it. Vite's own handling only covers `?init` imports in browser code.
+ *
+ * Vite leaves installed packages to Node, which loads a `.wasm` file as an instance with named exports. A package
+ * whose own code default-imports a `.wasm` file the sandbox way goes in the app's `ssr.noExternal`, so it reaches
+ * this hook; every other package keeps Node's own loading.
+ */
+export function wasmModulePlugin(): Plugin {
+    return {
+        name: 'vertesia-wasm-module',
+        enforce: 'pre',
+        load(id, options) {
+            if (!options?.ssr) return null;
+            const file = id.replace(/\?module$/, '');
+            if (!file.endsWith('.wasm')) return null;
+            return [
+                "import { readFileSync } from 'node:fs';",
+                `export default new WebAssembly.Module(readFileSync(${JSON.stringify(file)}));`,
+            ].join('\n');
+        },
+    };
 }
 
 /**

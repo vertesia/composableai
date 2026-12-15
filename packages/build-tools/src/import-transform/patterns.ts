@@ -22,8 +22,13 @@ export const BARE_FILENAMES = ['SKILL.md', 'TEMPLATE.md'] as const;
 const QUERY_GROUP = QUERY_SUFFIXES.join('|');
 const BARE_GROUP = BARE_FILENAMES.map((name) => `\\/${name.replace('.', '\\.')}`).join('|');
 
+/** Extension tokens that mark an import as a transform target (`import engine from './engine.wasm'`). */
+export const EXTENSIONS = ['wasm'] as const;
+
+const EXTENSION_GROUP = EXTENSIONS.join('|');
+
 /**
  * Coarse sniff for whether a file body could contain any query-style imports.
  * Cheap regex check before invoking the more expensive detector.
  */
-export const SNIFF_PATTERN = new RegExp(`\\?(?:${QUERY_GROUP})\\b|(?:${BARE_GROUP})\\b`);
+export const SNIFF_PATTERN = new RegExp(`\\?(?:${QUERY_GROUP})\\b|(?:${BARE_GROUP})\\b|\\.(?:${EXTENSION_GROUP})\\b`);
