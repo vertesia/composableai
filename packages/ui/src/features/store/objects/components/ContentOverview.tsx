@@ -50,6 +50,7 @@ import {
     setDocumentEditingScopeOpen,
 } from './documentEditingRun.js';
 import { PropertiesEditorModal } from './PropertiesEditorModal';
+import { SVG_CONTENT_TYPE, SvgEditAction, type SvgEditorComponent } from './SvgEditAction.js';
 import { TextEditorPanel } from './TextEditorPanel.js';
 import { getTextPanelSource } from './textPanelSource.js';
 import { useObjectText, useOfficePdfConversion, usePdfProcessingStatus } from './useContentPanelHooks.js';
@@ -210,6 +211,11 @@ interface ContentOverviewProps {
      * their changes.
      */
     onEditingChange?: (editing: boolean) => void;
+    /**
+     * An SVG editor from the host application. When set, an SVG object the user can write gets an edit
+     * action that saves the result as a new version or in place.
+     */
+    svgEditor?: SvgEditorComponent;
 }
 export function ContentOverview({
     object,
@@ -221,6 +227,7 @@ export function ContentOverview({
     contentProjectId,
     resolveUrl,
     onEditingChange,
+    svgEditor,
 }: ContentOverviewProps) {
     const toast = useToast();
     const { t } = useUITranslation();
@@ -244,8 +251,8 @@ export function ContentOverview({
     const sourceObjectIdRef = useRef(object.id);
     const editingScopeKeyRef = useRef(editingScopeKey);
     const [isEditingProperties, setIsEditingProperties] = useState(false);
-    const [isEditingText, setIsEditingText] = useState(false);
-    const isEditingDocument = isEditingProperties || isEditingText || isCollaborating;
+    const [isEditingContent, setIsEditingContent] = useState(false);
+    const isEditingDocument = isEditingProperties || isEditingContent || isCollaborating;
     const onEditingChangeRef = useRef(onEditingChange);
     onEditingChangeRef.current = onEditingChange;
 
@@ -354,7 +361,8 @@ export function ContentOverview({
                         isCollaborating={isCollaborating}
                         onToggleCollaborate={toggleCollaboration}
                         access={access}
-                        onTextEditingChange={setIsEditingText}
+                        onContentEditingChange={setIsEditingContent}
+                        svgEditor={svgEditor}
                     />
                 </ResizablePanel>
                 <ResizableHandle withHandle />
@@ -492,7 +500,9 @@ interface DataPanelProps {
     isCollaborating: boolean;
     onToggleCollaborate: () => void;
     access: CrossProjectAccess;
-    onTextEditingChange: (editing: boolean) => void;
+    /** Called when the user starts or stops editing the content: its text, or an SVG image. */
+    onContentEditingChange: (editing: boolean) => void;
+    svgEditor?: SvgEditorComponent;
 }
 
 /**
@@ -535,7 +545,8 @@ function DataPanelContent({
     isCollaborating,
     onToggleCollaborate,
     access,
-    onTextEditingChange,
+    onContentEditingChange,
+    svgEditor,
 }: DataPanelProps & { defaultView?: IntakeDefaultView }) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
@@ -608,18 +619,24 @@ function DataPanelContent({
 
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
+    const [isEditingSvg, setIsEditingSvg] = useState(false);
     useEffect(() => {
-        onTextEditingChange(isEditing);
-    }, [isEditing, onTextEditingChange]);
-    const canEdit = !!(
+        onContentEditingChange(isEditing || isEditingSvg);
+    }, [isEditing, isEditingSvg, onContentEditingChange]);
+    const canWriteContent = !!(
         !crossProject &&
         object.content?.type &&
         !object.is_locked &&
-        object.user_permissions?.can_write !== false &&
-        (object.content.type.startsWith('text/') ||
-            object.content.type === 'application/json' ||
-            object.content.type === 'application/xml')
+        object.user_permissions?.can_write !== false
     );
+    const contentType = object.content?.type ?? '';
+    const canEdit =
+        canWriteContent &&
+        (contentType.startsWith('text/') || contentType === 'application/json' || contentType === 'application/xml');
+    const canEditSvg =
+        canWriteContent &&
+        !!object.content?.source &&
+        contentType.split(';', 1)[0].trim().toLowerCase() === SVG_CONTENT_TYPE;
     const textActionAccess = getDocumentTextActionAccess(canEdit, canCollaborate);
 
     // Use custom hooks for text loading, PDF processing, and Office conversion
@@ -808,6 +825,14 @@ function DataPanelContent({
                         onToggleCollaborate={onToggleCollaborate}
                         canCollaborate={textActionAccess.canCollaborate}
                         crossProject={crossProject}
+                    />
+                )}
+                {currentPanel === PanelView.Image && canEditSvg && svgEditor && (
+                    <SvgEditAction
+                        object={object}
+                        Editor={svgEditor}
+                        onEditingChange={setIsEditingSvg}
+                        onSaved={() => void refetch?.()}
                     />
                 )}
                 {currentPanel === PanelView.Pdf && isPreviewableAsPdfDoc && (pdfRendition || officePdfUrl) && (
