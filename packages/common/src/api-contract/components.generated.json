@@ -11626,6 +11626,25 @@
         "minimum": 200,
         "maximum": 15000,
         "description": "Timeout in milliseconds for the Turn-0 LLM router call before failing open to `heuristic_v0` (default 4000)."
+      },
+      "router_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Optional explicit reasoning effort sent to `router_model` during Turn-0 and Turn-N classification, overriding built-in model capability heuristics."
+      },
+      "router_max_tokens": {
+        "type": "integer",
+        "minimum": 32,
+        "maximum": 2048,
+        "description": "Optional explicit max output tokens sent to `router_model` during Turn-0 and Turn-N classification (32–2048)."
+      },
+      "effort_modulation": {
+        "$ref": "#/components/schemas/ModionEffortModulationConfig"
+      },
+      "escalation": {
+        "$ref": "#/components/schemas/ModionEscalationEnvConfig"
+      },
+      "verification": {
+        "$ref": "#/components/schemas/ModionVerifyEnvConfig"
       }
     },
     "additionalProperties": false,
@@ -11648,7 +11667,7 @@
       },
       "profile_id": {
         "type": "string",
-        "description": "Optional InferenceProfile ID in the executing project whose model options and effort defaults apply when this candidate is selected."
+        "description": "Optional InferenceProfile ID in the executing project whose model options, effort defaults, and routing metadata apply when this candidate is selected."
       },
       "tier": {
         "$ref": "#/components/schemas/ModionRoutingTier"
@@ -11673,7 +11692,33 @@
         "items": {
           "$ref": "#/components/schemas/ModionTaskDomain"
         },
-        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), used by Modion external scoring to break within-tier ties without baking model names into the router."
+        "description": "Optional calibrated task-domain strengths for this candidate (e.g. `doc_research`, `coding`, `legal_security`), overriding org/global domain priors."
+      },
+      "difficulty_ceiling": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Optional explicit maximum task difficulty (0..1) this candidate handles at parity, overriding org-level Shadow Lab and global benchmark capability ceilings."
+      },
+      "domain_ceilings": {
+        "$ref": "#/components/schemas/ModionDomainCeilings"
+      },
+      "family": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Optional explicit model family identifier used for cross-family verification, overriding built-in model-name heuristics."
+      },
+      "cache_regime": {
+        "$ref": "#/components/schemas/ModionEffortCacheRegime"
+      },
+      "paid_cache_write": {
+        "type": "boolean",
+        "description": "Optional explicit override indicating whether switching into a cold effort cache bucket incurs a paid cache-write surcharge."
+      },
+      "max_normal_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Optional maximum reasoning effort allowed on normal turns before severe errors or stalls unlock higher effort."
       }
     },
     "required": [
@@ -11702,6 +11747,52 @@
     ],
     "description": "Model-agnostic task domain signal emitted by a Modion router and matched against external candidate capability calibration."
   },
+  "ModionDomainCeilings": {
+    "type": "object",
+    "properties": {
+      "factual": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "coding": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "doc_research": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "quant_math": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "writing": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "legal_security": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "additionalProperties": false,
+    "description": "Per-domain maximum task difficulty (0..1) a model handles at parity, overriding scalar ceilings and built-in priors for the listed domains."
+  },
+  "ModionEffortCacheRegime": {
+    "type": "string",
+    "enum": [
+      "unified",
+      "dual_bucket_lm",
+      "partitioned_parallel"
+    ],
+    "description": "Multi-turn prompt-cache behavior across reasoning-effort changes: `unified` shares KV cache across all effort levels, `dual_bucket_lm` shares KV cache between `low` and `medium` with a parallel `high` bucket, and `partitioned_parallel` maintains parallel KV buckets per effort."
+  },
   "ModionOptimizationGoal": {
     "type": "string",
     "enum": [
@@ -11718,7 +11809,173 @@
       "logistic_v0",
       "llm_v0"
     ],
-    "description": "Scoring algorithm used by a Modion router environment to rank candidates. `heuristic_v0` uses rule-based complexity features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM classifier to select both tier and reasoning effort (failing open to `heuristic_v0`)."
+    "description": "Scoring algorithm used by a Modion router environment to classify Turn-0 task difficulty, domain, and effort. `heuristic_v0` uses rule-based features; `logistic_v0` uses a calibrated CPU linear scorer; `llm_v0` uses a fast LLM router emitting `{ difficulty, domain, effort, confidence }` matched against org-level model calibration (failing open to `heuristic_v0`)."
+  },
+  "ModionEffortModulationConfig": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Enable per-turn reasoning-effort modulation during multi-turn conversations."
+      },
+      "strategy": {
+        "$ref": "#/components/schemas/ModionEffortStrategy"
+      },
+      "plan_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Initial planning turn reasoning effort when using adaptive strategies."
+      },
+      "base_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Base reasoning effort for routine retrieval and exploration turns."
+      },
+      "boost_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Elevated reasoning effort for errors, stalls, complex computation, or synthesis turns."
+      },
+      "escalate_after_tool_turns": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "description": "Completed tool turns before boosting reasoning effort for synthesis (1–50)."
+      },
+      "escalate_on_error_count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "description": "Consecutive erroring tool turns required to trigger an effort boost (1–10)."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Per-turn dynamic reasoning-effort modulation policy for a Modion environment."
+  },
+  "ModionEffortStrategy": {
+    "type": "string",
+    "enum": [
+      "auto",
+      "shared_cache_adaptive",
+      "cache_aware_adaptive",
+      "escalate_once"
+    ],
+    "description": "Per-turn reasoning-effort modulation strategy: `auto` selects based on provider prompt-cache behavior, `shared_cache_adaptive` shifts freely on unified-cache models, `cache_aware_adaptive` uses two-bucket hysteresis on partitioned-cache models, and `escalate_once` ratchets up once per run."
+  },
+  "ModionEscalationEnvConfig": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Enable mid-conversation escalation to a stronger target model when a run stalls, repeatedly errors, or crosses complexity thresholds."
+      },
+      "target_profile_id": {
+        "type": "string",
+        "description": "Optional InferenceProfile ID in the executing project to escalate into. When omitted alongside target_environment/target_model, the highest-priority frontier-tier pool entry is selected."
+      },
+      "target_environment": {
+        "type": "string",
+        "description": "Optional concrete backing environment ID for mid-run escalation."
+      },
+      "target_model": {
+        "type": "string",
+        "description": "Optional concrete model ID within `target_environment` for mid-run escalation."
+      },
+      "target_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Optional reasoning effort pinned after escalating to the target model."
+      },
+      "escalate_after_tool_turns": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 50,
+        "description": "Completed tool turns before escalating an active fast or balanced run (0 disables turn-count escalation; 1–50 enables it)."
+      },
+      "escalate_on_error_count": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10,
+        "description": "Consecutive erroring tool turns required to trigger model escalation (1–10)."
+      },
+      "escalate_on_stall": {
+        "type": "boolean",
+        "description": "Escalate when the tool loop triggers stall or recovery handling."
+      },
+      "escalate_on_uncertainty": {
+        "type": "boolean",
+        "description": "Escalate when a fast or balanced model emits an inability or uncertainty cue."
+      },
+      "min_turns_before_escalation": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 50,
+        "description": "Minimum completed tool turns before non-stall escalation may fire (0–50)."
+      },
+      "cooldown_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3600000,
+        "description": "Minimum cooldown interval in milliseconds between model escalations (0–3600000)."
+      },
+      "max_escalations": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5,
+        "description": "Maximum mid-conversation model escalations allowed per run (1–5)."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Mid-conversation model escalation policy for a Modion environment."
+  },
+  "ModionVerifyEnvConfig": {
+    "type": "object",
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "description": "Enable cross-family final verification before completing complex runs."
+      },
+      "targets": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModionVerifyTargetConfig"
+        },
+        "description": "Ordered verifier candidates; the first target from a different model family than the active solver is selected."
+      },
+      "max_verifiers": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3,
+        "description": "Maximum verifier passes to run per conversation (1–3)."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Cross-family final verification policy for a Modion environment."
+  },
+  "ModionVerifyTargetConfig": {
+    "type": "object",
+    "properties": {
+      "profile_id": {
+        "type": "string",
+        "description": "Optional InferenceProfile ID used for cross-family final verification."
+      },
+      "environment": {
+        "type": "string",
+        "description": "Optional concrete backing environment ID for the verifier model."
+      },
+      "model": {
+        "type": "string",
+        "description": "Optional concrete model ID for the verifier model."
+      },
+      "effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Optional reasoning effort applied during the verification pass."
+      },
+      "family": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Optional explicit model family identifier for this verifier, overriding built-in model-name heuristics."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Candidate verifier target specification for cross-family final verification."
   },
   "ExecutionEnvironmentConfigUpdatePayload": {
     "type": "object",
@@ -11902,6 +12159,126 @@
       "modified_count"
     ],
     "additionalProperties": false
+  },
+  "ModionModelRoutingMetadata": {
+    "type": "object",
+    "properties": {
+      "tier": {
+        "$ref": "#/components/schemas/ModionRoutingTier"
+      },
+      "family": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "Model family identifier (e.g. `claude`, `gemini`, `openai`, `ergo`, `inkling`, `qwen`, `deepseek`) used for cross-family verification without hardcoded model tables."
+      },
+      "cost_weight": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "description": "Relative cost weight used by Pareto scoring when comparing candidates (default 1)."
+      },
+      "difficulty_ceiling": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Default maximum task difficulty (0..1) this model handles at parity."
+      },
+      "domain_ceilings": {
+        "$ref": "#/components/schemas/ModionDomainCeilings"
+      },
+      "strengths": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModionTaskDomain"
+        },
+        "description": "Calibrated task-domain strengths for this model (e.g. `doc_research`, `coding`, `legal_security`), overriding built-in domain priors."
+      },
+      "supports_multimodal": {
+        "type": "boolean",
+        "description": "Explicit override indicating whether this model accepts multimodal inputs."
+      },
+      "cache_regime": {
+        "$ref": "#/components/schemas/ModionEffortCacheRegime"
+      },
+      "paid_cache_write": {
+        "type": "boolean",
+        "description": "True when switching into a cold reasoning-effort cache bucket incurs a paid cache-write surcharge."
+      },
+      "max_normal_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort",
+        "description": "Maximum reasoning effort allowed on normal turns before severe errors or stalls unlock higher effort."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Declarative routing, capability, and prompt-cache metadata attached to an inference profile so Modion can route, modulate effort, and cross-verify models without hardcoded model tables."
+  },
+  "ModionTurn0RoutingSummary": {
+    "type": "object",
+    "properties": {
+      "difficulty": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Intrinsic Turn-0 task difficulty score on [0, 1]."
+      },
+      "effective_difficulty": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Goal- and signal-adjusted Turn-0 difficulty score on [0, 1]."
+      },
+      "domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "recommended_tier": {
+        "$ref": "#/components/schemas/ModionRoutingTier"
+      },
+      "recommended_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      },
+      "selected_tier": {
+        "$ref": "#/components/schemas/ModionRoutingTier"
+      },
+      "selected_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      },
+      "stakes": {
+        "type": "string",
+        "enum": [
+          "low",
+          "normal",
+          "high"
+        ],
+        "description": "Estimated task stakes emitted by the Turn-0 router."
+      },
+      "agent_depth": {
+        "type": "string",
+        "enum": [
+          "single_turn",
+          "short_loop",
+          "deep_loop"
+        ],
+        "description": "Estimated multi-turn loop depth emitted by the Turn-0 router."
+      },
+      "confidence": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Turn-0 router classification confidence on [0, 1]."
+      },
+      "scorer": {
+        "$ref": "#/components/schemas/ModionScorer"
+      },
+      "reasons": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Compact diagnostic tags explaining the Turn-0 routing decision."
+      }
+    },
+    "additionalProperties": false,
+    "description": "Compact Turn-0 routing decision summary emitted by a Modion router environment."
   },
   "AIModelArray": {
     "type": "array",
@@ -13036,6 +13413,28 @@
     ],
     "additionalProperties": false
   },
+  "ComparisonCandidateModel": {
+    "type": "object",
+    "properties": {
+      "environment": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "model": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      }
+    },
+    "required": [
+      "environment",
+      "model"
+    ],
+    "description": "Direct backing environment + model target (with optional reasoning effort) to evaluate in shadow mode."
+  },
   "ComparisonExperimentId": {
     "type": "string",
     "pattern": "^[a-fA-F0-9]{24}$",
@@ -13129,6 +13528,24 @@
       "candidate_profile_id": {
         "$ref": "#/components/schemas/InferenceProfileId"
       },
+      "candidate_profile_ids": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
       "baseline_profile_ids": {
         "maxItems": 20,
         "type": "array",
@@ -13175,10 +13592,9 @@
       }
     },
     "required": [
-      "name",
-      "candidate_profile_id"
+      "name"
     ],
-    "description": "Create a project-scoped shadow comparison experiment for evaluating a candidate profile or router."
+    "description": "Create a project-scoped shadow comparison experiment targeting a candidate profile, a set of candidate profiles/models, or a virtual_modion pool for org-level calibration."
   },
   "UpdateComparisonExperimentPayload": {
     "type": "object",
@@ -13204,7 +13620,39 @@
         "type": "boolean"
       },
       "candidate_profile_id": {
-        "$ref": "#/components/schemas/InferenceProfileId"
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/InferenceProfileId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "candidate_profile_ids": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{24}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "baseline_profile_ids": {
         "maxItems": 20,
@@ -13295,6 +13743,22 @@
       "candidate_profile_id": {
         "$ref": "#/components/schemas/InferenceProfileId"
       },
+      "candidate_profile_ids": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/InferenceProfileId"
+        }
+      },
+      "candidate_models": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ComparisonCandidateModel"
+        }
+      },
+      "calibrate_modion_environment_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
       "baseline_profile_ids": {
         "type": "array",
         "items": {
@@ -13351,7 +13815,6 @@
       "project",
       "name",
       "enabled",
-      "candidate_profile_id",
       "mode",
       "sample_rate",
       "max_concurrent_runs",
@@ -13434,6 +13897,17 @@
       "cache_hit_rate_delta": {
         "type": "number"
       },
+      "routing_difficulty": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "routing_domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "routing_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
+      },
       "error_message": {
         "type": "string",
         "maxLength": 2000
@@ -13500,6 +13974,17 @@
       },
       "cache_hit_rate_delta": {
         "type": "number"
+      },
+      "routing_difficulty": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "routing_domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "routing_effort": {
+        "$ref": "#/components/schemas/ReasoningEffort"
       },
       "error_message": {
         "type": "string",
@@ -13701,6 +14186,138 @@
     ],
     "description": "Result of triggering an on-demand shadow comparison workflow."
   },
+  "OrgModelDifficultyBandStats": {
+    "type": "object",
+    "properties": {
+      "n": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "non_inferior": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "avg_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "avg_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "n",
+      "non_inferior"
+    ],
+    "description": "Empirical Shadow Lab parity and efficiency statistics for one difficulty band."
+  },
+  "OrgModelDomainCalibration": {
+    "type": "object",
+    "properties": {
+      "domain": {
+        "$ref": "#/components/schemas/ModionTaskDomain"
+      },
+      "total_runs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "non_inferior_rate": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "difficulty_ceiling": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      },
+      "easy": {
+        "$ref": "#/components/schemas/OrgModelDifficultyBandStats"
+      },
+      "medium": {
+        "$ref": "#/components/schemas/OrgModelDifficultyBandStats"
+      },
+      "hard": {
+        "$ref": "#/components/schemas/OrgModelDifficultyBandStats"
+      },
+      "avg_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "avg_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "required": [
+      "domain",
+      "total_runs",
+      "non_inferior_rate",
+      "difficulty_ceiling",
+      "easy",
+      "medium",
+      "hard"
+    ],
+    "description": "Org-level empirical model calibration for a single task domain, blended with global benchmark priors via Bayesian shrinkage."
+  },
+  "OrgModelCalibrationRecord": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      },
+      "account": {
+        "type": "string"
+      },
+      "model_key": {
+        "type": "string"
+      },
+      "total_runs": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "avg_cost_usd": {
+        "type": "number",
+        "minimum": 0
+      },
+      "avg_duration_ms": {
+        "type": "number",
+        "minimum": 0
+      },
+      "domains": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OrgModelDomainCalibration"
+        }
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time",
+        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+      }
+    },
+    "required": [
+      "id",
+      "account",
+      "model_key",
+      "total_runs",
+      "domains",
+      "updated_at"
+    ],
+    "description": "Account/org-level Shadow Lab model calibration profile used by Modion difficulty-curve routing."
+  },
+  "OrgModelCalibrationRecordArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/OrgModelCalibrationRecord"
+    }
+  },
   "InferenceProfileName": {
     "type": "string",
     "minLength": 1,
@@ -13752,6 +14369,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       }
     },
     "required": [
@@ -13796,6 +14416,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       }
     },
     "required": [
@@ -13840,6 +14463,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       },
       "id": {
         "type": "string",
@@ -13998,6 +14624,9 @@
         "minimum": 0,
         "maximum": 1,
         "description": "With invocation `decide`: the share of runs that also run regular inference, to compare the two after the switch. Absent means none."
+      },
+      "routing": {
+        "$ref": "#/components/schemas/ModionModelRoutingMetadata"
       }
     },
     "required": [
@@ -16175,6 +16804,10 @@
       },
       "model_options": {
         "$ref": "#/components/schemas/ModelOptions"
+      },
+      "modion_config": {
+        "$ref": "#/components/schemas/ModionEnvConfig",
+        "description": "Sanitized Modion environment configuration returned when the resolved environment uses the `virtual_modion` provider."
       }
     },
     "required": [
@@ -17311,6 +17944,10 @@
       "app_version": {
         "type": "string",
         "description": "The exact app version this run is pinned to, derived from the `@version` on the started interaction ref / the `x-vertesia-app-version` header at start. Persisted on the state so it survives resume, and applied to the activity client (`withAppVersion`) so every app-owned ref the run resolves — interactions, types, processes, tools — targets this version instead of the current/promoted one. Undefined → current/promoted. Resolution-time only; never a stored capability-ref version."
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary captured from a `virtual_modion` conversation start."
       }
     },
     "required": [
@@ -18727,6 +19364,10 @@
       "conversation": {},
       "options": {
         "$ref": "#/components/schemas/StatelessExecutionOptions"
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary emitted when executed through a `virtual_modion` environment."
       }
     },
     "required": [
@@ -18874,6 +19515,10 @@
       },
       "interaction": {
         "type": "string"
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary emitted when executed through a `virtual_modion` environment."
       }
     },
     "additionalProperties": false,
@@ -19023,6 +19668,10 @@
       "conversation": {},
       "options": {
         "$ref": "#/components/schemas/StatelessExecutionOptions"
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary emitted when executed through a `virtual_modion` environment."
       }
     },
     "required": [
@@ -19179,6 +19828,10 @@
       "conversation": {},
       "options": {
         "$ref": "#/components/schemas/StatelessExecutionOptions"
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary emitted when executed through a `virtual_modion` environment."
       }
     },
     "required": [
@@ -19335,6 +19988,10 @@
       "conversation": {},
       "options": {
         "$ref": "#/components/schemas/StatelessExecutionOptions"
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary emitted when executed through a `virtual_modion` environment."
       }
     },
     "required": [
@@ -20530,6 +21187,10 @@
       },
       "chunks": {
         "type": "number"
+      },
+      "modion_routing": {
+        "$ref": "#/components/schemas/ModionTurn0RoutingSummary",
+        "description": "Turn-0 routing summary emitted when executed through a `virtual_modion` environment."
       }
     },
     "required": [
@@ -47199,6 +47860,122 @@
     "additionalProperties": false,
     "description": "Evaluation summary of an agent run."
   },
+  "ModelModulationAuditEvent": {
+    "type": "object",
+    "properties": {
+      "timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "ISO-8601 timestamp of the modulation decision."
+      },
+      "kind": {
+        "$ref": "#/components/schemas/ModelModulationKind"
+      },
+      "turn": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "strategy": {
+        "type": "string"
+      },
+      "from_model": {
+        "type": "string"
+      },
+      "to_model": {
+        "type": "string"
+      },
+      "from_effort": {
+        "type": "string"
+      },
+      "to_effort": {
+        "type": "string"
+      },
+      "provider": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "switched": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "timestamp",
+      "kind",
+      "reason"
+    ],
+    "additionalProperties": false,
+    "description": "Single model or effort modulation decision recorded on a run."
+  },
+  "ModelModulationKind": {
+    "type": "string",
+    "enum": [
+      "route",
+      "effort",
+      "escalate",
+      "verify"
+    ],
+    "description": "Phase of a model or effort modulation decision."
+  },
+  "AgentRunModulationAudit": {
+    "type": "object",
+    "properties": {
+      "strategy": {
+        "type": "string"
+      },
+      "initial_model": {
+        "type": "string"
+      },
+      "initial_effort": {
+        "type": "string"
+      },
+      "final_model": {
+        "type": "string"
+      },
+      "effort_counts": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "effort_upshifts": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "effort_downshifts": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "model_switches": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "verify_triggered": {
+        "type": "boolean"
+      },
+      "events": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ModelModulationAuditEvent"
+        }
+      }
+    },
+    "required": [
+      "effort_upshifts",
+      "effort_downshifts",
+      "model_switches",
+      "events"
+    ],
+    "additionalProperties": false,
+    "description": "Summary and bounded audit log of model and reasoning-effort modulation on an agent run."
+  },
   "AgentRunFeedbackEntry": {
     "type": "object",
     "properties": {
@@ -47490,6 +48267,10 @@
         "$ref": "#/components/schemas/AgentRunEvaluation",
         "description": "Evaluation summary of the run."
       },
+      "modulation_audit": {
+        "$ref": "#/components/schemas/AgentRunModulationAudit",
+        "description": "Audit summary and event log of model and effort modulation during the run."
+      },
       "feedback": {
         "type": "array",
         "items": {
@@ -47775,6 +48556,10 @@
       "evaluation": {
         "$ref": "#/components/schemas/AgentRunEvaluation",
         "description": "Evaluation summary of the run."
+      },
+      "modulation_audit": {
+        "$ref": "#/components/schemas/AgentRunModulationAudit",
+        "description": "Audit summary and event log of model and effort modulation during the run."
       },
       "feedback": {
         "type": "array",
@@ -50701,6 +51486,127 @@
           "threshold",
           "failedRunIds",
           "ownerNotified"
+        ],
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "agentRunId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string"
+          },
+          "environmentType": {
+            "type": "string"
+          },
+          "interactionId": {
+            "type": "string"
+          },
+          "parentRunId": {
+            "type": "string"
+          },
+          "ancestorRunIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "deployment": {
+            "type": "object",
+            "properties": {
+              "env": {
+                "type": "string"
+              },
+              "group": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "env",
+              "group",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "producer": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "eventType": {
+            "type": "string",
+            "const": "model_modulation"
+          },
+          "modulationKind": {
+            "$ref": "#/components/schemas/ModelModulationKind"
+          },
+          "turn": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "strategy": {
+            "type": "string"
+          },
+          "fromModel": {
+            "type": "string"
+          },
+          "toModel": {
+            "type": "string"
+          },
+          "fromEffort": {
+            "type": "string"
+          },
+          "toEffort": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "switched": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "timestamp",
+          "runId",
+          "model",
+          "environmentId",
+          "environmentType",
+          "interactionId",
+          "eventType",
+          "modulationKind",
+          "reason"
         ],
         "additionalProperties": false
       }

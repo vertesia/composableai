@@ -1109,6 +1109,10 @@ interface Checks {
         W.MigrationListResponse,
         z.infer<typeof import('./api-schemas/commands.js').MigrationListResponseSchema>
     >;
+    ComparisonCandidateModel: Same<
+        W.ComparisonCandidateModel,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
     ComparisonExperimentId: Same<
         W.ComparisonExperimentId,
         z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
@@ -1172,6 +1176,22 @@ interface Checks {
     TriggerComparisonRunResponse: Same<
         W.TriggerComparisonRunResponse,
         z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
+    OrgModelDifficultyBandStats: Same<
+        W.OrgModelDifficultyBandStats,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    OrgModelDomainCalibration: Same<
+        W.OrgModelDomainCalibration,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    OrgModelCalibrationRecord: Same<
+        W.OrgModelCalibrationRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    OrgModelCalibrationRecordArray: Same<
+        W.OrgModelCalibrationRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
     >;
     ContentQueryPayload: Same<
         W.ContentQueryPayload,
@@ -2092,6 +2112,42 @@ interface Checks {
         z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
     >;
     ModionScorer: Same<W.ModionScorer, z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>>;
+    ModionEffortCacheRegime: Same<
+        W.ModionEffortCacheRegime,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortCacheRegimeSchema>
+    >;
+    ModionDomainCeilings: Same<
+        W.ModionDomainCeilings,
+        z.infer<typeof import('./api-schemas/environment.js').ModionDomainCeilingsSchema>
+    >;
+    ModionModelRoutingMetadata: Same<
+        W.ModionModelRoutingMetadata,
+        z.infer<typeof import('./api-schemas/environment.js').ModionModelRoutingMetadataSchema>
+    >;
+    ModionEffortStrategy: Same<
+        W.ModionEffortStrategy,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
+    >;
+    ModionEffortModulationConfig: Same<
+        W.ModionEffortModulationConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortModulationConfigSchema>
+    >;
+    ModionEscalationEnvConfig: Same<
+        W.ModionEscalationEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEscalationEnvConfigSchema>
+    >;
+    ModionVerifyTargetConfig: Same<
+        W.ModionVerifyTargetConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyTargetConfigSchema>
+    >;
+    ModionVerifyEnvConfig: Same<
+        W.ModionVerifyEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyEnvConfigSchema>
+    >;
+    ModionTurn0RoutingSummary: Same<
+        W.ModionTurn0RoutingSummary,
+        z.infer<typeof import('./api-schemas/environment.js').ModionTurn0RoutingSummarySchema>
+    >;
     ModionEnvEntryConfig: Same<
         W.ModionEnvEntryConfig,
         z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
@@ -3838,6 +3894,14 @@ interface Checks {
     AgentRunEvaluation: Same<
         W.AgentRunEvaluation,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
+    >;
+    ModelModulationAuditEvent: Same<
+        W.ModelModulationAuditEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    AgentRunModulationAudit: Same<
+        W.AgentRunModulationAudit,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
     >;
     SignalAgentResponse: Same<
         W.SignalAgentResponse,
@@ -5723,6 +5787,10 @@ interface Checks {
         W.UpdateAgentRunStatusPayloadWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').UpdateAgentRunStatusPayloadSchema>
     >;
+    ModelModulationKindWire: Same<
+        W.ModelModulationKindWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
     TurnTerminalTypeWire: Same<
         W.TurnTerminalTypeWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -6921,13 +6989,57 @@ interface Checks {
         W.ApiComponentTypes['ModionOptimizationGoal'],
         z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
     >;
+    'component:ModionRoutingMode': Same<
+        W.ApiComponentTypes['ModionRoutingMode'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingModeSchema>
+    >;
     'component:ModionRoutingTier': Same<
         W.ApiComponentTypes['ModionRoutingTier'],
         z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
     >;
+    'component:ModionTaskDomain': Same<
+        W.ApiComponentTypes['ModionTaskDomain'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
+    >;
     'component:ModionScorer': Same<
         W.ApiComponentTypes['ModionScorer'],
         z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>
+    >;
+    'component:ModionEffortCacheRegime': Same<
+        W.ApiComponentTypes['ModionEffortCacheRegime'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortCacheRegimeSchema>
+    >;
+    'component:ModionDomainCeilings': Same<
+        W.ApiComponentTypes['ModionDomainCeilings'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionDomainCeilingsSchema>
+    >;
+    'component:ModionModelRoutingMetadata': Same<
+        W.ApiComponentTypes['ModionModelRoutingMetadata'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionModelRoutingMetadataSchema>
+    >;
+    'component:ModionEffortStrategy': Same<
+        W.ApiComponentTypes['ModionEffortStrategy'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
+    >;
+    'component:ModionEffortModulationConfig': Same<
+        W.ApiComponentTypes['ModionEffortModulationConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortModulationConfigSchema>
+    >;
+    'component:ModionEscalationEnvConfig': Same<
+        W.ApiComponentTypes['ModionEscalationEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEscalationEnvConfigSchema>
+    >;
+    'component:ModionVerifyTargetConfig': Same<
+        W.ApiComponentTypes['ModionVerifyTargetConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyTargetConfigSchema>
+    >;
+    'component:ModionVerifyEnvConfig': Same<
+        W.ApiComponentTypes['ModionVerifyEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyEnvConfigSchema>
+    >;
+    'component:ModionTurn0RoutingSummary': Same<
+        W.ApiComponentTypes['ModionTurn0RoutingSummary'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionTurn0RoutingSummarySchema>
     >;
     'component:ModionEnvEntryConfig': Same<
         W.ApiComponentTypes['ModionEnvEntryConfig'],
@@ -7109,6 +7221,10 @@ interface Checks {
         W.ApiComponentTypes['InteractionConfigurationResult'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InteractionConfigurationResultSchema>
     >;
+    'component:ComparisonCandidateModel': Same<
+        W.ApiComponentTypes['ComparisonCandidateModel'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
     'component:ComparisonExperimentId': Same<
         W.ApiComponentTypes['ComparisonExperimentId'],
         z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
@@ -7172,6 +7288,22 @@ interface Checks {
     'component:TriggerComparisonRunResponse': Same<
         W.ApiComponentTypes['TriggerComparisonRunResponse'],
         z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
+    'component:OrgModelDifficultyBandStats': Same<
+        W.ApiComponentTypes['OrgModelDifficultyBandStats'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    'component:OrgModelDomainCalibration': Same<
+        W.ApiComponentTypes['OrgModelDomainCalibration'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    'component:OrgModelCalibrationRecord': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    'component:OrgModelCalibrationRecordArray': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
     >;
     'component:CreateInferenceProfilePayload': Same<
         W.ApiComponentTypes['CreateInferenceProfilePayload'],
@@ -10410,6 +10542,18 @@ interface Checks {
         W.ApiComponentTypes['AgentRunEvaluation'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
     >;
+    'component:ModelModulationKind': Same<
+        W.ApiComponentTypes['ModelModulationKind'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
+    'component:ModelModulationAuditEvent': Same<
+        W.ApiComponentTypes['ModelModulationAuditEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    'component:AgentRunModulationAudit': Same<
+        W.ApiComponentTypes['AgentRunModulationAudit'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
+    >;
     'component:TurnTerminalType': Same<
         W.ApiComponentTypes['TurnTerminalType'],
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -12708,6 +12852,7 @@ const checks: Checks = {
     RunMigrationPayload: true,
     RunMigrationResponse: true,
     MigrationListResponse: true,
+    ComparisonCandidateModel: true,
     ComparisonExperimentId: true,
     ComparisonExperimentMode: true,
     ComparisonVerdictOutcome: true,
@@ -12724,6 +12869,10 @@ const checks: Checks = {
     ComparisonExperimentScorecard: true,
     TriggerComparisonRunPayload: true,
     TriggerComparisonRunResponse: true,
+    OrgModelDifficultyBandStats: true,
+    OrgModelDomainCalibration: true,
+    OrgModelCalibrationRecord: true,
+    OrgModelCalibrationRecordArray: true,
     ContentQueryPayload: true,
     ContentQueryResult: true,
     ExternalContentSource: true,
@@ -12971,6 +13120,15 @@ const checks: Checks = {
     ModionRoutingTier: true,
     ModionTaskDomain: true,
     ModionScorer: true,
+    ModionEffortCacheRegime: true,
+    ModionDomainCeilings: true,
+    ModionModelRoutingMetadata: true,
+    ModionEffortStrategy: true,
+    ModionEffortModulationConfig: true,
+    ModionEscalationEnvConfig: true,
+    ModionVerifyTargetConfig: true,
+    ModionVerifyEnvConfig: true,
+    ModionTurn0RoutingSummary: true,
     ModionEnvEntryConfig: true,
     ModionEnvConfig: true,
     ExecutionEnvironmentSettings: true,
@@ -13441,6 +13599,8 @@ const checks: Checks = {
     AgentRunLlmEvaluationResult: true,
     AgentRunContradictionReason: true,
     AgentRunEvaluation: true,
+    ModelModulationAuditEvent: true,
+    AgentRunModulationAudit: true,
     SignalAgentResponse: true,
     AllocateAgentRunBudgetPayload: true,
     AgentRunUpdatesResponse: true,
@@ -13972,6 +14132,7 @@ const checks: Checks = {
     RecordAgentRunPayloadWire: true,
     RecordRunPayloadWire: true,
     UpdateAgentRunStatusPayloadWire: true,
+    ModelModulationKindWire: true,
     TurnTerminalTypeWire: true,
     EvaluationSeverityWire: true,
     TurnEvaluationFlagWire: true,
@@ -14274,8 +14435,19 @@ const checks: Checks = {
     'component:LoadBalancingEnvEntryConfig': true,
     'component:MediatorEnvConfig': true,
     'component:ModionOptimizationGoal': true,
+    'component:ModionRoutingMode': true,
     'component:ModionRoutingTier': true,
+    'component:ModionTaskDomain': true,
     'component:ModionScorer': true,
+    'component:ModionEffortCacheRegime': true,
+    'component:ModionDomainCeilings': true,
+    'component:ModionModelRoutingMetadata': true,
+    'component:ModionEffortStrategy': true,
+    'component:ModionEffortModulationConfig': true,
+    'component:ModionEscalationEnvConfig': true,
+    'component:ModionVerifyTargetConfig': true,
+    'component:ModionVerifyEnvConfig': true,
+    'component:ModionTurn0RoutingSummary': true,
     'component:ModionEnvEntryConfig': true,
     'component:ModionEnvConfig': true,
     'component:AIModel': true,
@@ -14321,6 +14493,7 @@ const checks: Checks = {
     'component:UpdateInteractionConfigurationPayload': true,
     'component:InteractionConfigurationRecord': true,
     'component:InteractionConfigurationResult': true,
+    'component:ComparisonCandidateModel': true,
     'component:ComparisonExperimentId': true,
     'component:ComparisonExperimentMode': true,
     'component:ComparisonVerdictOutcome': true,
@@ -14337,6 +14510,10 @@ const checks: Checks = {
     'component:ComparisonExperimentScorecard': true,
     'component:TriggerComparisonRunPayload': true,
     'component:TriggerComparisonRunResponse': true,
+    'component:OrgModelDifficultyBandStats': true,
+    'component:OrgModelDomainCalibration': true,
+    'component:OrgModelCalibrationRecord': true,
+    'component:OrgModelCalibrationRecordArray': true,
     'component:CreateInferenceProfilePayload': true,
     'component:UpdateInferenceProfilePayload': true,
     'component:InferenceProfileRecord': true,
@@ -15147,6 +15324,9 @@ const checks: Checks = {
     'component:AgentRunLlmEvaluationResult': true,
     'component:AgentRunContradictionReason': true,
     'component:AgentRunEvaluation': true,
+    'component:ModelModulationKind': true,
+    'component:ModelModulationAuditEvent': true,
+    'component:AgentRunModulationAudit': true,
     'component:TurnTerminalType': true,
     'component:EvaluationSeverity': true,
     'component:TurnEvaluationFlag': true,
@@ -15649,6 +15829,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3242);
+        expect(Object.keys(checks)).toHaveLength(3278);
     });
 });

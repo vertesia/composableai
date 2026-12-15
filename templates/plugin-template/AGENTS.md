@@ -15,6 +15,7 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
 | Calling the Vertesia client API (objects, workflows, interactions, files)     | `vertesia-api`                  |
 | Migrating a deprecated DSL workflow or remote activity                        | `vertesia-dsl-workflow`         |
 | Seeding the store with realistic demo objects                                 | `vertesia-demo-content`         |
+| Testing tool-server code as Vertesia hosts it (workerd), before publishing    | `vertesia-sandbox-testing`      |
 
 ### Typical "build a feature" loop
 
@@ -26,6 +27,8 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
     - Multi-step orchestration → a process or an agent (`vertesia-tool-server-resource`); DSL workflows are deprecated
 4. Add `vertesia-api` whenever the implementation reads or writes the platform.
 5. Add `vertesia-demo-content` if you need real seed objects to exercise the feature end-to-end.
+6. In an app hosted as a `service` version, test every tool-server change in the sandbox before calling it done
+   (`vertesia-sandbox-testing`): `{{PM_RUN}} dev` runs on Node and hides what fails once hosted.
 
 ## Build & Dev Commands
 
@@ -36,6 +39,8 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
 {{PM_RUN}} build:ui:app          # Vite: standalone app → dist/app/
 {{PM_RUN}} service:build         # Vertesia service build: UI + service runtime + app package metadata
 {{PM_RUN}} service:build:server  # Vertesia service runtime and package metadata only
+{{PM_RUN}} test:sandbox          # Service apps: build the sandbox bundle and check it loads in workerd as hosted
+{{PM_RUN}} serve:sandbox         # Service apps: serve the sandbox bundle on :8788, one workerd process per request
 
 {{PM_RUN}} dev                   # Vite dev server with API middleware (https://localhost:5173)
 {{PM_RUN}} start                 # Preview production build (build:server + vite preview)
@@ -165,6 +170,31 @@ name wrong produces a client that sends no
 `Authorization` header and fails with `401 Unauthorized: Authorization token is required`, or one that quietly
 reads the promoted version instead of the candidate under test. The typecheck rejects both shapes before a
 version is built — including in a `.mjs` script, which stays inside the gate via `checkJs`.
+
+## Vertesia-Hosted Service Runtime
+
+A version built with target `service` and hosted by Vertesia runs `src/tool-server/server.ts` in a
+sandbox (workerd), not in Node. Design tool-server code for it from the start; `server-node.ts` is only
+for local and self-hosted serving. Test every tool-server change with `{{PM_RUN}} test:sandbox` and
+`{{PM_RUN}} serve:sandbox` before calling it done (skill `vertesia-sandbox-testing`).
+
+| Topic                  | In the hosted runtime                                                                                                                        |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| State between requests | None. Every request starts in a fresh process. Keep state in Store objects or files through `context.getClient()`                            |
+| Background work        | None. Work stops when the response is sent; no timers, queues or long-running loops                                                          |
+| Request time           | Up to 240 s                                                                                                                                  |
+| Request/response size  | 8 MiB each, for the request the app receives and the response it returns                                                                     |
+| Memory                 | About 512 MiB per request                                                                                                                    |
+| Temporary files        | `context.scratch`, private to one request, 128 MiB                                                                                           |
+| Node.js built-ins      | `Buffer`, `crypto`, `stream`, `events`, `util`, `path`, `AsyncLocalStorage`; `node:fs` only for the bundle and a per-request `/tmp`          |
+| Not available          | `child_process`, worker threads, `vm`, raw `net`/`tls` sockets, native addons and binaries (ImageMagick, ffmpeg), `eval` and `new Function`  |
+| WebAssembly            | Import a `.wasm` file to get a precompiled `WebAssembly.Module`; compiling from bytes at runtime is refused. At most 8 modules, 16 MiB total |
+| Outbound calls         | `fetch` (or `http`/`https`) to public hosts only, two at a time, 1,024 per request, 16 MiB per body; no private or loopback addresses        |
+| Secrets                | Declare `required_secrets` on a tool; values arrive in `payload.metadata.secrets` on agent tool calls. `process.env` is empty                |
+
+Anything that needs in-memory sessions, background jobs, native binaries or a long-lived process does
+not fit: run that part as a self-hosted service and keep the rest hosted. Details and replacements for
+common Node patterns: `docs/migrate-from-1.5.md`, section "AppGen apps hosted by Vertesia".
 
 ## Cross-Cutting Pitfalls
 

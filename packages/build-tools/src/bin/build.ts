@@ -28,7 +28,7 @@
  *         }
  *     }
  *
- * Available transformer names: skill, skills, template, templates, prompt, raw.
+ * Available transformer names: skill, skills, template, templates, prompt, raw, wasm.
  * The `transformers` field is required so consumers explicitly opt in to each
  * preset (and so missing or misspelled names fail loudly at build time).
  */

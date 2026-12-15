@@ -1,4 +1,6 @@
+import { ReasoningEffortSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
+import { ModionTaskDomainSchema } from './environment.js';
 import { InferenceProfileIdSchema } from './inference-profile.js';
 
 export const ComparisonExperimentIdSchema = z
@@ -41,11 +43,29 @@ export const ComparisonRunMetricsSchema = z
         description: 'Cache-aware token, cost, latency, and turn metrics for one side of a comparison pair.',
     });
 
+export const ComparisonCandidateModelSchema = z
+    .strictObject({
+        environment: z.string().regex(/^[a-fA-F0-9]{24}$/),
+        model: z.string().min(1).max(200),
+        effort: ReasoningEffortSchema.optional(),
+    })
+    .meta({
+        id: 'ComparisonCandidateModel',
+        description:
+            'Direct backing environment + model target (with optional reasoning effort) to evaluate in shadow mode.',
+    });
+
 const comparisonExperimentFields = {
     name: z.string().min(1).max(100).regex(/\S/),
     description: z.string().max(1000).optional(),
     enabled: z.boolean().optional(),
-    candidate_profile_id: InferenceProfileIdSchema,
+    candidate_profile_id: InferenceProfileIdSchema.optional(),
+    candidate_profile_ids: z.array(InferenceProfileIdSchema).max(12).optional(),
+    candidate_models: z.array(ComparisonCandidateModelSchema).max(12).optional(),
+    calibrate_modion_environment_id: z
+        .string()
+        .regex(/^[a-fA-F0-9]{24}$/)
+        .optional(),
     baseline_profile_ids: z.array(InferenceProfileIdSchema).max(20).optional(),
     interactions: z.array(z.string().min(1).max(200)).max(50).optional(),
     mode: ComparisonExperimentModeSchema.optional(),
@@ -59,7 +79,9 @@ const comparisonExperimentFields = {
 
 export const CreateComparisonExperimentPayloadSchema = z.strictObject(comparisonExperimentFields).meta({
     id: 'CreateComparisonExperimentPayload',
-    description: 'Create a project-scoped shadow comparison experiment for evaluating a candidate profile or router.',
+    description:
+        'Create a project-scoped shadow comparison experiment targeting a candidate profile, a set of candidate ' +
+        'profiles/models, or a virtual_modion pool for org-level calibration.',
 });
 
 export const UpdateComparisonExperimentPayloadSchema = z
@@ -67,7 +89,14 @@ export const UpdateComparisonExperimentPayloadSchema = z
         name: z.string().min(1).max(100).regex(/\S/).optional(),
         description: z.string().max(1000).nullable().optional(),
         enabled: z.boolean().optional(),
-        candidate_profile_id: InferenceProfileIdSchema.optional(),
+        candidate_profile_id: InferenceProfileIdSchema.nullable().optional(),
+        candidate_profile_ids: z.array(InferenceProfileIdSchema).max(12).optional(),
+        candidate_models: z.array(ComparisonCandidateModelSchema).max(12).optional(),
+        calibrate_modion_environment_id: z
+            .string()
+            .regex(/^[a-fA-F0-9]{24}$/)
+            .nullable()
+            .optional(),
         baseline_profile_ids: z.array(InferenceProfileIdSchema).max(20).optional(),
         interactions: z.array(z.string().min(1).max(200)).max(50).optional(),
         mode: ComparisonExperimentModeSchema.optional(),
@@ -90,7 +119,13 @@ export const ComparisonExperimentRecordSchema = z
         name: z.string(),
         description: z.string().optional(),
         enabled: z.boolean(),
-        candidate_profile_id: InferenceProfileIdSchema,
+        candidate_profile_id: InferenceProfileIdSchema.optional(),
+        candidate_profile_ids: z.array(InferenceProfileIdSchema).optional(),
+        candidate_models: z.array(ComparisonCandidateModelSchema).optional(),
+        calibrate_modion_environment_id: z
+            .string()
+            .regex(/^[a-fA-F0-9]{24}$/)
+            .optional(),
         baseline_profile_ids: z.array(InferenceProfileIdSchema).optional(),
         interactions: z.array(z.string()).optional(),
         mode: ComparisonExperimentModeSchema,
@@ -136,6 +171,9 @@ export const RecordComparisonVerdictPayloadSchema = z
         cost_delta_usd: z.number().optional(),
         latency_delta_ms: z.number().optional(),
         cache_hit_rate_delta: z.number().optional(),
+        routing_difficulty: z.number().min(0).max(1).optional(),
+        routing_domain: ModionTaskDomainSchema.optional(),
+        routing_effort: ReasoningEffortSchema.optional(),
         error_message: z.string().max(2000).optional(),
     })
     .meta({
@@ -214,3 +252,54 @@ export const TriggerComparisonRunResponseSchema = z
         id: 'TriggerComparisonRunResponse',
         description: 'Result of triggering an on-demand shadow comparison workflow.',
     });
+
+export const OrgModelDifficultyBandStatsSchema = z
+    .strictObject({
+        n: z.number().int().nonnegative(),
+        non_inferior: z.number().int().nonnegative(),
+        avg_cost_usd: z.number().nonnegative().optional(),
+        avg_duration_ms: z.number().nonnegative().optional(),
+    })
+    .meta({
+        id: 'OrgModelDifficultyBandStats',
+        description: 'Empirical Shadow Lab parity and efficiency statistics for one difficulty band.',
+    });
+
+export const OrgModelDomainCalibrationSchema = z
+    .strictObject({
+        domain: ModionTaskDomainSchema,
+        total_runs: z.number().int().nonnegative(),
+        non_inferior_rate: z.number().min(0).max(1),
+        difficulty_ceiling: z.number().min(0).max(1),
+        easy: OrgModelDifficultyBandStatsSchema,
+        medium: OrgModelDifficultyBandStatsSchema,
+        hard: OrgModelDifficultyBandStatsSchema,
+        avg_cost_usd: z.number().nonnegative().optional(),
+        avg_duration_ms: z.number().nonnegative().optional(),
+    })
+    .meta({
+        id: 'OrgModelDomainCalibration',
+        description:
+            'Org-level empirical model calibration for a single task domain, blended with global benchmark priors ' +
+            'via Bayesian shrinkage.',
+    });
+
+export const OrgModelCalibrationRecordSchema = z
+    .strictObject({
+        id: z.string().regex(/^[a-fA-F0-9]{24}$/),
+        account: z.string(),
+        model_key: z.string(),
+        total_runs: z.number().int().nonnegative(),
+        avg_cost_usd: z.number().nonnegative().optional(),
+        avg_duration_ms: z.number().nonnegative().optional(),
+        domains: z.array(OrgModelDomainCalibrationSchema),
+        updated_at: z.string().datetime(),
+    })
+    .meta({
+        id: 'OrgModelCalibrationRecord',
+        description: 'Account/org-level Shadow Lab model calibration profile used by Modion difficulty-curve routing.',
+    });
+
+export const OrgModelCalibrationRecordArraySchema = z
+    .array(OrgModelCalibrationRecordSchema)
+    .meta({ id: 'OrgModelCalibrationRecordArray' });

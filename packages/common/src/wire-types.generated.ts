@@ -2476,6 +2476,11 @@ export type MigrationListResponse = {
         name: string;
     }[];
 };
+export type ComparisonCandidateModel = {
+    environment: string;
+    model: string;
+    effort?: ReasoningEffort | undefined;
+};
 export type ComparisonExperimentId = string;
 export type ComparisonExperimentMode = 'e2e_replay' | 'turn_compare' | 'auto';
 export type ComparisonVerdictOutcome = 'candidate_win' | 'tie' | 'baseline_win' | 'error' | 'skipped';
@@ -2494,7 +2499,10 @@ export type CreateComparisonExperimentPayload = {
     name: string;
     description?: string | undefined;
     enabled?: boolean | undefined;
-    candidate_profile_id: InferenceProfileId;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode?: ComparisonExperimentMode | undefined;
@@ -2509,7 +2517,10 @@ export type UpdateComparisonExperimentPayload = {
     name?: string | undefined;
     description?: string | null | undefined;
     enabled?: boolean | undefined;
-    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_id?: InferenceProfileId | null | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | null | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode?: ComparisonExperimentMode | undefined;
@@ -2526,7 +2537,10 @@ export type ComparisonExperimentRecord = {
     name: string;
     description?: string | undefined;
     enabled: boolean;
-    candidate_profile_id: InferenceProfileId;
+    candidate_profile_id?: InferenceProfileId | undefined;
+    candidate_profile_ids?: InferenceProfileId[] | undefined;
+    candidate_models?: ComparisonCandidateModel[] | undefined;
+    calibrate_modion_environment_id?: string | undefined;
     baseline_profile_ids?: InferenceProfileId[] | undefined;
     interactions?: string[] | undefined;
     mode: ComparisonExperimentMode;
@@ -2560,6 +2574,9 @@ export type RecordComparisonVerdictPayload = {
     cost_delta_usd?: number | undefined;
     latency_delta_ms?: number | undefined;
     cache_hit_rate_delta?: number | undefined;
+    routing_difficulty?: number | undefined;
+    routing_domain?: ModionTaskDomain | undefined;
+    routing_effort?: ReasoningEffort | undefined;
     error_message?: string | undefined;
 };
 export type ComparisonVerdictRecord = {
@@ -2579,6 +2596,9 @@ export type ComparisonVerdictRecord = {
     cost_delta_usd?: number | undefined;
     latency_delta_ms?: number | undefined;
     cache_hit_rate_delta?: number | undefined;
+    routing_difficulty?: number | undefined;
+    routing_domain?: ModionTaskDomain | undefined;
+    routing_effort?: ReasoningEffort | undefined;
     error_message?: string | undefined;
     id: string;
     experiment_id: ComparisonExperimentId;
@@ -2622,6 +2642,34 @@ export type TriggerComparisonRunResponse = {
     run_id?: string | undefined;
     status: 'started' | 'already_running';
 };
+export type OrgModelDifficultyBandStats = {
+    n: number;
+    non_inferior: number;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+};
+export type OrgModelDomainCalibration = {
+    domain: ModionTaskDomain;
+    total_runs: number;
+    non_inferior_rate: number;
+    difficulty_ceiling: number;
+    easy: OrgModelDifficultyBandStats;
+    medium: OrgModelDifficultyBandStats;
+    hard: OrgModelDifficultyBandStats;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+};
+export type OrgModelCalibrationRecord = {
+    id: string;
+    account: string;
+    model_key: string;
+    total_runs: number;
+    avg_cost_usd?: number | undefined;
+    avg_duration_ms?: number | undefined;
+    domains: OrgModelDomainCalibration[];
+    updated_at: string;
+};
+export type OrgModelCalibrationRecordArray = OrgModelCalibrationRecord[];
 export type ContentQueryPayload = {
     sql?: string | undefined;
     esql?: string | undefined;
@@ -4658,6 +4706,77 @@ export type ModionRoutingMode = 'model_and_effort' | 'effort_only';
 export type ModionRoutingTier = 'fast' | 'balanced' | 'frontier';
 export type ModionTaskDomain = 'factual' | 'coding' | 'doc_research' | 'quant_math' | 'writing' | 'legal_security';
 export type ModionScorer = 'heuristic_v0' | 'logistic_v0' | 'llm_v0';
+export type ModionEffortCacheRegime = 'unified' | 'dual_bucket_lm' | 'partitioned_parallel';
+export type ModionDomainCeilings = {
+    factual?: number | undefined;
+    coding?: number | undefined;
+    doc_research?: number | undefined;
+    quant_math?: number | undefined;
+    writing?: number | undefined;
+    legal_security?: number | undefined;
+};
+export type ModionModelRoutingMetadata = {
+    tier?: ModionRoutingTier | undefined;
+    family?: string | undefined;
+    cost_weight?: number | undefined;
+    difficulty_ceiling?: number | undefined;
+    domain_ceilings?: ModionDomainCeilings | undefined;
+    strengths?: ModionTaskDomain[] | undefined;
+    supports_multimodal?: boolean | undefined;
+    cache_regime?: ModionEffortCacheRegime | undefined;
+    paid_cache_write?: boolean | undefined;
+    max_normal_effort?: ReasoningEffort | undefined;
+};
+export type ModionEffortStrategy = 'auto' | 'shared_cache_adaptive' | 'cache_aware_adaptive' | 'escalate_once';
+export type ModionEffortModulationConfig = {
+    enabled?: boolean | undefined;
+    strategy?: ModionEffortStrategy | undefined;
+    plan_effort?: ReasoningEffort | undefined;
+    base_effort?: ReasoningEffort | undefined;
+    boost_effort?: ReasoningEffort | undefined;
+    escalate_after_tool_turns?: number | undefined;
+    escalate_on_error_count?: number | undefined;
+};
+export type ModionEscalationEnvConfig = {
+    enabled?: boolean | undefined;
+    target_profile_id?: string | undefined;
+    target_environment?: string | undefined;
+    target_model?: string | undefined;
+    target_effort?: ReasoningEffort | undefined;
+    escalate_after_tool_turns?: number | undefined;
+    escalate_on_error_count?: number | undefined;
+    escalate_on_stall?: boolean | undefined;
+    escalate_on_uncertainty?: boolean | undefined;
+    min_turns_before_escalation?: number | undefined;
+    cooldown_ms?: number | undefined;
+    max_escalations?: number | undefined;
+};
+export type ModionVerifyTargetConfig = {
+    profile_id?: string | undefined;
+    environment?: string | undefined;
+    model?: string | undefined;
+    effort?: ReasoningEffort | undefined;
+    family?: string | undefined;
+};
+export type ModionVerifyEnvConfig = {
+    enabled?: boolean | undefined;
+    targets?: ModionVerifyTargetConfig[] | undefined;
+    max_verifiers?: number | undefined;
+};
+export type ModionTurn0RoutingSummary = {
+    difficulty?: number | undefined;
+    effective_difficulty?: number | undefined;
+    domain?: ModionTaskDomain | undefined;
+    recommended_tier?: ModionRoutingTier | undefined;
+    recommended_effort?: ReasoningEffort | undefined;
+    selected_tier?: ModionRoutingTier | undefined;
+    selected_effort?: ReasoningEffort | undefined;
+    stakes?: 'low' | 'normal' | 'high' | undefined;
+    agent_depth?: 'single_turn' | 'short_loop' | 'deep_loop' | undefined;
+    confidence?: number | undefined;
+    scorer?: ModionScorer | undefined;
+    reasons?: string[] | undefined;
+};
 export type ModionEnvEntryConfig = {
     model: string;
     profile_id?: string | undefined;
@@ -4667,6 +4786,12 @@ export type ModionEnvEntryConfig = {
     cost_weight?: number | undefined;
     supports_multimodal?: boolean | undefined;
     strengths?: ModionTaskDomain[] | undefined;
+    difficulty_ceiling?: number | undefined;
+    domain_ceilings?: ModionDomainCeilings | undefined;
+    family?: string | undefined;
+    cache_regime?: ModionEffortCacheRegime | undefined;
+    paid_cache_write?: boolean | undefined;
+    max_normal_effort?: ReasoningEffort | undefined;
 };
 export type ModionEnvConfig = {
     mode?: ModionRoutingMode | undefined;
@@ -4677,6 +4802,11 @@ export type ModionEnvConfig = {
     scorer?: ModionScorer | undefined;
     router_model?: string | undefined;
     router_timeout_ms?: number | undefined;
+    router_effort?: ReasoningEffort | undefined;
+    router_max_tokens?: number | undefined;
+    effort_modulation?: ModionEffortModulationConfig | undefined;
+    escalation?: ModionEscalationEnvConfig | undefined;
+    verification?: ModionVerifyEnvConfig | undefined;
 };
 export type ExecutionEnvironmentSettings = {
     default_headers?: StringValueMap | undefined;
@@ -4938,6 +5068,7 @@ export type InferenceProfile = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
 };
 export type InferenceProfileInvocation = 'execute' | 'decide' | 'shadow';
 export type InferenceProfileSnapshot = {
@@ -4974,6 +5105,7 @@ export type CreateInferenceProfilePayload = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
 };
 export type UpdateInferenceProfilePayload = {
     name: InferenceProfileName;
@@ -4984,6 +5116,7 @@ export type UpdateInferenceProfilePayload = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
 };
 export type InferenceProfileRecord = {
     name: InferenceProfileName;
@@ -4994,6 +5127,7 @@ export type InferenceProfileRecord = {
     invocation?: InferenceProfileInvocation | undefined;
     decision_threshold?: number | undefined;
     audit_sample_rate?: number | undefined;
+    routing?: ModionModelRoutingMetadata | undefined;
     id: string;
     project: string;
     created_at: string;
@@ -5973,6 +6107,7 @@ export type ResolvedRuntimeConfig = {
     model_source: ModelSourceWire;
     inference_profile?: InferenceProfileSnapshot | undefined;
     model_options?: ModelOptions | undefined;
+    modion_config?: ModionEnvConfig | undefined;
 };
 /**
  * Resolved execution info for an interaction.
@@ -8067,6 +8202,7 @@ export type FindRunResult = {
     account?: string | undefined;
     project?: string | undefined;
     interaction?: string | undefined | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined | undefined;
 };
 export type FindRunResultArray = FindRunResult[];
 export type PopulatedExecutionRunResult = {
@@ -8111,6 +8247,7 @@ export type PopulatedExecutionRunResult = {
     tool_use?: ToolUse[] | undefined;
     conversation?: unknown | undefined;
     options?: StatelessExecutionOptions | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined;
 };
 /**
  * Interaction execution payload for creating a new run
@@ -8809,6 +8946,31 @@ export type AgentRunEvaluation = {
     contradiction_reasons?: AgentRunContradictionReason[] | undefined;
     deployment_env?: string | undefined;
     updated_at: string;
+};
+export type ModelModulationAuditEvent = {
+    timestamp: string;
+    kind: ModelModulationKindWire;
+    turn?: number | undefined;
+    strategy?: string | undefined;
+    from_model?: string | undefined;
+    to_model?: string | undefined;
+    from_effort?: string | undefined;
+    to_effort?: string | undefined;
+    provider?: string | undefined;
+    reason: string;
+    switched?: boolean | undefined;
+};
+export type AgentRunModulationAudit = {
+    strategy?: string | undefined;
+    initial_model?: string | undefined;
+    initial_effort?: string | undefined;
+    final_model?: string | undefined;
+    effort_counts?: Record<string, number> | undefined;
+    effort_upshifts: number;
+    effort_downshifts: number;
+    model_switches: number;
+    verify_triggered?: boolean | undefined;
+    events: ModelModulationAuditEvent[];
 };
 export type SignalAgentResponse = {
     status: string;
@@ -12128,6 +12290,7 @@ export type AgentRunWire = {
     lessons_learned?: string[] | undefined;
     evaluate?: boolean | undefined;
     evaluation?: AgentRunEvaluation | undefined;
+    modulation_audit?: AgentRunModulationAudit | undefined;
     feedback?: AgentRunFeedbackEntry[] | undefined;
     archived_at?: string | undefined;
     archive_version?: number | undefined;
@@ -12476,6 +12639,7 @@ export type ConversationStateWire = {
     agent_run_id?: string | undefined;
     launch_id?: string | undefined;
     app_version?: string | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined;
 };
 export type ExecutionRunStatusWire = (typeof ExecutionRunStatus)[keyof typeof ExecutionRunStatus];
 export type RunSourceTypesWire = (typeof RunSourceTypes)[keyof typeof RunSourceTypes];
@@ -12536,6 +12700,7 @@ export type InteractionExecutionResultWire = {
     tool_use?: ToolUse[] | undefined;
     conversation?: unknown | undefined;
     options?: StatelessExecutionOptions | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined;
 };
 export type LegacyExecutionRunResult = {
     id: string;
@@ -12579,6 +12744,7 @@ export type LegacyExecutionRunResult = {
     tool_use?: ToolUse[] | undefined;
     conversation?: unknown | undefined;
     options?: StatelessExecutionOptions | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined;
 };
 export type LegacyPopulatedExecutionRunResult = {
     id: string;
@@ -12622,6 +12788,7 @@ export type LegacyPopulatedExecutionRunResult = {
     tool_use?: ToolUse[] | undefined;
     conversation?: unknown | undefined;
     options?: StatelessExecutionOptions | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined;
 };
 export type ExecuteInteractionByEndpointHeadersWire = {
     'x-interaction-tag'?: string | undefined;
@@ -12645,6 +12812,7 @@ export type ExecutionResponse = {
     prompt: unknown;
     execution_time?: number | undefined;
     chunks?: number | undefined;
+    modion_routing?: ModionTurn0RoutingSummary | undefined;
 };
 export type StringValueMap = {
     [k: string]: string;
@@ -12850,6 +13018,7 @@ export type AutonomousRunResponseWire = {
     lessons_learned?: string[] | undefined;
     evaluate?: boolean | undefined;
     evaluation?: AgentRunEvaluation | undefined;
+    modulation_audit?: AgentRunModulationAudit | undefined;
     feedback?: AgentRunFeedbackEntry[] | undefined;
     archived_at?: string | undefined;
     archive_version?: number | undefined;
@@ -12928,6 +13097,7 @@ export type UpdateAgentRunStatusPayloadWire = {
     process_state?: ProcessState | undefined;
     evaluation_rollup?: AgentRunEvaluationRollup | undefined;
 };
+export type ModelModulationKindWire = 'route' | 'effort' | 'escalate' | 'verify';
 export type TurnTerminalTypeWire = 'answer' | 'user_stopped' | 'completed' | 'failed' | 'cancelled' | 'interrupted';
 export type EvaluationSeverityWire = 'none' | 'low' | 'medium' | 'high';
 export type TurnEvaluationFlagWire =
@@ -13436,8 +13606,19 @@ export interface ApiComponentTypes {
     LoadBalancingEnvEntryConfig: LoadBalancingEnvEntryConfig;
     MediatorEnvConfig: MediatorEnvConfig;
     ModionOptimizationGoal: ModionOptimizationGoal;
+    ModionRoutingMode: ModionRoutingMode;
     ModionRoutingTier: ModionRoutingTier;
+    ModionTaskDomain: ModionTaskDomain;
     ModionScorer: ModionScorer;
+    ModionEffortCacheRegime: ModionEffortCacheRegime;
+    ModionDomainCeilings: ModionDomainCeilings;
+    ModionModelRoutingMetadata: ModionModelRoutingMetadata;
+    ModionEffortStrategy: ModionEffortStrategy;
+    ModionEffortModulationConfig: ModionEffortModulationConfig;
+    ModionEscalationEnvConfig: ModionEscalationEnvConfig;
+    ModionVerifyTargetConfig: ModionVerifyTargetConfig;
+    ModionVerifyEnvConfig: ModionVerifyEnvConfig;
+    ModionTurn0RoutingSummary: ModionTurn0RoutingSummary;
     ModionEnvEntryConfig: ModionEnvEntryConfig;
     ModionEnvConfig: ModionEnvConfig;
     AIModel: AIModel;
@@ -13503,6 +13684,7 @@ export interface ApiComponentTypes {
     UpdateInteractionConfigurationPayload: UpdateInteractionConfigurationPayload;
     InteractionConfigurationRecord: InteractionConfigurationRecord;
     InteractionConfigurationResult: InteractionConfigurationResult;
+    ComparisonCandidateModel: ComparisonCandidateModel;
     ComparisonExperimentId: ComparisonExperimentId;
     ComparisonExperimentMode: ComparisonExperimentMode;
     ComparisonVerdictOutcome: ComparisonVerdictOutcome;
@@ -13519,6 +13701,10 @@ export interface ApiComponentTypes {
     ComparisonExperimentScorecard: ComparisonExperimentScorecard;
     TriggerComparisonRunPayload: TriggerComparisonRunPayload;
     TriggerComparisonRunResponse: TriggerComparisonRunResponse;
+    OrgModelDifficultyBandStats: OrgModelDifficultyBandStats;
+    OrgModelDomainCalibration: OrgModelDomainCalibration;
+    OrgModelCalibrationRecord: OrgModelCalibrationRecord;
+    OrgModelCalibrationRecordArray: OrgModelCalibrationRecordArray;
     CreateInferenceProfilePayload: CreateInferenceProfilePayload;
     UpdateInferenceProfilePayload: UpdateInferenceProfilePayload;
     InferenceProfileRecord: InferenceProfileRecord;
@@ -14329,6 +14515,9 @@ export interface ApiComponentTypes {
     AgentRunLlmEvaluationResult: AgentRunLlmEvaluationResult;
     AgentRunContradictionReason: AgentRunContradictionReason;
     AgentRunEvaluation: AgentRunEvaluation;
+    ModelModulationKind: ModelModulationKindWire;
+    ModelModulationAuditEvent: ModelModulationAuditEvent;
+    AgentRunModulationAudit: AgentRunModulationAudit;
     TurnTerminalType: TurnTerminalTypeWire;
     EvaluationSeverity: EvaluationSeverityWire;
     TurnEvaluationFlag: TurnEvaluationFlagWire;

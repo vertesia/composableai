@@ -47,4 +47,34 @@ describe('inference profile wire contract', () => {
         expect(InteractionExecutionConfigurationSchema.parse({ inference_profile: id }).inference_profile).toBe(id);
         expect(InferenceProfileSchema.safeParse({ name: '   ', environment }).success).toBe(false);
     });
+
+    it('accepts declarative Modion routing metadata on an inference profile and rejects invalid bounds', () => {
+        const routing = {
+            tier: 'balanced' as const,
+            family: 'ergo',
+            cost_weight: 0.75,
+            difficulty_ceiling: 0.78,
+            domain_ceilings: { doc_research: 0.85, quant_math: 0.8 },
+            strengths: ['doc_research' as const, 'quant_math' as const],
+            supports_multimodal: true,
+            cache_regime: 'unified' as const,
+            paid_cache_write: false,
+            max_normal_effort: 'high' as const,
+        };
+        expect(InferenceProfileSchema.parse({ environment, model: 'amazon.ergo-1.0', routing }).routing).toEqual(
+            routing,
+        );
+        expect(
+            InferenceProfileSchema.safeParse({
+                environment,
+                routing: { domain_ceilings: { doc_research: 1.5 } },
+            }).success,
+        ).toBe(false);
+        expect(
+            InferenceProfileSchema.safeParse({
+                environment,
+                routing: { cache_regime: 'unknown_regime' },
+            }).success,
+        ).toBe(false);
+    });
 });
