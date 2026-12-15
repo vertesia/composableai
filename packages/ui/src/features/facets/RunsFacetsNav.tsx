@@ -12,7 +12,7 @@ import {
 } from '@vertesia/ui/core';
 import { ListCount, ListRefreshButton, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
 import { Fragment, useState } from 'react';
-import { useUITranslation } from '../../i18n/index.js';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { type InteractionChoice, runSearchTarget } from './runSearchTarget';
 import {
     createSearchQueryKeyGuard,

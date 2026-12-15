@@ -10,7 +10,7 @@ import {
 } from '@vertesia/ui/core';
 import { ListCount, ListRefreshButton, ListToolbar } from '@vertesia/ui/layout';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { useUITranslation } from '../../i18n/index.js';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     createSearchQueryKeyGuard,
     filterValueToQueryValue,

@@ -1,4 +1,4 @@
-import { i18nInstance, NAMESPACE } from '../../i18n/instance.js';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 
 // Not a component: the translations come from the instance, not a hook.
 const t = i18nInstance.getFixedT(null, NAMESPACE);
