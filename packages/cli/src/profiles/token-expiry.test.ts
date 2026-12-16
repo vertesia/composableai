@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { ConfigResult } from './config-result.js';
 import type { StoredAuthBundle } from './keyring.js';
-import type { ConfigResult } from './server/index.js';
 import { readInlineTokenExpiry, readResultAccessTokenExpiry, readResultRefreshTokenExpiry } from './token-expiry.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

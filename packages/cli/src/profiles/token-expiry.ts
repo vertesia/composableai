@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
+import type { ConfigResult } from './config-result.js';
 import type { StoredAuthBundle } from './keyring.js';
-import type { ConfigResult } from './server/index.js';
 
 /**
  * Absolute expiry carried by a JWT's own `exp` claim, in milliseconds.
