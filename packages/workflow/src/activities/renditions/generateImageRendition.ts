@@ -69,11 +69,12 @@ export async function generateImageRendition(payload: DSLActivityExecutionPayloa
         log.debug(`Document ${objectId} has no etag, using object id as etag`);
     }
     const contentEtag = inputObject.content.etag ?? inputObject.id;
+    const inputType = inputObject.content.type;
 
     return withBlobTempFile(client, inputObject.content.source, undefined, async (imageFile) => {
         log.debug(`Image ${objectId} copied to ${imageFile}`);
 
-        const uploaded = await uploadRenditionPages(client, contentEtag, [imageFile], params);
+        const uploaded = await uploadRenditionPages(client, contentEtag, [imageFile], params, undefined, { inputType });
 
         if (!uploaded?.length || !uploaded[0]) {
             log.error(`Failed to upload rendition for ${objectId}`, { uploaded });

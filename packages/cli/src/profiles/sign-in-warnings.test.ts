@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ConfigResult } from './server/index.js';
+import type { ConfigResult } from './config-result.js';
 import { signInWarnings } from './sign-in-warnings.js';
 
 function token(payload: Record<string, unknown>): string {

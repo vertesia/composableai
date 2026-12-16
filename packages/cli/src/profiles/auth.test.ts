@@ -2,9 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ConfigResult } from './config-result.js';
 import type { Profile } from './index.js';
 import type { StoredAuthBundle } from './keyring.js';
-import type { ConfigResult } from './server/index.js';
 
 const mocks = vi.hoisted(() => ({
     directory: '',

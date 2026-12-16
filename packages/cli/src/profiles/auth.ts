@@ -1,10 +1,10 @@
 import { AuthRefreshLockError, withProfileAuthLock } from './auth-lock.js';
 import type { OnResultCallback } from './commands.js';
+import type { ConfigResult } from './config-result.js';
 import type { Profile } from './index.js';
 import { config } from './index.js';
 import { readAuthBundle, readUsableProfileToken, type StoredAuthBundle, selectUsableProfileToken } from './keyring.js';
 import { canUseOAuthProfile, refreshOAuthSession } from './oauth.js';
-import type { ConfigResult } from './server/index.js';
 
 export async function ensureProfileAccessToken(
     profile: Profile,
