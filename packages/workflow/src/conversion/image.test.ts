@@ -20,7 +20,13 @@ const { convertCalls, imageMagick, rsvg, prlimitPath } = vi.hoisted(() => ({
     convertCalls: [] as string[][],
     // rsvg-convert calls, with their options; `stall` replaces the next call with a command that outlives `timeout`.
     rsvg: {
-        calls: [] as Array<{ args: string[]; options: ExecFileOptions; prefix: string[] }>,
+        calls: [] as Array<{
+            args: string[];
+            options: ExecFileOptions;
+            prefix: string[];
+            // The fontconfig file given and the fonts it adds, as they were while rsvg-convert ran.
+            fonts?: { config: string; files: string[] };
+        }>,
         stall: undefined as { timeout: number } | undefined,
         // Replaces the next call with a command that aborts, as rsvg-convert does over its address-space limit.
         abort: false,
@@ -33,6 +39,8 @@ const { convertCalls, imageMagick, rsvg, prlimitPath } = vi.hoisted(() => ({
 vi.mock('node:child_process', async (importOriginal) => {
     const actual = await importOriginal<typeof import('node:child_process')>();
     const { promisify } = await import('node:util');
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const { dirname, join } = await import('node:path');
     const execFileAsync = promisify(actual.execFile);
     function execFile(this: unknown, ...args: unknown[]) {
         return Reflect.apply(actual.execFile, this, args);
@@ -44,7 +52,19 @@ vi.mock('node:child_process', async (importOriginal) => {
         // rsvg-convert, run alone or under `prlimit --as=<bytes> rsvg-convert ...`.
         const rsvgAt = file === 'rsvg-convert' ? -1 : file === prlimitPath.value ? args.indexOf('rsvg-convert') : -2;
         if (rsvgAt >= -1) {
-            rsvg.calls.push({ args: args.slice(rsvgAt + 1), options, prefix: args.slice(0, Math.max(0, rsvgAt)) });
+            const config = options.env?.FONTCONFIG_FILE;
+            const fonts = config
+                ? {
+                      config: readFileSync(config, 'utf8'),
+                      files: readdirSync(join(dirname(config), 'fonts')).sort(),
+                  }
+                : undefined;
+            rsvg.calls.push({
+                args: args.slice(rsvgAt + 1),
+                options,
+                prefix: args.slice(0, Math.max(0, rsvgAt)),
+                fonts,
+            });
             if (rsvg.stall) {
                 const { timeout } = rsvg.stall;
                 rsvg.stall = undefined;
@@ -596,6 +616,46 @@ describe('Vector and transparent renditions', () => {
         expect(Number(stdout)).toBe(0);
         fs.rmSync(jpeg);
         fs.rmSync(png);
+    });
+
+    test("gives rsvg-convert the Google Fonts an SVG imports, out of the SVG's reach, and removes them", async () => {
+        const css = 'https://fonts.googleapis.com/css2?family=Lobster';
+        const ttf = 'https://fonts.gstatic.com/s/lobster/v32/lobster.ttf';
+        const fetchMock = vi.fn<typeof fetch>(async (input) =>
+            String(input) === css
+                ? new Response(`@font-face { font-family: 'Lobster'; src: url(${ttf}) format('truetype'); }`)
+                : new Response(new Uint8Array([0, 1, 0, 0])),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        try {
+            const input = svg(
+                'fonts.svg',
+                `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><style>@import url("${css}");` +
+                    ' text { font-family: Lobster; }</style><text y="15">Hi</text></svg>',
+            );
+
+            const output = await imageResizer(input, 40, 'png', false, false, 'RGB', { inputType: 'image/svg+xml' });
+
+            expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([css, ttf]);
+            const [call] = rsvg.calls;
+            expect(call.fonts?.files).toEqual(['font-0.ttf']);
+            const svgPath = call.args.at(-1) as string;
+            expect(call.fonts?.config).toContain(
+                `<dir>${path.join(path.dirname(path.dirname(svgPath)), 'fonts')}</dir>`,
+            );
+            expect(path.basename(path.dirname(svgPath))).toBe('svg');
+            expect(leftovers(output)).toEqual([]);
+            fs.rmSync(output);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    test('gives no fontconfig file for an SVG that imports no Google font', async () => {
+        const input = svg('plain.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect/></svg>');
+        const output = await imageResizer(input, 4, 'png', false, false, 'RGB', { inputType: 'image/svg+xml' });
+        expect(rsvg.calls[0].options.env?.FONTCONFIG_FILE).toBeUndefined();
+        fs.rmSync(output);
     });
 
     test('never draws a file the SVG names', async () => {
