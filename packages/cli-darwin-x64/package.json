@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/cli-darwin-x64",
-    "version": "1.7.0-dev.20261209.102452Z",
+    "version": "1.7.0-dev.20261216.095830Z",
     "description": "The macOS x64 native executable for the Vertesia CLI.",
     "license": "Apache-2.0",
     "preferUnplugged": true,
@@ -24,10 +24,10 @@
         "url": "https://github.com/vertesia/composableai.git",
         "directory": "packages/cli-darwin-x64"
     },
-    "gitHead": "57b1496f1e8bf93fe4c3978a36006be06e6e746f",
+    "gitHead": "4053451a86465fe6dd7a827c53fcaaa955ef1c94",
     "releaseIdentity": {
-        "source_sha": "57b1496f1e8bf93fe4c3978a36006be06e6e746f",
-        "dependency_sha": "37f52e96daf6fb69cc04fd3c71d60c4e24149abb",
-        "lock_sha256": "e35dd08ea98590b9caece6c14bf35b11aea195860f506d02529832dbd80ef434"
+        "source_sha": "4053451a86465fe6dd7a827c53fcaaa955ef1c94",
+        "dependency_sha": "ce9287246888a351bd430ba5b619ddf86d4d6ae0",
+        "lock_sha256": "9aa73eb73f29e50a69d77f1fe2456568ca4f10194977ac8dd27d055247bd09bc"
     }
 }
