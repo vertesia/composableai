@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { hasErrorCode } from '../utils/options.js';
 import { readJsonFile } from '../utils/stdio.js';
 import type { OnResultCallback } from './commands.js';
+import type { ConfigResult } from './config-result.js';
 import {
     deleteAuthBundle,
     hasStoredAccessToken,
@@ -15,7 +16,6 @@ import {
     writeRefreshedAuthBundle,
 } from './keyring.js';
 import { canUseOAuthProfile, discoverCliConfiguration, OAuthUnavailableError, startOAuthSession } from './oauth.js';
-import { type ConfigPayload, type ConfigResult, startConfigSession } from './server/index.js';
 import { signInWarnings } from './sign-in-warnings.js';
 import { readInlineTokenExpiry, readResultAccessTokenExpiry, readResultRefreshTokenExpiry } from './token-expiry.js';
 
@@ -166,14 +166,6 @@ export class ConfigureProfile {
         this.isNew = !data.name;
     }
 
-    getConfigPayload(): ConfigPayload {
-        return {
-            profile: this.data.name,
-            account: this.data.account,
-            project: this.data.project,
-        };
-    }
-
     async persistConfigResult(
         result: ConfigResult | undefined,
         options: { requireKeyring?: boolean; previousBundle?: StoredAuthBundle } = {},
@@ -232,10 +224,7 @@ export class ConfigureProfile {
         }
     }
 
-    async applyConfigResult(
-        result: ConfigResult | undefined,
-        options: { logCompletion?: boolean; exitOnComplete?: boolean } = {},
-    ) {
+    async applyConfigResult(result: ConfigResult | undefined, options: { logCompletion?: boolean } = {}) {
         if (!result) {
             console.log('\nAuthentication canceled or failed.');
             process.exit(1);
@@ -247,22 +236,6 @@ export class ConfigureProfile {
             console.log('Authentication completed.');
             for (const warning of signInWarnings(result)) console.warn(`Warning: ${warning}`);
         }
-        if (options.exitOnComplete) {
-            process.exit(0);
-        }
-    }
-
-    private async startLegacySession(signal?: AbortSignal) {
-        const configUrl = this.data.config_url;
-        if (!configUrl) {
-            throw new Error('Legacy profile is missing config_url');
-        }
-        await startConfigSession(
-            configUrl,
-            this.getConfigPayload(),
-            (result) => this.applyConfigResult(result, { logCompletion: true, exitOnComplete: true }),
-            signal,
-        );
     }
 
     async start(onResult?: OnResultCallback, signal?: AbortSignal) {
@@ -271,24 +244,33 @@ export class ConfigureProfile {
             const discovered = await discoverCliConfiguration(this.data.config_url);
             if (discovered) Object.assign(this.data, discovered);
         }
-        if (canUseOAuthProfile(this.data)) {
-            try {
-                const result = await startOAuthSession(
-                    this.data as Pick<Profile, 'name' | 'studio_server_url' | 'zeno_server_url'> &
-                        Partial<Pick<Profile, 'account' | 'config_url' | 'project'>>,
-                    signal,
-                );
-                await this.applyConfigResult(result, { logCompletion: true });
-                return;
-            } catch (error: unknown) {
-                if (!(error instanceof OAuthUnavailableError)) {
-                    throw error;
-                }
-                console.log('OAuth login is not available for this endpoint. Falling back to legacy CLI login.');
-            }
+        // The CLI signs in with OAuth only. The browser login it used to fall back to handed it a full user token,
+        // and it is retired: the STS refuses it and Studio's /cli page only says to upgrade.
+        const endpoint = this.data.studio_server_url ?? this.data.config_url ?? 'this profile';
+        if (!canUseOAuthProfile(this.data)) {
+            throw new OAuthUnavailableError(oauthRequiredMessage(`no OAuth server is known for ${endpoint}`));
         }
-        await this.startLegacySession(signal);
+        try {
+            const result = await startOAuthSession(
+                this.data as Pick<Profile, 'name' | 'studio_server_url' | 'zeno_server_url'> &
+                    Partial<Pick<Profile, 'account' | 'config_url' | 'project'>>,
+                signal,
+            );
+            await this.applyConfigResult(result, { logCompletion: true });
+        } catch (error: unknown) {
+            if (error instanceof OAuthUnavailableError) {
+                throw new OAuthUnavailableError(oauthRequiredMessage(error.message), { cause: error });
+            }
+            throw error;
+        }
     }
+}
+
+function oauthRequiredMessage(reason: string): string {
+    return (
+        `Cannot sign in: ${reason.replace(/\.$/, '')}. The Vertesia CLI signs in with OAuth only. ` +
+        'Check the server URL of this profile, or that the server runs a Vertesia release with OAuth sign-in.'
+    );
 }
 
 export class Config {

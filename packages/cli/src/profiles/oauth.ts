@@ -17,9 +17,9 @@ import {
 } from '@vertesia/common/api-schemas';
 import jwt from 'jsonwebtoken';
 import open from 'open';
+import type { ConfigResult } from './config-result.js';
 import type { Profile } from './index.js';
 import type { StoredAuthBundle } from './keyring.js';
-import type { ConfigResult } from './server/index.js';
 
 const OAUTH_AUTHORIZATION_SERVER_PATH = '/.well-known/oauth-authorization-server';
 const OAUTH_CLIENT_METADATA_PATH = '/.well-known/oauth-client/vertesia-cli';
@@ -71,8 +71,8 @@ function parseOAuthTokenResponse(value: unknown): OAuthTokenResponse {
 }
 
 export class OAuthUnavailableError extends Error {
-    constructor(message: string) {
-        super(message);
+    constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
         this.name = 'OAuthUnavailableError';
     }
 }

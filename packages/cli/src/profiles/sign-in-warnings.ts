@@ -1,6 +1,6 @@
 import { getOAuthPermissionScopes, Permission } from '@vertesia/common';
 import jwt from 'jsonwebtoken';
-import type { ConfigResult } from './server/index.js';
+import type { ConfigResult } from './config-result.js';
 
 // account:member is added to every request by the server, so it says nothing about what the person ticked.
 const PERMISSION_SCOPES = new Set<string>(

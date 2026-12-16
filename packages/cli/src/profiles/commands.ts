@@ -3,6 +3,7 @@ import colors from 'ansi-colors';
 import enquirer from 'enquirer';
 import jwt from 'jsonwebtoken';
 import { ensureProfileAccessToken, refreshCurrentProfileAuthentication, refreshProfileAuthentication } from './auth.js';
+import type { ConfigResult } from './config-result.js';
 import {
     AVAILABLE_REGIONS,
     config,
@@ -21,7 +22,6 @@ import {
     readAuthBundle,
     writeAuthBundle,
 } from './keyring.js';
-import type { ConfigResult } from './server/index.js';
 
 const { prompt } = enquirer;
 
