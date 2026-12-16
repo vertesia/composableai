@@ -55,18 +55,41 @@ export type ExecuteInteractionRequestOptions = Omit<IRequestParams, 'reader' | '
 /** Client headers a stream request does not take: the stream sets its own `Accept`, and carries its token in the URL. */
 const STREAM_REQUEST_OWN_HEADERS = new Set(['accept', 'accept-encoding', 'authorization', 'content-type']);
 
+/** As many redirects as `fetch` follows itself (WHATWG Fetch, "HTTP-redirect fetch"). */
+const MAX_STREAM_REDIRECTS = 20;
+
 /**
  * The `EventSource` options of a stream a client opens, so its request carries the client's headers (`withHeaders`,
  * such as a `User-Agent`) like the client's other requests. A browser's `EventSource` cannot set headers and ignores
- * this option; the `eventsource` package used outside the browser sends them through its `fetch` option.
+ * this option; the `eventsource` package used outside the browser sends them through its `fetch` option. Node's own
+ * `EventSource` (behind `--experimental-eventsource`) ignores it too: there the stream goes without these headers.
+ *
+ * The redirects of the stream are followed here, so that the client's headers, which may carry credentials, never
+ * reach another origin than the one the client asked: `fetch` drops only `Authorization` when it crosses origins.
  */
 export function eventSourceInitFor(headers: Record<string, string>): EventSourceInit {
     const extra = Object.fromEntries(
         Object.entries(headers).filter(([name]) => !STREAM_REQUEST_OWN_HEADERS.has(name.toLowerCase())),
     );
     const init = {
-        fetch: (url: string | URL, request: { headers?: Record<string, string> } & RequestInit) =>
-            globalThis.fetch(url, { ...request, headers: { ...extra, ...request.headers } }),
+        fetch: async (url: string | URL, request: { headers?: Record<string, string> } & RequestInit) => {
+            const origin = new URL(url).origin;
+            let target = new URL(url);
+            for (let redirects = 0; ; redirects++) {
+                const sameOrigin = target.origin === origin;
+                const response = await globalThis.fetch(target, {
+                    ...request,
+                    headers: sameOrigin ? { ...extra, ...request.headers } : request.headers,
+                    redirect: 'manual',
+                });
+                const location = response.headers.get('location');
+                if (response.status < 300 || response.status >= 400 || !location) return response;
+                if (redirects >= MAX_STREAM_REDIRECTS)
+                    throw new TypeError('The event stream redirected too many times');
+                await response.body?.cancel();
+                target = new URL(location, target);
+            }
+        },
     };
     return init as EventSourceInit;
 }

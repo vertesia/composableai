@@ -412,8 +412,31 @@ describe('eventSourceInitFor', () => {
 
         await init.fetch('https://api.test/stream', { headers: { Accept: 'text/event-stream' } });
 
-        expect(fetch).toHaveBeenCalledWith('https://api.test/stream', {
+        expect(fetch).toHaveBeenCalledWith(new URL('https://api.test/stream'), {
             headers: { 'user-agent': 'my-agent/1.0', 'x-custom': 'value', Accept: 'text/event-stream' },
+            redirect: 'manual',
         });
+    });
+
+    it('follows a redirect within the origin with the headers, and to another origin without them', async () => {
+        const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
+        const fetch = vi
+            .fn()
+            .mockResolvedValueOnce(redirect('/moved'))
+            .mockResolvedValueOnce(redirect('https://other.test/stream'))
+            .mockResolvedValueOnce(new Response('data: x'));
+        vi.stubGlobal('fetch', fetch);
+        const init = eventSourceInitFor({ 'x-custom': 'secret' }) as unknown as {
+            fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+        };
+
+        const response = await init.fetch('https://api.test/stream', { headers: { Accept: 'text/event-stream' } });
+
+        expect(response.status).toBe(200);
+        expect(fetch.mock.calls.map(([url, request]) => [String(url), request.headers])).toEqual([
+            ['https://api.test/stream', { 'x-custom': 'secret', Accept: 'text/event-stream' }],
+            ['https://api.test/moved', { 'x-custom': 'secret', Accept: 'text/event-stream' }],
+            ['https://other.test/stream', { Accept: 'text/event-stream' }],
+        ]);
     });
 });
