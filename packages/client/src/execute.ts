@@ -55,6 +55,9 @@ export type ExecuteInteractionRequestOptions = Omit<IRequestParams, 'reader' | '
 /** Client headers a stream request does not take: the stream sets its own `Accept`, and carries its token in the URL. */
 const STREAM_REQUEST_OWN_HEADERS = new Set(['accept', 'accept-encoding', 'authorization', 'content-type']);
 
+/** The statuses `fetch` follows (WHATWG Fetch, "redirect status"); any other is the response. */
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
 /** As many redirects as `fetch` follows itself (WHATWG Fetch, "HTTP-redirect fetch"). */
 const MAX_STREAM_REDIRECTS = 20;
 
@@ -66,7 +69,7 @@ let packagedEventSource: typeof EventSource | undefined;
  * carries the client's headers (`withHeaders`, such as a `User-Agent`) like the client's other requests.
  *
  * Only the `eventsource` package this SDK loads where the runtime has no `EventSource` (a server) sends them, through
- * its `fetch` option. Any other `EventSource` keeps its options as they were: a browser's own sends no headers, and a
+ * its `fetch` option. Any other `EventSource` gets no options (undefined), as before: a browser's own sends no headers, and a
  * polyfill a browser page or worker installs must keep following redirects itself, which it could not do here.
  *
  * The redirects of the stream are followed here, so that the client's headers, which may carry credentials, never
@@ -75,10 +78,10 @@ let packagedEventSource: typeof EventSource | undefined;
 export function eventSourceInitFor(
     EventSourceImpl: typeof EventSource,
     headers: Record<string, string>,
-): EventSourceInit {
+): EventSourceInit | undefined {
     // The fallback only while it is one: an application may install the same class as its global `EventSource`.
     const fallback = typeof globalThis.EventSource !== 'function';
-    if (!fallback || !packagedEventSource || EventSourceImpl !== packagedEventSource) return {};
+    if (!fallback || !packagedEventSource || EventSourceImpl !== packagedEventSource) return undefined;
     const extra = Object.fromEntries(
         Object.entries(headers).filter(([name]) => !STREAM_REQUEST_OWN_HEADERS.has(name.toLowerCase())),
     );
@@ -94,11 +97,16 @@ export function eventSourceInitFor(
                     redirect: 'manual',
                 });
                 const location = response.headers.get('location');
-                if (response.status < 300 || response.status >= 400 || !location) return response;
+                if (!REDIRECT_STATUSES.has(response.status) || !location) return response;
+                const next = new URL(location, target);
+                // As `fetch`: a redirect to another scheme than HTTP(S) is a network error.
+                if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+                    throw new TypeError('The event stream redirected to a URL that is not HTTP(S)');
+                }
                 if (redirects >= MAX_STREAM_REDIRECTS)
                     throw new TypeError('The event stream redirected too many times');
                 await response.body?.cancel();
-                target = new URL(location, target);
+                target = next;
             }
         },
     };

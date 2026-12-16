@@ -446,10 +446,25 @@ describe('eventSourceInitFor', () => {
         const installed = await EventSourceProvider();
 
         expect(installed).toBe(TestEventSource);
-        expect(eventSourceInitFor(installed, { 'x-custom': 'secret' })).toEqual({});
+        expect(eventSourceInitFor(installed, { 'x-custom': 'secret' })).toBeUndefined();
         vi.stubGlobal('EventSource', packaged);
-        expect(eventSourceInitFor(packaged, { 'x-custom': 'secret' })).toEqual({});
+        expect(eventSourceInitFor(packaged, { 'x-custom': 'secret' })).toBeUndefined();
         vi.unstubAllGlobals();
         expect(eventSourceInitFor(packaged, { 'x-custom': 'secret' })).toHaveProperty('fetch');
+    });
+
+    it('returns a 300 as it is, and refuses a redirect out of HTTP(S), as fetch does', async () => {
+        const fetch = vi
+            .fn()
+            .mockResolvedValueOnce(new Response(null, { status: 300, headers: { location: '/choice' } }))
+            .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'data:text/plain,x' } }));
+        vi.stubGlobal('fetch', fetch);
+        const init = eventSourceInitFor(await EventSourceProvider(), {}) as unknown as {
+            fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+        };
+
+        expect((await init.fetch('https://api.test/stream', { headers: {} })).status).toBe(300);
+        await expect(init.fetch('https://api.test/stream', { headers: {} })).rejects.toThrow('not HTTP(S)');
+        expect(fetch).toHaveBeenCalledTimes(2);
     });
 });
