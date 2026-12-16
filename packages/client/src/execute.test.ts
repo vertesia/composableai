@@ -439,4 +439,10 @@ describe('eventSourceInitFor', () => {
             ['https://other.test/stream', { Accept: 'text/event-stream' }],
         ]);
     });
+
+    it('leaves the options of a stream in a browser as they were', () => {
+        vi.stubGlobal('window', {});
+        vi.stubGlobal('document', {});
+        expect(eventSourceInitFor({ 'x-custom': 'secret' })).toEqual({});
+    });
 });

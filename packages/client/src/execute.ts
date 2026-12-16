@@ -64,10 +64,13 @@ const MAX_STREAM_REDIRECTS = 20;
  * this option; the `eventsource` package used outside the browser sends them through its `fetch` option. Node's own
  * `EventSource` (behind `--experimental-eventsource`) ignores it too: there the stream goes without these headers.
  *
- * The redirects of the stream are followed here, so that the client's headers, which may carry credentials, never
+ * Outside the browser, the redirects of the stream are followed here, so that the client's headers, which may carry credentials, never
  * reach another origin than the one the client asked: `fetch` drops only `Authorization` when it crosses origins.
  */
 export function eventSourceInitFor(headers: Record<string, string>): EventSourceInit {
+    // In a browser, a fetch-based EventSource polyfill would get an opaque response for a manual redirect, and could
+    // not follow it; the browser's own EventSource sends no headers anyway. Its options stay as they were.
+    if (typeof window !== 'undefined' && typeof document !== 'undefined') return {};
     const extra = Object.fromEntries(
         Object.entries(headers).filter(([name]) => !STREAM_REQUEST_OWN_HEADERS.has(name.toLowerCase())),
     );
