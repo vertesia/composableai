@@ -65,7 +65,9 @@ describe('SvgSaveAsPngAction', () => {
 
         await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/objects/object-2'));
         expect(mocks.downloadFile).toHaveBeenCalledWith('gs://bucket/poster.svg');
-        expect(mocks.rasterizeSvg).toHaveBeenCalledWith(STORED, { maxSide: 4096, embedFonts: true });
+        const [svg, options] = mocks.rasterizeSvg.mock.calls[0] as [Blob, unknown];
+        expect(await svg.text()).toBe(STORED);
+        expect(options).toEqual({ maxSide: 4096, embedFonts: true });
         const [{ type, content }] = mocks.create.mock.calls[0] as [{ type?: string; content: File }];
         expect(type).toBeUndefined();
         expect(content.name).toBe('poster.png');

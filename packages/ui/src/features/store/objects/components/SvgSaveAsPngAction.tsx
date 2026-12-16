@@ -41,9 +41,10 @@ export function SvgSaveAsPngAction({ object }: SvgSaveAsPngActionProps) {
         if (typeId === undefined || !source || isSaving) return;
         setIsSaving(true);
         try {
-            const svg = await new Response(await client.files.downloadFile(source)).text();
+            const svg = await new Response(await client.files.downloadFile(source)).blob();
             const png = await rasterizeSvg(svg, { maxSide: MAX_PNG_SIDE, embedFonts: true });
-            const name = (object.content?.name || object.name || 'image').replace(/\.svg$/i, '').trim() || 'image';
+            // Named after the object, as its title shows it, like a copy saved from the SVG editor.
+            const name = (object.name || object.content?.name || 'image').replace(/\.svg$/i, '').trim() || 'image';
             const created = await store.objects.create({
                 type: typeId || undefined,
                 content: new File([png], `${name}.png`, { type: 'image/png' }),
