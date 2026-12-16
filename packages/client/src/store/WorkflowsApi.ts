@@ -49,7 +49,7 @@ import {
     type WorkflowUpdatePublishResponse,
 } from '@vertesia/common';
 import type { VertesiaClient } from '../client.js';
-import { EventSourceProvider, eventSourceInitFor } from '../execute.js';
+import { EventSourceProvider, openEventSource } from '../execute.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
 
 export class WorkflowsApi extends ApiTopic {
@@ -280,10 +280,7 @@ export class WorkflowsApi extends ApiTopic {
                         );
                     }
 
-                    const sse = new EventSourceImpl(
-                        streamUrl.href,
-                        eventSourceInitFor(EventSourceImpl, this.client.headers),
-                    );
+                    const sse = openEventSource(EventSourceImpl, streamUrl.href, this.client.headers);
                     currentSse = sse;
 
                     // Prevent Node from exiting prematurely

@@ -98,6 +98,8 @@ export function eventSourceInitFor(
                 });
                 const location = response.headers.get('location');
                 if (!REDIRECT_STATUSES.has(response.status) || !location) return response;
+                // The redirect response is never returned: release its connection before going on or failing.
+                await response.body?.cancel();
                 const next = new URL(location, target);
                 // As `fetch`: a redirect to another scheme than HTTP(S) is a network error.
                 if (next.protocol !== 'http:' && next.protocol !== 'https:') {
@@ -105,12 +107,24 @@ export function eventSourceInitFor(
                 }
                 if (redirects >= MAX_STREAM_REDIRECTS)
                     throw new TypeError('The event stream redirected too many times');
-                await response.body?.cancel();
                 target = next;
             }
         },
     };
     return init as EventSourceInit;
+}
+
+/**
+ * Opens the stream at `url` with the client's `headers` ({@link eventSourceInitFor}). Any other `EventSource` than the
+ * SDK's fallback is called with the URL alone, as before, so that its own defaults apply.
+ */
+export function openEventSource(
+    EventSourceImpl: typeof EventSource,
+    url: string,
+    headers: Record<string, string>,
+): EventSource {
+    const init = eventSourceInitFor(EventSourceImpl, headers);
+    return init ? new EventSourceImpl(url, init) : new EventSourceImpl(url);
 }
 
 export async function EventSourceProvider(): Promise<typeof EventSource> {
@@ -249,10 +263,7 @@ function handleStreaming<P>(
                     }
                     streamUrl.searchParams.set('access_token', bearerToken.split(' ')[1]);
 
-                    const sse = new EventSourceImpl(
-                        streamUrl.href,
-                        eventSourceInitFor(EventSourceImpl, client.headers),
-                    );
+                    const sse = openEventSource(EventSourceImpl, streamUrl.href, client.headers);
                     let opened = false;
                     sse.addEventListener('open', () => {
                         opened = true;

@@ -1,7 +1,7 @@
 import { ApiVersions, ExecutionRunStatus } from '@vertesia/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
-import { EventSourceProvider, eventSourceInitFor, executeInteractionByName } from './execute.js';
+import { EventSourceProvider, eventSourceInitFor, executeInteractionByName, openEventSource } from './execute.js';
 
 class TestEventSource extends EventTarget {
     static instances: TestEventSource[] = [];
@@ -466,5 +466,29 @@ describe('eventSourceInitFor', () => {
         expect((await init.fetch('https://api.test/stream', { headers: {} })).status).toBe(300);
         await expect(init.fetch('https://api.test/stream', { headers: {} })).rejects.toThrow('not HTTP(S)');
         expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('calls a global EventSource with the URL alone, so that its own defaults apply', () => {
+        const calls: unknown[][] = [];
+        class Installed {
+            constructor(...args: unknown[]) {
+                calls.push(args);
+            }
+        }
+        openEventSource(Installed as unknown as typeof EventSource, 'https://api.test/stream', { 'x-custom': 'x' });
+        expect(calls).toEqual([['https://api.test/stream']]);
+    });
+
+    it('releases a redirect response it refuses to follow', async () => {
+        const cancel = vi.fn(async () => undefined);
+        const refused = new Response('moved', { status: 302, headers: { location: 'ftp://elsewhere.test/' } });
+        Object.defineProperty(refused, 'body', { value: { cancel } });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(refused));
+        const init = eventSourceInitFor(await EventSourceProvider(), {}) as unknown as {
+            fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
+        };
+
+        await expect(init.fetch('https://api.test/stream', { headers: {} })).rejects.toThrow('not HTTP(S)');
+        expect(cancel).toHaveBeenCalled();
     });
 });
