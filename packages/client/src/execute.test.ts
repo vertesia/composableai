@@ -1,7 +1,7 @@
 import { ApiVersions, ExecutionRunStatus } from '@vertesia/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
-import { eventSourceInitFor, executeInteractionByName } from './execute.js';
+import { EventSourceProvider, eventSourceInitFor, executeInteractionByName } from './execute.js';
 
 class TestEventSource extends EventTarget {
     static instances: TestEventSource[] = [];
@@ -402,7 +402,7 @@ describe('eventSourceInitFor', () => {
     it("sends the client's own headers with a stream request, but not the ones the stream sets itself", async () => {
         const fetch = vi.fn(async () => new Response(''));
         vi.stubGlobal('fetch', fetch);
-        const init = eventSourceInitFor({
+        const init = eventSourceInitFor(await EventSourceProvider(), {
             accept: 'application/json',
             'accept-encoding': 'br',
             authorization: 'Bearer token',
@@ -426,7 +426,7 @@ describe('eventSourceInitFor', () => {
             .mockResolvedValueOnce(redirect('https://other.test/stream'))
             .mockResolvedValueOnce(new Response('data: x'));
         vi.stubGlobal('fetch', fetch);
-        const init = eventSourceInitFor({ 'x-custom': 'secret' }) as unknown as {
+        const init = eventSourceInitFor(await EventSourceProvider(), { 'x-custom': 'secret' }) as unknown as {
             fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response>;
         };
 
@@ -440,9 +440,13 @@ describe('eventSourceInitFor', () => {
         ]);
     });
 
-    it('leaves the options of a stream in a browser as they were', () => {
-        vi.stubGlobal('window', {});
-        vi.stubGlobal('document', {});
-        expect(eventSourceInitFor({ 'x-custom': 'secret' })).toEqual({});
+    it("leaves the options of any other EventSource as they were: a browser's own, or a polyfill it installs", async () => {
+        const packaged = await EventSourceProvider();
+        vi.stubGlobal('EventSource', TestEventSource);
+        const installed = await EventSourceProvider();
+
+        expect(installed).toBe(TestEventSource);
+        expect(eventSourceInitFor(installed, { 'x-custom': 'secret' })).toEqual({});
+        expect(eventSourceInitFor(packaged, { 'x-custom': 'secret' })).toHaveProperty('fetch');
     });
 });

@@ -280,7 +280,10 @@ export class WorkflowsApi extends ApiTopic {
                         );
                     }
 
-                    const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(this.client.headers));
+                    const sse = new EventSourceImpl(
+                        streamUrl.href,
+                        eventSourceInitFor(EventSourceImpl, this.client.headers),
+                    );
                     currentSse = sse;
 
                     // Prevent Node from exiting prematurely

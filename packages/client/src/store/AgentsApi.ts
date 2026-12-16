@@ -664,7 +664,10 @@ export class AgentsApi extends ApiTopic {
                 }
 
                 if (isClosed) return;
-                const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(this.client.headers));
+                const sse = new EventSourceImpl(
+                    streamUrl.href,
+                    eventSourceInitFor(EventSourceImpl, this.client.headers),
+                );
                 currentSse = sse;
                 interval = setInterval(() => {}, 1000);
 
@@ -779,7 +782,7 @@ export class AgentsApi extends ApiTopic {
         streamUrl.searchParams.set('access_token', token);
 
         return new Promise<void>((resolve, reject) => {
-            const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(this.client.headers));
+            const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(EventSourceImpl, this.client.headers));
             let abortHandler: (() => void) | null = null;
 
             const cleanup = () => {
