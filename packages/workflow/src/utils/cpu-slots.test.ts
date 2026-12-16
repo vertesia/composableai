@@ -337,7 +337,13 @@ describe('withCpuSlot', () => {
 
     it('limits ImageMagick and OpenMP to one thread', () => {
         // OMP_THREAD_LIMIT too: a region with its own num_threads clause (Tesseract's LSTM) ignores OMP_NUM_THREADS.
-        expect(cpuSlotEnv()).toMatchObject({ MAGICK_THREAD_LIMIT: '1', OMP_NUM_THREADS: '1', OMP_THREAD_LIMIT: '1' });
+        // RAYON_NUM_THREADS for rsvg-convert, whose rayon pool otherwise has a thread per CPU of the host.
+        expect(cpuSlotEnv()).toMatchObject({
+            MAGICK_THREAD_LIMIT: '1',
+            OMP_NUM_THREADS: '1',
+            OMP_THREAD_LIMIT: '1',
+            RAYON_NUM_THREADS: '1',
+        });
         expect(cpuSlotEnv().PATH).toBe(process.env.PATH);
     });
 });

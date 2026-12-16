@@ -38,16 +38,25 @@ function warnInvalidSlots(raw: string, cpus: number) {
  * OpenMP needs both settings. `OMP_NUM_THREADS` is only the default team size: a parallel region that names its own
  * size (`num_threads(n)`) ignores it. Tesseract's LSTM recognizer does, and runs 4 threads per command with
  * `OMP_NUM_THREADS=1` alone. `OMP_THREAD_LIMIT` caps every region, which is what Tesseract's documentation asks for.
+ *
+ * `RAYON_NUM_THREADS` sizes the thread pool of Rust programs built on rayon, such as rsvg-convert, which otherwise
+ * starts one thread per CPU of the host.
  */
 export function cpuSlotEnv(): NodeJS.ProcessEnv {
-    return { ...process.env, MAGICK_THREAD_LIMIT: '1', OMP_NUM_THREADS: '1', OMP_THREAD_LIMIT: '1' };
+    return {
+        ...process.env,
+        MAGICK_THREAD_LIMIT: '1',
+        OMP_NUM_THREADS: '1',
+        OMP_THREAD_LIMIT: '1',
+        RAYON_NUM_THREADS: '1',
+    };
 }
 
 /**
- * The CPU slots of the worker process, shared by the CPU-bound commands of every activity: PDF rendering (`mutool`)
- * and ImageMagick. Each activity bounds its own commands, but a worker runs many activities at once, so without a
- * shared bound their commands add up to many times the CPUs the worker has. They then run no faster, every one of them
- * is slower, and the worker's own thread, which answers the health probes, waits behind them for CPU.
+ * The CPU slots of the worker process, shared by the CPU-bound commands of every activity: PDF rendering (`mutool`),
+ * ImageMagick and rsvg-convert. Each activity bounds its own commands, but a worker runs many activities at once, so
+ * without a shared bound their commands add up to many times the CPUs the worker has. They then run no faster, every
+ * one of them is slower, and the worker's own thread, which answers the health probes, waits behind them for CPU.
  *
  * A slot stands for one CPU, so a command run in a slot must use one thread: start it with {@link cpuSlotEnv}.
  *
