@@ -79,11 +79,12 @@ describe('SvgEditAction', () => {
         expect((await screen.findByLabelText('document')).textContent).toBe(STORED);
         expect(screen.getByLabelText('name').textContent).toBe('poster');
         expect(mocks.downloadFile).toHaveBeenCalledWith('gs://bucket/poster.svg');
-        expect(onEditingChange).toHaveBeenLastCalledWith(true);
+        // The report comes from a passive effect, which can run after the editor is on screen.
+        await waitFor(() => expect(onEditingChange).toHaveBeenLastCalledWith(true));
 
         fireEvent.click(screen.getByRole('button', { name: 'Editor close' }));
         expect(screen.queryByLabelText('document')).toBeNull();
-        expect(onEditingChange).toHaveBeenLastCalledWith(false);
+        await waitFor(() => expect(onEditingChange).toHaveBeenLastCalledWith(false));
         expect(mocks.update).not.toHaveBeenCalled();
     });
 
