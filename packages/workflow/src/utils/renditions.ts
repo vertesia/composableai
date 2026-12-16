@@ -4,7 +4,7 @@ import type { VertesiaClient } from '@vertesia/client';
 import { NodeStreamSource } from '@vertesia/client/node';
 import { getRenditionPagePath, getRenditionsPath, type ImageRenditionFormat } from '@vertesia/common';
 import pLimit from 'p-limit';
-import { imageResizer } from '../conversion/image.js';
+import { type ImageResizerOptions, imageResizer } from '../conversion/image.js';
 import { removeTempFiles } from './blobs.js';
 import { closeUploadStream, createUploadStream } from './upload-stream.js';
 
@@ -36,6 +36,8 @@ export async function uploadRenditionPages(
     files: string[],
     params: ImageRenditionParams,
     concurrency?: number,
+    /** What the files are, as their source declares it: an `image/svg+xml` `inputType` is drawn at `max_hw`. */
+    resizeOptions: ImageResizerOptions = {},
 ) {
     log.debug(
         `Uploading rendition for etag ${contentEtag} with ${files.length} pages (max_hw: ${params.max_hw}, format: ${params.format})`,
@@ -60,7 +62,15 @@ export async function uploadRenditionPages(
                     params,
                 });
                 // Resize the image using ImageMagick
-                resizedImagePath = await imageResizer(file, params.max_hw, params.format);
+                resizedImagePath = await imageResizer(
+                    file,
+                    params.max_hw,
+                    params.format,
+                    true,
+                    true,
+                    'RGB',
+                    resizeOptions,
+                );
 
                 fileStream = createUploadStream(resizedImagePath);
                 const format = `image/${params.format}`;

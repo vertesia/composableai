@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { dir } from 'tmp-promise';
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // Mock Temporal activity context
 vi.mock('@temporalio/activity', () => ({
@@ -16,8 +16,17 @@ vi.mock('@temporalio/activity', () => ({
 }));
 
 // Record the arguments of every promisified `convert` call, then run the real command.
-const { convertCalls, imageMagick } = vi.hoisted(() => ({
+const { convertCalls, imageMagick, rsvg, prlimitPath } = vi.hoisted(() => ({
     convertCalls: [] as string[][],
+    // rsvg-convert calls, with their options; `stall` replaces the next call with a command that outlives `timeout`.
+    rsvg: {
+        calls: [] as Array<{ args: string[]; options: ExecFileOptions; prefix: string[] }>,
+        stall: undefined as { timeout: number } | undefined,
+        // Replaces the next call with a command that aborts, as rsvg-convert does over its address-space limit.
+        abort: false,
+    },
+    // The prlimit the SVG render is wrapped in, or undefined for none (the default off Linux).
+    prlimitPath: { value: undefined as string | undefined },
     // ImageMagick commands running now, the most that ever ran at once, and the thread limit each one was given.
     imageMagick: { running: 0, highWater: 0, threadLimits: [] as Array<string | undefined> },
 }));
@@ -32,19 +41,40 @@ vi.mock('node:child_process', async (importOriginal) => {
         if (file === 'convert') {
             convertCalls.push([...args]);
         }
+        // rsvg-convert, run alone or under `prlimit --as=<bytes> rsvg-convert ...`.
+        const rsvgAt = file === 'rsvg-convert' ? -1 : file === prlimitPath.value ? args.indexOf('rsvg-convert') : -2;
+        if (rsvgAt >= -1) {
+            rsvg.calls.push({ args: args.slice(rsvgAt + 1), options, prefix: args.slice(0, Math.max(0, rsvgAt)) });
+            if (rsvg.stall) {
+                const { timeout } = rsvg.stall;
+                rsvg.stall = undefined;
+                return execFileAsync('sleep', ['30'], { ...options, timeout });
+            }
+            if (rsvg.abort) {
+                rsvg.abort = false;
+                return execFileAsync('sh', ['-c', 'kill -ABRT $$'], options);
+            }
+        }
         if (file !== 'convert' && file !== 'identify') {
             return execFileAsync(file, args, options);
         }
         imageMagick.running++;
         imageMagick.highWater = Math.max(imageMagick.highWater, imageMagick.running);
         imageMagick.threadLimits.push(options.env?.MAGICK_THREAD_LIMIT);
-        return execFileAsync(file, args, options).finally(() => imageMagick.running--);
+        // Keep the child on the promise, as promisify(execFile) does.
+        const execution = execFileAsync(file, args, options);
+        return Object.assign(
+            execution.finally(() => imageMagick.running--),
+            { child: execution.child },
+        );
     };
     return { ...actual, execFile };
 });
 
+vi.mock('./prlimit.js', () => ({ findPrlimit: () => prlimitPath.value }));
+
 // Import after mocking
-import { imageResizer } from '../conversion/image.js';
+import { imageResizer, isSvgType, SVG_RENDER_MAX_MEMORY_BYTES, SVG_RENDER_TIMEOUT_MS } from '../conversion/image.js';
 import { CPU_SLOTS_ENV } from '../utils/cpu-slots.js';
 
 const execAsync = promisify(exec);
@@ -430,6 +460,228 @@ describe('ImageMagick image resizing', () => {
             } else {
                 process.env[CPU_SLOTS_ENV] = previous;
             }
+        }
+    });
+});
+
+/** Width, height, format, and the sRGB color of each listed pixel of an image, as ImageMagick reports them. */
+async function describeImage(file: string, pixels: Array<[number, number]> = []) {
+    const format = ['%w %h %m', ...pixels.map(([x, y]) => `%[pixel:p{${x},${y}}]`)].join('|');
+    const { stdout } = await execFileAsync('identify', ['-format', format, `${file}[0]`]);
+    const [size, ...colors] = stdout.trim().split('|');
+    const [width, height, imageFormat] = size.split(' ');
+    return { width: Number(width), height: Number(height), format: imageFormat, colors };
+}
+
+const WHITE = /^(srgb\(255,255,255\)|gray\(255\)|white)$/;
+
+describe('Vector and transparent renditions', () => {
+    let fixtures: string;
+    let cleanupFixtures: (() => Promise<void>) | undefined;
+    let tempDirectory: string;
+    let originalTmpdir: string | undefined;
+
+    const svg = (name: string, body: string) => {
+        const file = path.join(fixtures, name);
+        fs.writeFileSync(file, body);
+        return file;
+    };
+
+    beforeAll(async () => {
+        const fixtureDir = await dir({ unsafeCleanup: true });
+        fixtures = fixtureDir.path;
+        cleanupFixtures = fixtureDir.cleanup;
+        // A transparent PNG: a red disc on nothing.
+        await execFileAsync('convert', [
+            '-size',
+            '40x40',
+            'xc:none',
+            '-fill',
+            'red',
+            '-draw',
+            'circle 20,20 20,8',
+            path.join(fixtures, 'transparent.png'),
+        ]);
+        // A file an SVG could name: a solid red square next to the SVG.
+        await execFileAsync('convert', ['-size', '40x40', 'xc:red', path.join(fixtures, 'sibling.png')]);
+    });
+
+    afterAll(async () => {
+        await cleanupFixtures?.();
+    });
+
+    // Each test gets its own temporary directory, so leftovers can be counted.
+    beforeEach(async () => {
+        originalTmpdir = process.env.TMPDIR;
+        tempDirectory = await fs.promises.mkdtemp(path.join(fixtures, 'tmp-'));
+        process.env.TMPDIR = tempDirectory;
+        rsvg.calls.length = 0;
+    });
+
+    afterEach(() => {
+        restoreEnv('TMPDIR', originalTmpdir);
+    });
+
+    /** What the resizes left in the temporary directory, but the ImageMagick policy and the outputs named. */
+    const leftovers = (...outputs: string[]) =>
+        fs
+            .readdirSync(tempDirectory)
+            .filter((name) => !name.startsWith('imagemagick-policy-'))
+            .filter((name) => !outputs.some((output) => path.basename(output) === name));
+
+    test('recognizes the SVG MIME type whatever its case and parameters', () => {
+        expect(isSvgType('image/svg+xml')).toBe(true);
+        expect(isSvgType('IMAGE/SVG+XML; charset=utf-8')).toBe(true);
+        expect(isSvgType('image/png')).toBe(false);
+        expect(isSvgType(undefined)).toBe(false);
+    });
+
+    test('draws a small SVG at max_hw, on white for JPEG, in one rsvg-convert run', async () => {
+        const input = svg(
+            'icon.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="24"><circle cx="12" cy="12" r="10"/></svg>',
+        );
+
+        const output = await imageResizer(input, 200, 'jpeg', true, true, 'RGB', { inputType: 'image/svg+xml' });
+
+        const image = await describeImage(output, [
+            [199, 0],
+            [50, 50],
+        ]);
+        expect(image).toMatchObject({ width: 200, height: 100, format: 'JPEG' });
+        // A corner outside the disc is white, not the black of unflattened transparency; the disc is black.
+        expect(image.colors[0]).toMatch(WHITE);
+        expect(image.colors[1]).not.toMatch(WHITE);
+        expect(rsvg.calls).toHaveLength(1);
+        expect(rsvg.calls[0].args.slice(0, 5)).toEqual(['--width', '200', '--height', '200', '--keep-aspect-ratio']);
+        expect(rsvg.calls[0].options).toMatchObject({ timeout: SVG_RENDER_TIMEOUT_MS, killSignal: 'SIGKILL' });
+        expect(leftovers(output)).toEqual([]);
+        fs.rmSync(output);
+    });
+
+    test('draws an SVG that declares a size over 32767 pixels at max_hw', async () => {
+        const input = svg(
+            'huge.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100000" height="50000" viewBox="0 0 2 1">' +
+                '<rect width="2" height="1" fill="green"/></svg>',
+        );
+
+        const output = await imageResizer(input, 300, 'jpeg', true, true, 'RGB', { inputType: 'image/svg+xml' });
+
+        expect(await describeImage(output)).toMatchObject({ width: 300, height: 150 });
+        fs.rmSync(output);
+    });
+
+    test('keeps the transparency of an SVG in a PNG', async () => {
+        const input = svg(
+            'dot.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><circle cx="5" cy="5" r="2"/></svg>',
+        );
+
+        const output = await imageResizer(input, 50, 'png', false, false, 'RGB', { inputType: 'image/svg+xml' });
+
+        const { stdout } = await execFileAsync('identify', ['-format', '%[fx:p{0,0}.a]', output]);
+        expect(Number(stdout)).toBe(0);
+        fs.rmSync(output);
+    });
+
+    test('lays a transparent raster on white for JPEG, and keeps it transparent in PNG', async () => {
+        const input = path.join(fixtures, 'transparent.png');
+
+        const jpeg = await imageResizer(input, 40, 'jpeg');
+        expect((await describeImage(jpeg, [[0, 0]])).colors[0]).toMatch(WHITE);
+
+        const png = await imageResizer(input, 40, 'png', false, false);
+        const { stdout } = await execFileAsync('identify', ['-format', '%[fx:p{0,0}.a]', png]);
+        expect(Number(stdout)).toBe(0);
+        fs.rmSync(jpeg);
+        fs.rmSync(png);
+    });
+
+    test('never draws a file the SVG names', async () => {
+        // Relative to the SVG, and by absolute path: rsvg-convert would load both from the SVG's own directory.
+        const input = svg(
+            'refs.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xi="http://www.w3.org/2001/XInclude"' +
+                ' width="80" height="40">' +
+                '<rect width="80" height="40" fill="white"/>' +
+                '<image href="sibling.png" width="40" height="40"/>' +
+                `<image href="file://${path.join(fixtures, 'sibling.png')}" x="40" width="40" height="40"/>` +
+                '<text y="30"><xi:include href="sibling.png" parse="text"/></text></svg>',
+        );
+
+        const output = await imageResizer(input, 80, 'png', false, false, 'RGB', { inputType: 'image/svg+xml' });
+
+        const image = await describeImage(output, [
+            [20, 20],
+            [60, 20],
+        ]);
+        expect(image.colors).toEqual([expect.stringMatching(WHITE), expect.stringMatching(WHITE)]);
+        fs.rmSync(output);
+    });
+
+    test('refuses an SVG that is not declared as one, rather than letting ImageMagick draw it', async () => {
+        const input = svg(
+            'undeclared.svg',
+            '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">' +
+                '<rect width="40" height="40" fill="red"/></svg>',
+        );
+
+        await expect(
+            imageResizer(input, 40, 'png', false, false, 'RGB', { inputType: 'image/png' }),
+        ).rejects.toMatchObject({
+            type: 'ImageConversionError',
+            nonRetryable: true,
+        });
+        expect(rsvg.calls).toEqual([]);
+        expect(leftovers()).toEqual([]);
+    });
+
+    test('fails for good when a command outlives its timeout, and removes its files', async () => {
+        const input = svg('slow.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+        rsvg.stall = { timeout: 200 };
+
+        await expect(
+            imageResizer(input, 40, 'jpeg', true, true, 'RGB', { inputType: 'image/svg+xml' }),
+        ).rejects.toMatchObject({
+            type: 'ImageConversionError',
+            nonRetryable: true,
+            message: expect.stringContaining('did not finish'),
+        });
+        expect(leftovers()).toEqual([]);
+    });
+
+    test('fails for good on an SVG rsvg-convert cannot read, and removes its files', async () => {
+        const input = svg('broken.svg', '<svg');
+
+        await expect(
+            imageResizer(input, 40, 'jpeg', true, true, 'RGB', { inputType: 'image/svg+xml' }),
+        ).rejects.toMatchObject({ type: 'ImageConversionError', nonRetryable: true });
+        expect(leftovers()).toEqual([]);
+    });
+
+    test('draws an SVG under its memory limit where prlimit can enforce one, and fails for good over it', async () => {
+        const input = svg('big.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
+        // A stand-in that runs what it is given, so the render itself still happens.
+        const fakePrlimit = path.join(fixtures, 'prlimit');
+        fs.writeFileSync(fakePrlimit, '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o755 });
+        prlimitPath.value = fakePrlimit;
+        try {
+            const output = await imageResizer(input, 20, 'jpeg', true, true, 'RGB', { inputType: 'image/svg+xml' });
+            expect(rsvg.calls[0].prefix).toEqual([`--as=${SVG_RENDER_MAX_MEMORY_BYTES}`]);
+            fs.rmSync(output);
+
+            rsvg.abort = true;
+            await expect(
+                imageResizer(input, 20, 'jpeg', true, true, 'RGB', { inputType: 'image/svg+xml' }),
+            ).rejects.toMatchObject({
+                type: 'ImageConversionError',
+                nonRetryable: true,
+                message: expect.stringContaining('GiB'),
+            });
+            expect(leftovers()).toEqual([]);
+        } finally {
+            prlimitPath.value = undefined;
         }
     });
 });
