@@ -37,7 +37,7 @@ describe('googleFontStylesheets', () => {
     it('reads every style element: CDATA, a prefixed one, nested ones', () => {
         const svg =
             `<svg:svg xmlns:svg="http://www.w3.org/2000/svg"><svg:defs><svg:style><![CDATA[@import url(${LOBSTER_CSS}); a > b {}]]></svg:style></svg:defs>` +
-            `<svg:g><svg:style>@import url("${PLAYFAIR_CSS.replace('&', '&amp;')}");</svg:style></svg:g></svg:svg>`;
+            `<svg:g><svg:style>@import url("${PLAYFAIR_CSS.replaceAll('&', '&amp;')}");</svg:style></svg:g></svg:svg>`;
         expect(googleFontStylesheets(svg).sort()).toEqual([LOBSTER_CSS, PLAYFAIR_CSS].sort());
     });
 
@@ -100,7 +100,7 @@ describe('prepareSvgFonts', () => {
     it('fetches the imported fonts beside the SVG and writes a fontconfig file that adds them', async () => {
         serveFonts();
         const svgPath = await stage(
-            `<svg ${NS}><style>@import url("${LOBSTER_CSS}"); @import url("${PLAYFAIR_CSS.replace('&', '&amp;')}");</style></svg>`,
+            `<svg ${NS}><style>@import url("${LOBSTER_CSS}"); @import url("${PLAYFAIR_CSS.replaceAll('&', '&amp;')}");</style></svg>`,
         );
 
         const config = await prepareSvgFonts(svgPath, fontsDirectory());
@@ -146,7 +146,7 @@ describe('prepareSvgFonts', () => {
             return new Response('', { status: 503 });
         });
         const svgPath = await stage(
-            `<svg ${NS}><style>@import url("${LOBSTER_CSS}"); @import url("${PLAYFAIR_CSS.replace('&', '&amp;')}");</style></svg>`,
+            `<svg ${NS}><style>@import url("${LOBSTER_CSS}"); @import url("${PLAYFAIR_CSS.replaceAll('&', '&amp;')}");</style></svg>`,
         );
 
         expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeDefined();

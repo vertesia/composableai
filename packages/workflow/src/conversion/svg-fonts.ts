@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { log } from '@temporalio/activity';
-import * as csstree from 'css-tree';
+// The self-contained build: the main entry loads its syntax data from JSON files at run time, which a bundle that
+// inlines it does not carry (see css-tree-dist.d.ts).
+import * as csstree from 'css-tree/dist/csstree.esm';
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 
 /** The stylesheet host whose fonts are fetched: generated SVGs name their typefaces from Google Fonts. */
@@ -121,8 +123,8 @@ export async function prepareSvgFonts(
         const { size } = await fs.promises.stat(svgPath);
         if (size > SVG_FONT_MAX_SVG_BYTES) return undefined;
         const svg = await fs.promises.readFile(svgPath, 'utf8');
-        // Most SVGs import nothing: they are not parsed at all.
-        if (!svg.includes(FONT_STYLESHEET_ORIGIN)) return undefined;
+        // Most SVGs import no stylesheet: they are not parsed at all. Which imports count is decided below.
+        if (!/@import/i.test(svg)) return undefined;
         const stylesheets = googleFontStylesheets(svg);
         if (stylesheets.length === 0) return undefined;
 
