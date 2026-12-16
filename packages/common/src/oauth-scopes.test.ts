@@ -12,6 +12,15 @@ describe('getOAuthPermissionScopes', () => {
         expect(scopes).not.toContain(Permission.api_key_delete);
         expect(scopes).not.toContain(Permission.api_key_secret_read);
     });
+
+    it('does not offer organization administration', () => {
+        const scopes = getOAuthPermissionScopes();
+
+        expect(scopes).toContain(Permission.account_member);
+        expect(scopes).toContain(Permission.account_read);
+        expect(scopes).not.toContain(Permission.account_admin);
+        expect(scopes).not.toContain(Permission.account_write);
+    });
 });
 
 describe('parseOAuthScope', () => {

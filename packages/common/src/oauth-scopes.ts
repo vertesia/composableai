@@ -14,11 +14,13 @@ export function parseOAuthScope(scope: unknown): string[] {
 }
 
 /**
- * Permissions that are never grantable as an OAuth scope: they administer persistent credentials,
- * hand out secret material, or are internal to the platform's own consoles.
+ * Permissions that are never grantable as an OAuth scope: they administer the organization or persistent
+ * credentials, hand out secret material, or are internal to the platform's own consoles.
  */
 const NON_OAUTH_PERMISSION_SCOPES = new Set<Permission>([
     ...ACCOUNT_SCOPED_PERMISSIONS,
+    Permission.account_admin,
+    Permission.account_write,
     Permission.schedule_delegate,
     Permission.api_key_create,
     Permission.api_key_update,
