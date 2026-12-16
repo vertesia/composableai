@@ -76,7 +76,9 @@ export function eventSourceInitFor(
     EventSourceImpl: typeof EventSource,
     headers: Record<string, string>,
 ): EventSourceInit {
-    if (!packagedEventSource || EventSourceImpl !== packagedEventSource) return {};
+    // The fallback only while it is one: an application may install the same class as its global `EventSource`.
+    const fallback = typeof globalThis.EventSource !== 'function';
+    if (!fallback || !packagedEventSource || EventSourceImpl !== packagedEventSource) return {};
     const extra = Object.fromEntries(
         Object.entries(headers).filter(([name]) => !STREAM_REQUEST_OWN_HEADERS.has(name.toLowerCase())),
     );

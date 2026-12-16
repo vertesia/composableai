@@ -440,13 +440,16 @@ describe('eventSourceInitFor', () => {
         ]);
     });
 
-    it("leaves the options of any other EventSource as they were: a browser's own, or a polyfill it installs", async () => {
+    it("leaves the options of any global EventSource as they were: a browser's own, or a polyfill installed", async () => {
         const packaged = await EventSourceProvider();
         vi.stubGlobal('EventSource', TestEventSource);
         const installed = await EventSourceProvider();
 
         expect(installed).toBe(TestEventSource);
         expect(eventSourceInitFor(installed, { 'x-custom': 'secret' })).toEqual({});
+        vi.stubGlobal('EventSource', packaged);
+        expect(eventSourceInitFor(packaged, { 'x-custom': 'secret' })).toEqual({});
+        vi.unstubAllGlobals();
         expect(eventSourceInitFor(packaged, { 'x-custom': 'secret' })).toHaveProperty('fetch');
     });
 });
