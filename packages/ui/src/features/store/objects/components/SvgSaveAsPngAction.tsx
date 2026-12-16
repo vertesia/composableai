@@ -47,6 +47,8 @@ export function SvgSaveAsPngAction({ object }: SvgSaveAsPngActionProps) {
             const name = (object.name || object.content?.name || 'image').replace(/\.svg$/i, '').trim() || 'image';
             const created = await store.objects.create({
                 type: typeId || undefined,
+                // In the SVG's folder, beside it.
+                location: object.location,
                 content: new File([png], `${name}.png`, { type: 'image/png' }),
             });
             toast({ status: 'success', title: t('store.svgSavedAsPng'), duration: 3000 });

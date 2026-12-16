@@ -42,14 +42,16 @@ const PNG = new Blob(['png'], { type: 'image/png' });
 const object = {
     id: 'object-1',
     name: 'poster',
+    location: '/campaigns/summer',
     content: { type: 'image/svg+xml', name: 'poster.svg', source: 'gs://bucket/poster.svg', etag: 'etag-1' },
 } as unknown as ContentObject;
 
 async function saveWithType(type: 'confirm' | 'cancel') {
-    renderWithProviders(<SvgSaveAsPngAction object={object} />);
+    const view = renderWithProviders(<SvgSaveAsPngAction object={object} />);
     fireEvent.click(screen.getByRole('button', { name: 'Save as PNG image' }));
     await screen.findByText(/A PNG picture of this SVG is saved as a new document/);
     fireEvent.click(screen.getByRole('button', { name: type === 'confirm' ? 'Confirm' : 'Cancel' }));
+    return view;
 }
 
 describe('SvgSaveAsPngAction', () => {
@@ -68,8 +70,11 @@ describe('SvgSaveAsPngAction', () => {
         const [svg, options] = mocks.rasterizeSvg.mock.calls[0] as [Blob, unknown];
         expect(await svg.text()).toBe(STORED);
         expect(options).toEqual({ maxSide: 4096, embedFonts: true });
-        const [{ type, content }] = mocks.create.mock.calls[0] as [{ type?: string; content: File }];
+        const [{ type, location, content }] = mocks.create.mock.calls[0] as [
+            { type?: string; location?: string; content: File },
+        ];
         expect(type).toBeUndefined();
+        expect(location).toBe('/campaigns/summer');
         expect(content.name).toBe('poster.png');
         expect(content.type).toBe('image/png');
     });
@@ -93,6 +98,21 @@ describe('SvgSaveAsPngAction', () => {
             ),
         );
         expect(mocks.create).not.toHaveBeenCalled();
+        expect(mocks.navigate).not.toHaveBeenCalled();
+    });
+
+    it('starts no second save while one runs, and saves without navigating once the page is left', async () => {
+        let finish: (png: Blob) => void = () => undefined;
+        mocks.rasterizeSvg.mockReturnValue(new Promise<Blob>((resolve) => (finish = resolve)));
+        const view = await saveWithType('confirm');
+
+        await waitFor(() => expect(mocks.rasterizeSvg).toHaveBeenCalledTimes(1));
+        expect((screen.getByRole('button', { name: 'Save as PNG image' }) as HTMLButtonElement).disabled).toBe(true);
+
+        view.unmount();
+        finish(PNG);
+        await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
+        expect(mocks.rasterizeSvg).toHaveBeenCalledTimes(1);
         expect(mocks.navigate).not.toHaveBeenCalled();
     });
 });
