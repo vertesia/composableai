@@ -14,7 +14,10 @@ import {
     prepareSvgFonts,
     SVG_FONT_MAX_FILE_BYTES,
     SVG_FONT_MAX_FILES,
+    SVG_FONT_MAX_STYLE_CHARS,
+    SVG_FONT_MAX_STYLESHEETS,
     SVG_FONT_MAX_SVG_BYTES,
+    SVG_FONT_MAX_TAGS,
 } from './svg-fonts.js';
 
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
@@ -73,6 +76,7 @@ describe('prepareSvgFonts', () => {
         return svgPath;
     };
     const fontsDirectory = () => path.join(directory, 'fonts');
+    const systemConfig = () => path.join(directory, 'system-fonts.conf');
     const fetched = () => fetchMock.mock.calls.map(([input]) => String(input)).sort();
 
     beforeEach(async () => {
@@ -80,10 +84,14 @@ describe('prepareSvgFonts', () => {
         fetchMock.mockReset();
         vi.stubGlobal('fetch', fetchMock);
         vi.mocked(log.warn).mockClear();
+        // The system configuration the render's extends, wherever the tests run.
+        await fs.promises.writeFile(systemConfig(), '<fontconfig/>');
+        vi.stubEnv('FONTCONFIG_FILE', systemConfig());
     });
 
     afterEach(async () => {
         vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
         await cleanup();
     });
 
@@ -107,7 +115,8 @@ describe('prepareSvgFonts', () => {
 
         expect(config).toBe(path.join(directory, 'fonts.conf'));
         expect(fetched()).toEqual([LOBSTER_CSS, LOBSTER_TTF, PLAYFAIR_CSS, PLAYFAIR_TTF].sort());
-        for (const [, init] of fetchMock.mock.calls) expect(init).toMatchObject({ redirect: 'error' });
+        // safeFetch refuses redirects: it fetches with `manual` and rejects any response with a location.
+        for (const [, init] of fetchMock.mock.calls) expect(init).toMatchObject({ redirect: 'manual' });
         const fonts = (await fs.promises.readdir(fontsDirectory())).sort();
         expect(fonts).toEqual(['font-0.ttf', 'font-1.ttf']);
         const sizes = await Promise.all(
@@ -117,7 +126,7 @@ describe('prepareSvgFonts', () => {
 
         const conf = await fs.promises.readFile(config as string, 'utf8');
         expect(conf).toContain(`<dir>${fontsDirectory()}</dir>`);
-        expect(conf).toContain('<include ignore_missing="yes">/etc/fonts/fonts.conf</include>');
+        expect(conf).toContain(`<include ignore_missing="yes">${systemConfig()}</include>`);
         expect(conf).toContain(`<cachedir>${path.join(directory, 'fontconfig-cache')}</cachedir>`);
         // The fonts are out of the reach of the SVG, which rsvg-convert lets load files from its own directory only.
         expect(path.relative(path.dirname(svgPath), fontsDirectory()).startsWith('..')).toBe(true);
@@ -128,6 +137,75 @@ describe('prepareSvgFonts', () => {
         expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
         expect(await prepareSvgFonts(await stage(`<svg ${NS}><rect/></svg>`), fontsDirectory())).toBeUndefined();
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('fetches nothing where the system has no fontconfig configuration to extend', async () => {
+        serveFonts();
+        vi.stubEnv('FONTCONFIG_FILE', path.join(directory, 'missing.conf'));
+        const svgPath = await stage(`<svg ${NS}><style>@import url("${LOBSTER_CSS}");</style></svg>`);
+        expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('refuses a redirect', async () => {
+        fetchMock.mockResolvedValue(
+            new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }),
+        );
+        const svgPath = await stage(`<svg ${NS}><style>@import url("${LOBSTER_CSS}");</style></svg>`);
+        expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
+        expect(fetched()).toEqual([LOBSTER_CSS]);
+    });
+
+    it('fetches at most the stylesheet limit', async () => {
+        fetchMock.mockImplementation(async () => new Response(''));
+        const imports = Array.from(
+            { length: SVG_FONT_MAX_STYLESHEETS + 5 },
+            (_, index) => `@import url("https://fonts.googleapis.com/css2?family=F${index}");`,
+        ).join('');
+        await prepareSvgFonts(await stage(`<svg ${NS}><style>${imports}</style></svg>`), fontsDirectory());
+        expect(fetchMock).toHaveBeenCalledTimes(SVG_FONT_MAX_STYLESHEETS);
+    });
+
+    it('parses no stylesheets over the size limit', async () => {
+        serveFonts();
+        const svgPath = await stage(
+            `<svg ${NS}><style>@import url("${LOBSTER_CSS}");</style><style>/*${'x'.repeat(SVG_FONT_MAX_STYLE_CHARS)}*/</style></svg>`,
+        );
+        expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('parses no SVG with more tags than the limit', async () => {
+        serveFonts();
+        const svgPath = await stage(
+            `<svg ${NS}><style>@import url("${LOBSTER_CSS}");</style>${'<g/>'.repeat(SVG_FONT_MAX_TAGS)}</svg>`,
+        );
+        expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
+        expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps the fonts fetched before the time limit, and warns about the others', async () => {
+        const timeout = new AbortController();
+        const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+        fetchMock.mockImplementation(async (input, init) => {
+            const url = String(input);
+            if (url === LOBSTER_CSS) {
+                return new Response(face('Lobster', LOBSTER_TTF) + face('Playfair Display', PLAYFAIR_TTF));
+            }
+            if (url === LOBSTER_TTF) return new Response(new Uint8Array([1]));
+            // The second font is still on its way, after the first was written, when the time is up.
+            await new Promise((resolve) => setTimeout(resolve, 20));
+            timeout.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+            throw init?.signal?.reason;
+        });
+        try {
+            const svgPath = await stage(`<svg ${NS}><style>@import url("${LOBSTER_CSS}");</style></svg>`);
+            expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeDefined();
+            expect(await fs.promises.readdir(fontsDirectory())).toEqual(['font-0.ttf']);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+        } finally {
+            timeoutSpy.mockRestore();
+        }
     });
 
     it('reads no SVG over the size limit', async () => {
@@ -168,6 +246,24 @@ describe('prepareSvgFonts', () => {
         );
         expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
         expect(log.warn).toHaveBeenCalled();
+
+        // Without a length, the font is streamed until it is over the limit; what was written is removed.
+        fetchMock.mockReset();
+        fetchMock.mockImplementation(async (input) =>
+            String(input) === LOBSTER_CSS
+                ? new Response(face('Lobster', LOBSTER_TTF))
+                : new Response(
+                      new ReadableStream({
+                          start(controller) {
+                              controller.enqueue(new Uint8Array(SVG_FONT_MAX_FILE_BYTES));
+                              controller.enqueue(new Uint8Array(1));
+                              controller.close();
+                          },
+                      }),
+                  ),
+        );
+        expect(await prepareSvgFonts(svgPath, fontsDirectory())).toBeUndefined();
+        expect(await fs.promises.readdir(fontsDirectory())).toEqual([]);
     });
 
     it('fetches at most the file limit', async () => {

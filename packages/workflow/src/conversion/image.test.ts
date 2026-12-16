@@ -633,6 +633,10 @@ describe('Vector and transparent renditions', () => {
                 `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><style>@import url("${css}");` +
                     ' text { font-family: Lobster; }</style><text y="15">Hi</text></svg>',
             );
+            // A system configuration for the render's to extend, wherever the tests run.
+            const systemConfig = path.join(path.dirname(input), 'system-fonts.conf');
+            fs.writeFileSync(systemConfig, '<fontconfig/>');
+            vi.stubEnv('FONTCONFIG_FILE', systemConfig);
 
             const output = await imageResizer(input, 40, 'png', false, false, 'RGB', { inputType: 'image/svg+xml' });
 
@@ -648,6 +652,7 @@ describe('Vector and transparent renditions', () => {
             fs.rmSync(output);
         } finally {
             vi.unstubAllGlobals();
+            vi.unstubAllEnvs();
         }
     });
 
