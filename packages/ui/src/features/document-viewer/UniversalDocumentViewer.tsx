@@ -3,6 +3,7 @@ import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer, type MarkdownRendererProps, XMLViewer } from '@vertesia/ui/widgets';
 import { AlertCircleIcon, FileIcon, ImageIcon, Loader2Icon } from 'lucide-react';
 import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { SvgFrame } from '../media-viewer/SvgFrame.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
 import { useBrowserFileUrl } from './useBrowserFileUrl.js';
 
@@ -115,6 +116,15 @@ function isImage(context: UniversalDocumentViewerContext): boolean {
         context.contentType?.startsWith('image/') ||
         ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(context.extension)
     );
+}
+
+/**
+ * An SVG is read as text and shown as a document: as an image, a browser loads none of the fonts it names.
+ * A given content type decides, so that an SVG's source shown as text is not drawn.
+ */
+function isSvg(context: UniversalDocumentViewerContext): boolean {
+    const type = context.contentType?.split(';', 1)[0].trim().toLowerCase();
+    return type ? type === 'image/svg+xml' : context.extension === 'svg';
 }
 
 function isHtml(context: UniversalDocumentViewerContext): boolean {
@@ -570,8 +580,12 @@ export function UniversalDocumentViewer({
     const selectedCustomRenderer = renderers.find((renderer) => renderer.canRender(baseContext));
     const needsText =
         !selectedCustomRenderer &&
-        (isMarkdown(baseContext) || isHtml(baseContext) || isXml(baseContext) || isCodeOrText(baseContext));
-    const needsUrl = !selectedCustomRenderer && (isPdf(baseContext) || isImage(baseContext));
+        (isSvg(baseContext) ||
+            isMarkdown(baseContext) ||
+            isHtml(baseContext) ||
+            isXml(baseContext) ||
+            isCodeOrText(baseContext));
+    const needsUrl = !selectedCustomRenderer && !isSvg(baseContext) && (isPdf(baseContext) || isImage(baseContext));
     const converterContext: UniversalDocumentConverterContext = {
         source,
         fileName,
@@ -689,6 +703,8 @@ export function UniversalDocumentViewer({
         body = renderWithCustomRenderer(selectedCustomRenderer, context);
     } else if ((isPdf(context) || rendition?.contentType === 'application/pdf') && context.url) {
         body = <SimplePdfViewer url={context.url} className="h-full" />;
+    } else if (isSvg(context) && context.content !== undefined) {
+        body = <SvgDocumentPreview xml={context.content} fileName={fileName} />;
     } else if (isImage(context) && context.url) {
         body = (
             <div className="flex h-full min-h-0 items-center justify-center overflow-auto bg-muted/10 p-3">
@@ -748,6 +764,26 @@ export function UniversalDocumentViewer({
                 </div>
             )}
             <div className={cn('min-h-0 flex-1 overflow-auto', bodyClassName)}>{body}</div>
+        </div>
+    );
+}
+
+/** An SVG drawn as a document, or as a plain image when it is not one `SvgFrame` can show. */
+function SvgDocumentPreview({ xml, fileName }: { xml: string; fileName: string }) {
+    const [unusable, setUnusable] = useState(false);
+    const onError = useCallback(() => setUnusable(true), []);
+    const imageUrl = useMemo(
+        () => (unusable ? URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' })) : undefined),
+        [unusable, xml],
+    );
+    useEffect(() => () => (imageUrl ? URL.revokeObjectURL(imageUrl) : undefined), [imageUrl]);
+    return (
+        <div className="flex h-full min-h-0 items-center justify-center overflow-auto bg-muted/10 p-3">
+            {imageUrl ? (
+                <img src={imageUrl} alt={fileName} className="max-h-full max-w-full rounded-md object-contain" />
+            ) : (
+                <SvgFrame xml={xml} title={fileName} className="max-h-full rounded-md" onError={onError} />
+            )}
         </div>
     );
 }

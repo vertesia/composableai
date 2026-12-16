@@ -14,5 +14,6 @@ export * from './SearchScopeSelect';
 export * from './SelectDocument';
 export * from './SelectDocumentModal';
 export * from './SharedFromBadge';
+export type { SvgEditorComponent, SvgEditorProps } from './SvgEditAction';
 export * from './useDownloadFile';
 export * from './VectorSearchWidget';
