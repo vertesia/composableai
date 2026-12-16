@@ -1,7 +1,7 @@
 import { ApiVersions, ExecutionRunStatus } from '@vertesia/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
-import { executeInteractionByName } from './execute.js';
+import { eventSourceInitFor, executeInteractionByName } from './execute.js';
 
 class TestEventSource extends EventTarget {
     static instances: TestEventSource[] = [];
@@ -391,5 +391,29 @@ describe('executeInteractionAsync retries', () => {
 
         await client.interactions.executeAsync({ type: 'interaction', interaction: 'Summarize' });
         expect(bodies).toHaveLength(2);
+    });
+});
+
+describe('eventSourceInitFor', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it("sends the client's own headers with a stream request, but not the ones the stream sets itself", async () => {
+        const fetch = vi.fn(async () => new Response(''));
+        vi.stubGlobal('fetch', fetch);
+        const init = eventSourceInitFor({
+            accept: 'application/json',
+            'accept-encoding': 'br',
+            authorization: 'Bearer token',
+            'user-agent': 'my-agent/1.0',
+            'x-custom': 'value',
+        }) as unknown as { fetch: (url: string, init: { headers: Record<string, string> }) => Promise<Response> };
+
+        await init.fetch('https://api.test/stream', { headers: { Accept: 'text/event-stream' } });
+
+        expect(fetch).toHaveBeenCalledWith('https://api.test/stream', {
+            headers: { 'user-agent': 'my-agent/1.0', 'x-custom': 'value', Accept: 'text/event-stream' },
+        });
     });
 });

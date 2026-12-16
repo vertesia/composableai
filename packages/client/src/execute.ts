@@ -52,6 +52,25 @@ export type ExecuteInteractionRequestOptions = Omit<IRequestParams, 'reader' | '
     query?: ExecuteNamedInteractionQuery;
 };
 
+/** Client headers a stream request does not take: the stream sets its own `Accept`, and carries its token in the URL. */
+const STREAM_REQUEST_OWN_HEADERS = new Set(['accept', 'accept-encoding', 'authorization', 'content-type']);
+
+/**
+ * The `EventSource` options of a stream a client opens, so its request carries the client's headers (`withHeaders`,
+ * such as a `User-Agent`) like the client's other requests. A browser's `EventSource` cannot set headers and ignores
+ * this option; the `eventsource` package used outside the browser sends them through its `fetch` option.
+ */
+export function eventSourceInitFor(headers: Record<string, string>): EventSourceInit {
+    const extra = Object.fromEntries(
+        Object.entries(headers).filter(([name]) => !STREAM_REQUEST_OWN_HEADERS.has(name.toLowerCase())),
+    );
+    const init = {
+        fetch: (url: string | URL, request: { headers?: Record<string, string> } & RequestInit) =>
+            globalThis.fetch(url, { ...request, headers: { ...extra, ...request.headers } }),
+    };
+    return init as EventSourceInit;
+}
+
 export async function EventSourceProvider(): Promise<typeof EventSource> {
     if (typeof globalThis.EventSource === 'function') {
         return globalThis.EventSource;
@@ -188,7 +207,7 @@ function handleStreaming<P>(
                     }
                     streamUrl.searchParams.set('access_token', bearerToken.split(' ')[1]);
 
-                    const sse = new EventSourceImpl(streamUrl.href);
+                    const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(client.headers));
                     let opened = false;
                     sse.addEventListener('open', () => {
                         opened = true;

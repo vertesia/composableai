@@ -56,7 +56,7 @@ import {
     type WorkflowToolParametersQuery,
 } from '@vertesia/common';
 import type { VertesiaClient } from '../client.js';
-import { EventSourceProvider } from '../execute.js';
+import { EventSourceProvider, eventSourceInitFor } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
@@ -664,7 +664,7 @@ export class AgentsApi extends ApiTopic {
                 }
 
                 if (isClosed) return;
-                const sse = new EventSourceImpl(streamUrl.href);
+                const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(this.client.headers));
                 currentSse = sse;
                 interval = setInterval(() => {}, 1000);
 
@@ -779,7 +779,7 @@ export class AgentsApi extends ApiTopic {
         streamUrl.searchParams.set('access_token', token);
 
         return new Promise<void>((resolve, reject) => {
-            const sse = new EventSourceImpl(streamUrl.href);
+            const sse = new EventSourceImpl(streamUrl.href, eventSourceInitFor(this.client.headers));
             let abortHandler: (() => void) | null = null;
 
             const cleanup = () => {
