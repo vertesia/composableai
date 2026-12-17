@@ -1770,6 +1770,8 @@ export type McpOAuthTokenResponse = {
 };
 export type McpOAuthConnectResponse = {
     success: boolean;
+    app_install_id?: string | undefined;
+    collection_id?: string | undefined;
     missing_scope?: string | undefined;
 };
 export type McpOAuthExchangePayload = {

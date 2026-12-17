@@ -703,6 +703,22 @@ export const McpOAuthExchangePayloadSchema = z
 export const McpOAuthConnectResponseSchema = z
     .strictObject({
         success: z.boolean(),
+        app_install_id: z
+            .string()
+            .meta({
+                description:
+                    'The app installation the authorization connected, so a caller that kept only the state can ' +
+                    "tell which connection completed. Absent for an OAuth provider's own authorization flow.",
+            })
+            .optional(),
+        collection_id: z
+            .string()
+            .meta({
+                description:
+                    'The MCP collection of that installation the authorization connected. Absent when ' +
+                    '`app_install_id` is.',
+            })
+            .optional(),
         missing_scope: z
             .string()
             .meta({
