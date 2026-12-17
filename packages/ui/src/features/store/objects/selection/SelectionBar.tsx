@@ -71,6 +71,7 @@ function SelectionBarContent({
                 return (
                     <ListSelectionAction
                         key={action.id}
+                        destructive={action.destructive}
                         onClick={(event) => void context.run(action.id, { anchor: event.currentTarget })}
                     >
                         {Icon && <Icon />}
