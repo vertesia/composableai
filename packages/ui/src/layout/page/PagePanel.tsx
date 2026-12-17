@@ -1,21 +1,14 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
-import {
-    type KeyboardEvent,
-    type ReactNode,
-    type PointerEvent as ReactPointerEvent,
-    useEffect,
-    useRef,
-    useState,
-} from 'react';
+import { type KeyboardEvent, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef } from 'react';
 import { PanelContext } from './PanelContext.js';
 import {
     clampPanelWidth,
-    DEFAULT_PANEL_WIDTH,
     MIN_PANEL_WIDTH,
     maxPanelWidth,
     panelWidthAfterDrag,
     panelWidthAfterKey,
 } from './panelWidth.js';
+import { setPanelWidth, usePagePanelWidth } from './panelWidthStore.js';
 
 /** The widest the panel may be in its page layout (the window before it is mounted). */
 function maxWidthFor(panel: HTMLElement | null): number {
@@ -34,7 +27,8 @@ interface PagePanelProps {
  * Placed by `PageLayout`: it takes the full height of the page, next to the page header and body,
  * which narrow and stay usable. It scrolls on its own (`PanelBody`).
  *
- * - Resized by dragging its left edge, or with the arrow keys on that edge.
+ * - Resized by dragging its left edge, or with the arrow keys on that edge. The width is kept: the next panel,
+ *   on any page and visit, opens at it (`usePagePanelWidth`).
  * - Opening it leaves the focus where it is (the list that opened it keeps the keyboard).
  * - Escape closes it from anywhere on the page, except from a menu, a list box or a dialog, which
  *   close themselves first. If the focus was inside, it goes back to where it was before entering.
@@ -44,12 +38,9 @@ interface PagePanelProps {
 export function PagePanel({ children, onClose }: PagePanelProps) {
     const { t } = useUITranslation();
     const panelRef = useRef<HTMLElement>(null);
-    const [width, setWidth] = useState(DEFAULT_PANEL_WIDTH);
-
-    // On a narrow page, the default width would leave the page too little room.
-    useEffect(() => {
-        setWidth((current) => clampPanelWidth(current, maxWidthFor(panelRef.current)));
-    }, []);
+    // The width the user last gave a panel, fitted to this page: a narrow one keeps room for its own content, without
+    // changing the width kept for wider pages.
+    const width = clampPanelWidth(usePagePanelWidth(), maxWidthFor(panelRef.current));
 
     // The last element focused outside the panel: where the focus goes back if the panel closes with it.
     const lastOutside = useRef<HTMLElement | null>(null);
@@ -91,7 +82,9 @@ export function PagePanel({ children, onClose }: PagePanelProps) {
         const startWidth = width;
         const rightToLeft = isRightToLeft(handle);
         const onMove = (move: PointerEvent) =>
-            setWidth(panelWidthAfterDrag(startWidth, startX, move.clientX, rightToLeft, maxWidthFor(panelRef.current)));
+            setPanelWidth(
+                panelWidthAfterDrag(startWidth, startX, move.clientX, rightToLeft, maxWidthFor(panelRef.current)),
+            );
         const onEnd = () => {
             handle.removeEventListener('pointermove', onMove);
             handle.removeEventListener('pointerup', onEnd);
@@ -107,7 +100,7 @@ export function PagePanel({ children, onClose }: PagePanelProps) {
         const next = panelWidthAfterKey(width, event.key, rightToLeft, maxWidthFor(panelRef.current));
         if (next === undefined) return;
         event.preventDefault();
-        setWidth(next);
+        setPanelWidth(next);
     };
 
     const maxWidth = maxWidthFor(panelRef.current);

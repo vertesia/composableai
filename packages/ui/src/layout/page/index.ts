@@ -20,8 +20,8 @@ export { PanelBody } from './PanelBody.js';
 export { PanelHeader } from './PanelHeader.js';
 export { PanelSection } from './PanelSection.js';
 export { PanelTitle } from './PanelTitle.js';
-// The width a `PagePanel` opens at: a column beside it can take the same, so the two read as one system.
-export { DEFAULT_PANEL_WIDTH } from './panelWidth.js';
+// The width of the side panel as the user left it: a column taking its place can take the same.
+export { usePagePanelWidth } from './panelWidthStore.js';
 export { PropertyItem } from './PropertyItem.js';
 export { type PropertyLink, PropertyLinks } from './PropertyLinks.js';
 export { PropertyList } from './PropertyList.js';

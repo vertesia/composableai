@@ -15,11 +15,13 @@ interface PageLayoutProps {
  * header and the body stay the same elements with or without a panel, so opening one does not
  * reset the page (list state, scroll position).
  *
- * No styling props: a page that needs one shows a missing component, not a missing option.
+ * No styling props: a page that needs one shows a missing component, not a missing option. Its slot
+ * (`page-layout`) lets a part of the page react to an open panel, as a details column that steps aside.
  */
 export function PageLayout({ children }: PageLayoutProps) {
     return (
         <div
+            data-slot="page-layout"
             className={cn(
                 'grid h-full min-h-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)]',
                 '[&>[data-slot=page-header]]:col-start-1 [&>[data-slot=page-header]]:row-start-1',
