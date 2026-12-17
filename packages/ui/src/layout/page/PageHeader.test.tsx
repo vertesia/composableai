@@ -7,12 +7,16 @@ import { PageBreadcrumbs } from './PageBreadcrumbs.js';
 import { PageHeader } from './PageHeader.js';
 import { PageMeta } from './PageMeta.js';
 
+const navigate = vi.fn();
 vi.mock('@vertesia/ui/router', () => ({
     NavLink: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
+    useNavigate: () => navigate,
 }));
 
 afterEach(() => {
     cleanup();
+    navigate.mockClear();
+    window.history.replaceState(null, '', '/');
 });
 
 describe('PageBreadcrumbs', () => {
@@ -41,6 +45,24 @@ describe('PageBreadcrumbs', () => {
         await userEvent.setup().click(screen.getByRole('button', { name: 'Show the full path' }));
         expect(screen.getByText('Bird Photo')).toBeTruthy();
         expect(screen.getByText('Objects')).toBeTruthy();
+    });
+
+    it('follows the pages passed through, then the current page; a click goes back to one', async () => {
+        window.history.replaceState(
+            { historyChain: [{ title: 'Collections', href: '/store/collections' }] },
+            '',
+            '/store/objects/1',
+        );
+        renderWithProviders(
+            <PageBreadcrumbs items={[{ label: 'Objects', href: '/objects' }, { label: 'report.pdf' }]} />,
+        );
+        const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+        // The declared parent gives way to the page passed through.
+        expect(within(nav).queryByRole('link', { name: 'Objects' })).toBeNull();
+        expect(within(nav).getByText('report.pdf').getAttribute('aria-current')).toBe('page');
+
+        await userEvent.setup().click(within(nav).getByRole('link', { name: 'Collections' }));
+        expect(navigate).toHaveBeenCalledWith('/store/collections', { stepsBack: 1 });
     });
 });
 

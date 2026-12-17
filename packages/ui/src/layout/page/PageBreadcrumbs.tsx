@@ -1,7 +1,8 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { NavLink } from '@vertesia/ui/router';
+import { NavLink, useNavigate } from '@vertesia/ui/router';
 import { ChevronRight, Home } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
+import { type BreadcrumbTrailItem, breadcrumbTrail, readHistoryChain } from './breadcrumbTrail.js';
 
 export interface PageBreadcrumbItem {
     label: ReactNode;
@@ -10,7 +11,11 @@ export interface PageBreadcrumbItem {
 }
 
 interface PageBreadcrumbsProps {
-    /** The page's place in the hierarchy, after the project home, ending with the current page. */
+    /**
+     * The page's place in the hierarchy, after the project home, ending with the current page. Shown as it is on a
+     * direct link; after navigation in the app, only its last item (the current page) follows the pages passed
+     * through.
+     */
     items: PageBreadcrumbItem[];
     /** Where the home icon leads: the app's home. The Studio dashboard by default. */
     homeHref?: string;
@@ -19,9 +24,9 @@ interface PageBreadcrumbsProps {
 /** Beyond this many items (after home), the middle ones collapse into "…". */
 const MAX_VISIBLE_ITEMS = 3;
 
-type Crumb = { item: PageBreadcrumbItem; index: number } | 'collapsed';
+type Crumb = { item: BreadcrumbTrailItem; index: number } | 'collapsed';
 
-function visibleCrumbs(items: PageBreadcrumbItem[], expanded: boolean): Crumb[] {
+function visibleCrumbs(items: BreadcrumbTrailItem[], expanded: boolean): Crumb[] {
     const all = items.map((item, index) => ({ item, index }));
     if (expanded || items.length <= MAX_VISIBLE_ITEMS) return all;
     return [all[0], 'collapsed', ...all.slice(-(MAX_VISIBLE_ITEMS - 1))];
@@ -29,15 +34,23 @@ function visibleCrumbs(items: PageBreadcrumbItem[], expanded: boolean): Crumb[] 
 
 /**
  * Where the page sits in the app, shown on every page above the `PageTitle` so the title is always
- * at the same height. Built from the hierarchy the page declares, never from the browsing history.
+ * at the same height. Dynamic, as the platform's breadcrumbs: the pages the user went through to reach this
+ * one (Collection → Object, Agent → Prompt), each named by its title, then the current page; a click on one goes
+ * back to it. On a direct link, with no pages passed through, the hierarchy the page declares (`items`).
  *
  * Always starts with the app's home (`homeHref`, the dashboard). The last item is the current page: not a
  * link, marked `aria-current="page"`. Always one line: long items are truncated, and in a deep
- * hierarchy the middle items collapse into a "…" button that shows them.
+ * trail the middle items collapse into a "…" button that shows them.
  */
-export function PageBreadcrumbs({ items, homeHref = '/studio/dashboard' }: PageBreadcrumbsProps) {
+export function PageBreadcrumbs({ items: declared, homeHref = '/studio/dashboard' }: PageBreadcrumbsProps) {
     const { t } = useUITranslation();
+    const navigate = useNavigate();
     const [expanded, setExpanded] = useState(false);
+    // Read on each render: the page renders again on every navigation, which changes the chain.
+    const items = breadcrumbTrail(
+        typeof window === 'undefined' ? undefined : readHistoryChain(window.history.state),
+        declared,
+    );
 
     return (
         <nav aria-label={t('layout.breadcrumb')} className="mb-1 min-w-0">
@@ -69,6 +82,21 @@ export function PageBreadcrumbs({ items, homeHref = '/studio/dashboard' }: PageB
                                     <span aria-current={crumb.index === items.length - 1 ? 'page' : undefined}>
                                         {crumb.item.label}
                                     </span>
+                                ) : crumb.item.stepsBack ? (
+                                    // A page passed through: back to it, the chain shortened as the Back button
+                                    // would. Its href (a full app path) still opens it in a new tab.
+                                    <a
+                                        href={crumb.item.href}
+                                        className="hover:text-foreground"
+                                        onClick={(event) => {
+                                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0)
+                                                return;
+                                            event.preventDefault();
+                                            navigate(crumb.item.href ?? '/', { stepsBack: crumb.item.stepsBack });
+                                        }}
+                                    >
+                                        {crumb.item.label}
+                                    </a>
                                 ) : (
                                     <NavLink href={crumb.item.href} className="hover:text-foreground">
                                         {crumb.item.label}

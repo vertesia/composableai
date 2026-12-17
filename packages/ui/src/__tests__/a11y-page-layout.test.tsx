@@ -28,6 +28,7 @@ import { renderWithProviders } from './test-utils.js';
 vi.mock('@vertesia/ui/router', () => ({
     NavLink: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
     usePageTitle: vi.fn(),
+    useNavigate: () => vi.fn(),
 }));
 
 afterEach(() => {
