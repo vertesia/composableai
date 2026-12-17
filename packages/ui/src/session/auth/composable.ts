@@ -240,8 +240,10 @@ export async function fetchComposableToken(
                     Authorization: `Bearer ${idToken}`,
                     'Content-Type': 'application/json',
                 },
-                // An older Studio reads no body and applies its provider rule alone.
-                ...(inviteSecret ? { body: JSON.stringify({ invite_secret: inviteSecret }) } : {}),
+                body:
+                    accountId || projectId || inviteSecret
+                        ? JSON.stringify({ account_id: accountId, project_id: projectId, invite_secret: inviteSecret })
+                        : undefined,
             });
 
             if (ensureResponse.status === 412) {
