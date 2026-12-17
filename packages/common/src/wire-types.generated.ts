@@ -1031,6 +1031,7 @@ export type AppMcpProfile = {
 export type AppManifestData = {
     parameters?: Record<string, McpConnectionParameter> | undefined;
     oauth_scopes?: string[] | undefined;
+    additional_apps?: string[] | undefined;
     oauth_client?: AppOAuthClientConfig | undefined;
     name: string;
     visibility: 'public' | 'private' | 'vertesia';
@@ -1063,6 +1064,7 @@ export type AppManifestData = {
 export type UpdateAppPayload = {
     parameters?: Record<string, McpConnectionParameter> | undefined;
     oauth_scopes?: string[] | undefined;
+    additional_apps?: string[] | undefined;
     oauth_client?: AppOAuthClientConfig | undefined;
     name: string;
     visibility: 'public' | 'private' | 'vertesia';
@@ -1362,6 +1364,7 @@ export type RenderingTemplateDefinitionRef = {
 };
 export type AppManifest = {
     parameters?: Record<string, McpConnectionParameter> | undefined;
+    additional_apps?: string[] | undefined;
     oauth_scopes?: string[] | undefined;
     oauth_client?: AppOAuthClientConfig | undefined;
     edit_revision: number;
