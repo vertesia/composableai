@@ -21887,6 +21887,14 @@
       "success": {
         "type": "boolean"
       },
+      "app_install_id": {
+        "type": "string",
+        "description": "The app installation the authorization connected, so a caller that kept only the state can tell which connection completed. Absent for an OAuth provider's own authorization flow."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "The MCP collection of that installation the authorization connected. Absent when `app_install_id` is."
+      },
       "missing_scope": {
         "type": "string",
         "description": "After a reconnect that asked for a scope the server had refused a call for: the part of that scope the authorization server did not grant. The account may lack the permission, or an administrator may need to consent to it."
@@ -21967,10 +21975,17 @@
       },
       "scope_mode": {
         "$ref": "#/components/schemas/McpStepUpScopeMode"
+      },
+      "callback": {
+        "type": "string",
+        "enum": [
+          "external"
+        ],
+        "description": "Use the secondary callback URL configured by the deployment operator."
       }
     },
     "additionalProperties": false,
-    "description": "Optional step-up parameters for authorizing a remote MCP connection again."
+    "description": "Optional step-up parameters and callback selection for a remote MCP authorization."
   },
   "McpStepUpOutcome": {
     "type": "string",

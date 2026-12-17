@@ -1770,6 +1770,8 @@ export type McpOAuthTokenResponse = {
 };
 export type McpOAuthConnectResponse = {
     success: boolean;
+    app_install_id?: string | undefined;
+    collection_id?: string | undefined;
     missing_scope?: string | undefined;
 };
 export type McpOAuthExchangePayload = {
@@ -1788,6 +1790,7 @@ export type AuthorizeRemoteMcpConnectionQuery = {
     required_scope?: string | undefined;
     refused_tool?: string | undefined;
     scope_mode?: McpStepUpScopeMode | undefined;
+    callback?: 'external' | undefined;
 };
 /** What became of a step-up recorded on a user's remote MCP grant. */
 export type McpStepUpOutcome = 'used' | 'refused_again';
