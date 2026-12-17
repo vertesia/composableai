@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { beforeAll, describe, expect, expectTypeOf, it } from 'vitest';
 import { buildApiSchemaComponents, bundleCanonicalComponent } from '../api-schemas/registry.js';
 import { AppManifestDataJsonSchema } from '../app-manifest-schema.generated.js';
 import type { ProcessDefinition } from '../store/process.js';
@@ -26,20 +26,25 @@ describe('runtime contract component types', () => {
 });
 
 describe('api-contract components artifact', () => {
+    let canonicalComponents: ReturnType<typeof buildApiSchemaComponents>;
+
+    beforeAll(() => {
+        // Both artifact checks use the same fresh emission. Building the full registry is CPU-heavy
+        // under parallel CI, so give setup the existing registry check's budget and do it only once.
+        canonicalComponents = buildApiSchemaComponents();
+    }, 30_000);
+
     it('matches the Zod registry exactly', { timeout: 30_000 }, () => {
         // Fails when an API schema was edited without re-running the generator, and equally when the
         // artifact was regenerated but not committed — a CI checkout then has new Zod against old JSON.
-        // Rebuilding the full registry is CPU-heavy and can exceed Vitest's default timeout under parallel CI.
         expect(
             ApiSchemaComponents,
             'components.generated.json is stale — run `pnpm run gen:schemas` in packages/common',
-        ).toEqual(buildApiSchemaComponents());
+        ).toEqual(canonicalComponents);
     });
 
     it('keeps every browser manifest field and nested definition aligned with the canonical schema', () => {
-        expect(AppManifestDataJsonSchema).toEqual(
-            bundleCanonicalComponent('AppManifestData', buildApiSchemaComponents()),
-        );
+        expect(AppManifestDataJsonSchema).toEqual(bundleCanonicalComponent('AppManifestData', canonicalComponents));
     });
 
     it('round-trips through JSON without loss', () => {
