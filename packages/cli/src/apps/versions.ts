@@ -12,7 +12,7 @@ import { findApp, followAppBuild, PROMOTION_NOTE } from './commands.js';
 import { readJsonInput } from './inputs.js';
 
 const VERSION_TARGETS: readonly AppVersionTarget[] = ['static', 'service'];
-const RECORD_ID_HINT = 'Pass the version record id (the `id` field of `apps versions list <appId>`).';
+const RECORD_ID_HINT = 'Pass the version record id (the `id` field of `apps builder versions list <appId>`).';
 
 type BuildOptions = { sourceRef?: string; target?: string; title?: string; follow?: boolean };
 type LaunchOptions = { project?: string; settings?: string; settingsFile?: string };

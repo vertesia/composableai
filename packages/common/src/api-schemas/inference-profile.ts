@@ -2,6 +2,7 @@ import { ModelOptionsSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
 import { AgentA2AOptionsSchema } from './agent-a2a.js';
 import { AgentBudgetConfigurationSchema } from './agent-budget.js';
+import { ModionModelRoutingMetadataSchema } from './environment.js';
 
 export const InferenceProfileIdSchema = z
     .string()
@@ -58,6 +59,7 @@ export const InferenceProfileSchema = z
                     'two after the switch. Absent means none.',
             })
             .optional(),
+        routing: ModionModelRoutingMetadataSchema.optional(),
     })
     .meta({
         id: 'InferenceProfile',

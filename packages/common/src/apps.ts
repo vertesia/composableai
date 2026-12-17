@@ -238,6 +238,7 @@ export const APP_VANITY_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 export type AppVanityName = Wire.AppVanityName;
 export type AppVanityNameRecord = Wire.AppVanityNameRecord;
 export type DeleteAppVanityNameResponse = Wire.DeleteAppVanityNameResponse;
+export type SetAppVanityNamePayload = Wire.SetAppVanityNamePayload;
 
 export type AppVersionRecord = Wire.AppVersionRecord;
 
@@ -337,6 +338,8 @@ export type AppScaffoldDevelopmentTaskRequest = Wire.AppScaffoldDevelopmentTaskR
 export type AppScaffoldDevelopmentTask = Wire.AppScaffoldDevelopmentTask;
 
 export type AppGithubConfiguration = Wire.AppGithubConfiguration;
+/** Short-lived source credentials; fetch a new token after expiry, with authorization checked again. */
+export type AppGithubSourceToken = Wire.AppGithubSourceToken;
 export type StartAppGithubAuthorizationResponse = Wire.StartAppGithubAuthorizationResponse;
 export type ExchangeAppGithubAuthorizationRequest = Wire.ExchangeAppGithubAuthorizationRequest;
 export type AppGithubRepositoriesQuery = Wire.AppGithubRepositoriesQuery;

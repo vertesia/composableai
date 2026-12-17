@@ -96,7 +96,7 @@ describe('developmentTaskLines', () => {
             'Task: blocked (The checks could not run.)',
             'Checks that failed: Automated tests (unit tests)',
             "Site: No version has been built from this task's work yet.",
-            'Next: to try again, run: apps development-tasks start site blog --build-version --prompt "<what to change>"',
+            'Next: to try again, run: apps builder development-tasks start site blog --build-version --prompt "<what to change>"',
             'Run: ended (the run doing the work: process-1)',
             "Conversation: open. Read the App Builder's replies: agents messages agent-run-1; " +
                 'message it: agents message agent-run-1 "<message>"',
@@ -120,7 +120,7 @@ describe('developmentTaskLines', () => {
             'site',
         );
         expect(lines).toContain(
-            'Next: start the task again with the same request: apps development-tasks start site blog ' +
+            'Next: start the task again with the same request: apps builder development-tasks start site blog ' +
                 `--build-version --prompt 'A blog with "ten fish" ratings'`,
         );
         expect(lines.join('\n')).not.toContain('<what to change>');
@@ -219,7 +219,7 @@ describe('developmentTaskLines', () => {
             'site',
         );
         expect(lines).toContain(
-            '  or build a version from the saved work as it is: apps versions build site --source-ref agent/blog',
+            '  or build a version from the saved work as it is: apps builder versions build site --source-ref agent/blog',
         );
     });
 
@@ -237,7 +237,9 @@ describe('developmentTaskLines', () => {
             },
             'site',
         );
-        expect(lines).toContain('Next: to make it the version end users get, run: apps versions promote record-2');
+        expect(lines).toContain(
+            'Next: to make it the version end users get, run: apps builder versions promote record-2',
+        );
         // Whether promotion can be undone, said where the customer is told to promote.
         expect(lines.join('\n')).toMatch(/To go back, promote another one, such as the version promoted before/);
     });

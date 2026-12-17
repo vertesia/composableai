@@ -8,6 +8,7 @@
  *   `?templates`→ 'templates'     (collection)
  *   `?prompt`  → 'prompt'
  *   `?raw`     → 'raw'
+ *   `.wasm`    → 'wasm'           (a compiled WebAssembly.Module)
  */
 
 import { promptTransformer } from '../core/transformers/prompt.js';
@@ -16,6 +17,7 @@ import { skillTransformer } from '../core/transformers/skill.js';
 import { skillCollectionTransformer } from '../core/transformers/skill-collection.js';
 import { templateTransformer } from '../core/transformers/template.js';
 import { templateCollectionTransformer } from '../core/transformers/template-collection.js';
+import { wasmTransformer } from '../core/transformers/wasm.js';
 import type { TransformerRule } from '../core/types.js';
 
 export const BUILTIN_TRANSFORMERS: Readonly<Record<string, TransformerRule>> = Object.freeze({
@@ -25,6 +27,7 @@ export const BUILTIN_TRANSFORMERS: Readonly<Record<string, TransformerRule>> = O
     templates: templateCollectionTransformer,
     prompt: promptTransformer,
     raw: rawTransformer,
+    wasm: wasmTransformer,
 });
 
 /** Names of all registered transformers, in stable order. */

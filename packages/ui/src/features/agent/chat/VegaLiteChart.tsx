@@ -9,6 +9,7 @@ import type { TopLevelSpec as VisualizationSpec } from 'vega-lite';
 import { cn } from '../../../core/components/libs/utils';
 import type { VegaLiteChartSpec } from './AgentChart';
 import { getArtifactCacheKey, getFileCacheKey, isProjectFilePath, useArtifactUrlCache } from './useArtifactUrlCache';
+import { withoutEmbedUsermeta } from './vegaSpecSafety';
 
 /**
  * Vega and its Vega-Lite compiler are ~1 MB and are only needed once a chart is actually rendered,
@@ -791,7 +792,8 @@ export const VegaLiteChart = memo(
                 specToUse = applyParameterValues(specToUse, options.parameterValues);
             }
 
-            return fixVegaLiteSelectionParams(specToUse);
+            // The spec comes from an agent: it must not set vega-embed's options (vegaSpecSafety.ts).
+            return fixVegaLiteSelectionParams(withoutEmbedUsermeta(specToUse));
         }, [resolvedSpec, vegaSpec, hasArtifactReferences, options?.parameterValues]);
 
         // Scale widths in concatenated views to fit container

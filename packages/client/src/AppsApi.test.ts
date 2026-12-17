@@ -3,6 +3,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
 
 describe('AppsApi', () => {
+    it('issues GitHub source credentials with an encoded app identifier and no caller-selected repository', async () => {
+        const requests: Request[] = [];
+        const result = {
+            token: 'test-token',
+            expires_at: '2026-12-10T12:00:00Z',
+            repository: 'example/tools',
+            repository_url: 'https://github.com/example/tools.git',
+        };
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://store.example.com',
+            fetch: vi.fn(async () => Response.json(result)),
+            onRequest: (request) => requests.push(request),
+        });
+        expect(await client.apps.createGithubSourceToken('app/name')).toEqual(result);
+        expect(requests[0]?.method).toBe('POST');
+        expect(requests[0]?.url).toBe('https://api.example.com/api/v1/apps/app%2Fname/source-token');
+        expect(await requests[0]?.text()).toBe('');
+    });
+
     it('retrieves an app OAuth registration with an encoded app identifier', async () => {
         const requests: Request[] = [];
         const client = new VertesiaClient({

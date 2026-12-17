@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConfigResult } from './server/index.js';
+import type { ConfigResult } from './config-result.js';
 
 const mocks = vi.hoisted(() => ({ home: '' }));
 

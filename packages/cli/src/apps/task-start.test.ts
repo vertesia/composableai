@@ -165,7 +165,7 @@ describe('development-tasks create --from', () => {
             /^Task branch agent\/footer starts at aaaaaaaaaaaa: live version v1 .*\(--from live\)$/,
         );
         expect(notes[1]).toBe(
-            "Start it with: apps development-tasks start site footer --build-version --prompt '<what to build>'",
+            "Start it with: apps builder development-tasks start site footer --build-version --prompt '<what to build>'",
         );
     });
 
@@ -175,7 +175,7 @@ describe('development-tasks create --from', () => {
         );
         expect(message).toContain('Development task blog already exists: its branch agent/blog is at cccccccccccc');
         expect(message).toContain(
-            "To continue it, start it without --from or --source-ref: apps development-tasks start site blog --prompt '<what to do>'",
+            "To continue it, start it without --from or --source-ref: apps builder development-tasks start site blog --prompt '<what to do>'",
         );
         expect(message).toContain('Its App Builder conversation run-blog is open');
         expect(message).not.toContain('409');
@@ -316,7 +316,7 @@ describe('development-tasks start', () => {
         expect(message).toContain('The App Builder could not be started');
         expect(message).toContain("The task's branch agent/footer was created at aaaaaaaaaaaa");
         expect(message).toContain(
-            "start it without --from or --source-ref: apps development-tasks start site footer --prompt 'Add a $HOME footer'",
+            "start it without --from or --source-ref: apps builder development-tasks start site footer --prompt 'Add a $HOME footer'",
         );
     });
 
@@ -334,7 +334,7 @@ describe('development-tasks start', () => {
             ...startArgs,
         ).catch((error: Error) => error.message);
         expect(message).toContain(
-            "apps development-tasks start site footer --build-version --approval-mode ask --prompt 'Add a $HOME footer'",
+            "apps builder development-tasks start site footer --build-version --approval-mode ask --prompt 'Add a $HOME footer'",
         );
     });
 
@@ -353,7 +353,7 @@ describe('development-tasks start', () => {
         );
         expect(message).toContain('Development task blog already exists');
         expect(message).toContain('no App Builder run has started on it yet');
-        expect(message).toContain("apps development-tasks start site blog --prompt 'Add a $HOME footer'");
+        expect(message).toContain("apps builder development-tasks start site blog --prompt 'Add a $HOME footer'");
         expect(requests.some((request) => request.path.endsWith('/runs'))).toBe(false);
     });
 });

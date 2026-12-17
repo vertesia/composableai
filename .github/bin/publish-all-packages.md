@@ -73,7 +73,8 @@ The `publish-all-packages.sh` script handles publishing packages with appropriat
 * Other branches publish under the isolated `snapshot-<short-sha>` tag and never advance a shared tag.
 
 `@vertesia/create-plugin` is published last because its baked `templateVersions` map is the cohort manifest used by
-AppGen. Its track tag advances only after every other package publishes successfully. Tests should prefer the exact
+AppGen. Its track tag advances only after every other package publishes successfully. `@vertesia/cli` follows it,
+because the CLI depends on create-plugin at the same exact version: a partial release withholds both. Tests should prefer the exact
 version emitted by the workflow. Feature branches use their isolated tag to prevent npm from assigning `latest` or
 changing a shared development track.
 

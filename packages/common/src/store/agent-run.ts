@@ -258,6 +258,8 @@ export type AgentRunEvaluationRollup = Wire.AgentRunEvaluationRollup;
 export type AgentRunLlmEvaluationResult = Wire.AgentRunLlmEvaluationResult;
 export type AgentRunContradictionReason = Wire.AgentRunContradictionReason;
 export type AgentRunEvaluation = Wire.AgentRunEvaluation;
+export type ModelModulationAuditEvent = Wire.ModelModulationAuditEvent;
+export type AgentRunModulationAudit = Wire.AgentRunModulationAudit;
 
 /**
  * Payload for updating an AgentRun's lifecycle and derived metadata.

@@ -49,6 +49,42 @@ export interface RunsAnalyticsSummary {
         total: number;
         failed: number;
     };
+    /** The range the counts cover. Only returned when the request opts in with `effective_range=true`. */
+    effectiveRange?: RunsAnalyticsEffectiveRange;
+}
+
+/**
+ * The date range a runs analytics response covers, as the server applied it. It can differ from the
+ * requested range: the time series defaults to the last 30 days when no range is given.
+ */
+export interface RunsAnalyticsEffectiveRange {
+    /** Inclusive start in ISO format, or null when the range has no lower bound */
+    start: string | null;
+    /** Inclusive end in ISO format, or null when the range has no upper bound */
+    end: string | null;
+}
+
+/** Options shared by the runs analytics requests */
+export interface RunsAnalyticsOptions {
+    /**
+     * Ask the server for the range it applied (`effective_range=true`). The time series then returns a
+     * {@link RunsTimeSeriesResult} instead of a bare array, and the other responses gain `effectiveRange`.
+     */
+    effectiveRange?: boolean;
+}
+
+/** Run count for one day of the runs time series */
+export interface RunsTimeSeriesPoint {
+    /** Start of the day (UTC) in ISO format: the JSON response carries a string, not a `Date` */
+    timestamp: string;
+    count: number;
+}
+
+/** Runs time series together with the range it covers */
+export interface RunsTimeSeriesResult {
+    points: RunsTimeSeriesPoint[];
+    /** Absent when the server predates the effective range and returned a bare array */
+    effectiveRange?: RunsAnalyticsEffectiveRange;
 }
 
 /** Date range filter for analytics queries */
@@ -74,4 +110,6 @@ export interface TokenUsageSummary {
         total: number;
         failed: number;
     };
+    /** The range the totals cover. Only returned when the request opts in with `effective_range=true`. */
+    effectiveRange?: RunsAnalyticsEffectiveRange;
 }

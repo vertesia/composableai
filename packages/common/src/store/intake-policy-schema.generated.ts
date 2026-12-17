@@ -2316,13 +2316,54 @@ export const ContentTypeIntakePolicySchema: JSONObject = {
                         type: 'string',
                     },
                 },
+                media_resolution: {
+                    type: 'string',
+                    enum: ['low', 'medium', 'high', 'ultra_high'],
+                    description:
+                        'Resolution at which input images, video frames and PDF pages are read. Higher levels use more input tokens. ultra_high applies to images; other media are read at high.',
+                },
                 image_aspect_ratio: {
                     type: 'string',
-                    enum: ['1:1', '2:3', '3:2', '3:4', '4:3', '9:16', '16:9', '21:9'],
+                    enum: [
+                        '1:1',
+                        '2:3',
+                        '3:2',
+                        '3:4',
+                        '4:3',
+                        '9:16',
+                        '16:9',
+                        '21:9',
+                        '1:4',
+                        '4:1',
+                        '4:5',
+                        '5:4',
+                        '1:8',
+                        '8:1',
+                    ],
                 },
                 image_size: {
                     type: 'string',
-                    enum: ['1K', '2K', '4K'],
+                    enum: ['1K', '2K', '4K', '8K'],
+                },
+                image_width: {
+                    type: 'integer',
+                    exclusiveMinimum: 0,
+                    maximum: 9007199254740991,
+                    description: 'Custom output width in pixels. Set together with image_height.',
+                },
+                image_height: {
+                    type: 'integer',
+                    exclusiveMinimum: 0,
+                    maximum: 9007199254740991,
+                    description: 'Custom output height in pixels. Set together with image_width.',
+                },
+                image_background: {
+                    type: 'string',
+                    enum: ['AUTO', 'OPAQUE', 'TRANSPARENT'],
+                },
+                image_task: {
+                    type: 'string',
+                    enum: ['UPSCALE', 'SVG_LAYERING'],
                 },
                 person_generation: {
                     type: 'string',

@@ -152,6 +152,9 @@ export type UpdateViewExperienceRequest = Wire.UpdateViewExperienceRequest;
 
 export type ViewExperienceListQuery = Wire.ViewExperienceListQuery;
 
+/** Filters a listing of the View catalog: the built-in Views, or those of an app. */
+export type ViewCatalogQuery = Wire.ViewCatalogQuery;
+
 export type ExecuteViewRequest = Wire.ExecuteViewRequest;
 
 export type PreviewViewExperienceRequest = Wire.PreviewViewExperienceRequest;

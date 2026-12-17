@@ -13,6 +13,11 @@ interface ImportMetaEnv {
     readonly VITE_FEDERATION_RESOURCE?: string;
     /** The connection's subject token type: `id_token` (default), `access_token` or `jwt`. */
     readonly VITE_FEDERATION_SUBJECT_TOKEN_TYPE?: 'id_token' | 'access_token' | 'jwt';
+    /**
+     * `auto` (default): start the provider's sign-in as soon as there is no session. `click`: wait on the signed-out
+     * page until the user clicks its sign-in button.
+     */
+    readonly VITE_FEDERATION_SIGN_IN?: 'auto' | 'click';
     readonly VITE_OAUTH_CLIENT_ID?: string;
     readonly VITE_OAUTH_REDIRECT_URI?: string;
     readonly VITE_OAUTH_SCOPES?: string;

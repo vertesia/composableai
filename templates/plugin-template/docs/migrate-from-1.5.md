@@ -223,20 +223,33 @@ Restart Vite after changing local settings; rebuild and redeploy after changing 
 runtime authentication configuration takes precedence over build settings, and embedded apps retain
 host-token authentication.
 
-For localhost, ask an account admin to create a public OAuth client in **Apps Accessing Vertesia**
-on the selected STS environment, with authorization code + PKCE and `token_endpoint_auth_method=none`.
-Allow the app's permissions and register its callback. Configure `.env.app.local`:
+The app signs in with its own OAuth client, which Vertesia creates from the app record:
+
+1. In the app's settings in Vertesia, turn on **Allow localhost sign-in**. It registers
+   `https://localhost/`, which the token service accepts on any port. Add the deployment's callback too,
+   such as `https://your-app.vercel.app/app`; wildcard callbacks are rejected.
+   Only a signed-in Vertesia session can change these settings; the CLI cannot.
+2. Install the app in the project you develop against, and copy the client ID shown in the installed app's
+   settings, or print it with the CLI:
+   `vertesia apps get-installation <your-app> | jq -r .oauth_client_id` (`null` until step 1 is done).
+3. Set it in `.env.app.local` for local development, or in the deployment's build environment:
 
 ```dotenv
-VITE_OAUTH_CLIENT_ID=my-app-development
-VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
+VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
+# Optional: development defaults to https://localhost:<port>/, built apps to /app.
+# VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
 ```
 
-For Vercel, keep the template's public CIMD endpoint and routing, or set a separate registered public
-client ID through `VITE_OAUTH_CLIENT_ID` in the deployment's build environment. Register
-`https://your-app.vercel.app/app` as its callback, or set `VITE_OAUTH_REDIRECT_URI` to another
-same-origin callback. No client secret belongs in the browser. See the README's standalone
-authentication section for the complete hosting matrix, scope settings and preview callback rules.
+`VITE_APP_NAME` must be the name of the app this client belongs to. The token service knows the app only
+from the client ID, and grants the signed-in user that app alone; the page then looks for `VITE_APP_NAME`
+among the apps it was granted. With the client of one app and the name of another, sign-in succeeds and
+the app shows **Access Denied** with no project to choose from. The app must also be installed in the
+project you select.
+
+Use the same client ID for every deployment and installation of the app. No client secret belongs in the
+browser. To use a public client registered in **Apps Accessing Vertesia** instead, or the template's
+metadata endpoint (`api/oauth-client.ts`, never selected automatically), see the README's standalone
+authentication section, which also covers scope settings and preview callback rules.
 
 Keep the required `VITE_VERTESIA_STUDIO_URL`, `VITE_VERTESIA_ZENO_URL`, and `VITE_VERTESIA_STS_URL`.
 
@@ -262,6 +275,9 @@ To skip manual workspace selection during development, add:
 VITE_VERTESIA_ACCOUNT_ID=your-vertesia-account-id
 VITE_VERTESIA_PROJECT_ID=your-vertesia-project-id
 ```
+
+`vertesia profiles show <profile> | jq -r '.account, .project'` prints the account and project of a CLI
+profile, and `vertesia projects` lists the projects you can use with their IDs.
 
 These are Vertesia IDs, distinct from the Firebase project ID. Explicit URL selections (`?a=...&p=...`)
 override the entire configured pair; otherwise configured IDs take precedence over browser history.
@@ -386,19 +402,46 @@ Without the dev dependency the publish build provisions the same workerd version
 Everything reachable from `src/tool-server/server.ts` is bundled into the sandbox. `server-node.ts`
 remains the Node entry for local and self-hosted serving and is not part of that bundle.
 
-| 1.5 pattern                                                        | 1.6 replacement                                                                                                                                                                |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `node:fs`, `node:os` `tmpdir()`, or temp files                     | `context.scratch` (S4)                                                                                                                                                         |
-| `Buffer`                                                           | `Uint8Array`, `TextEncoder`/`TextDecoder`, `btoa`/`atob`                                                                                                                       |
-| `node:crypto`                                                      | Web Crypto: `crypto.subtle`, `crypto.getRandomValues`, `crypto.randomUUID`                                                                                                     |
-| `eval` or `new Function`                                           | Explicit parsing; code generation from strings is disabled. See the template's [calculator tool](../src/modules/examples/resources/tools/calculator/calculator.ts)             |
-| `loadToolsFromDirectory`, `loadSkillsFromDirectory`                | Static imports and `?skills` imports, as the template's resource indexes do                                                                                                    |
-| Forwarding `context.token`, or building a `VertesiaClient` from it | `await context.getClient()`; in the sandbox `context.token` is a placeholder, not a credential                                                                                 |
-| `process.env` values                                               | Compile non-secret constants into the bundle. Secret credentials are not yet available in the service runtime: keep a tool that needs one on a self-hosted tool server for now |
-| Node-only npm packages                                             | Packages that bundle for the browser platform                                                                                                                                  |
+| 1.5 pattern                                                        | 1.6 replacement                                                                                                                                                       |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node:os` `tmpdir()`, or temp files that outlive one call          | `context.scratch` (S4)                                                                                                                                                |
+| `eval` or `new Function`                                           | Explicit parsing; code generation from strings is disabled. See the template's [calculator tool](../src/modules/examples/resources/tools/calculator/calculator.ts)    |
+| `loadToolsFromDirectory`, `loadSkillsFromDirectory`                | Static imports and `?skills` imports, as the template's resource indexes do                                                                                           |
+| Forwarding `context.token`, or building a `VertesiaClient` from it | `await context.getClient()`; in the sandbox `context.token` is a placeholder, not a credential                                                                        |
+| `process.env` values                                               | Compile non-secret constants into the bundle. Declare credentials in the tool's `required_secrets`: they arrive in `payload.metadata.secrets` (agent tool calls only) |
+| Native addons, `child_process`, worker threads                     | Not available in the sandbox. Keep that code on a self-hosted tool server                                                                                             |
 
-`pnpm build:sandbox` fails on an unresolvable Node import; the publish-time validation also rejects
-a bundle that cannot load in workerd.
+`pnpm build:sandbox` fails on an unresolvable import; the publish-time validation also rejects a
+bundle that cannot load in workerd.
+
+#### Node.js built-ins and WebAssembly
+
+The template builder declares two optional runtime features in `lib/server-sandbox.json`, next to
+the bundle. A version that uses neither has no descriptor and runs exactly as before.
+
+- **Node.js built-ins.** Importing a `node:*` module (or a bare built-in name such as `crypto` that no
+  installed package provides) turns on the runtime's Node.js compatibility for that version: `Buffer`,
+  `node:crypto`, `node:stream`, `node:events`, `node:util`, `node:path`, `AsyncLocalStorage`, and a
+  `node:fs` limited to the bundle (read-only) and a `/tmp` that lasts one request. `process.env` stays
+  empty. Network modules follow the outbound rules below: the `http` and `https` clients
+  work, raw `node:net`/`node:tls` sockets are refused. `child_process`, `worker_threads` and `vm` are
+  stubs that throw.
+- **Precompiled WebAssembly.** Import a `.wasm` file (`import wasm from './engine.wasm'`) to receive a
+  compiled `WebAssembly.Module`, then instantiate it with `WebAssembly.instantiate(wasm, imports)`. The
+  builder copies it to `lib/sandbox-modules/` and the runtime loads it as a module. Compiling
+  WebAssembly from bytes at runtime (`WebAssembly.compile`, `instantiate(bytes)`, `instantiateStreaming`)
+  stays refused, so a library that fetches or inlines its `.wasm` needs its loader pointed at the
+  imported module. A version may hold up to 8 modules, 16 MiB in total. The Node build, the Vite
+  dev server and `start` (the `wasm` transformer of `vertesia-build`) give the same import a
+  `WebAssembly.Module`, so the code runs unchanged locally. In the dev server, a package whose own code
+  imports a `.wasm` file this way goes in `ssr.noExternal` of `vite.config.ts`; Vite otherwise leaves it to
+  Node, which loads `.wasm` files as instances. `start` handles `.wasm` files of your own sources only.
+
+These features need a template builder that writes the descriptor (copy
+`src/modules/service/scripts/build-server-esbuild.mjs` from the 1.6 template) and a Vertesia release
+whose runtime advertises them; publishing refuses a version that needs a feature the runtime lacks.
+An older Vertesia release publishes the bundle without its descriptor: a version that needs these
+features and was published before the upgrade must be published again after it.
 
 ### S4. Use `context.scratch` for temporary files
 
@@ -418,7 +461,8 @@ async run(payload, context) {
 Keys are `/`-separated relative paths. Storage starts empty and is discarded when the request ends;
 write anything that must outlive it as an agent artifact or a file through `context.getClient()`.
 Failures throw a `ScratchError` with code `quota_exceeded`, `invalid_key`, or `unavailable`. The quota
-is 128 MiB by default; on Node, set `VERTESIA_SCRATCH_MAX_BYTES` to match a deployment with another quota.
+is 128 MiB by default, as on Vertesia-hosted deployments. Set
+`VERTESIA_SCRATCH_MAX_BYTES` on Node to match the deployment you target.
 
 Unit tests that construct a `ToolExecutionContext` by hand must now supply one:
 
@@ -430,8 +474,12 @@ const context = { token, payload, getClient: async () => client, scratch: create
 
 ### S5. Respect the runtime limits
 
-Each request runs under limits set by the deployment, by default a deadline of up to 240 s, 1,024
-outbound calls, 16 MiB per outbound request or response body, and 128 MiB of scratch storage. Outbound
+Each request runs in a fresh process under limits set by the deployment, by default a deadline of up
+to 240 s, about 512 MiB of memory, 1,024 outbound calls with at most two in flight,
+16 MiB per outbound request or response body, 8 MiB for the request the app receives and the response it
+returns, 8 MiB of bundled JavaScript, and 128 MiB of scratch storage. Nothing persists between
+requests and work stops when the response is sent: keep state in Store objects or files through
+`context.getClient()`, and run long or stateful work on a self-hosted service. Outbound
 `fetch` may use HTTP or HTTPS on any port, but private, loopback, and link-local addresses are
 blocked: a tool that calls a service on `localhost` or a private network during development will fail
 when hosted. Remote responses must not be compressed; the runtime requests identity encoding.
@@ -460,7 +508,9 @@ Vite, and entry-point updates. Routine branding should no longer require changes
 **Why do I still see an account/project selector?**
 Check that `Env.init` receives `import.meta.env`, that the dev server was restarted, and that URL
 parameters are not overriding the defaults. An access-denied selector can also mean the configured
-project does not have the app installed or the current user lacks access.
+project does not have the app installed or the current user lacks access. If it offers no project at all,
+check that `VITE_APP_NAME` is the name of the app whose client ID is in `VITE_OAUTH_CLIENT_ID`: an app that
+signs in with another app's client is granted that other app, not itself.
 
 **Does my Vercel, self-hosted, or localhost tool server need the service runtime changes?**
 No. The sandboxed runtime only hosts AppGen service versions on Vertesia. Self-hosted tool servers run

@@ -33,6 +33,14 @@ export function appendModuleOption(value: string, previous: string[]): string[] 
     return [...previous, value];
 }
 
+/**
+ * The Node.js that runs the template's scripts: this process when it is Node.js, else the one on the PATH. A
+ * program compiled with Bun, such as the native Vertesia CLI, has itself as its executable.
+ */
+function nodeExecutable(): string {
+    return process.versions.bun ? 'node' : process.execPath;
+}
+
 export function runTemplateCodegen(
     projectName: string,
     templateConfig: TemplateConfig,
@@ -52,7 +60,7 @@ export function runTemplateCodegen(
 
     console.log(chalk.blue('Running template code generation...\n'));
     try {
-        execFileSync(process.execPath, [codegen, '--context', CONTEXT_FILE], {
+        execFileSync(nodeExecutable(), [codegen, '--context', CONTEXT_FILE], {
             cwd: projectPath,
             stdio: 'inherit',
         });

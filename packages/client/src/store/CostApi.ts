@@ -6,6 +6,8 @@ import type {
     CostModelPricesQuery,
     CostRunPriceQuery,
     CostRunPriceResponse,
+    CostUsedPricingQuery,
+    CostUsedPricingResponse,
     InferenceBudgetSettings,
     IntakeCostSummaryQuery,
     IntakeCostSummaryResponse,
@@ -44,6 +46,14 @@ export class CostApi extends ApiTopic {
      */
     getModelPrices(query: CostModelPricesQuery = {}): Promise<ModelPriceComparisonResponse> {
         return this.get('/model-prices', { query: { ...query } });
+    }
+
+    /**
+     * The rates the current project's calls over a window were priced with: the `pricing` of
+     * {@link getAnalytics} for the same window, without computing the rest of the analytics.
+     */
+    getUsedPricing(query: CostUsedPricingQuery = {}): Promise<CostUsedPricingResponse> {
+        return this.get('/used-pricing', { query: { ...query } });
     }
 
     /**

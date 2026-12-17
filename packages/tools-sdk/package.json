@@ -36,14 +36,14 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "hono": "^4.13.22"
+        "hono": "^4.13.23"
     },
     "dependencies": {
         "@llumiverse/common": "workspace:*",
         "@vertesia/client": "workspace:*",
         "@vertesia/common": "workspace:*",
         "@vertesia/studio-utils": "workspace:*",
-        "jose": "^6.2.18",
+        "jose": "^6.2.19",
         "zod": "catalog:"
     },
     "repository": {

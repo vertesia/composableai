@@ -15,19 +15,24 @@ type ProcessedPromptConfig = Omit<PromptConfig, 'validate'> & {
 /**
  * Prompt user for configuration values
  * @param nonInteractive - If true, skip prompts and use default/initial values
+ * @param presetAnswers - Values set before the prompts: their prompts are not asked, and derived
+ * variables they name are not derived
  */
 export async function promptUser(
     projectName: string,
     templateConfig: TemplateConfig,
     nonInteractive = false,
     developmentRegions = hasDevelopmentMarker(),
+    presetAnswers: Record<string, unknown> = {},
 ): Promise<Record<string, unknown>> {
     if (!templateConfig.prompts) {
-        return {};
+        return { ...presetAnswers };
     }
 
     // Pre-populate PROJECT_NAME from the directory name — skip the prompt entirely
-    const filteredPrompts = templateConfig.prompts.filter((p) => p.name !== 'PROJECT_NAME');
+    const filteredPrompts = templateConfig.prompts.filter(
+        (p) => p.name !== 'PROJECT_NAME' && !Object.hasOwn(presetAnswers, p.name),
+    );
 
     // Process prompts - replace ${PROJECT_NAME} and other variables in initial values
     const processedPrompts: ProcessedPromptConfig[] = filteredPrompts.map((p) => {
@@ -74,7 +79,7 @@ export async function promptUser(
         return prompt;
     });
 
-    let answers: Record<string, unknown> = { PROJECT_NAME: projectName };
+    let answers: Record<string, unknown> = { ...presetAnswers, PROJECT_NAME: projectName };
 
     if (nonInteractive) {
         // Use default/initial values for all prompts
@@ -109,6 +114,9 @@ export async function promptUser(
     // Process derived variables
     if (templateConfig.derived) {
         for (const [targetName, derivedConfig] of Object.entries(templateConfig.derived)) {
+            if (Object.hasOwn(presetAnswers, targetName)) {
+                continue;
+            }
             try {
                 if (derivedConfig.transform === 'concat') {
                     // Handle concat transform with multiple source fields

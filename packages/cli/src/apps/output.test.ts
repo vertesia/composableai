@@ -62,7 +62,7 @@ afterEach(() => {
 // Scripts read these commands' JSON from a pipe, as they did before the readable lines were added. The lines (what
 // the result means, what to do next) go to stderr then, so a reader of both streams, such as an agent, still gets them.
 describe('commands that print readable lines in a terminal, and JSON on stdout with the lines on stderr otherwise', () => {
-    const next = 'Next: to make it the version end users get, run: apps versions promote rec-2';
+    const next = 'Next: to make it the version end users get, run: apps builder versions promote rec-2';
 
     it('development-tasks get', async () => {
         setTerminal(true);
@@ -93,7 +93,7 @@ describe('commands that print readable lines in a terminal, and JSON on stdout w
     it('scaffolds status', async () => {
         const lines = [
             'Scaffold: completed (done)',
-            'Development task initial: follow it with apps development-tasks get site initial',
+            'Development task initial: follow it with apps builder development-tasks get site initial',
             'Template version build: completed (ready), version v1, open it at https://apps.example/site/v1/',
         ];
         setTerminal(true);

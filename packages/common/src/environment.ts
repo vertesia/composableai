@@ -6,6 +6,8 @@ import type * as Wire from './wire-types.generated.js';
 export enum CustomProviders {
     virtual_lb = 'virtual_lb',
     virtual_mediator = 'virtual_mediator',
+    virtual_modion = 'virtual_modion',
+    vertesia = 'vertesia',
     test = 'test',
 }
 
@@ -38,6 +40,20 @@ const CustomProvidersList: Record<CustomProviders, SupportedProviderParams> = {
         requiresEndpointUrl: false,
         supportSearch: false,
     },
+    virtual_modion: {
+        id: CustomProviders.virtual_modion,
+        name: 'Virtual - Modion Router',
+        requiresApiKey: false,
+        requiresEndpointUrl: false,
+        supportSearch: false,
+    },
+    vertesia: {
+        id: CustomProviders.vertesia,
+        name: 'Vertesia',
+        requiresApiKey: false,
+        requiresEndpointUrl: false,
+        supportSearch: true,
+    },
     test: {
         id: CustomProviders.test,
         name: 'Test LLM',
@@ -68,6 +84,38 @@ export type LoadBalancingEnvConfig = Wire.LoadBalancingEnvConfig;
 export type LoadBalancingEnvEntryConfig = Wire.LoadBalancingEnvEntryConfig;
 
 export type MediatorEnvConfig = Wire.MediatorEnvConfig;
+
+export type ModionOptimizationGoal = Wire.ModionOptimizationGoal;
+
+export type ModionRoutingMode = Wire.ModionRoutingMode;
+
+export type ModionRoutingTier = Wire.ModionRoutingTier;
+
+export type ModionTaskDomain = Wire.ModionTaskDomain;
+
+export type ModionScorer = Wire.ModionScorer;
+
+export type ModionEffortCacheRegime = Wire.ModionEffortCacheRegime;
+
+export type ModionDomainCeilings = Wire.ModionDomainCeilings;
+
+export type ModionModelRoutingMetadata = Wire.ModionModelRoutingMetadata;
+
+export type ModionEffortStrategy = Wire.ModionEffortStrategy;
+
+export type ModionEffortModulationConfig = Wire.ModionEffortModulationConfig;
+
+export type ModionEscalationEnvConfig = Wire.ModionEscalationEnvConfig;
+
+export type ModionVerifyTargetConfig = Wire.ModionVerifyTargetConfig;
+
+export type ModionVerifyEnvConfig = Wire.ModionVerifyEnvConfig;
+
+export type ModionTurn0RoutingSummary = Wire.ModionTurn0RoutingSummary;
+
+export type ModionEnvEntryConfig = Wire.ModionEnvEntryConfig;
+
+export type ModionEnvConfig = Wire.ModionEnvConfig;
 
 // Re-exported, not restated. This file carried a byte-for-byte copy of llumiverse's interface, which
 // published under the same component name — so which of the two the OpenAPI document described

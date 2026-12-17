@@ -52,7 +52,7 @@ describe('agents inspect run id', () => {
         const parse = program.parseAsync(['agents', 'inspect', '01a21321-0e46-72b6-a12c-3369ed6313da'], {
             from: 'user',
         });
-        await expect(parse).rejects.toThrow(/apps scaffolds status/);
+        await expect(parse).rejects.toThrow(/apps builder scaffolds status/);
         expect(mocks.retrieveRun).not.toHaveBeenCalled();
     });
 

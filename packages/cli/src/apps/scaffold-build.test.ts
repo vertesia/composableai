@@ -148,7 +148,7 @@ describe('scaffoldApp with a description', () => {
         );
         const output = logs.join('\n');
         expect(output).toContain('Development task initial (branch agent/initial) will build your description');
-        expect(output).toContain('Follow it: apps development-tasks get site initial');
+        expect(output).toContain('Follow it: apps builder development-tasks get site initial');
         expect(output).toContain(
             'Template version: 20260101T000000000Z. It is the template the app starts from, not your description',
         );
@@ -175,8 +175,8 @@ describe('scaffoldApp with a description', () => {
         await scaffoldApp(new Command(), 'site', { description, follow: false });
 
         expect(logs.at(-1)).toBe(
-            'Follow the scaffold: apps scaffolds status AppScaffold:1 run-0\n' +
-                'Once the scaffold is completed, follow the task: apps development-tasks get site initial. Until then ' +
+            'Follow the scaffold: apps builder scaffolds status AppScaffold:1 run-0\n' +
+                'Once the scaffold is completed, follow the task: apps builder development-tasks get site initial. Until then ' +
                 'that command says whether the scaffold is still running or failed, and how to retry a failed one.',
         );
         // The task does not exist before the scaffold is ready, so nothing reads as if it did.
@@ -197,7 +197,7 @@ describe('scaffoldApp with a description', () => {
                 expect(stdout).toHaveLength(1);
                 expect(JSON.parse(stdout[0])).toMatchObject({ workflow_id: 'AppScaffold:1', permissions_note });
                 expect(logs.slice(1).join('\n')).toContain(permissions_note);
-                expect(logs.at(-1)).toContain('Follow the scaffold: apps scaffolds status AppScaffold:1 run-0');
+                expect(logs.at(-1)).toContain('Follow the scaffold: apps builder scaffolds status AppScaffold:1 run-0');
             } finally {
                 Object.defineProperty(process.stdout, 'isTTY', {
                     value: stdoutIsTTY,
@@ -214,7 +214,7 @@ describe('scaffoldApp with a description', () => {
             const { stdout } = client({ startScaffold: vi.fn(async () => announced) });
             await scaffoldApp(new Command(), 'site', { description, follow: false });
             expect(JSON.parse(stdout[0])).toMatchObject({ workflow_id: 'AppScaffold:1' });
-            expect(stdout.at(-1)).toContain('Follow the scaffold: apps scaffolds status AppScaffold:1 run-0');
+            expect(stdout.at(-1)).toContain('Follow the scaffold: apps builder scaffolds status AppScaffold:1 run-0');
         } finally {
             Object.defineProperty(process.stdout, 'isTTY', { value: stdoutIsTTY, configurable: true, writable: true });
         }
@@ -242,7 +242,7 @@ describe('scaffoldApp with a description', () => {
         expect(logs.at(-1)).toBe(
             'Scaffold failed: The platform could not start a workspace for the scaffold: timed out\n' +
                 'Next: To try again, create the app again with the same name and options.\n' +
-                `  Run: apps scaffolds create site --description '${description}'`,
+                `  Run: apps builder scaffolds create site --description '${description}'`,
         );
         expect(fake.apps.getDevelopmentTask).not.toHaveBeenCalled();
         expect(process.exitCode).toBe(1);
@@ -269,7 +269,7 @@ describe('scaffoldApp with a description', () => {
         await scaffoldApp(new Command(), 'site', { description, follow: false });
 
         expect(logs.join('\n')).toContain(
-            `build your description with: apps development-tasks start site initial --from template --build-version --prompt '${description}'`,
+            `build your description with: apps builder development-tasks start site initial --from template --build-version --prompt '${description}'`,
         );
     });
 
@@ -294,7 +294,9 @@ describe('scaffoldApp with a description', () => {
 
         const output = logs.join('\n');
         expect(output).toContain('Development task initial did not start: Model not found');
-        expect(output).toContain('Start it with: apps development-tasks start site initial --build-version --prompt');
+        expect(output).toContain(
+            'Start it with: apps builder development-tasks start site initial --build-version --prompt',
+        );
         expect(output).toContain('To build your app, start a development task');
         expect(process.exitCode).toBe(1);
     });

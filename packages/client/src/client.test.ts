@@ -49,9 +49,9 @@ describe('Test Vertesia Client', () => {
         const client = new VertesiaClient();
 
         expect(client).toBeDefined();
-        expect(client.baseUrl).toBe('https://api.vertesia.io');
-        expect(client.storeUrl).toBe('https://api.vertesia.io');
-        expect(client.tokenServerUrl).toBe('https://sts.vertesia.io');
+        expect(client.baseUrl).toBe('https://api.us1.vertesia.io');
+        expect(client.storeUrl).toBe('https://api.us1.vertesia.io');
+        expect(client.tokenServerUrl).toBe('https://sts.us1.vertesia.io');
     });
 
     test('Initialization with site api-preview.vertesia.io', () => {

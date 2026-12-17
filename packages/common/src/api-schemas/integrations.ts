@@ -38,6 +38,10 @@ export const SupportedIntegrations_awsSchema = z
     .literal(SupportedIntegrations.aws)
     .meta({ id: 'SupportedIntegrations_aws' });
 
+export const SupportedIntegrations_azureSchema = z
+    .literal(SupportedIntegrations.azure)
+    .meta({ id: 'SupportedIntegrations_azure' });
+
 export const SupportedIntegrations_githubSchema = z
     .literal(SupportedIntegrations.github)
     .meta({ id: 'SupportedIntegrations_github' });
@@ -298,6 +302,35 @@ export const AwsConfigurationSchema = z
     })
     .meta({ id: 'AwsConfiguration' });
 
+export const AzureConfigurationSchema = z
+    .strictObject({
+        integration: SupportedIntegrations_azureSchema,
+        enabled: z.boolean(),
+        // Optional for the same reason as `AwsConfiguration.s3_role_arn`: a project that never set up Azure answers
+        // `{ integration: 'azure', enabled: false }`.
+        tenant_id: z
+            .string()
+            .meta({
+                description:
+                    'Microsoft Entra tenant ID (GUID) of the application or managed identity that reads the storage.',
+            })
+            .optional(),
+        client_id: z
+            .string()
+            .meta({
+                description:
+                    'Client ID (GUID) of the Entra application or user-assigned managed identity whose federated ' +
+                    'credential trusts this project (subject `azure-blob:project:<organization_id>:<project_id>`).',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'AzureConfiguration',
+        description:
+            'Access to Azure Blob Storage accounts outside Vertesia, such as an import source named ' +
+            '`az://<container>/<path>#<storage_account>`, through Entra workload identity federation.',
+    });
+
 export const GithubConfigurationInputSchema = z
     .strictObject({
         integration: SupportedIntegrations_githubSchema,
@@ -334,6 +367,7 @@ export const ProjectIntegrationConfigResponseSchema = z
         GladiaConfigurationSchema,
         GithubConfigurationSchema,
         AwsConfigurationSchema,
+        AzureConfigurationSchema,
         MagicPdfConfigurationSchema,
         SerperConfigurationSchema,
         ExaConfigurationSchema,
@@ -350,6 +384,7 @@ export const ProjectIntegrationConfigResponseSchema = z
             mapping: {
                 ask_user_webhook: '#/components/schemas/AskUserWebhookConfiguration',
                 aws: '#/components/schemas/AwsConfiguration',
+                azure: '#/components/schemas/AzureConfiguration',
                 exa: '#/components/schemas/ExaConfiguration',
                 github: '#/components/schemas/GithubConfiguration',
                 gladia: '#/components/schemas/GladiaConfiguration',
@@ -366,6 +401,7 @@ export const ProjectIntegrationConfigRequestSchema = z
         GladiaConfigurationInputSchema,
         GithubConfigurationInputSchema,
         AwsConfigurationSchema,
+        AzureConfigurationSchema,
         MagicPdfConfigurationSchema,
         SerperConfigurationInputSchema,
         ExaConfigurationInputSchema,
@@ -382,6 +418,7 @@ export const ProjectIntegrationConfigRequestSchema = z
             mapping: {
                 ask_user_webhook: '#/components/schemas/AskUserWebhookConfigurationInput',
                 aws: '#/components/schemas/AwsConfiguration',
+                azure: '#/components/schemas/AzureConfiguration',
                 exa: '#/components/schemas/ExaConfigurationInput',
                 github: '#/components/schemas/GithubConfigurationInput',
                 gladia: '#/components/schemas/GladiaConfigurationInput',

@@ -18,6 +18,8 @@ export interface SaveVersionConfirmModalProps {
     onConfirm: (createVersion: boolean, versionLabel?: string) => Promise<void>;
     isLoading: boolean;
     uploadedFileName?: string; // Add this to show when an uploaded file is being used
+    /** The changes replace the content file, e.g. an edited image: defaults to a new version, as an upload does. */
+    replacesContent?: boolean;
 }
 
 // Define option type and adapter for RadioGroup
@@ -48,30 +50,32 @@ export function SaveVersionConfirmModal({
     onConfirm,
     isLoading,
     uploadedFileName,
+    replacesContent,
 }: SaveVersionConfirmModalProps) {
     const { t } = useUITranslation();
+    const withFile = !!uploadedFileName || !!replacesContent;
     const saveOptions: SaveOptionType[] = useMemo(
         () => [
             {
                 id: 'update',
                 label: t('modal.saveVersion.updateCurrent'),
-                description: uploadedFileName
+                description: withFile
                     ? t('modal.saveVersion.updateWithFileDescription')
                     : t('modal.saveVersion.updateDescription'),
             },
             {
                 id: 'new-version',
                 label: t('modal.saveVersion.createNew'),
-                description: uploadedFileName
+                description: withFile
                     ? t('modal.saveVersion.createWithFileDescription')
                     : t('modal.saveVersion.createDescription'),
             },
         ],
-        [t, uploadedFileName],
+        [t, withFile],
     );
 
     // Default to "create new version" when replacing a file, "update current version" when editing properties
-    const defaultOption = uploadedFileName ? saveOptions[1] : saveOptions[0];
+    const defaultOption = withFile ? saveOptions[1] : saveOptions[0];
     const [selectedOption, setSelectedOption] = useState<SaveOptionType | undefined>(defaultOption);
     const [versionLabel, setVersionLabel] = useState('');
     const optionAdapter = new SaveOptionAdapter();

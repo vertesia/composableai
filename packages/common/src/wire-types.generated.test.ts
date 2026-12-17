@@ -433,6 +433,10 @@ interface Checks {
         W.DeleteAppVanityNameResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVanityNameResponseSchema>
     >;
+    SetAppVanityNamePayload: Same<
+        W.SetAppVanityNamePayload,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SetAppVanityNamePayloadSchema>
+    >;
     AppVersionRecord: Same<
         W.AppVersionRecord,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppVersionRecordSchema>
@@ -504,6 +508,10 @@ interface Checks {
     AppGithubConfiguration: Same<
         W.AppGithubConfiguration,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
+    >;
+    AppGithubSourceToken: Same<
+        W.AppGithubSourceToken,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
     >;
     StartAppGithubAuthorizationResponse: Same<
         W.StartAppGithubAuthorizationResponse,
@@ -1101,6 +1109,90 @@ interface Checks {
         W.MigrationListResponse,
         z.infer<typeof import('./api-schemas/commands.js').MigrationListResponseSchema>
     >;
+    ComparisonCandidateModel: Same<
+        W.ComparisonCandidateModel,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
+    ComparisonExperimentId: Same<
+        W.ComparisonExperimentId,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
+    >;
+    ComparisonExperimentMode: Same<
+        W.ComparisonExperimentMode,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentModeSchema>
+    >;
+    ComparisonVerdictOutcome: Same<
+        W.ComparisonVerdictOutcome,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictOutcomeSchema>
+    >;
+    ComparisonRunMetrics: Same<
+        W.ComparisonRunMetrics,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonRunMetricsSchema>
+    >;
+    CreateComparisonExperimentPayload: Same<
+        W.CreateComparisonExperimentPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').CreateComparisonExperimentPayloadSchema>
+    >;
+    UpdateComparisonExperimentPayload: Same<
+        W.UpdateComparisonExperimentPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').UpdateComparisonExperimentPayloadSchema>
+    >;
+    ComparisonExperimentRecord: Same<
+        W.ComparisonExperimentRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordSchema>
+    >;
+    ComparisonExperimentRecordArray: Same<
+        W.ComparisonExperimentRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordArraySchema>
+    >;
+    ListComparisonExperimentsQuery: Same<
+        W.ListComparisonExperimentsQuery,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonExperimentsQuerySchema>
+    >;
+    RecordComparisonVerdictPayload: Same<
+        W.RecordComparisonVerdictPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').RecordComparisonVerdictPayloadSchema>
+    >;
+    ComparisonVerdictRecord: Same<
+        W.ComparisonVerdictRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordSchema>
+    >;
+    ComparisonVerdictRecordArray: Same<
+        W.ComparisonVerdictRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordArraySchema>
+    >;
+    ListComparisonVerdictsQuery: Same<
+        W.ListComparisonVerdictsQuery,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonVerdictsQuerySchema>
+    >;
+    ComparisonExperimentScorecard: Same<
+        W.ComparisonExperimentScorecard,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentScorecardSchema>
+    >;
+    TriggerComparisonRunPayload: Same<
+        W.TriggerComparisonRunPayload,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunPayloadSchema>
+    >;
+    TriggerComparisonRunResponse: Same<
+        W.TriggerComparisonRunResponse,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
+    OrgModelDifficultyBandStats: Same<
+        W.OrgModelDifficultyBandStats,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    OrgModelDomainCalibration: Same<
+        W.OrgModelDomainCalibration,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    OrgModelCalibrationRecord: Same<
+        W.OrgModelCalibrationRecord,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    OrgModelCalibrationRecordArray: Same<
+        W.OrgModelCalibrationRecordArray,
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
+    >;
     ContentQueryPayload: Same<
         W.ContentQueryPayload,
         z.infer<typeof import('./api-schemas/content-query.js').ContentQueryPayloadSchema>
@@ -1349,6 +1441,10 @@ interface Checks {
         W.CostModelPricesQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostModelPricesQuerySchema>
     >;
+    CostUsedPricingQuery: Same<
+        W.CostUsedPricingQuery,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingQuerySchema>
+    >;
     CostExportQuery: Same<
         W.CostExportQuery,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostExportQuerySchema>
@@ -1374,6 +1470,10 @@ interface Checks {
     CostAnalyticsResponse: Same<
         W.CostAnalyticsResponse,
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostAnalyticsResponseSchema>
+    >;
+    CostUsedPricingResponse: Same<
+        W.CostUsedPricingResponse,
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingResponseSchema>
     >;
     CostRunPriceQuery: Same<
         W.CostRunPriceQuery,
@@ -1995,6 +2095,67 @@ interface Checks {
         W.MediatorEnvConfig,
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
     >;
+    ModionOptimizationGoal: Same<
+        W.ModionOptimizationGoal,
+        z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
+    >;
+    ModionRoutingMode: Same<
+        W.ModionRoutingMode,
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingModeSchema>
+    >;
+    ModionRoutingTier: Same<
+        W.ModionRoutingTier,
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
+    >;
+    ModionTaskDomain: Same<
+        W.ModionTaskDomain,
+        z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
+    >;
+    ModionScorer: Same<W.ModionScorer, z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>>;
+    ModionEffortCacheRegime: Same<
+        W.ModionEffortCacheRegime,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortCacheRegimeSchema>
+    >;
+    ModionDomainCeilings: Same<
+        W.ModionDomainCeilings,
+        z.infer<typeof import('./api-schemas/environment.js').ModionDomainCeilingsSchema>
+    >;
+    ModionModelRoutingMetadata: Same<
+        W.ModionModelRoutingMetadata,
+        z.infer<typeof import('./api-schemas/environment.js').ModionModelRoutingMetadataSchema>
+    >;
+    ModionEffortStrategy: Same<
+        W.ModionEffortStrategy,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
+    >;
+    ModionEffortModulationConfig: Same<
+        W.ModionEffortModulationConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortModulationConfigSchema>
+    >;
+    ModionEscalationEnvConfig: Same<
+        W.ModionEscalationEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEscalationEnvConfigSchema>
+    >;
+    ModionVerifyTargetConfig: Same<
+        W.ModionVerifyTargetConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyTargetConfigSchema>
+    >;
+    ModionVerifyEnvConfig: Same<
+        W.ModionVerifyEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyEnvConfigSchema>
+    >;
+    ModionTurn0RoutingSummary: Same<
+        W.ModionTurn0RoutingSummary,
+        z.infer<typeof import('./api-schemas/environment.js').ModionTurn0RoutingSummarySchema>
+    >;
+    ModionEnvEntryConfig: Same<
+        W.ModionEnvEntryConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
+    >;
+    ModionEnvConfig: Same<
+        W.ModionEnvConfig,
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvConfigSchema>
+    >;
     ExecutionEnvironmentSettings: Same<
         W.ExecutionEnvironmentSettings,
         z.infer<typeof import('./api-schemas/environment.js').ExecutionEnvironmentSettingsSchema>
@@ -2186,6 +2347,10 @@ interface Checks {
     AwsConfiguration: Same<
         W.AwsConfiguration,
         z.infer<typeof import('./api-schemas/integrations.js').AwsConfigurationSchema>
+    >;
+    AzureConfiguration: Same<
+        W.AzureConfiguration,
+        z.infer<typeof import('./api-schemas/integrations.js').AzureConfigurationSchema>
     >;
     MagicPdfConfiguration: Same<
         W.MagicPdfConfiguration,
@@ -3319,6 +3484,7 @@ interface Checks {
         W.VectorSearchQuery,
         z.infer<typeof import('./api-schemas/content.js').VectorSearchQuerySchema>
     >;
+    SearchDiversity: Same<W.SearchDiversity, z.infer<typeof import('./api-schemas/content.js').SearchDiversitySchema>>;
     PromptSearchQuery: Same<
         W.PromptSearchQuery,
         z.infer<typeof import('./api-schemas/prompt.js').PromptSearchQuerySchema>
@@ -3732,6 +3898,14 @@ interface Checks {
     AgentRunEvaluation: Same<
         W.AgentRunEvaluation,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
+    >;
+    ModelModulationAuditEvent: Same<
+        W.ModelModulationAuditEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    AgentRunModulationAudit: Same<
+        W.AgentRunModulationAudit,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
     >;
     SignalAgentResponse: Same<
         W.SignalAgentResponse,
@@ -5039,6 +5213,7 @@ interface Checks {
         W.ViewExperienceListQuery,
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceListQuerySchema>
     >;
+    ViewCatalogQuery: Same<W.ViewCatalogQuery, z.infer<typeof import('./api-schemas/views.js').ViewCatalogQuerySchema>>;
     ExecuteViewRequest: Same<
         W.ExecuteViewRequest,
         z.infer<typeof import('./api-schemas/view-execution.js').ExecuteViewRequestSchema>
@@ -5616,6 +5791,10 @@ interface Checks {
         W.UpdateAgentRunStatusPayloadWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').UpdateAgentRunStatusPayloadSchema>
     >;
+    ModelModulationKindWire: Same<
+        W.ModelModulationKindWire,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
     TurnTerminalTypeWire: Same<
         W.TurnTerminalTypeWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -5814,6 +5993,10 @@ interface Checks {
     SupportedIntegrations_aws: Same<
         W.SupportedIntegrations_aws,
         z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_awsSchema>
+    >;
+    SupportedIntegrations_azure: Same<
+        W.SupportedIntegrations_azure,
+        z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_azureSchema>
     >;
     SupportedIntegrations_github: Same<
         W.SupportedIntegrations_github,
@@ -6810,6 +6993,70 @@ interface Checks {
         W.ApiComponentTypes['MediatorEnvConfig'],
         z.infer<typeof import('./api-schemas/environment.js').MediatorEnvConfigSchema>
     >;
+    'component:ModionOptimizationGoal': Same<
+        W.ApiComponentTypes['ModionOptimizationGoal'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionOptimizationGoalSchema>
+    >;
+    'component:ModionRoutingMode': Same<
+        W.ApiComponentTypes['ModionRoutingMode'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingModeSchema>
+    >;
+    'component:ModionRoutingTier': Same<
+        W.ApiComponentTypes['ModionRoutingTier'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionRoutingTierSchema>
+    >;
+    'component:ModionTaskDomain': Same<
+        W.ApiComponentTypes['ModionTaskDomain'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionTaskDomainSchema>
+    >;
+    'component:ModionScorer': Same<
+        W.ApiComponentTypes['ModionScorer'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionScorerSchema>
+    >;
+    'component:ModionEffortCacheRegime': Same<
+        W.ApiComponentTypes['ModionEffortCacheRegime'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortCacheRegimeSchema>
+    >;
+    'component:ModionDomainCeilings': Same<
+        W.ApiComponentTypes['ModionDomainCeilings'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionDomainCeilingsSchema>
+    >;
+    'component:ModionModelRoutingMetadata': Same<
+        W.ApiComponentTypes['ModionModelRoutingMetadata'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionModelRoutingMetadataSchema>
+    >;
+    'component:ModionEffortStrategy': Same<
+        W.ApiComponentTypes['ModionEffortStrategy'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortStrategySchema>
+    >;
+    'component:ModionEffortModulationConfig': Same<
+        W.ApiComponentTypes['ModionEffortModulationConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEffortModulationConfigSchema>
+    >;
+    'component:ModionEscalationEnvConfig': Same<
+        W.ApiComponentTypes['ModionEscalationEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEscalationEnvConfigSchema>
+    >;
+    'component:ModionVerifyTargetConfig': Same<
+        W.ApiComponentTypes['ModionVerifyTargetConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyTargetConfigSchema>
+    >;
+    'component:ModionVerifyEnvConfig': Same<
+        W.ApiComponentTypes['ModionVerifyEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionVerifyEnvConfigSchema>
+    >;
+    'component:ModionTurn0RoutingSummary': Same<
+        W.ApiComponentTypes['ModionTurn0RoutingSummary'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionTurn0RoutingSummarySchema>
+    >;
+    'component:ModionEnvEntryConfig': Same<
+        W.ApiComponentTypes['ModionEnvEntryConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvEntryConfigSchema>
+    >;
+    'component:ModionEnvConfig': Same<
+        W.ApiComponentTypes['ModionEnvConfig'],
+        z.infer<typeof import('./api-schemas/environment.js').ModionEnvConfigSchema>
+    >;
     'component:AIModel': Same<
         W.ApiComponentTypes['AIModel'],
         z.infer<typeof import('@llumiverse/common/schemas').AIModelSchema>
@@ -6981,6 +7228,90 @@ interface Checks {
     'component:InteractionConfigurationResult': Same<
         W.ApiComponentTypes['InteractionConfigurationResult'],
         z.infer<typeof import('./api-schemas/inference-profile.js').InteractionConfigurationResultSchema>
+    >;
+    'component:ComparisonCandidateModel': Same<
+        W.ApiComponentTypes['ComparisonCandidateModel'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonCandidateModelSchema>
+    >;
+    'component:ComparisonExperimentId': Same<
+        W.ApiComponentTypes['ComparisonExperimentId'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentIdSchema>
+    >;
+    'component:ComparisonExperimentMode': Same<
+        W.ApiComponentTypes['ComparisonExperimentMode'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentModeSchema>
+    >;
+    'component:ComparisonVerdictOutcome': Same<
+        W.ApiComponentTypes['ComparisonVerdictOutcome'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictOutcomeSchema>
+    >;
+    'component:ComparisonRunMetrics': Same<
+        W.ApiComponentTypes['ComparisonRunMetrics'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonRunMetricsSchema>
+    >;
+    'component:CreateComparisonExperimentPayload': Same<
+        W.ApiComponentTypes['CreateComparisonExperimentPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').CreateComparisonExperimentPayloadSchema>
+    >;
+    'component:UpdateComparisonExperimentPayload': Same<
+        W.ApiComponentTypes['UpdateComparisonExperimentPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').UpdateComparisonExperimentPayloadSchema>
+    >;
+    'component:ComparisonExperimentRecord': Same<
+        W.ApiComponentTypes['ComparisonExperimentRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordSchema>
+    >;
+    'component:ComparisonExperimentRecordArray': Same<
+        W.ApiComponentTypes['ComparisonExperimentRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentRecordArraySchema>
+    >;
+    'component:ListComparisonExperimentsQuery': Same<
+        W.ApiComponentTypes['ListComparisonExperimentsQuery'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonExperimentsQuerySchema>
+    >;
+    'component:RecordComparisonVerdictPayload': Same<
+        W.ApiComponentTypes['RecordComparisonVerdictPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').RecordComparisonVerdictPayloadSchema>
+    >;
+    'component:ComparisonVerdictRecord': Same<
+        W.ApiComponentTypes['ComparisonVerdictRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordSchema>
+    >;
+    'component:ComparisonVerdictRecordArray': Same<
+        W.ApiComponentTypes['ComparisonVerdictRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonVerdictRecordArraySchema>
+    >;
+    'component:ListComparisonVerdictsQuery': Same<
+        W.ApiComponentTypes['ListComparisonVerdictsQuery'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ListComparisonVerdictsQuerySchema>
+    >;
+    'component:ComparisonExperimentScorecard': Same<
+        W.ApiComponentTypes['ComparisonExperimentScorecard'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').ComparisonExperimentScorecardSchema>
+    >;
+    'component:TriggerComparisonRunPayload': Same<
+        W.ApiComponentTypes['TriggerComparisonRunPayload'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunPayloadSchema>
+    >;
+    'component:TriggerComparisonRunResponse': Same<
+        W.ApiComponentTypes['TriggerComparisonRunResponse'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').TriggerComparisonRunResponseSchema>
+    >;
+    'component:OrgModelDifficultyBandStats': Same<
+        W.ApiComponentTypes['OrgModelDifficultyBandStats'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDifficultyBandStatsSchema>
+    >;
+    'component:OrgModelDomainCalibration': Same<
+        W.ApiComponentTypes['OrgModelDomainCalibration'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelDomainCalibrationSchema>
+    >;
+    'component:OrgModelCalibrationRecord': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecord'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordSchema>
+    >;
+    'component:OrgModelCalibrationRecordArray': Same<
+        W.ApiComponentTypes['OrgModelCalibrationRecordArray'],
+        z.infer<typeof import('./api-schemas/comparison-experiment.js').OrgModelCalibrationRecordArraySchema>
     >;
     'component:CreateInferenceProfilePayload': Same<
         W.ApiComponentTypes['CreateInferenceProfilePayload'],
@@ -8411,6 +8742,10 @@ interface Checks {
         W.ApiComponentTypes['CostModelPricesQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostModelPricesQuerySchema>
     >;
+    'component:CostUsedPricingQuery': Same<
+        W.ApiComponentTypes['CostUsedPricingQuery'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingQuerySchema>
+    >;
     'component:CostExportQuery': Same<
         W.ApiComponentTypes['CostExportQuery'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostExportQuerySchema>
@@ -8446,6 +8781,10 @@ interface Checks {
     'component:CostRunPriceResponse': Same<
         W.ApiComponentTypes['CostRunPriceResponse'],
         z.infer<typeof import('./api-schemas/cost-analytics.js').CostRunPriceResponseSchema>
+    >;
+    'component:CostUsedPricingResponse': Same<
+        W.ApiComponentTypes['CostUsedPricingResponse'],
+        z.infer<typeof import('./api-schemas/cost-analytics.js').CostUsedPricingResponseSchema>
     >;
     'component:ObjectIntakeCostQuery': Same<
         W.ApiComponentTypes['ObjectIntakeCostQuery'],
@@ -9210,6 +9549,10 @@ interface Checks {
     'component:VectorSearchQuery': Same<
         W.ApiComponentTypes['VectorSearchQuery'],
         z.infer<typeof import('./api-schemas/content.js').VectorSearchQuerySchema>
+    >;
+    'component:SearchDiversity': Same<
+        W.ApiComponentTypes['SearchDiversity'],
+        z.infer<typeof import('./api-schemas/content.js').SearchDiversitySchema>
     >;
     'component:ComplexSearchQuery': Same<
         W.ApiComponentTypes['ComplexSearchQuery'],
@@ -10207,6 +10550,18 @@ interface Checks {
         W.ApiComponentTypes['AgentRunEvaluation'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunEvaluationSchema>
     >;
+    'component:ModelModulationKind': Same<
+        W.ApiComponentTypes['ModelModulationKind'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationKindSchema>
+    >;
+    'component:ModelModulationAuditEvent': Same<
+        W.ApiComponentTypes['ModelModulationAuditEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ModelModulationAuditEventSchema>
+    >;
+    'component:AgentRunModulationAudit': Same<
+        W.ApiComponentTypes['AgentRunModulationAudit'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunModulationAuditSchema>
+    >;
     'component:TurnTerminalType': Same<
         W.ApiComponentTypes['TurnTerminalType'],
         z.infer<typeof import('./api-schemas/agent-runs.js').TurnTerminalTypeSchema>
@@ -11039,6 +11394,10 @@ interface Checks {
         W.ApiComponentTypes['ViewExperienceListQuery'],
         z.infer<typeof import('./api-schemas/views.js').ViewExperienceListQuerySchema>
     >;
+    'component:ViewCatalogQuery': Same<
+        W.ApiComponentTypes['ViewCatalogQuery'],
+        z.infer<typeof import('./api-schemas/views.js').ViewCatalogQuerySchema>
+    >;
     'component:UpdateAppInstallationOAuthApprovalPayload': Same<
         W.ApiComponentTypes['UpdateAppInstallationOAuthApprovalPayload'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').UpdateAppInstallationOAuthApprovalPayloadSchema>
@@ -11098,6 +11457,10 @@ interface Checks {
     'component:DeleteAppVanityNameResponse': Same<
         W.ApiComponentTypes['DeleteAppVanityNameResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').DeleteAppVanityNameResponseSchema>
+    >;
+    'component:SetAppVanityNamePayload': Same<
+        W.ApiComponentTypes['SetAppVanityNamePayload'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SetAppVanityNamePayloadSchema>
     >;
     'component:AppDeploymentAliasTarget': Same<
         W.ApiComponentTypes['AppDeploymentAliasTarget'],
@@ -11250,6 +11613,10 @@ interface Checks {
     'component:AppGithubConfiguration': Same<
         W.ApiComponentTypes['AppGithubConfiguration'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
+    >;
+    'component:AppGithubSourceToken': Same<
+        W.ApiComponentTypes['AppGithubSourceToken'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
     >;
     'component:StartAppGithubAuthorizationResponse': Same<
         W.ApiComponentTypes['StartAppGithubAuthorizationResponse'],
@@ -11607,6 +11974,10 @@ interface Checks {
         W.ApiComponentTypes['SupportedIntegrations_aws'],
         z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_awsSchema>
     >;
+    'component:SupportedIntegrations_azure': Same<
+        W.ApiComponentTypes['SupportedIntegrations_azure'],
+        z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_azureSchema>
+    >;
     'component:SupportedIntegrations_github': Same<
         W.ApiComponentTypes['SupportedIntegrations_github'],
         z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_githubSchema>
@@ -11674,6 +12045,10 @@ interface Checks {
     'component:AwsConfiguration': Same<
         W.ApiComponentTypes['AwsConfiguration'],
         z.infer<typeof import('./api-schemas/integrations.js').AwsConfigurationSchema>
+    >;
+    'component:AzureConfiguration': Same<
+        W.ApiComponentTypes['AzureConfiguration'],
+        z.infer<typeof import('./api-schemas/integrations.js').AzureConfigurationSchema>
     >;
     'component:GithubConfigurationInput': Same<
         W.ApiComponentTypes['GithubConfigurationInput'],
@@ -12309,6 +12684,7 @@ const checks: Checks = {
     AppVanityName: true,
     AppVanityNameRecord: true,
     DeleteAppVanityNameResponse: true,
+    SetAppVanityNamePayload: true,
     AppVersionRecord: true,
     AppVersionLaunchTarget: true,
     CreateAppVersionLaunchRequest: true,
@@ -12327,6 +12703,7 @@ const checks: Checks = {
     AppScaffoldDevelopmentTaskRequest: true,
     AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
+    AppGithubSourceToken: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
     AppGithubRepositoriesQuery: true,
@@ -12491,6 +12868,27 @@ const checks: Checks = {
     RunMigrationPayload: true,
     RunMigrationResponse: true,
     MigrationListResponse: true,
+    ComparisonCandidateModel: true,
+    ComparisonExperimentId: true,
+    ComparisonExperimentMode: true,
+    ComparisonVerdictOutcome: true,
+    ComparisonRunMetrics: true,
+    CreateComparisonExperimentPayload: true,
+    UpdateComparisonExperimentPayload: true,
+    ComparisonExperimentRecord: true,
+    ComparisonExperimentRecordArray: true,
+    ListComparisonExperimentsQuery: true,
+    RecordComparisonVerdictPayload: true,
+    ComparisonVerdictRecord: true,
+    ComparisonVerdictRecordArray: true,
+    ListComparisonVerdictsQuery: true,
+    ComparisonExperimentScorecard: true,
+    TriggerComparisonRunPayload: true,
+    TriggerComparisonRunResponse: true,
+    OrgModelDifficultyBandStats: true,
+    OrgModelDomainCalibration: true,
+    OrgModelCalibrationRecord: true,
+    OrgModelCalibrationRecordArray: true,
     ContentQueryPayload: true,
     ContentQueryResult: true,
     ExternalContentSource: true,
@@ -12553,6 +12951,7 @@ const checks: Checks = {
     UpdateInferenceBudget: true,
     CostAnalyticsQuery: true,
     CostModelPricesQuery: true,
+    CostUsedPricingQuery: true,
     CostExportQuery: true,
     CostSummary: true,
     CostByDimension: true,
@@ -12561,6 +12960,7 @@ const checks: Checks = {
     ModelPriceComparison: true,
     ModelPriceComparisonResponse: true,
     CostAnalyticsResponse: true,
+    CostUsedPricingResponse: true,
     CostRunPriceQuery: true,
     CostRunPriceResponse: true,
     ObjectIntakeCostQuery: true,
@@ -12731,6 +13131,22 @@ const checks: Checks = {
     LoadBalancingEnvConfig: true,
     LoadBalancingEnvEntryConfig: true,
     MediatorEnvConfig: true,
+    ModionOptimizationGoal: true,
+    ModionRoutingMode: true,
+    ModionRoutingTier: true,
+    ModionTaskDomain: true,
+    ModionScorer: true,
+    ModionEffortCacheRegime: true,
+    ModionDomainCeilings: true,
+    ModionModelRoutingMetadata: true,
+    ModionEffortStrategy: true,
+    ModionEffortModulationConfig: true,
+    ModionEscalationEnvConfig: true,
+    ModionVerifyTargetConfig: true,
+    ModionVerifyEnvConfig: true,
+    ModionTurn0RoutingSummary: true,
+    ModionEnvEntryConfig: true,
+    ModionEnvConfig: true,
     ExecutionEnvironmentSettings: true,
     OpenAICompatibleApi: true,
     ExecutionEnvironment: true,
@@ -12785,6 +13201,7 @@ const checks: Checks = {
     GithubConfigurationInput: true,
     GithubConfiguration: true,
     AwsConfiguration: true,
+    AzureConfiguration: true,
     MagicPdfConfiguration: true,
     SerperConfigurationInput: true,
     SerperConfiguration: true,
@@ -13086,6 +13503,7 @@ const checks: Checks = {
     scoreAggregationTypes: true,
     dynamicScalingTypes: true,
     VectorSearchQuery: true,
+    SearchDiversity: true,
     PromptSearchQuery: true,
     InteractionSearchQuery: true,
     RunSearchQuery: true,
@@ -13198,6 +13616,8 @@ const checks: Checks = {
     AgentRunLlmEvaluationResult: true,
     AgentRunContradictionReason: true,
     AgentRunEvaluation: true,
+    ModelModulationAuditEvent: true,
+    AgentRunModulationAudit: true,
     SignalAgentResponse: true,
     AllocateAgentRunBudgetPayload: true,
     AgentRunUpdatesResponse: true,
@@ -13574,6 +13994,7 @@ const checks: Checks = {
     CreateViewExperienceRequest: true,
     UpdateViewExperienceRequest: true,
     ViewExperienceListQuery: true,
+    ViewCatalogQuery: true,
     ExecuteViewRequest: true,
     PreviewViewExperienceRequest: true,
     ViewExecutionWarning: true,
@@ -13728,6 +14149,7 @@ const checks: Checks = {
     RecordAgentRunPayloadWire: true,
     RecordRunPayloadWire: true,
     UpdateAgentRunStatusPayloadWire: true,
+    ModelModulationKindWire: true,
     TurnTerminalTypeWire: true,
     EvaluationSeverityWire: true,
     TurnEvaluationFlagWire: true,
@@ -13780,6 +14202,7 @@ const checks: Checks = {
     SupportedIntegrations_serper: true,
     SupportedIntegrations_magic_pdf: true,
     SupportedIntegrations_aws: true,
+    SupportedIntegrations_azure: true,
     SupportedIntegrations_github: true,
     SupportedIntegrations_gladia: true,
     CompositeAppMenuNavItemWire: true,
@@ -14029,6 +14452,22 @@ const checks: Checks = {
     'component:LoadBalancingEnvConfig': true,
     'component:LoadBalancingEnvEntryConfig': true,
     'component:MediatorEnvConfig': true,
+    'component:ModionOptimizationGoal': true,
+    'component:ModionRoutingMode': true,
+    'component:ModionRoutingTier': true,
+    'component:ModionTaskDomain': true,
+    'component:ModionScorer': true,
+    'component:ModionEffortCacheRegime': true,
+    'component:ModionDomainCeilings': true,
+    'component:ModionModelRoutingMetadata': true,
+    'component:ModionEffortStrategy': true,
+    'component:ModionEffortModulationConfig': true,
+    'component:ModionEscalationEnvConfig': true,
+    'component:ModionVerifyTargetConfig': true,
+    'component:ModionVerifyEnvConfig': true,
+    'component:ModionTurn0RoutingSummary': true,
+    'component:ModionEnvEntryConfig': true,
+    'component:ModionEnvConfig': true,
     'component:AIModel': true,
     'component:AIModelArray': true,
     'component:AIModelStatus': true,
@@ -14072,6 +14511,27 @@ const checks: Checks = {
     'component:UpdateInteractionConfigurationPayload': true,
     'component:InteractionConfigurationRecord': true,
     'component:InteractionConfigurationResult': true,
+    'component:ComparisonCandidateModel': true,
+    'component:ComparisonExperimentId': true,
+    'component:ComparisonExperimentMode': true,
+    'component:ComparisonVerdictOutcome': true,
+    'component:ComparisonRunMetrics': true,
+    'component:CreateComparisonExperimentPayload': true,
+    'component:UpdateComparisonExperimentPayload': true,
+    'component:ComparisonExperimentRecord': true,
+    'component:ComparisonExperimentRecordArray': true,
+    'component:ListComparisonExperimentsQuery': true,
+    'component:RecordComparisonVerdictPayload': true,
+    'component:ComparisonVerdictRecord': true,
+    'component:ComparisonVerdictRecordArray': true,
+    'component:ListComparisonVerdictsQuery': true,
+    'component:ComparisonExperimentScorecard': true,
+    'component:TriggerComparisonRunPayload': true,
+    'component:TriggerComparisonRunResponse': true,
+    'component:OrgModelDifficultyBandStats': true,
+    'component:OrgModelDomainCalibration': true,
+    'component:OrgModelCalibrationRecord': true,
+    'component:OrgModelCalibrationRecordArray': true,
     'component:CreateInferenceProfilePayload': true,
     'component:UpdateInferenceProfilePayload': true,
     'component:InferenceProfileRecord': true,
@@ -14430,6 +14890,7 @@ const checks: Checks = {
     'component:UpdateInferenceBudget': true,
     'component:CostRunPriceQuery': true,
     'component:CostModelPricesQuery': true,
+    'component:CostUsedPricingQuery': true,
     'component:CostExportQuery': true,
     'component:ModelPricing': true,
     'component:CostTimeSeriesPoint': true,
@@ -14439,6 +14900,7 @@ const checks: Checks = {
     'component:ModelPriceComparisonResponse': true,
     'component:CostAnalyticsResponse': true,
     'component:CostRunPriceResponse': true,
+    'component:CostUsedPricingResponse': true,
     'component:ObjectIntakeCostQuery': true,
     'component:IntakeRunCost': true,
     'component:IntakeCostVersion': true,
@@ -14630,6 +15092,7 @@ const checks: Checks = {
     'component:FindPayload': true,
     'component:ContentEmbeddingMap': true,
     'component:VectorSearchQuery': true,
+    'component:SearchDiversity': true,
     'component:ComplexSearchQuery': true,
     'component:ComputeObjectFacetPayload': true,
     'component:ComplexSearchPayload': true,
@@ -14879,6 +15342,9 @@ const checks: Checks = {
     'component:AgentRunLlmEvaluationResult': true,
     'component:AgentRunContradictionReason': true,
     'component:AgentRunEvaluation': true,
+    'component:ModelModulationKind': true,
+    'component:ModelModulationAuditEvent': true,
+    'component:AgentRunModulationAudit': true,
     'component:TurnTerminalType': true,
     'component:EvaluationSeverity': true,
     'component:TurnEvaluationFlag': true,
@@ -15087,6 +15553,7 @@ const checks: Checks = {
     'component:UpdateViewExperienceRequest': true,
     'component:ViewExperienceArray': true,
     'component:ViewExperienceListQuery': true,
+    'component:ViewCatalogQuery': true,
     'component:UpdateAppInstallationOAuthApprovalPayload': true,
     'component:UpdateAppInstallationToolAllowlistPayload': true,
     'component:UpdateAppInstallationToolPermissionsPayload': true,
@@ -15102,6 +15569,7 @@ const checks: Checks = {
     'component:AppVanityNameRecord': true,
     'component:AppVanityNameRecordArray': true,
     'component:DeleteAppVanityNameResponse': true,
+    'component:SetAppVanityNamePayload': true,
     'component:AppDeploymentAliasTarget': true,
     'component:StartAppScaffoldResponse': true,
     'component:AppScaffoldDevelopmentTask': true,
@@ -15140,6 +15608,7 @@ const checks: Checks = {
     'component:AppRepoDocumentCommit': true,
     'component:AppVersionGitSource': true,
     'component:AppGithubConfiguration': true,
+    'component:AppGithubSourceToken': true,
     'component:StartAppGithubAuthorizationResponse': true,
     'component:ExchangeAppGithubAuthorizationRequest': true,
     'component:AppGithubRepositoriesQuery': true,
@@ -15229,6 +15698,7 @@ const checks: Checks = {
     'component:SupportedIntegrations_serper': true,
     'component:SupportedIntegrations_magic_pdf': true,
     'component:SupportedIntegrations_aws': true,
+    'component:SupportedIntegrations_azure': true,
     'component:SupportedIntegrations_github': true,
     'component:SupportedIntegrations_gladia': true,
     'component:AskUserWebhookConfiguration': true,
@@ -15246,6 +15716,7 @@ const checks: Checks = {
     'component:SerperConfigurationInput': true,
     'component:MagicPdfConfiguration': true,
     'component:AwsConfiguration': true,
+    'component:AzureConfiguration': true,
     'component:GithubConfigurationInput': true,
     'component:GladiaConfigurationInput': true,
     'component:ProjectIntegrationConfigResponse': true,
@@ -15378,6 +15849,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3186);
+        expect(Object.keys(checks)).toHaveLength(3282);
     });
 });

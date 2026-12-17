@@ -19,9 +19,17 @@ export function registerAppVanityNameCommands(apps: Command, program: Command) {
 
     vanityNames
         .command('set <appId> <name>')
-        .description("Give an app a vanity name; it serves what the app's installation in this project follows")
-        .action(async (appId: string, name: string) => {
-            print(await (await getClient(program)).apps.setVanityName(appId, name));
+        .description(
+            "Give an app a vanity name; it serves what the app's installation in this project follows, or --alias",
+        )
+        .option('--alias <alias>', 'Pin the name to this deployment alias of the app, such as preview')
+        .action(async (appId: string, name: string, options: { alias?: string }) => {
+            const client = await getClient(program);
+            print(
+                options.alias !== undefined
+                    ? await client.apps.setVanityName(appId, name, { deployment_alias: options.alias })
+                    : await client.apps.setVanityName(appId, name),
+            );
         });
 
     vanityNames

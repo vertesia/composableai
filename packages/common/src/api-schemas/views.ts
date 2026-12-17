@@ -623,3 +623,9 @@ export const ViewExperienceListQuerySchema = z
             .optional(),
     })
     .meta({ id: 'ViewExperienceListQuery' });
+
+export const ViewCatalogQuerySchema = z
+    .strictObject({
+        tag: z.string().meta({ description: 'Only the Views that carry this tag.' }).optional(),
+    })
+    .meta({ id: 'ViewCatalogQuery', description: 'Filters a listing of the View catalog.' });

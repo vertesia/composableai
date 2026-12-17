@@ -106,25 +106,38 @@ function getActivityCommandTimeoutMs(): number {
     return Math.max(1, activityDeadlineMs - Date.now() - timeoutMarginMs);
 }
 
+/** {@link activityCommandWindow}, or undefined outside an Activity. */
+function currentCommandWindow(): { signal: AbortSignal; timeoutMs: number } | undefined {
+    try {
+        Context.current();
+    } catch {
+        return undefined;
+    }
+    return activityCommandWindow();
+}
+
 /**
  * Execute media tooling with Temporal cancellation propagated to the child process.
  *
  * Temporal can begin a retry after an attempt times out while the original worker process is still running. Passing the
  * Activity cancellation signal prevents an orphaned ffmpeg process from competing with its retry for CPU.
+ *
+ * The command is killed at `options.timeout` or at the Activity's command deadline, whichever comes first. Outside an
+ * Activity (a library caller, a test) only `options.timeout` bounds it.
  */
 export async function execActivityFile(
     command: string,
     args: string[],
     options: ExecFileOptions = {},
 ): Promise<{ stdout: string; stderr: string }> {
-    const activityTimeoutMs = getActivityCommandTimeoutMs();
-    const configuredTimeoutMs = options.timeout && options.timeout > 0 ? options.timeout : activityTimeoutMs;
+    const window = currentCommandWindow();
+    const timeouts = [options.timeout, window?.timeoutMs].filter((ms): ms is number => ms !== undefined && ms > 0);
 
     const execution = execFileAsync(command, args, {
         ...options,
         encoding: 'utf8',
-        signal: Context.current().cancellationSignal,
-        timeout: Math.min(configuredTimeoutMs, activityTimeoutMs),
+        signal: window?.signal,
+        timeout: timeouts.length > 0 ? Math.min(...timeouts) : 0,
     });
     try {
         return (await execution) as { stdout: string; stderr: string };

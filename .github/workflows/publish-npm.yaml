@@ -194,6 +194,15 @@ jobs:
           npm version "${CLI_VERSION}" --no-git-tag-version --allow-same-version --workspaces=false
           pnpm -r --filter "./packages/**" --filter "./libraries/jst" \
               exec npm version "${CLI_VERSION}" --no-git-tag-version --allow-same-version
+          # "vertesia apps init" pins new projects to the release cohort from create-plugin's templateVersions, which
+          # the native build embeds: write it as publish-all-packages.sh does for the npm packages.
+          LLUMIVERSE_VERSION="$(node -p "require('./llumiverse/package.json').version")" node -e "
+            const fs = require('fs');
+            const file = 'packages/create-plugin/package.json';
+            const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
+            pkg.templateVersions = { '@vertesia': process.env.CLI_VERSION, '@llumiverse': process.env.LLUMIVERSE_VERSION };
+            fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
+          "
       - name: Build CLI workspace dependencies
         run: pnpm exec turbo run build --filter=@vertesia/cli...
 

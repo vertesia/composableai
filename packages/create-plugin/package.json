@@ -4,9 +4,17 @@
     "description": "CLI to create Vertesia plugins: UI plugins or tool servers",
     "type": "module",
     "bin": {
-        "create-plugin": "./lib/index.js"
+        "create-plugin": "./lib/bin.js"
     },
     "main": "./lib/index.js",
+    "types": "./lib/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./lib/index.d.ts",
+            "import": "./lib/index.js"
+        },
+        "./package.json": "./package.json"
+    },
     "files": [
         "lib"
     ],
@@ -48,7 +56,7 @@
         "@types/degit": "^3.10.0",
         "@types/node": "catalog:",
         "@types/prompts": "^2.4.9",
-        "@vercel/node": "32.0.0",
+        "@vercel/node": "34.0.0",
         "typescript": "^7.0.2"
     },
     "gitHead": "633363d64293cb0ed55c87e9e0dee8c282158d01",

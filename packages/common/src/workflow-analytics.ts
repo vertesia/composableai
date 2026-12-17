@@ -29,6 +29,8 @@ export enum AgentEventType {
     StallBreaker = 'stall_breaker',
     /** The last runs of one schedule or process all failed; emitted by the server when a run fails */
     RunFailureStreak = 'run_failure_streak',
+    /** A model or reasoning-effort modulation decision (Turn-0 route, per-turn effort shift, mid-run escalation, or verification switch) */
+    ModelModulation = 'model_modulation',
 }
 
 /**
@@ -130,7 +132,8 @@ export type ToolErrorClass =
 
 /**
  * Reason codes recorded on a successful tool call whose result looks suspicious. They only measure: none of them
- * proves the result wrong, and apart from `attachment_omitted_for_model` the model sees the result unchanged.
+ * proves the result wrong, and apart from `attachment_omitted_for_model` and `output_truncated` the model sees the result
+ * unchanged.
  *
  * - `empty_success`: no content and no files.
  * - `error_shaped_success`: a body shaped like an error (`{"error": …}`, `success: false`, an HTTP error page).
@@ -140,6 +143,9 @@ export type ToolErrorClass =
  * - `attachment_omitted_for_model`: the result carries an attachment the run's model cannot read in a tool result
  *   (audio for Claude or Gemini, an image type Claude refuses, …). Unlike the other codes this one does change what
  *   the model sees: the LLM driver replaces the attachment with a text note. The user still sees the attachment.
+ * - `output_truncated`: a builtin tool's model call (an analysis or summary) stopped at a token limit
+ *   (`finish_reason: length`), so its answer is incomplete. A free-text answer gets a note saying so before it; an
+ *   answer to a caller's `result_schema` is left as it is, so this code does not mean the agent was warned.
  *
  * The list may grow; readers must accept codes they do not know.
  */
@@ -150,6 +156,7 @@ export const ToolResultChecks = {
     schema_invalid: 'schema_invalid',
     schema_missing_structured: 'schema_missing_structured',
     attachment_omitted_for_model: 'attachment_omitted_for_model',
+    output_truncated: 'output_truncated',
 } as const;
 
 export type ToolResultCheck = (typeof ToolResultChecks)[keyof typeof ToolResultChecks];
@@ -430,7 +437,7 @@ export interface ToolCallEvent extends BaseAgentEvent {
     /** On a skill load: digest of the instructions the skill returned, to tell skill versions apart */
     skillDigest?: string;
     /**
-     * On a successful remote tool call: why its result looks suspicious ({@link ToolResultChecks}). Omitted when no
+     * On a successful remote or builtin tool call: why its result looks suspicious ({@link ToolResultChecks}). Omitted when no
      * check fired. Typed as strings so a producer may send a code this reader does not know yet.
      */
     resultChecks?: string[];
@@ -722,6 +729,38 @@ export interface NestedInteractionEvent extends LlmCallEvent {
 // ============================================================================
 
 /**
+ * Kind of model or effort modulation event recorded for an agent run.
+ */
+export type ModelModulationKind = 'route' | 'effort' | 'escalate' | 'verify';
+
+/**
+ * Emitted when dynamic routing or effort modulation acts during an agent run.
+ */
+export interface ModelModulationEvent extends BaseAgentEvent {
+    eventType: AgentEventType.ModelModulation;
+    /** Modulation phase: Turn-0 route, per-turn effort shift, mid-run escalation, or cross-family verification. */
+    modulationKind: ModelModulationKind;
+    /** Zero-based turn index when the decision occurred. */
+    turn?: number;
+    /** Active effort routing strategy (e.g. `shared_cache_adaptive`, `escalate_once`). */
+    strategy?: string;
+    /** Prior concrete model ID when switching models. */
+    fromModel?: string;
+    /** Target concrete model ID selected or switched to. */
+    toModel?: string;
+    /** Previous reasoning effort level before this turn. */
+    fromEffort?: string;
+    /** Selected reasoning effort level for this turn. */
+    toEffort?: string;
+    /** Concrete backing provider (e.g. `bedrock`, `openai`, `vertexai`, `openai_compatible`). */
+    provider?: string;
+    /** Machine-readable reason code (e.g. `retrieval_downshift`, `tool_error_boost`, `tool_error_escalation`, `cross_family_final_verify`). */
+    reason: string;
+    /** Whether model or effort changed relative to the previous turn. */
+    switched?: boolean;
+}
+
+/**
  * @discriminator eventType
  */
 export type AgentEvent =
@@ -733,7 +772,8 @@ export type AgentEvent =
     | FeedbackEvent
     | TurnLlmEvaluationEvent
     | StallBreakerEvent
-    | RunFailureStreakEvent;
+    | RunFailureStreakEvent
+    | ModelModulationEvent;
 
 /**
  * Workflow Analytics Types

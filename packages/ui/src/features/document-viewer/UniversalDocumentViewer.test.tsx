@@ -121,3 +121,59 @@ describe('UniversalDocumentViewer TSX sandbox preview', () => {
         );
     });
 });
+
+describe('UniversalDocumentViewer SVG preview', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:svg'), revokeObjectURL: vi.fn() });
+    });
+
+    it('shows an SVG as a document, so it can load the fonts it names', async () => {
+        renderWithProviders(
+            <UniversalDocumentViewer
+                source={{
+                    fileName: 'poster.svg',
+                    contentType: 'image/svg+xml',
+                    content: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><text>Hi</text></svg>',
+                }}
+            />,
+        );
+
+        const frame = (await screen.findByTitle('poster.svg')) as HTMLIFrameElement;
+        expect(frame.tagName).toBe('IFRAME');
+        expect(frame.getAttribute('sandbox')).toBe('');
+        expect(screen.queryByAltText('poster.svg')).toBeNull();
+    });
+
+    it('falls back to an image when the SVG has no size the frame can use', async () => {
+        renderWithProviders(
+            <UniversalDocumentViewer
+                source={{
+                    fileName: 'poster.svg',
+                    content: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hi</text></svg>',
+                }}
+            />,
+        );
+
+        const image = (await screen.findByAltText('poster.svg')) as HTMLImageElement;
+        expect(image.getAttribute('src')).toBe('blob:svg');
+        expect(screen.queryByTitle('poster.svg')).toBeNull();
+    });
+});
+
+describe('UniversalDocumentViewer SVG source', () => {
+    it('shows the text of an .svg file whose content type says text, without drawing it', async () => {
+        renderWithProviders(
+            <UniversalDocumentViewer
+                source={{
+                    fileName: 'poster.svg',
+                    contentType: 'text/plain',
+                    content: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"></svg>',
+                }}
+            />,
+        );
+
+        expect(await screen.findByText(/<svg xmlns/)).toBeTruthy();
+        expect(screen.queryByTitle('poster.svg')).toBeNull();
+    });
+});

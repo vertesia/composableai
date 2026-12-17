@@ -29,6 +29,29 @@ export * from './ask-user.js';
 export * from './audit-trail.js';
 export * from './browser-credentials.js';
 export * from './common.js';
+export type {
+    ComparisonCandidateModel,
+    ComparisonExperimentId,
+    ComparisonExperimentMode,
+    ComparisonExperimentRecord,
+    ComparisonExperimentRecordArray,
+    ComparisonExperimentScorecard,
+    ComparisonRunMetrics,
+    ComparisonVerdictOutcome,
+    ComparisonVerdictRecord,
+    ComparisonVerdictRecordArray,
+    CreateComparisonExperimentPayload,
+    ListComparisonExperimentsQuery,
+    ListComparisonVerdictsQuery,
+    OrgModelCalibrationRecord,
+    OrgModelCalibrationRecordArray,
+    OrgModelDifficultyBandStats,
+    OrgModelDomainCalibration,
+    RecordComparisonVerdictPayload,
+    TriggerComparisonRunPayload,
+    TriggerComparisonRunResponse,
+    UpdateComparisonExperimentPayload,
+} from './comparison-experiment.js';
 export * from './content-query.js';
 export * from './content-sources.js';
 export * from './cost-analytics.js';

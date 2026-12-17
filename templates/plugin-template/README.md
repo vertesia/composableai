@@ -36,9 +36,9 @@ The default scaffold is intentionally small. User-owned app code always lives in
 Other modules can be selected when scaffolding to start from a richer feature set:
 
 ```bash
-pnpm create @vertesia/plugin my-plugin -- --module assistant
-pnpm create @vertesia/plugin my-plugin -- --module content-app
-pnpm create @vertesia/plugin my-plugin -- --module appgen,assistant
+vertesia apps local init my-plugin --modules assistant
+vertesia apps local init my-plugin --modules content-app
+vertesia apps local init my-plugin --modules service,assistant
 ```
 
 - `app` is always active and owns the root route `/` plus user-owned resources.
@@ -54,35 +54,36 @@ change module route/provider/resource exports instead.
 
 ## Prerequisites
 
-Your plugin must be registered as an app in Vertesia and installed in a project before users can access it. Use the CLI to create and install in one step:
-
-Apps created through App Builder are already registered, installed in the current project, and connected to
-Vertesia Git. The CLI steps below apply when scaffolding and managing an app manually.
+The app must be registered in Vertesia and installed in a project before anyone can sign in to it. Apps created
+through App Builder already are. For local development, the [Vertesia CLI](https://docs.vertesiahq.com/cli) does it in
+one command, against the environment and project of your CLI profile (`vertesia profiles list`):
 
 ```bash
-vertesia apps create --install -f manifest.json
+vertesia -p my-profile apps local init my-plugin
+cd my-plugin
+{{PM_RUN}} dev
 ```
 
-Where `manifest.json` describes your app:
+`apps local init` creates the project from this template with the profile's Vertesia URLs in `.env.app`, creates the app
+`my-plugin` and installs it in the profile's project, registers `https://localhost/` as a callback so `{{PM_RUN}} dev`
+can sign in on any port, writes `VITE_VERTESIA_ACCOUNT_ID`, `VITE_VERTESIA_PROJECT_ID` and `VITE_OAUTH_CLIENT_ID` into
+`.env.app.local`, and installs the dependencies. `vertesia apps local init --help` lists its options.
 
-```json
-{
-  "name": "my-plugin",
-  "title": "My Plugin",
-  "description": "What this plugin does",
-  "publisher": "your-org",
-  "visibility": "private",
-  "status": "beta",
-  "capabilities": [
-    "ui",
-    "tools",
-    "interactions"
-  ],
-  "endpoint": ""
-}
+In a clone of an existing app, or to develop against another profile, run in the project folder:
+
+```bash
+vertesia -p my-profile apps local link
 ```
 
-The `--install` flag installs the app in the current project and grants permissions to the creator. The `endpoint` URL points to your deployed tool server — update it after deploying (see [Deployment](#deployment)).
+It reads the app name from `VITE_APP_NAME` in `.env.app`, installs the app in the profile's project if it is not,
+adds the localhost callback if it is missing, and writes the same values into `.env.app.local`, with the profile's
+Vertesia URLs when `.env.app` names another environment. It keeps values `.env.app.local` already has and says which
+ones differ from the profile. It is safe to run again.
+
+Creating the app and changing its callbacks need the `app:manage` permission; giving yourself access to the new
+installation needs `account:admin` or `account:membership:manage`. When a step is refused, the command says what is
+missing and goes on with the rest: once someone with the permission has done that step, run `vertesia apps local link`
+again. To change the app's manifest later (title, `endpoint`, capabilities), use `vertesia apps update`.
 
 Once created, keep the app name in `.env.app`:
 
@@ -584,6 +585,16 @@ When the session ends or the exchange is refused, the app shows its own signed-o
 starts your provider's sign-in, never Vertesia's. A refusal right after a sign-in (a user without access to the
 project or the app) is shown as such, without signing in again in a loop.
 
+By default the provider's sign-in starts as soon as there is no session, and a sign-out also goes through the
+provider's sign-out when the provider offers one. `VITE_FEDERATION_SIGN_IN=click` waits on the signed-out page
+until the user clicks its button instead. With the server exchange, `APP_OIDC_PROVIDER_SIGN_OUT=false` keeps a sign-out in the app: the app's
+session ends and its refresh token is revoked when the provider offers revocation (best effort), but the user stays
+signed in at the provider, so the next sign-in may not ask for credentials. In browser mode,
+`src/ui/federation-provider.ts` decides what a sign-out does at the provider.
+
+For a step-by-step setup with Microsoft Entra ID, see
+[the Entra ID guide](https://github.com/vertesia/composableai/blob/main/templates/plugin-template/docs/federation-entra-id.md).
+
 `VITE_FEDERATION_EXCHANGE=browser` signs in and exchanges from the page instead, for an app without a server:
 implement `src/ui/federation-provider.ts` with your provider's SDK, and use it only with a connection whose
 audience and required claims pin the provider's token to this app, since no client authenticates the
@@ -606,7 +617,7 @@ The `api/index.js` adapter converts the Hono server to Vercel Functions. Static 
 After deploying, update the app manifest:
 
 ```bash
-vertesia apps update <appId> --manifest '{
+vertesia -p "$PROFILE" apps update <appId> --manifest '{
   "name": "my-plugin",
   "title": "My Plugin",
   "ui": {
@@ -668,7 +679,7 @@ Cloudflare will print a public URL like `https://resorts-built-walnut-typical.tr
 
 ```bash
 # 3. Update the app manifest to use the tunnel URL
-vertesia apps update <appId> --manifest '{
+vertesia -p "$PROFILE" apps update <appId> --manifest '{
   "endpoint": "https://resorts-built-walnut-typical.trycloudflare.com/api/package"
 }'
 ```
@@ -828,6 +839,9 @@ VITE_VERTESIA_ACCOUNT_ID=your-account-id
 VITE_VERTESIA_PROJECT_ID=your-project-id
 ```
 
+`vertesia profiles show <profile> | jq -r '.account, .project'` prints the account and project of a CLI
+profile, and `vertesia -p <profile> projects` lists the projects you can use with their IDs.
+
 They also work as build defaults on Vercel. These are Vertesia workspace IDs;
 `VITE_FIREBASE_PROJECT_ID` identifies the Firebase authentication project instead.
 Explicit `?a=...&p=...` URL selections take precedence over this entire configured pair.
@@ -841,29 +855,42 @@ restore the last project for that account. These settings select a workspace; th
 | ------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | App gateway subdomain           | Gateway-owned OAuth and HttpOnly cookie session | Gateway publishes the app metadata from its manifest                   |
 | Vercel / independent HTTPS host | Browser authorization code + PKCE               | Public metadata document, or an explicitly registered public client ID |
-| Developer localhost             | Browser authorization code + PKCE               | Registered public development client ID required                       |
+| Developer localhost             | Browser authorization code + PKCE               | The app's client ID, with localhost sign-in allowed                    |
 | Embedded in Studio              | Host-provided app-scoped token                  | Host authentication takes precedence                                   |
 
 #### Local development
 
-Ask an account admin to create a public client in **Apps Accessing Vertesia** on the environment
-selected by `VITE_VERTESIA_STS_URL`. Use authorization code + PKCE, `token_endpoint_auth_method=none`,
-and allow the app's permissions. Set them as the client's **default scopes** too: the app asks for its
-client's default scopes, and a client registered with none signs people in with no project data access.
-Enable the refresh-token grant and `offline_access` when the app requests session renewal. A client ID
-is public configuration; no client secret belongs in a `VITE_*` variable.
+`vertesia apps local init` and `vertesia apps local link` (see [Prerequisites](#prerequisites)) set this up: they register
+`https://localhost/`, which the token service accepts on any port, and write the app's client ID into `.env.app.local`.
+Run `vertesia apps local link` again after changing profiles, then restart `{{PM_RUN}} dev`.
 
-Set the client ID and callback in `.env.app.local`, then restart `pnpm dev`:
+When the CLI cannot read the client ID (it needs `app:manage` in the account that publishes the app), ask the app's
+publisher for it, or turn on **Allow localhost sign-in** in the app's settings in Vertesia and read it there.
+`vertesia apps callbacks list my-plugin` shows the app's callbacks and client ID, and says when the client is
+disabled. An installation made with an older, per-installation client keeps its own client ID: copy the
+`oauth_client_id` printed by `vertesia apps get-installation my-plugin`.
 
 ```dotenv
-VITE_OAUTH_CLIENT_ID=my-app-development
-VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
-# Optional: otherwise the client's registered default scopes apply.
+VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
+# Optional: development defaults to https://localhost:<port>/.
+# VITE_OAUTH_REDIRECT_URI=https://localhost:5173/
+# Optional: otherwise the client's registered scopes, from the app's permissions, apply.
 # VITE_OAUTH_SCOPES=openid profile account:member content:read offline_access
 ```
 
-Register that callback with the client. The template's default Vite server uses HTTPS. If running
-with `DEV_MODE=1`, use `http://localhost:5173/` instead; HTTP is allowed for bare loopback callbacks.
+`VITE_APP_NAME` must be the name of the app this client belongs to. The token service grants the signed-in
+user the client's app alone, and the page looks for `VITE_APP_NAME` among the apps it was granted: with
+another app's client, sign-in succeeds and the app shows **Access Denied** with no project to choose from.
+
+A public client that an account admin registers in **Apps Accessing Vertesia** also works. Use
+authorization code + PKCE and `token_endpoint_auth_method=none`, allow the app's permissions and set them
+as the client's **default scopes** too: the app asks for its client's default scopes, and a client
+registered with none signs people in with no project data access. Enable the refresh-token grant and
+`offline_access` when the app requests session renewal. A client ID is public configuration; no client
+secret belongs in a `VITE_*` variable.
+
+For a client registered by hand, register the callback with it. The template's default Vite server uses HTTPS. If running
+with `DEV_MODE=1`, use `http://localhost:5173/` (or `http://localhost/` on the app's own client) instead; HTTP is allowed for bare loopback callbacks.
 Match the scheme, hostname and path. Token Server permits varying ports for loopback callbacks,
 but the browser's configured callback must still match the app's actual origin. Development defaults
 to `/`; built apps default to `/app`. Set an explicit callback when serving a different mount.
