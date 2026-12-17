@@ -22,9 +22,9 @@ describe('the provider vocabulary', () => {
         expect(enumOf('SupportedProviders')).toEqual(Object.values(SupportedProviders));
     });
 
-    it('includes the studio-only virtual providers, which llumiverse does not know about', () => {
+    it('includes the studio-only providers, which llumiverse does not know about', () => {
         expect(enumOf('SupportedProviders')).toEqual(
-            expect.arrayContaining(['virtual_lb', 'virtual_mediator', 'virtual_modion', 'test']),
+            expect.arrayContaining(['virtual_lb', 'virtual_mediator', 'virtual_modion', 'vertesia', 'test']),
         );
     });
 
