@@ -18,8 +18,8 @@
         "clean:lib": "rimraf ./lib ./tsconfig.tsbuildinfo",
         "build": "pnpm run clean:lib && tsc --checkers 1 -p tsconfig.json && pnpm exec rolldown -c rolldown.config.js",
         "clean": "rimraf ./node_modules ./lib ./tsconfig.tsbuildinfo",
-        "gen:schemas": "tsx ./scripts/gen-api-components.ts && tsx ./scripts/gen-intake-policy-schema.ts && tsx ./scripts/gen-wire-types.ts && pnpm exec biome format --write ./src/store/intake-policy-schema.generated.ts ./src/store/editing-policy-schema.generated.ts",
-        "check:schemas": "! git status --porcelain --untracked-files=normal -- ./src/api-contract/components.generated.json ./src/store/intake-policy-schema.generated.ts ./src/store/editing-policy-schema.generated.ts ./src/wire-types.generated.ts ./src/wire-types.generated.test.ts | grep .",
+        "gen:schemas": "tsx ./scripts/gen-api-components.ts && tsx ./scripts/gen-intake-policy-schema.ts && tsx ./scripts/gen-wire-types.ts && pnpm exec biome format --write ./src/app-manifest-schema.generated.ts ./src/store/intake-policy-schema.generated.ts ./src/store/editing-policy-schema.generated.ts",
+        "check:schemas": "! git status --porcelain --untracked-files=normal -- ./src/app-manifest-schema.generated.ts ./src/api-contract/components.generated.json ./src/store/intake-policy-schema.generated.ts ./src/store/editing-policy-schema.generated.ts ./src/wire-types.generated.ts ./src/wire-types.generated.test.ts | grep .",
         "check:pre-push": "pnpm exec turbo run gen:schemas --filter=@vertesia/common && pnpm run check:schemas"
     },
     "exports": {
@@ -38,6 +38,10 @@
         "./wire-types": {
             "types": "./lib/wire-types.generated.d.ts",
             "default": "./lib/wire-types.generated.js"
+        },
+        "./app-manifest-schema": {
+            "types": "./lib/app-manifest-schema.d.ts",
+            "default": "./lib/app-manifest-schema.js"
         }
     },
     "devDependencies": {

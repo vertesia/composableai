@@ -26,6 +26,7 @@ import type {
     AppRepoDocumentCommit,
     AppRepoRefs,
     AppRepoTree,
+    AppRuntimeSettingsResponse,
     AppScaffoldProgress,
     AppsQuery,
     AppToolCollection,
@@ -57,6 +58,7 @@ import type {
     UpdateAppInstallationToolAllowlistPayload,
     UpdateAppInstallationToolPermissionsPayload,
     UpdateAppPayload,
+    UpdateAppRuntimeSettingsPayload,
     UpsertAppVersionRequest,
     ValidateUrlRequest,
     ValidateUrlResponse,
@@ -88,6 +90,26 @@ export default class AppsApi extends ApiTopic {
     /** The publisher-managed OAuth registration shared by all installations of an app. */
     getOAuthClient(appId: string): Promise<OAuthClient> {
         return this.get(`/${encodeURIComponent(appId)}/oauth-client`);
+    }
+
+    /**
+     * Read managed runtime overrides and the deployment's effective bundle limits.
+     * Requires a server supporting per-app runtime settings; older servers return an HTTP error.
+     */
+    getRuntimeSettings(appId: string): Promise<AppRuntimeSettingsResponse> {
+        return this.get(`/${encodeURIComponent(appId)}/runtime-settings`);
+    }
+
+    /**
+     * Update runtime settings separately from the manifest. Requires app:manage in the app development project.
+     * Omitted fields are preserved; null restores the deployment default. Deployment limits still apply.
+     * Requires a server supporting per-app runtime settings; older servers return an HTTP error.
+     */
+    updateRuntimeSettings(
+        appId: string,
+        payload: UpdateAppRuntimeSettingsPayload,
+    ): Promise<AppRuntimeSettingsResponse> {
+        return this.put(`/${encodeURIComponent(appId)}/runtime-settings`, { payload });
     }
 
     create(manifest: AppManifestData): Promise<AppManifest> {
