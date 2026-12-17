@@ -6,9 +6,10 @@ import { useListSelectionSlot } from './ListSelectionSlot';
 
 /** A button of the bar, by where the bar is: in the list's toolbar (light), or floating (dark). */
 const BAR_BUTTON = {
-    // A white surface under the pointer, clearly lifted from the blue bar.
+    // Under the pointer, a deeper blue than the bar: its surface with some of the blue ink mixed in (the mixer
+    // utilities only lighten).
     toolbar:
-        'h-8 shrink-0 gap-1.5 rounded-md px-2.5 text-sm font-normal text-info hover:bg-background hover:shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+        'h-8 shrink-0 gap-1.5 rounded-md px-2.5 text-sm font-normal text-info hover:bg-[color-mix(in_oklab,var(--color-info-background),var(--color-info)_14%)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
     floating:
         'h-8 shrink-0 gap-1.5 rounded-md px-2.5 text-sm font-normal text-tooltips hover:bg-tooltips-foreground/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-tooltips-foreground/60',
 };
