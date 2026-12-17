@@ -18,6 +18,7 @@ export { PageTabs } from './PageTabs.js';
 export { PageTitle } from './PageTitle.js';
 export { PanelBody } from './PanelBody.js';
 export { PanelHeader } from './PanelHeader.js';
+export { PanelResizeHandle } from './PanelResizeHandle.js';
 export { PanelSection } from './PanelSection.js';
 export { PanelTitle } from './PanelTitle.js';
 // The width of the side panel as the user left it: a column taking its place can take the same.
