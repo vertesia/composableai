@@ -41,15 +41,25 @@ const WITHHELD_HEADERS = new Set([
 const WITHHELD_HEADER_PREFIXES = ['proxy-', 'x-forwarded-', 'x-vertesia-'];
 const LIMITS = {
     timeoutMs: Number(process.env.SANDBOX_TIMEOUT_MS || 240_000),
+    // Mirror an operator-confirmed hosted allowance; this local override never changes the deployment.
+    maxBundleBytes: Number(process.env.APP_RUNTIME_MAX_BUNDLE_BYTES ?? 8 * 1024 * 1024),
     maxRssBytes: 512 * 1024 * 1024,
     // The hosted runtime's limit on the request an app receives and the response it returns.
-    maxBodyBytes: 8 * 1024 * 1024,
+    maxBodyBytes: Number(process.env.APP_RUNTIME_MAX_BODY_BYTES ?? 8 * 1024 * 1024),
     maxHostCalls: 1024,
     maxConcurrentHostCalls: 2,
     maxHostBodyBytes: 16 * 1024 * 1024,
     maxScratchBytes: 128 * 1024 * 1024,
     maxScratchEntries: 1024,
 };
+if (
+    !Number.isSafeInteger(LIMITS.maxBundleBytes) ||
+    LIMITS.maxBundleBytes < 4 * 1024 * 1024 ||
+    LIMITS.maxBundleBytes > 32 * 1024 * 1024
+)
+    throw new Error('APP_RUNTIME_MAX_BUNDLE_BYTES must be an integer between 4194304 and 33554432 (4–32 MiB)');
+if (!Number.isSafeInteger(LIMITS.maxBodyBytes) || LIMITS.maxBodyBytes <= 0 || LIMITS.maxBodyBytes > 256 * 1024 * 1024)
+    throw new Error('APP_RUNTIME_MAX_BODY_BYTES must be a positive integer no greater than 268435456');
 const DESCRIPTOR_FIELDS = new Set(['descriptor_version', 'nodejs_compat', 'wasm_modules']);
 // The hosted rules: a file name of at most 79 characters, so the path fits a 100-byte tar header.
 const MODULE_PATTERN = /^sandbox-modules\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,73}\.wasm$/;
@@ -66,8 +76,10 @@ async function loadBundle(): Promise<Bundle> {
     const source = await readFile('lib/server-sandbox.js', 'utf8').catch(() => {
         throw new Error('lib/server-sandbox.js is missing: run the build:sandbox script first');
     });
-    if (Buffer.byteLength(source) > 8 * 1024 * 1024)
-        throw new Error('lib/server-sandbox.js exceeds 8 MiB, the hosted limit for the JavaScript bundle');
+    if (Buffer.byteLength(source) > LIMITS.maxBundleBytes)
+        throw new Error(
+            `lib/server-sandbox.js exceeds the configured JavaScript bundle limit (${LIMITS.maxBundleBytes} bytes)`,
+        );
     const raw = await readFile('lib/server-sandbox.json', 'utf8').catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return undefined;
         throw error;
