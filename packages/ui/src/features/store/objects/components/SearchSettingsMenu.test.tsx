@@ -16,6 +16,8 @@ describe('SearchSettingsMenu', () => {
                 onToggleType={onToggleType}
                 limit={100}
                 onLimitChange={vi.fn()}
+                diversify={false}
+                onDiversifyChange={vi.fn()}
                 onReset={vi.fn()}
             />,
         );
@@ -38,6 +40,8 @@ describe('SearchSettingsMenu', () => {
                 onToggleType={vi.fn()}
                 limit={200}
                 onLimitChange={vi.fn()}
+                diversify={false}
+                onDiversifyChange={vi.fn()}
                 onReset={onReset}
             />,
         );

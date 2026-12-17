@@ -1,6 +1,12 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
 import type { KeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react';
-import { MIN_PANEL_WIDTH, maxPanelWidth, panelWidthAfterDrag, panelWidthAfterKey } from './panelWidth.js';
+import {
+    DEFAULT_PANEL_WIDTH,
+    MIN_PANEL_WIDTH,
+    maxPanelWidth,
+    panelWidthAfterDrag,
+    panelWidthAfterKey,
+} from './panelWidth.js';
 import { setPanelWidth } from './panelWidthStore.js';
 
 /** The widest a side column may be in its container (the window before it is mounted). */
@@ -19,6 +25,7 @@ interface PanelResizeHandleProps {
  * The handle on the start edge of a side column (`PagePanel`, a detail page's details) that resizes it: dragged, or
  * with the arrow keys once focused (RTL aware). It sets the side panel's width (`usePagePanelWidth`), so every column
  * reading it follows, and the width is kept for the next visits. The column keeps at least 400px for the page.
+ * A double click puts the default width back.
  */
 export function PanelResizeHandle({ columnRef, width }: PanelResizeHandleProps) {
     const { t } = useUITranslation();
@@ -72,6 +79,7 @@ export function PanelResizeHandle({ columnRef, width }: PanelResizeHandleProps) 
             className="absolute inset-y-0 -inset-s-1 z-30 w-2 cursor-ew-resize touch-none transition-colors hover:bg-info focus-visible:bg-info focus-visible:outline-none"
             onPointerDown={onResizeStart}
             onKeyDown={onResizeKey}
+            onDoubleClick={() => setPanelWidth(DEFAULT_PANEL_WIDTH)}
         />
     );
 }
