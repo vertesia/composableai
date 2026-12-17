@@ -31,14 +31,14 @@ const MEDIA_PLACEHOLDER = {
     // An object's cover (`ObjectCell`): 80px wide, 16:9.
     cover: 'aspect-video w-[80px] rounded-md',
     // The outline of a pile of covers (`ObjectCoverStack`).
-    stack: 'h-[75px] w-[124px] rounded-md',
+    stack: 'h-[51px] w-[83px] rounded-md',
 };
 
 /**
  * Placeholder rows while a table of items loads, shaped like its rows (`ItemCell`): the media, the id, title
  * and description lines, then a pill for a status and a short bar for the other fields. Same cells and
- * spacing as the real rows, so nothing moves when they arrive. Object rows (`cover`) show no description, so
- * their placeholder has none either.
+ * spacing as the real rows, so nothing moves when they arrive. Object and collection rows (`cover`, `stack`)
+ * show no description, so their placeholder has none either.
  */
 export function ItemLoadingRows({ media, selection, fields, check = false, rows = 6 }: ItemLoadingRowsProps) {
     return Array.from({ length: rows }, (_, row) => (
@@ -51,7 +51,7 @@ export function ItemLoadingRows({ media, selection, fields, check = false, rows 
                     <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
                         <div className="h-3 w-48 max-w-full animate-pulse rounded-xs bg-muted" />
                         <div className="h-4 w-2/3 animate-pulse rounded-xs bg-muted" />
-                        {media !== 'cover' && <div className="h-3 w-1/2 animate-pulse rounded-xs bg-muted" />}
+                        {!media && <div className="h-3 w-1/2 animate-pulse rounded-xs bg-muted" />}
                     </div>
                 </div>
             </DataTableCell>
