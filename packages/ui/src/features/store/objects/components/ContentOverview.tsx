@@ -630,6 +630,7 @@ function DataPanelContent({
 
     const groundedAvailable = useGroundedExtractionAvailable(object.id);
     const [currentPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
+    const isAudioShown = isAudio && currentPanel === PanelView.Audio;
     const [hasVisitedPdfPanel, setHasVisitedPdfPanel] = useState(currentPanel === PanelView.Pdf);
     // The media views shown so far: they stay mounted (hidden) when another view is chosen.
     const [visitedViews, setVisitedViews] = useState<ReadonlySet<PanelView>>(() => new Set([currentPanel]));
@@ -867,11 +868,17 @@ function DataPanelContent({
                 )}
             </div>
             {/* The views, in one box whose height does not depend on the view shown: for an image or a video, the
-                media's proportions (the text then scrolls within them); otherwise the room the viewer is given. */}
+                media's proportions (the text then scrolls within them); otherwise the room the viewer is given.
+                An audio player is one line high: while it is shown, the box takes its height, not a screen of room;
+                its text view takes the room again. */}
             <div
-                data-slot={isMediaSized ? 'media-view' : undefined}
+                data-slot={isMediaSized || isAudioShown ? 'media-view' : undefined}
                 className={
-                    isMediaSized ? 'flex max-h-full w-full flex-col overflow-hidden' : 'flex min-h-0 flex-1 flex-col'
+                    isMediaSized
+                        ? 'flex max-h-full w-full flex-col overflow-hidden'
+                        : isAudioShown
+                          ? 'flex w-full flex-col'
+                          : 'flex min-h-0 flex-1 flex-col'
                 }
                 style={isMediaSized ? { aspectRatio: mediaAspectRatio } : undefined}
             >

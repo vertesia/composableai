@@ -85,7 +85,11 @@ describe('DataTable', () => {
             </DataTable>,
         );
         expect((screen.getByRole('checkbox', { name: 'Select all' }) as HTMLInputElement).indeterminate).toBe(true);
-        expect(screen.getByRole('cell', { name: 'No objects' }).getAttribute('colspan')).toBe('2');
+        const cell = screen.getByRole('cell', { name: 'No objects' });
+        expect(cell.getAttribute('colspan')).toBe('2');
+        // The frame stops scrolling sideways while the table only shows a message (its class matches this slot).
+        expect(cell.querySelector('[data-slot=data-table-message]')).not.toBeNull();
+        expect(cell.closest('[data-slot=data-table-frame]')?.className).toContain('data-table-message');
     });
 
     it('sorts from a column header and announces the order, unless sorting is off', () => {

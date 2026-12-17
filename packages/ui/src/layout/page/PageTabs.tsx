@@ -6,6 +6,12 @@ interface PageTabsProps {
     /** Keep the selected tab in the route (`/store/objects/:tab`); see `Tabs` in `@vertesia/ui`. */
     updatePath?: boolean;
     canChangeTab?: CanChangeTab;
+    /**
+     * Keep each tab mounted, hidden, once it has been shown, so coming back to it does not render and load it again:
+     * for tabs that are costly to rebuild (a document viewer) or hold work in progress. Lists that should show fresh
+     * data when their tab is opened again leave it off.
+     */
+    keepMounted?: boolean;
 }
 
 /**
@@ -22,7 +28,7 @@ interface PageTabsProps {
  * Tabs nested in a tab use `Tabs` from `@vertesia/ui`: their URL slot (hash or none) follows from
  * this one.
  */
-export function PageTabs({ tabs, defaultValue, updatePath, canChangeTab }: PageTabsProps) {
+export function PageTabs({ tabs, defaultValue, updatePath, canChangeTab, keepMounted }: PageTabsProps) {
     const visibleCount = tabs.filter((tab) => tab.is_allowed !== false).length;
     const showBar = visibleCount > 1;
     return (
@@ -49,7 +55,7 @@ export function PageTabs({ tabs, defaultValue, updatePath, canChangeTab }: PageT
                         )}
                     />
                 )}
-                <TabsPanel className="flex flex-col px-4" />
+                <TabsPanel className="flex flex-col px-4" keepMounted={keepMounted} />
             </Tabs>
         </div>
     );

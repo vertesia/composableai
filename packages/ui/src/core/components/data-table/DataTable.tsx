@@ -16,6 +16,9 @@ interface DataTableProps {
  * around it (an object page's section with a panel open). A list body, which scrolls both ways itself, lets the
  * frame go so the header keeps sticking to it.
  *
+ * A table showing only a message (no results, an error) does not scroll sideways: there is nothing to scroll to, and
+ * the message is centred on the width in view (`DataTableMessageRow`).
+ *
  * Laid out from its header (`table-layout: fixed`): each header sets its column's width by what it holds,
  * the main column (`fill`) takes the rest, and no row loaded or sorted can move the columns.
  *
@@ -24,7 +27,11 @@ interface DataTableProps {
  */
 export function DataTable({ children }: DataTableProps) {
     return (
-        <div data-slot="data-table-frame" className="max-w-full overflow-x-auto">
+        // A container: a message row takes the frame's width (`cqw`), not the table's.
+        <div
+            data-slot="data-table-frame"
+            className="@container max-w-full overflow-x-auto [&:has([data-slot=data-table-message])]:overflow-x-hidden"
+        >
             <table
                 data-slot="data-table"
                 className={

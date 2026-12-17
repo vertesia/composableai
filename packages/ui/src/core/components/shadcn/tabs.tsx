@@ -882,25 +882,43 @@ function OverflowTabsList({ tabs, current, onTabChange, getHref, variant = 'tabs
     );
 }
 
-const TabsPanel = ({ className }: { className?: string }) => {
-    const { tabs } = React.useContext(TabsContext);
+interface TabsPanelProps {
+    className?: string;
+    /**
+     * Keep a tab's content mounted, hidden, once it has been shown: coming back to it finds it as it was left (a
+     * loaded file, a scroll position, an edit in progress) instead of rendering and loading it again. A tab not
+     * shown yet is still not rendered.
+     */
+    keepMounted?: boolean;
+}
+
+const TabsPanel = ({ className, keepMounted = false }: TabsPanelProps) => {
+    const { tabs, current } = React.useContext(TabsContext);
+    // The tabs shown so far, the current one included: adding it while rendering avoids a frame without its content.
+    const visitedRef = React.useRef(new Set<string>());
+    if (current) visitedRef.current.add(current);
 
     if (!tabs) return null;
 
     return (
         <>
-            {tabs.map((tab) => (
-                // Radix names the panel via aria-labelledby → its TabsTrigger. `TabsBar overflow` renders no
-                // triggers, so that id is dangling and the browser falls back to this label.
-                <TabsContent
-                    key={tab.name}
-                    value={tab.name}
-                    aria-label={typeof tab.label === 'string' ? tab.label : undefined}
-                    className={className}
-                >
-                    {tab.content}
-                </TabsContent>
-            ))}
+            {tabs.map((tab) => {
+                const kept = keepMounted && visitedRef.current.has(tab.name);
+                return (
+                    // Radix names the panel via aria-labelledby → its TabsTrigger. `TabsBar overflow` renders no
+                    // triggers, so that id is dangling and the browser falls back to this label.
+                    <TabsContent
+                        key={tab.name}
+                        value={tab.name}
+                        aria-label={typeof tab.label === 'string' ? tab.label : undefined}
+                        // A kept tab is rendered while another is shown: Radix marks it inactive and `hidden`.
+                        forceMount={kept ? true : undefined}
+                        className={cn(className, kept && 'data-[state=inactive]:hidden')}
+                    >
+                        {tab.content}
+                    </TabsContent>
+                );
+            })}
         </>
     );
 };
