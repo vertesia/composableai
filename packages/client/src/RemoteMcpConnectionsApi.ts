@@ -31,7 +31,10 @@ export default class RemoteMcpConnectionsApi extends ApiTopic {
     }
 
     /**
-     * @param options Optional step-up scope and callback selection. The server must configure a secondary callback to use external.
+     * @param options After the server refused a tool call with `insufficient_scope`, `required_scope` is the scope to
+     * ask for as well. `callback: 'external'` sends the provider's response to the secondary callback URL that the
+     * deployment configures. A server older than these parameters ignores the step-up ones and rejects `callback`
+     * with 400; a deployment with no secondary callback also answers 400.
      */
     authorize(
         appInstallId: string,
