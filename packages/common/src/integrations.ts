@@ -14,6 +14,8 @@ export type GithubConfiguration = Wire.GithubConfiguration;
 
 export type AwsConfiguration = Wire.AwsConfiguration;
 
+export type AzureConfiguration = Wire.AzureConfiguration;
+
 export type MagicPdfConfiguration = Wire.MagicPdfConfiguration;
 
 export type SerperConfigurationInput = Wire.SerperConfigurationInput;
@@ -48,6 +50,7 @@ export enum SupportedIntegrations {
     gladia = 'gladia',
     github = 'github',
     aws = 'aws',
+    azure = 'azure',
     magic_pdf = 'magic_pdf',
     serper = 'serper',
     exa = 'exa',

@@ -2348,6 +2348,10 @@ interface Checks {
         W.AwsConfiguration,
         z.infer<typeof import('./api-schemas/integrations.js').AwsConfigurationSchema>
     >;
+    AzureConfiguration: Same<
+        W.AzureConfiguration,
+        z.infer<typeof import('./api-schemas/integrations.js').AzureConfigurationSchema>
+    >;
     MagicPdfConfiguration: Same<
         W.MagicPdfConfiguration,
         z.infer<typeof import('./api-schemas/integrations.js').MagicPdfConfigurationSchema>
@@ -5989,6 +5993,10 @@ interface Checks {
     SupportedIntegrations_aws: Same<
         W.SupportedIntegrations_aws,
         z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_awsSchema>
+    >;
+    SupportedIntegrations_azure: Same<
+        W.SupportedIntegrations_azure,
+        z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_azureSchema>
     >;
     SupportedIntegrations_github: Same<
         W.SupportedIntegrations_github,
@@ -11966,6 +11974,10 @@ interface Checks {
         W.ApiComponentTypes['SupportedIntegrations_aws'],
         z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_awsSchema>
     >;
+    'component:SupportedIntegrations_azure': Same<
+        W.ApiComponentTypes['SupportedIntegrations_azure'],
+        z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_azureSchema>
+    >;
     'component:SupportedIntegrations_github': Same<
         W.ApiComponentTypes['SupportedIntegrations_github'],
         z.infer<typeof import('./api-schemas/integrations.js').SupportedIntegrations_githubSchema>
@@ -12033,6 +12045,10 @@ interface Checks {
     'component:AwsConfiguration': Same<
         W.ApiComponentTypes['AwsConfiguration'],
         z.infer<typeof import('./api-schemas/integrations.js').AwsConfigurationSchema>
+    >;
+    'component:AzureConfiguration': Same<
+        W.ApiComponentTypes['AzureConfiguration'],
+        z.infer<typeof import('./api-schemas/integrations.js').AzureConfigurationSchema>
     >;
     'component:GithubConfigurationInput': Same<
         W.ApiComponentTypes['GithubConfigurationInput'],
@@ -13185,6 +13201,7 @@ const checks: Checks = {
     GithubConfigurationInput: true,
     GithubConfiguration: true,
     AwsConfiguration: true,
+    AzureConfiguration: true,
     MagicPdfConfiguration: true,
     SerperConfigurationInput: true,
     SerperConfiguration: true,
@@ -14185,6 +14202,7 @@ const checks: Checks = {
     SupportedIntegrations_serper: true,
     SupportedIntegrations_magic_pdf: true,
     SupportedIntegrations_aws: true,
+    SupportedIntegrations_azure: true,
     SupportedIntegrations_github: true,
     SupportedIntegrations_gladia: true,
     CompositeAppMenuNavItemWire: true,
@@ -15680,6 +15698,7 @@ const checks: Checks = {
     'component:SupportedIntegrations_serper': true,
     'component:SupportedIntegrations_magic_pdf': true,
     'component:SupportedIntegrations_aws': true,
+    'component:SupportedIntegrations_azure': true,
     'component:SupportedIntegrations_github': true,
     'component:SupportedIntegrations_gladia': true,
     'component:AskUserWebhookConfiguration': true,
@@ -15697,6 +15716,7 @@ const checks: Checks = {
     'component:SerperConfigurationInput': true,
     'component:MagicPdfConfiguration': true,
     'component:AwsConfiguration': true,
+    'component:AzureConfiguration': true,
     'component:GithubConfigurationInput': true,
     'component:GladiaConfigurationInput': true,
     'component:ProjectIntegrationConfigResponse': true,
@@ -15829,6 +15849,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3278);
+        expect(Object.keys(checks)).toHaveLength(3282);
     });
 });
