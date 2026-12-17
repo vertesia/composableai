@@ -54,4 +54,19 @@ describe('PageTabs', () => {
         expect(screen.getByText('Browse content').closest('[role=tabpanel]')).toBe(kept);
         expect(kept?.getAttribute('data-state')).toBe('active');
     });
+
+    it('puts an aside beside the tabs content, under the bar, the same element whatever the tab', async () => {
+        const { container } = renderWithProviders(
+            <PageTabs tabs={[browse, share]} defaultValue="browse" aside={<aside aria-label="Details">Facts</aside>} />,
+        );
+        const columns = container.querySelector('[data-slot=page-tabs-columns]');
+        const aside = screen.getByRole('complementary', { name: 'Details' });
+        // Below the bar, not in it: the bar's rail runs above both columns.
+        expect(aside.parentElement).toBe(columns);
+        expect(screen.getByRole('tablist').contains(aside)).toBe(false);
+        expect(columns?.contains(screen.getByText('Browse content'))).toBe(true);
+
+        await userEvent.click(screen.getByRole('tab', { name: 'Share' }));
+        expect(screen.getByRole('complementary', { name: 'Details' })).toBe(aside);
+    });
 });

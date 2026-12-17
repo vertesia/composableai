@@ -1,4 +1,5 @@
 import { type CanChangeTab, cn, type Tab, Tabs, TabsBar, TabsPanel } from '@vertesia/ui/core';
+import type { ReactNode } from 'react';
 
 interface PageTabsProps {
     tabs: Tab[];
@@ -12,6 +13,11 @@ interface PageTabsProps {
      * data when their tab is opened again leave it off.
      */
     keepMounted?: boolean;
+    /**
+     * A column beside the tabs' content, under the tab bar, the same whatever the tab (an item's details on its
+     * page). The bar's rail runs above both; the column owns its width, edge and scroll.
+     */
+    aside?: ReactNode;
 }
 
 /**
@@ -25,12 +31,16 @@ interface PageTabsProps {
  * With a single visible tab (the others not allowed), there is nothing to choose: no tab bar, the
  * tab's content is the page body, and the page header keeps its border. The URL still names the tab.
  *
+ * An `aside` (an item's details) sits beside the tabs' content, under the rail, and stays as it is when the tab
+ * changes.
+ *
  * Tabs nested in a tab use `Tabs` from `@vertesia/ui`: their URL slot (hash or none) follows from
  * this one.
  */
-export function PageTabs({ tabs, defaultValue, updatePath, canChangeTab, keepMounted }: PageTabsProps) {
+export function PageTabs({ tabs, defaultValue, updatePath, canChangeTab, keepMounted, aside }: PageTabsProps) {
     const visibleCount = tabs.filter((tab) => tab.is_allowed !== false).length;
     const showBar = visibleCount > 1;
+    const panels = <TabsPanel className="flex flex-col px-4" keepMounted={keepMounted} />;
     return (
         <div data-slot={showBar ? 'page-tabs' : 'page-body'} className="flex min-h-0 flex-col">
             <Tabs
@@ -55,7 +65,15 @@ export function PageTabs({ tabs, defaultValue, updatePath, canChangeTab, keepMou
                         )}
                     />
                 )}
-                <TabsPanel className="flex flex-col px-4" keepMounted={keepMounted} />
+                {aside ? (
+                    // The tab's content and the column side by side, each scrolling on its own.
+                    <div data-slot="page-tabs-columns" className="flex min-h-0 flex-1">
+                        <div className="flex min-w-0 flex-1 flex-col">{panels}</div>
+                        {aside}
+                    </div>
+                ) : (
+                    panels
+                )}
             </Tabs>
         </div>
     );
