@@ -285,6 +285,18 @@ interface Checks {
         W.UpdateAccountApiKeyPayload,
         z.infer<typeof import('./api-schemas/apikey.js').UpdateAccountApiKeyPayloadSchema>
     >;
+    AppRuntimeSettings: Same<
+        W.AppRuntimeSettings,
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsSchema>
+    >;
+    AppRuntimeSettingsResponse: Same<
+        W.AppRuntimeSettingsResponse,
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsResponseSchema>
+    >;
+    UpdateAppRuntimeSettingsPayload: Same<
+        W.UpdateAppRuntimeSettingsPayload,
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').UpdateAppRuntimeSettingsPayloadSchema>
+    >;
     AppUIConfig: Same<W.AppUIConfig, z.infer<typeof import('./api-schemas/apps.js').AppUIConfigSchema>>;
     AppOAuthClientConfig: Same<
         W.AppOAuthClientConfig,
@@ -11466,6 +11478,18 @@ interface Checks {
         W.ApiComponentTypes['AppDeploymentAliasTarget'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppDeploymentAliasTargetSchema>
     >;
+    'component:AppRuntimeSettings': Same<
+        W.ApiComponentTypes['AppRuntimeSettings'],
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsSchema>
+    >;
+    'component:AppRuntimeSettingsResponse': Same<
+        W.ApiComponentTypes['AppRuntimeSettingsResponse'],
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsResponseSchema>
+    >;
+    'component:UpdateAppRuntimeSettingsPayload': Same<
+        W.ApiComponentTypes['UpdateAppRuntimeSettingsPayload'],
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').UpdateAppRuntimeSettingsPayloadSchema>
+    >;
     'component:StartAppScaffoldResponse': Same<
         W.ApiComponentTypes['StartAppScaffoldResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
@@ -12641,6 +12665,9 @@ const checks: Checks = {
     AccountApiKeyArray: true,
     CreateAccountApiKeyPayload: true,
     UpdateAccountApiKeyPayload: true,
+    AppRuntimeSettings: true,
+    AppRuntimeSettingsResponse: true,
+    UpdateAppRuntimeSettingsPayload: true,
     AppUIConfig: true,
     AppOAuthClientConfig: true,
     AppInstallationProjectsQuery: true,
@@ -15571,6 +15598,9 @@ const checks: Checks = {
     'component:DeleteAppVanityNameResponse': true,
     'component:SetAppVanityNamePayload': true,
     'component:AppDeploymentAliasTarget': true,
+    'component:AppRuntimeSettings': true,
+    'component:AppRuntimeSettingsResponse': true,
+    'component:UpdateAppRuntimeSettingsPayload': true,
     'component:StartAppScaffoldResponse': true,
     'component:AppScaffoldDevelopmentTask': true,
     'component:AppScaffoldDevelopmentTaskRequest': true,
@@ -15849,6 +15879,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3282);
+        expect(Object.keys(checks)).toHaveLength(3288);
     });
 });

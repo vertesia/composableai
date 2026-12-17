@@ -99,6 +99,36 @@ const workflows = await client.workflows.list();
 // And more: accounts, apikeys, analytics, training, users, iam, refs, commands, apps
 ```
 
+### Managed App Runtime Settings
+
+On servers that support per-app runtime settings, use the dedicated settings API:
+
+```typescript
+const runtime = await client.apps.getRuntimeSettings(appId);
+console.log(runtime.bundle_limits); // min_bytes, max_bytes, default_bytes, effective_bytes
+
+// Request a 16 MiB allowance, if the deployment permits it.
+await client.apps.updateRuntimeSettings(appId, { max_bundle_bytes: 16 * 1024 * 1024 });
+
+// Remove the override and inherit the deployment default again.
+await client.apps.updateRuntimeSettings(appId, { max_bundle_bytes: null });
+```
+
+These methods use `GET` and `PUT /api/v1/apps/{appId}/runtime-settings`. The response separates
+stored overrides (`settings`) from the deployment policy and effective allowance (`bundle_limits`).
+Omitting a field in an update preserves it; sending `null` removes its override.
+
+Updates require `app:manage` in the app's development project. The configured allowance must be an
+integer byte count between 4 MiB and 32 MiB, and must not exceed the deployment's `max_bytes`.
+The allowance measures the final minified, uncompressed server JavaScript entry file; it does not
+change request/response body limits or worker memory. If the deployment maximum is lowered below a
+stored override, `effective_bytes` reflects the lower enforced allowance.
+
+Runtime settings belong to the managed app, outside its manifest and version artifacts. Publishing
+or promoting a version preserves them. This SDK adds the contract and client methods; the server
+must implement the endpoint before they can be used. Older servers return their normal HTTP error;
+the client does not fall back to a manifest update or silently ignore the setting.
+
 ### Uploading Files
 
 In browser environments, you can upload files directly using the `File` object:

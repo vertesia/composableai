@@ -25726,6 +25726,84 @@
       "version_record_id"
     ]
   },
+  "AppRuntimeSettings": {
+    "type": "object",
+    "properties": {
+      "max_bundle_bytes": {
+        "type": "integer",
+        "minimum": 4194304,
+        "maximum": 33554432,
+        "description": "Configured allowance for the final minified, uncompressed server JavaScript entry file, in bytes. Omission uses the deployment default. This does not change request/response size or worker memory limits."
+      }
+    },
+    "description": "Managed app runtime overrides, separate from the manifest and immutable versions. Publishing or promoting a version must preserve these settings."
+  },
+  "AppRuntimeSettingsResponse": {
+    "type": "object",
+    "properties": {
+      "settings": {
+        "$ref": "#/components/schemas/AppRuntimeSettings"
+      },
+      "bundle_limits": {
+        "type": "object",
+        "properties": {
+          "min_bytes": {
+            "type": "integer",
+            "minimum": 4194304,
+            "maximum": 33554432,
+            "description": "Smallest configured allowance accepted by this deployment."
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 4194304,
+            "maximum": 33554432,
+            "description": "Largest configured allowance accepted by this deployment."
+          },
+          "default_bytes": {
+            "type": "integer",
+            "minimum": 4194304,
+            "maximum": 33554432,
+            "description": "Allowance used when the app has no override."
+          },
+          "effective_bytes": {
+            "type": "integer",
+            "minimum": 4194304,
+            "maximum": 33554432,
+            "description": "Allowance enforced for this app under the current deployment policy. Never exceeds max_bytes, including when an existing override exceeds a subsequently lowered deployment maximum."
+          }
+        },
+        "required": [
+          "min_bytes",
+          "max_bytes",
+          "default_bytes",
+          "effective_bytes"
+        ]
+      }
+    },
+    "required": [
+      "settings",
+      "bundle_limits"
+    ]
+  },
+  "UpdateAppRuntimeSettingsPayload": {
+    "type": "object",
+    "properties": {
+      "max_bundle_bytes": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": 4194304,
+            "maximum": 33554432
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Set a server bundle allowance in bytes; null removes the override; omission preserves it. Requires app:manage in the app development project. The server must also reject values above the deployment maximum, which may be lower than the absolute 32 MiB ceiling."
+      }
+    },
+    "additionalProperties": false
+  },
   "AppScaffoldDevelopmentTask": {
     "type": "object",
     "properties": {
