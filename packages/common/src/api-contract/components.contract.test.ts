@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { buildApiSchemaComponents } from '../api-schemas/registry.js';
+import { buildApiSchemaComponents, bundleCanonicalComponent } from '../api-schemas/registry.js';
+import { AppManifestDataJsonSchema } from '../app-manifest-schema.generated.js';
 import type { ProcessDefinition } from '../store/process.js';
 import type { ViewNavigationNode } from '../views.js';
 import type { ApiComponentType } from './index.js';
@@ -33,6 +34,12 @@ describe('api-contract components artifact', () => {
             ApiSchemaComponents,
             'components.generated.json is stale — run `pnpm run gen:schemas` in packages/common',
         ).toEqual(buildApiSchemaComponents());
+    });
+
+    it('keeps every browser manifest field and nested definition aligned with the canonical schema', () => {
+        expect(AppManifestDataJsonSchema).toEqual(
+            bundleCanonicalComponent('AppManifestData', buildApiSchemaComponents()),
+        );
     });
 
     it('round-trips through JSON without loss', () => {
