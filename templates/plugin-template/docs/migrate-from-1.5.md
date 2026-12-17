@@ -486,6 +486,17 @@ when hosted. Remote responses must not be compressed; the runtime requests ident
 
 ### S6. Rebuild, republish, and verify
 
+The current sandbox build minifies `lib/server-sandbox.js`, preserving function and class names.
+The hosted bundle-size check measures this final file, not the source tree or the unminified build.
+Existing apps need the updated `src/modules/service/scripts/build-server-esbuild.mjs` and a new version build.
+The default allowance remains 8 MiB; only deployment operators can change it, not the app manifest.
+Configured allowances must be integer byte counts between 4 MiB (4194304) and 32 MiB (33554432).
+Bundles themselves can be smaller than 4 MiB; the minimum applies to the configured allowance.
+If an operator confirms a different hosted allowance, mirror it locally with `APP_RUNTIME_MAX_BUNDLE_BYTES`
+when running `test:sandbox` or `serve:sandbox`. This local setting does not change the hosted deployment,
+HTTP body limits, or worker memory. The independent `APP_RUNTIME_MAX_BODY_BYTES` setting mirrors the
+decoded request/response body allowance in the local harness (8 MiB by default).
+
 ```bash
 pnpm service:build
 pnpm build:sandbox
