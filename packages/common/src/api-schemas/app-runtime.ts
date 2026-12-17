@@ -441,6 +441,13 @@ export const AppManifestDataSchema = z
                     'Publisher-managed maximum OAuth scopes this app may request. App code and version promotion cannot expand this permission ceiling.',
             })
             .optional(),
+        accessible_apps: z
+            .array(z.string().regex(/^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/))
+            .optional()
+            .meta({
+                description:
+                    'Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership.',
+            }),
         oauth_client: AppOAuthClientConfigSchema.optional(),
         name: z.string().min(1).meta({
             description: 'The name of the app, used as the id in the system. Must be in kebab case (e.g. my-app).',
@@ -634,6 +641,7 @@ export const CompositeAppMessageOverridesSchema = z
 export const AppManifestSchema = z
     .strictObject({
         parameters: AppManifestDataSchema.shape.parameters,
+        accessible_apps: AppManifestDataSchema.shape.accessible_apps,
         oauth_scopes: z
             .array(z.string())
             .meta({

@@ -28748,6 +28748,14 @@
         },
         "description": "Publisher-managed maximum OAuth scopes this app may request. App code and version promotion cannot expand this permission ceiling."
       },
+      "accessible_apps": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\\/)?[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "description": "Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership."
+      },
       "oauth_client": {
         "$ref": "#/components/schemas/AppOAuthClientConfig"
       },
@@ -28902,6 +28910,14 @@
           "type": "string"
         },
         "description": "Publisher-managed maximum OAuth scopes this app may request. App code and version promotion cannot expand this permission ceiling."
+      },
+      "accessible_apps": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\\/)?[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "description": "Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership."
       },
       "oauth_client": {
         "$ref": "#/components/schemas/AppOAuthClientConfig"
@@ -29058,6 +29074,14 @@
           "$ref": "#/components/schemas/McpConnectionParameter"
         },
         "description": "Shared MCP installation parameters available to every collection. Collection-local names must not overlap."
+      },
+      "accessible_apps": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\\/)?[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "description": "Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership."
       },
       "oauth_scopes": {
         "type": "array",
