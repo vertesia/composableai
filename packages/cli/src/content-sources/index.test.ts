@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     sync: vi.fn(),
     status: vi.fn(),
     report: vi.fn(),
+    federation: vi.fn(),
 }));
 
 vi.mock('../client.js', () => ({
@@ -264,6 +265,145 @@ describe('content-sources CLI', () => {
     it('prints nothing about notifications for a source that has none', async () => {
         mocks.status.mockResolvedValue(STATUS);
         expect(await run('status', 'src-1')).not.toContain('change notifications');
+    });
+});
+
+const S3 = {
+    id: 'src-3',
+    type: 's3',
+    name: 'reports',
+    bucket: 'acme-reports',
+    region: 'eu-west-1',
+    prefix: 'legal/',
+    role_arn: 'arn:aws:iam::123456789012:role/vertesia',
+    location_root: '/s3/reports',
+    sync: { enabled: false, interval_minutes: 60 },
+};
+
+describe('content-sources buckets', () => {
+    it('creates an S3 source from options', async () => {
+        mocks.create.mockResolvedValue(S3);
+        const output = await run(
+            'create',
+            '--type',
+            's3',
+            '--name',
+            'reports',
+            '--bucket',
+            'acme-reports',
+            '--region',
+            'eu-west-1',
+            '--prefix',
+            'legal/',
+            '--role-arn',
+            'arn:aws:iam::123456789012:role/vertesia',
+            '--expected-bucket-owner',
+            '123456789012',
+        );
+        expect(mocks.create).toHaveBeenCalledWith({
+            type: 's3',
+            name: 'reports',
+            bucket: 'acme-reports',
+            region: 'eu-west-1',
+            prefix: 'legal/',
+            role_arn: 'arn:aws:iam::123456789012:role/vertesia',
+            expected_bucket_owner: '123456789012',
+        });
+        expect(output).toContain('Created src-3  reports  [s3]  s3://acme-reports/legal/ (eu-west-1)');
+    });
+
+    it('creates a Cloud Storage source with a schedule', async () => {
+        mocks.create.mockResolvedValue({ ...S3, type: 'gcs' });
+        await run(
+            'create',
+            '--type',
+            'gcs',
+            '--name',
+            'reports',
+            '--bucket',
+            'acme-reports',
+            '--audience',
+            '//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/v',
+            '--service-account',
+            'reader@acme.iam.gserviceaccount.com',
+            '--interval',
+            '120',
+        );
+        expect(mocks.create).toHaveBeenCalledWith({
+            type: 'gcs',
+            name: 'reports',
+            bucket: 'acme-reports',
+            audience: '//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/v',
+            service_account: 'reader@acme.iam.gserviceaccount.com',
+            sync: { enabled: true, interval_minutes: 120 },
+        });
+    });
+
+    it('creates an Azure Blob Storage source from options', async () => {
+        mocks.create.mockResolvedValue({ ...S3, type: 'azure-blob', storage_account: 'acme', container: 'docs' });
+        await run(
+            'create',
+            '--type',
+            'azure-blob',
+            '--name',
+            'docs',
+            '--storage-account',
+            'acme',
+            '--container',
+            'docs',
+            '--tenant-id',
+            '11111111-2222-3333-4444-555555555555',
+            '--client-id',
+            '66666666-7777-8888-9999-000000000000',
+        );
+        expect(mocks.create).toHaveBeenCalledWith({
+            type: 'azure-blob',
+            name: 'docs',
+            storage_account: 'acme',
+            container: 'docs',
+            tenant_id: '11111111-2222-3333-4444-555555555555',
+            client_id: '66666666-7777-8888-9999-000000000000',
+        });
+    });
+
+    it('names the missing bucket options', async () => {
+        await expect(run('create', '--type', 's3', '--name', 'x', '--bucket', 'b')).rejects.toThrow(
+            '--region, --role-arn are required for a s3 source',
+        );
+        await expect(run('create', '--type', 'azure-blob', '--name', 'x')).rejects.toThrow('--storage-account');
+        expect(mocks.create).not.toHaveBeenCalled();
+    });
+
+    it('imports chosen paths', async () => {
+        mocks.sync.mockResolvedValue(STATUS);
+        await run('sync', 'src-3', '--full', '--path', '2026/', '--path', 'index.pdf');
+        expect(mocks.sync).toHaveBeenCalledWith('src-3', { full: true, paths: ['2026/', 'index.pdf'] });
+    });
+
+    it('prints what the cloud account must trust', async () => {
+        mocks.federation.mockResolvedValue({
+            type: 's3',
+            issuer: 'https://sts.example.test',
+            subject: 's3-source:project:a:p',
+            audience: 'blobs',
+        });
+        const output = await run('federation', '--type', 's3');
+        expect(mocks.federation).toHaveBeenCalledWith('s3');
+        expect(output).toContain('issuer:   https://sts.example.test');
+        expect(output).toContain('subject:  s3-source:project:a:p');
+        expect(output).toContain('audience: blobs');
+    });
+
+    it('prints the trust as JSON, and explains the Cloud Storage audience', async () => {
+        const federation = { type: 'gcs', issuer: 'https://sts.example.test', subject: 'gcs-source:project:a:p' };
+        mocks.federation.mockResolvedValue(federation);
+        expect(JSON.parse(await run('federation', '--type', 'gcs', '--json'))).toEqual(federation);
+        expect(await run('federation', '--type', 'gcs')).toContain('workload identity provider');
+    });
+
+    it('refuses a federation type that is not a bucket', async () => {
+        await expect(run('federation', '--type', 'box')).rejects.toThrow('Invalid type');
+        expect(mocks.federation).not.toHaveBeenCalled();
     });
 });
 
