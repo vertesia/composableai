@@ -877,7 +877,8 @@ function DataPanelContent({
                 An audio player is one line high: while it is shown, the box takes its height, not a screen of room;
                 its text view takes the room again. */}
             <div
-                data-slot={isMediaSized || isAudioShown ? 'media-view' : undefined}
+                // A page that gives the viewer a frame of its own sizes it by these (a sound: one line high).
+                data-slot={isMediaSized ? 'media-view' : isAudioShown ? 'audio-view' : undefined}
                 className={
                     isMediaSized
                         ? 'flex max-h-full w-full flex-col overflow-hidden'
@@ -903,7 +904,9 @@ function DataPanelContent({
                     // Its loader fills the same box as the video.
                     <div
                         ref={videoViewRef}
-                        className={currentPanel === PanelView.Video ? 'size-full overflow-hidden' : 'hidden'}
+                        // Black around the picture, as a player shows it, in both themes: no theme token is black in
+                        // both, so the one fixed colour of the viewer.
+                        className={currentPanel === PanelView.Video ? 'size-full overflow-hidden bg-black' : 'hidden'}
                     >
                         <VideoPanel object={object} className="size-full" />
                     </div>
