@@ -29719,7 +29719,7 @@
       },
       "client_id": {
         "type": "string",
-        "description": "Client ID (GUID) of the Entra application or user-assigned managed identity whose federated credential trusts this project (subject `project:<organization_id>:<project_id>`)."
+        "description": "Client ID (GUID) of the Entra application or user-assigned managed identity whose federated credential trusts this project (subject `azure-blob:project:<organization_id>:<project_id>`)."
       }
     },
     "required": [

@@ -320,7 +320,7 @@ export const AzureConfigurationSchema = z
             .meta({
                 description:
                     'Client ID (GUID) of the Entra application or user-assigned managed identity whose federated ' +
-                    'credential trusts this project (subject `project:<organization_id>:<project_id>`).',
+                    'credential trusts this project (subject `azure-blob:project:<organization_id>:<project_id>`).',
             })
             .optional(),
     })
