@@ -1,8 +1,66 @@
-import type { AppInstallationPayload } from '@vertesia/common';
+import type { AppInstallationPayload, AppRuntimeSettingsResponse } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
 
 describe('AppsApi', () => {
+    const runtimeSettings: AppRuntimeSettingsResponse = {
+        settings: {},
+        bundle_limits: {
+            min_bytes: 4194304,
+            max_bytes: 33554432,
+            default_bytes: 8388608,
+            effective_bytes: 8388608,
+        },
+    };
+
+    it('reads runtime settings from the dedicated endpoint with an encoded app identifier', async () => {
+        const requests: Request[] = [];
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://store.example.com',
+            fetch: vi.fn(async () => Response.json(runtimeSettings)),
+            onRequest: (request) => requests.push(request),
+        });
+
+        expect(await client.apps.getRuntimeSettings('app/name')).toEqual(runtimeSettings);
+        expect(requests[0]?.method).toBe('GET');
+        expect(requests[0]?.url).toBe('https://api.example.com/api/v1/apps/app%2Fname/runtime-settings');
+    });
+
+    it.each([{}, { max_bundle_bytes: null }, { max_bundle_bytes: 16777216 }])(
+        'preserves runtime update semantics on the wire without a manifest write: %j',
+        async (payload) => {
+            const requests: Request[] = [];
+            const client = new VertesiaClient({
+                serverUrl: 'https://api.example.com',
+                storeUrl: 'https://store.example.com',
+                fetch: vi.fn(async () => Response.json(runtimeSettings)),
+                onRequest: (request) => requests.push(request),
+            });
+
+            expect(await client.apps.updateRuntimeSettings('app/name', payload)).toEqual(runtimeSettings);
+            expect(requests).toHaveLength(1);
+            expect(requests[0]?.method).toBe('PUT');
+            expect(requests[0]?.url).toBe('https://api.example.com/api/v1/apps/app%2Fname/runtime-settings');
+            expect(await requests[0]?.json()).toEqual(payload);
+        },
+    );
+
+    it.each([403, 404])('surfaces runtime-settings authorization or unsupported-server errors (%s)', async (status) => {
+        const fetchMock = vi.fn(async () => Response.json({ error: 'Unavailable', status }, { status }));
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://store.example.com',
+            fetch: fetchMock,
+        });
+
+        await expect(client.apps.getRuntimeSettings('app')).rejects.toMatchObject({ status });
+        await expect(client.apps.updateRuntimeSettings('app', { max_bundle_bytes: null })).rejects.toMatchObject({
+            status,
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
     it('issues GitHub source credentials with an encoded app identifier and no caller-selected repository', async () => {
         const requests: Request[] = [];
         const result = {

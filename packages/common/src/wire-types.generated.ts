@@ -551,6 +551,24 @@ export type UpdateAccountApiKeyPayload = {
     name?: string | undefined;
     enabled?: boolean | undefined;
 };
+/** Publisher-managed runtime overrides, stored separately from the app manifest and version artifacts. */
+export type AppRuntimeSettings = {
+    max_bundle_bytes?: number | undefined;
+};
+/** Runtime overrides together with the deployment policy and effective server bundle allowance. */
+export type AppRuntimeSettingsResponse = {
+    settings: AppRuntimeSettings;
+    bundle_limits: {
+        min_bytes: number;
+        max_bytes: number;
+        default_bytes: number;
+        effective_bytes: number;
+    };
+};
+/** Omit a setting to preserve it, or send null to reset it to the deployment default. */
+export type UpdateAppRuntimeSettingsPayload = {
+    max_bundle_bytes?: number | null | undefined;
+};
 export type AppUIConfig = {
     src: string;
     isolation?: 'shadow' | 'css' | 'iframe' | undefined;
@@ -14759,6 +14777,9 @@ export interface ApiComponentTypes {
     DeleteAppVanityNameResponse: DeleteAppVanityNameResponse;
     SetAppVanityNamePayload: SetAppVanityNamePayload;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
+    AppRuntimeSettings: AppRuntimeSettings;
+    AppRuntimeSettingsResponse: AppRuntimeSettingsResponse;
+    UpdateAppRuntimeSettingsPayload: UpdateAppRuntimeSettingsPayload;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
     AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
     AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequest;
