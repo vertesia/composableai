@@ -28737,7 +28737,7 @@
         "type": "array",
         "items": {
           "type": "string",
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          "pattern": "^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\\/)?[a-z0-9]+(?:-[a-z0-9]+)*$"
         },
         "description": "Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership."
       },
@@ -28900,7 +28900,7 @@
         "type": "array",
         "items": {
           "type": "string",
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          "pattern": "^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\\/)?[a-z0-9]+(?:-[a-z0-9]+)*$"
         },
         "description": "Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership."
       },
@@ -29064,7 +29064,7 @@
         "type": "array",
         "items": {
           "type": "string",
-          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          "pattern": "^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\\/)?[a-z0-9]+(?:-[a-z0-9]+)*$"
         },
         "description": "Other app names this app may access in the session project. The app itself is always included. Tokens retain only names the user can already access. Applies to default installations only; does not grant permissions or membership."
       },

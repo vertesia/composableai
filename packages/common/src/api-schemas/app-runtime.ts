@@ -442,7 +442,7 @@ export const AppManifestDataSchema = z
             })
             .optional(),
         accessible_apps: z
-            .array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
+            .array(z.string().regex(/^(?:@[a-z0-9]+(?:-[a-z0-9]+)*\/)?[a-z0-9]+(?:-[a-z0-9]+)*$/))
             .optional()
             .meta({
                 description:
