@@ -182,6 +182,9 @@ const result = await build({
               config: 'src/tool-server/config.ts',
           },
     bundle: true,
+    // The hosted size check applies to this final artifact. Keep names used by SDKs and application reflection.
+    minify: sandbox,
+    keepNames: sandbox,
     platform: sandbox ? 'browser' : 'node',
     alias: sandbox ? { '@vertesia/tools-sdk': '@vertesia/tools-sdk/sandbox' } : {},
     format: 'esm',
