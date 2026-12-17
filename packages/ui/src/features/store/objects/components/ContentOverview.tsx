@@ -53,6 +53,7 @@ import {
 } from './documentEditingRun.js';
 import { PropertiesEditorModal } from './PropertiesEditorModal';
 import { SVG_CONTENT_TYPE, SvgEditAction, type SvgEditorComponent } from './SvgEditAction.js';
+import { SvgSaveAsPngAction } from './SvgSaveAsPngAction.js';
 import { TextEditorPanel } from './TextEditorPanel.js';
 import { getTextPanelSource } from './textPanelSource.js';
 import { useObjectText, useOfficePdfConversion, usePdfProcessingStatus } from './useContentPanelHooks.js';
@@ -665,10 +666,9 @@ function DataPanelContent({
     const canEdit =
         canWriteContent &&
         (contentType.startsWith('text/') || contentType === 'application/json' || contentType === 'application/xml');
-    const canEditSvg =
-        canWriteContent &&
-        !!object.content?.source &&
-        contentType.split(';', 1)[0].trim().toLowerCase() === SVG_CONTENT_TYPE;
+    const isStoredSvg =
+        !!object.content?.source && contentType.split(';', 1)[0].trim().toLowerCase() === SVG_CONTENT_TYPE;
+    const canEditSvg = canWriteContent && isStoredSvg;
     const textActionAccess = getDocumentTextActionAccess(canEdit, canCollaborate);
 
     // Use custom hooks for text loading, PDF processing, and Office conversion
@@ -855,13 +855,18 @@ function DataPanelContent({
                         crossProject={crossProject}
                     />
                 )}
-                {currentPanel === PanelView.Image && canEditSvg && svgEditor && (
-                    <SvgEditAction
-                        object={object}
-                        Editor={svgEditor}
-                        onEditingChange={setIsEditingSvg}
-                        onSaved={() => void refetch?.()}
-                    />
+                {currentPanel === PanelView.Image && isStoredSvg && !crossProject && (
+                    <div className="flex items-center gap-1">
+                        <SvgSaveAsPngAction object={object} />
+                        {canEditSvg && svgEditor && (
+                            <SvgEditAction
+                                object={object}
+                                Editor={svgEditor}
+                                onEditingChange={setIsEditingSvg}
+                                onSaved={() => void refetch?.()}
+                            />
+                        )}
+                    </div>
                 )}
                 {currentPanel === PanelView.Pdf && isPreviewableAsPdfDoc && (pdfRendition || officePdfUrl) && (
                     <OfficePdfActions object={object} pdfRendition={pdfRendition} officePdfUrl={officePdfUrl} />

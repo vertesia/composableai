@@ -3015,6 +3015,7 @@
       "gladia",
       "github",
       "aws",
+      "azure",
       "magic_pdf",
       "serper",
       "exa",
@@ -11156,6 +11157,7 @@
       "virtual_lb",
       "virtual_mediator",
       "virtual_modion",
+      "vertesia",
       "test"
     ]
   },
@@ -21885,6 +21887,14 @@
       "success": {
         "type": "boolean"
       },
+      "app_install_id": {
+        "type": "string",
+        "description": "The app installation the authorization connected, so a caller that kept only the state can tell which connection completed. Absent for an OAuth provider's own authorization flow."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "The MCP collection of that installation the authorization connected. Absent when `app_install_id` is."
+      },
       "missing_scope": {
         "type": "string",
         "description": "After a reconnect that asked for a scope the server had refused a call for: the part of that scope the authorization server did not grant. The account may lack the permission, or an administrator may need to consent to it."
@@ -21965,10 +21975,17 @@
       },
       "scope_mode": {
         "$ref": "#/components/schemas/McpStepUpScopeMode"
+      },
+      "callback": {
+        "type": "string",
+        "enum": [
+          "external"
+        ],
+        "description": "Use the secondary callback URL configured by the deployment operator."
       }
     },
     "additionalProperties": false,
-    "description": "Optional step-up parameters for authorizing a remote MCP connection again."
+    "description": "Optional step-up parameters and callback selection for a remote MCP authorization."
   },
   "McpStepUpOutcome": {
     "type": "string",
@@ -29095,6 +29112,10 @@
     "type": "string",
     "const": "aws"
   },
+  "SupportedIntegrations_azure": {
+    "type": "string",
+    "const": "azure"
+  },
   "SupportedIntegrations_github": {
     "type": "string",
     "const": "github"
@@ -29699,6 +29720,31 @@
     ],
     "additionalProperties": false
   },
+  "AzureConfiguration": {
+    "type": "object",
+    "properties": {
+      "integration": {
+        "$ref": "#/components/schemas/SupportedIntegrations_azure"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "tenant_id": {
+        "type": "string",
+        "description": "Microsoft Entra tenant ID (GUID) of the application or managed identity that reads the storage."
+      },
+      "client_id": {
+        "type": "string",
+        "description": "Client ID (GUID) of the Entra application or user-assigned managed identity whose federated credential trusts this project (subject `azure-blob:project:<organization_id>:<project_id>`)."
+      }
+    },
+    "required": [
+      "integration",
+      "enabled"
+    ],
+    "additionalProperties": false,
+    "description": "Access to Azure Blob Storage accounts outside Vertesia, such as an import source named `az://<container>/<path>#<storage_account>`, through Entra workload identity federation."
+  },
   "GithubConfigurationInput": {
     "type": "object",
     "properties": {
@@ -29764,6 +29810,9 @@
         "$ref": "#/components/schemas/AwsConfiguration"
       },
       {
+        "$ref": "#/components/schemas/AzureConfiguration"
+      },
+      {
         "$ref": "#/components/schemas/MagicPdfConfiguration"
       },
       {
@@ -29791,6 +29840,7 @@
       "mapping": {
         "ask_user_webhook": "#/components/schemas/AskUserWebhookConfiguration",
         "aws": "#/components/schemas/AwsConfiguration",
+        "azure": "#/components/schemas/AzureConfiguration",
         "exa": "#/components/schemas/ExaConfiguration",
         "github": "#/components/schemas/GithubConfiguration",
         "gladia": "#/components/schemas/GladiaConfiguration",
@@ -29811,6 +29861,9 @@
       },
       {
         "$ref": "#/components/schemas/AwsConfiguration"
+      },
+      {
+        "$ref": "#/components/schemas/AzureConfiguration"
       },
       {
         "$ref": "#/components/schemas/MagicPdfConfiguration"
@@ -29840,6 +29893,7 @@
       "mapping": {
         "ask_user_webhook": "#/components/schemas/AskUserWebhookConfigurationInput",
         "aws": "#/components/schemas/AwsConfiguration",
+        "azure": "#/components/schemas/AzureConfiguration",
         "exa": "#/components/schemas/ExaConfigurationInput",
         "github": "#/components/schemas/GithubConfigurationInput",
         "gladia": "#/components/schemas/GladiaConfigurationInput",

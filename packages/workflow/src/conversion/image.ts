@@ -9,6 +9,7 @@ import { ImageConversionError } from '../errors.js';
 import { currentActivitySignal } from '../utils/activity-info.js';
 import { cpuSlotEnv, withCpuSlot } from '../utils/cpu-slots.js';
 import { findPrlimit } from './prlimit.js';
+import { prepareSvgFonts } from './svg-fonts.js';
 
 /**
  * The longest rsvg-convert may draw one SVG before it is killed and the rendition fails for good: an SVG that takes
@@ -143,21 +144,41 @@ function warnNoMemoryLimit() {
     }
 }
 
+/** An SVG copied for rsvg-convert to draw, with the fontconfig file that gives it the fonts it imports, if any. */
+interface StagedSvg {
+    svgPath: string;
+    fontconfig?: string;
+}
+
 /**
- * Render an SVG to a PNG whose longest side is `max_hw`, whatever size the SVG declares: a vector is drawn at the size
- * asked for, never drawn small and enlarged, nor drawn huge and reduced. The PNG keeps the SVG's transparency.
+ * Copy an SVG for rsvg-convert to draw, and fetch the Google Fonts it imports.
  *
  * rsvg-convert loads the files an SVG references (images, XInclude text, CSS) when they lie in the SVG's own directory
  * or below it, and never fetches a URL. So it reads a copy of the SVG, alone in a new private directory: an SVG can
- * then reference only itself, and still embed `data:` images.
+ * then reference only itself, and still embed `data:` images. The fonts are fetched into a sibling directory, out of
+ * the SVG's reach, and given to rsvg-convert through fontconfig (see {@link prepareSvgFonts}). This waits on the
+ * network, so it runs before the render takes a CPU slot.
  *
  * @param directory a new, empty directory that the caller removes
+ */
+async function stageSvg(inputPath: string, directory: string): Promise<StagedSvg> {
+    const svgDirectory = path.join(directory, 'svg');
+    const svgPath = path.join(svgDirectory, 'input.svg');
+    await fs.promises.mkdir(svgDirectory);
+    await fs.promises.copyFile(inputPath, svgPath, fs.constants.COPYFILE_FICLONE);
+    const fontconfig = await prepareSvgFonts(svgPath, path.join(directory, 'fonts'), currentActivitySignal());
+    return { svgPath, fontconfig };
+}
+
+/**
+ * Render a staged SVG to a PNG whose longest side is `max_hw`, whatever size the SVG declares: a vector is drawn at
+ * the size asked for, never drawn small and enlarged, nor drawn huge and reduced. The PNG keeps the SVG's transparency.
+ *
+ * @param directory the directory the SVG was staged in, which the caller removes
  * @returns the path of the PNG, in `directory`
  */
-async function renderSvg(inputPath: string, max_hw: number, directory: string): Promise<string> {
-    const svgPath = path.join(directory, 'input.svg');
+async function renderSvg({ svgPath, fontconfig }: StagedSvg, max_hw: number, directory: string): Promise<string> {
     const pngPath = path.join(directory, 'render.png');
-    await fs.promises.copyFile(inputPath, svgPath, fs.constants.COPYFILE_FICLONE);
     const size = String(max_hw);
     const render = [
         'rsvg-convert',
@@ -178,7 +199,8 @@ async function renderSvg(inputPath: string, max_hw: number, directory: string): 
         prlimit === undefined ? render : [prlimit, `--as=${SVG_RENDER_MAX_MEMORY_BYTES}`, ...render];
     log.debug(`SVG render command: ${command} ${args.join(' ')}`);
     try {
-        await runImageCommand(command, args, cpuSlotEnv(), SVG_RENDER_TIMEOUT_MS);
+        const env = fontconfig ? { ...cpuSlotEnv(), FONTCONFIG_FILE: fontconfig } : cpuSlotEnv();
+        await runImageCommand(command, args, env, SVG_RENDER_TIMEOUT_MS);
     } catch (error: unknown) {
         // Over its address-space limit rsvg-convert cannot allocate and aborts: the SVG needs more at every attempt.
         if (prlimit !== undefined && error instanceof Error && 'signal' in error && error.signal === 'SIGABRT') {
@@ -333,15 +355,20 @@ export async function imageResizer(
 
         log.debug(`Resizing image using ImageMagick: ${inputPath} -> ${outputPath}`);
 
+        let staged: StagedSvg | undefined;
+        if (isSvgType(options.inputType)) {
+            renderDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'svg-render-'));
+            staged = await stageSvg(inputPath, renderDirectory);
+        }
+
         // One CPU slot for all the commands of a resize, so a resize waits for a slot once.
         const { stderr } = await withCpuSlot(async () => {
             const command = 'convert';
             const env = await imageMagickEnv();
             const args: string[] = [];
-            if (isSvgType(options.inputType)) {
+            if (staged && renderDirectory) {
                 // The render is a PNG of one frame on its own canvas, already at max_hw: no hint and no -coalesce.
-                renderDirectory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'svg-render-'));
-                args.push(await renderSvg(inputPath, max_hw, renderDirectory));
+                args.push(await renderSvg(staged, max_hw, renderDirectory));
             } else {
                 const geometry = await readFirstFrameGeometry(inputPath, env);
                 const sizeHint = jpegSizeHint(geometry, max_hw);

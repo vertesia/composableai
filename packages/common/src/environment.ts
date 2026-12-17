@@ -7,6 +7,7 @@ export enum CustomProviders {
     virtual_lb = 'virtual_lb',
     virtual_mediator = 'virtual_mediator',
     virtual_modion = 'virtual_modion',
+    vertesia = 'vertesia',
     test = 'test',
 }
 
@@ -45,6 +46,13 @@ const CustomProvidersList: Record<CustomProviders, SupportedProviderParams> = {
         requiresApiKey: false,
         requiresEndpointUrl: false,
         supportSearch: false,
+    },
+    vertesia: {
+        id: CustomProviders.vertesia,
+        name: 'Vertesia',
+        requiresApiKey: false,
+        requiresEndpointUrl: false,
+        supportSearch: true,
     },
     test: {
         id: CustomProviders.test,

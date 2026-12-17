@@ -1770,6 +1770,8 @@ export type McpOAuthTokenResponse = {
 };
 export type McpOAuthConnectResponse = {
     success: boolean;
+    app_install_id?: string | undefined;
+    collection_id?: string | undefined;
     missing_scope?: string | undefined;
 };
 export type McpOAuthExchangePayload = {
@@ -1788,6 +1790,7 @@ export type AuthorizeRemoteMcpConnectionQuery = {
     required_scope?: string | undefined;
     refused_tool?: string | undefined;
     scope_mode?: McpStepUpScopeMode | undefined;
+    callback?: 'external' | undefined;
 };
 /** What became of a step-up recorded on a user's remote MCP grant. */
 export type McpStepUpOutcome = 'used' | 'refused_again';
@@ -5203,6 +5206,12 @@ export type AwsConfiguration = {
     enabled: boolean;
     s3_role_arn?: string | undefined;
 };
+export type AzureConfiguration = {
+    integration: SupportedIntegrations_azure;
+    enabled: boolean;
+    tenant_id?: string | undefined;
+    client_id?: string | undefined;
+};
 export type MagicPdfConfiguration = {
     integration: SupportedIntegrations_magic_pdf;
     enabled: boolean;
@@ -5306,6 +5315,7 @@ export type ProjectIntegrationConfigRequest =
     | GladiaConfigurationInput
     | GithubConfigurationInput
     | AwsConfiguration
+    | AzureConfiguration
     | MagicPdfConfiguration
     | SerperConfigurationInput
     | ExaConfigurationInput
@@ -5319,6 +5329,7 @@ export type ProjectIntegrationConfigResponse =
     | GladiaConfiguration
     | GithubConfiguration
     | AwsConfiguration
+    | AzureConfiguration
     | MagicPdfConfiguration
     | SerperConfiguration
     | ExaConfiguration
@@ -13295,6 +13306,7 @@ export type SupportedIntegrations_exa = (typeof SupportedIntegrations)['exa'];
 export type SupportedIntegrations_serper = (typeof SupportedIntegrations)['serper'];
 export type SupportedIntegrations_magic_pdf = (typeof SupportedIntegrations)['magic_pdf'];
 export type SupportedIntegrations_aws = (typeof SupportedIntegrations)['aws'];
+export type SupportedIntegrations_azure = (typeof SupportedIntegrations)['azure'];
 export type SupportedIntegrations_github = (typeof SupportedIntegrations)['github'];
 export type SupportedIntegrations_gladia = (typeof SupportedIntegrations)['gladia'];
 export type CompositeAppMenuNavItemWire = CompositeAppMenuNavItem;
@@ -14871,6 +14883,7 @@ export interface ApiComponentTypes {
     SupportedIntegrations_serper: SupportedIntegrations_serper;
     SupportedIntegrations_magic_pdf: SupportedIntegrations_magic_pdf;
     SupportedIntegrations_aws: SupportedIntegrations_aws;
+    SupportedIntegrations_azure: SupportedIntegrations_azure;
     SupportedIntegrations_github: SupportedIntegrations_github;
     SupportedIntegrations_gladia: SupportedIntegrations_gladia;
     AskUserWebhookConfiguration: AskUserWebhookConfiguration;
@@ -14888,6 +14901,7 @@ export interface ApiComponentTypes {
     SerperConfigurationInput: SerperConfigurationInput;
     MagicPdfConfiguration: MagicPdfConfiguration;
     AwsConfiguration: AwsConfiguration;
+    AzureConfiguration: AzureConfiguration;
     GithubConfigurationInput: GithubConfigurationInput;
     GladiaConfigurationInput: GladiaConfigurationInput;
     ProjectIntegrationConfigResponse: ProjectIntegrationConfigResponse;
