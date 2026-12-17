@@ -23,8 +23,8 @@ function isOfType(child: ReactNode, type: ComponentType<never>): boolean {
  * - any `PageMeta` in a full-width row underneath.
  *
  * A light divider separates it from the body, between the page gutters like the tab rail (a margin,
- * not a padding), except above `PageTabs`: the tab bar draws its own line, so the header drops its
- * border (detected in CSS, no option to set).
+ * not a padding), except above `PageTabs`, or a body that holds them (a detail page's main column): the
+ * tab bar draws its own line, so the header drops its border (detected in CSS, no option to set).
  */
 export function PageHeader({ children, actions }: PageHeaderProps) {
     const parts = Children.toArray(children);
@@ -35,7 +35,7 @@ export function PageHeader({ children, actions }: PageHeaderProps) {
     return (
         <header
             data-slot="page-header"
-            className="mx-4 shrink-0 border-b py-4 [&:has(~[data-slot=page-tabs])]:border-b-0"
+            className="mx-4 shrink-0 border-b py-4 [&:has(~[data-slot=page-tabs])]:border-b-0 [&:has(~[data-slot=page-body]_[data-slot=page-tabs])]:border-b-0"
         >
             {breadcrumbs}
             <div className="flex items-start justify-between gap-4">
