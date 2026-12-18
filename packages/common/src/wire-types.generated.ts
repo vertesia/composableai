@@ -4831,6 +4831,7 @@ export type ModionEnvConfig = {
     effort_modulation?: ModionEffortModulationConfig | undefined;
     escalation?: ModionEscalationEnvConfig | undefined;
     verification?: ModionVerifyEnvConfig | undefined;
+    route_subagents_turn0?: boolean | undefined;
 };
 export type ExecutionEnvironmentSettings = {
     default_headers?: StringValueMap | undefined;
