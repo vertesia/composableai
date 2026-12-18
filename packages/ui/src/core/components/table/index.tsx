@@ -1,10 +1,11 @@
 import clsx from 'clsx';
 import type React from 'react';
 
+// `:where()` drops the default alignment below a single utility on the cell, so `text-end` on a <th> applies.
 const defaultTableCass = `
 divide-y divide-border
 [&>tbody]:divide-y [&>tbody]:divide-border
-[&_th]:text-start [&_th]:px-3 [&_th]:py-3.5 [&_th]:text-sm [&_th]:font-normal [&_th]:text-muted
+[:where(&)_th]:text-start [&_th]:px-3 [&_th]:py-3.5 [&_th]:text-sm [&_th]:font-normal [&_th]:text-muted
 [&_td]:px-3 [&_td]:py-4 [&_td]:text-sm
 `;
 
