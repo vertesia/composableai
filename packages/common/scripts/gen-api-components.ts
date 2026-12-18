@@ -26,7 +26,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildApiSchemaComponents } from '../src/api-schemas/registry.js';
+import { buildApiSchemaComponents, bundleCanonicalComponent } from '../src/api-schemas/registry.js';
 
 const output = fileURLToPath(new URL('../src/api-contract/components.generated.json', import.meta.url));
 
@@ -34,3 +34,14 @@ const components = buildApiSchemaComponents();
 writeFileSync(output, `${JSON.stringify(components, null, 2)}\n`);
 
 console.log(`Wrote ${Object.keys(components).length} components to ${output}`);
+
+// Ship only the manifest's transitive schema graph to browser editors, not the entire API registry.
+const manifestOutput = fileURLToPath(new URL('../src/app-manifest-schema.generated.ts', import.meta.url));
+writeFileSync(
+    manifestOutput,
+    '// GENERATED FILE — DO NOT EDIT. Run `pnpm run gen:schemas` after changing the canonical API schemas.\n' +
+        '// Self-contained AppManifestData schema for browser editors; contains data only.\n' +
+        "import type { JSONObject } from './json.js';\n\n" +
+        `export const AppManifestDataJsonSchema: JSONObject = ${JSON.stringify(bundleCanonicalComponent('AppManifestData', components), null, 4)};\n`,
+);
+console.log(`Wrote browser manifest schema to ${manifestOutput}`);
