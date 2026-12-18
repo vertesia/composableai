@@ -25,3 +25,6 @@
 @import "./base.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A short screen (a laptop): the root font size already shrinks there (base.css); `short:` tightens what takes
+ * vertical space, such as the page header's padding. Same threshold as base.css. */
+@custom-variant short (@media (max-height: 1000px));

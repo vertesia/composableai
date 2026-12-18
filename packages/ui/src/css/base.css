@@ -8,6 +8,20 @@
         height: 100%;
     }
 
+    /* Shorter screens: the whole interface scales down with the root font size (sizes are in rem). The first
+     * threshold is the `short:` variant's (index.css). */
+    @media (max-height: 1000px) {
+        html {
+            font-size: 93.75%;
+        }
+    }
+
+    @media (max-height: 800px) {
+        html {
+            font-size: 87.5%;
+        }
+    }
+
     body {
         @apply bg-background text-foreground selection:bg-info selection:text-info;
         min-height: 100%;

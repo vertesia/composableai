@@ -35,7 +35,7 @@ export function PageHeader({ children, actions }: PageHeaderProps) {
     return (
         <header
             data-slot="page-header"
-            className="mx-4 shrink-0 border-b py-4 [&:has(~[data-slot=page-tabs])]:border-b-0 [&:has(~[data-slot=page-body]_[data-slot=page-tabs])]:border-b-0"
+            className="mx-4 shrink-0 border-b py-4 short:py-2.5 [&:has(~[data-slot=page-tabs])]:border-b-0 [&:has(~[data-slot=page-body]_[data-slot=page-tabs])]:border-b-0"
         >
             {breadcrumbs}
             <div className="flex items-start justify-between gap-4">
