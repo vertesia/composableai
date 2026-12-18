@@ -38,7 +38,6 @@ import { getContentObjectDownloadName, useDownloadFile } from './components/useD
 import { VectorSearchWidget } from './components/VectorSearchWidget';
 import { useOptionalDocumentSelection } from './DocumentSelectionProvider';
 import { DocumentTable } from './DocumentTable';
-import type { ExtendedColumnLayout } from './layout/DocumentTableColumn';
 import type { DocumentSort } from './layout/documentLayout';
 import { ObjectOriginContext } from './ObjectOriginContext';
 import { useObjectPreview } from './ObjectPreviewContext';
@@ -300,21 +299,11 @@ export function DocumentSearchResults({
     // Handler for vector search widget
     const handleVectorSearch = (query?: ComplexSearchQuery) => {
         if (query?.vector) {
+            // Ranked by relevance, which the order of the rows shows: no score column.
             search.setScoredSearchQuery(query);
-            if (!actualLayout.some((c) => c.name === 'Search Score')) {
-                const layout = [
-                    ...actualLayout,
-                    {
-                        name: 'Search Score',
-                        field: 'score',
-                        render: (item) => (typeof item.score === 'number' ? item.score.toFixed(4) : '0.0000'),
-                    } satisfies ExtendedColumnLayout,
-                ];
-                setActualLayout(layout);
-            }
             settleSearch(search.search(), 'Vector search failed:');
-        } else if (query?.full_text || query?.id) {
-            // `setScoredSearchQuery` replaces the whole search, so an id lookup drops the text search and back.
+        } else if (query?.full_text || query?.id || query?.name) {
+            // `setScoredSearchQuery` replaces the whole search: a search by id or name drops the text search, and back.
             search.setScoredSearchQuery(query);
             settleSearch(search.search(), 'Text search failed:');
         } else if (query === undefined) {
@@ -324,6 +313,7 @@ export function DocumentSearchResults({
                 delete search.query.vector;
                 delete search.query.full_text;
                 delete search.query.id;
+                delete search.query.name;
                 settleSearch(search.search(), 'Search reset failed:');
             }
         }
@@ -338,12 +328,12 @@ export function DocumentSearchResults({
 
     // Use DocumentsFacetsNav hooks for cleaner organization
     const documentFilterGroups = useDocumentFilterGroups(facets);
-    // Types belong to each project: across projects, filtering by type has no meaning. The ID and Name filters stay
-    // next to the search field: it searches the text and properties too, they only the id or the name.
+    // The id and the name are targets of the search field, not filters. Types belong to each project: across
+    // projects, filtering by type has no meaning.
     const crossProject = scope === 'withShared' || scope === 'sharedOnly';
-    const filterGroups = crossProject
-        ? documentFilterGroups.filter((group) => group.name !== 'types')
-        : documentFilterGroups;
+    const filterGroups = documentFilterGroups.filter(
+        (group) => group.name !== 'id' && group.name !== 'name' && !(crossProject && group.name === 'types'),
+    );
     const handleFilterLogic = useDocumentFilterHandler(facetSearch);
 
     const handleFilterChange: React.Dispatch<React.SetStateAction<BaseFilter[]>> = (value) => {

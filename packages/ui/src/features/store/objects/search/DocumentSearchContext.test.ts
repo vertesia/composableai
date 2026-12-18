@@ -90,6 +90,18 @@ describe('DocumentSearch', () => {
         expect(search.query).toEqual({ full_text: 'moineau' });
     });
 
+    it('keeps the name searched by the search field when the filters are cleared, and drops it for another search', () => {
+        const search = new DocumentSearch(createClient(() => Promise.resolve({ results: [] })));
+
+        search.setScoredSearchQuery({ name: 'passer' });
+        search.query.status = ['completed'];
+        search.clearFilters(false);
+        expect(search.query).toEqual({ name: 'passer' });
+
+        search.setScoredSearchQuery({ id: '6af775ba7851fad18bb60975' });
+        expect(search.query).toEqual({ id: '6af775ba7851fad18bb60975' });
+    });
+
     it('clears stale vector search when switching to full-text only', () => {
         const search = new DocumentSearch(createClient(() => Promise.resolve({ results: [] })));
         search.query = {

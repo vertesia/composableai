@@ -4,13 +4,16 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 import { PageBreadcrumbs } from './PageBreadcrumbs.js';
+import { PageDescription } from './PageDescription.js';
 import { PageHeader } from './PageHeader.js';
 import { PageMeta } from './PageMeta.js';
+import { PageTitle } from './PageTitle.js';
 
 const navigate = vi.fn();
 vi.mock('@vertesia/ui/router', () => ({
     NavLink: ({ href, children }: { href: string; children: ReactNode }) => <a href={href}>{children}</a>,
     useNavigate: () => navigate,
+    usePageTitle: () => undefined,
 }));
 
 afterEach(() => {
@@ -78,5 +81,29 @@ describe('PageHeader', () => {
         expect(header.lastElementChild?.textContent).toContain('Used by: Summarize');
         expect(header.firstElementChild?.textContent).toContain('Prompt');
         expect(header.firstElementChild?.textContent).toContain('Upload');
+    });
+
+    it('puts an info button by the title, for the description on a very short screen', () => {
+        renderWithProviders(
+            <PageHeader>
+                <PageDescription>Upload and browse documents.</PageDescription>
+                <PageTitle>Content Objects</PageTitle>
+            </PageHeader>,
+        );
+        const heading = screen.getByRole('heading', { level: 1, name: 'Content Objects' });
+        const hint = screen.getByRole('button', { name: 'About this page' });
+        // Shown only on a very short screen (CSS), next to the title; the description itself hides there.
+        expect(heading.parentElement?.contains(hint)).toBe(true);
+        expect(hint.parentElement?.className).toContain('shorter:inline-flex');
+        expect(screen.getByText('Upload and browse documents.').className).toContain('shorter:hidden');
+    });
+
+    it('has no info button without a description', () => {
+        renderWithProviders(
+            <PageHeader>
+                <PageTitle>Content Objects</PageTitle>
+            </PageHeader>,
+        );
+        expect(screen.queryByRole('button', { name: 'About this page' })).toBeNull();
     });
 });

@@ -11,7 +11,8 @@ interface PageDescriptionProps {
 export function PageDescription({ children }: PageDescriptionProps) {
     return (
         <p
-            className="mt-1 truncate text-[13px] leading-5 text-mixer-muted/15"
+            // On a very short screen, the header shows it in a tooltip by the title instead.
+            className="mt-1 truncate text-[13px] leading-5 text-mixer-muted/15 shorter:hidden"
             title={typeof children === 'string' ? children : undefined}
         >
             {children}
