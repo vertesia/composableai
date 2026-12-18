@@ -82,7 +82,7 @@ export function SearchSettingsMenu({
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={8} className="w-80 p-1">
-                <DropdownMenuLabel className="px-3 pt-2">{t('store.searchIn')}</DropdownMenuLabel>
+                <DropdownMenuLabel className="px-3 pt-2">{t('layout.searchByHeading')}</DropdownMenuLabel>
                 {SEARCH_KINDS.map((kind) => {
                     const checked = selectedTypes.includes(kind.type);
                     return (
