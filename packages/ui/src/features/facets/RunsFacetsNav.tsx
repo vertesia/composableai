@@ -1,7 +1,6 @@
 import type { ComputeRunFacetsResponse, RunSearchQuery } from '@vertesia/common';
 import {
     type Filter as BaseFilter,
-    Button,
     FilterBar,
     FilterBtn,
     FilterClear,
@@ -10,10 +9,17 @@ import {
     FilterGroupButton,
     FilterProvider,
 } from '@vertesia/ui/core';
-import { ListCount, ListRefreshButton, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
-import { Fragment, useState } from 'react';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { type InteractionChoice, runSearchTarget } from './runSearchTarget';
+import {
+    ListCount,
+    ListRefreshButton,
+    ListSearchField,
+    ListToolbar,
+    type SearchTarget,
+    SearchTargetsMenu,
+    useSearchTargets,
+} from '@vertesia/ui/layout';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
     createSearchQueryKeyGuard,
     dateRangeBounds,
@@ -39,6 +45,14 @@ const runFilterNames = [
     'workflow_ids',
 ] as const satisfies readonly (keyof RunSearchQuery)[];
 const isRunFilterName = createSearchQueryKeyGuard<RunSearchQuery>(runFilterNames);
+
+/**
+ * What the search field looks in, one at a time: the ids and the tags. Filters of the query, but not in the Filter
+ * menu, which keeps only lists of choices and dates.
+ */
+const FIELD_FILTERS = ['run_ids', 'workflow_ids', 'workflow_run_ids', 'tags'] as const;
+type FieldFilter = (typeof FIELD_FILTERS)[number];
+const isFieldFilter = (name: string): name is FieldFilter => (FIELD_FILTERS as readonly string[]).includes(name);
 
 interface RunsFacetsNavProps {
     facets: Pick<ComputeRunFacetsResponse, 'interactions' | 'environments' | 'models' | 'statuses' | 'finish_reason'>;
@@ -235,36 +249,93 @@ export function RunsFacetsNav({
         void search.search();
     };
 
-    // The search field: a run's id, or an interaction's name, turned into the filter that finds them.
-    const [text, setText] = useState('');
-    const [choices, setChoices] = useState<InteractionChoice[]>();
-    const [noMatch, setNoMatch] = useState(false);
-    const withFilter = (name: 'run_ids' | 'interaction', value: string, label: string) =>
+    // The search field: an id, in the target chosen in its menu (`?search_in=`), sent as that filter of the query.
+    // Those filters stay out of the Filter menu and its chips, which see only the others.
+    const targets = useMemo<SearchTarget[]>(
+        () => [
+            { value: 'run_ids', label: t('facets.runSearchRunId'), hint: t('facets.runSearchRunIdHint') },
+            {
+                value: 'workflow_ids',
+                label: t('facets.runSearchWorkflowId'),
+                hint: t('facets.runSearchWorkflowIdHint'),
+            },
+            {
+                value: 'workflow_run_ids',
+                label: t('facets.runSearchWorkflowRunId'),
+                hint: t('facets.runSearchWorkflowRunIdHint'),
+            },
+            { value: 'tags', label: t('facets.runSearchTags'), hint: t('facets.runSearchTagsHint') },
+        ],
+        [t],
+    );
+    const textTargets = useSearchTargets({ targets, multiple: false });
+    const target = textTargets.selected[0] as FieldFilter;
+    // An old link's ID filter (`?filters=run_ids:…`), read before the filter bar drops it from the URL.
+    const [legacy] = useState(readLegacyIdFilter);
+    const [text, setText] = useState(legacy?.text ?? '');
+    /** The text of the search on screen, run again on a change of target. */
+    const searchedText = useRef('');
+
+    const searchFor = (name: FieldFilter, value: string) => {
+        searchedText.current = value;
+        // Several tags, separated by commas: the runs that carry them all.
+        const tags =
+            name === 'tags'
+                ? value
+                      .split(',')
+                      .map((tag) => tag.trim())
+                      .filter(Boolean)
+                : [];
+        const filter: BaseFilter | undefined = !value
+            ? undefined
+            : name === 'tags'
+              ? { name, type: 'stringList', value: tags }
+              : { name, type: 'text', value: [{ value, label: value }] };
         handleFilterChange((current) => [
-            ...current.filter((filter) => filter.name !== 'run_ids' && filter.name !== 'interaction'),
-            { name, type: name === 'run_ids' ? 'text' : 'select', value: [{ value, label }] },
+            ...current.filter((other) => !isFieldFilter(other.name)),
+            ...(filter ? [filter] : []),
         ]);
-    const submitSearch = () => {
-        const target = runSearchTarget(text, facets.interactions);
-        setChoices(undefined);
-        setNoMatch(target.kind === 'none' && text.trim() !== '');
-        if (target.kind === 'run') withFilter('run_ids', target.id, target.id);
-        else if (target.kind === 'interactions' && target.choices.length === 1) {
-            const [only] = target.choices;
-            withFilter('interaction', only.id, only.label);
-        } else if (target.kind === 'interactions') setChoices(target.choices);
     };
-    // Emptying the field shows every run again: the filters it set go.
-    const clearSearch = () => {
-        setChoices(undefined);
-        setNoMatch(false);
-        handleFilterChange((current) =>
-            current.filter((filter) => filter.name !== 'run_ids' && filter.name !== 'interaction'),
-        );
-    };
+    const submitSearch = () => searchFor(target, text.trim());
+    // Emptying the field shows every run again.
+    const clearSearch = () => searchFor(target, '');
+
+    // A change of target runs the search on screen again.
+    const searchForRef = useRef(searchFor);
+    searchForRef.current = searchFor;
+    const previousTarget = useRef(target);
+    useEffect(() => {
+        if (previousTarget.current === target) return;
+        previousTarget.current = target;
+        if (searchedText.current) searchForRef.current(target, searchedText.current);
+    }, [target]);
+
+    // An old link: first its target, then its search, once.
+    const legacyRef = useRef(legacy);
+    const { toggle } = textTargets;
+    useEffect(() => {
+        const pending = legacyRef.current;
+        if (!pending) return;
+        if (target !== pending.target) {
+            toggle(pending.target, true);
+            return;
+        }
+        legacyRef.current = undefined;
+        searchForRef.current(pending.target, pending.text);
+    }, [target, toggle]);
+
+    // The filter bar sees the other filters only; a change it makes keeps the field's.
+    const barFilters = filters.filter((filter) => !isFieldFilter(filter.name));
+    const barFilterGroups = filterGroups.filter((group) => !isFieldFilter(group.name));
+    const setBarFilters: React.Dispatch<React.SetStateAction<BaseFilter[]>> = (value) =>
+        handleFilterChange((current) => {
+            const field = current.filter((filter) => isFieldFilter(filter.name));
+            const others = current.filter((filter) => !isFieldFilter(filter.name));
+            return [...(typeof value === 'function' ? value(others) : value), ...field];
+        });
 
     return (
-        <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={handleFilterChange}>
+        <FilterProvider filterGroups={barFilterGroups} filters={barFilters} setFilters={setBarFilters}>
             {/* As the Objects list's toolbar: the filters on the left, their chips under them; the count (or the
                 selection's actions), then refresh on the right. */}
             <ListToolbar
@@ -283,13 +354,11 @@ export function RunsFacetsNav({
             >
                 <ListSearchField
                     value={text}
-                    onChange={(next) => {
-                        setText(next);
-                        setNoMatch(false);
-                    }}
+                    onChange={setText}
                     onSubmit={submitSearch}
                     onClear={clearSearch}
-                    placeholder={t('facets.runSearchPlaceholder')}
+                    placeholder={textTargets.placeholder}
+                    settings={<SearchTargetsMenu search={textTargets} />}
                 />
                 {/* The main filters shown directly, as the Objects list's; the others stay in Filter. */}
                 <FilterGroupButton name="interaction" />
@@ -299,31 +368,29 @@ export function RunsFacetsNav({
                 <FilterDateButton />
                 <FilterBtn />
                 <FilterClear />
-                {/* Several interactions hold the text: the user picks one; none: said so. On their own line, as the
-                    filter chips. */}
-                {choices && (
-                    <div className="flex w-full flex-wrap items-center gap-2 text-sm">
-                        <span className="text-muted">{t('facets.runSearchChoose')}</span>
-                        {choices.slice(0, 8).map((choice) => (
-                            <Button
-                                key={choice.id}
-                                variant="outline"
-                                size="sm"
-                                onClick={() => {
-                                    setChoices(undefined);
-                                    withFilter('interaction', choice.id, choice.label);
-                                }}
-                            >
-                                {choice.label}
-                            </Button>
-                        ))}
-                    </div>
-                )}
-                {noMatch && (
-                    <p className="w-full text-muted text-sm">{t('facets.runSearchNoMatch', { text: text.trim() })}</p>
-                )}
                 <FilterBar />
             </ListToolbar>
         </FilterProvider>
     );
+}
+
+/** `?filters=run_ids:…` (or `workflow_ids`, `workflow_run_ids`, `tags:[a,b]`) from a link made when they were filters. */
+function readLegacyIdFilter(): { target: FieldFilter; text: string } | undefined {
+    const param = new URLSearchParams(window.location.search).get('filters');
+    for (const pair of param?.split(';') ?? []) {
+        const separator = pair.indexOf(':');
+        if (separator === -1) continue;
+        const name = decodeURIComponent(pair.slice(0, separator));
+        if (!isFieldFilter(name)) continue;
+        const values = pair
+            .slice(separator + 1)
+            .replace(/^\[|\]$/g, '')
+            .split(',')
+            .map((value) => decodeURIComponent(value).trim())
+            .filter(Boolean);
+        // The tags all together; an id alone.
+        const text = name === 'tags' ? values.join(', ') : (values[0] ?? '');
+        if (text) return { target: name, text };
+    }
+    return undefined;
 }
