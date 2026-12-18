@@ -33,7 +33,8 @@ const TooltipContent: React.ForwardRefExoticComponent<
                 className={cn(
                     'max-w-[90vw]',
                     // rtl-ok: Radix data-side values are physical popper sides; slide direction follows the side.
-                    'z-50 overflow-hidden rounded-md bg-tooltips border border-border px-3 py-1.5 text-xs animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+                    // A caption on a dark grey, slightly see-through surface: small, light text, no border.
+                    'z-50 overflow-hidden rounded-sm bg-tooltips/90 text-tooltips px-2 py-1 text-xs leading-4 font-normal animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
                     className,
                 )}
                 {...props}
@@ -61,12 +62,12 @@ export function VTooltip({
 }: TooltipPopoverProps) {
     const [open, setOpen] = React.useState(false);
     const suppressRef = React.useRef(false);
+    const triggerRef = React.useRef<HTMLButtonElement>(null);
     // Without asChild the trigger is a button VTooltip renders itself. When it wraps only an icon, it has no
     // text of its own, so it takes its name from a string description.
-    const ownTriggerRef = React.useRef<HTMLButtonElement>(null);
     const [ownTriggerHasText, setOwnTriggerHasText] = React.useState(true);
     React.useLayoutEffect(() => {
-        const trigger = ownTriggerRef.current;
+        const trigger = triggerRef.current;
         if (asChild || !trigger) return;
         // Text, an image's alt, a labelled element or an SVG title already name the trigger.
         const named =
@@ -98,15 +99,17 @@ export function VTooltip({
                     if (!suppressRef.current) setOpen(v);
                 }}
             >
+                {/* A tooltip alone does not make its trigger clickable: a trigger of its own (not `asChild`) keeps the
+                    cursor around it (a pointer in a clickable row, the arrow elsewhere). */}
                 {asChild ? (
-                    <TooltipTrigger className="cursor-pointer" asChild>
+                    <TooltipTrigger ref={triggerRef} className="cursor-pointer" asChild>
                         {children}
                     </TooltipTrigger>
                 ) : (
                     <TooltipTrigger
-                        ref={ownTriggerRef}
+                        ref={triggerRef}
                         type="button"
-                        className="cursor-pointer"
+                        className="cursor-[inherit]"
                         aria-label={!ownTriggerHasText && typeof description === 'string' ? description : undefined}
                     >
                         {children}
@@ -116,7 +119,15 @@ export function VTooltip({
                 {description != null && description !== false && description !== '' && (
                     <TooltipContent
                         side={placement}
-                        className={`px-3 py-1.5 max-w-${size} text-${size} px-3 ${className}`}
+                        className={`max-w-${size} ${className ?? ''}`.trim()}
+                        // A press on the trigger is not "outside" the tooltip: the trigger closes it itself, unless
+                        // its handlers prevent that to keep the tooltip open (a copy button turning "Copy" into
+                        // "Copied!").
+                        onPointerDownOutside={(event) => {
+                            if (event.target instanceof Node && triggerRef.current?.contains(event.target)) {
+                                event.preventDefault();
+                            }
+                        }}
                     >
                         {description}
                     </TooltipContent>

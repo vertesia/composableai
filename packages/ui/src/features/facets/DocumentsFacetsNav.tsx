@@ -9,6 +9,7 @@ import {
     useIsInModal,
 } from '@vertesia/ui/core';
 import { useState } from 'react';
+import { ObjectStatusBadge } from '../store/objects/components/ObjectStatusBadge';
 import { useTypeRegistry } from '../store/types/TypeRegistryProvider.js';
 import {
     createSearchQueryKeyGuard,
@@ -74,12 +75,27 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
     }
 
     if (facets.status) {
+        const statusBuckets = getBuckets(facets.status);
         const statusFilterGroup = VStringFacet({
-            buckets: getBuckets(facets.status),
+            buckets: statusBuckets,
             name: 'status',
             placeholder: 'Status',
             type: 'select',
             multiple: true,
+        });
+        // Each status as the list shows it (its pill), with its count. Only the display: the stored label stays
+        // text, since the filters are kept in the URL.
+        statusFilterGroup.options = statusFilterGroup.options?.map((option) => {
+            const count = statusBuckets.find((bucket) => bucket._id === option.value)?.count;
+            return {
+                ...option,
+                labelRenderer: (value: string) => (
+                    <span className="flex items-center gap-2">
+                        <ObjectStatusBadge status={value} />
+                        {typeof count === 'number' && <span>({count})</span>}
+                    </span>
+                ),
+            };
         });
         customFilterGroups.push(statusFilterGroup);
     }

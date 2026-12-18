@@ -2,6 +2,7 @@ import { ConfirmModal, useToast } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
+import { Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useDocumentSearch } from '../../search/DocumentSearchContext';
 import { useObjectsActionCallback, useObjectsActionContext } from '../ObjectsActionHooks';
@@ -127,6 +128,7 @@ export function DeleteObjectsActionComponent({ action, objectIds, children }: Ac
 
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const DeleteObjectsAction: ObjectsActionSpec = {
+    icon: Trash2,
     id: 'delete',
     name: t('store.actions.delete'),
     description: t('store.actions.deleteTheSelectedObjects'),
@@ -137,6 +139,7 @@ export const DeleteObjectsAction: ObjectsActionSpec = {
 };
 
 export const DeleteObjectsFromCollectionsAction: ObjectsActionSpec = {
+    icon: Trash2,
     id: 'deleteFromCollections',
     name: t('store.actions.deleteObjects'),
     description: t('store.actions.deleteTheSelectedObjects'),

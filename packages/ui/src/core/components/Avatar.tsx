@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 function getRealSize(size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl') {
     switch (size) {
         case 'xs':
@@ -25,17 +27,24 @@ interface AvatarProps {
     color?: string; // the color class
     className?: string;
 }
+/**
+ * A person: their photo (`src`), else their initials (`name`), else a silhouette. A photo that does not load
+ * falls back to the initials or the silhouette rather than the browser's broken-image icon.
+ */
 export function Avatar({ size, src, name, shape = 'circle', color = 'bg-muted text-muted', className }: AvatarProps) {
     const rounded = shape === 'circle' ? 'rounded-full' : 'rounded-md';
     const sizeClass = getRealSize(size || 'md');
+    // The photo that failed to load: another `src` gets its own try.
+    const [failedSrc, setFailedSrc] = useState<string>();
 
-    if (src) {
+    if (src && src !== failedSrc) {
         return (
             <img
-                className={`inline-block ${sizeClass} ${rounded} ${color} ${className}`}
+                className={`inline-block ${sizeClass} ${rounded} ${color} ${className ?? ''}`}
                 src={src}
                 alt={name || src}
                 title={name}
+                onError={() => setFailedSrc(src)}
             />
         );
     }
@@ -45,7 +54,7 @@ export function Avatar({ size, src, name, shape = 'circle', color = 'bg-muted te
         const text = second ? `${first[0]}${second[0]}` : `${first[0]}${first[1]}`;
         return (
             <span
-                className={`inline-flex ${sizeClass} items-center justify-center ${rounded} ${color} ${className}`}
+                className={`inline-flex ${sizeClass} items-center justify-center ${rounded} ${color} ${className ?? ''}`}
                 title={name}
             >
                 <span
@@ -58,7 +67,7 @@ export function Avatar({ size, src, name, shape = 'circle', color = 'bg-muted te
     }
 
     return (
-        <span className={`inline-block ${sizeClass} overflow-hidden ${rounded} ${color}`}>
+        <span className={`inline-block ${sizeClass} overflow-hidden ${rounded} ${color} ${className ?? ''}`}>
             <svg className="h-full w-full text-foreground" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M24 20.993V24H0v-2.996A14.977 14.977 0 0112.004 15c4.904 0 9.26 2.354 11.996 5.993zM16.002 8.999a4 4 0 11-8 0 4 4 0 018 0z" />
             </svg>

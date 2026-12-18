@@ -13,25 +13,42 @@ export interface PopoverContextValue {
 export const PopoverContext = React.createContext<PopoverContextValue | null>(null);
 
 interface PopoverProps {
+    /** Opened at first; the popover then opens and closes by itself, and follows a change of this value. */
     _open?: boolean;
+    /** Open or closed, decided by the caller (with `onOpenChange`); overrides `_open`. */
+    open?: boolean;
     onOpenChange?: (open: boolean) => void;
     hover?: boolean;
     click?: boolean;
     modal?: boolean;
     children?: React.ReactNode;
 }
-const Popover = ({ hover = false, click = false, modal, children, _open, onOpenChange }: PopoverProps): JSX.Element => {
-    const [open, setOpen] = React.useState(_open || false);
-    // `_open` is the controlled state: follow it when the owner changes it (e.g. closes the popover after
-    // an action), not only on the first render.
+const Popover = ({
+    hover = false,
+    click = false,
+    modal,
+    children,
+    _open,
+    open: controlledOpen,
+    onOpenChange,
+}: PopoverProps): JSX.Element => {
+    const [ownOpen, setOwnOpen] = React.useState(_open || false);
+    // `_open` changed by the owner (e.g. to close the popover after an action) is followed, not only read on
+    // the first render.
     const [lastOpenProp, setLastOpenProp] = React.useState(_open);
     if (_open !== lastOpenProp) {
         setLastOpenProp(_open);
-        if (_open !== undefined) setOpen(_open);
+        if (_open !== undefined) setOwnOpen(_open);
     }
+    const open = controlledOpen ?? ownOpen;
+    // Hover and click triggers set it through the context: its own state, or the caller's when it decides.
+    const setOpen: React.Dispatch<React.SetStateAction<boolean>> =
+        controlledOpen === undefined
+            ? setOwnOpen
+            : (next) => onOpenChange?.(typeof next === 'function' ? next(controlledOpen) : next);
 
     const handleOpenChange = (open: boolean) => {
-        setOpen(open);
+        setOwnOpen(open);
         if (onOpenChange) {
             onOpenChange(open);
         }

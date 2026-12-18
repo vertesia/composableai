@@ -6,7 +6,8 @@ import clsx from 'clsx';
 import { type ChangeEvent, useMemo, useState } from 'react';
 import { type DocumentSelection, useOptionalDocumentSelection } from './DocumentSelectionProvider';
 import { DocumentTableColumn, type ExtendedColumnLayout } from './layout/DocumentTableColumn';
-import { DocumentGridView, DocumentTableView } from './layout/documentLayout';
+import { DocumentGridView, type DocumentSort, DocumentTableView } from './layout/documentLayout';
+import { isForeignObject, useObjectOrigins } from './ObjectOriginContext';
 import { useDocumentSearch } from './search/DocumentSearchContext';
 import { DocumentUploadModal, type FileWithMetadata, useSmartFileUploadProcessing } from './upload';
 
@@ -15,7 +16,7 @@ const defaultLayout: ExtendedColumnLayout[] = [
     { name: 'Name', field: '.', type: 'objectName' },
     { name: 'Type', field: 'type.name', type: 'string' },
     { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Updated At', field: 'updated_at', type: 'date' },
+    { name: 'Updated', field: 'updated_at', type: 'date' },
 ];
 
 interface DocumentTableProps extends DocumentTableImplProps {
@@ -24,9 +25,20 @@ interface DocumentTableProps extends DocumentTableImplProps {
     selectedObject?: ContentObjectItem | null;
     onUpload?: (files: File[], type: string | null, collectionId?: string) => Promise<unknown>; // if defined, accept drag drop to upload
     collectionId?: string; // Important: Add collection ID to ensure uploads go to the right collection
+    /**
+     * The list is empty and the user can fill it: the drop zone (with its buttons to pick files) shows in place
+     * of the list, rather than only while files are dragged over it. Needs `onUpload`.
+     */
+    uploadWhenEmpty?: boolean;
 }
 
-export function DocumentTable({ isGridView = false, onUpload, collectionId, ...others }: DocumentTableProps) {
+export function DocumentTable({
+    isGridView = false,
+    onUpload,
+    collectionId,
+    uploadWhenEmpty,
+    ...others
+}: DocumentTableProps) {
     if (onUpload) {
         return (
             <ObjectTableWithDropZone
@@ -34,6 +46,7 @@ export function DocumentTable({ isGridView = false, onUpload, collectionId, ...o
                 onUpload={onUpload}
                 isGridView={isGridView}
                 collectionId={collectionId}
+                uploadWhenEmpty={uploadWhenEmpty}
             />
         );
     } else {
@@ -57,6 +70,7 @@ function ObjectTableWithDropZone({
     onUpload,
     collectionId,
     skipTypeModal = false,
+    uploadWhenEmpty = false,
     ...others
 }: ObjectTableWithDropZoneProps) {
     const [isLoading, setLoading] = useState(false);
@@ -220,18 +234,33 @@ function ObjectTableWithDropZone({
                 <Spinner size="xl" />
             </div>
 
-            {/* The actual table */}
-            <DocumentTableImpl {...others} isGridView={isGridView} />
+            {uploadWhenEmpty ? (
+                // Nothing to list yet: the drop zone is the list's content, its buttons the way to start.
+                <DropZone
+                    onDrop={handleFileDrop}
+                    message={t('store.emptyDropHint')}
+                    buttonLabel={t('upload.selectFiles')}
+                    allowFolders={true}
+                    className="min-h-[400px]"
+                />
+            ) : (
+                <DocumentTableImpl {...others} isGridView={isGridView} />
+            )}
 
-            {/* Overlay the table with a drop zone */}
-            <div className={clsx('absolute inset-0 pointer-events-none', isDragging ? 'z-40' : '-z-10')}>
+            {/* Overlay the table with a drop zone (the inline one above takes the drop by itself) */}
+            <div
+                className={clsx(
+                    'absolute inset-0 pointer-events-none',
+                    isDragging && !uploadWhenEmpty ? 'z-40' : '-z-10',
+                )}
+            >
                 <div className="w-full h-full relative">
                     <DropZone
                         onDrop={handleFileDrop}
                         message="Drop files or folders here to upload"
                         className={clsx(
                             'absolute inset-0 bg-background/90 pointer-events-auto',
-                            isDragging ? 'flex' : 'hidden',
+                            isDragging && !uploadWhenEmpty ? 'flex' : 'hidden',
                         )}
                         buttonLabel="Select Files or Folders"
                         allowFolders={true}
@@ -307,6 +336,12 @@ interface DocumentTableImplProps {
     previewObject?: (objectId: string) => void;
     selectedObject?: ContentObjectItem | null;
     isGridView?: boolean;
+    /** The current order (table view); see `DocumentTableView`. */
+    sort?: DocumentSort;
+    onSortChange?: (sort: DocumentSort) => void;
+    sortDisabledReason?: string;
+    /** What the list says when it has no objects (see `DocumentTableView`). */
+    emptyMessage?: React.ReactNode;
 }
 function DocumentTableImpl({
     objects,
@@ -318,8 +353,13 @@ function DocumentTableImpl({
     previewObject,
     selectedObject,
     isGridView,
+    sort,
+    onSortChange,
+    sortDisabledReason,
+    emptyMessage,
 }: DocumentTableImplProps) {
     const selection = useOptionalDocumentSelection();
+    const origins = useObjectOrigins();
 
     const _onSelectionChange = (object: ContentObjectItem, ev: ChangeEvent<HTMLInputElement>) => {
         if (selection) {
@@ -361,7 +401,8 @@ function DocumentTableImpl({
                 // remove all
                 selection.removeAll();
             } else {
-                selection.addAll(objects);
+                // Objects of other projects cannot be selected: the bulk actions work on this project's.
+                selection.addAll(objects.filter((object) => !isForeignObject(object, origins)));
             }
         }
     };
@@ -385,12 +426,16 @@ function DocumentTableImpl({
             selection={selection}
             toggleAll={toggleAll}
             onSelectionChange={_onSelectionChange}
+            emptyMessage={emptyMessage}
         />
     ) : (
         <DocumentTableView
             objects={objects}
             isLoading={isLoading}
             columns={columns}
+            sort={sort}
+            onSortChange={onSortChange}
+            sortDisabledReason={sortDisabledReason}
             onRowClick={onRowClick}
             highlightRow={highlightRow}
             previewObject={previewObject}
@@ -398,6 +443,7 @@ function DocumentTableImpl({
             selection={selection}
             toggleAll={toggleAll}
             onSelectionChange={_onSelectionChange}
+            emptyMessage={emptyMessage}
         />
     );
 }

@@ -309,7 +309,7 @@ export function AskUserWidget({
                                                         checked={selected}
                                                         onChange={() => toggleOption(option.id)}
                                                         disabled={isLoading}
-                                                        className="mt-1 size-4 rounded border-border bg-background text-info focus:ring-info"
+                                                        className="mt-1"
                                                     />
                                                     <span className="min-w-0 flex-1">
                                                         <span className="flex items-center gap-2 text-sm font-medium leading-5 text-foreground">
@@ -462,7 +462,7 @@ export function AskUserWidget({
                                                 checked={selectedOptions.has(option.id)}
                                                 onChange={() => toggleOption(option.id)}
                                                 disabled={isLoading}
-                                                className="mt-0.5 w-4 h-4 rounded border-border text-info focus:ring-info bg-background"
+                                                className="mt-0.5"
                                             />
                                             <div className="flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2 text-sm font-medium text-foreground wrap-break-word">

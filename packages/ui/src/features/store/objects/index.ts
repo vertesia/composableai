@@ -5,6 +5,8 @@ export * from './DocumentSelectionProvider';
 export * from './DocumentTable';
 export * from './ExportPropertiesModal';
 export * from './layout';
+export * from './ObjectOriginContext';
+export * from './ObjectPreviewContext';
 export * from './search';
 export * from './selection';
 export * from './upload';

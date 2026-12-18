@@ -18,6 +18,8 @@ import {
     ResizableHandle,
     ResizablePanel,
     ResizablePanelGroup,
+    SegmentedControl,
+    SegmentedOption,
     Spinner,
     useFetch,
     useToast,
@@ -213,6 +215,11 @@ interface ContentOverviewProps {
      */
     onEditingChange?: (editing: boolean) => void;
     /**
+     * Shows the properties next to the content (true by default). A page that shows them elsewhere (its own
+     * section) turns them off: the content then takes the full width.
+     */
+    showProperties?: boolean;
+    /**
      * An SVG editor from the host application. When set, an SVG object the user can write gets an edit
      * action that saves the result as a new version or in place.
      */
@@ -228,6 +235,7 @@ export function ContentOverview({
     contentProjectId,
     resolveUrl,
     onEditingChange,
+    showProperties = true,
     svgEditor,
 }: ContentOverviewProps) {
     const toast = useToast();
@@ -341,42 +349,48 @@ export function ContentOverview({
         }
     };
 
+    const dataPanel = (
+        <DataPanel
+            object={activeObject}
+            loadText={loadText ?? false}
+            // activeObject takes the caller's text one render later: still loading until then. A newer revision
+            // opened in place has its own text and never takes the caller's.
+            isTextLoading={
+                isTextLoading ||
+                (activeObject.id === object.id && object.text !== undefined && activeObject.text === undefined)
+            }
+            handleCopyContent={handleCopyContent}
+            refetch={refetch}
+            canCollaborate={effectiveCanCollaborate}
+            isCollaborating={isCollaborating}
+            onToggleCollaborate={toggleCollaboration}
+            access={access}
+            onContentEditingChange={setIsEditingContent}
+            svgEditor={svgEditor}
+        />
+    );
+
     return (
         <>
-            <ResizablePanelGroup direction="horizontal" className="h-full">
-                <ResizablePanel defaultSize={67} className="min-w-[100px]">
-                    <DataPanel
-                        object={activeObject}
-                        loadText={loadText ?? false}
-                        // activeObject takes the caller's text one render later: still loading until then. A newer
-                        // revision opened in place has its own text and never takes the caller's.
-                        isTextLoading={
-                            isTextLoading ||
-                            (activeObject.id === object.id &&
-                                object.text !== undefined &&
-                                activeObject.text === undefined)
-                        }
-                        handleCopyContent={handleCopyContent}
-                        refetch={refetch}
-                        canCollaborate={effectiveCanCollaborate}
-                        isCollaborating={isCollaborating}
-                        onToggleCollaborate={toggleCollaboration}
-                        access={access}
-                        onContentEditingChange={setIsEditingContent}
-                        svgEditor={svgEditor}
-                    />
-                </ResizablePanel>
-                <ResizableHandle withHandle />
-                <ResizablePanel defaultSize={33} className="min-w-[100px]">
-                    <PropertiesPanel
-                        object={activeObject}
-                        refetch={refetch ?? (() => Promise.resolve())}
-                        handleCopyContent={handleCopyContent}
-                        canEditProperties={effectiveCanEditProperties}
-                        onEditingChange={setIsEditingProperties}
-                    />
-                </ResizablePanel>
-            </ResizablePanelGroup>
+            {showProperties ? (
+                <ResizablePanelGroup direction="horizontal" className="h-full">
+                    <ResizablePanel defaultSize={67} className="min-w-[100px]">
+                        {dataPanel}
+                    </ResizablePanel>
+                    <ResizableHandle withHandle />
+                    <ResizablePanel defaultSize={33} className="min-w-[100px]">
+                        <PropertiesPanel
+                            object={activeObject}
+                            refetch={refetch ?? (() => Promise.resolve())}
+                            handleCopyContent={handleCopyContent}
+                            canEditProperties={effectiveCanEditProperties}
+                            onEditingChange={setIsEditingProperties}
+                        />
+                    </ResizablePanel>
+                </ResizablePanelGroup>
+            ) : (
+                dataPanel
+            )}
             {isCollaborating ? (
                 <DocumentEditingPanel
                     object={activeObject}
@@ -573,6 +587,13 @@ function DataPanelContent({
     );
     const isImage = object?.metadata?.type === ContentNature.Image;
     const isVideo = object?.metadata?.type === ContentNature.Video;
+    // The proportions of an image or a video, known before it loads: its view has its final height at once, so
+    // what follows does not move when it arrives. 16:9 when the dimensions are not known.
+    const dimensions = (object?.metadata as { dimensions?: { width?: number; height?: number } } | undefined)
+        ?.dimensions;
+    const mediaAspectRatio =
+        dimensions?.width && dimensions.height ? `${dimensions.width} / ${dimensions.height}` : '16 / 9';
+    const isMediaSized = isImage || isVideo;
     const isAudio = object?.metadata?.type === ContentNature.Audio;
     const isPdf = object?.content?.type === 'application/pdf';
     const isPreviewableAsPdfDoc = object?.content?.type ? isPreviewableAsPdf(object.content.type) : false;
@@ -610,7 +631,18 @@ function DataPanelContent({
 
     const groundedAvailable = useGroundedExtractionAvailable(object.id);
     const [currentPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
+    const isAudioShown = isAudio && currentPanel === PanelView.Audio;
     const [hasVisitedPdfPanel, setHasVisitedPdfPanel] = useState(currentPanel === PanelView.Pdf);
+    // The media views shown so far: they stay mounted (hidden) when another view is chosen.
+    const [visitedViews, setVisitedViews] = useState<ReadonlySet<PanelView>>(() => new Set([currentPanel]));
+    const videoViewRef = useRef<HTMLDivElement>(null);
+    const audioViewRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        setVisitedViews((views) => (views.has(currentPanel) ? views : new Set([...views, currentPanel])));
+        // A player hidden by another view stops playing.
+        if (currentPanel !== PanelView.Video) videoViewRef.current?.querySelector('video')?.pause();
+        if (currentPanel !== PanelView.Audio) audioViewRef.current?.querySelector('audio')?.pause();
+    }, [currentPanel]);
 
     useEffect(() => {
         if (currentPanel === PanelView.Pdf) {
@@ -723,72 +755,68 @@ function DataPanelContent({
     const textContainerRef = useRef<HTMLDivElement | null>(null);
 
     return (
-        <div className="flex flex-col h-full">
-            <div className="flex justify-between items-center px-2 shrink-0">
-                <div className="flex items-center gap-2 mb-2">
-                    <div className="flex items-center gap-1 bg-muted p-1 rounded">
+        // A light grey surface around the views; the text itself sits on white.
+        <div className="flex h-full flex-col bg-muted">
+            <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2">
+                <div className="flex items-center gap-2">
+                    {/* Which view of the object: one choice among a few, so a segmented radio group (as in the
+                        Date filter). Its bar a shade darker than the viewer's surface, the chosen view white. */}
+                    <SegmentedControl label={t('store.viewLabel')}>
                         {isImage && (
-                            <Button
-                                variant={currentPanel === PanelView.Image ? 'primary' : 'ghost'}
-                                size="sm"
+                            <SegmentedOption
+                                checked={currentPanel === PanelView.Image}
                                 title={t('store.viewImage')}
                                 onClick={() => setCurrentPanel(PanelView.Image)}
                             >
                                 Image
-                            </Button>
+                            </SegmentedOption>
                         )}
                         {isVideo && (
-                            <Button
-                                variant={currentPanel === PanelView.Video ? 'primary' : 'ghost'}
-                                size="sm"
+                            <SegmentedOption
+                                checked={currentPanel === PanelView.Video}
                                 title={t('store.viewVideo')}
                                 onClick={() => setCurrentPanel(PanelView.Video)}
                             >
                                 Video
-                            </Button>
+                            </SegmentedOption>
                         )}
                         {isAudio && (
-                            <Button
-                                variant={currentPanel === PanelView.Audio ? 'primary' : 'ghost'}
-                                size="sm"
+                            <SegmentedOption
+                                checked={currentPanel === PanelView.Audio}
                                 title={t('store.viewAudio')}
                                 onClick={() => setCurrentPanel(PanelView.Audio)}
                             >
                                 Audio
-                            </Button>
+                            </SegmentedOption>
                         )}
                         {hasTranscript && (
-                            <Button
-                                variant={currentPanel === PanelView.Transcript ? 'primary' : 'ghost'}
-                                size="sm"
+                            <SegmentedOption
+                                checked={currentPanel === PanelView.Transcript}
                                 title={t('store.viewTranscript')}
                                 onClick={() => setCurrentPanel(PanelView.Transcript)}
                             >
                                 Transcript
-                            </Button>
+                            </SegmentedOption>
                         )}
-                        <Button
-                            variant={currentPanel === PanelView.Text ? 'primary' : 'ghost'}
-                            size="sm"
+                        <SegmentedOption
+                            checked={currentPanel === PanelView.Text}
                             title={t('store.viewText')}
                             onClick={() => setCurrentPanel(PanelView.Text)}
                         >
                             Text
-                        </Button>
+                        </SegmentedOption>
                         {isPdf && (
-                            <Button
-                                variant={currentPanel === PanelView.Pdf ? 'primary' : 'ghost'}
-                                size="sm"
+                            <SegmentedOption
+                                checked={currentPanel === PanelView.Pdf}
                                 title={t('store.viewPdf')}
                                 onClick={() => setCurrentPanel(PanelView.Pdf)}
                             >
                                 PDF
-                            </Button>
+                            </SegmentedOption>
                         )}
                         {isPreviewableAsPdfDoc && !crossProject && (
-                            <Button
-                                variant={currentPanel === PanelView.Pdf ? 'primary' : 'ghost'}
-                                size="sm"
+                            <SegmentedOption
+                                checked={currentPanel === PanelView.Pdf}
                                 title={t('store.viewAsPdf')}
                                 onClick={() => {
                                     setCurrentPanel(PanelView.Pdf);
@@ -799,9 +827,9 @@ function DataPanelContent({
                                 disabled={officePdfConverting}
                             >
                                 {officePdfConverting ? <Spinner size="sm" /> : 'PDF'}
-                            </Button>
+                            </SegmentedOption>
                         )}
-                    </div>
+                    </SegmentedControl>
                     {/* Grounded extraction and the side-by-side MagicPDF read by id from the CURRENT
                         project, so they're hidden for cross-project (external) content in v1. */}
                     {!crossProject && (
@@ -844,85 +872,116 @@ function DataPanelContent({
                     <OfficePdfActions object={object} pdfRendition={pdfRendition} officePdfUrl={officePdfUrl} />
                 )}
             </div>
-            {currentPanel === PanelView.Image && (
-                <div className={getPanelVisibility(true)}>
-                    <ImagePanel
-                        object={crossProject ? undefined : object}
-                        url={crossProject ? crossProjectFileUrl : undefined}
-                    />
-                </div>
-            )}
-            {currentPanel === PanelView.Video && (
-                <div className={getPanelVisibility(true)}>
-                    <VideoPanel object={object} />
-                </div>
-            )}
-            {currentPanel === PanelView.Audio && (
-                <div className={getPanelVisibility(true)}>
-                    <AudioPanel object={object} />
-                </div>
-            )}
-            {hasTranscript && currentPanel === PanelView.Transcript && (
-                <div className={getPanelVisibility(true)}>
-                    <TranscriptPanel object={object} handleCopyContent={handleCopyContent} />
-                </div>
-            )}
-            {isPdf && keepPdfPreviewMounted && (
-                <div className={getPanelVisibility(showPdfPreviewPanel)}>
-                    <PdfPreviewPanel object={object} resolveUrl={resolveUrl} />
-                </div>
-            )}
-            {isPreviewableAsPdfDoc && !crossProject && keepPdfPreviewMounted && (
-                <div className={getPanelVisibility(showPdfPreviewPanel)}>
-                    <OfficePdfPreviewPanel
-                        object={object}
-                        pdfRendition={pdfRendition}
-                        officePdfUrl={officePdfUrl}
-                        converters={officePdfConverters}
-                        officePdfConverting={officePdfConverting}
-                        officePdfError={officePdfError}
-                    />
-                </div>
-            )}
-            {showPdfProcessingPanel && (
-                <div className={getPanelVisibility(true)}>
-                    <PdfProcessingPanel progress={pdfProgress} status={pdfStatus} />
-                </div>
-            )}
-            {currentPanel === PanelView.Text && !showProcessingPanel && !isEditing && isLoadingText && !displayText && (
-                <div className={getPanelVisibility(true)}>
-                    <div className="flex justify-center items-center flex-1">
-                        <Spinner size="lg" />
-                    </div>
-                </div>
-            )}
-            {currentPanel === PanelView.Text &&
-                !showProcessingPanel &&
-                !isEditing &&
-                (!isLoadingText || displayText) && (
-                    <div className={getPanelVisibility(true)}>
-                        <TextPanel
-                            object={object}
-                            text={displayText}
-                            isTextCropped={isTextCropped}
-                            textContainerRef={textContainerRef}
-                            resolveUrl={resolveUrl}
-                            processingNotStarted={processingNotStarted}
+            {/* The views, in one box whose height does not depend on the view shown: for an image or a video, the
+                media's proportions (the text then scrolls within them); otherwise the room the viewer is given.
+                An audio player is one line high: while it is shown, the box takes its height, not a screen of room;
+                its text view takes the room again. */}
+            <div
+                // A page that gives the viewer a frame of its own sizes it by these (a sound: one line high).
+                data-slot={isMediaSized ? 'media-view' : isAudioShown ? 'audio-view' : undefined}
+                className={
+                    isMediaSized
+                        ? 'flex max-h-full w-full flex-col overflow-hidden'
+                        : isAudioShown
+                          ? 'flex w-full flex-col'
+                          : 'flex min-h-0 flex-1 flex-col'
+                }
+                style={isMediaSized ? { aspectRatio: mediaAspectRatio } : undefined}
+            >
+                {/* The media views stay mounted once shown, hidden while another view is: coming back to them does
+                    not load the image, the video or the sound again. A hidden player is paused. */}
+                {isImage && visitedViews.has(PanelView.Image) && (
+                    // Fills the media's box (`media-view`), like the video.
+                    <div className={currentPanel === PanelView.Image ? 'size-full overflow-hidden' : 'hidden'}>
+                        <ImagePanel
+                            object={crossProject ? undefined : object}
+                            url={crossProject ? crossProjectFileUrl : undefined}
+                            className="size-full object-contain"
                         />
                     </div>
                 )}
-            {isEditing && currentPanel === PanelView.Text && fullText != null && (
-                <TextEditorPanel
-                    object={object}
-                    text={fullText}
-                    onClose={() => setIsEditing(false)}
-                    onSaved={() => {
-                        setIsEditing(false);
-                        reloadText();
-                        void refetch?.();
-                    }}
-                />
-            )}
+                {isVideo && visitedViews.has(PanelView.Video) && (
+                    // Its loader fills the same box as the video.
+                    <div
+                        ref={videoViewRef}
+                        // Black around the picture, as a player shows it, in both themes: no theme token is black in
+                        // both, so the one fixed colour of the viewer.
+                        className={currentPanel === PanelView.Video ? 'size-full overflow-hidden bg-black' : 'hidden'}
+                    >
+                        <VideoPanel object={object} className="size-full" />
+                    </div>
+                )}
+                {isAudio && visitedViews.has(PanelView.Audio) && (
+                    <div ref={audioViewRef} className={getPanelVisibility(currentPanel === PanelView.Audio)}>
+                        <AudioPanel object={object} />
+                    </div>
+                )}
+                {hasTranscript && currentPanel === PanelView.Transcript && (
+                    <div className={getPanelVisibility(true)}>
+                        <TranscriptPanel object={object} handleCopyContent={handleCopyContent} />
+                    </div>
+                )}
+                {isPdf && keepPdfPreviewMounted && (
+                    <div className={getPanelVisibility(showPdfPreviewPanel)}>
+                        <PdfPreviewPanel object={object} resolveUrl={resolveUrl} />
+                    </div>
+                )}
+                {isPreviewableAsPdfDoc && !crossProject && keepPdfPreviewMounted && (
+                    <div className={getPanelVisibility(showPdfPreviewPanel)}>
+                        <OfficePdfPreviewPanel
+                            object={object}
+                            pdfRendition={pdfRendition}
+                            officePdfUrl={officePdfUrl}
+                            converters={officePdfConverters}
+                            officePdfConverting={officePdfConverting}
+                            officePdfError={officePdfError}
+                        />
+                    </div>
+                )}
+                {showPdfProcessingPanel && (
+                    <div className={getPanelVisibility(true)}>
+                        <PdfProcessingPanel progress={pdfProgress} status={pdfStatus} />
+                    </div>
+                )}
+                {currentPanel === PanelView.Text &&
+                    !showProcessingPanel &&
+                    !isEditing &&
+                    isLoadingText &&
+                    !displayText && (
+                        <div className={getPanelVisibility(true)}>
+                            <div className="flex justify-center items-center flex-1">
+                                <Spinner size="lg" />
+                            </div>
+                        </div>
+                    )}
+                {currentPanel === PanelView.Text &&
+                    !showProcessingPanel &&
+                    !isEditing &&
+                    (!isLoadingText || displayText) && (
+                        <div className={getPanelVisibility(true)}>
+                            <TextPanel
+                                object={object}
+                                text={displayText}
+                                isTextCropped={isTextCropped}
+                                textContainerRef={textContainerRef}
+                                resolveUrl={resolveUrl}
+                                processingNotStarted={processingNotStarted}
+                            />
+                        </div>
+                    )}
+                {isEditing && currentPanel === PanelView.Text && fullText != null && (
+                    <TextEditorPanel
+                        object={object}
+                        text={fullText}
+                        onClose={() => setIsEditing(false)}
+                        onSaved={() => {
+                            setIsEditing(false);
+                            reloadText();
+                            void refetch?.();
+                        }}
+                    />
+                )}
+            </div>
         </div>
     );
 }
@@ -1014,13 +1073,14 @@ function TextActions({
     };
 
     return (
-        <div className="h-[41px] text-lg font-semibold flex justify-between items-center px-2">
+        <div className="flex items-center">
             <div className="flex items-center gap-2">
                 {fullText && (
                     <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         title="Copy text"
+                        className="aspect-square px-0"
                         onClick={() => handleCopyContent(fullText, 'text')}
                     >
                         <Copy className="size-4" />
@@ -1028,10 +1088,10 @@ function TextActions({
                 )}
                 {isDownloading ? (
                     <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         disabled
-                        className="h-8 w-8 p-0"
+                        className="aspect-square px-0"
                         title={t('agent.download')}
                         aria-label={t('agent.download')}
                     >
@@ -1041,10 +1101,10 @@ function TextActions({
                     <Dropdown
                         trigger={
                             <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
                                 disabled={!text}
-                                className="h-8 w-8 p-0"
+                                className="aspect-square px-0"
                                 title={t('agent.download')}
                                 aria-label={t('agent.download')}
                             >
@@ -1089,24 +1149,24 @@ function TextActions({
                         {canEdit && onToggleEdit && (
                             <SecureButton
                                 permission={Permission.content_write}
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
                                 onClick={onToggleEdit}
                                 title={t('store.editText')}
                                 aria-label={t('store.editText')}
-                                className="h-8 w-8 p-0"
+                                className="aspect-square px-0"
                             >
                                 <SquarePen className="size-4" />
                             </SecureButton>
                         )}
                         {canCollaborate && onToggleCollaborate && isDocumentEditingContent && (
                             <Button
-                                variant={isCollaborating ? 'primary' : 'ghost'}
+                                variant={isCollaborating ? 'primary' : 'outline'}
                                 size="sm"
                                 onClick={onToggleCollaborate}
                                 title={t('agent.editWithAI')}
                                 aria-label={t('agent.editWithAI')}
-                                className="h-8 w-8 p-0"
+                                className="aspect-square px-0"
                             >
                                 <Sparkles className="size-4" />
                             </Button>
@@ -1134,7 +1194,8 @@ const TextPanel = memo((props: TextPanelProps) => {
                     </div>
                 </div>
             )}
-            <div className={`max-w-7xl px-2 h-full overflow-auto`} ref={textContainerRef}>
+            {/* The text on white, under the viewer's grey header. */}
+            <div className="h-full overflow-auto border-t border-border bg-background" ref={textContainerRef}>
                 <UniversalDocumentViewer
                     source={source}
                     className="h-full"
@@ -1188,8 +1249,9 @@ function TranscriptPanel({
             <div className="flex justify-end items-center px-2 mb-2">
                 {fullText && (
                     <Button
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
+                        className="aspect-square px-0"
                         title="Copy transcript"
                         onClick={() => handleCopyContent(fullText, 'text')}
                     >
@@ -1230,7 +1292,13 @@ function PdfActions({ object }: { object: ContentObject }) {
 
     return (
         <>
-            <Button variant="ghost" size="sm" onClick={() => setPdfPreviewOpen(true)} title="Side by side view">
+            <Button
+                variant="outline"
+                size="sm"
+                className="aspect-square px-0"
+                onClick={() => setPdfPreviewOpen(true)}
+                title="Side by side view"
+            >
                 <FileSearch className="size-4" />
             </Button>
             {isPdfPreviewOpen && (
@@ -1251,8 +1319,9 @@ function GroundedActions({ objectId, available }: { objectId: string; available:
     return (
         <>
             <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
+                className="aspect-square px-0"
                 onClick={() => setGroundedOpen(true)}
                 title={t('grounded.title')}
                 aria-label={t('grounded.title')}
@@ -1284,7 +1353,14 @@ function OfficePdfActions({ object, pdfRendition, officePdfUrl }: OfficePdfActio
 
     return (
         <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={handleDownloadPdf} disabled={isDownloading} title="Download PDF">
+            <Button
+                variant="outline"
+                size="sm"
+                className="aspect-square px-0"
+                onClick={handleDownloadPdf}
+                disabled={isDownloading}
+                title="Download PDF"
+            >
                 {isDownloading ? <Spinner size="sm" /> : <Download className="size-4" />}
             </Button>
         </div>
