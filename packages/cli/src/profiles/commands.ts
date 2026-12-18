@@ -357,7 +357,8 @@ export async function createProfile(name?: string, options: CreateProfileOptions
             type: 'select',
             name: 'region',
             message: 'Deployment region',
-            choices: regions,
+            // Enquirer replaces choices in place. Keep the region strings for validation below.
+            choices: [...regions],
             initial: regions[0],
         };
         const regionResponse = await prompt<{ region?: string }>(regionQuestion);
