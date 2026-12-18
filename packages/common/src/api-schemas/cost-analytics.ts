@@ -240,6 +240,11 @@ export const CostTimeSeriesPointSchema = z
         cache_write_input_tokens: z.number().optional(),
         output_tokens: z.number(),
         calls: z.number(),
+        pages: z
+            .number()
+            .meta({ description: 'Per-page inference units (`inference/pages`) in this period' })
+            .optional(),
+        runs: z.number().meta({ description: 'Per-run inference units (`inference/runs`) in this period' }).optional(),
     })
     .meta({ id: 'CostTimeSeriesPoint' });
 
@@ -252,6 +257,8 @@ export const CostSummarySchema = z
         total_output_tokens: z.number(),
         total_calls: z.number(),
         total_duration_ms: z.number(),
+        total_pages: z.number().meta({ description: 'Total per-page inference units (`inference/pages`)' }).optional(),
+        total_runs: z.number().meta({ description: 'Total per-run inference units (`inference/runs`)' }).optional(),
     })
     .meta({ id: 'CostSummary' });
 
@@ -288,6 +295,8 @@ export const CostByDimensionSchema = z
         cache_write_input_tokens: z.number().optional(),
         output_tokens: z.number(),
         calls: z.number(),
+        pages: z.number().meta({ description: 'Per-page inference units (`inference/pages`)' }).optional(),
+        runs: z.number().meta({ description: 'Per-run inference units (`inference/runs`)' }).optional(),
         periods: z.array(CostTimeSeriesPointSchema).optional(),
     })
     .meta({ id: 'CostByDimension' });
