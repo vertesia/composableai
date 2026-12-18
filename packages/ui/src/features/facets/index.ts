@@ -5,12 +5,7 @@ export {
     useAgentRunnerFilterGroups,
 } from './AgentRunnerFacetsNav';
 export { CollectionsFacetsNav, useCollectionsFilterGroups, useCollectionsFilterHandler } from './CollectionsFacetsNav';
-export {
-    DocumentsFacetsNav,
-    useDocumentFilterGroups,
-    useDocumentFilterHandler,
-    withoutSearchFieldFilters,
-} from './DocumentsFacetsNav';
+export { DocumentsFacetsNav, useDocumentFilterGroups, useDocumentFilterHandler } from './DocumentsFacetsNav';
 export { EnvironmentFacet } from './EnvironmentFacet';
 export {
     InteractionsFacetsNav,

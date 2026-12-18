@@ -28,11 +28,7 @@ import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { Download, ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-    useDocumentFilterGroups,
-    useDocumentFilterHandler,
-    withoutSearchFieldFilters,
-} from '../../facets/DocumentsFacetsNav';
+import { useDocumentFilterGroups, useDocumentFilterHandler } from '../../facets/DocumentsFacetsNav';
 import type { TypeRegistry } from '../types/TypeRegistry.js';
 import { useTypeRegistry } from '../types/TypeRegistryProvider.js';
 import { ContentDispositionButton } from './components/ContentDispositionButton';
@@ -342,10 +338,12 @@ export function DocumentSearchResults({
 
     // Use DocumentsFacetsNav hooks for cleaner organization
     const documentFilterGroups = useDocumentFilterGroups(facets);
-    const searchFieldGroups = allowSearch ? withoutSearchFieldFilters(documentFilterGroups) : documentFilterGroups;
-    // Types belong to each project: across projects, filtering by type has no meaning.
+    // Types belong to each project: across projects, filtering by type has no meaning. The ID and Name filters stay
+    // next to the search field: it searches the text and properties too, they only the id or the name.
     const crossProject = scope === 'withShared' || scope === 'sharedOnly';
-    const filterGroups = crossProject ? searchFieldGroups.filter((group) => group.name !== 'types') : searchFieldGroups;
+    const filterGroups = crossProject
+        ? documentFilterGroups.filter((group) => group.name !== 'types')
+        : documentFilterGroups;
     const handleFilterLogic = useDocumentFilterHandler(facetSearch);
 
     const handleFilterChange: React.Dispatch<React.SetStateAction<BaseFilter[]>> = (value) => {

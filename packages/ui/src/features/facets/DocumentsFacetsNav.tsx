@@ -45,15 +45,6 @@ function getBuckets(value: ComputedFacetResponse[string]) {
     return Array.isArray(value) ? value : [];
 }
 
-/**
- * The document filters left once the search field is next to them: the field already finds an object by
- * its name (full text) or its id, so the ID and Name filters would only repeat it. Lists without a search
- * field (the document picker) keep them.
- */
-export function withoutSearchFieldFilters(groups: FilterGroup[]): FilterGroup[] {
-    return groups.filter((group) => group.name !== 'id' && group.name !== 'name');
-}
-
 // Hook to create filter groups for documents
 export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets']): FilterGroup[] {
     const { registry: typeRegistry } = useTypeRegistry();
