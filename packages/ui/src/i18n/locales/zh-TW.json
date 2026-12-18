@@ -419,6 +419,7 @@
     "facets.unknownType": "未知類型",
     "facets.runCount_one": "{{count}} 次執行",
     "facets.runCount_other": "{{count}} 次執行",
+    "facets.agentRunSearchPlaceholder": "依代理執行 ID 搜尋",
     "facets.runSearchRunId": "執行 ID",
     "facets.runSearchRunIdHint": "單次呼叫的 ID",
     "facets.runSearchWorkflowId": "工作流程 ID",

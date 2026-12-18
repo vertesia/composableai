@@ -451,6 +451,7 @@
     "facets.runCount_other": "{{count}} عملية تشغيل",
     "facets.runCount_two": "عمليتا تشغيل",
     "facets.runCount_zero": "{{count}} عملية تشغيل",
+    "facets.agentRunSearchPlaceholder": "البحث حسب معرّف تشغيل الوكيل",
     "facets.runSearchRunId": "معرّف التشغيل",
     "facets.runSearchRunIdHint": "معرّف استدعاء واحد",
     "facets.runSearchWorkflowId": "معرّف سير العمل",

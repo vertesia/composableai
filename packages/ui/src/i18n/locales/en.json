@@ -494,6 +494,7 @@
     "facets.unknownType": "Unknown type",
     "facets.runCount_one": "{{count}} run",
     "facets.runCount_other": "{{count}} runs",
+    "facets.agentRunSearchPlaceholder": "Search by agent run ID",
     "facets.runSearchRunId": "Run ID",
     "facets.runSearchRunIdHint": "The ID of one call",
     "facets.runSearchWorkflowId": "Workflow ID",

@@ -419,6 +419,7 @@
     "facets.unknownType": "Unbekannter Typ",
     "facets.runCount_one": "{{count}} Ausführung",
     "facets.runCount_other": "{{count}} Ausführungen",
+    "facets.agentRunSearchPlaceholder": "Nach Agentenlauf-ID suchen",
     "facets.runSearchRunId": "Run-ID",
     "facets.runSearchRunIdHint": "Die ID eines Aufrufs",
     "facets.runSearchWorkflowId": "Workflow-ID",

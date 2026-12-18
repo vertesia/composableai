@@ -435,6 +435,7 @@
     "facets.runCount_many": "{{count}} запусков",
     "facets.runCount_one": "{{count}} запуск",
     "facets.runCount_other": "{{count}} запуска",
+    "facets.agentRunSearchPlaceholder": "Искать по ID запуска агента",
     "facets.runSearchRunId": "ID запуска",
     "facets.runSearchRunIdHint": "ID одного вызова",
     "facets.runSearchWorkflowId": "ID рабочего процесса",

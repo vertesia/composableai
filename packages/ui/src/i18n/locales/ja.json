@@ -419,6 +419,7 @@
     "facets.unknownType": "不明なタイプ",
     "facets.runCount_one": "{{count}} 件の実行",
     "facets.runCount_other": "{{count}} 件の実行",
+    "facets.agentRunSearchPlaceholder": "エージェント実行 ID で検索",
     "facets.runSearchRunId": "実行 ID",
     "facets.runSearchRunIdHint": "1 回の呼び出しの ID",
     "facets.runSearchWorkflowId": "ワークフロー ID",

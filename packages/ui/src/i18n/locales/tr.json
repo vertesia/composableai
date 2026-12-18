@@ -419,6 +419,7 @@
     "facets.unknownType": "Bilinmeyen tür",
     "facets.runCount_one": "{{count}} çalıştırma",
     "facets.runCount_other": "{{count}} çalıştırma",
+    "facets.agentRunSearchPlaceholder": "Ajan çalıştırma kimliğine göre ara",
     "facets.runSearchRunId": "Çalıştırma kimliği",
     "facets.runSearchRunIdHint": "Bir çağrının kimliği",
     "facets.runSearchWorkflowId": "İş akışı kimliği",

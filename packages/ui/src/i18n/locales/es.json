@@ -421,6 +421,7 @@
     "facets.unknownType": "Tipo desconocido",
     "facets.runCount_one": "{{count}} ejecución",
     "facets.runCount_other": "{{count}} ejecuciones",
+    "facets.agentRunSearchPlaceholder": "Buscar por ID de ejecución del agente",
     "facets.runSearchRunId": "ID de ejecución",
     "facets.runSearchRunIdHint": "El ID de una llamada",
     "facets.runSearchWorkflowId": "ID del flujo de trabajo",

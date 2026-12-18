@@ -419,6 +419,7 @@
     "facets.unknownType": "알 수 없는 유형",
     "facets.runCount_one": "실행 {{count}}개",
     "facets.runCount_other": "실행 {{count}}개",
+    "facets.agentRunSearchPlaceholder": "에이전트 실행 ID로 검색",
     "facets.runSearchRunId": "실행 ID",
     "facets.runSearchRunIdHint": "호출 하나의 ID",
     "facets.runSearchWorkflowId": "워크플로 ID",
