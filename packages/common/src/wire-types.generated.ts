@@ -3223,6 +3223,8 @@ export type CostSummary = {
     total_output_tokens: number;
     total_calls: number;
     total_duration_ms: number;
+    total_pages?: number | undefined;
+    total_runs?: number | undefined;
 };
 export type CostByDimension = {
     dimension: string;
@@ -3235,6 +3237,8 @@ export type CostByDimension = {
     cache_write_input_tokens?: number | undefined;
     output_tokens: number;
     calls: number;
+    pages?: number | undefined;
+    runs?: number | undefined;
     periods?: CostTimeSeriesPoint[] | undefined;
 };
 export type CostTimeSeriesPoint = {
@@ -3245,6 +3249,8 @@ export type CostTimeSeriesPoint = {
     cache_write_input_tokens?: number | undefined;
     output_tokens: number;
     calls: number;
+    pages?: number | undefined;
+    runs?: number | undefined;
 };
 export type ModelPricing = {
     model: string;
