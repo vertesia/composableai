@@ -11650,6 +11650,10 @@
       },
       "verification": {
         "$ref": "#/components/schemas/ModionVerifyEnvConfig"
+      },
+      "route_subagents_turn0": {
+        "type": "boolean",
+        "description": "When true, spawned sub-agent workstreams route independently via Turn-0 Modion instead of inheriting the parent concrete model."
       }
     },
     "additionalProperties": false,
@@ -58324,6 +58328,14 @@
       },
       "calls": {
         "type": "number"
+      },
+      "pages": {
+        "type": "number",
+        "description": "Per-page inference units (`inference/pages`) in this period"
+      },
+      "runs": {
+        "type": "number",
+        "description": "Per-run inference units (`inference/runs`) in this period"
       }
     },
     "required": [
@@ -58358,6 +58370,14 @@
       },
       "total_duration_ms": {
         "type": "number"
+      },
+      "total_pages": {
+        "type": "number",
+        "description": "Total per-page inference units (`inference/pages`)"
+      },
+      "total_runs": {
+        "type": "number",
+        "description": "Total per-run inference units (`inference/runs`)"
       }
     },
     "required": [
@@ -58461,6 +58481,14 @@
       },
       "calls": {
         "type": "number"
+      },
+      "pages": {
+        "type": "number",
+        "description": "Per-page inference units (`inference/pages`)"
+      },
+      "runs": {
+        "type": "number",
+        "description": "Per-run inference units (`inference/runs`)"
       },
       "periods": {
         "type": "array",

@@ -9,6 +9,7 @@ import {
     truncateExtractedText,
 } from '@vertesia/common';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { extractEmlToMarkdown } from '../conversion/eml.js';
 import { markdownWithMarkitdown } from '../conversion/markitdown.js';
 import { mutoolPdfToText } from '../conversion/mutool.js';
 import type { ActivityContext } from '../dsl/setup/ActivityContext.js';
@@ -26,6 +27,8 @@ vi.mock('../utils/blobs.js', async (importOriginal) => {
     const actual = await importOriginal<typeof import('../utils/blobs.js')>();
     return { ...actual, fetchBlobHead: vi.fn(), withBlobTempFile: vi.fn() };
 });
+
+vi.mock('../conversion/eml.js', () => ({ extractEmlToMarkdown: vi.fn(async () => 'eml text') }));
 
 vi.mock('../conversion/mutool.js', () => ({ mutoolPdfToText: vi.fn(async () => 'pdf text') }));
 
@@ -388,6 +391,23 @@ describe('extractDocumentText', () => {
             await expect(testEnv.run(extractDocumentText, createPayload())).rejects.toBe(rejection);
             expect(rejection.nonRetryable).toBe(true);
             expect(setObjectText).not.toHaveBeenCalled();
+        });
+
+        it('routes message/rfc822 (.eml) through the MIME converter instead of the 500 KiB sniff cap', async () => {
+            retrieve.mockResolvedValue(
+                createDoc({ content: { type: 'message/rfc822', source: 'gs://bucket/mail.eml', etag: 'e-eml' } }),
+            );
+            downloadConverterSource();
+
+            const result = await testEnv.run(extractDocumentText, createPayload());
+
+            expect(result).toMatchObject({ status: TextExtractionStatus.success, hasText: true });
+            expect(extractEmlToMarkdown).toHaveBeenCalledWith(
+                '/tmp/source.eml',
+                expect.objectContaining({ maxOutputBytes: MAX_EXTRACTED_TEXT_BYTES + 1 }),
+            );
+            expect(fetchBlobHead).not.toHaveBeenCalled();
+            expect(setObjectText).toHaveBeenCalledWith('object-1', { text: 'eml text', etag: 'e-eml' });
         });
 
         it('skips an oversized converter source in file mode', async () => {

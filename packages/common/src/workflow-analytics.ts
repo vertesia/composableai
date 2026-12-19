@@ -1453,3 +1453,98 @@ export interface FirstResponseBehaviorAnalyticsResponse {
     /** Time series data if resolution was specified */
     timeSeries?: FirstResponseBehaviorTimeSeriesPoint[];
 }
+
+// ============================================================================
+// Modion Routing & Modulation Analytics
+// ============================================================================
+
+export interface ModulationAnalyticsSummary {
+    /** Total model_modulation telemetry events in the window */
+    totalEvents: number;
+    /** Distinct agent runs with at least one modulation event */
+    routedRuns: number;
+    /** Total Turn-0 route events */
+    routeEvents: number;
+    /** Total Turn-N effort decision events */
+    effortEvents: number;
+    /** Total upward effort shifts (e.g. low -> medium, medium -> high) */
+    upshifts: number;
+    /** Total downward effort shifts (e.g. high -> medium, medium -> low) */
+    downshifts: number;
+    /** Total mid-run model switches (escalation + verification) */
+    modelSwitches: number;
+    /** Total escalation switches */
+    escalations: number;
+    /** Total verification switches */
+    verifications: number;
+    /** Share of effort decisions at high / xhigh / max (0-1) */
+    highEffortShare: number;
+    /** Share of routed runs that triggered a mid-run escalation (0-1) */
+    escalationRate: number;
+    /** Mean Turn-0 difficulty across runs with structured Turn-0 signals (0-1, null if none) */
+    avgDifficulty: number | null;
+    /** Mean Turn-0 router confidence across runs with structured Turn-0 signals (0-1, null if none) */
+    avgConfidence: number | null;
+    /** Number of Turn-0 route events carrying structured signal tokens */
+    signaledRoutes: number;
+}
+
+export interface ModulationByModel {
+    model: string;
+    provider?: string;
+    routedCount: number;
+    escalatedToCount: number;
+    effortCount: number;
+    totalEvents: number;
+}
+
+export interface ModulationByEffort {
+    effort: string;
+    count: number;
+    share: number;
+}
+
+export interface ModulationDifficultyBucket {
+    bucket: string;
+    count: number;
+}
+
+export interface ModulationByDomain {
+    domain: string;
+    count: number;
+    avgDifficulty: number | null;
+}
+
+export interface ModulationByCategory {
+    category: string;
+    count: number;
+}
+
+export interface ModulationTransition {
+    fromModel: string;
+    toModel: string;
+    kind: string;
+    count: number;
+}
+
+export interface ModulationTimeSeriesPoint {
+    timestamp: string;
+    routes: number;
+    upshifts: number;
+    downshifts: number;
+    switches: number;
+}
+
+export interface ModulationAnalyticsResponse {
+    summary: ModulationAnalyticsSummary;
+    byModel: ModulationByModel[];
+    byEffort: ModulationByEffort[];
+    byDifficultyBucket: ModulationDifficultyBucket[];
+    byDomain: ModulationByDomain[];
+    byTier: ModulationByCategory[];
+    byDepth: ModulationByCategory[];
+    byStakes: ModulationByCategory[];
+    byScorer: ModulationByCategory[];
+    transitions: ModulationTransition[];
+    timeSeries?: ModulationTimeSeriesPoint[];
+}
