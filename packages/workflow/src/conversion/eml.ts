@@ -1,7 +1,19 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type { ConvertOptions } from './convert-with-tool.js';
 
 const MAX_MIME_DEPTH = 8;
+/** Default upper bound on `.eml` source bytes read into worker memory (64 MiB). */
+export const DEFAULT_MAX_EML_SOURCE_BYTES = 64 * 1024 * 1024;
+/** Default upper bound on decoded bytes per text/HTML part when no tighter `maxOutputBytes` applies (16 MiB). */
+const DEFAULT_MAX_DECODED_PART_BYTES = 16 * 1024 * 1024;
+/** Multiplier giving HTML parts enough headroom for tags/markup before stripping to plain text. */
+const HTML_DECODE_HEADROOM_MULTIPLIER = 4;
+const MIN_HTML_DECODE_BYTES = 64 * 1024;
+
+export interface ExtractEmlOptions extends Pick<ConvertOptions, 'maxOutputBytes'> {
+    /** Maximum raw `.eml` input size in bytes to read into memory (default: 64 MiB). */
+    maxSourceBytes?: number;
+}
 
 const HEADER_DISPLAY_ORDER: ReadonlyArray<[string, string]> = [
     ['from', 'From'],
@@ -32,14 +44,37 @@ interface ParsedContentType {
  * @param file path to the `.eml` file on disk, or its raw bytes
  * @param options optional `maxOutputBytes` bound matching the rest of the text converters
  */
-export async function extractEmlToMarkdown(
-    file: Buffer | string,
-    options?: Pick<ConvertOptions, 'maxOutputBytes'>,
-): Promise<string> {
-    const raw = Buffer.isBuffer(file) ? file : await readFile(file);
-    const parsed = renderMessage(raw, 0);
-    if (options?.maxOutputBytes !== undefined && Buffer.byteLength(parsed, 'utf8') > options.maxOutputBytes) {
-        return truncateUtf8Bytes(parsed, options.maxOutputBytes);
+export async function extractEmlToMarkdown(file: Buffer | string, options?: ExtractEmlOptions): Promise<string> {
+    const maxSourceBytes = options?.maxSourceBytes ?? DEFAULT_MAX_EML_SOURCE_BYTES;
+    if (maxSourceBytes <= 0) {
+        throw new Error(`Invalid maxSourceBytes: ${maxSourceBytes}`);
+    }
+    let raw: Buffer;
+    if (Buffer.isBuffer(file)) {
+        if (file.length > maxSourceBytes) {
+            throw new Error(`EML source exceeds maximum allowed size (${file.length} bytes > ${maxSourceBytes} bytes)`);
+        }
+        raw = file;
+    } else {
+        const info = await stat(file);
+        if (info.size > maxSourceBytes) {
+            throw new Error(`EML file exceeds maximum allowed size (${info.size} bytes > ${maxSourceBytes} bytes)`);
+        }
+        raw = await readFile(file);
+        if (raw.length > maxSourceBytes) {
+            throw new Error(`EML file exceeds maximum allowed size (${raw.length} bytes > ${maxSourceBytes} bytes)`);
+        }
+    }
+    const maxOutputBytes = options?.maxOutputBytes;
+    if (maxOutputBytes !== undefined && maxOutputBytes <= 0) {
+        return '';
+    }
+    const budget: DecodeBudget = {
+        remainingBytes: maxOutputBytes,
+    };
+    const parsed = renderMessage(raw, 0, budget);
+    if (maxOutputBytes !== undefined && Buffer.byteLength(parsed, 'utf8') > maxOutputBytes) {
+        return truncateUtf8Bytes(parsed, maxOutputBytes);
     }
     return parsed;
 }
@@ -114,7 +149,7 @@ function decodeMimeWords(input: string): string {
                     bytes = Buffer.from(text, 'base64');
                 } else {
                     const qText = text.replace(/_/g, ' ');
-                    bytes = decodeQuotedPrintableToBuffer(qText);
+                    bytes = decodeQuotedPrintableToBuffer(Buffer.from(qText, 'latin1'));
                 }
                 return decodeCharset(bytes, charset);
             } catch {
@@ -124,21 +159,52 @@ function decodeMimeWords(input: string): string {
     );
 }
 
-function decodeQuotedPrintableToBuffer(input: string): Buffer {
-    const cleaned = input.replace(/=\r?\n/g, '');
-    const bytes: number[] = [];
-    for (let i = 0; i < cleaned.length; i++) {
-        if (cleaned[i] === '=' && i + 2 < cleaned.length) {
-            const hex = cleaned.slice(i + 1, i + 3);
-            if (/^[0-9a-fA-F]{2}$/.test(hex)) {
-                bytes.push(Number.parseInt(hex, 16));
+function hexNibble(code: number): number {
+    if (code >= 48 && code <= 57) {
+        return code - 48; // '0'-'9'
+    }
+    if (code >= 65 && code <= 70) {
+        return code - 55; // 'A'-'F'
+    }
+    if (code >= 97 && code <= 102) {
+        return code - 87; // 'a'-'f'
+    }
+    return -1;
+}
+
+function decodeQuotedPrintableToBuffer(input: Buffer, maxDecodedBytes?: number): Buffer {
+    const limit = maxDecodedBytes !== undefined ? Math.max(0, Math.min(input.length, maxDecodedBytes)) : input.length;
+    if (limit === 0) {
+        return Buffer.alloc(0);
+    }
+    const out = Buffer.allocUnsafe(limit);
+    let writeOffset = 0;
+    for (let i = 0; i < input.length && writeOffset < limit; i++) {
+        const b = input[i];
+        if (b === 61) {
+            // Soft line break: `=\r\n` or `=\n`
+            if (i + 1 < input.length && input[i + 1] === 10) {
+                i += 1;
+                continue;
+            }
+            if (i + 2 < input.length && input[i + 1] === 13 && input[i + 2] === 10) {
                 i += 2;
                 continue;
             }
+            // Hex escape `=XX`
+            if (i + 2 < input.length) {
+                const hi = hexNibble(input[i + 1]);
+                const lo = hexNibble(input[i + 2]);
+                if (hi !== -1 && lo !== -1) {
+                    out[writeOffset++] = (hi << 4) | lo;
+                    i += 2;
+                    continue;
+                }
+            }
         }
-        bytes.push(cleaned.charCodeAt(i) & 0xff);
+        out[writeOffset++] = b;
     }
-    return Buffer.from(bytes);
+    return out.subarray(0, writeOffset);
 }
 
 function decodeCharset(bytes: Buffer, charset?: string): string {
@@ -206,14 +272,39 @@ function safeDecodeUri(value: string): string {
     }
 }
 
-function decodeTransferBody(body: Buffer, transferEncoding?: string): Buffer {
-    const enc = (transferEncoding ?? '').trim().toLowerCase();
-    if (enc === 'base64') {
+function decodeBase64Bounded(body: Buffer, maxDecodedBytes?: number): Buffer {
+    if (maxDecodedBytes === undefined) {
         const compact = body.toString('ascii').replace(/\s+/g, '');
         return Buffer.from(compact, 'base64');
     }
+    if (maxDecodedBytes <= 0) {
+        return Buffer.alloc(0);
+    }
+    // Every 4 base64 characters decode to at most 3 bytes; round up to a 4-char quantum.
+    const maxBase64Chars = Math.ceil(maxDecodedBytes / 3) * 4;
+    const compact = Buffer.allocUnsafe(Math.min(body.length, maxBase64Chars));
+    let len = 0;
+    for (let i = 0; i < body.length && len < maxBase64Chars; i++) {
+        const b = body[i];
+        if (b === 10 || b === 13 || b === 32 || b === 9) {
+            continue;
+        }
+        compact[len++] = b;
+    }
+    const decoded = Buffer.from(compact.subarray(0, len).toString('ascii'), 'base64');
+    return decoded.length > maxDecodedBytes ? decoded.subarray(0, maxDecodedBytes) : decoded;
+}
+
+function decodeTransferBody(body: Buffer, transferEncoding?: string, maxDecodedBytes?: number): Buffer {
+    const enc = (transferEncoding ?? '').trim().toLowerCase();
+    if (enc === 'base64') {
+        return decodeBase64Bounded(body, maxDecodedBytes);
+    }
     if (enc === 'quoted-printable') {
-        return decodeQuotedPrintableToBuffer(body.toString('latin1'));
+        return decodeQuotedPrintableToBuffer(body, maxDecodedBytes);
+    }
+    if (maxDecodedBytes !== undefined && body.length > maxDecodedBytes) {
+        return body.subarray(0, Math.max(0, maxDecodedBytes));
     }
     return body;
 }
@@ -583,6 +674,11 @@ function splitMultipart(body: Buffer, boundary: string): Buffer[] {
     return parts;
 }
 
+interface DecodeBudget {
+    /** Remaining UTF-8 output byte budget when `maxOutputBytes` is set; undefined means unbounded beyond per-part cap. */
+    remainingBytes?: number;
+}
+
 interface ExtractedBodyParts {
     plainTexts: string[];
     htmlTexts: string[];
@@ -590,7 +686,28 @@ interface ExtractedBodyParts {
     attachments: AttachmentInfo[];
 }
 
-function collectParts(raw: Buffer, depth: number, acc: ExtractedBodyParts): void {
+function consumeBudget(budget: DecodeBudget, text: string): void {
+    if (budget.remainingBytes === undefined) {
+        return;
+    }
+    budget.remainingBytes = Math.max(0, budget.remainingBytes - Buffer.byteLength(text, 'utf8'));
+}
+
+function getPartDecodeCap(budget: DecodeBudget, isHtml: boolean): number {
+    if (budget.remainingBytes === undefined) {
+        return DEFAULT_MAX_DECODED_PART_BYTES;
+    }
+    if (budget.remainingBytes <= 0) {
+        return 0;
+    }
+    if (isHtml) {
+        const scaled = Math.max(budget.remainingBytes * HTML_DECODE_HEADROOM_MULTIPLIER, MIN_HTML_DECODE_BYTES);
+        return Math.min(DEFAULT_MAX_DECODED_PART_BYTES, scaled);
+    }
+    return Math.min(DEFAULT_MAX_DECODED_PART_BYTES, budget.remainingBytes);
+}
+
+function collectParts(raw: Buffer, depth: number, acc: ExtractedBodyParts, budget: DecodeBudget): void {
     if (depth > MAX_MIME_DEPTH) {
         return;
     }
@@ -615,7 +732,15 @@ function collectParts(raw: Buffer, depth: number, acc: ExtractedBodyParts): void
                 attachments: [],
             };
             for (const child of children) {
-                collectParts(child, depth + 1, altAcc);
+                // Once a non-empty text/plain alternative is extracted, skip trailing text/html duplicates.
+                if (altAcc.plainTexts.length > 0) {
+                    const childHeaders = parseHeaders(splitHeaderAndBody(child).headerText);
+                    const childCt = parseContentType(childHeaders.get('content-type'));
+                    if (childCt.mimeType === 'text/html') {
+                        continue;
+                    }
+                }
+                collectParts(child, depth + 1, altAcc, budget);
             }
             if (altAcc.plainTexts.length > 0) {
                 acc.plainTexts.push(...altAcc.plainTexts);
@@ -627,14 +752,24 @@ function collectParts(raw: Buffer, depth: number, acc: ExtractedBodyParts): void
             return;
         }
         for (const child of children) {
-            collectParts(child, depth + 1, acc);
+            collectParts(child, depth + 1, acc, budget);
         }
         return;
     }
 
     if (ct.mimeType === 'message/rfc822') {
-        const decoded = decodeTransferBody(body, transferEncoding);
-        const rendered = renderMessage(decoded, depth + 1);
+        if (budget.remainingBytes !== undefined && budget.remainingBytes <= 0) {
+            return;
+        }
+        const nestedCap =
+            budget.remainingBytes !== undefined
+                ? Math.min(
+                      DEFAULT_MAX_EML_SOURCE_BYTES,
+                      Math.max(budget.remainingBytes * HTML_DECODE_HEADROOM_MULTIPLIER, MIN_HTML_DECODE_BYTES),
+                  )
+                : DEFAULT_MAX_EML_SOURCE_BYTES;
+        const decoded = decodeTransferBody(body, transferEncoding, nestedCap);
+        const rendered = renderMessage(decoded, depth + 1, budget);
         if (rendered) {
             acc.nestedMessages.push(rendered);
         }
@@ -643,17 +778,24 @@ function collectParts(raw: Buffer, depth: number, acc: ExtractedBodyParts): void
 
     const isTextPart = (ct.mimeType === 'text/plain' || ct.mimeType === 'text/html') && !disp.isAttachment;
     if (isTextPart) {
-        const decoded = decodeTransferBody(body, transferEncoding);
+        const isHtml = ct.mimeType === 'text/html';
+        const decodeCap = getPartDecodeCap(budget, isHtml);
+        if (decodeCap <= 0) {
+            return;
+        }
+        const decoded = decodeTransferBody(body, transferEncoding, decodeCap);
         const text = decodeCharset(decoded, ct.params.get('charset')).trim();
         if (!text) {
             return;
         }
-        if (ct.mimeType === 'text/plain') {
+        if (!isHtml) {
             acc.plainTexts.push(text);
+            consumeBudget(budget, text);
         } else {
             const plain = htmlToPlainText(text);
             if (plain) {
                 acc.htmlTexts.push(plain);
+                consumeBudget(budget, plain);
             }
         }
         return;
@@ -669,7 +811,7 @@ function collectParts(raw: Buffer, depth: number, acc: ExtractedBodyParts): void
     });
 }
 
-function renderMessage(raw: Buffer, depth: number): string {
+function renderMessage(raw: Buffer, depth: number, budget: DecodeBudget): string {
     const { headerText } = splitHeaderAndBody(raw);
     const headers = parseHeaders(headerText);
     const acc: ExtractedBodyParts = {
@@ -678,7 +820,7 @@ function renderMessage(raw: Buffer, depth: number): string {
         nestedMessages: [],
         attachments: [],
     };
-    collectParts(raw, depth, acc);
+    collectParts(raw, depth, acc, budget);
 
     const sections: string[] = [];
 
