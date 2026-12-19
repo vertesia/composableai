@@ -245,25 +245,307 @@ function formatByteSize(bytes: number): string {
     return `${bytes} B`;
 }
 
+const BLOCK_CLOSING_TAGS = new Set(['p', 'div', 'li', 'tr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote']);
+const RAW_TEXT_TAGS = new Set(['script', 'style']);
+
+const NAMED_HTML_ENTITIES = new Map<string, string>([
+    ['nbsp', ' '],
+    ['amp', '&'],
+    ['lt', '<'],
+    ['gt', '>'],
+    ['quot', '"'],
+    ['apos', "'"],
+]);
+
+function isAsciiLetter(code: number): boolean {
+    return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isTagNameChar(code: number): boolean {
+    return isAsciiLetter(code) || (code >= 48 && code <= 57) || code === 45 || code === 58;
+}
+
+function isHtmlWhitespace(code: number): boolean {
+    return code === 32 || code === 9 || code === 10 || code === 13 || code === 12;
+}
+
+function isTagNameTerminator(code: number): boolean {
+    return isHtmlWhitespace(code) || code === 47 || code === 62;
+}
+
+function isDecimalDigits(value: string): boolean {
+    if (!value) {
+        return false;
+    }
+    for (let i = 0; i < value.length; i++) {
+        const code = value.charCodeAt(i);
+        if (code < 48 || code > 57) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function isHexDigits(value: string): boolean {
+    if (!value) {
+        return false;
+    }
+    for (let i = 0; i < value.length; i++) {
+        const code = value.charCodeAt(i);
+        const isDigit = code >= 48 && code <= 57;
+        const isUpperHex = code >= 65 && code <= 70;
+        const isLowerHex = code >= 97 && code <= 102;
+        if (!isDigit && !isUpperHex && !isLowerHex) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Advance past the body and closing tag (`</script ...>` / `</style ...>`) of a raw-text
+ * HTML element, returning the index immediately after the closing `>` (or `html.length`
+ * when unclosed).
+ */
+function findRawTextClose(html: string, start: number, tagName: string): number {
+    const len = html.length;
+    let pos = start;
+    while (pos < len) {
+        const closeStart = html.indexOf('</', pos);
+        if (closeStart === -1) {
+            return len;
+        }
+        const nameEnd = closeStart + 2 + tagName.length;
+        if (nameEnd <= len && html.slice(closeStart + 2, nameEnd).toLowerCase() === tagName) {
+            if (nameEnd === len) {
+                return len;
+            }
+            if (isTagNameTerminator(html.charCodeAt(nameEnd))) {
+                const closeGt = html.indexOf('>', nameEnd);
+                return closeGt === -1 ? len : closeGt + 1;
+            }
+        }
+        pos = closeStart + 2;
+    }
+    return len;
+}
+
+/**
+ * Single-pass linear-time HTML-to-text scanner. Strips HTML comments, `<script>`/`<style>`
+ * raw-text blocks, and tags without regex backtracking or multi-character re-assembly.
+ */
+function stripHtmlToText(html: string): string {
+    const out: string[] = [];
+    const len = html.length;
+    let i = 0;
+
+    while (i < len) {
+        const lt = html.indexOf('<', i);
+        if (lt === -1) {
+            out.push(html.slice(i));
+            break;
+        }
+        if (lt > i) {
+            out.push(html.slice(i, lt));
+        }
+        if (lt + 1 >= len) {
+            out.push('<');
+            break;
+        }
+
+        // HTML comment: <!-- ... -->
+        if (html.startsWith('<!--', lt)) {
+            const commentEnd = html.indexOf('-->', lt + 4);
+            i = commentEnd === -1 ? len : commentEnd + 3;
+            continue;
+        }
+
+        const nextCode = html.charCodeAt(lt + 1);
+
+        // Declaration or processing instruction: <!DOCTYPE ...>, <?xml ...?>
+        if (nextCode === 33 || nextCode === 63) {
+            const declEnd = html.indexOf('>', lt + 2);
+            i = declEnd === -1 ? len : declEnd + 1;
+            continue;
+        }
+
+        const isClosing = nextCode === 47;
+        if (!isClosing && !isAsciiLetter(nextCode)) {
+            // Literal '<' (e.g. "a < b" or "3 < 5").
+            out.push('<');
+            i = lt + 1;
+            continue;
+        }
+
+        const nameStart = isClosing ? lt + 2 : lt + 1;
+        let nameEnd = nameStart;
+        if (nameStart < len && isAsciiLetter(html.charCodeAt(nameStart))) {
+            while (nameEnd < len && isTagNameChar(html.charCodeAt(nameEnd))) {
+                nameEnd++;
+            }
+        }
+        const rawTagName = html.slice(nameStart, nameEnd).toLowerCase();
+        const hasValidBoundary = nameEnd === len || isTagNameTerminator(html.charCodeAt(nameEnd));
+        const tagName = hasValidBoundary ? rawTagName : '';
+
+        // Scan forward to the tag's closing '>', respecting quoted attribute values and
+        // restarting if an unquoted '<' indicates a malformed/spliced prefix (e.g. `<scr<script>`).
+        let pos = nameEnd;
+        let quote = 0;
+        let expectAttrValue = false;
+        let tagEnd = -1;
+        let restartedAt = -1;
+
+        while (pos < len) {
+            const ch = html.charCodeAt(pos);
+            if (quote !== 0) {
+                if (ch === quote) {
+                    quote = 0;
+                }
+            } else if (ch === 62) {
+                tagEnd = pos;
+                break;
+            } else if (ch === 60) {
+                restartedAt = pos;
+                break;
+            } else if (ch === 61) {
+                expectAttrValue = true;
+            } else if ((ch === 34 || ch === 39) && expectAttrValue) {
+                quote = ch;
+                expectAttrValue = false;
+            } else if (!isHtmlWhitespace(ch)) {
+                expectAttrValue = false;
+            }
+            pos++;
+        }
+
+        if (restartedAt !== -1) {
+            i = restartedAt;
+            continue;
+        }
+        if (tagEnd === -1) {
+            // Unclosed tag at EOF — discard rather than leaking raw markup.
+            break;
+        }
+
+        if (!isClosing && RAW_TEXT_TAGS.has(tagName)) {
+            i = findRawTextClose(html, tagEnd + 1, tagName);
+            continue;
+        }
+
+        if (isClosing) {
+            if (BLOCK_CLOSING_TAGS.has(tagName)) {
+                out.push('\n');
+            }
+        } else if (tagName === 'br') {
+            out.push('\n');
+        } else if (tagName === 'li') {
+            out.push('- ');
+        }
+
+        i = tagEnd + 1;
+    }
+
+    return out.join('');
+}
+
+function decodeSingleEntity(entity: string): string | undefined {
+    if (!entity) {
+        return undefined;
+    }
+    if (entity.charCodeAt(0) === 35) {
+        let codePoint: number;
+        if (entity.length > 2 && (entity.charCodeAt(1) === 120 || entity.charCodeAt(1) === 88)) {
+            const hex = entity.slice(2);
+            if (!isHexDigits(hex)) {
+                return undefined;
+            }
+            codePoint = Number.parseInt(hex, 16);
+        } else {
+            const dec = entity.slice(1);
+            if (!isDecimalDigits(dec)) {
+                return undefined;
+            }
+            codePoint = Number.parseInt(dec, 10);
+        }
+        if (codePoint <= 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) {
+            return undefined;
+        }
+        return String.fromCodePoint(codePoint);
+    }
+    return NAMED_HTML_ENTITIES.get(entity.toLowerCase());
+}
+
+/**
+ * Single-pass HTML entity decoder. Each `&...;` sequence is decoded at most once, so
+ * double-encoded entities such as `&amp;lt;` decode to `&lt;` rather than `<`.
+ */
+function decodeHtmlEntities(text: string): string {
+    if (!text.includes('&')) {
+        return text;
+    }
+    let out = '';
+    let pos = 0;
+    const len = text.length;
+    while (pos < len) {
+        const amp = text.indexOf('&', pos);
+        if (amp === -1) {
+            out += text.slice(pos);
+            break;
+        }
+        out += text.slice(pos, amp);
+        const semi = text.indexOf(';', amp + 1);
+        if (semi === -1 || semi - amp > 32) {
+            out += '&';
+            pos = amp + 1;
+            continue;
+        }
+        const decoded = decodeSingleEntity(text.slice(amp + 1, semi));
+        if (decoded !== undefined) {
+            out += decoded;
+            pos = semi + 1;
+        } else {
+            out += '&';
+            pos = amp + 1;
+        }
+    }
+    return out;
+}
+
+function trimTrailingHorizontalWhitespace(line: string): string {
+    let end = line.length;
+    while (end > 0) {
+        const ch = line.charCodeAt(end - 1);
+        if (ch === 32 || ch === 9 || ch === 13) {
+            end--;
+        } else {
+            break;
+        }
+    }
+    return end === line.length ? line : line.slice(0, end);
+}
+
+function normalizePlainTextWhitespace(text: string): string {
+    const lines = text.split('\n');
+    const normalized: string[] = [];
+    let consecutiveEmpty = 0;
+    for (const line of lines) {
+        const trimmedEnd = trimTrailingHorizontalWhitespace(line);
+        if (trimmedEnd === '') {
+            consecutiveEmpty++;
+            if (consecutiveEmpty <= 1) {
+                normalized.push('');
+            }
+        } else {
+            consecutiveEmpty = 0;
+            normalized.push(trimmedEnd);
+        }
+    }
+    return normalized.join('\n').trim();
+}
+
 function htmlToPlainText(html: string): string {
-    return html
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<\/(?:p|div|li|tr|h[1-6]|blockquote)>/gi, '\n')
-        .replace(/<li\b[^>]*>/gi, '- ')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/gi, ' ')
-        .replace(/&amp;/gi, '&')
-        .replace(/&lt;/gi, '<')
-        .replace(/&gt;/gi, '>')
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;/gi, "'")
-        .replace(/&#(\d+);/g, (_m, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
-        .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-        .replace(/[ \t]+\n/g, '\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
+    return normalizePlainTextWhitespace(decodeHtmlEntities(stripHtmlToText(html)));
 }
 
 function splitMultipart(body: Buffer, boundary: string): Buffer[] {

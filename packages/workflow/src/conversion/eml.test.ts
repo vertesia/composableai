@@ -109,6 +109,55 @@ describe('extractEmlToMarkdown', () => {
         expect(result).not.toContain('<p>');
     });
 
+    it('strips malformed, nested, and attribute-bearing script/style blocks safely', async () => {
+        const eml = [
+            'From: Security <sec@example.com>',
+            'Subject: Malformed HTML',
+            'Content-Type: text/html; charset=utf-8',
+            '',
+            '<!DOCTYPE html><!-- hidden comment --><html><head>',
+            "<STYLE media='screen' data-expr='a > b'>body { color: red; }</STYLE   >",
+            '<SCRIPT type="text/javascript" data-gt="1 > 0">const s = "</scripture>"; alert("first");</SCRIPT\t\n foo="bar">',
+            '</head><body>',
+            '<scr<script>alert("nested")</script>ipt>',
+            '<sty<style>p{display:none}</style>le>',
+            '<script><script>alert("double")</script></script>',
+            '<p title="a > b">Visible paragraph</p>',
+            '<p>Condition: x < 10 and y > 2</p>',
+            '<br/>Line after break',
+            '<script>unclosedScript("should not leak")',
+        ].join('\r\n');
+
+        const result = await extractEmlToMarkdown(Buffer.from(eml, 'utf8'));
+        expect(result).toContain('Visible paragraph');
+        expect(result).toContain('Condition: x < 10 and y > 2');
+        expect(result).toContain('Line after break');
+        expect(result).not.toContain('hidden comment');
+        expect(result).not.toContain('color: red');
+        expect(result).not.toContain('display:none');
+        expect(result).not.toContain('alert(');
+        expect(result).not.toContain('should not leak');
+        expect(result).not.toContain('<script');
+        expect(result).not.toContain('<style');
+    });
+
+    it('decodes HTML entities in a single pass without double-unescaping', async () => {
+        const eml = [
+            'From: Parser <parser@example.com>',
+            'Subject: Entities',
+            'Content-Type: text/html; charset=utf-8',
+            '',
+            '<p>Double: &amp;lt;b&amp;gt; &amp;quot;hi&amp;quot; &amp;amp; &amp;#39; &#38;lt;</p>',
+            '<p>Single: &lt;tag&gt; &quot;q&quot; &apos;a&apos; &#39;b&#x27; &#X41; &#66; &#128512; &nbsp;end</p>',
+            '<p>Preserved: &unknown; &constructor; &#99999999; &#x110000; &foo&amp;bar</p>',
+        ].join('\r\n');
+
+        const result = await extractEmlToMarkdown(Buffer.from(eml, 'utf8'));
+        expect(result).toContain('Double: &lt;b&gt; &quot;hi&quot; &amp; &#39; &lt;');
+        expect(result).toContain("Single: <tag> \"q\" 'a' 'b' A B 😀  end");
+        expect(result).toContain('Preserved: &unknown; &constructor; &#99999999; &#x110000; &foo&bar');
+    });
+
     it('renders nested forwarded message/rfc822 parts and respects maxOutputBytes', async () => {
         const boundary = 'outer-bound';
         const eml = [
