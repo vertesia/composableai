@@ -3,7 +3,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import type { SVGProps } from 'react';
 
 /** The external systems whose files a content source syncs, by the scheme of `content.source`. */
-export type ExternalSourceSystem = 'sharepoint' | 'box' | 'google-drive';
+export type ExternalSourceSystem = 'sharepoint' | 'box' | 'google-drive' | 's3' | 'gcs' | 'azure-blob';
 
 /** The system a document's `content.source` points to, or undefined for content stored in Vertesia. */
 export function externalSourceSystem(source: string | undefined): ExternalSourceSystem | undefined {
@@ -11,6 +11,10 @@ export function externalSourceSystem(source: string | undefined): ExternalSource
     if (source.startsWith('google-drive://')) return 'google-drive';
     if (source.startsWith('sharepoint://')) return 'sharepoint';
     if (source.startsWith('box://')) return 'box';
+    // Bucket sources. Plain `s3://`, `gs://` and `az://` URIs are content Vertesia manages, not a source.
+    if (source.startsWith('s3-source://')) return 's3';
+    if (source.startsWith('gcp-source://')) return 'gcs';
+    if (source.startsWith('az-source://')) return 'azure-blob';
     return undefined;
 }
 
@@ -53,7 +57,50 @@ function GoogleDriveMark(props: SVGProps<SVGSVGElement>) {
     );
 }
 
-const MARKS = { sharepoint: SharePointMark, box: BoxMark, 'google-drive': GoogleDriveMark } as const;
+// Generic storage glyphs for buckets, each in its provider's color.
+function S3Mark(props: SVGProps<SVGSVGElement>) {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+            <ellipse cx="12" cy="5" rx="9" ry="3" fill="#E7157B" />
+            <path
+                d="M3 5l2.2 14.2C5.5 20.8 8.4 22 12 22s6.5-1.2 6.8-2.8L21 5c0 1.7-4 3-9 3S3 6.7 3 5z"
+                fill="#8C4FFF"
+            />
+        </svg>
+    );
+}
+
+function GcsMark(props: SVGProps<SVGSVGElement>) {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+            <rect x="2" y="3" width="20" height="8" rx="2" fill="#4285F4" />
+            <rect x="2" y="13" width="20" height="8" rx="2" fill="#1A73E8" />
+            <circle cx="17.5" cy="7" r="1.5" fill="#FFFFFF" />
+            <circle cx="17.5" cy="17" r="1.5" fill="#FFFFFF" />
+        </svg>
+    );
+}
+
+function AzureBlobMark(props: SVGProps<SVGSVGElement>) {
+    return (
+        <svg viewBox="0 0 24 24" aria-hidden="true" {...props}>
+            <rect x="2" y="3" width="20" height="18" rx="2" fill="#0078D4" />
+            <rect x="5" y="7" width="6" height="4" rx="1" fill="#FFFFFF" />
+            <rect x="13" y="7" width="6" height="4" rx="1" fill="#FFFFFF" />
+            <rect x="5" y="13" width="6" height="4" rx="1" fill="#FFFFFF" />
+            <rect x="13" y="13" width="6" height="4" rx="1" fill="#50E6FF" />
+        </svg>
+    );
+}
+
+const MARKS = {
+    sharepoint: SharePointMark,
+    box: BoxMark,
+    'google-drive': GoogleDriveMark,
+    s3: S3Mark,
+    gcs: GcsMark,
+    'azure-blob': AzureBlobMark,
+} as const;
 
 interface ContentSourceIconProps {
     /** The document's `content.source`. */
@@ -62,20 +109,24 @@ interface ContentSourceIconProps {
 }
 
 /**
- * The mark of the external system a document is synced from (SharePoint, Box), with a tooltip. Renders nothing for a
- * document stored in Vertesia.
+ * The mark of the external system a document is synced from (SharePoint, Box, Google Drive or a bucket), with a
+ * tooltip. Renders nothing for a document stored in Vertesia.
  */
 export function ContentSourceIcon({ source, className = 'size-4 shrink-0' }: ContentSourceIconProps) {
     const { t } = useUITranslation();
     const system = externalSourceSystem(source);
     if (!system) return null;
     const Mark = MARKS[system];
-    const label =
-        system === 'sharepoint'
-            ? t('store.syncedFromSharePoint')
-            : system === 'box'
-              ? t('store.syncedFromBox')
-              : t('store.syncedFromGoogleDrive');
+    // Literal keys, so that the locale extraction finds them.
+    const labels: Record<ExternalSourceSystem, string> = {
+        sharepoint: t('store.syncedFromSharePoint'),
+        box: t('store.syncedFromBox'),
+        'google-drive': t('store.syncedFromGoogleDrive'),
+        s3: t('store.syncedFromS3'),
+        gcs: t('store.syncedFromGcs'),
+        'azure-blob': t('store.syncedFromAzureBlob'),
+    };
+    const label = labels[system];
     return (
         <VTooltip description={label} asChild>
             <span role="img" aria-label={label} className="inline-flex">

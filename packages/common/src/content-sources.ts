@@ -24,6 +24,8 @@ export const CONTENT_SOURCE_MAX_SAMPLE_ITEM_IDS = 200;
  * the percentage is this value, so a sample changed by a server that predates the list is not overruled by it.
  */
 export const CONTENT_SOURCE_SAMPLE_ITEM_IDS_GUARD_PERCENT = 1;
+/** The most keys and folders one import request of a bucket source names (`paths`). */
+export const CONTENT_SOURCE_MAX_SYNC_PATHS = 1000;
 /** The largest file `discover/file` hands a download URL for: a file read to understand it, not to import it. */
 export const CONTENT_SOURCE_FILE_READ_MAX_BYTES = 20 * 1024 * 1024;
 
@@ -41,6 +43,36 @@ export type GoogleDriveReader = Wire.GoogleDriveReader;
 export type GoogleDriveContentSource = Wire.GoogleDriveContentSource;
 export type CreateGoogleDriveContentSourcePayload = Wire.CreateGoogleDriveContentSourcePayload;
 export type BoxContentSource = Wire.BoxContentSource;
+/** An Amazon S3 bucket, or a prefix of one, indexed in place. */
+export type S3ContentSource = Wire.S3ContentSource;
+/** A Google Cloud Storage bucket, or a prefix of one, indexed in place. */
+export type GcsContentSource = Wire.GcsContentSource;
+/** An Azure Blob Storage container, or a prefix of one, indexed in place. */
+export type AzureBlobContentSource = Wire.AzureBlobContentSource;
+/** A customer bucket source, of any provider. */
+export type BucketContentSource = S3ContentSource | GcsContentSource | AzureBlobContentSource;
+export type BucketContentSourceType = BucketContentSource['type'];
+export type CreateS3ContentSourcePayload = Wire.CreateS3ContentSourcePayload;
+export type CreateGcsContentSourcePayload = Wire.CreateGcsContentSourcePayload;
+export type CreateAzureBlobContentSourcePayload = Wire.CreateAzureBlobContentSourcePayload;
+export type ContentSourceCredentials = Wire.ContentSourceCredentials;
+export type ContentSourceFederationQuery = Wire.ContentSourceFederationQuery;
+export type ContentSourceFederation = Wire.ContentSourceFederation;
+export type DiscoverBucketFoldersPayload = Wire.DiscoverBucketFoldersPayload;
+export type DiscoverS3FoldersPayload = Wire.DiscoverS3FoldersPayload;
+export type DiscoverGcsFoldersPayload = Wire.DiscoverGcsFoldersPayload;
+export type DiscoverAzureBlobFoldersPayload = Wire.DiscoverAzureBlobFoldersPayload;
+
+/** The bucket source types, in the order Studio offers them. */
+export const BUCKET_CONTENT_SOURCE_TYPES = [
+    's3',
+    'gcs',
+    'azure-blob',
+] as const satisfies readonly BucketContentSourceType[];
+
+export function isBucketContentSourceType(type: string | undefined): type is BucketContentSourceType {
+    return (BUCKET_CONTENT_SOURCE_TYPES as readonly string[]).includes(type ?? '');
+}
 export type ExternalContentSourceType = ExternalContentSource['type'];
 export type ContentSourcePermissionSettings = Wire.ContentSourcePermissionSettings;
 export type ContentSourcePermissionStatus = Wire.ContentSourcePermissionStatus;

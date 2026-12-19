@@ -8036,7 +8036,10 @@
         "enum": [
           "sharepoint",
           "box",
-          "google-drive"
+          "google-drive",
+          "s3",
+          "gcs",
+          "azure-blob"
         ]
       },
       "location_root": {
@@ -8053,7 +8056,7 @@
       },
       "folder_path": {
         "type": "string",
-        "description": "The folder synced: relative to the library root for SharePoint (empty for the whole library), the folder path below All Files for Box."
+        "description": "The folder synced: relative to the library root for SharePoint (empty for the whole library), the folder path below All Files for Box, the key prefix for a bucket (empty for the whole bucket)."
       },
       "sync": {
         "$ref": "#/components/schemas/ContentSourceSyncSettings"
@@ -45472,6 +45475,758 @@
     "additionalProperties": false,
     "description": "A Box folder. Synced documents reference their file in Box (`box://<source_id>/<file_id>`) instead of a copy."
   },
+  "S3ContentSource": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "location_root": {
+        "type": "string",
+        "description": "The `location` under which the source folder's tree is reproduced, e.g. `/sharepoint/legal`."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "Collection that synced documents are added to, if any."
+      },
+      "sync": {
+        "$ref": "#/components/schemas/ContentSourceSyncSettings"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Sample mode: syncs only about this percentage of the files, to look at real documents before importing them all. A file is in the sample by a hash of its ID, so the same files stay in it from one sync to the next, spread over every folder. A file outside the sample is not imported, and its document is deleted if it has one. Absent when the source syncs every file. 1 beside `sample_item_ids`, for clients that predate the list: the list decides."
+      },
+      "sample_item_ids": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned them, at most 200. A file outside the list is not imported, and its document is deleted if it has one. Absent unless the sample is of chosen files."
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "updated_by": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "type": {
+        "type": "string",
+        "const": "s3"
+      },
+      "bucket": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+        "description": "The S3 bucket name."
+      },
+      "region": {
+        "type": "string",
+        "pattern": "^[a-z]{2}(-[a-z]+)+-\\d$",
+        "description": "The bucket’s AWS region, e.g. `eu-west-1`."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "role_arn": {
+        "type": "string",
+        "pattern": "^arn:aws(-[a-z]+)*:iam::\\d{12}:role\\/[\\w+=,.@/-]{1,512}$",
+        "description": "The IAM role Vertesia assumes with web identity. Its trust policy names the region’s Vertesia issuer, the audience and the subject `GET /content-sources/federation?type=s3` returns."
+      },
+      "expected_bucket_owner": {
+        "type": "string",
+        "pattern": "^\\d{12}$",
+        "description": "The AWS account that must own the bucket, checked on every request."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "location_root",
+      "sync",
+      "type",
+      "bucket",
+      "region",
+      "prefix",
+      "role_arn"
+    ],
+    "description": "An Amazon S3 bucket, or a prefix of one. Its documents reference their object (`s3-source://<source_id>/<key>`) instead of a copy."
+  },
+  "GcsContentSource": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "location_root": {
+        "type": "string",
+        "description": "The `location` under which the source folder's tree is reproduced, e.g. `/sharepoint/legal`."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "Collection that synced documents are added to, if any."
+      },
+      "sync": {
+        "$ref": "#/components/schemas/ContentSourceSyncSettings"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Sample mode: syncs only about this percentage of the files, to look at real documents before importing them all. A file is in the sample by a hash of its ID, so the same files stay in it from one sync to the next, spread over every folder. A file outside the sample is not imported, and its document is deleted if it has one. Absent when the source syncs every file. 1 beside `sample_item_ids`, for clients that predate the list: the list decides."
+      },
+      "sample_item_ids": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned them, at most 200. A file outside the list is not imported, and its document is deleted if it has one. Absent unless the sample is of chosen files."
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "updated_by": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "type": {
+        "type": "string",
+        "const": "gcs"
+      },
+      "bucket": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$",
+        "description": "The Cloud Storage bucket name."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "audience": {
+        "type": "string",
+        "pattern": "^\\/\\/iam\\.googleapis\\.com\\/projects\\/[0-9]+\\/locations\\/global\\/workloadIdentityPools\\/[a-z0-9-]+\\/providers\\/[a-z0-9-]+$",
+        "description": "The full resource name of the workload identity provider that trusts the region’s Vertesia issuer, e.g. `//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/vertesia/providers/vertesia`."
+      },
+      "service_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$",
+        "description": "The service account Vertesia impersonates. It needs read access to the bucket."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "location_root",
+      "sync",
+      "type",
+      "bucket",
+      "prefix",
+      "audience",
+      "service_account"
+    ],
+    "description": "A Google Cloud Storage bucket, or a prefix of one. Its documents reference their object (`gcp-source://<source_id>/<key>`) instead of a copy."
+  },
+  "AzureBlobContentSource": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "location_root": {
+        "type": "string",
+        "description": "The `location` under which the source folder's tree is reproduced, e.g. `/sharepoint/legal`."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "Collection that synced documents are added to, if any."
+      },
+      "sync": {
+        "$ref": "#/components/schemas/ContentSourceSyncSettings"
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Sample mode: syncs only about this percentage of the files, to look at real documents before importing them all. A file is in the sample by a hash of its ID, so the same files stay in it from one sync to the next, spread over every folder. A file outside the sample is not imported, and its document is deleted if it has one. Absent when the source syncs every file. 1 beside `sample_item_ids`, for clients that predate the list: the list decides."
+      },
+      "sample_item_ids": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned them, at most 200. A file outside the list is not imported, and its document is deleted if it has one. Absent unless the sample is of chosen files."
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "updated_by": {
+        "type": "string"
+      },
+      "created_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "type": {
+        "type": "string",
+        "const": "azure-blob"
+      },
+      "storage_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9]{3,24}$",
+        "description": "The storage account name."
+      },
+      "container": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+        "description": "The blob container name."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The Microsoft Entra tenant of the identity."
+      },
+      "client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The client ID of the app registration or user-assigned managed identity Vertesia signs in as. Its federated credential trusts the subject `GET /content-sources/federation?type=azure-blob` returns."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "location_root",
+      "sync",
+      "type",
+      "storage_account",
+      "container",
+      "prefix",
+      "tenant_id",
+      "client_id"
+    ],
+    "description": "An Azure Blob Storage container, or a prefix of one. Its documents reference their blob (`az-source://<source_id>/<key>`) instead of a copy."
+  },
+  "CreateS3ContentSourcePayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "Unique within the project."
+      },
+      "description": {
+        "type": "string"
+      },
+      "location_root": {
+        "type": "string",
+        "description": "The `location` root for synced documents. Defaults to `/<type>/<name>`."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "A collection to add synced documents to."
+      },
+      "sync": {
+        "$ref": "#/components/schemas/ContentSourceSyncSettings",
+        "description": "Defaults to scheduled sync disabled, every 60 minutes once enabled."
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Sample mode: syncs only about this percentage of the files, to look at real documents before importing them all. A file is in the sample by a hash of its ID, so the same files stay in it from one sync to the next, spread over every folder. A file outside the sample is not imported, and its document is deleted if it has one. Leave out to sync every file. Not with `sample_item_ids`."
+      },
+      "sample_item_ids": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned them, at most 200. A file outside the list is not imported, and its document is deleted if it has one. Leave out to sync every file. Not with `sample_percent`."
+      },
+      "type": {
+        "type": "string",
+        "const": "s3"
+      },
+      "bucket": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+        "description": "The S3 bucket name."
+      },
+      "region": {
+        "type": "string",
+        "pattern": "^[a-z]{2}(-[a-z]+)+-\\d$",
+        "description": "The bucket’s AWS region, e.g. `eu-west-1`."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "role_arn": {
+        "type": "string",
+        "pattern": "^arn:aws(-[a-z]+)*:iam::\\d{12}:role\\/[\\w+=,.@/-]{1,512}$",
+        "description": "The IAM role Vertesia assumes with web identity. Its trust policy names the region’s Vertesia issuer, the audience and the subject `GET /content-sources/federation?type=s3` returns."
+      },
+      "expected_bucket_owner": {
+        "type": "string",
+        "pattern": "^\\d{12}$",
+        "description": "The AWS account that must own the bucket, checked on every request."
+      }
+    },
+    "required": [
+      "name",
+      "type",
+      "bucket",
+      "region",
+      "role_arn"
+    ],
+    "description": "Registers an S3 bucket or prefix. The server assumes the role and lists one key of the prefix before saving: it answers 400 naming the step that was refused."
+  },
+  "CreateGcsContentSourcePayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "Unique within the project."
+      },
+      "description": {
+        "type": "string"
+      },
+      "location_root": {
+        "type": "string",
+        "description": "The `location` root for synced documents. Defaults to `/<type>/<name>`."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "A collection to add synced documents to."
+      },
+      "sync": {
+        "$ref": "#/components/schemas/ContentSourceSyncSettings",
+        "description": "Defaults to scheduled sync disabled, every 60 minutes once enabled."
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Sample mode: syncs only about this percentage of the files, to look at real documents before importing them all. A file is in the sample by a hash of its ID, so the same files stay in it from one sync to the next, spread over every folder. A file outside the sample is not imported, and its document is deleted if it has one. Leave out to sync every file. Not with `sample_item_ids`."
+      },
+      "sample_item_ids": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned them, at most 200. A file outside the list is not imported, and its document is deleted if it has one. Leave out to sync every file. Not with `sample_percent`."
+      },
+      "type": {
+        "type": "string",
+        "const": "gcs"
+      },
+      "bucket": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$",
+        "description": "The Cloud Storage bucket name."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "audience": {
+        "type": "string",
+        "pattern": "^\\/\\/iam\\.googleapis\\.com\\/projects\\/[0-9]+\\/locations\\/global\\/workloadIdentityPools\\/[a-z0-9-]+\\/providers\\/[a-z0-9-]+$",
+        "description": "The full resource name of the workload identity provider that trusts the region’s Vertesia issuer, e.g. `//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/vertesia/providers/vertesia`."
+      },
+      "service_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$",
+        "description": "The service account Vertesia impersonates. It needs read access to the bucket."
+      }
+    },
+    "required": [
+      "name",
+      "type",
+      "bucket",
+      "audience",
+      "service_account"
+    ],
+    "description": "Registers a Cloud Storage bucket or prefix. The server impersonates the service account and lists one object of the prefix before saving: it answers 400 naming the step that was refused."
+  },
+  "CreateAzureBlobContentSourcePayload": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "description": "Unique within the project."
+      },
+      "description": {
+        "type": "string"
+      },
+      "location_root": {
+        "type": "string",
+        "description": "The `location` root for synced documents. Defaults to `/<type>/<name>`."
+      },
+      "collection_id": {
+        "type": "string",
+        "description": "A collection to add synced documents to."
+      },
+      "sync": {
+        "$ref": "#/components/schemas/ContentSourceSyncSettings",
+        "description": "Defaults to scheduled sync disabled, every 60 minutes once enabled."
+      },
+      "sample_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 99,
+        "description": "Sample mode: syncs only about this percentage of the files, to look at real documents before importing them all. A file is in the sample by a hash of its ID, so the same files stay in it from one sync to the next, spread over every folder. A file outside the sample is not imported, and its document is deleted if it has one. Leave out to sync every file. Not with `sample_item_ids`."
+      },
+      "sample_item_ids": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "Sample mode with chosen files: syncs only the files with these IDs, as a sample or a file listing returned them, at most 200. A file outside the list is not imported, and its document is deleted if it has one. Leave out to sync every file. Not with `sample_percent`."
+      },
+      "type": {
+        "type": "string",
+        "const": "azure-blob"
+      },
+      "storage_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9]{3,24}$",
+        "description": "The storage account name."
+      },
+      "container": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+        "description": "The blob container name."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The Microsoft Entra tenant of the identity."
+      },
+      "client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The client ID of the app registration or user-assigned managed identity Vertesia signs in as. Its federated credential trusts the subject `GET /content-sources/federation?type=azure-blob` returns."
+      }
+    },
+    "required": [
+      "name",
+      "type",
+      "storage_account",
+      "container",
+      "tenant_id",
+      "client_id"
+    ],
+    "description": "Registers an Azure Blob Storage container or prefix. The server signs in as the identity and lists one blob of the prefix before saving: it answers 400 naming the step that was refused."
+  },
+  "ContentSourceCredentials": {
+    "type": "object",
+    "properties": {
+      "role_arn": {
+        "type": "string",
+        "pattern": "^arn:aws(-[a-z]+)*:iam::\\d{12}:role\\/[\\w+=,.@/-]{1,512}$",
+        "description": "The IAM role Vertesia assumes with web identity. Its trust policy names the region’s Vertesia issuer, the audience and the subject `GET /content-sources/federation?type=s3` returns."
+      },
+      "expected_bucket_owner": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^\\d{12}$",
+            "description": "The AWS account that must own the bucket, checked on every request."
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "S3: the AWS account that must own the bucket; `null` removes the check."
+      },
+      "audience": {
+        "type": "string",
+        "pattern": "^\\/\\/iam\\.googleapis\\.com\\/projects\\/[0-9]+\\/locations\\/global\\/workloadIdentityPools\\/[a-z0-9-]+\\/providers\\/[a-z0-9-]+$",
+        "description": "The full resource name of the workload identity provider that trusts the region’s Vertesia issuer, e.g. `//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/vertesia/providers/vertesia`."
+      },
+      "service_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$",
+        "description": "The service account Vertesia impersonates. It needs read access to the bucket."
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The Microsoft Entra tenant of the identity."
+      },
+      "client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The client ID of the app registration or user-assigned managed identity Vertesia signs in as. Its federated credential trusts the subject `GET /content-sources/federation?type=azure-blob` returns."
+      }
+    },
+    "description": "The identity a bucket source reads with: `role_arn` and `expected_bucket_owner` for S3, `audience` and `service_account` for Cloud Storage, `tenant_id` and `client_id` for Azure. Fields of another provider answer 400. The server checks the new identity like a creation before saving it."
+  },
+  "ContentSourceFederationQuery": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "enum": [
+          "s3",
+          "gcs",
+          "azure-blob"
+        ],
+        "description": "The bucket provider to set up."
+      }
+    },
+    "required": [
+      "type"
+    ]
+  },
+  "ContentSourceFederation": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "enum": [
+          "s3",
+          "gcs",
+          "azure-blob"
+        ],
+        "description": "The bucket provider to set up."
+      },
+      "issuer": {
+        "type": "string",
+        "description": "The OIDC issuer of the region’s Vertesia tokens, to trust."
+      },
+      "subject": {
+        "type": "string",
+        "description": "The subject of every token this project’s bucket sources of this provider present. Trust it exactly."
+      },
+      "audience": {
+        "type": "string",
+        "description": "The audience of the tokens: for S3, the client ID to add to the IAM OIDC provider; for Azure, the audience of the federated credential. Absent for Cloud Storage, where the audience is the workload identity provider the source names."
+      }
+    },
+    "required": [
+      "type",
+      "issuer",
+      "subject"
+    ],
+    "description": "What a bucket’s cloud account must trust before a bucket source of this project can read it: the issuer, subject and audience of the tokens Vertesia presents. It depends only on the project and the provider, so it can be set up before the source exists."
+  },
+  "DiscoverS3FoldersPayload": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "s3"
+      },
+      "bucket": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+        "description": "The S3 bucket name."
+      },
+      "region": {
+        "type": "string",
+        "pattern": "^[a-z]{2}(-[a-z]+)+-\\d$",
+        "description": "The bucket’s AWS region, e.g. `eu-west-1`."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "role_arn": {
+        "type": "string",
+        "pattern": "^arn:aws(-[a-z]+)*:iam::\\d{12}:role\\/[\\w+=,.@/-]{1,512}$",
+        "description": "The IAM role Vertesia assumes with web identity. Its trust policy names the region’s Vertesia issuer, the audience and the subject `GET /content-sources/federation?type=s3` returns."
+      },
+      "expected_bucket_owner": {
+        "type": "string",
+        "pattern": "^\\d{12}$",
+        "description": "The AWS account that must own the bucket, checked on every request."
+      }
+    },
+    "required": [
+      "type",
+      "bucket",
+      "region",
+      "role_arn"
+    ]
+  },
+  "DiscoverGcsFoldersPayload": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "gcs"
+      },
+      "bucket": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$",
+        "description": "The Cloud Storage bucket name."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "audience": {
+        "type": "string",
+        "pattern": "^\\/\\/iam\\.googleapis\\.com\\/projects\\/[0-9]+\\/locations\\/global\\/workloadIdentityPools\\/[a-z0-9-]+\\/providers\\/[a-z0-9-]+$",
+        "description": "The full resource name of the workload identity provider that trusts the region’s Vertesia issuer, e.g. `//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/vertesia/providers/vertesia`."
+      },
+      "service_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+@[a-z0-9-]+\\.iam\\.gserviceaccount\\.com$",
+        "description": "The service account Vertesia impersonates. It needs read access to the bucket."
+      }
+    },
+    "required": [
+      "type",
+      "bucket",
+      "audience",
+      "service_account"
+    ]
+  },
+  "DiscoverAzureBlobFoldersPayload": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "azure-blob"
+      },
+      "storage_account": {
+        "type": "string",
+        "pattern": "^[a-z0-9]{3,24}$",
+        "description": "The storage account name."
+      },
+      "container": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$",
+        "description": "The blob container name."
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not end with `/` is a folder, and gets one."
+      },
+      "tenant_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The Microsoft Entra tenant of the identity."
+      },
+      "client_id": {
+        "type": "string",
+        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "description": "The client ID of the app registration or user-assigned managed identity Vertesia signs in as. Its federated credential trusts the subject `GET /content-sources/federation?type=azure-blob` returns."
+      }
+    },
+    "required": [
+      "type",
+      "storage_account",
+      "container",
+      "tenant_id",
+      "client_id"
+    ]
+  },
+  "DiscoverBucketFoldersPayload": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/DiscoverS3FoldersPayload"
+      },
+      {
+        "$ref": "#/components/schemas/DiscoverGcsFoldersPayload"
+      },
+      {
+        "$ref": "#/components/schemas/DiscoverAzureBlobFoldersPayload"
+      }
+    ],
+    "discriminator": {
+      "propertyName": "type",
+      "mapping": {
+        "s3": "#/components/schemas/DiscoverS3FoldersPayload",
+        "gcs": "#/components/schemas/DiscoverGcsFoldersPayload",
+        "azure-blob": "#/components/schemas/DiscoverAzureBlobFoldersPayload"
+      }
+    },
+    "type": "object",
+    "required": [
+      "type"
+    ],
+    "description": "A bucket and the identity to read it with, and the prefix to list the folders of (the top of the bucket by default). No content source needs to exist, so this also tests the setup."
+  },
   "ExternalContentSource": {
     "oneOf": [
       {
@@ -45482,6 +46237,15 @@
       },
       {
         "$ref": "#/components/schemas/GoogleDriveContentSource"
+      },
+      {
+        "$ref": "#/components/schemas/S3ContentSource"
+      },
+      {
+        "$ref": "#/components/schemas/GcsContentSource"
+      },
+      {
+        "$ref": "#/components/schemas/AzureBlobContentSource"
       }
     ],
     "discriminator": {
@@ -45489,14 +46253,17 @@
       "mapping": {
         "sharepoint": "#/components/schemas/SharePointContentSource",
         "box": "#/components/schemas/BoxContentSource",
-        "google-drive": "#/components/schemas/GoogleDriveContentSource"
+        "google-drive": "#/components/schemas/GoogleDriveContentSource",
+        "s3": "#/components/schemas/S3ContentSource",
+        "gcs": "#/components/schemas/GcsContentSource",
+        "azure-blob": "#/components/schemas/AzureBlobContentSource"
       }
     },
     "type": "object",
     "required": [
       "type"
     ],
-    "description": "A folder of an external content system whose files are synced into the project without copies."
+    "description": "A folder of an external content system, or a prefix of a bucket, whose files are indexed in the project without copies."
   },
   "ExternalContentSourceArray": {
     "type": "array",
@@ -45657,6 +46424,15 @@
       },
       {
         "$ref": "#/components/schemas/CreateGoogleDriveContentSourcePayload"
+      },
+      {
+        "$ref": "#/components/schemas/CreateS3ContentSourcePayload"
+      },
+      {
+        "$ref": "#/components/schemas/CreateGcsContentSourcePayload"
+      },
+      {
+        "$ref": "#/components/schemas/CreateAzureBlobContentSourcePayload"
       }
     ],
     "discriminator": {
@@ -45664,7 +46440,10 @@
       "mapping": {
         "sharepoint": "#/components/schemas/CreateSharePointContentSourcePayload",
         "box": "#/components/schemas/CreateBoxContentSourcePayload",
-        "google-drive": "#/components/schemas/CreateGoogleDriveContentSourcePayload"
+        "google-drive": "#/components/schemas/CreateGoogleDriveContentSourcePayload",
+        "s3": "#/components/schemas/CreateS3ContentSourcePayload",
+        "gcs": "#/components/schemas/CreateGcsContentSourcePayload",
+        "azure-blob": "#/components/schemas/CreateAzureBlobContentSourcePayload"
       }
     },
     "type": "object",
@@ -45678,6 +46457,14 @@
     "properties": {
       "selection": {
         "$ref": "#/components/schemas/GoogleDriveSelection"
+      },
+      "credentials": {
+        "$ref": "#/components/schemas/ContentSourceCredentials"
+      },
+      "prefix": {
+        "type": "string",
+        "maxLength": 1024,
+        "description": "Bucket sources only, and only before the first import: the key prefix to cover. Answers 409 once the source has imported."
       },
       "name": {
         "type": "string",
@@ -45739,7 +46526,18 @@
     "properties": {
       "full": {
         "type": "boolean",
-        "description": "List the whole folder again and delete the documents of files that no longer exist, instead of reading only the changes."
+        "description": "List the whole folder again and delete the documents of files that no longer exist, instead of reading only the changes. Bucket sources list everything on every round, so it changes nothing for them."
+      },
+      "paths": {
+        "minItems": 1,
+        "maxItems": 1000,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "description": "Bucket sources only: import only these keys and folders, relative to the source prefix. A path that ends with `/` is a folder and everything under it; any other path is one file. Only the documents of files under these paths are deleted when their file is gone. Answers 400 for other sources."
       }
     },
     "additionalProperties": false
