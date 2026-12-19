@@ -11647,6 +11647,10 @@
       },
       "verification": {
         "$ref": "#/components/schemas/ModionVerifyEnvConfig"
+      },
+      "route_subagents_turn0": {
+        "type": "boolean",
+        "description": "When true, spawned sub-agent workstreams route independently via Turn-0 Modion instead of inheriting the parent concrete model."
       }
     },
     "additionalProperties": false,

@@ -24,6 +24,7 @@ import {
     type ListAgentRunsQuery,
     type ListAgentRunsResponse,
     type ListWorkflowRunsResponse,
+    type ModulationAnalyticsResponse,
     type PostAgentRunUpdatePayload,
     type PostAgentRunUpdateResponse,
     type ProcessRun,
@@ -1048,6 +1049,14 @@ export class AgentsApi extends ApiTopic {
      */
     getToolParameterAnalytics(query: WorkflowToolParametersQuery): Promise<ToolParameterAnalyticsResponse> {
         return this.post('/analytics/tools/parameters', { payload: query });
+    }
+
+    /**
+     * Get Modion routing and effort modulation analytics.
+     * Returns Turn-0 workload signal distributions, routed model mix, effort shifts, and escalations.
+     */
+    getModulationAnalytics(query: WorkflowAnalyticsTimeSeriesQuery = {}): Promise<ModulationAnalyticsResponse> {
+        return this.post('/analytics/modulation', { payload: query });
     }
 
     /**

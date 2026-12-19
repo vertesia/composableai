@@ -2,6 +2,7 @@ import { log } from '@temporalio/activity';
 import type { VertesiaClient } from '@vertesia/client';
 import type { ContentObject, DSLActivityExecutionPayload, DSLActivitySpec, WorkflowInputFile } from '@vertesia/common';
 import { MAX_EXTRACTED_TEXT_BYTES, truncateExtractedText } from '@vertesia/common';
+import { extractEmlToMarkdown } from '../conversion/eml.js';
 import { markdownWithMarkitdown } from '../conversion/markitdown.js';
 import { mutoolPdfToText } from '../conversion/mutool.js';
 import { markdownWithPandoc } from '../conversion/pandoc.js';
@@ -232,6 +233,7 @@ const CONVERTERS = new Map<string, Converter>([
         { ext: 'odt', convert: (file) => markdownWithPandoc(file, 'odt', OUTPUT) },
     ],
     ['application/rtf', { ext: 'rtf', convert: (file) => markdownWithPandoc(file, 'rtf', OUTPUT) }],
+    ['message/rfc822', { ext: 'eml', convert: (file) => extractEmlToMarkdown(file, OUTPUT) }],
 ]);
 
 /** Types whose source is the text itself. */
