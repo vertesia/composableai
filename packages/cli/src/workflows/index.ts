@@ -9,7 +9,6 @@ import {
     listWorkflowsDefinition,
     signalWorkflowRun,
     terminateWorkflowRun,
-    transpileWorkflow,
 } from './commands.js';
 import { streamRun } from './streams.js';
 import { registerWorkflowUsage } from './usage.js';
@@ -92,20 +91,9 @@ export function registerWorkflowsCommand(program: Command) {
         .action((workflowId, runId, signal, options) => signalWorkflowRun(program, workflowId, runId, signal, options));
 
     definitions
-        .command('transpile <files...>')
-        .description('Transpile a typescript workflow definition to JSON.')
-        .option(
-            '-o, --out [file]',
-            'An output file or directory. When multiple files are specified it must be a directory. If not specified the transpiled files are printed to stdout.',
-        )
-        .action(async (files: string[], options: Record<string, unknown>) => {
-            await transpileWorkflow(program, files, options);
-        });
-
-    definitions
         .command('create')
         .description('Create a new workflow definition.')
-        .option('-f, --file <file>', 'The file containing the workflow definition.')
+        .option('-f, --file <file>', 'The JSON file containing the workflow definition.')
         .action(async (options: Record<string, unknown>) => {
             await createOrUpdateWorkflowDefinition(program, undefined, options);
         });
@@ -113,7 +101,7 @@ export function registerWorkflowsCommand(program: Command) {
     definitions
         .command('apply [workflowId]')
         .description('Create or update a workflow definition using a file.')
-        .option('-f, --file <file>', 'The file containing the workflow definition.')
+        .option('-f, --file <file>', 'The JSON file containing the workflow definition.')
         .option('--skip-validation', 'Skip the validation of the workflow definition.')
         .action(async (workflowId, options: Record<string, unknown>) => {
             await createOrUpdateWorkflowDefinition(program, workflowId, options);

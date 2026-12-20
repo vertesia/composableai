@@ -5,7 +5,7 @@ import { Server } from 'node:net';
 import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import ts from 'typescript-legacy';
+import { API, ModuleKind, ScriptTarget } from 'typescript/sync';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthRefreshBusyError, AuthRefreshLockError, withProfileAuthLock } from './auth-lock.js';
 
@@ -19,8 +19,9 @@ beforeEach(async () => {
     // The random namespace can collide with an unrelated ephemeral port user.
     directory = await mkdtemp(join(tmpdir(), 'cli-auth-lock-'));
     const source = await readFile(new URL('./auth-lock.ts', import.meta.url), 'utf8');
-    const compiled = ts.transpileModule(source, {
-        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    using compiler = new API();
+    const compiled = compiler.transpileModule(source, {
+        compilerOptions: { module: ModuleKind.ESNext, target: ScriptTarget.ES2022 },
     });
     await writeFile(join(directory, 'auth-lock.mjs'), compiled.outputText);
 });
