@@ -268,26 +268,39 @@ export class FilesApi extends ApiTopic {
         return { id, path };
     }
 
-    /** Whether this URL is a download ticket issued by this Store endpoint. */
+    /**
+     * Whether this URL is a download ticket of this Store, which must be redeemed with the Store credential.
+     *
+     * The Store may issue a ticket under another of its hostnames than the one this client is configured with, such as
+     * a regional host for a client on a global alias. The ticket is recognized by its path alone, and
+     * {@link fetchDownloadUrl} redeems it on this client's own Store origin, so the credential never goes to the host
+     * named in the URL.
+     */
     isAuthenticatedDownloadUrl(url: string): boolean {
-        if (!URL.canParse(url)) return false;
-        const endpoint = new URL(this.getUrl('/source-download'));
-        const target = new URL(url);
-        const ticket = target.pathname.slice(endpoint.pathname.length + 1);
-        return (
-            target.origin === endpoint.origin &&
-            target.pathname.startsWith(`${endpoint.pathname}/`) &&
-            /^[A-Za-z0-9_-]{32}$/.test(ticket) &&
-            !target.search &&
-            !target.hash &&
-            !target.username &&
-            !target.password
-        );
+        return this.ticketRedemptionUrl(url) !== undefined;
     }
 
+    /** The URL of this client's own Store at which to redeem a ticket URL, or undefined when it is not a ticket. */
+    private ticketRedemptionUrl(url: string): string | undefined {
+        if (!URL.canParse(url)) return undefined;
+        const endpoint = new URL(this.getUrl('/source-download'));
+        const target = new URL(url);
+        if (target.protocol !== 'https:' && target.protocol !== endpoint.protocol) return undefined;
+        if (target.search || target.hash || target.username || target.password) return undefined;
+        if (!target.pathname.startsWith(`${endpoint.pathname}/`)) return undefined;
+        const ticket = target.pathname.slice(endpoint.pathname.length + 1);
+        if (!/^[A-Za-z0-9_-]{32}$/.test(ticket)) return undefined;
+        return `${endpoint.origin}${endpoint.pathname}/${ticket}`;
+    }
+
+    /**
+     * Fetch a download URL: a ticket of this Store with the Store credential, on this client's own Store origin, and
+     * any other URL as a signed URL, with no credential.
+     */
     async fetchDownloadUrl(url: string): Promise<Response> {
-        if (this.isAuthenticatedDownloadUrl(url)) {
-            const request = await this.createRequest(url, {
+        const ticketUrl = this.ticketRedemptionUrl(url);
+        if (ticketUrl) {
+            const request = await this.createRequest(ticketUrl, {
                 method: 'GET',
                 headers: { ...this.headers },
                 redirect: 'error',

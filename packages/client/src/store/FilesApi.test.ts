@@ -34,6 +34,56 @@ describe('FilesApi', () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
+    it('redeems a ticket issued under another hostname of its Store on its own Store origin', async () => {
+        const ticket = '11111111111111111111111111111111';
+        const issued = `https://store-region.test/api/v1/files/source-download/${ticket}`;
+        const fetch = vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+            const request = new Request(input, init);
+            if (request.method === 'POST') return Response.json({ url: issued, authentication_required: true });
+            expect(request.url).toBe(`https://store.test/api/v1/files/source-download/${ticket}`);
+            expect(request.headers.get('authorization')).toBe('Bearer test-token');
+            expect(request.redirect).toBe('error');
+            return new Response('content');
+        });
+        const signedFetch = vi.fn(async () => new Response('wrong'));
+        vi.stubGlobal('fetch', signedFetch);
+        const client = new ZenoClient({ serverUrl: 'https://store.test', apikey: 'test-token', fetch });
+
+        expect(client.files.isAuthenticatedDownloadUrl(issued)).toBe(true);
+        const stream = await client.files.downloadFile('sharepoint://source/file');
+        expect(await new Response(stream).text()).toBe('content');
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(signedFetch).not.toHaveBeenCalled();
+    });
+
+    it('does not take a URL with user info for a ticket', () => {
+        const client = new ZenoClient({ serverUrl: 'https://store.test', apikey: 'test-token' });
+        const url = 'https://user:pass@other.test/api/v1/files/source-download/11111111111111111111111111111111';
+        expect(client.files.isAuthenticatedDownloadUrl(url)).toBe(false);
+    });
+
+    it.each([
+        ['a plain HTTP origin', 'http://other.test/api/v1/files/source-download/11111111111111111111111111111111'],
+        ['a query string', 'https://other.test/api/v1/files/source-download/11111111111111111111111111111111?x=1'],
+        ['another path', 'https://other.test/files/source-download/11111111111111111111111111111111'],
+        ['a malformed ticket', 'https://other.test/api/v1/files/source-download/short'],
+    ])('never sends the Store credential to another origin: URL with %s', async (_case, url) => {
+        const fetch = vi.fn(async () => new Response('wrong'));
+        const signedFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            const request = new Request(input, init);
+            expect(request.headers.get('authorization')).toBeNull();
+            return new Response('signed');
+        });
+        vi.stubGlobal('fetch', signedFetch);
+        const client = new ZenoClient({ serverUrl: 'https://store.test', apikey: 'test-token', fetch });
+
+        expect(client.files.isAuthenticatedDownloadUrl(url)).toBe(false);
+        const response = await client.files.fetchDownloadUrl(url);
+        expect(await response.text()).toBe('signed');
+        expect(signedFetch).toHaveBeenCalledWith(url, expect.anything());
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('retrieves a durable audio result through the authenticated file API', async () => {
         const bytes = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
         const sign = vi.fn(async () => Response.json({ url: 'https://signed.example/speech.wav' }));
