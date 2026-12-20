@@ -153,6 +153,51 @@ describe('TranscribeMedia', () => {
         expect(post).not.toHaveBeenCalled();
     });
 
+    it('sends the prepared audio when the original needs a session to download', async () => {
+        const { setupActivity } = await import('../../dsl/setup/ActivityContext.js');
+        const { FetchClient } = await import('@vertesia/api-fetch-client');
+        const post = vi.fn().mockResolvedValue({ id: 'transcription' });
+        vi.mocked(FetchClient).mockImplementation(function (this: unknown) {
+            return { withHeaders: vi.fn().mockReturnThis(), post } as unknown;
+        });
+        const params = {} satisfies TranscriptMediaParams;
+        vi.mocked(setupActivity).mockResolvedValue({
+            client: {
+                projects: { integrations: { retrieve: vi.fn().mockResolvedValue({ enabled: true, api_key: 'key' }) } },
+                objects: {
+                    retrieve: vi.fn().mockResolvedValue({
+                        content: { source: 'google-drive://source/audio' },
+                        metadata: {
+                            type: ContentNature.Audio,
+                            renditions: [{ name: AUDIO_RENDITION_NAME, content: { source: 'renditions/audio.m4a' } }],
+                        },
+                    }),
+                },
+                files: {
+                    getDownloadUrl: vi.fn(async (source: string) =>
+                        source === 'renditions/audio.m4a'
+                            ? { url: 'https://storage.example/audio.m4a?signature' }
+                            : { url: 'https://store.example/ticket', authentication_required: true },
+                    ),
+                },
+                store: { baseUrl: 'http://mock-store' },
+            } as unknown as VertesiaClient,
+            objectId: 'object',
+            inputType: 'objectIds',
+            params,
+        } as unknown as ActivityContext<TranscriptMediaParams>);
+
+        await expect(testEnv.run(transcribeMedia, createTestPayload(params, 'object'))).rejects.toThrow(
+            CompleteAsyncError,
+        );
+        expect(post).toHaveBeenCalledWith(
+            '/transcription',
+            expect.objectContaining({
+                payload: expect.objectContaining({ audio_url: 'https://storage.example/audio.m4a?signature' }),
+            }),
+        );
+    });
+
     it('should send transcription request in object mode', async () => {
         const { setupActivity } = await import('../../dsl/setup/ActivityContext.js');
         const { FetchClient } = await import('@vertesia/api-fetch-client');
