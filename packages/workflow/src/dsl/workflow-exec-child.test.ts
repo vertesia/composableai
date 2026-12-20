@@ -195,6 +195,47 @@ describe('DSL Workflow with child workflows', () => {
         expect(result).toEqual([`Parent: Hello, ${name}!`, `Child: Hello, ${name}!`]);
     });
 
+    // The server refuses several values for a Keyword attribute, so the child would never start.
+    test.each([
+        ['waited for', false],
+        ['started in the background', true],
+    ])('should run a child workflow %s on several documents', async (_label, background) => {
+        const { client, nativeConnection } = testEnv;
+        const taskQueue = 'test-several-documents';
+        const worker = await Worker.create({
+            connection: nativeConnection,
+            taskQueue,
+            workflowBundle,
+            activities: { sayHelloFromParent, prepareResult },
+        });
+        const payload: DSLWorkflowExecutionPayload = {
+            event: ContentEventName.create,
+            objectIds: ['123', '456'],
+            vars: {},
+            account_id: '123',
+            project_id: '123',
+            wf_rule_name: 'test',
+            auth_token: 'token',
+            workflow: {
+                spec_format: 'steps',
+                steps: [{ type: 'workflow', name: 'testChildWorkflow', output: 'result', async: background }],
+                vars: { name: 'Foo' },
+                name: 'test',
+            },
+        };
+
+        const result = await worker.runUntil(
+            client.workflow.execute(dslWorkflow, {
+                args: [payload],
+                workflowId: `test-several-documents-${background}`,
+                taskQueue,
+                workflowExecutionTimeout: '20s',
+            }),
+        );
+
+        expect(result).toEqual(background ? expect.any(String) : 'Child: Hello, Foo!');
+    });
+
     test('should execute DSL child workflow', async () => {
         const { client, nativeConnection } = testEnv;
         const taskQueue = 'test';
