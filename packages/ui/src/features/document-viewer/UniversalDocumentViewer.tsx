@@ -547,7 +547,16 @@ export function UniversalDocumentViewer({
         [browserFileUrl, client],
     );
 
-    const resolveDocumentUrl = resolveUrl || defaultResolveUrl;
+    // A custom resolver returns a bare URL, which may be a download ticket that only the client can fetch.
+    const customResolveUrl = useCallback(
+        async (currentSource: UniversalDocumentSource, disposition: 'inline' | 'attachment') => {
+            const resolvedUrl = (await resolveUrl?.(currentSource, disposition)) ?? '';
+            return browserFileUrl({ url: resolvedUrl, mime_type: currentSource.contentType });
+        },
+        [browserFileUrl, resolveUrl],
+    );
+
+    const resolveDocumentUrl = resolveUrl ? customResolveUrl : defaultResolveUrl;
 
     const defaultLoadText = useCallback(
         async (currentSource: UniversalDocumentSource) => {

@@ -112,10 +112,12 @@ export class ContentApi extends ApiTopic {
     }
 
     /**
-     * Signed download URL for a shared object's OWN file (its content source) from the owner project's
+     * Download URL for a shared object's OWN file (its content source) from the owner project's
      * storage — used to preview a native PDF/image or download the existing file cross-project.
      * `disposition` 'attachment' forces a download (default 'inline'). Rejects with 404 if the object
      * isn't shared/authorized or has no content source. Read-only: never generates anything.
+     * The URL is signed unless `authentication_required` is set: fetch that one with
+     * `files.fetchDownloadUrl`, which sends the caller's credential.
      */
     getSharedFileUrl(
         projectId: string,

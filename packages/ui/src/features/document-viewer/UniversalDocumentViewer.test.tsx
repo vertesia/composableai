@@ -2,25 +2,28 @@ import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 
-const { getArtifactDownloadUrl, getDownloadUrl } = vi.hoisted(() => ({
+const { getArtifactDownloadUrl, getDownloadUrl, fetchDownloadUrl } = vi.hoisted(() => ({
     getArtifactDownloadUrl: vi.fn(),
     getDownloadUrl: vi.fn(),
+    fetchDownloadUrl: vi.fn(),
 }));
 
 vi.mock('../pdf-viewer/SimplePdfViewer.js', () => ({
-    SimplePdfViewer: () => <div data-testid="pdf-viewer" />,
+    SimplePdfViewer: ({ url }: { url?: string }) => <div data-testid="pdf-viewer" data-url={url} />,
 }));
 
-vi.mock('@vertesia/ui/session', () => ({
-    useUserSession: () => ({
-        client: {
-            files: {
-                getArtifactDownloadUrl,
-                getDownloadUrl,
-            },
+vi.mock('@vertesia/ui/session', () => {
+    // One client for every render, as in a session: the viewer reloads when it changes.
+    const client = {
+        files: {
+            getArtifactDownloadUrl,
+            getDownloadUrl,
+            fetchDownloadUrl,
+            isAuthenticatedDownloadUrl: (url: string) => url.includes('/source-download/'),
         },
-    }),
-}));
+    };
+    return { useUserSession: () => ({ client }) };
+});
 
 import { UniversalDocumentViewer } from './UniversalDocumentViewer';
 
@@ -175,5 +178,43 @@ describe('UniversalDocumentViewer SVG source', () => {
 
         expect(await screen.findByText(/<svg xmlns/)).toBeTruthy();
         expect(screen.queryByTitle('poster.svg')).toBeNull();
+    });
+});
+
+describe('UniversalDocumentViewer with a custom URL resolver', () => {
+    const TICKET_URL = 'https://store.example/files/source-download/ticket';
+    const SIGNED_URL = 'https://signed.example/file';
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:ticket'), revokeObjectURL: vi.fn() });
+        fetchDownloadUrl.mockImplementation(async () => new Response('file bytes'));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string) => new Response(`text of ${url}`)),
+        );
+    });
+
+    it.each([
+        ['a download ticket with the credential of the user', TICKET_URL, 'blob:ticket', 1],
+        ['a signed URL directly', SIGNED_URL, SIGNED_URL, 0],
+    ])('opens %s', async (_case, resolved, shown, authenticatedReads) => {
+        const resolveUrl = vi.fn(async () => resolved);
+        const image = { fileName: 'photo.png', contentType: 'image/png' };
+        const pdf = { fileName: 'contract.pdf', contentType: 'application/pdf' };
+        const text = { fileName: 'notes.txt', contentType: 'text/plain' };
+
+        const imageView = renderWithProviders(<UniversalDocumentViewer source={image} resolveUrl={resolveUrl} />);
+        expect((await screen.findByAltText('photo.png')).getAttribute('src')).toBe(shown);
+        expect(fetchDownloadUrl).toHaveBeenCalledTimes(authenticatedReads);
+        imageView.unmount();
+
+        const pdfView = renderWithProviders(<UniversalDocumentViewer source={pdf} resolveUrl={resolveUrl} />);
+        expect((await screen.findByTestId('pdf-viewer')).getAttribute('data-url')).toBe(shown);
+        pdfView.unmount();
+
+        renderWithProviders(<UniversalDocumentViewer source={text} resolveUrl={resolveUrl} />);
+        expect(await screen.findByText(`text of ${shown}`)).toBeTruthy();
+        expect(getDownloadUrl).not.toHaveBeenCalled();
     });
 });
