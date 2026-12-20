@@ -131,6 +131,13 @@ describe('content object payloads', () => {
         expect(validateApiRequest('CreateContentObjectPayload', inherited('', '')).valid).toBe(false);
     });
 
+    it.each(['s3-source', 'gcp-source', 'az-source'])('create from a file of a %s:// bucket source', (scheme) => {
+        const from = (source: string) => ({ content: { source, type: 'application/pdf' } });
+        const bucket = `${scheme}://${OBJECT_ID}`;
+        expect(validateApiRequest('CreateContentObjectPayload', from(`${bucket}/legal/a.pdf`)).valid).toBe(true);
+        expect(validateApiRequest('CreateContentObjectPayload', from(`${bucket}/`)).valid).toBe(false);
+    });
+
     it('export properties only as JSON or CSV', () => {
         expect(validateApiRequest('ExportPropertiesPayload', { objectIds: [], type: 'CSV' }).valid).toBe(true);
         expect(validateApiRequest('ExportPropertiesPayload', { objectIds: [], type: '' }).valid).toBe(false);

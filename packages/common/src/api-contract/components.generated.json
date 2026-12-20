@@ -39156,7 +39156,7 @@
       },
       "content": {
         "$ref": "#/components/schemas/ContentSource",
-        "description": "Content source information. A non-empty `source` is a `gs://`, `s3://` or `az://` URI of the file (a bucket then a non-empty object path), or a `sharepoint://` or `box://` `<source_id>/<item_id>` URI of a file in a registered content source, and `type`, its MIME type, is then required."
+        "description": "Content source information. A non-empty `source` is a `gs://`, `s3://` or `az://` URI of the file (a bucket then a non-empty object path), or the `<scheme>://<source_id>/<item_id>` URI of a file in a registered content source (`sharepoint`, `box`, `google-drive`, `s3-source`, `gcp-source` or `az-source`), and `type`, its MIME type, is then required."
       },
       "external_id": {
         "type": "string",
@@ -39325,7 +39325,7 @@
                 "minLength": 1
               },
               "source": {
-                "pattern": "^(?:gs|s3|az|sharepoint|box|google-drive)://[^/]+/.+"
+                "pattern": "^(?:gs|s3|az|sharepoint|box|google-drive|s3-source|gcp-source|az-source)://[^/]+/.+"
               }
             }
           }
@@ -39361,7 +39361,7 @@
                 "minLength": 1
               },
               "source": {
-                "pattern": "^(?:gs|s3|az|sharepoint|box|google-drive)://[^/]+/.+"
+                "pattern": "^(?:gs|s3|az|sharepoint|box|google-drive|s3-source|gcp-source|az-source)://[^/]+/.+"
               }
             }
           }
@@ -39434,7 +39434,7 @@
       },
       "content": {
         "$ref": "#/components/schemas/ContentSource",
-        "description": "Content source information. A non-empty `source` is a `gs://`, `s3://` or `az://` URI of the file (a bucket then a non-empty object path), or a `sharepoint://` or `box://` `<source_id>/<item_id>` URI of a file in a registered content source, and `type`, its MIME type, is then required."
+        "description": "Content source information. A non-empty `source` is a `gs://`, `s3://` or `az://` URI of the file (a bucket then a non-empty object path), or the `<scheme>://<source_id>/<item_id>` URI of a file in a registered content source (`sharepoint`, `box`, `google-drive`, `s3-source`, `gcp-source` or `az-source`), and `type`, its MIME type, is then required."
       },
       "external_id": {
         "type": "string",
@@ -39548,7 +39548,7 @@
               "minLength": 1
             },
             "source": {
-              "pattern": "^(?:gs|s3|az|sharepoint|box|google-drive)://[^/]+/.+"
+              "pattern": "^(?:gs|s3|az|sharepoint|box|google-drive|s3-source|gcp-source|az-source)://[^/]+/.+"
             }
           }
         }
