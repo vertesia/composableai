@@ -188,4 +188,55 @@ describe('extractEmlToMarkdown', () => {
         const capped = await extractEmlToMarkdown(Buffer.from(eml, 'utf8'), { maxOutputBytes: 40 });
         expect(Buffer.byteLength(capped, 'utf8')).toBeLessThanOrEqual(40);
     });
+
+    it('rejects oversized .eml buffers and files before reading into worker memory', async () => {
+        const payload = Buffer.from(
+            `From: a@example.com\r\nSubject: Big\r\nContent-Type: text/plain\r\n\r\n${'x'.repeat(2048)}`,
+            'utf8',
+        );
+        await expect(extractEmlToMarkdown(payload, { maxSourceBytes: 512 })).rejects.toThrow(
+            /exceeds maximum allowed size/,
+        );
+
+        const dir = await mkdtemp(join(tmpdir(), 'eml-cap-test-'));
+        try {
+            const filePath = join(dir, 'oversized.eml');
+            await writeFile(filePath, payload);
+            await expect(extractEmlToMarkdown(filePath, { maxSourceBytes: 512 })).rejects.toThrow(
+                /exceeds maximum allowed size/,
+            );
+        } finally {
+            await rm(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('bounds quoted-printable and base64 text decoding cleanly against maxOutputBytes', async () => {
+        const repeatedQp = '=41'.repeat(2000); // 2000 'A' bytes encoded as 6000 QP bytes
+        const qpEml = [
+            'From: qp@example.com',
+            'Subject: Bounded QP',
+            'Content-Type: text/plain; charset=utf-8',
+            'Content-Transfer-Encoding: quoted-printable',
+            '',
+            `start=\r\n_${repeatedQp}=ZZ`,
+        ].join('\r\n');
+
+        const qpCapped = await extractEmlToMarkdown(Buffer.from(qpEml, 'utf8'), { maxOutputBytes: 120 });
+        expect(Buffer.byteLength(qpCapped, 'utf8')).toBeLessThanOrEqual(120);
+        expect(qpCapped).toContain('start_AAAA');
+
+        const largeBase64Text = Buffer.from('B'.repeat(4000), 'utf8').toString('base64');
+        const b64Eml = [
+            'From: b64@example.com',
+            'Subject: Bounded Base64',
+            'Content-Type: text/plain; charset=utf-8',
+            'Content-Transfer-Encoding: base64',
+            '',
+            largeBase64Text,
+        ].join('\r\n');
+
+        const b64Capped = await extractEmlToMarkdown(Buffer.from(b64Eml, 'utf8'), { maxOutputBytes: 120 });
+        expect(Buffer.byteLength(b64Capped, 'utf8')).toBeLessThanOrEqual(120);
+        expect(b64Capped).toContain('BBBB');
+    });
 });
