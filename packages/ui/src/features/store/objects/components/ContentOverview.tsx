@@ -40,6 +40,7 @@ import { AudioPanel, ImagePanel, VideoPanel } from '../../../media-viewer';
 import { SecureButton } from '../../../permissions/SecureButton.js';
 import { getWorkflowStatusColor, getWorkflowStatusName, isPreviewableAsPdf } from '../../../utils/index.js';
 import { resolveTypeCached } from '../../types/typeCatalogCache.js';
+import { CrossProjectImagePanel } from './CrossProjectImagePanel.js';
 import { DocumentEditingPanel } from './DocumentEditingPanel.js';
 import {
     createDocumentEditingScopeKey,
@@ -593,28 +594,6 @@ function DataPanelContent({
     const [currentPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
     const [hasVisitedPdfPanel, setHasVisitedPdfPanel] = useState(currentPanel === PanelView.Pdf);
 
-    // Cross-project preview URL for the image panel (ImagePanel can't reach the owner project's client,
-    // so pre-resolve through the shared resolver and hand it a direct URL). PDFs resolve lazily inside
-    // the document viewer via `resolveUrl`, so they don't need this. The URL expires, so it is resolved
-    // each time the panel opens.
-    const needsCrossProjectImage = crossProject && currentPanel === PanelView.Image;
-    const { data: crossProjectFileUrl } = useFetch(
-        () =>
-            needsCrossProjectImage && resolveUrl
-                ? resolveUrl(
-                      {
-                          id: object.id,
-                          title: object.name,
-                          fileName: object.content?.name || object.name,
-                          contentType: object.content?.type,
-                          sourcePath: object.content?.source,
-                      },
-                      'inline',
-                  ).catch(() => undefined)
-                : Promise.resolve(undefined),
-        [needsCrossProjectImage, object.id],
-    );
-
     useEffect(() => {
         if (currentPanel === PanelView.Pdf) {
             setHasVisitedPdfPanel(true);
@@ -849,10 +828,11 @@ function DataPanelContent({
             </div>
             {currentPanel === PanelView.Image && (
                 <div className={getPanelVisibility(true)}>
-                    <ImagePanel
-                        object={crossProject ? undefined : object}
-                        url={crossProject ? crossProjectFileUrl : undefined}
-                    />
+                    {crossProject ? (
+                        <CrossProjectImagePanel key={object.id} object={object} resolveUrl={resolveUrl} />
+                    ) : (
+                        <ImagePanel object={object} />
+                    )}
                 </div>
             )}
             {currentPanel === PanelView.Video && (
