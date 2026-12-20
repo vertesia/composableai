@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const tsc = join(dirname(createRequire(import.meta.url).resolve('typescript/package.json')), 'bin', 'tsc');
+const require = createRequire(import.meta.url);
+const tsc = join(dirname(require.resolve('typescript/package.json')), 'bin', 'tsc');
+const zod = dirname(require.resolve('zod/package.json'));
 const tsconfig = fileURLToPath(new URL('../tsconfig.json', import.meta.url));
 
 /** Compiler options for a consumer module compiled on its own, the way a downstream package would. */
@@ -40,6 +42,10 @@ export function emitDeclaration(declaration: string, consumer?: string): string 
         if (consumer === undefined) {
             input = ['-p', tsconfig, '--declarationMap', 'false', '--tsBuildInfoFile', join(dir, 'tsbuildinfo')];
         } else {
+            // The declarations name Zod types, which tsc only accepts from a package that can import zod itself.
+            writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module', dependencies: { zod: '*' } }));
+            mkdirSync(join(dir, 'node_modules'));
+            symlinkSync(zod, join(dir, 'node_modules', 'zod'), 'junction');
             const file = join(dir, 'consumer.ts');
             writeFileSync(file, consumer);
             input = [...CONSUMER_OPTIONS, file];
