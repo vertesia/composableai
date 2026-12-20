@@ -540,13 +540,6 @@ export const UpdateContentSourcePayloadSchema = z
     .strictObject({
         selection: GoogleDriveSelectionSchema.optional(),
         credentials: ContentSourceCredentialsSchema.optional(),
-        prefix: bucketPrefix
-            .meta({
-                description:
-                    'Bucket sources only, and only before the first import: the key prefix to cover. Answers 409 once ' +
-                    'the source has imported.',
-            })
-            .optional(),
         name: z.string().min(1).max(CONTENT_SOURCE_NAME_MAX_LENGTH).optional(),
         description: z.string().optional(),
         sync: ContentSourceSyncSettingsSchema.optional(),

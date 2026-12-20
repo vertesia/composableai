@@ -46461,11 +46461,6 @@
       "credentials": {
         "$ref": "#/components/schemas/ContentSourceCredentials"
       },
-      "prefix": {
-        "type": "string",
-        "maxLength": 1024,
-        "description": "Bucket sources only, and only before the first import: the key prefix to cover. Answers 409 once the source has imported."
-      },
       "name": {
         "type": "string",
         "minLength": 1,

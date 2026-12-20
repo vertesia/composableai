@@ -3057,7 +3057,6 @@ export type CreateBoxContentSourcePayload = {
 export type UpdateContentSourcePayload = {
     selection?: GoogleDriveSelection | undefined;
     credentials?: ContentSourceCredentials | undefined;
-    prefix?: string | undefined;
     name?: string | undefined;
     description?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
