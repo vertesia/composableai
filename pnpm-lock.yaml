@@ -208,7 +208,7 @@ overrides:
   '@types/node': ^24.19.4
   '@types/react': 19.3.3
   '@types/react-dom': 19.3.0
-  koa@<3.2.1: ^3.2.1
+  koa@<3.3.1: ^3.3.1
   '@types/koa@<3.0.3': ^3.0.3
   vite: 8.4.0
   '@ungap/structured-clone@<=1.3.0': ^1.3.1
@@ -319,8 +319,8 @@ importers:
         specifier: ^2.1.0
         version: 2.1.0
       koa:
-        specifier: ^3.3.0
-        version: 3.3.0
+        specifier: ^3.3.1
+        version: 3.3.1
       qs:
         specifier: ^6.17.1
         version: 6.17.1
@@ -353,8 +353,8 @@ importers:
   libraries/koa-stack/router:
     dependencies:
       koa:
-        specifier: ^3.3.0
-        version: 3.3.0
+        specifier: ^3.3.1
+        version: 3.3.1
       koa-compose:
         specifier: ^4.1.0
         version: 4.1.0
@@ -396,8 +396,8 @@ importers:
         specifier: workspace:*
         version: link:../router
       koa:
-        specifier: ^3.3.0
-        version: 3.3.0
+        specifier: ^3.3.1
+        version: 3.3.1
     devDependencies:
       '@types/koa':
         specifier: ^3.0.3
@@ -421,8 +421,8 @@ importers:
         specifier: workspace:*
         version: link:../server
       koa:
-        specifier: ^3.3.0
-        version: 3.3.0
+        specifier: ^3.3.1
+        version: 3.3.1
     devDependencies:
       '@types/koa':
         specifier: ^3.0.3
@@ -489,8 +489,8 @@ importers:
         specifier: workspace:*
         version: link:../../libraries/tsconfig
       koa:
-        specifier: ^3.3.0
-        version: 3.3.0
+        specifier: ^3.3.1
+        version: 3.3.1
       mocha:
         specifier: ^12.0.3
         version: 12.0.3
@@ -6308,8 +6308,8 @@ packages:
     resolution: {integrity: sha512-tmcyQ/wXXuxpDxyNXv5yNNkdAMdFRqwtegBXUaowiQzUKqJehttS0x2j0eOZDQAyloAth5w6wwBImnFzkUz3pQ==}
     engines: {node: '>= 8'}
 
-  koa@3.3.0:
-    resolution: {integrity: sha512-NdsWJYxVzUuYt718DtEQRhUXqqsAPA4VlaUGrlidjh/T2TP/4OQXqQg4ouUHfHD9f+tgmwLZWPm+JQLgqM9YbA==}
+  koa@3.3.1:
+    resolution: {integrity: sha512-SzMFStC6+LiumxgcdTxpmQgk9W8W2Ci40fP5i7E0x1Lep7r6e6MJ52xBd5w8gkXHhpW8EFQVaLJ4bDEVERRgpA==}
     engines: {node: '>= 18'}
 
   layout-base@1.0.2:
@@ -6917,8 +6917,8 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  on-finished@2.4.1:
-    resolution: {integrity: sha512-oVlzkg3ENAhCk2zdv7IJwd/QUD4z2RxRwpkcGY8psCVcCYZNq4wYnVWALHM+brtuJjePWiYF/ClmuDr8Ch5+kg==}
+  on-finished@2.4.2:
+    resolution: {integrity: sha512-ATWUv387i+nLD49EiDoOft5scf32Vsdz3ktrQJG9bi7jRFmaXTssvyvj1EmeKVVgvesbqUtvQQvaS2TpTukAZQ==}
     engines: {node: '>= 0.8'}
 
   once@1.4.0:
@@ -13081,7 +13081,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  koa@3.3.0:
+  koa@3.3.1:
     dependencies:
       accepts: 1.3.8
       content-disposition: 1.0.1
@@ -13096,7 +13096,7 @@ snapshots:
       http-errors: 2.0.1
       koa-compose: 4.1.0
       mime-types: 3.0.2
-      on-finished: 2.4.1
+      on-finished: 2.4.2
       parseurl: 1.3.3
       statuses: 2.0.2
       type-is: 2.1.0
@@ -13852,7 +13852,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  on-finished@2.4.1:
+  on-finished@2.4.2:
     dependencies:
       ee-first: 1.1.1
 
