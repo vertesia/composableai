@@ -1,12 +1,10 @@
 import fs from 'node:fs';
-import { basename, join, resolve } from 'node:path';
 import type { DSLWorkflowSpec, ExecuteWorkflowPayload } from '@vertesia/common';
 import type { Command } from 'commander';
 import { getClient } from '../client.js';
 import { type CliOptions, getStringOption, isRecord } from '../utils/options.js';
 import { loadJSONWorkflowDefinition } from './json-loader.js';
 import { streamRun } from './streams.js';
-import { loadTsWorkflowDefinition } from './ts-loader.js';
 import { ValidationError } from './validation.js';
 
 type WorkflowFileOptions = CliOptions<{
@@ -29,10 +27,6 @@ type WorkflowExecuteOptions = CliOptions<{
 
 type WorkflowOutputOptions = CliOptions<{
     file?: string;
-}>;
-
-type TranspileWorkflowOptions = CliOptions<{
-    out?: string;
 }>;
 
 type WorkflowActionOptions = CliOptions<{
@@ -137,44 +131,6 @@ export async function executeWorkflowByName(program: Command, workflowName: stri
     }
 }
 
-export async function transpileWorkflow(_program: Command, files: string[], options: TranspileWorkflowOptions) {
-    if (!files?.length) {
-        console.log('A .ts file argument is required.');
-        process.exit(1);
-    }
-    const out = options.out ? resolve(options.out) : undefined;
-    let saveToDir = false;
-    try {
-        if (out && fs.lstatSync(out).isDirectory()) {
-            saveToDir = true;
-        }
-    } catch {
-        //ignore
-    }
-    if (files.length > 1 && !saveToDir) {
-        console.log('When multiple files are specified the output must be a directory.');
-        process.exit(1);
-    }
-    for (const file of files) {
-        const json = await loadTsWorkflowDefinition(file);
-        if (!out) {
-            console.log(JSON.stringify(json, null, 2));
-        } else {
-            let outFile: string;
-            if (saveToDir) {
-                let fileName = basename(file);
-                fileName = fileName.replace('.ts', '.json');
-                outFile = join(out, fileName);
-            } else {
-                // save to file
-                outFile = out;
-            }
-            console.log('Generating file', outFile);
-            fs.writeFileSync(outFile, JSON.stringify(json, null, 2));
-        }
-    }
-}
-
 export async function createOrUpdateWorkflowDefinition(
     program: Command,
     workflowId: string | undefined,
@@ -187,14 +143,9 @@ export async function createOrUpdateWorkflowDefinition(
         process.exit(1);
     }
 
-    const isTs = file.endsWith('.ts');
-    const loadWorkflow = isTs ? loadTsWorkflowDefinition : loadJSONWorkflowDefinition;
     let json: DSLWorkflowSpec;
     try {
-        if (isTs) {
-            console.log(`Transpiling file ${file} ...`);
-        }
-        json = await loadWorkflow(file, skipValidation);
+        json = await loadJSONWorkflowDefinition(file, skipValidation);
     } catch (err: unknown) {
         if (err instanceof ValidationError) {
             console.log(err.message);
