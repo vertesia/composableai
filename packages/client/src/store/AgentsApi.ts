@@ -639,6 +639,21 @@ export class AgentsApi extends ApiTopic {
             }, POLL_INTERVAL_MS);
         };
 
+        /** Ends the read when the run record says the run is over; a failed check leaves the stream as it is. */
+        const closeIfRunEnded = async () => {
+            try {
+                const run = (await this.get(`/${id}`)) as { status?: unknown };
+                if (!isClosed && isTerminalStatus(run?.status)) exit(null);
+            } catch (err) {
+                if (isClosed) return;
+                if (isRunGone(err)) {
+                    exitBecauseRunGone();
+                    return;
+                }
+                warnPollFailure('run status check', err);
+            }
+        };
+
         const retrySseAfterPolling = () => {
             sseRetryTimer = null;
             if (isClosed || !isPolling) return;
@@ -806,11 +821,15 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
-                        if (
-                            (!compactMessage.ts || compactMessage.ts > resumedAt) &&
-                            shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
-                        ) {
-                            exit(null);
+                        if (shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)) {
+                            if (!compactMessage.ts || compactMessage.ts > resumedAt) {
+                                exit(null);
+                            } else if (compactMessage.ts === resumedAt) {
+                                // Of the same millisecond as the newest message delivered: the previous attempt's end
+                                // of a restarted run, or this run's real end stored just after that message. Neither
+                                // side ends the stream on it (`end_after`), so the run record decides.
+                                void closeIfRunEnded();
+                            }
                         }
                     } catch (err) {
                         console.error('Failed to parse SSE message:', err, ev.data);

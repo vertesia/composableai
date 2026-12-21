@@ -492,6 +492,20 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(settled).toBe(true);
     });
 
+    it('closes on a terminal of the resumed millisecond once the run record says the run ended', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'last seen', w: 'main', ts: 100_000, seq: 4 }]);
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        await settle();
+        await failCurrentConnection();
+        // The run's real end, stored in the same millisecond as the last message delivered before the drop.
+        harness.setRunStatus('completed');
+        FakeEventSource.instances[1].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 5 });
+        await settle();
+        await expect(done).resolves.toBeNull();
+    });
+
     it("lowers a starting floor taken from this reader's clock to the server's timestamp of a delivered message", async () => {
         const harness = createHarness();
         const startedAt = Date.now();

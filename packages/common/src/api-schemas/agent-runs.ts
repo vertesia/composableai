@@ -1753,7 +1753,6 @@ export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
         .optional(),
     end_after: z
         .number()
-        .int()
         .min(0)
         .meta({
             description:
