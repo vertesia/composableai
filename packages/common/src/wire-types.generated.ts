@@ -551,6 +551,24 @@ export type UpdateAccountApiKeyPayload = {
     name?: string | undefined;
     enabled?: boolean | undefined;
 };
+/** Publisher-managed runtime overrides, stored separately from the app manifest and version artifacts. */
+export type AppRuntimeSettings = {
+    max_bundle_bytes?: number | undefined;
+};
+/** Runtime overrides together with the deployment policy and effective server bundle allowance. */
+export type AppRuntimeSettingsResponse = {
+    settings: AppRuntimeSettings;
+    bundle_limits: {
+        min_bytes: number;
+        max_bytes: number;
+        default_bytes: number;
+        effective_bytes: number;
+    };
+};
+/** Omit a setting to preserve it, or send null to reset it to the deployment default. */
+export type UpdateAppRuntimeSettingsPayload = {
+    max_bundle_bytes?: number | null | undefined;
+};
 export type AppUIConfig = {
     src: string;
     isolation?: 'shadow' | 'css' | 'iframe' | undefined;
@@ -1133,6 +1151,7 @@ export type AppMcpProfile = {
 export type AppManifestData = {
     parameters?: Record<string, McpConnectionParameter> | undefined;
     oauth_scopes?: string[] | undefined;
+    accessible_apps?: string[] | undefined;
     oauth_client?: AppOAuthClientConfig | undefined;
     name: string;
     visibility: 'public' | 'private' | 'vertesia';
@@ -1165,6 +1184,7 @@ export type AppManifestData = {
 export type UpdateAppPayload = {
     parameters?: Record<string, McpConnectionParameter> | undefined;
     oauth_scopes?: string[] | undefined;
+    accessible_apps?: string[] | undefined;
     oauth_client?: AppOAuthClientConfig | undefined;
     name: string;
     visibility: 'public' | 'private' | 'vertesia';
@@ -1464,6 +1484,7 @@ export type RenderingTemplateDefinitionRef = {
 };
 export type AppManifest = {
     parameters?: Record<string, McpConnectionParameter> | undefined;
+    accessible_apps?: string[] | undefined;
     oauth_scopes?: string[] | undefined;
     oauth_client?: AppOAuthClientConfig | undefined;
     edit_revision: number;
@@ -3202,6 +3223,8 @@ export type CostSummary = {
     total_output_tokens: number;
     total_calls: number;
     total_duration_ms: number;
+    total_pages?: number | undefined;
+    total_runs?: number | undefined;
 };
 export type CostByDimension = {
     dimension: string;
@@ -3214,6 +3237,8 @@ export type CostByDimension = {
     cache_write_input_tokens?: number | undefined;
     output_tokens: number;
     calls: number;
+    pages?: number | undefined;
+    runs?: number | undefined;
     periods?: CostTimeSeriesPoint[] | undefined;
 };
 export type CostTimeSeriesPoint = {
@@ -3224,6 +3249,8 @@ export type CostTimeSeriesPoint = {
     cache_write_input_tokens?: number | undefined;
     output_tokens: number;
     calls: number;
+    pages?: number | undefined;
+    runs?: number | undefined;
 };
 export type ModelPricing = {
     model: string;
@@ -4810,6 +4837,7 @@ export type ModionEnvConfig = {
     effort_modulation?: ModionEffortModulationConfig | undefined;
     escalation?: ModionEscalationEnvConfig | undefined;
     verification?: ModionVerifyEnvConfig | undefined;
+    route_subagents_turn0?: boolean | undefined;
 };
 export type ExecutionEnvironmentSettings = {
     default_headers?: StringValueMap | undefined;
@@ -7259,7 +7287,9 @@ export type EventFeedType =
     | 'agent_run_completed'
     | 'agent_run_status_changed'
     | 'data_import_finished'
-    | 'dashboard_export_finished';
+    | 'dashboard_export_finished'
+    | 'process_run_finished'
+    | 'task_assigned';
 /** What the feed tells of a document whose intake ended. */
 export type DocumentIntakeFinishedEventData = {
     object_id: string;
@@ -7325,13 +7355,42 @@ export type DashboardExportFinishedFeedItem = {
     resource_id: string;
     data: DashboardExportFinishedEventData;
 };
+/** What the feed tells of a process run that ended. */
+export type ProcessRunFinishedEventData = {
+    process_run_id: string;
+    process_id?: string | undefined;
+    status: 'completed' | 'failed';
+};
+export type ProcessRunFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'process_run_finished';
+    resource_id: string;
+    data: ProcessRunFinishedEventData;
+};
+/** What the feed tells the caller of a task assigned to it or to one of its groups. */
+export type TaskAssignedEventData = {
+    task_id: string;
+    run_id: string;
+    source_type: 'process' | 'agent';
+    assignee: string;
+};
+export type TaskAssignedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'task_assigned';
+    resource_id: string;
+    data: TaskAssignedEventData;
+};
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem =
     | DocumentIntakeFinishedFeedItem
     | AgentRunCompletedFeedItem
     | AgentRunStatusChangedFeedItem
     | DataImportFinishedFeedItem
-    | DashboardExportFinishedFeedItem;
+    | DashboardExportFinishedFeedItem
+    | ProcessRunFinishedFeedItem
+    | TaskAssignedFeedItem;
 export type PollEventFeedPayload = {
     type: EventFeedType;
     cursor?: string | null | undefined;
@@ -14306,6 +14365,10 @@ export interface ApiComponentTypes {
     AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
     DataImportFinishedFeedItem: DataImportFinishedFeedItem;
     DashboardExportFinishedFeedItem: DashboardExportFinishedFeedItem;
+    ProcessRunFinishedEventData: ProcessRunFinishedEventData;
+    ProcessRunFinishedFeedItem: ProcessRunFinishedFeedItem;
+    TaskAssignedEventData: TaskAssignedEventData;
+    TaskAssignedFeedItem: TaskAssignedFeedItem;
     EventFeedItem: EventFeedItem;
     PollEventFeedPayload: PollEventFeedPayload;
     PollEventFeedResponse: PollEventFeedResponse;
@@ -14756,6 +14819,9 @@ export interface ApiComponentTypes {
     DeleteAppVanityNameResponse: DeleteAppVanityNameResponse;
     SetAppVanityNamePayload: SetAppVanityNamePayload;
     AppDeploymentAliasTarget: AppDeploymentAliasTarget;
+    AppRuntimeSettings: AppRuntimeSettings;
+    AppRuntimeSettingsResponse: AppRuntimeSettingsResponse;
+    UpdateAppRuntimeSettingsPayload: UpdateAppRuntimeSettingsPayload;
     StartAppScaffoldResponse: StartAppScaffoldResponse;
     AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTask;
     AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequest;

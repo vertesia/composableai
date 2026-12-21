@@ -191,6 +191,11 @@ import {
 } from './app-lifecycle.js';
 import * as AppRuntimeSchemas from './app-runtime.js';
 import {
+    AppRuntimeSettingsResponseSchema,
+    AppRuntimeSettingsSchema,
+    UpdateAppRuntimeSettingsPayloadSchema,
+} from './app-runtime-settings.js';
+import {
     AppAccessControlSchema,
     AppCapabilitiesSchema,
     AppGitSourceProviderSchema,
@@ -2111,6 +2116,10 @@ const EVENT_SUBSCRIPTION_SCHEMAS = {
     AgentRunStatusChangedFeedItem: EventSchemas.AgentRunStatusChangedFeedItemSchema,
     DataImportFinishedFeedItem: EventSchemas.DataImportFinishedFeedItemSchema,
     DashboardExportFinishedFeedItem: EventSchemas.DashboardExportFinishedFeedItemSchema,
+    ProcessRunFinishedEventData: EventSchemas.ProcessRunFinishedEventDataSchema,
+    ProcessRunFinishedFeedItem: EventSchemas.ProcessRunFinishedFeedItemSchema,
+    TaskAssignedEventData: EventSchemas.TaskAssignedEventDataSchema,
+    TaskAssignedFeedItem: EventSchemas.TaskAssignedFeedItemSchema,
     EventFeedItem: EventSchemas.EventFeedItemSchema,
     PollEventFeedPayload: EventSchemas.PollEventFeedPayloadSchema,
     PollEventFeedResponse: EventSchemas.PollEventFeedResponseSchema,
@@ -2658,6 +2667,9 @@ const APP_LIFECYCLE_SCHEMAS = {
     DeleteAppVanityNameResponse: DeleteAppVanityNameResponseSchema,
     SetAppVanityNamePayload: SetAppVanityNamePayloadSchema,
     AppDeploymentAliasTarget: AppRuntimeSchemas.AppDeploymentAliasTargetSchema,
+    AppRuntimeSettings: AppRuntimeSettingsSchema,
+    AppRuntimeSettingsResponse: AppRuntimeSettingsResponseSchema,
+    UpdateAppRuntimeSettingsPayload: UpdateAppRuntimeSettingsPayloadSchema,
     StartAppScaffoldResponse: StartAppScaffoldResponseSchema,
     AppScaffoldDevelopmentTask: AppScaffoldDevelopmentTaskSchema,
     AppScaffoldDevelopmentTaskRequest: AppScaffoldDevelopmentTaskRequestSchema,
@@ -3049,6 +3061,7 @@ const API_SCHEMAS: Readonly<Record<string, z.ZodType>> = mergeComponentGroups(AP
  * objects, so a body carrying an undeclared property is rejected rather than quietly accepted.
  */
 const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
+    'UpdateAppRuntimeSettingsPayload',
     'AppGithubSourceToken',
     'TokenUpgradeRequest',
     'TokenUpgradeResponse',
@@ -3803,6 +3816,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'AgentRunStatusChangedFeedItem',
     'DataImportFinishedFeedItem',
     'DashboardExportFinishedFeedItem',
+    'ProcessRunFinishedEventData',
+    'ProcessRunFinishedFeedItem',
+    'TaskAssignedEventData',
+    'TaskAssignedFeedItem',
     'PollEventFeedPayload',
     'PollEventFeedResponse',
     'ObjectSearchResponse',

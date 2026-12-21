@@ -538,6 +538,14 @@ export const ModionEnvConfigSchema = z
         effort_modulation: ModionEffortModulationConfigSchema.optional(),
         escalation: ModionEscalationEnvConfigSchema.optional(),
         verification: ModionVerifyEnvConfigSchema.optional(),
+        route_subagents_turn0: z
+            .boolean()
+            .meta({
+                description:
+                    'When true, spawned sub-agent workstreams route independently via Turn-0 Modion instead of ' +
+                    'inheriting the parent concrete model.',
+            })
+            .optional(),
     })
     .meta({
         id: 'ModionEnvConfig',

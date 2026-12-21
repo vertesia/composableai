@@ -285,6 +285,18 @@ interface Checks {
         W.UpdateAccountApiKeyPayload,
         z.infer<typeof import('./api-schemas/apikey.js').UpdateAccountApiKeyPayloadSchema>
     >;
+    AppRuntimeSettings: Same<
+        W.AppRuntimeSettings,
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsSchema>
+    >;
+    AppRuntimeSettingsResponse: Same<
+        W.AppRuntimeSettingsResponse,
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsResponseSchema>
+    >;
+    UpdateAppRuntimeSettingsPayload: Same<
+        W.UpdateAppRuntimeSettingsPayload,
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').UpdateAppRuntimeSettingsPayloadSchema>
+    >;
     AppUIConfig: Same<W.AppUIConfig, z.infer<typeof import('./api-schemas/apps.js').AppUIConfigSchema>>;
     AppOAuthClientConfig: Same<
         W.AppOAuthClientConfig,
@@ -3194,6 +3206,22 @@ interface Checks {
     DashboardExportFinishedFeedItem: Same<
         W.DashboardExportFinishedFeedItem,
         z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
+    >;
+    ProcessRunFinishedEventData: Same<
+        W.ProcessRunFinishedEventData,
+        z.infer<typeof import('./api-schemas/events.js').ProcessRunFinishedEventDataSchema>
+    >;
+    ProcessRunFinishedFeedItem: Same<
+        W.ProcessRunFinishedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').ProcessRunFinishedFeedItemSchema>
+    >;
+    TaskAssignedEventData: Same<
+        W.TaskAssignedEventData,
+        z.infer<typeof import('./api-schemas/events.js').TaskAssignedEventDataSchema>
+    >;
+    TaskAssignedFeedItem: Same<
+        W.TaskAssignedFeedItem,
+        z.infer<typeof import('./api-schemas/events.js').TaskAssignedFeedItemSchema>
     >;
     EventFeedItem: Same<W.EventFeedItem, z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>>;
     PollEventFeedPayload: Same<
@@ -9666,6 +9694,22 @@ interface Checks {
         W.ApiComponentTypes['DashboardExportFinishedFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').DashboardExportFinishedFeedItemSchema>
     >;
+    'component:ProcessRunFinishedEventData': Same<
+        W.ApiComponentTypes['ProcessRunFinishedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').ProcessRunFinishedEventDataSchema>
+    >;
+    'component:ProcessRunFinishedFeedItem': Same<
+        W.ApiComponentTypes['ProcessRunFinishedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').ProcessRunFinishedFeedItemSchema>
+    >;
+    'component:TaskAssignedEventData': Same<
+        W.ApiComponentTypes['TaskAssignedEventData'],
+        z.infer<typeof import('./api-schemas/events.js').TaskAssignedEventDataSchema>
+    >;
+    'component:TaskAssignedFeedItem': Same<
+        W.ApiComponentTypes['TaskAssignedFeedItem'],
+        z.infer<typeof import('./api-schemas/events.js').TaskAssignedFeedItemSchema>
+    >;
     'component:EventFeedItem': Same<
         W.ApiComponentTypes['EventFeedItem'],
         z.infer<typeof import('./api-schemas/events.js').EventFeedItemSchema>
@@ -11466,6 +11510,18 @@ interface Checks {
         W.ApiComponentTypes['AppDeploymentAliasTarget'],
         z.infer<typeof import('./api-schemas/app-runtime.js').AppDeploymentAliasTargetSchema>
     >;
+    'component:AppRuntimeSettings': Same<
+        W.ApiComponentTypes['AppRuntimeSettings'],
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsSchema>
+    >;
+    'component:AppRuntimeSettingsResponse': Same<
+        W.ApiComponentTypes['AppRuntimeSettingsResponse'],
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').AppRuntimeSettingsResponseSchema>
+    >;
+    'component:UpdateAppRuntimeSettingsPayload': Same<
+        W.ApiComponentTypes['UpdateAppRuntimeSettingsPayload'],
+        z.infer<typeof import('./api-schemas/app-runtime-settings.js').UpdateAppRuntimeSettingsPayloadSchema>
+    >;
     'component:StartAppScaffoldResponse': Same<
         W.ApiComponentTypes['StartAppScaffoldResponse'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppScaffoldResponseSchema>
@@ -12641,6 +12697,9 @@ const checks: Checks = {
     AccountApiKeyArray: true,
     CreateAccountApiKeyPayload: true,
     UpdateAccountApiKeyPayload: true,
+    AppRuntimeSettings: true,
+    AppRuntimeSettingsResponse: true,
+    UpdateAppRuntimeSettingsPayload: true,
     AppUIConfig: true,
     AppOAuthClientConfig: true,
     AppInstallationProjectsQuery: true,
@@ -13427,6 +13486,10 @@ const checks: Checks = {
     AgentRunStatusChangedFeedItem: true,
     DataImportFinishedFeedItem: true,
     DashboardExportFinishedFeedItem: true,
+    ProcessRunFinishedEventData: true,
+    ProcessRunFinishedFeedItem: true,
+    TaskAssignedEventData: true,
+    TaskAssignedFeedItem: true,
     EventFeedItem: true,
     PollEventFeedPayload: true,
     PollEventFeedResponse: true,
@@ -15121,6 +15184,10 @@ const checks: Checks = {
     'component:AgentRunStatusChangedFeedItem': true,
     'component:DataImportFinishedFeedItem': true,
     'component:DashboardExportFinishedFeedItem': true,
+    'component:ProcessRunFinishedEventData': true,
+    'component:ProcessRunFinishedFeedItem': true,
+    'component:TaskAssignedEventData': true,
+    'component:TaskAssignedFeedItem': true,
     'component:EventFeedItem': true,
     'component:PollEventFeedPayload': true,
     'component:PollEventFeedResponse': true,
@@ -15571,6 +15638,9 @@ const checks: Checks = {
     'component:DeleteAppVanityNameResponse': true,
     'component:SetAppVanityNamePayload': true,
     'component:AppDeploymentAliasTarget': true,
+    'component:AppRuntimeSettings': true,
+    'component:AppRuntimeSettingsResponse': true,
+    'component:UpdateAppRuntimeSettingsPayload': true,
     'component:StartAppScaffoldResponse': true,
     'component:AppScaffoldDevelopmentTask': true,
     'component:AppScaffoldDevelopmentTaskRequest': true,
@@ -15849,6 +15919,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3282);
+        expect(Object.keys(checks)).toHaveLength(3296);
     });
 });
