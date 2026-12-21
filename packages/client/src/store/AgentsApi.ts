@@ -80,6 +80,11 @@ export interface AgentRunStreamMessagesOptions {
     closeOnIdle?: boolean;
     onHistoryLoaded?: (messages: AgentMessage[]) => void;
     onHistoryError?: (error: unknown) => void;
+    /**
+     * Resume after this `seq`: messages that carry a `seq` at or below it are not delivered again, even when they share
+     * the `since` timestamp. Pass the highest `seq` already received; `since` still applies to messages without one.
+     */
+    sinceSeq?: number;
 }
 
 /**
@@ -397,6 +402,31 @@ export class AgentsApi extends ApiTopic {
 
         let reconnectAttempts = 0;
         let lastMessageTimestamp = since || 0;
+        // Highest `seq` delivered so far: the resume cursor for every message that carries one. Undefined until a
+        // message with a `seq` arrives, so a server that does not number its messages is resumed by timestamp alone.
+        let lastSeq = options?.sinceSeq;
+        // What was delivered is known exactly by `seq`, so a message that arrives out of `seq` order (a replay sorted
+        // by timestamp, or GET /updates, which is unsorted) is still delivered once, and not dropped below the cursor.
+        const seqFloor = options?.sinceSeq;
+        const deliveredSeqs = new Set<number>();
+        /** Whether the message was already delivered: known only for a message that carries a `seq`. */
+        const isDeliveredBySeq = (seq: number | undefined): boolean =>
+            seq !== undefined && ((seqFloor !== undefined && seq <= seqFloor) || deliveredSeqs.has(seq));
+        const recordSeq = (seq: number | undefined) => {
+            if (seq === undefined) return;
+            deliveredSeqs.add(seq);
+            if (lastSeq === undefined || seq > lastSeq) lastSeq = seq;
+        };
+        /**
+         * The `since` to read GET /updates with. That endpoint filters by timestamp only (`ts > since`), so once
+         * messages are numbered it reads one millisecond earlier and the `seq` record drops what was delivered: a
+         * message stored in the same millisecond as the last one delivered is not lost.
+         */
+        const updatesSince = (timestamp: number): number | undefined =>
+            timestamp > 0 ? (lastSeq !== undefined ? timestamp - 1 : timestamp) : undefined;
+        /** Whether a message read from GET /updates is new: by `seq` once messages are numbered, else by timestamp. */
+        const isNewUpdate = (msg: AgentMessage, previousTimestamp: number, numbered: boolean): boolean =>
+            numbered && msg.seq !== undefined ? !isDeliveredBySeq(msg.seq) : (msg.timestamp || 0) > previousTimestamp;
         const historyFetchStartedAt = Date.now();
         let isClosed = false;
         let currentSse: EventSource | null = null;
@@ -498,13 +528,14 @@ export class AgentsApi extends ApiTopic {
                 // Resume from the last message we handed to the caller, whether it came from
                 // history, SSE, or an earlier poll. The server returns messages with ts > since.
                 const previousMessageTimestamp = lastMessageTimestamp;
-                const recent = await this.retrieveMessages(id, previousMessageTimestamp || undefined);
+                const numbered = lastSeq !== undefined;
+                const recent = await this.retrieveMessages(id, updatesSince(previousMessageTimestamp));
                 polledMessages = true;
                 for (const msg of recent) {
                     if (isClosed) return;
-                    const timestamp = msg.timestamp || 0;
-                    if (timestamp <= previousMessageTimestamp) continue;
-                    lastMessageTimestamp = Math.max(lastMessageTimestamp, timestamp);
+                    if (!isNewUpdate(msg, previousMessageTimestamp, numbered)) continue;
+                    lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
+                    recordSeq(msg.seq);
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) return;
                     if (shouldCloseAgentRunStream(msg, id, options?.closeOnIdle)) {
@@ -596,13 +627,18 @@ export class AgentsApi extends ApiTopic {
         // 1. Fetch historical messages via GET /updates (gzip-compressed)
         try {
             if (!isClosed) {
-                const historical = await this.retrieveMessages(id, since);
+                const previousMessageTimestamp = since || 0;
+                const numbered = lastSeq !== undefined;
+                const historical = (await this.retrieveMessages(id, updatesSince(previousMessageTimestamp))).filter(
+                    (msg) => !numbered || isNewUpdate(msg, previousMessageTimestamp, numbered),
+                );
                 options?.onHistoryLoaded?.(historical);
                 let shouldCloseAfterHistory = false;
                 for (let index = 0; index < historical.length; index++) {
                     const msg = historical[index];
                     if (isClosed) break;
                     lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
+                    recordSeq(msg.seq);
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) break;
 
@@ -639,6 +675,11 @@ export class AgentsApi extends ApiTopic {
 
                 if (lastMessageTimestamp > 0) {
                     streamUrl.searchParams.set('since', lastMessageTimestamp.toString());
+                }
+                // Only a server that numbers its messages sent a `seq`, so only such a server receives `since_seq`;
+                // `since` still covers the messages without one (streaming chunks, messages stored before `seq`).
+                if (lastSeq !== undefined) {
+                    streamUrl.searchParams.set('since_seq', lastSeq.toString());
                 }
                 streamUrl.searchParams.set('skipHistory', 'true');
 
@@ -682,6 +723,9 @@ export class AgentsApi extends ApiTopic {
 
                     try {
                         const compactMessage = parseMessage(ev.data);
+                        // Already delivered, from the history or before a reconnect.
+                        if (isDeliveredBySeq(compactMessage.seq)) return;
+                        recordSeq(compactMessage.seq);
                         if (compactMessage.ts) {
                             lastMessageTimestamp = Math.max(lastMessageTimestamp, compactMessage.ts);
                         } else {

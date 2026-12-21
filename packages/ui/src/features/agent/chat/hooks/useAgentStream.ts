@@ -130,8 +130,29 @@ function summarizeMessage(message: AgentMessage | undefined): Record<string, unk
     };
 }
 
+/**
+ * Whether the timeline already holds this message. A stored message is identified by its `seq`, so two messages stored
+ * in the same millisecond are both kept. Only a message without one (stored before `seq` existed, or by an older
+ * server) falls back to its timestamp.
+ */
+function isInTimeline(prev: AgentMessage[], message: AgentMessage): boolean {
+    if (message.seq !== undefined) return prev.some((m) => m.seq === message.seq);
+    return prev.some((m) => m.timestamp === message.timestamp);
+}
+
+/** Records a delivered `seq`, and raises the highest one, which a reconnect resumes after. */
+function recordDeliveredSeq(
+    delivered: { current: Set<number> },
+    highest: { current: number | undefined },
+    seq: number | undefined,
+): void {
+    if (seq === undefined) return;
+    delivered.current.add(seq);
+    if (highest.current === undefined || seq > highest.current) highest.current = seq;
+}
+
 function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
-    if (prev.some((m) => m.timestamp === message.timestamp)) {
+    if (isInTimeline(prev, message)) {
         return prev;
     }
 
@@ -251,6 +272,10 @@ export function useAgentStream(
     // (COMPLETE/TERMINATED) message — otherwise streamMessages would treat that stale
     // event as stream-ending and close before the restarted run's reply arrives.
     const lastDeliveredTsRef = useRef(0);
+    // The `seq` of every stored message delivered so far, and the highest one: a reconnect resumes after it
+    // (`sinceSeq`), and a message whose `seq` is here is a replay, even when it shares the last timestamp.
+    const deliveredSeqsRef = useRef(new Set<number>());
+    const lastDeliveredSeqRef = useRef<number | undefined>(undefined);
 
     // Streaming messages by streaming_id for real-time chunk aggregation
     const [streamingMessages, setStreamingMessages] = useState<Map<string, StreamingData>>(new Map());
@@ -323,6 +348,8 @@ export function useAgentStream(
             setStreamingMessages(new Map());
             setServerFileUpdates(new Map());
             lastDeliveredTsRef.current = 0;
+            deliveredSeqsRef.current = new Set();
+            lastDeliveredSeqRef.current = undefined;
         }
         const abortController = new AbortController();
 
@@ -330,10 +357,12 @@ export function useAgentStream(
         // new conversation. The cursor is exclusive server-side (ts > since), so the prior
         // run's terminal message is skipped on reconnect.
         const since = isNewConversation ? undefined : lastDeliveredTsRef.current || undefined;
+        const sinceSeq = isNewConversation ? undefined : lastDeliveredSeqRef.current;
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
             since,
+            sinceSeq,
             streamNonce,
         });
 
@@ -373,7 +402,12 @@ export function useAgentStream(
                     // Completed and idle runs replay their archived history through the live
                     // stream. Track replay status once, before the cursor advances below —
                     // every replay-sensitive consumer in this callback must use it.
-                    const isReplay = Boolean(message.timestamp && message.timestamp <= lastDeliveredTsRef.current);
+                    // A stored message is a replay when its `seq` was delivered; one without a `seq` falls back
+                    // to the timestamp cursor.
+                    const isReplay =
+                        message.seq !== undefined
+                            ? deliveredSeqsRef.current.has(message.seq)
+                            : Boolean(message.timestamp && message.timestamp <= lastDeliveredTsRef.current);
                     // Only forward genuinely new deliveries so onMessage consumers
                     // never treat replayed events as fresh ones.
                     if (!isReplay) {
@@ -394,6 +428,7 @@ export function useAgentStream(
                     if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
                         lastDeliveredTsRef.current = message.timestamp;
                     }
+                    recordDeliveredSeq(deliveredSeqsRef, lastDeliveredSeqRef, message.seq);
 
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
@@ -487,6 +522,7 @@ export function useAgentStream(
                 since,
                 abortController.signal,
                 {
+                    sinceSeq,
                     // Interactive conversations remain RUNNING at IDLE and must keep the
                     // subscription open so follow-up turns arrive on the same stream.
                     closeOnIdle: false,
@@ -506,6 +542,7 @@ export function useAgentStream(
                             if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
                                 lastDeliveredTsRef.current = message.timestamp;
                             }
+                            recordDeliveredSeq(deliveredSeqsRef, lastDeliveredSeqRef, message.seq);
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {

@@ -29,6 +29,7 @@ describe('CompactMessage converters', () => {
             expect(normalizeMessageType(11)).toBe(AgentMessageType.TERMINATED);
             expect(normalizeMessageType(12)).toBe(AgentMessageType.STREAMING_CHUNK);
             expect(normalizeMessageType(13)).toBe(AgentMessageType.BATCH_PROGRESS);
+            expect(normalizeMessageType(14)).toBe(AgentMessageType.RESTARTING);
         });
 
         it('handles string values (legacy format)', () => {
@@ -46,6 +47,7 @@ describe('CompactMessage converters', () => {
             expect(normalizeMessageType('terminated')).toBe(AgentMessageType.TERMINATED);
             expect(normalizeMessageType('streaming_chunk')).toBe(AgentMessageType.STREAMING_CHUNK);
             expect(normalizeMessageType('batch_progress')).toBe(AgentMessageType.BATCH_PROGRESS);
+            expect(normalizeMessageType('restarting')).toBe(AgentMessageType.RESTARTING);
         });
 
         it('handles AgentMessageType enum values', () => {
@@ -283,6 +285,14 @@ describe('CompactMessage converters', () => {
             expect(legacy.timestamp).toBe(1234567890);
             expect(legacy.workflow_run_id).toBe('run-456');
             expect(legacy.workstream_id).toBe('main');
+            expect(legacy).not.toHaveProperty('seq');
+        });
+
+        it('keeps the seq the server stored the message with', () => {
+            const legacy = toAgentMessage({ t: AgentMessageType.UPDATE, m: 'Working...', ts: 1, seq: 42 }, 'run-1');
+
+            expect(legacy.seq).toBe(42);
+            expect(toCompactMessage(legacy).seq).toBe(42);
         });
 
         it('restores workstream_id', () => {

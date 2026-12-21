@@ -430,6 +430,8 @@ export class WorkflowsApi extends ApiTopic {
      * @param onMessage Callback for incoming messages (CompactMessage format)
      * @param since Optional timestamp to resume from
      * @returns Promise that resolves with cleanup function and sendSignal helper
+     * @deprecated No Vertesia server serves `/runs/{workflowId}/{runId}/ws`, so this never connects. Use
+     * `streamMessages` (Server-Sent Events) instead; this method will be removed in a later release.
      */
     async streamMessagesWS(
         workflowId: string,

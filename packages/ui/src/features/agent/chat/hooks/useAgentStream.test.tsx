@@ -611,6 +611,99 @@ describe('useAgentStream', () => {
         });
     });
 
+    it('keeps two stored messages of the same millisecond and dedupes a re-delivery by seq', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const forwarded: string[] = [];
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() =>
+            useAgentStream(client, 'agent-run-1', (message) => forwarded.push(message.message)),
+        );
+
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        const first = { ...createMessage(AgentMessageType.UPDATE, 1_000, 'first'), seq: 1 };
+        const second = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'second'), seq: 2 };
+        act(() => {
+            onStreamMessage?.(first);
+            onStreamMessage?.(second);
+            onStreamMessage?.(second);
+        });
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['first', 'second']);
+        });
+        // The second message shares the first one's timestamp but is new: it reaches onMessage once.
+        expect(forwarded).toEqual(['first', 'second']);
+    });
+
+    it('falls back to the timestamp for messages without a seq', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        act(() => {
+            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
+            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy again'));
+        });
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['legacy']);
+        });
+    });
+
+    it('reconnects after the last delivered seq', async () => {
+        const first = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'first'), seq: 4 };
+        const second = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'second'), seq: 5 };
+        const streamMessages: StreamMessagesMock = vi
+            .fn()
+            .mockImplementationOnce(async (_id, onMessage) => {
+                onMessage?.(first);
+                return null;
+            })
+            .mockImplementationOnce(async (_id, onMessage) => {
+                onMessage?.(second);
+                return null;
+            });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['first']);
+        });
+
+        act(() => {
+            result.current.reconnect();
+        });
+
+        await waitFor(() => {
+            expect(streamMessages).toHaveBeenCalledTimes(2);
+        });
+        expect(streamMessages.mock.calls[0][4]?.sinceSeq).toBeUndefined();
+        expect(streamMessages.mock.calls[1][2]).toBe(1_000);
+        expect(streamMessages.mock.calls[1][4]?.sinceSeq).toBe(4);
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['first', 'second']);
+        });
+    });
+
     it('replaces an ack-matched optimistic stop marker when the workflow consumes Stop', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<

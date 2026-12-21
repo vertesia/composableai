@@ -305,6 +305,10 @@ export interface AgentMessage {
     /**
      * The message's position in its run, from 1, in the order the messages were stored. Assigned by the server when
      * it stores the message; absent on messages stored before it was introduced and on streaming chunks.
+     *
+     * It is the message's identity within its run: unique, kept by the archive, and continued after a restart. Readers
+     * de-duplicate on it, and resume a stream after it with `since_seq` (or `Last-Event-ID`, which the server sets to
+     * it). A message without one can only be told apart by its timestamp.
      */
     seq?: number;
 }
@@ -442,6 +446,7 @@ const STRING_TO_TYPE_MAP: Record<string, AgentMessageType> = {
     terminated: AgentMessageType.TERMINATED,
     streaming_chunk: AgentMessageType.STREAMING_CHUNK,
     batch_progress: AgentMessageType.BATCH_PROGRESS,
+    restarting: AgentMessageType.RESTARTING,
 };
 
 /**
@@ -462,6 +467,9 @@ const INT_TO_TYPE_MAP: Record<number, AgentMessageType> = {
     11: AgentMessageType.TERMINATED,
     12: AgentMessageType.STREAMING_CHUNK,
     13: AgentMessageType.BATCH_PROGRESS,
+    // No workflow emits RESTARTING today, but readers (UI, CLI, MCP, the agent tools) handle it: map it so a stored 14
+    // is not read back as UPDATE.
+    14: AgentMessageType.RESTARTING,
 };
 
 /**
@@ -554,6 +562,7 @@ export function toAgentMessage(compact: CompactMessage, workflowRunId: string = 
         workstream_id: compact.w || 'main',
     };
 
+    if (compact.seq !== undefined) message.seq = compact.seq;
     if (compact.d !== undefined && compact.d !== null) message.details = compact.d;
 
     // For streaming chunks, restore is_final and preserve an explicit streaming_id
