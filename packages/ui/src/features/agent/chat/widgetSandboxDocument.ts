@@ -180,7 +180,11 @@ try {
         || (Widget !== null && typeof Widget === 'object' && '$$typeof' in Widget);
     if (!isComponent) throw new Error('The widget module has no default export');
     const container = document.getElementById('root');
-    const root = createRoot(container);
+    // React reports a widget that throws while rendering here, not to the try/catch around the first render,
+    // which only schedules the work; the host then shows the code block instead of an empty frame.
+    const root = createRoot(container, {
+        onUncaughtError: (err) => log('error', 'Widget failed to render: ' + String(err && err.message ? err.message : err)),
+    });
     render = () => {
         if (input) root.render(createElement(Widget, { code: input.code, language: input.language }));
     };

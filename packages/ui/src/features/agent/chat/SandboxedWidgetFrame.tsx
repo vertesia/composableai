@@ -1,7 +1,7 @@
 import { Button } from '@vertesia/ui/core';
 import { Env } from '@vertesia/ui/env';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
     handleWidgetMessage,
     hostContextChangedNotification,
@@ -52,6 +52,12 @@ export const WIDGET_MESSAGES_PER_SECOND = 60;
  */
 export const WIDGET_LINK_CONFIRM_DELAY_MS = 500;
 
+/**
+ * How long a widget has to report that it started. A frame that never does (its module stalls, or the page's own
+ * CSP blocks the bootstrap) would otherwise stay an empty, zero-height frame; past this the code block shows.
+ */
+export const WIDGET_INITIALIZE_TIMEOUT_MS = 15_000;
+
 /** Host-defined, bounded log fields: never the widget's own payloads, which may echo the code block. */
 function defaultAudit(event: WidgetBridgeAuditEvent) {
     if (!event.allowed) {
@@ -72,6 +78,10 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     const { t } = useUITranslation();
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [height, setHeight] = useState(0);
+    // The widget's latest size. While the link bar waits for the user the frame keeps its size, so the widget
+    // cannot move the bar's buttons under the pointer; the latest size applies once the user has answered.
+    const latestHeightRef = useRef(0);
+    const linkUrlId = useId();
     // The link the widget asked to open, waiting for the user's answer. One at a time: a request that comes
     // while one is waiting is declined, so a widget cannot queue up prompts.
     const [pendingLink, setPendingLink] = useState<string>();
@@ -84,6 +94,7 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         if (!answer) return;
         answerLinkRef.current = undefined;
         setPendingLink(undefined);
+        setHeight(latestHeightRef.current);
         // Opened from the user's own click on the host's button, in a new browsing context without an opener.
         if (open) window.open(pendingLinkRef.current, '_blank', 'noopener,noreferrer');
         answer(open);
@@ -145,7 +156,9 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                 pendingHeight = next;
                 frame ??= requestAnimationFrame(() => {
                     frame = undefined;
-                    if (pendingHeight !== undefined) setHeight(pendingHeight);
+                    if (pendingHeight === undefined) return;
+                    latestHeightRef.current = pendingHeight;
+                    if (!answerLinkRef.current) setHeight(pendingHeight);
                 });
             },
             onInitialized: () => setInitialized(true),
@@ -232,6 +245,15 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     }, [initialized, post]);
 
     // A widget that cannot run shows the block's own content, so the answer stays readable.
+    useEffect(() => {
+        if (initialized || failed) return;
+        const timer = setTimeout(() => {
+            Env.logger.warn('Sandboxed skill widget did not start; showing its code block', { widgetUrl: url });
+            setFailed(true);
+        }, WIDGET_INITIALIZE_TIMEOUT_MS);
+        return () => clearTimeout(timer);
+    }, [initialized, failed, url]);
+
     // The bar takes the focus on its safe choice, so a key the user was already pressing does not open the link.
     useEffect(() => {
         if (pendingLink) cancelLinkRef.current?.focus();
@@ -263,10 +285,11 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                 <div
                     role="alertdialog"
                     aria-label={t('agent.widgetOpenLinkTitle')}
+                    aria-describedby={linkUrlId}
                     className="mt-1 flex flex-wrap items-center gap-2 rounded border border-attention bg-attention p-2 text-sm text-attention"
                 >
                     <span>{t('agent.widgetOpenLinkPrompt')}</span>
-                    <code className="min-w-0 flex-1 break-all text-foreground" dir="ltr">
+                    <code id={linkUrlId} className="min-w-0 flex-1 break-all text-foreground" dir="ltr">
                         {pendingLink}
                     </code>
                     <Button ref={cancelLinkRef} size="sm" variant="outline" onClick={() => answerLink(false)}>

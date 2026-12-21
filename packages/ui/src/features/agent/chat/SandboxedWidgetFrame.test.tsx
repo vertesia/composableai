@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     SandboxedWidgetFrame,
+    WIDGET_INITIALIZE_TIMEOUT_MS,
     WIDGET_LINK_CONFIRM_DELAY_MS,
     WIDGET_MESSAGES_PER_SECOND,
     WIDGET_SANDBOX_FLAGS,
@@ -126,6 +127,43 @@ describe('SandboxedWidgetFrame', () => {
         expect(open).not.toHaveBeenCalled();
         expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 2, error: expect.anything() }), '*');
         expect(audit.at(-1)).toMatchObject({ method: 'ui/open-link', allowed: false });
+    });
+
+    it('names the destination URL in the prompt for assistive technology', () => {
+        const { fromWidget } = renderFrame();
+        fromWidget(openLink(2, 'https://example.test/described'));
+        const bar = screen.getByRole('alertdialog');
+        const described = document.getElementById(bar.getAttribute('aria-describedby') ?? '');
+        expect(described?.textContent).toBe('https://example.test/described');
+    });
+
+    it('keeps the frame size while the link bar waits, so the widget cannot move its buttons', async () => {
+        const nextFrame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        const { iframe, fromWidget } = renderFrame();
+        fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 100 } });
+        await nextFrame();
+        fromWidget(openLink(2));
+        fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 300 } });
+        await nextFrame();
+        expect(iframe.style.height).toBe('100px');
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        });
+        expect(iframe.style.height).toBe('300px');
+    });
+
+    it('shows the code block when the widget never reports that it started', () => {
+        vi.useFakeTimers();
+        try {
+            const { container } = renderFrame();
+            act(() => {
+                vi.advanceTimersByTime(WIDGET_INITIALIZE_TIMEOUT_MS);
+            });
+            expect(container.querySelector('iframe')).toBeNull();
+            expect(container.querySelector('pre code')?.textContent).toBe('{"a":1}');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('declines a second link while one is waiting for the user', async () => {

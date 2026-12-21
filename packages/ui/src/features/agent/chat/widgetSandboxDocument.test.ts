@@ -127,6 +127,10 @@ describe('the bootstrap', () => {
         expect(html).toContain('appInfo: { name: WIDGET_URL, version: PROTOCOL_VERSION }');
     });
 
+    it('reports a widget that throws while rendering, so the host shows the code block', () => {
+        expect(html).toContain('onUncaughtError');
+    });
+
     it('coalesces size reports to one per animation frame', () => {
         expect(html).toContain('requestAnimationFrame');
     });
