@@ -77,8 +77,6 @@ export type VertesiaClientProps = {
      * @since 0.52.0
      */
     site?:
-        | 'api.vertesia.io'
-        | 'api-preview.vertesia.io'
         | 'api.us1.vertesia.io'
         | 'api-preview.us1.vertesia.io'
         | 'api.eu1.vertesia.io'
@@ -233,8 +231,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
             // can route to an older STS that rejects scopes the env-matched STS supports
             // (e.g. `offline_access`).
             // Examples:
-            //   api.vertesia.io             -> sts.vertesia.io
-            //   api-preview.vertesia.io     -> sts-preview.vertesia.io
+            //   api-preview.us1.vertesia.io -> sts-preview.us1.vertesia.io
             //   api.us1.vertesia.io         -> sts.us1.vertesia.io
             //   api-preview.eu1.vertesia.io -> sts-preview.eu1.vertesia.io
             const stsHost = opts.site.replace(/^api/, 'sts');
