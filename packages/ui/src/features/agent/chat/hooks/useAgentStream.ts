@@ -1,9 +1,11 @@
 import type { VertesiaClient } from '@vertesia/client';
 import type * as Common from '@vertesia/common';
 import {
+    AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentMessage,
     AgentMessageType,
     type ConversationFile,
+    DeliveredAgentMessages,
     type FileProcessingDetails,
     getResourcesFromMessage,
 } from '@vertesia/common';
@@ -131,55 +133,32 @@ function summarizeMessage(message: AgentMessage | undefined): Record<string, unk
 }
 
 /**
- * Whether the timeline already holds this message. A stored message is identified by its `seq`, so two messages stored
- * in the same millisecond are both kept. Only a message without one (stored before `seq` existed, or by an older
- * server) falls back to its timestamp.
+ * Whether the timeline already holds this message. A stored message is identified by its `seq` and timestamp, so two
+ * messages stored in the same millisecond are both kept; one without a `seq` (stored before `seq` existed, or by an
+ * older server) falls back to its timestamp.
  */
 function isInTimeline(prev: AgentMessage[], message: AgentMessage): boolean {
-    if (message.seq !== undefined) return prev.some((m) => m.seq === message.seq);
+    if (message.seq !== undefined) {
+        return prev.some((m) => m.seq === message.seq && m.timestamp === message.timestamp);
+    }
     return prev.some((m) => m.timestamp === message.timestamp);
 }
 
 /**
- * The `seq`s delivered to this hook: every one at or below the stream's checkpoint, which a reconnect resumes after,
- * and those delivered above it. The record drops what the checkpoint passes, so it stays small.
+ * Whether a file-processing snapshot is at least as new as the one applied: an older one, stored late and delivered by
+ * the resume overlap, must not roll the file state back. Equal timestamps keep last-wins, ordered by `seq` when both
+ * have one.
  */
-interface DeliveredSeqs {
-    checkpoint: number | undefined;
-    above: Set<number>;
-}
-
-function isDeliveredSeq(delivered: DeliveredSeqs, seq: number): boolean {
-    return (delivered.checkpoint !== undefined && seq <= delivered.checkpoint) || delivered.above.has(seq);
-}
-
-function recordDeliveredSeq(delivered: DeliveredSeqs, seq: number | undefined): void {
-    if (seq === undefined || (delivered.checkpoint !== undefined && seq <= delivered.checkpoint)) return;
-    delivered.above.add(seq);
-}
-
-function advanceDeliveredCheckpoint(delivered: DeliveredSeqs, checkpoint: number): void {
-    if (delivered.checkpoint !== undefined && checkpoint <= delivered.checkpoint) return;
-    delivered.checkpoint = checkpoint;
-    for (const seq of delivered.above) if (seq <= checkpoint) delivered.above.delete(seq);
-}
-
-/** The position of a file-processing snapshot: an older one, delivered late, must not replace a newer one. */
-interface SnapshotPosition {
-    seq?: number;
-    timestamp: number;
-}
-
-function isNewerSnapshot(message: AgentMessage, applied: SnapshotPosition | undefined): boolean {
+function isNewerSnapshot(message: AgentMessage, applied: AgentMessage | undefined): boolean {
     if (!applied) return true;
-    if (message.seq !== undefined && applied.seq !== undefined) return message.seq > applied.seq;
-    // >= keeps last-wins for ties and for untimestamped messages.
-    return (message.timestamp ?? Number.NEGATIVE_INFINITY) >= applied.timestamp;
+    const timestamp = message.timestamp ?? Number.NEGATIVE_INFINITY;
+    const appliedTimestamp = applied.timestamp ?? Number.NEGATIVE_INFINITY;
+    if (timestamp !== appliedTimestamp) return timestamp > appliedTimestamp;
+    return message.seq === undefined || applied.seq === undefined || message.seq >= applied.seq;
 }
 
-function snapshotPosition(message: AgentMessage): SnapshotPosition {
-    return { seq: message.seq, timestamp: message.timestamp ?? Number.NEGATIVE_INFINITY };
-}
+/** Past this size the record of delivered messages forgets those older than the resume overlap. */
+const DELIVERED_PRUNE_THRESHOLD = 1000;
 
 function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
     if (isInTimeline(prev, message)) {
@@ -302,11 +281,12 @@ export function useAgentStream(
     // (COMPLETE/TERMINATED) message — otherwise streamMessages would treat that stale
     // event as stream-ending and close before the restarted run's reply arrives.
     const lastDeliveredTsRef = useRef(0);
-    // The stored messages delivered so far, by `seq`: a reconnect resumes after the stream's checkpoint (`sinceSeq`),
-    // and a message delivered before is a replay, even when it shares the last timestamp.
-    const deliveredSeqsRef = useRef<DeliveredSeqs>({ checkpoint: undefined, above: new Set() });
-    // The file-processing snapshot last applied, so that one delivered late never rolls the file state back.
-    const appliedFileSnapshotRef = useRef<SnapshotPosition | undefined>(undefined);
+    // The messages delivered within the resume overlap. The client reads that minute again when it resumes, so a
+    // message is a replay when it was delivered before, not when its timestamp is behind the cursor: a message stored
+    // late with an older timestamp is new.
+    const deliveredRef = useRef(new DeliveredAgentMessages());
+    // The file-processing snapshot last applied, so that an older one delivered late never rolls the file state back.
+    const appliedFileSnapshotRef = useRef<AgentMessage | undefined>(undefined);
 
     // Streaming messages by streaming_id for real-time chunk aggregation
     const [streamingMessages, setStreamingMessages] = useState<Map<string, StreamingData>>(new Map());
@@ -379,7 +359,7 @@ export function useAgentStream(
             setStreamingMessages(new Map());
             setServerFileUpdates(new Map());
             lastDeliveredTsRef.current = 0;
-            deliveredSeqsRef.current = { checkpoint: undefined, above: new Set() };
+            deliveredRef.current = new DeliveredAgentMessages();
             appliedFileSnapshotRef.current = undefined;
         }
         const abortController = new AbortController();
@@ -388,12 +368,10 @@ export function useAgentStream(
         // new conversation. The cursor is exclusive server-side (ts > since), so the prior
         // run's terminal message is skipped on reconnect.
         const since = isNewConversation ? undefined : lastDeliveredTsRef.current || undefined;
-        const sinceSeq = isNewConversation ? undefined : deliveredSeqsRef.current.checkpoint;
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
             since,
-            sinceSeq,
             streamNonce,
         });
 
@@ -433,12 +411,16 @@ export function useAgentStream(
                     // Completed and idle runs replay their archived history through the live
                     // stream. Track replay status once, before the cursor advances below —
                     // every replay-sensitive consumer in this callback must use it.
-                    // A stored message is a replay when its `seq` was delivered; one without a `seq` falls back
-                    // to the timestamp cursor.
-                    const isReplay =
-                        message.seq !== undefined
-                            ? isDeliveredSeq(deliveredSeqsRef.current, message.seq)
-                            : Boolean(message.timestamp && message.timestamp <= lastDeliveredTsRef.current);
+                    // A message delivered before (by the history, or the overlap a resume reads again) is a replay.
+                    // One older than the overlap was delivered before the record forgot it.
+                    const isReplay = Boolean(
+                        message.timestamp &&
+                            (!deliveredRef.current.isNew(message) ||
+                                message.timestamp <= lastDeliveredTsRef.current - AGENT_MESSAGE_RESUME_OVERLAP_MS),
+                    );
+                    if (deliveredRef.current.size > DELIVERED_PRUNE_THRESHOLD) {
+                        deliveredRef.current.prune(lastDeliveredTsRef.current - AGENT_MESSAGE_RESUME_OVERLAP_MS);
+                    }
                     // Only forward genuinely new deliveries so onMessage consumers
                     // never treat replayed events as fresh ones.
                     if (!isReplay) {
@@ -459,7 +441,6 @@ export function useAgentStream(
                     if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
                         lastDeliveredTsRef.current = message.timestamp;
                     }
-                    recordDeliveredSeq(deliveredSeqsRef.current, message.seq);
 
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
@@ -514,7 +495,7 @@ export function useAgentStream(
                             // uploads as staged composer chips. Only genuinely new updates
                             // may touch the file state.
                             if (!isReplay && isNewerSnapshot(message, appliedFileSnapshotRef.current)) {
-                                appliedFileSnapshotRef.current = snapshotPosition(message);
+                                appliedFileSnapshotRef.current = message;
                                 setServerFileUpdates(new Map(details.files.map((file) => [file.id, file])));
                             }
                             return;
@@ -554,11 +535,6 @@ export function useAgentStream(
                 since,
                 abortController.signal,
                 {
-                    sinceSeq,
-                    onCheckpoint: (checkpoint) => {
-                        if (abortController.signal.aborted) return;
-                        advanceDeliveredCheckpoint(deliveredSeqsRef.current, checkpoint);
-                    },
                     // Interactive conversations remain RUNNING at IDLE and must keep the
                     // subscription open so follow-up turns arrive on the same stream.
                     closeOnIdle: false,
@@ -577,16 +553,13 @@ export function useAgentStream(
                             if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
                                 lastDeliveredTsRef.current = message.timestamp;
                             }
-                            recordDeliveredSeq(deliveredSeqsRef.current, message.seq);
+                            deliveredRef.current.isNew(message);
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {
-                                    // Select the newest snapshot by `seq`, else by timestamp, instead of
-                                    // trusting arrival order.
-                                    if (
-                                        !latestFileSnapshot ||
-                                        isNewerSnapshot(message, snapshotPosition(latestFileSnapshot.message))
-                                    ) {
+                                    // GET /updates is returned unsorted, so select the newest
+                                    // snapshot instead of trusting arrival order.
+                                    if (!latestFileSnapshot || isNewerSnapshot(message, latestFileSnapshot.message)) {
                                         latestFileSnapshot = { details, message };
                                     }
                                 }
@@ -599,7 +572,7 @@ export function useAgentStream(
                             latestFileSnapshot &&
                             isNewerSnapshot(latestFileSnapshot.message, appliedFileSnapshotRef.current)
                         ) {
-                            appliedFileSnapshotRef.current = snapshotPosition(latestFileSnapshot.message);
+                            appliedFileSnapshotRef.current = latestFileSnapshot.message;
                             const { files } = latestFileSnapshot.details;
                             setServerFileUpdates(new Map(files.map((file) => [file.id, file])));
                         }

@@ -40,9 +40,8 @@ class FakeEventSource {
         this.onerror?.(new Event('error'));
     }
 
-    /** Sends a message event; `id` is the SSE id, which the server sets to its resume checkpoint. */
-    emit(message: CompactMessage, id = '') {
-        this.onmessage?.({ data: JSON.stringify(message), lastEventId: id } as MessageEvent);
+    emit(message: CompactMessage) {
+        this.onmessage?.({ data: JSON.stringify(message) } as MessageEvent);
     }
 }
 
@@ -50,8 +49,6 @@ interface Harness {
     client: VertesiaClient;
     /** `since` query value of every GET /updates call after the initial history fetch. */
     pollSince: number[];
-    /** `since` query value of the initial history fetch, or null when it was sent without one. */
-    historySince: () => string | null;
     setHistory: (messages: CompactMessage[]) => void;
     setPollResponse: (handler: (since: number) => CompactMessage[]) => void;
     setRunStatus: (status: string) => void;
@@ -63,7 +60,6 @@ function createHarness(): Harness {
     let pollResponse: (since: number) => CompactMessage[] = () => [];
     let runStatus = 'running';
     let historyServed = false;
-    let historySince: string | null = null;
     const pollSince: number[] = [];
     const issuedTokens: string[] = [];
 
@@ -72,7 +68,6 @@ function createHarness(): Harness {
         if (url.pathname.endsWith('/updates')) {
             if (!historyServed) {
                 historyServed = true;
-                historySince = url.searchParams.get('since');
                 return Response.json({ messages: history });
             }
             const since = Number(url.searchParams.get('since') ?? 0);
@@ -110,7 +105,6 @@ function createHarness(): Harness {
     return {
         client,
         pollSince,
-        historySince: () => historySince,
         issuedTokens,
         setHistory: (messages) => {
             history = messages;
@@ -274,11 +268,11 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
     });
 
-    it('polls GET /updates from the last received timestamp and emits the messages', async () => {
+    it('polls GET /updates from a minute before the last received timestamp, delivering each message once', async () => {
         const harness = createHarness();
-        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 1000 }]);
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
         harness.setPollResponse((since) =>
-            since < 2000 ? [{ t: AgentMessageType.UPDATE, m: 'polled', ts: 2000 }] : [],
+            since < 200_000 ? [{ t: AgentMessageType.UPDATE, m: 'polled', ts: 200_000 }] : [],
         );
 
         const received: AgentMessage[] = [];
@@ -296,20 +290,109 @@ describe('AgentsApi.streamMessages reconnection', () => {
         }
         await settle(6000);
 
-        // The first poll resumes at the history cursor, later polls at the last polled message.
-        expect(harness.pollSince[0]).toBe(1000);
-        expect(harness.pollSince[1]).toBe(2000);
+        // Each poll reads the minute before the newest delivered timestamp again, and drops what it delivered.
+        expect(harness.pollSince[0]).toBe(40_000);
+        expect(harness.pollSince[1]).toBe(140_000);
         expect(received.map((message) => message.message)).toEqual(['history', 'polled']);
         // Polled messages reach the caller as fully-formed AgentMessages, like the SSE path.
         expect(received[1]).toMatchObject({
             type: AgentMessageType.UPDATE,
             workflow_run_id: AGENT_RUN_ID,
             workstream_id: 'main',
-            timestamp: 2000,
+            timestamp: 200_000,
         });
 
         abort.abort();
         await settle();
+    });
+
+    it('delivers a message stored late with an older timestamp, and nothing twice', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000, seq: 1 }]);
+        let polls = 0;
+        harness.setPollResponse(() => {
+            polls++;
+            const newer = { t: AgentMessageType.UPDATE, m: 'newer', ts: 200_000, seq: 3 };
+            // The second read also returns seq 2, stored after seq 3 with an older timestamp.
+            return polls === 1 ? [newer] : [newer, { t: AgentMessageType.UPDATE, m: 'late', ts: 190_000, seq: 2 }];
+        });
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        await settle(6000);
+        expect(received).toEqual(['history', 'newer', 'late']);
+        abort.abort();
+        await settle();
+    });
+
+    it("never reads before the caller's own since", async () => {
+        const harness = createHarness();
+        harness.setPollResponse(() => []);
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, 150_000, abort.signal);
+        await settle();
+        expect(FakeEventSource.urls[0]).toContain('since=150000');
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        await settle(6000);
+        expect(harness.pollSince.length).toBeGreaterThan(0);
+        expect(harness.pollSince.every((since) => since === 150_000)).toBe(true);
+        abort.abort();
+        await settle();
+    });
+
+    it('delivers a new message that reuses a seq, once the run counter restarted', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'before the wait', ts: 100_000, seq: 1 }]);
+        harness.setPollResponse(() => [
+            { t: AgentMessageType.UPDATE, m: 'before the wait', ts: 100_000, seq: 1 },
+            { t: AgentMessageType.UPDATE, m: 'after the wait', ts: 130_000, seq: 1 },
+        ]);
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        await settle(6000);
+        expect(received).toEqual(['before the wait', 'after the wait']);
+        abort.abort();
+        await settle();
+    });
+
+    it('drops a terminal message replayed after a reconnect instead of closing on it', async () => {
+        const harness = createHarness();
+        // A restarted run: the earlier attempt's COMPLETE, then the restart.
+        harness.setHistory([
+            { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000 },
+            { t: AgentMessageType.RESTARTING, m: 'restarting', w: 'main', ts: 110_000 },
+        ]);
+        const received: string[] = [];
+        let settled = false;
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, (message) => received.push(message.message));
+        void done.then(() => {
+            settled = true;
+        });
+        await settle();
+        // The SSE stream replays the overlap, the old COMPLETE included.
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000 });
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working again', w: 'main', ts: 120_000 });
+        await settle();
+        expect(settled).toBe(false);
+        expect(received).toEqual(['done', 'restarting', 'working again']);
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done again', w: 'main', ts: 130_000 });
+        await settle();
+        expect(settled).toBe(true);
     });
 
     it('warns on every polling failure instead of failing silently', async () => {
@@ -496,208 +579,5 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await expect(done).resolves.toBeNull();
         expect(received).toEqual(['history', 'answer', 'complete']);
         expect(vi.getTimerCount()).toBe(0);
-    });
-
-    describe('resume by seq', () => {
-        const streamQuery = (index: number) => new URL(FakeEventSource.urls[index]).searchParams;
-
-        it('resumes the SSE after its checkpoint and keeps messages stored in the same millisecond', async () => {
-            const harness = createHarness();
-            harness.setHistory([
-                { t: AgentMessageType.UPDATE, m: 'one', ts: 1000, seq: 1 },
-                { t: AgentMessageType.UPDATE, m: 'two', ts: 1000, seq: 2 },
-            ]);
-            const received: string[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(
-                AGENT_RUN_ID,
-                (message) => received.push(message.message),
-                undefined,
-                abort.signal,
-            );
-            await settle();
-
-            expect(streamQuery(0).get('since_seq')).toBe('2');
-            expect(streamQuery(0).get('since')).toBe('1000');
-
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'three', ts: 2000, seq: 3 }, '3');
-            // Same millisecond as `three`, but a different message.
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'four', ts: 2000, seq: 4 }, '4');
-            // A chunk carries no seq and is always delivered.
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.STREAMING_CHUNK, m: 'chunk' });
-            await failCurrentConnection();
-
-            expect(streamQuery(1).get('since_seq')).toBe('4');
-            // A message the server sends again after the reconnect is not delivered twice.
-            FakeEventSource.instances[1].emit({ t: AgentMessageType.UPDATE, m: 'four', ts: 2000, seq: 4 });
-            FakeEventSource.instances[1].emit({ t: AgentMessageType.UPDATE, m: 'five', ts: 2000, seq: 5 });
-            await settle();
-
-            expect(received).toEqual(['one', 'two', 'three', 'four', 'chunk', 'five']);
-            abort.abort();
-            await settle();
-        });
-
-        it('resumes after the server checkpoint, not the highest seq, so a message still on its way arrives', async () => {
-            const harness = createHarness();
-            harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'eleven', ts: 1000, seq: 11 }]);
-            const received: string[] = [];
-            const checkpoints: number[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(
-                AGENT_RUN_ID,
-                (message) => received.push(message.message),
-                undefined,
-                abort.signal,
-                { onCheckpoint: (seq) => checkpoints.push(seq) },
-            );
-            await settle();
-            expect(streamQuery(0).get('since_seq')).toBe('11');
-
-            // Seq 12 was lost by the server's subscription: 13 arrives first, and the server's checkpoint stays at 11.
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'thirteen', ts: 1300, seq: 13 }, '11');
-            await failCurrentConnection();
-
-            expect(streamQuery(1).get('since_seq')).toBe('11');
-            // The new stream replays 12, and 13 again, which is not delivered twice.
-            FakeEventSource.instances[1].emit({ t: AgentMessageType.UPDATE, m: 'twelve', ts: 1200, seq: 12 }, '13');
-            FakeEventSource.instances[1].emit({ t: AgentMessageType.UPDATE, m: 'thirteen', ts: 1300, seq: 13 }, '13');
-            await settle();
-
-            expect(received).toEqual(['eleven', 'thirteen', 'twelve']);
-            expect(checkpoints).toEqual([11, 13]);
-            abort.abort();
-            await settle();
-        });
-
-        it('ignores the random event ids of a server that does not number its messages', async () => {
-            const harness = createHarness();
-            const checkpoints: number[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal, {
-                onCheckpoint: (seq) => checkpoints.push(seq),
-            });
-            await settle();
-
-            FakeEventSource.instances[0].emit(
-                { t: AgentMessageType.UPDATE, m: 'live', ts: 2000 },
-                '7d9c3c1e-3f0a-4c55-9d43-1d7c2f1a6b2e',
-            );
-            await failCurrentConnection();
-
-            expect(streamQuery(1).has('since_seq')).toBe(false);
-            expect(checkpoints).toEqual([]);
-            abort.abort();
-            await settle();
-        });
-
-        it('delivers messages that arrive out of seq order once each', async () => {
-            const harness = createHarness();
-            const received: string[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(
-                AGENT_RUN_ID,
-                (message) => received.push(message.message),
-                undefined,
-                abort.signal,
-            );
-            await settle();
-
-            // A replay sorted by timestamp can put a late write with an older timestamp after a higher seq.
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'b', ts: 1000, seq: 2 });
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'a', ts: 1001, seq: 1 });
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'b', ts: 1000, seq: 2 });
-            await settle();
-
-            expect(received).toEqual(['b', 'a']);
-            abort.abort();
-            await settle();
-        });
-
-        it('falls back to the timestamp cursor when the server sends no seq', async () => {
-            const harness = createHarness();
-            harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 1000 }]);
-            const received: string[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(
-                AGENT_RUN_ID,
-                (message) => received.push(message.message),
-                undefined,
-                abort.signal,
-            );
-            await settle();
-
-            expect(streamQuery(0).has('since_seq')).toBe(false);
-            expect(streamQuery(0).get('since')).toBe('1000');
-
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'live', ts: 2000 });
-            // Without a seq, two messages of the same millisecond are both delivered, as before.
-            FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'live', ts: 2000 });
-            await failCurrentConnection();
-
-            expect(streamQuery(1).has('since_seq')).toBe(false);
-            expect(streamQuery(1).get('since')).toBe('2000');
-            expect(received).toEqual(['history', 'live', 'live']);
-            abort.abort();
-            await settle();
-        });
-
-        it('resumes from a caller-supplied sinceSeq without losing a late write or a message of the same millisecond', async () => {
-            const harness = createHarness();
-            harness.setHistory([
-                { t: AgentMessageType.UPDATE, m: 'late write, older timestamp', ts: 90_000, seq: 8 },
-                { t: AgentMessageType.UPDATE, m: 'delivered before', ts: 100_000, seq: 7 },
-                { t: AgentMessageType.UPDATE, m: 'same millisecond', ts: 100_000, seq: 9 },
-                { t: AgentMessageType.UPDATE, m: 'unnumbered, already delivered', ts: 100_000 },
-                { t: AgentMessageType.UPDATE, m: 'later', ts: 150_000, seq: 10 },
-            ]);
-            const received: string[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(
-                AGENT_RUN_ID,
-                (message) => received.push(message.message),
-                100_000,
-                abort.signal,
-                { sinceSeq: 7 },
-            );
-            await settle();
-
-            // GET /updates filters by `ts > since` only: it is read a minute earlier, and seq drops the rest.
-            expect(harness.historySince()).toBe('40000');
-            expect(received).toEqual(['late write, older timestamp', 'same millisecond', 'later']);
-            expect(streamQuery(0).get('since_seq')).toBe('10');
-            abort.abort();
-            await settle();
-        });
-
-        it('polls by seq once messages are numbered', async () => {
-            const harness = createHarness();
-            harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000, seq: 1 }]);
-            harness.setPollResponse(() => [
-                { t: AgentMessageType.UPDATE, m: 'late write, older timestamp', ts: 90_000, seq: 3 },
-                { t: AgentMessageType.UPDATE, m: 'history', ts: 100_000, seq: 1 },
-                { t: AgentMessageType.UPDATE, m: 'same millisecond', ts: 100_000, seq: 2 },
-            ]);
-            const received: string[] = [];
-            const checkpoints: number[] = [];
-            const abort = new AbortController();
-            void harness.client.agents.streamMessages(
-                AGENT_RUN_ID,
-                (message) => received.push(message.message),
-                undefined,
-                abort.signal,
-                { onCheckpoint: (seq) => checkpoints.push(seq) },
-            );
-            await settle();
-            for (let i = 0; i < 11; i++) await failCurrentConnection();
-            await settle(6000);
-
-            expect(harness.pollSince[0]).toBe(40_000);
-            expect(received).toEqual(['history', 'late write, older timestamp', 'same millisecond']);
-            // Delivered in a contiguous run, the seqs move the checkpoint instead of growing a record.
-            expect(checkpoints).toEqual([1, 3]);
-            abort.abort();
-            await settle();
-        });
     });
 });

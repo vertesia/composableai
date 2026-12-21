@@ -1,6 +1,7 @@
 import { ApiTopic, type ClientBase, type IRequestParams } from '@vertesia/api-fetch-client';
 import {
     type ActiveWorkstreamsQueryResult,
+    AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentArtifactContentResponse,
     type AgentArtifactUrlResponse,
     type AgentEvent,
@@ -16,6 +17,7 @@ import {
     type BindRunWorkflowPayload,
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
+    DeliveredAgentMessages,
     type ErrorAnalyticsResponse,
     type FirstResponseBehaviorAnalyticsResponse,
     type IngestAgentEventsPayload,
@@ -62,6 +64,12 @@ import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
 
+/**
+ * The size past which a stream's record of delivered messages forgets those older than the resume overlap, which no
+ * later read can return. Only a bound on memory for a long stream: below it the record is pruned at each resume.
+ */
+const DELIVERED_PRUNE_THRESHOLD = 1000;
+
 /** Request options for agent-run reads: extra headers, a caller abort signal, and a timeout. */
 export type AgentRunReadOptions = Pick<IRequestParams, 'headers' | 'signal' | 'timeoutMs'>;
 
@@ -80,31 +88,6 @@ export interface AgentRunStreamMessagesOptions {
     closeOnIdle?: boolean;
     onHistoryLoaded?: (messages: AgentMessage[]) => void;
     onHistoryError?: (error: unknown) => void;
-    /**
-     * Resume after this `seq`: messages that carry a `seq` at or below it are not delivered again, even when they share
-     * the `since` timestamp. Pass the last value `onCheckpoint` reported, never the highest `seq` received: messages do
-     * not always arrive in `seq` order, and one below the highest can still be on its way. `since` still applies to
-     * messages without a `seq`.
-     */
-    sinceSeq?: number;
-    /**
-     * Called when the stream's checkpoint moves: the highest `seq` at and below which every message was delivered (or
-     * is outside the stream, such as another workstream's). Pass it back as `sinceSeq` to resume a later stream.
-     * Only a server that numbers its messages reports one.
-     */
-    onCheckpoint?: (seq: number) => void;
-}
-
-/**
- * How far before the last delivered timestamp GET /updates is read again once messages are numbered: a publisher's
- * timestamp can be older than one already delivered, and the `seq` record drops what was delivered. The same window the
- * server reconciles a stream over.
- */
-const UPDATES_OVERLAP_MS = 60_000;
-
-/** The `seq` an SSE event's `id` carries: the server's resume checkpoint. Undefined for an older server's random id. */
-function parseSeqEventId(value: string | undefined): number | undefined {
-    return value && /^\d{1,15}$/.test(value) ? Number(value) : undefined;
 }
 
 /**
@@ -422,52 +405,31 @@ export class AgentsApi extends ApiTopic {
 
         let reconnectAttempts = 0;
         let lastMessageTimestamp = since || 0;
-        // The resume checkpoint: every message with a `seq` at or below it was delivered, or is outside the stream. It
-        // is the server's (the `id` of each SSE event), never the highest `seq` received, which can be ahead of one
-        // still on its way. Undefined until known, so a server that does not number its messages is resumed by
-        // timestamp alone, as before.
-        let checkpoint = options?.sinceSeq;
-        // The `seq`s delivered above the checkpoint, dropped as it moves past them.
-        const deliveredAboveCheckpoint = new Set<number>();
-        // Whether the server numbers its messages: GET /updates is then read with an overlap, de-duplicated by `seq`.
-        let numbered = checkpoint !== undefined;
-        /** Whether the message was already delivered: known only for a message that carries a `seq`. */
-        const isDeliveredBySeq = (seq: number | undefined): boolean =>
-            seq !== undefined && ((checkpoint !== undefined && seq <= checkpoint) || deliveredAboveCheckpoint.has(seq));
-        const advanceCheckpoint = (seq: number) => {
-            if (checkpoint !== undefined && seq <= checkpoint) return;
-            checkpoint = seq;
-            for (const delivered of deliveredAboveCheckpoint) {
-                if (delivered <= seq) deliveredAboveCheckpoint.delete(delivered);
+        // The messages handed to the caller within the resume overlap. A resume (an SSE reconnect, or a poll) reads
+        // from AGENT_MESSAGE_RESUME_OVERLAP_MS before the newest timestamp delivered, so that a message stored late
+        // with an older timestamp is not skipped, and this record drops what that read returns again. It also keeps a
+        // terminal message delivered before from ending the stream a second time.
+        const delivered = new DeliveredAgentMessages();
+        /**
+         * The `since` a resume reads from: the overlap before the newest timestamp delivered, never before the
+         * caller's own `since`, which excludes what came before it.
+         */
+        const resumeSince = (): number | undefined => {
+            const from = Math.max(since || 0, lastMessageTimestamp - AGENT_MESSAGE_RESUME_OVERLAP_MS);
+            // A read from `from` returns only timestamps above it, which cannot repeat what the record forgets.
+            delivered.prune(from);
+            if (from > 0) return from;
+            // The server replays the GET-to-SSE handoff gap only for a positive `since`: once a cursor exists, keep one.
+            return lastMessageTimestamp > 0 ? 1 : undefined;
+        };
+        /** Records a message; false when it was delivered before. Keeps the record within the overlap. */
+        const isNewDelivery = (msg: AgentMessage): boolean => {
+            if (!delivered.isNew(msg)) return false;
+            if (delivered.size > DELIVERED_PRUNE_THRESHOLD) {
+                delivered.prune(lastMessageTimestamp - AGENT_MESSAGE_RESUME_OVERLAP_MS);
             }
-            // Delivered messages right above it need no record either; this bounds the record while polling, where
-            // no server checkpoint arrives.
-            while (deliveredAboveCheckpoint.delete(checkpoint + 1)) checkpoint += 1;
-            options?.onCheckpoint?.(checkpoint);
+            return true;
         };
-        const recordSeq = (seq: number | undefined) => {
-            if (seq === undefined) return;
-            numbered = true;
-            if (checkpoint === undefined || seq > checkpoint) deliveredAboveCheckpoint.add(seq);
-            if (checkpoint !== undefined && seq === checkpoint + 1) advanceCheckpoint(seq);
-        };
-        /**
-         * The `since` to read GET /updates with. That endpoint filters by timestamp only (`ts > since`), and a
-         * publisher's timestamp can be older than one already delivered, so once messages are numbered it reads
-         * `UPDATES_OVERLAP_MS` earlier and the `seq` record drops what was delivered.
-         */
-        const updatesSince = (timestamp: number): number | undefined => {
-            const from = numbered ? timestamp - UPDATES_OVERLAP_MS : timestamp;
-            return from > 0 ? from : undefined;
-        };
-        /**
-         * Whether a message read from GET /updates is new: by `seq` when it has one, else, when `byTimestamp`, by
-         * timestamp (a read with an overlap returns again what was delivered).
-         */
-        const isNewUpdate = (msg: AgentMessage, previousTimestamp: number, byTimestamp: boolean): boolean =>
-            msg.seq !== undefined
-                ? !isDeliveredBySeq(msg.seq)
-                : !byTimestamp || (msg.timestamp || 0) > previousTimestamp;
         const historyFetchStartedAt = Date.now();
         let isClosed = false;
         let currentSse: EventSource | null = null;
@@ -566,16 +528,15 @@ export class AgentsApi extends ApiTopic {
             if (isClosed || !isPolling) return;
             let polledMessages = false;
             try {
-                // Resume from the last message we handed to the caller, whether it came from
-                // history, SSE, or an earlier poll. The server returns messages with ts > since.
-                const previousMessageTimestamp = lastMessageTimestamp;
-                const recent = await this.retrieveMessages(id, updatesSince(previousMessageTimestamp));
+                // Resume from the last message we handed to the caller, whether it came from history, SSE, or an
+                // earlier poll, less the overlap. The server returns messages with ts > since, unsorted.
+                const recent = await this.retrieveMessages(id, resumeSince());
                 polledMessages = true;
                 for (const msg of recent) {
                     if (isClosed) return;
-                    if (!isNewUpdate(msg, previousMessageTimestamp, true)) continue;
+                    // Read again within the overlap: delivered already. A terminal one ended nothing new.
+                    if (!isNewDelivery(msg)) continue;
                     lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
-                    recordSeq(msg.seq);
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) return;
                     if (shouldCloseAgentRunStream(msg, id, options?.closeOnIdle)) {
@@ -667,32 +628,19 @@ export class AgentsApi extends ApiTopic {
         // 1. Fetch historical messages via GET /updates (gzip-compressed)
         try {
             if (!isClosed) {
-                const previousMessageTimestamp = since || 0;
-                const overlapped = numbered;
-                const historySince = updatesSince(previousMessageTimestamp);
-                const historical = (await this.retrieveMessages(id, historySince)).filter((msg) =>
-                    isNewUpdate(msg, previousMessageTimestamp, overlapped),
-                );
+                const historical = await this.retrieveMessages(id, since);
                 options?.onHistoryLoaded?.(historical);
                 let shouldCloseAfterHistory = false;
                 for (let index = 0; index < historical.length; index++) {
                     const msg = historical[index];
                     if (isClosed) break;
+                    delivered.isNew(msg);
                     lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
-                    recordSeq(msg.seq);
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) break;
 
                     shouldCloseAfterHistory =
                         index === historical.length - 1 && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
-                }
-                if (!isClosed && historySince === undefined) {
-                    // A read of the whole history: no message at or below its highest `seq` is missing.
-                    const highest = historical.reduce<number | undefined>(
-                        (max, msg) => (msg.seq !== undefined && (max === undefined || msg.seq > max) ? msg.seq : max),
-                        undefined,
-                    );
-                    if (highest !== undefined) advanceCheckpoint(highest);
                 }
                 if (shouldCloseAfterHistory) {
                     exit(null);
@@ -722,13 +670,9 @@ export class AgentsApi extends ApiTopic {
                 const client = this.client as VertesiaClient;
                 const streamUrl = new URL(`${client.agents.baseUrl}/${id}/stream`);
 
-                if (lastMessageTimestamp > 0) {
-                    streamUrl.searchParams.set('since', lastMessageTimestamp.toString());
-                }
-                // Only a server that numbers its messages sent a `seq`, so only such a server receives `since_seq`;
-                // `since` still covers the messages without one (streaming chunks, messages stored before `seq`).
-                if (checkpoint !== undefined) {
-                    streamUrl.searchParams.set('since_seq', checkpoint.toString());
+                const streamSince = resumeSince();
+                if (streamSince !== undefined) {
+                    streamUrl.searchParams.set('since', streamSince.toString());
                 }
                 streamUrl.searchParams.set('skipHistory', 'true');
 
@@ -772,25 +716,17 @@ export class AgentsApi extends ApiTopic {
 
                     try {
                         const compactMessage = parseMessage(ev.data);
-                        // The event's id is the server's checkpoint, which it moved before sending this event.
-                        const eventCheckpoint = parseSeqEventId(ev.lastEventId);
-                        // Already delivered, from the history or before a reconnect.
-                        if (isDeliveredBySeq(compactMessage.seq)) {
-                            if (eventCheckpoint !== undefined) advanceCheckpoint(eventCheckpoint);
-                            return;
-                        }
-                        recordSeq(compactMessage.seq);
-                        if (eventCheckpoint !== undefined) advanceCheckpoint(eventCheckpoint);
+                        const agentMessage = toAgentMessage(compactMessage, id);
+                        // The stream replays the overlap after a (re)connect: drop what was delivered, and never let a
+                        // terminal message delivered before end the stream again.
+                        if (!isNewDelivery(agentMessage)) return;
                         if (compactMessage.ts) {
                             lastMessageTimestamp = Math.max(lastMessageTimestamp, compactMessage.ts);
                         } else {
                             lastMessageTimestamp = Date.now();
                         }
 
-                        if (onMessage) {
-                            const agentMessage = toAgentMessage(compactMessage, id);
-                            onMessage(agentMessage, exit);
-                        }
+                        if (onMessage) onMessage(agentMessage, exit);
 
                         if (shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)) {
                             exit(null);

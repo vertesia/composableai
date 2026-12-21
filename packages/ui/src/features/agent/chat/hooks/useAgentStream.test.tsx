@@ -365,11 +365,12 @@ describe('useAgentStream', () => {
             ) => Promise<unknown>
         >(async (_id, onMessage, _since, _signal, options) => {
             deliver = onMessage;
-            options?.onHistoryLoaded?.([historical]);
+            const older = createMessage(AgentMessageType.UPDATE, 900, 'older replay');
+            options?.onHistoryLoaded?.([historical, older]);
             // Mirror completed-run behavior where archived events can be replayed
             // immediately, before React has rendered the history state update.
             onMessage?.(historical);
-            onMessage?.(createMessage(AgentMessageType.UPDATE, 900, 'older replay'));
+            onMessage?.(older);
             return null;
         });
         const client = createClient(streamMessages);
@@ -381,6 +382,148 @@ describe('useAgentStream', () => {
 
         act(() => deliver?.(createMessage(AgentMessageType.UPDATE, 1_100, 'live update')));
         expect(onMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps two stored messages of the same millisecond and dedupes a re-delivery by seq', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const forwarded: string[] = [];
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() =>
+            useAgentStream(client, 'agent-run-1', (message) => forwarded.push(message.message)),
+        );
+
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        const first = { ...createMessage(AgentMessageType.UPDATE, 1_000, 'first'), seq: 1 };
+        const second = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'second'), seq: 2 };
+        act(() => {
+            onStreamMessage?.(first);
+            onStreamMessage?.(second);
+            onStreamMessage?.(second);
+        });
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['first', 'second']);
+        });
+        // The second message shares the first one's timestamp but is new: it reaches onMessage once.
+        expect(forwarded).toEqual(['first', 'second']);
+    });
+
+    it('falls back to the timestamp for messages without a seq', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        act(() => {
+            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
+            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy again'));
+        });
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['legacy']);
+        });
+    });
+
+    it('forwards a message stored late with an older timestamp once, as new', async () => {
+        let deliver: ((message: AgentMessage) => void) | undefined;
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage, _since, _signal, options) => {
+            deliver = onMessage;
+            const historical = createMessage(AgentMessageType.UPDATE, 1_000, 'historical');
+            options?.onHistoryLoaded?.([historical]);
+            onMessage?.(historical);
+            return null;
+        });
+        const client = createClient(streamMessages);
+        const forwarded: string[] = [];
+        renderHook(() => useAgentStream(client, 'agent-run-1', (message) => forwarded.push(message.message)));
+        await waitFor(() => expect(deliver).toBeDefined());
+
+        const late = { ...createMessage(AgentMessageType.UPDATE, 1_050, 'late'), seq: 3 };
+        act(() => {
+            deliver?.({ ...createMessage(AgentMessageType.UPDATE, 1_100, 'live'), seq: 4 });
+            deliver?.(late);
+            // The resume overlap reads it again.
+            deliver?.(late);
+        });
+        expect(forwarded).toEqual(['live', 'late']);
+    });
+
+    it('keeps a message that reuses a seq after the run counter restarted', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        await waitFor(() => expect(onStreamMessage).toBeDefined());
+        act(() => {
+            onStreamMessage?.({ ...createMessage(AgentMessageType.ANSWER, 1_000, 'before the wait'), seq: 1 });
+            onStreamMessage?.({ ...createMessage(AgentMessageType.ANSWER, 9_000, 'after the wait'), seq: 1 });
+        });
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual([
+                'before the wait',
+                'after the wait',
+            ]);
+        });
+    });
+
+    it('keeps the newer file snapshot when an older one is delivered late', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+        const snapshot = (timestamp: number, seq: number, fileIds: string[]): AgentMessage => ({
+            ...createMessage(AgentMessageType.SYSTEM, timestamp, 'files'),
+            seq,
+            details: {
+                system_type: 'file_processing',
+                batch_id: 'batch-1',
+                files: fileIds.map((id) => ({
+                    id,
+                    name: `${id}.png`,
+                    content_type: 'image/png',
+                    size: 1,
+                    status: FileProcessingStatus.READY,
+                    started_at: timestamp,
+                })),
+                pending_count: 0,
+                ready_count: fileIds.length,
+                error_count: 0,
+            },
+        });
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        act(() => {
+            onStreamMessage?.(snapshot(1_200, 7, ['file-1', 'file-2']));
+            // Stored late, and read again by the resume overlap: an older timestamp describes an older state.
+            onStreamMessage?.(snapshot(1_100, 8, ['file-1']));
+        });
+
+        expect([...result.current.serverFileUpdates.keys()]).toEqual(['file-1', 'file-2']);
     });
 
     it('does not apply replayed file_processing snapshots to server file updates', async () => {
@@ -608,101 +751,6 @@ describe('useAgentStream', () => {
 
         await waitFor(() => {
             expect(result.current.messages.map((message) => message.message)).toEqual(['server question', 'answer']);
-        });
-    });
-
-    it('keeps two stored messages of the same millisecond and dedupes a re-delivery by seq', async () => {
-        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
-        const forwarded: string[] = [];
-        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
-            onStreamMessage = onMessage;
-            return null;
-        });
-        const client = createClient(streamMessages);
-
-        const { result } = renderHook(() =>
-            useAgentStream(client, 'agent-run-1', (message) => forwarded.push(message.message)),
-        );
-
-        await waitFor(() => {
-            expect(onStreamMessage).toBeDefined();
-        });
-
-        const first = { ...createMessage(AgentMessageType.UPDATE, 1_000, 'first'), seq: 1 };
-        const second = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'second'), seq: 2 };
-        act(() => {
-            onStreamMessage?.(first);
-            onStreamMessage?.(second);
-            onStreamMessage?.(second);
-        });
-
-        await waitFor(() => {
-            expect(result.current.messages.map((message) => message.message)).toEqual(['first', 'second']);
-        });
-        // The second message shares the first one's timestamp but is new: it reaches onMessage once.
-        expect(forwarded).toEqual(['first', 'second']);
-    });
-
-    it('falls back to the timestamp for messages without a seq', async () => {
-        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
-        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
-            onStreamMessage = onMessage;
-            return null;
-        });
-        const client = createClient(streamMessages);
-
-        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
-
-        await waitFor(() => {
-            expect(onStreamMessage).toBeDefined();
-        });
-
-        act(() => {
-            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
-            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy again'));
-        });
-
-        await waitFor(() => {
-            expect(result.current.messages.map((message) => message.message)).toEqual(['legacy']);
-        });
-    });
-
-    it("reconnects after the stream's checkpoint, not the highest seq delivered", async () => {
-        const first = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'first'), seq: 4 };
-        const second = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'second'), seq: 5 };
-        const streamMessages: StreamMessagesMock = vi
-            .fn()
-            .mockImplementationOnce(async (_id, onMessage, _since, _signal, options) => {
-                options?.onCheckpoint?.(2);
-                // Seq 3 is still on its way: the checkpoint stays at 2.
-                onMessage?.(first);
-                return null;
-            })
-            .mockImplementationOnce(async (_id, onMessage) => {
-                onMessage?.(second);
-                return null;
-            });
-        const client = createClient(streamMessages);
-
-        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
-
-        await waitFor(() => {
-            expect(result.current.messages.map((message) => message.message)).toEqual(['first']);
-        });
-
-        act(() => {
-            result.current.reconnect();
-        });
-
-        await waitFor(() => {
-            expect(streamMessages).toHaveBeenCalledTimes(2);
-        });
-        expect(streamMessages.mock.calls[0][4]?.sinceSeq).toBeUndefined();
-        expect(streamMessages.mock.calls[1][2]).toBe(1_000);
-        expect(streamMessages.mock.calls[1][4]?.sinceSeq).toBe(2);
-
-        await waitFor(() => {
-            expect(result.current.messages.map((message) => message.message)).toEqual(['first', 'second']);
         });
     });
 
@@ -1013,47 +1061,6 @@ describe('useAgentStream', () => {
         });
 
         expect(result.current.serverFileUpdates.has('file-1')).toBe(false);
-    });
-
-    it('keeps the newer file snapshot when an older one is delivered late', async () => {
-        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
-        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
-            onStreamMessage = onMessage;
-            return null;
-        });
-        const client = createClient(streamMessages);
-        const snapshot = (timestamp: number, seq: number, fileIds: string[]): AgentMessage => ({
-            ...createMessage(AgentMessageType.SYSTEM, timestamp, 'files'),
-            seq,
-            details: {
-                system_type: 'file_processing',
-                batch_id: 'batch-1',
-                files: fileIds.map((id) => ({
-                    id,
-                    name: `${id}.png`,
-                    content_type: 'image/png',
-                    size: 1,
-                    status: FileProcessingStatus.READY,
-                    started_at: timestamp,
-                })),
-                pending_count: 0,
-                ready_count: fileIds.length,
-                error_count: 0,
-            },
-        });
-
-        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
-        await waitFor(() => {
-            expect(onStreamMessage).toBeDefined();
-        });
-
-        act(() => {
-            onStreamMessage?.(snapshot(1_100, 8, ['file-1', 'file-2']));
-            // Recovered late: a lower seq, even with a later timestamp, describes an older state.
-            onStreamMessage?.(snapshot(1_200, 7, ['file-1']));
-        });
-
-        expect([...result.current.serverFileUpdates.keys()]).toEqual(['file-1', 'file-2']);
     });
 
     it('hydrates the latest historical file snapshot once and ignores its live replay', async () => {

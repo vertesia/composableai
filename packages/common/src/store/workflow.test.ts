@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
     type AgentMessage,
     AgentMessageType,
+    agentMessageIdentity,
     type CompactMessage,
     createCompactMessage,
+    DeliveredAgentMessages,
     isCompactMessage,
     isLegacyMessage,
     normalizeMessageType,
@@ -646,5 +648,38 @@ describe('CompactMessage converters', () => {
 
             expect(restored.details).toEqual(original.details);
         });
+    });
+});
+
+describe('agentMessageIdentity', () => {
+    const message = (overrides: Partial<AgentMessage>): AgentMessage => ({
+        timestamp: 1_000,
+        workflow_run_id: 'run-1',
+        type: AgentMessageType.UPDATE,
+        message: 'Working...',
+        ...overrides,
+    });
+
+    it('names a numbered message by its seq and timestamp, since the seq alone can repeat', () => {
+        expect(agentMessageIdentity(message({ seq: 3 }))).toBe('3:1000');
+        expect(agentMessageIdentity(message({ seq: 3, timestamp: 2_000 }))).not.toBe(
+            agentMessageIdentity(message({ seq: 3 })),
+        );
+    });
+
+    it('names a message without a seq by its content, and a streaming chunk not at all', () => {
+        expect(agentMessageIdentity(message({}))).toBe(agentMessageIdentity(message({})));
+        expect(agentMessageIdentity(message({ message: 'other' }))).not.toBe(agentMessageIdentity(message({})));
+        expect(agentMessageIdentity(message({ timestamp: 0, type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
+    });
+
+    it('records deliveries, and forgets those a read from since cannot return again', () => {
+        const delivered = new DeliveredAgentMessages();
+        expect(delivered.isNew(message({ seq: 1 }))).toBe(true);
+        expect(delivered.isNew(message({ seq: 1 }))).toBe(false);
+        expect(delivered.isNew(message({ seq: 2, timestamp: 5_000 }))).toBe(true);
+        delivered.prune(1_000);
+        expect(delivered.size).toBe(1);
+        expect(delivered.isNew(message({ seq: 2, timestamp: 5_000 }))).toBe(false);
     });
 });

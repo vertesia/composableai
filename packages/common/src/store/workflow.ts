@@ -306,11 +306,58 @@ export interface AgentMessage {
      * The message's position in its run, from 1, in the order the messages were stored. Assigned by the server when
      * it stores the message; absent on messages stored before it was introduced and on streaming chunks.
      *
-     * It is the message's identity within its run: unique, kept by the archive, and continued after a restart. Readers
-     * de-duplicate on it, and resume a stream after it with `since_seq` (or `Last-Event-ID`, which the server sets to
-     * it). A message without one can only be told apart by its timestamp.
+     * Together with `timestamp` it identifies the message (see `agentMessageIdentity`). It is not a resume position:
+     * the counter can restart (after a run restart, or once it expires during a long wait), and messages without one
+     * are interleaved with it; readers resume by `timestamp`.
      */
     seq?: number;
+}
+
+/**
+ * How far before the newest timestamp it has delivered a reader of a run's messages reads again when it resumes or
+ * polls. A message can be stored with a timestamp older than one already delivered (its publisher's clock, or a
+ * write that lands late), and a read of `since` = the newest timestamp would skip it; the reader instead reads this
+ * much earlier and drops what it already delivered by `agentMessageIdentity`. The same window the server reconciles a
+ * live stream over.
+ */
+export const AGENT_MESSAGE_RESUME_OVERLAP_MS = 60_000;
+
+/**
+ * The identity of a stored message, for a reader that may receive it twice: its `seq` and `timestamp` (the `seq` alone
+ * can repeat once the run's counter restarts), or, for a message without a `seq`, its timestamp, type, workstream and
+ * text. Undefined for a streaming chunk, which carries no timestamp: two identical chunks are both content.
+ */
+export function agentMessageIdentity(message: AgentMessage): string | undefined {
+    if (!message.timestamp) return undefined;
+    if (message.seq !== undefined) return `${message.seq}:${message.timestamp}`;
+    return `${message.timestamp}:${message.type}:${message.workstream_id || 'main'}:${message.message}`;
+}
+
+/**
+ * The messages a reader has delivered within the resume overlap, by `agentMessageIdentity`. `isNew` records a message
+ * and says whether it was not delivered before; `prune(since)` forgets those a read from `since` (which returns
+ * timestamps above it) cannot return again.
+ */
+export class DeliveredAgentMessages {
+    private readonly delivered = new Map<string, number>();
+
+    isNew(message: AgentMessage): boolean {
+        const identity = agentMessageIdentity(message);
+        if (identity === undefined) return true;
+        if (this.delivered.has(identity)) return false;
+        this.delivered.set(identity, message.timestamp);
+        return true;
+    }
+
+    prune(since: number): void {
+        for (const [identity, timestamp] of this.delivered) {
+            if (timestamp <= since) this.delivered.delete(identity);
+        }
+    }
+
+    get size(): number {
+        return this.delivered.size;
+    }
 }
 
 export enum AgentMessageType {
