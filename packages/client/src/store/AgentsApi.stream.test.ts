@@ -1,4 +1,4 @@
-import { type AgentMessage, AgentMessageType, type CompactMessage } from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, type CompactMessage, DeliveredAgentMessages } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from '../client.js';
 
@@ -49,15 +49,18 @@ interface Harness {
     client: VertesiaClient;
     /** `since` query value of every GET /updates call after the initial history fetch. */
     pollSince: number[];
-    setHistory: (messages: CompactMessage[]) => void;
-    setPollResponse: (handler: (since: number) => CompactMessage[]) => void;
+    setHistory: (messages: CompactMessage[] | 'error') => void;
+    /** `since` of the initial history fetch, or null when it had none. */
+    historySince: () => number | null;
+    setPollResponse: (handler: (since: number) => CompactMessage[] | Promise<CompactMessage[]>) => void;
     setRunStatus: (status: string) => void;
     issuedTokens: string[];
 }
 
 function createHarness(): Harness {
-    let history: CompactMessage[] = [];
-    let pollResponse: (since: number) => CompactMessage[] = () => [];
+    let history: CompactMessage[] | 'error' = [];
+    let historySince: number | null = null;
+    let pollResponse: (since: number) => CompactMessage[] | Promise<CompactMessage[]> = () => [];
     let runStatus = 'running';
     let historyServed = false;
     const pollSince: number[] = [];
@@ -68,12 +71,15 @@ function createHarness(): Harness {
         if (url.pathname.endsWith('/updates')) {
             if (!historyServed) {
                 historyServed = true;
+                const since = url.searchParams.get('since');
+                historySince = since === null ? null : Number(since);
+                if (history === 'error') return Response.json({ error: 'unavailable' }, { status: 500 });
                 return Response.json({ messages: history });
             }
             const since = Number(url.searchParams.get('since') ?? 0);
             pollSince.push(since);
             try {
-                return Response.json({ messages: pollResponse(since) });
+                return Response.json({ messages: await pollResponse(since) });
             } catch (err) {
                 // A thrown error carrying `status` models an HTTP error response (e.g. 404).
                 const status = (err as { status?: unknown }).status;
@@ -109,6 +115,7 @@ function createHarness(): Harness {
         setHistory: (messages) => {
             history = messages;
         },
+        historySince: () => historySince,
         setPollResponse: (handler) => {
             pollResponse = handler;
         },
@@ -393,6 +400,115 @@ describe('AgentsApi.streamMessages reconnection', () => {
         FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done again', w: 'main', ts: 130_000 });
         await settle();
         expect(settled).toBe(true);
+    });
+
+    it('delivers identical streaming chunks, which carry no identity, both', async () => {
+        const harness = createHarness();
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.STREAMING_CHUNK, m: 'ha', w: 'main' });
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.STREAMING_CHUNK, m: 'ha', w: 'main' });
+        await settle();
+        expect(received).toEqual(['ha', 'ha']);
+        abort.abort();
+        await settle();
+    });
+
+    it('does not read back before the start when nothing was delivered yet (the history failed)', async () => {
+        const harness = createHarness();
+        harness.setHistory('error');
+        const startedAt = Date.now();
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        await settle();
+        // Reading a minute back would replay what came before this reader, such as a previous attempt's COMPLETE.
+        const since = Number(new URL(FakeEventSource.urls[0]).searchParams.get('since'));
+        expect(since).toBeGreaterThanOrEqual(startedAt - 1);
+        abort.abort();
+        await settle();
+    });
+
+    it("keeps the resume position on stored messages' timestamps, not a chunk's client clock", async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        await settle();
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.STREAMING_CHUNK, m: 'chunk', w: 'main' });
+        await failCurrentConnection();
+        expect(new URL(FakeEventSource.urls[1]).searchParams.get('since')).toBe('40000');
+        abort.abort();
+        await settle();
+    });
+
+    it('discards a poll that resolves after SSE has resumed', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
+        let polls = 0;
+        harness.setPollResponse(async () => {
+            polls++;
+            if (polls === 1) return [];
+            // This read outlives its polling session: SSE is retried while it is in flight.
+            await new Promise((resolve) => setTimeout(resolve, 70_000));
+            return [{ t: AgentMessageType.UPDATE, m: 'stale poll', ts: 150_000 }];
+        });
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        // The second poll starts, then the SSE retry ends the polling session before it resolves.
+        await settle(80_000);
+        expect(polls).toBeGreaterThanOrEqual(2);
+        expect(received).toEqual(['history']);
+        abort.abort();
+        await settle();
+    });
+
+    it('continues a previous read: reads the overlap and neither repeats nor closes on a delivered terminal', async () => {
+        const harness = createHarness();
+        const delivered = new DeliveredAgentMessages();
+        const oldComplete = { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 4 };
+        delivered.isNew({
+            type: AgentMessageType.COMPLETE,
+            message: 'done',
+            workstream_id: 'main',
+            timestamp: 100_000,
+            seq: 4,
+            workflow_run_id: AGENT_RUN_ID,
+        });
+        harness.setHistory([{ t: AgentMessageType.RESTARTING, m: 'restarting', w: 'main', ts: 99_000 }, oldComplete]);
+        const received: string[] = [];
+        let settled = false;
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+            { resume: { delivered, after: 100_000 } },
+        );
+        void done.then(() => {
+            settled = true;
+        });
+        await settle();
+        expect(harness.historySince()).toBe(40_000);
+        expect(received).toEqual(['restarting']);
+        expect(settled).toBe(false);
+        abort.abort();
+        await settle();
     });
 
     it('warns on every polling failure instead of failing silently', async () => {

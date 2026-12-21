@@ -671,6 +671,8 @@ describe('agentMessageIdentity', () => {
         expect(agentMessageIdentity(message({}))).toBe(agentMessageIdentity(message({})));
         expect(agentMessageIdentity(message({ message: 'other' }))).not.toBe(agentMessageIdentity(message({})));
         expect(agentMessageIdentity(message({ timestamp: 0, type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
+        // A chunk the reader filled a timestamp in for (its own clock) is still not a stored message.
+        expect(agentMessageIdentity(message({ type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
     });
 
     it('records deliveries, and forgets those a read from since cannot return again', () => {

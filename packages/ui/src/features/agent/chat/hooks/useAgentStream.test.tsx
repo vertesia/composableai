@@ -416,7 +416,7 @@ describe('useAgentStream', () => {
         expect(forwarded).toEqual(['first', 'second']);
     });
 
-    it('falls back to the timestamp for messages without a seq', async () => {
+    it('keeps distinct messages without a seq that share a timestamp, and drops a true repeat', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
             onStreamMessage = onMessage;
@@ -433,10 +433,11 @@ describe('useAgentStream', () => {
         act(() => {
             onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
             onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy again'));
+            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
         });
 
         await waitFor(() => {
-            expect(result.current.messages.map((message) => message.message)).toEqual(['legacy']);
+            expect(result.current.messages.map((message) => message.message)).toEqual(['legacy', 'legacy again']);
         });
     });
 
@@ -610,7 +611,7 @@ describe('useAgentStream', () => {
         });
     });
 
-    it('reconnects the same agent run from the last delivered timestamp without clearing messages', async () => {
+    it('reconnects the same agent run as a continuation of the previous read, without clearing messages', async () => {
         const complete = createMessage(AgentMessageType.COMPLETE, 1_000, 'done');
         const answer = createMessage(AgentMessageType.ANSWER, 1_100, 'continued');
         const streamMessages = vi
@@ -620,10 +621,13 @@ describe('useAgentStream', () => {
                     onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
                     since?: number,
                     signal?: AbortSignal,
+                    options?: AgentRunStreamMessagesOptions,
                 ) => Promise<unknown>
             >()
             .mockImplementationOnce(async (_id, onMessage) => {
                 onMessage?.(complete);
+                // A streaming chunk's timestamp is this browser's clock: it must not move the reconnect position.
+                onMessage?.({ ...createMessage(AgentMessageType.STREAMING_CHUNK, 9_999, 'chunk') });
                 return null;
             })
             .mockImplementationOnce(async (_id, onMessage) => {
@@ -647,7 +651,12 @@ describe('useAgentStream', () => {
         });
 
         expect(streamMessages.mock.calls[0][2]).toBeUndefined();
-        expect(streamMessages.mock.calls[1][2]).toBe(1_000);
+        expect(streamMessages.mock.calls[0][4]?.resume).toBeUndefined();
+        // No caller floor: the reconnect reads the overlap before the last delivered stored message, with the SDK's
+        // record of what it delivered, instead of clamping at that message.
+        expect(streamMessages.mock.calls[1][2]).toBeUndefined();
+        expect(streamMessages.mock.calls[1][4]?.resume?.after).toBe(1_000);
+        expect(streamMessages.mock.calls[1][4]?.resume?.delivered).toBeDefined();
 
         await waitFor(() => {
             expect(result.current.messages.map((message) => message.message)).toEqual(['done', 'continued']);

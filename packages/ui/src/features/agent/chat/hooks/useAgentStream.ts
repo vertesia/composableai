@@ -4,6 +4,7 @@ import {
     AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentMessage,
     AgentMessageType,
+    agentMessageIdentity,
     type ConversationFile,
     DeliveredAgentMessages,
     type FileProcessingDetails,
@@ -133,15 +134,14 @@ function summarizeMessage(message: AgentMessage | undefined): Record<string, unk
 }
 
 /**
- * Whether the timeline already holds this message. A stored message is identified by its `seq` and timestamp, so two
- * messages stored in the same millisecond are both kept; one without a `seq` (stored before `seq` existed, or by an
- * older server) falls back to its timestamp.
+ * Whether the timeline already holds this message, by the identity readers share (`agentMessageIdentity`): `seq` and
+ * timestamp, or for a message without a `seq` its timestamp, type, workstream and text. Two different messages stored
+ * in the same millisecond are both kept.
  */
 function isInTimeline(prev: AgentMessage[], message: AgentMessage): boolean {
-    if (message.seq !== undefined) {
-        return prev.some((m) => m.seq === message.seq && m.timestamp === message.timestamp);
-    }
-    return prev.some((m) => m.timestamp === message.timestamp);
+    const identity = agentMessageIdentity(message);
+    if (identity === undefined) return false;
+    return prev.some((m) => agentMessageIdentity(m) === identity);
 }
 
 /**
@@ -285,6 +285,10 @@ export function useAgentStream(
     // message is a replay when it was delivered before, not when its timestamp is behind the cursor: a message stored
     // late with an older timestamp is new.
     const deliveredRef = useRef(new DeliveredAgentMessages());
+    // The SDK's own record of what it delivered, kept across a reconnect of the same run so the new read starts the
+    // resume overlap before the last delivered message and drops what it already delivered. Separate from
+    // `deliveredRef`: the SDK records a message before handing it over, which here would make every message a replay.
+    const streamDeliveredRef = useRef(new DeliveredAgentMessages());
     // The file-processing snapshot last applied, so that an older one delivered late never rolls the file state back.
     const appliedFileSnapshotRef = useRef<AgentMessage | undefined>(undefined);
 
@@ -360,14 +364,19 @@ export function useAgentStream(
             setServerFileUpdates(new Map());
             lastDeliveredTsRef.current = 0;
             deliveredRef.current = new DeliveredAgentMessages();
+            streamDeliveredRef.current = new DeliveredAgentMessages();
             appliedFileSnapshotRef.current = undefined;
         }
         const abortController = new AbortController();
 
-        // Resume from the last delivered message on a reconnect; fetch full history for a
-        // new conversation. The cursor is exclusive server-side (ts > since), so the prior
-        // run's terminal message is skipped on reconnect.
-        const since = isNewConversation ? undefined : lastDeliveredTsRef.current || undefined;
+        // A reconnect continues the previous read: it reads the resume overlap before the last delivered message, so a
+        // message the new attempt stored just before it is not missed, and the SDK drops what was delivered, so the
+        // prior attempt's terminal message cannot end the new stream. A new conversation fetches the full history.
+        const since = undefined;
+        const resume =
+            !isNewConversation && lastDeliveredTsRef.current > 0
+                ? { delivered: streamDeliveredRef.current, after: lastDeliveredTsRef.current }
+                : undefined;
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
@@ -437,8 +446,13 @@ export function useAgentStream(
                         source: message.details?.source,
                     });
 
-                    // Advance the reconnect cursor past every delivered message.
-                    if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
+                    // Advance the reconnect cursor past every delivered stored message. A streaming chunk's timestamp is
+                    // this browser's clock, which may be ahead of the server's.
+                    if (
+                        message.type !== AgentMessageType.STREAMING_CHUNK &&
+                        message.timestamp &&
+                        message.timestamp > lastDeliveredTsRef.current
+                    ) {
                         lastDeliveredTsRef.current = message.timestamp;
                     }
 
@@ -538,6 +552,7 @@ export function useAgentStream(
                     // Interactive conversations remain RUNNING at IDLE and must keep the
                     // subscription open so follow-up turns arrive on the same stream.
                     closeOnIdle: false,
+                    resume,
                     onHistoryLoaded: (historical) => {
                         if (abortController.signal.aborted) return;
                         const timelineMessages = historical.filter(shouldStoreTimelineMessage);
