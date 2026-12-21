@@ -1,7 +1,7 @@
 import { Button } from '@vertesia/ui/core';
 import { Env } from '@vertesia/ui/env';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     handleWidgetMessage,
     hostContextChangedNotification,
@@ -89,10 +89,13 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     const pendingLinkRef = useRef<string>(undefined);
     const linkShownAtRef = useRef(0);
     const cancelLinkRef = useRef<HTMLButtonElement>(null);
+    const linkBarRef = useRef<HTMLDivElement>(null);
     const answerLink = useCallback((open: boolean) => {
         const answer = answerLinkRef.current;
         if (!answer) return;
         answerLinkRef.current = undefined;
+        // Keyboard users go back to the widget they were in, rather than losing their place with the bar.
+        if (linkBarRef.current?.contains(document.activeElement)) iframeRef.current?.focus();
         setPendingLink(undefined);
         setHeight(latestHeightRef.current);
         // Opened from the user's own click on the host's button, in a new browsing context without an opener.
@@ -101,6 +104,10 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     }, []);
     const [initialized, setInitialized] = useState(false);
     const [failed, setFailed] = useState(false);
+    // The code block the widget failed to render, if it did. Newer input renders again.
+    const [renderFailedCode, setRenderFailedCode] = useState<string>();
+    const codeRef = useRef(code);
+    codeRef.current = code;
     const auditRef = useRef(onAudit);
     auditRef.current = onAudit;
     // The bridge belongs to the document the host wrote. If the widget navigates its frame, the new document
@@ -149,7 +156,6 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                     }
                     answerLinkRef.current = resolve;
                     pendingLinkRef.current = link;
-                    linkShownAtRef.current = Date.now();
                     setPendingLink(link);
                 }),
             onSizeChanged: ({ height: next }) => {
@@ -164,7 +170,10 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             onInitialized: () => setInitialized(true),
             onLog: (level, data) => {
                 if (level === 'error') {
-                    setFailed(true);
+                    const renderError =
+                        typeof data === 'object' && data !== null && (data as { stage?: unknown }).stage === 'render';
+                    if (renderError) setRenderFailedCode(codeRef.current);
+                    else setFailed(true);
                     Env.logger.warn('Sandboxed skill widget reported an error', {
                         widgetUrl: url,
                         dataType: typeof data,
@@ -185,8 +194,16 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                 windowCount = 0;
                 throttled = false;
             }
-            windowCount += 1;
-            if (windowCount > WIDGET_MESSAGES_PER_SECOND) {
+            // Size reports are cheap and coalesced to one layout per frame, and the last one must not be lost, so
+            // they do not count against the budget: an animated widget on a fast display sends one per frame.
+            const data: unknown = event.data;
+            const isSizeReport =
+                typeof data === 'object' &&
+                data !== null &&
+                (data as { method?: unknown }).method === 'ui/notifications/size-changed' &&
+                !('id' in data);
+            if (!isSizeReport) windowCount += 1;
+            if (!isSizeReport && windowCount > WIDGET_MESSAGES_PER_SECOND) {
                 if (!throttled) {
                     throttled = true;
                     auditRef.current({
@@ -198,7 +215,6 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                     });
                 }
                 // A dropped request is still answered, so the widget's pending call settles instead of hanging.
-                const data: unknown = event.data;
                 const id = typeof data === 'object' && data !== null ? (data as { id?: unknown }).id : undefined;
                 if (typeof id === 'number' || (typeof id === 'string' && id.length <= WIDGET_MAX_TOKEN_LENGTH)) {
                     post({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Too many messages' } });
@@ -234,6 +250,8 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     useEffect(() => {
         if (!initialized) return;
         let theme = currentHostContext().theme;
+        // The theme may have changed while the widget was loading, after `ui/initialize` gave it the old one.
+        post(hostContextChangedNotification({ theme }));
         const observer = new MutationObserver(() => {
             const next = currentHostContext().theme;
             if (next === theme) return;
@@ -255,6 +273,10 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     }, [initialized, failed, url]);
 
     // The bar takes the focus on its safe choice, so a key the user was already pressing does not open the link.
+    // The Open button's delay starts when the bar is on screen, not when the widget asked.
+    useLayoutEffect(() => {
+        if (pendingLink) linkShownAtRef.current = Date.now();
+    }, [pendingLink]);
     useEffect(() => {
         if (pendingLink) cancelLinkRef.current?.focus();
     }, [pendingLink]);
@@ -265,9 +287,11 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     }, [failed, answerLink]);
 
     if (!srcDoc || failed) return <WidgetFallback code={code} />;
+    const renderFailed = renderFailedCode !== undefined && renderFailedCode === code;
 
     return (
         <div>
+            {renderFailed && <WidgetFallback code={code} />}
             <iframe
                 ref={iframeRef}
                 title={`Widget ${language ?? ''}`.trim()}
@@ -278,11 +302,13 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                 // No powerful feature is delegated to the widget.
                 allow=""
                 className="block w-full border-0"
-                style={{ height }}
+                // A widget that failed to render this input stays loaded, hidden, to render the next one.
+                style={{ height, display: renderFailed ? 'none' : undefined }}
                 data-widget-url={url}
             />
             {pendingLink && (
                 <div
+                    ref={linkBarRef}
                     role="alertdialog"
                     aria-label={t('agent.widgetOpenLinkTitle')}
                     aria-describedby={linkUrlId}

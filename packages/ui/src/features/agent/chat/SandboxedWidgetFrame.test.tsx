@@ -45,7 +45,7 @@ describe('SandboxedWidgetFrame', () => {
         expect(posted.mock.calls[0][0]).toMatchObject({ id: 1, result: { hostContext: { theme: 'light' } } });
 
         fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
-        expect(posted).toHaveBeenLastCalledWith(
+        expect(posted).toHaveBeenCalledWith(
             {
                 jsonrpc: '2.0',
                 method: 'ui/notifications/tool-input',
@@ -164,6 +164,48 @@ describe('SandboxedWidgetFrame', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('resends the current theme once the widget has started, in case it changed while loading', () => {
+        const { posted, fromWidget } = renderFrame();
+        fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+        expect(posted).toHaveBeenCalledWith(
+            expect.objectContaining({ method: 'ui/notifications/host-context-changed', params: { theme: 'light' } }),
+            '*',
+        );
+    });
+
+    it('returns the focus to the widget when the prompt closes', async () => {
+        const { iframe, fromWidget } = renderFrame();
+        fromWidget(openLink(2));
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        });
+        expect(document.activeElement).toBe(iframe);
+    });
+
+    it('keeps the last size report even past the message budget', async () => {
+        const { iframe, fromWidget } = renderFrame();
+        for (let i = 0; i < WIDGET_MESSAGES_PER_SECOND + 5; i++) {
+            fromWidget({ jsonrpc: '2.0', id: i, method: 'tools/call', params: {} });
+        }
+        fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 321 } });
+        await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        expect(iframe.style.height).toBe('321px');
+    });
+
+    it('shows the code block when the widget fails to render this input, and retries with newer input', () => {
+        const { container, iframe, fromWidget, rerender } = renderFrame('{"a"');
+        fromWidget({
+            jsonrpc: '2.0',
+            method: 'notifications/message',
+            params: { level: 'error', data: { stage: 'render' } },
+        });
+        expect(container.querySelector('pre code')?.textContent).toBe('{"a"');
+        expect(iframe.style.display).toBe('none');
+        rerender(<SandboxedWidgetFrame url={url} code='{"a":2}' language="map" />);
+        expect(container.querySelector('pre')).toBeNull();
+        expect(container.querySelector('iframe')?.style.display).toBe('');
     });
 
     it('declines a second link while one is waiting for the user', async () => {

@@ -128,7 +128,8 @@ describe('the bootstrap', () => {
     });
 
     it('reports a widget that throws while rendering, so the host shows the code block', () => {
-        expect(html).toContain('onUncaughtError');
+        expect(html).toContain("onUncaughtError: () => log('error', { stage: 'render' })");
+        expect(html).toContain("document.addEventListener('load', reportSize, true)");
     });
 
     it('coalesces size reports to one per animation frame', () => {

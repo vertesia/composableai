@@ -181,9 +181,10 @@ try {
     if (!isComponent) throw new Error('The widget module has no default export');
     const container = document.getElementById('root');
     // React reports a widget that throws while rendering here, not to the try/catch around the first render,
-    // which only schedules the work; the host then shows the code block instead of an empty frame.
+    // which only schedules the work. The host shows the code block, and renders again when newer input arrives:
+    // a code block still streaming in can fail to parse until it is complete.
     const root = createRoot(container, {
-        onUncaughtError: (err) => log('error', 'Widget failed to render: ' + String(err && err.message ? err.message : err)),
+        onUncaughtError: () => log('error', { stage: 'render' }),
     });
     render = () => {
         if (input) root.render(createElement(Widget, { code: input.code, language: input.language }));
@@ -211,6 +212,8 @@ try {
     resizes.observe(document.body);
     resizes.observe(container);
     new MutationObserver(reportSize).observe(document.body, { childList: true, subtree: true, attributes: true });
+    // An image or other resource that finishes loading can change the extent without resizing an observed element.
+    document.addEventListener('load', reportSize, true);
     reportSize();
     notify('ui/notifications/initialized', {});
 } catch (err) {

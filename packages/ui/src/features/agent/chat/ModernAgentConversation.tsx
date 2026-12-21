@@ -852,8 +852,13 @@ export function ModernAgentConversation(props: ModernAgentConversationProps) {
             conversation
         );
     } else if (startWorkflow) {
-        // If we have startWorkflow capability but no agentRunId yet
-        return <StartWorkflowView {...props} />;
+        // If we have startWorkflow capability but no agentRunId yet. The run it starts renders inside this view, so
+        // the widget policy applies to it as well.
+        return (
+            <SkillWidgetProvider widgetIsolation={props.widgetIsolation}>
+                <StartWorkflowView {...props} />
+            </SkillWidgetProvider>
+        );
     } else {
         // Empty state
         return <EmptyState />;
