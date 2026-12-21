@@ -3,11 +3,12 @@ import type { ContentObject } from '@vertesia/common';
 import { expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
 
-const { mounts } = vi.hoisted(() => ({ mounts: { count: 0 } }));
+const { mounts, renderedUrls } = vi.hoisted(() => ({ mounts: { count: 0 }, renderedUrls: [] as string[] }));
 vi.mock('../../../media-viewer/ImagePanel.js', async () => {
     const { useEffect } = await import('react');
     return {
         ImagePanel: ({ url, onRetry }: { url?: string; onRetry?: () => void }) => {
+            renderedUrls.push(url ?? '');
             useEffect(() => {
                 mounts.count++;
             }, []);
@@ -86,4 +87,20 @@ it('loads the image again on Retry even when the URL is the same', async () => {
     await act(async () => fireEvent.click(view.getByTestId('image')));
     expect(resolveUrl).toHaveBeenCalledTimes(2);
     expect(mounts.count).toBe(before + 1);
+});
+
+it('gives the image no URL on Retry until the new one is resolved', async () => {
+    const requests: ((url: string) => void)[] = [];
+    const resolveUrl = vi.fn(() => new Promise<string>((resolve) => requests.push(resolve)));
+    const object = { id: 'object', name: 'Photo', content: { source: 'photo' } } as unknown as ContentObject;
+
+    const view = renderWithProviders(<CrossProjectImagePanel object={object} resolveUrl={resolveUrl} />);
+    await act(async () => requests[0]('first-ticket'));
+    expect(view.getByTestId('image').getAttribute('data-url')).toBe('first-ticket');
+
+    renderedUrls.length = 0;
+    await act(async () => fireEvent.click(view.getByTestId('image')));
+    await act(async () => requests[1]('second-ticket'));
+    expect(view.getByTestId('image').getAttribute('data-url')).toBe('second-ticket');
+    expect(renderedUrls).not.toContain('first-ticket');
 });

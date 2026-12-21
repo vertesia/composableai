@@ -15,7 +15,10 @@ type Resolver = (source: UniversalDocumentSource, disposition: 'inline' | 'attac
 export function CrossProjectImagePanel({ object, resolveUrl }: { object: ContentObject; resolveUrl?: Resolver }) {
     const { t } = useUITranslation();
     const [attempt, setAttempt] = useState(0);
-    const [image, setImage] = useState<{ url?: string; failed?: boolean }>({});
+    // The lookup a result belongs to: until the current one ends, the panel shows no URL, not the previous one.
+    const [image, setImage] = useState<{ object?: ContentObject; attempt?: number; url?: string; failed?: boolean }>(
+        {},
+    );
     const retry = useCallback(() => setAttempt((value) => value + 1), []);
     // Callers pass the resolver inline: a new function on a render is not a reason to look the URL up again.
     const latestResolveUrl = useRef(resolveUrl);
@@ -23,8 +26,6 @@ export function CrossProjectImagePanel({ object, resolveUrl }: { object: Content
 
     useEffect(() => {
         let active = true;
-        void attempt;
-        setImage({});
         const source: UniversalDocumentSource = {
             id: object.id,
             title: object.name,
@@ -34,10 +35,10 @@ export function CrossProjectImagePanel({ object, resolveUrl }: { object: Content
         };
         Promise.resolve(latestResolveUrl.current?.(source, 'inline')).then(
             (url) => {
-                if (active) setImage({ url });
+                if (active) setImage({ object, attempt, url });
             },
             () => {
-                if (active) setImage({ failed: true });
+                if (active) setImage({ object, attempt, failed: true });
             },
         );
         return () => {
@@ -45,7 +46,8 @@ export function CrossProjectImagePanel({ object, resolveUrl }: { object: Content
         };
     }, [object, attempt]);
 
-    if (image.failed) {
+    const current = image.object === object && image.attempt === attempt;
+    if (current && image.failed) {
         return (
             <div role="alert" className="flex flex-col items-center gap-2 p-4">
                 <p>{t('store.failedToLoadDocument')}</p>
@@ -56,5 +58,5 @@ export function CrossProjectImagePanel({ object, resolveUrl }: { object: Content
         );
     }
     // Keyed by attempt: a retry that resolves the same URL must still load the image again.
-    return <ImagePanel key={attempt} url={image.url} onRetry={retry} />;
+    return <ImagePanel key={attempt} url={current ? image.url : undefined} onRetry={retry} />;
 }
