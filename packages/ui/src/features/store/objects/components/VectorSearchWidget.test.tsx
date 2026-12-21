@@ -69,33 +69,20 @@ describe('VectorSearchWidget', () => {
         expect(onChange).not.toHaveBeenCalled();
     });
 
-    it('searches the name or the id when chosen, without embeddings, and greys out the content settings', () => {
-        const onChange = vi.fn();
-        renderWithProviders(<VectorSearchWidget onChange={onChange} refresh={0} />);
+    it('offers no target to choose: the menu holds the content settings, the name and the id are filters', () => {
+        renderWithProviders(<VectorSearchWidget onChange={vi.fn()} refresh={0} />);
         openSettings();
+        expect(screen.queryByRole('menuitemradio', { name: /^Name/ })).toBeNull();
+        expect(screen.queryByRole('menuitemradio', { name: /^ID/ })).toBeNull();
         expect(screen.getByRole('menuitemcheckbox', { name: /^Words/ }).getAttribute('data-disabled')).toBeNull();
-        fireEvent.click(screen.getByRole('menuitemradio', { name: /^Name/ }));
-        expect(screen.getByRole('menuitemcheckbox', { name: /^Words/ }).getAttribute('data-disabled')).not.toBeNull();
-        expect(new URL(window.location.href).searchParams.get('search_in')).toBe('name');
-        expect(field().getAttribute('placeholder')).toBe('Search by name');
-
-        search(' moineau ');
-        expect(onChange).toHaveBeenLastCalledWith({ name: 'moineau' });
-
-        // A change of target runs the search on screen again.
-        fireEvent.click(screen.getByRole('menuitemradio', { name: /^ID/ }));
-        expect(onChange).toHaveBeenLastCalledWith({ id: 'moineau' });
     });
 
-    it('opens an old link that filtered on the name with that text, on the name', async () => {
-        window.history.replaceState(null, '', '/?filters=name:passer%20domesticus;status:[completed]');
+    it('leaves an old link that filtered on the name to the filters', () => {
+        window.history.replaceState(null, '', '/?filters=name:passer%20domesticus');
         const onChange = vi.fn();
         renderWithProviders(<VectorSearchWidget onChange={onChange} refresh={0} />);
-
-        await waitFor(() => expect(onChange).toHaveBeenCalledWith({ name: 'passer domesticus' }));
-        expect(onChange).toHaveBeenCalledTimes(1);
-        expect(field().value).toBe('passer domesticus');
-        expect(new URL(window.location.href).searchParams.get('search_in')).toBe('name');
+        expect(field().value).toBe('');
+        expect(onChange).not.toHaveBeenCalled();
     });
 
     it('marks the gear and resets the targets and the content settings together', () => {

@@ -30,14 +30,16 @@ interface SearchTargetsMenuProps {
 /**
  * The settings of a list's search field, on a gear inside it (`ListSearchField`'s `settings`): what the text typed
  * is searched in. Checkboxes when the targets can be searched together, radio buttons when one at a time. A change
- * applies at once; the gear shows a dot while the settings differ from the defaults. Only for a list with two
- * targets or more: with one, the field's placeholder says it all.
+ * applies at once; the gear shows a dot while the settings differ from the defaults. With one target, the field's
+ * placeholder names it and the menu holds only the page's own settings (`children`); without those, no menu.
  */
 export function SearchTargetsMenu({ search, children, customized = false, onReset }: SearchTargetsMenuProps) {
     const { t } = useUITranslation();
     const { targets, multiple, selected, defaults, toggle, reset } = search;
     const targetsChanged = selected.length !== defaults.length || selected.some((value) => !defaults.includes(value));
     const changed = targetsChanged || customized;
+    const choice = targets.length > 1;
+    if (!choice && !children) return null;
 
     return (
         <DropdownMenu>
@@ -61,8 +63,8 @@ export function SearchTargetsMenu({ search, children, customized = false, onRese
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={8} className="w-80 p-1">
-                <DropdownMenuLabel className="px-3 pt-2">{t('layout.searchByHeading')}</DropdownMenuLabel>
-                {multiple ? (
+                {choice && <DropdownMenuLabel className="px-3 pt-2">{t('layout.searchByHeading')}</DropdownMenuLabel>}
+                {!choice ? null : multiple ? (
                     targets.map((target) => {
                         const checked = selected.includes(target.value);
                         return (
@@ -96,7 +98,7 @@ export function SearchTargetsMenu({ search, children, customized = false, onRese
                 )}
                 {children && (
                     <>
-                        <DropdownMenuSeparator />
+                        {choice && <DropdownMenuSeparator />}
                         {children}
                     </>
                 )}

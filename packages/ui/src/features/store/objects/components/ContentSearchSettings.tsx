@@ -31,8 +31,6 @@ export function contentSearchCustomized(selectedTypes: SearchType[], limit: numb
 }
 
 interface ContentSearchSettingsProps {
-    /** The search field looks in the content: off, the settings show but cannot change. */
-    enabled: boolean;
     selectedTypes: SearchType[];
     onToggleType: (type: SearchType, checked: boolean) => void;
     limit: number;
@@ -48,7 +46,6 @@ interface ContentSearchSettingsProps {
  * diversity of the results and how many a search by meaning returns. A change applies at once.
  */
 export function ContentSearchSettings({
-    enabled,
     selectedTypes,
     onToggleType,
     limit,
@@ -70,7 +67,7 @@ export function ContentSearchSettings({
                         key={kind.type}
                         checked={checked}
                         // At least one kind of search stays on.
-                        disabled={!enabled || (checked && selectedTypes.length === 1)}
+                        disabled={checked && selectedTypes.length === 1}
                         onCheckedChange={(value) => onToggleType(kind.type, value === true)}
                         // Keep the menu open to change several settings.
                         onSelect={(event) => event.preventDefault()}
@@ -86,7 +83,7 @@ export function ContentSearchSettings({
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem
                 checked={diversify}
-                disabled={!enabled || !searchesByMeaning}
+                disabled={!searchesByMeaning}
                 onCheckedChange={(value) => onDiversifyChange(value === true)}
                 onSelect={(event) => event.preventDefault()}
                 className="px-3 py-2"
@@ -103,7 +100,6 @@ export function ContentSearchSettings({
                     <DropdownMenuRadioItem
                         key={value}
                         value={String(value)}
-                        disabled={!enabled}
                         onSelect={(event) => event.preventDefault()}
                         className="px-3 py-2"
                     >

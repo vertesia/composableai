@@ -73,13 +73,6 @@ export class DocumentSearch implements SearchInterface {
     /** Objects the server has returned so far, before hiding — `loadMore` pages on this, not on the visible count. */
     private loadedCount = 0;
 
-    /**
-     * The id or name the search field looked in (`setScoredSearchQuery`), kept when the filters are cleared. An
-     * `id` or `name` set by a filter (a list with ID and Name filters) is a filter like the others: clearing the
-     * filters drops it.
-     */
-    private searchField: Pick<ComplexSearchQuery, 'id' | 'name'> = {};
-
     /** Incremented by every request; a response whose id is no longer current belongs to a superseded query. */
     private requestId = 0;
 
@@ -125,8 +118,7 @@ export class DocumentSearch implements SearchInterface {
 
     /** Replace the scored-search mode while preserving unrelated filters. */
     setScoredSearchQuery(query: ComplexSearchQuery) {
-        // `id`, `name`: the search field looks in the id or the name instead of the content when set to.
-        for (const field of [...SCORED_SEARCH_FIELDS, 'id', 'name'] as const) {
+        for (const field of SCORED_SEARCH_FIELDS) {
             const value = query[field];
             if (value === undefined) {
                 delete this.query[field];
@@ -134,8 +126,6 @@ export class DocumentSearch implements SearchInterface {
                 (this.query[field] as typeof value) = value;
             }
         }
-
-        this.searchField = { id: query.id, name: query.name };
 
         if (query.limit !== undefined) {
             this.limit = query.limit;
@@ -145,15 +135,12 @@ export class DocumentSearch implements SearchInterface {
 
     clearFilters(autoSearch: boolean = true) {
         // Preserve search-related fields when clearing filters
-        const { parent, id, name, limit, all_revisions } = this.query;
+        const { parent, limit, all_revisions } = this.query;
         const query: ComplexSearchQuery = { parent };
         for (const field of SCORED_SEARCH_FIELDS) {
             const value = this.query[field];
             if (value !== undefined) (query[field] as typeof value) = value;
         }
-        // The id or name the search field looked in stays; one set by a filter goes with the other filters.
-        if (id !== undefined && id === this.searchField.id) query.id = id;
-        if (name !== undefined && name === this.searchField.name) query.name = name;
         if (limit !== undefined) query.limit = limit;
         if (all_revisions !== undefined) query.all_revisions = all_revisions;
         this.query = query;

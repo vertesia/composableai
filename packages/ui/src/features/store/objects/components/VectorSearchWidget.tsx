@@ -27,35 +27,21 @@ interface VectorSearchWidgetProps {
     searchTypes?: (keyof typeof SearchTypes)[];
 }
 
-/** What the search field looks in: one at a time, the server cannot combine them. */
-type ObjectSearchTarget = 'content' | 'name' | 'id';
-
 const embeddingTypes = Object.values(SupportedEmbeddingTypes);
 
 /**
- * The search field of the objects: in their content (by words, meaning, images, properties), their name or their
- * id, one at a time (`SearchTargetsMenu`, kept in the URL). An old link that filtered on the id or the name
- * (`?filters=name:…`) opens with that text in the field, on that target.
+ * The search field of the objects, in their content (by words, meaning, images, properties), set on its gear
+ * (`SearchTargetsMenu`). The name and the id are filters (ID, Name), which combine with it.
  */
 export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }: VectorSearchWidgetProps) {
     const { client, project } = useUserSession();
     const { t } = useUITranslation();
     const toast = useToast();
 
-    const targets = useMemo<SearchTarget[]>(
-        () => [
-            { value: 'content', label: t('store.searchTargetContent'), hint: t('store.searchTargetContentHint') },
-            { value: 'name', label: t('store.searchTargetName'), hint: t('store.searchTargetNameHint') },
-            { value: 'id', label: t('store.searchTargetId'), hint: t('store.searchTargetIdHint') },
-        ],
-        [t],
-    );
+    const targets = useMemo<SearchTarget[]>(() => [{ value: 'content', label: t('store.searchTargetContent') }], [t]);
+    // One target: the menu holds the settings of the search in the content, the placeholder names it.
     const textTargets = useSearchTargets({ targets, multiple: false });
-    const target = textTargets.selected[0] as ObjectSearchTarget;
-
-    // An old link's ID or Name filter, read once before the filter bar drops it from the URL.
-    const [legacy] = useState(readLegacyFilter);
-    const [searchText, setSearchText] = useState<string | undefined>(legacy?.text);
+    const [searchText, setSearchText] = useState<string | undefined>(undefined);
     const [config, setConfig] = useState<ProjectConfiguration | undefined>(undefined);
     const isReady = !!project && (!!config?.embeddings.text || !!config?.embeddings.image);
     const [status, setStatus] = useState<string | undefined>(undefined);
@@ -115,14 +101,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
 
     const fireSearch = () => {
         const text = searchText?.trim();
-        if (!text) return;
-        // The name and the id need no embeddings: they work before the project has any.
-        if (target === 'name' || target === 'id') {
-            onChange({ [target]: text });
-            activeSearchRef.current = true;
-            return;
-        }
-        if (!isReady) return;
+        if (!text || !isReady) return;
         const query: ComplexSearchQuery = {
             vector: vectorSearchEnabled
                 ? {
@@ -154,28 +133,13 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
     fireSearchRef.current = fireSearch;
 
     // A change of settings applies at once to the search on screen: no "Apply" step.
-    const settingsKey = `${target}|${selectedTypes.join(',')}|${limit}|${diversify}`;
+    const settingsKey = `${selectedTypes.join(',')}|${limit}|${diversify}`;
     const previousSettingsKey = useRef(settingsKey);
     useEffect(() => {
         if (previousSettingsKey.current === settingsKey) return;
         previousSettingsKey.current = settingsKey;
         if (activeSearchRef.current) fireSearchRef.current();
     }, [settingsKey]);
-
-    // An old link's filter: first its target, then its search, once. After the effect above, which sees the change
-    // of target before any search is on screen, so the search runs once.
-    const legacyRef = useRef(legacy);
-    const { toggle } = textTargets;
-    useEffect(() => {
-        const pending = legacyRef.current;
-        if (!pending) return;
-        if (target !== pending.target) {
-            toggle(pending.target, true);
-            return;
-        }
-        legacyRef.current = undefined;
-        fireSearchRef.current();
-    }, [target, toggle]);
 
     return (
         <ListSearchField
@@ -185,7 +149,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
             onClear={clearSearch}
             placeholder={textTargets.placeholder}
             isLoading={isLoading}
-            submitDisabled={target === 'content' && !isReady}
+            submitDisabled={!isReady}
             settings={
                 <SearchTargetsMenu
                     search={textTargets}
@@ -193,7 +157,6 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
                     onReset={resetContentSettings}
                 >
                     <ContentSearchSettings
-                        enabled={target === 'content'}
                         selectedTypes={selectedTypes}
                         onToggleType={toggleType}
                         limit={limit}
@@ -205,20 +168,4 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
             }
         />
     );
-}
-
-/** `?filters=id:…` or `?filters=name:…` from a link made when the ID and Name were filters: the text and target. */
-function readLegacyFilter(): { target: 'name' | 'id'; text: string } | undefined {
-    const param = new URLSearchParams(window.location.search).get('filters');
-    if (!param) return undefined;
-    for (const pair of param.split(';')) {
-        const separator = pair.indexOf(':');
-        if (separator === -1) continue;
-        const name = decodeURIComponent(pair.slice(0, separator));
-        if (name !== 'id' && name !== 'name') continue;
-        const raw = pair.slice(separator + 1).replace(/^\[|\]$/g, '');
-        const text = decodeURIComponent(raw.split(',')[0] ?? '').trim();
-        if (text) return { target: name, text };
-    }
-    return undefined;
 }

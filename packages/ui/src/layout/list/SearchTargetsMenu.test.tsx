@@ -54,6 +54,21 @@ describe('SearchTargetsMenu', () => {
         expect(new URL(window.location.href).searchParams.get('search_in')).toBe('model');
     });
 
+    it('with one target, holds only the page settings, and is not shown without them', () => {
+        function Single({ settings }: { settings: boolean }) {
+            const search = useSearchTargets({ targets: targets.slice(0, 1), multiple: false });
+            return <SearchTargetsMenu search={search}>{settings ? <p>Page settings</p> : undefined}</SearchTargetsMenu>;
+        }
+        renderWithProviders(<Single settings={false} />);
+        expect(screen.queryByRole('button', { name: /Search settings/ })).toBeNull();
+        cleanup();
+        renderWithProviders(<Single settings />);
+        open();
+        expect(screen.queryByRole('menuitemradio')).toBeNull();
+        expect(screen.queryByText('Search by')).toBeNull();
+        expect(screen.getByText('Page settings')).toBeTruthy();
+    });
+
     it('opens on the targets a link names', () => {
         window.history.replaceState(null, '', '/?search_in=tags');
         renderWithProviders(<Field multiple={false} />);

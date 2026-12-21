@@ -302,8 +302,7 @@ export function DocumentSearchResults({
             // Ranked by relevance, which the order of the rows shows: no score column.
             search.setScoredSearchQuery(query);
             settleSearch(search.search(), 'Vector search failed:');
-        } else if (query?.full_text || query?.id || query?.name) {
-            // `setScoredSearchQuery` replaces the whole search: a search by id or name drops the text search, and back.
+        } else if (query?.full_text) {
             search.setScoredSearchQuery(query);
             settleSearch(search.search(), 'Text search failed:');
         } else if (query === undefined) {
@@ -312,8 +311,6 @@ export function DocumentSearchResults({
             if (isReady) {
                 delete search.query.vector;
                 delete search.query.full_text;
-                delete search.query.id;
-                delete search.query.name;
                 settleSearch(search.search(), 'Search reset failed:');
             }
         }
@@ -328,12 +325,12 @@ export function DocumentSearchResults({
 
     // Use DocumentsFacetsNav hooks for cleaner organization
     const documentFilterGroups = useDocumentFilterGroups(facets);
-    // The id and the name are targets of the search field, not filters. Types belong to each project: across
-    // projects, filtering by type has no meaning.
+    // The search field looks in the content; the ID and Name filters look in the id or the name alone, and combine
+    // with it. Types belong to each project: across projects, filtering by type has no meaning.
     const crossProject = scope === 'withShared' || scope === 'sharedOnly';
-    const filterGroups = documentFilterGroups.filter(
-        (group) => group.name !== 'id' && group.name !== 'name' && !(crossProject && group.name === 'types'),
-    );
+    const filterGroups = crossProject
+        ? documentFilterGroups.filter((group) => group.name !== 'types')
+        : documentFilterGroups;
     const handleFilterLogic = useDocumentFilterHandler(facetSearch);
 
     const handleFilterChange: React.Dispatch<React.SetStateAction<BaseFilter[]>> = (value) => {

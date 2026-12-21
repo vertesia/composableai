@@ -75,31 +75,15 @@ describe('DocumentSearch', () => {
         expect(typeOnly?.[0]).toMatchObject({ query: { status: ['ready'] }, facets: [{ name: 'type' }] });
     });
 
-    it('keeps the id looked up by the search field when the filters are cleared, but not an ID filter', () => {
+    it('keeps the text searched when the filters are cleared, and drops the ID and Name filters', () => {
         const search = new DocumentSearch(createClient(() => Promise.resolve({ results: [] })));
 
-        search.setScoredSearchQuery({ id: '6af775ba7851fad18bb60975' });
-        search.query.status = ['completed'];
-        search.clearFilters(false);
-        expect(search.query).toEqual({ id: '6af775ba7851fad18bb60975' });
-
-        // A new text search replaces the id lookup.
         search.setScoredSearchQuery({ full_text: 'moineau' });
-        search.query.id = 'aaaaaaaaaaaaaaaaaaaaaaaa'; // set by an ID filter
+        search.query.id = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+        search.query.name = 'passer';
+        search.query.status = ['completed'];
         search.clearFilters(false);
         expect(search.query).toEqual({ full_text: 'moineau' });
-    });
-
-    it('keeps the name searched by the search field when the filters are cleared, and drops it for another search', () => {
-        const search = new DocumentSearch(createClient(() => Promise.resolve({ results: [] })));
-
-        search.setScoredSearchQuery({ name: 'passer' });
-        search.query.status = ['completed'];
-        search.clearFilters(false);
-        expect(search.query).toEqual({ name: 'passer' });
-
-        search.setScoredSearchQuery({ id: '6af775ba7851fad18bb60975' });
-        expect(search.query).toEqual({ id: '6af775ba7851fad18bb60975' });
     });
 
     it('clears stale vector search when switching to full-text only', () => {
