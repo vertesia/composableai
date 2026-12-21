@@ -436,6 +436,7 @@
     "filter.from": "시작:",
     "filter.noAvailableFilters": "사용 가능한 필터가 없습니다",
     "filter.noResultsFound": "결과를 찾을 수 없습니다.",
+    "filter.noValues": "이 결과에는 값이 없습니다",
     "filter.removeFilter": "{{name}} 필터 제거",
     "filter.selectRange": "범위 선택",
     "filter.selectedCount": "{{count}}개 선택됨",

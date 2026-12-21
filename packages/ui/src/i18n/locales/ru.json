@@ -452,6 +452,7 @@
     "filter.from": "От:",
     "filter.noAvailableFilters": "Нет доступных фильтров",
     "filter.noResultsFound": "Результаты не найдены.",
+    "filter.noValues": "В этих результатах нет значений",
     "filter.removeFilter": "Удалить фильтр «{{name}}»",
     "filter.selectRange": "Выбрать диапазон",
     "filter.selectedCount": "Выбрано: {{count}}",

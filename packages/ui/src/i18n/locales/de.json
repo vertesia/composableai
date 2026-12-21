@@ -436,6 +436,7 @@
     "filter.from": "Von:",
     "filter.noAvailableFilters": "Keine verfügbaren Filter",
     "filter.noResultsFound": "Keine Ergebnisse gefunden.",
+    "filter.noValues": "Kein Wert in diesen Ergebnissen",
     "filter.removeFilter": "Filter {{name}} entfernen",
     "filter.selectRange": "Bereich auswählen",
     "filter.selectedCount": "{{count}} ausgewählt",

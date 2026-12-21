@@ -50,6 +50,33 @@ describe('DataTable', () => {
         expect(frame?.firstElementChild?.getAttribute('data-slot')).toBe('data-table');
     });
 
+    it('keeps the main column readable: the minimum width grows with the columns of set widths', () => {
+        // jsdom lays nothing out: each set-width header is given its width by hand.
+        const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return this.tagName === 'TH' && this.dataset.fill === undefined ? 300 : 0;
+        });
+        try {
+            const { container } = render(
+                <DataTable>
+                    <DataTableHeader>
+                        <DataTableRow>
+                            <DataTableHead fill>Workflow</DataTableHead>
+                            <DataTableHead width="status">Outcome</DataTableHead>
+                            <DataTableHead>Type</DataTableHead>
+                            <DataTableHead width="date">Started</DataTableHead>
+                        </DataTableRow>
+                    </DataTableHeader>
+                </DataTable>,
+            );
+            const table = container.querySelector<HTMLElement>('[data-slot=data-table]');
+            expect(table?.style.minWidth).toBe('max(54rem, 900px + 16rem)');
+        } finally {
+            offsetWidth.mockRestore();
+        }
+    });
+
     it('passes the shift key of a click on a row box, without clicking the row', () => {
         const onRowClick = vi.fn();
         const onChange = vi.fn((event: React.ChangeEvent<HTMLInputElement>) => {

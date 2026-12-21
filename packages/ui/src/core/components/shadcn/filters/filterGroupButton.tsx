@@ -1,10 +1,10 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '../dropdown';
 import { DynamicLabel } from './DynamicLabel';
 import { useFilterContext } from './filterBar';
 import { FilterTrigger } from './filterTrigger';
-import type { FilterGroupOption, FilterOption } from './types';
+import type { FilterGroup, FilterGroupOption, FilterOption } from './types';
 
 interface FilterGroupButtonProps {
     /** The `name` of a select filter group of the surrounding `FilterProvider`. */
@@ -17,12 +17,17 @@ interface FilterGroupButtonProps {
  * button shows it ("Status: completed"), or how many when there are several ("Status: 2").
  *
  * The group then leaves `FilterBtn` and `FilterBar`, so it is never offered or shown twice.
- * Renders nothing while the group has no values (facets not loaded yet).
+ * Renders nothing until the group has had values (facets not loaded yet). Once shown it stays, even when the
+ * results hold no value for it (another filter left none): its menu says so, and the toolbar does not change.
  */
 export function FilterGroupButton({ name }: FilterGroupButtonProps) {
     const { filters, setFilters, filterGroups, registerOwnButton } = useFilterContext();
     const { t } = useUITranslation();
-    const group = filterGroups.find((g) => g.name === name);
+    const current = filterGroups.find((g) => g.name === name);
+    // The group as last seen with values: results without any drop it, or empty it, but the button stays.
+    const lastWithValues = useRef<FilterGroup | undefined>(undefined);
+    if (current?.options?.length) lastWithValues.current = current;
+    const group = lastWithValues.current && { ...lastWithValues.current, options: current?.options ?? [] };
 
     useEffect(() => registerOwnButton(name), [name, registerOwnButton]);
 
@@ -39,7 +44,7 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
         ...selected.filter((item) => !group?.options?.some((option) => option.value === item.value)),
     ];
 
-    if (!group || options.length === 0) return null;
+    if (!group) return null;
 
     const toggle = (option: FilterGroupOption, checked: boolean) => {
         const item: FilterOption = { value: option.value, label: option.label };
@@ -100,6 +105,7 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
                 sideOffset={8}
                 className="max-h-80 min-w-56 max-w-80 overflow-y-auto p-1"
             >
+                {options.length === 0 && <p className="px-3 py-2 text-sm text-muted">{t('filter.noValues')}</p>}
                 {options.map((option) => (
                     <DropdownMenuCheckboxItem
                         key={option.value}

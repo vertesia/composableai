@@ -438,6 +438,7 @@
     "filter.from": "Desde:",
     "filter.noAvailableFilters": "No hay filtros disponibles",
     "filter.noResultsFound": "No se encontraron resultados.",
+    "filter.noValues": "Ningún valor en estos resultados",
     "filter.removeFilter": "Quitar el filtro {{name}}",
     "filter.selectRange": "Seleccionar rango",
     "filter.selectedCount": "{{count}} seleccionados",

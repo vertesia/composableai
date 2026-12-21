@@ -50,6 +50,25 @@ describe('FilterGroupButton', () => {
         expect(screen.queryAllByText(/^Status/)).toHaveLength(1);
     });
 
+    it('renders nothing before its group has had values, then stays when the results leave it none', () => {
+        const button = (filterGroups: FilterGroup[]) => (
+            <FilterProvider filters={[]} setFilters={vi.fn()} filterGroups={filterGroups} inModal>
+                <FilterGroupButton name="status" />
+            </FilterProvider>
+        );
+        const { rerender } = render(button([]));
+        expect(screen.queryByRole('button', { name: 'Status' })).toBeNull();
+
+        rerender(button(groups));
+        expect(screen.getByRole('button', { name: 'Status' })).toBeTruthy();
+
+        // No results: the facets drop the group, or empty it. The toolbar keeps the button.
+        rerender(button([]));
+        expect(screen.getByRole('button', { name: 'Status' })).toBeTruthy();
+        rerender(button([{ ...groups[0], options: [] }]));
+        expect(screen.getByRole('button', { name: 'Status' })).toBeTruthy();
+    });
+
     it('says how many values when there are several', () => {
         renderWith([
             {

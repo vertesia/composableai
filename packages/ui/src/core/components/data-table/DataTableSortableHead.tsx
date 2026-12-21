@@ -60,6 +60,8 @@ export function DataTableSortableHead({
             scope="col"
             aria-sort={direction}
             data-slot="data-table-head"
+            // The table keeps this column a minimum width (`DataTable`).
+            data-fill={fill || undefined}
             className={cn(
                 'h-10 whitespace-nowrap px-4 text-start align-middle font-normal text-muted shadow-[inset_0_-1px_0_var(--border)]',
                 // The table is laid out from its header: a set width holds, the filling column takes the rest.

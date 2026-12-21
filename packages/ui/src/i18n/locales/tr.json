@@ -436,6 +436,7 @@
     "filter.from": "Başlangıç:",
     "filter.noAvailableFilters": "Kullanılabilir filtre yok",
     "filter.noResultsFound": "Sonuç bulunamadı.",
+    "filter.noValues": "Bu sonuçlarda değer yok",
     "filter.removeFilter": "{{name}} filtresini kaldır",
     "filter.selectRange": "Aralık seçin",
     "filter.selectedCount": "{{count}} seçili",

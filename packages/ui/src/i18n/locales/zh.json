@@ -436,6 +436,7 @@
     "filter.from": "从：",
     "filter.noAvailableFilters": "没有可用的筛选条件",
     "filter.noResultsFound": "未找到结果。",
+    "filter.noValues": "这些结果中没有值",
     "filter.removeFilter": "移除 {{name}} 筛选",
     "filter.selectRange": "选择范围",
     "filter.selectedCount": "已选择 {{count}} 个",

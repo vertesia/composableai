@@ -436,6 +436,7 @@
     "filter.from": "開始：",
     "filter.noAvailableFilters": "利用可能なフィルターがありません",
     "filter.noResultsFound": "結果が見つかりません。",
+    "filter.noValues": "この結果に値はありません",
     "filter.removeFilter": "{{name}} フィルターを削除",
     "filter.selectRange": "範囲を選択",
     "filter.selectedCount": "{{count}} 件選択",

@@ -511,6 +511,7 @@
     "filter.from": "From:",
     "filter.noAvailableFilters": "No available filters",
     "filter.noResultsFound": "No results found.",
+    "filter.noValues": "No value in these results",
     "filter.removeFilter": "Remove {{name}} filter",
     "filter.selectRange": "Select range",
     "filter.selectedCount": "{{count}} selected",

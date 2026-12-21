@@ -468,6 +468,7 @@
     "filter.from": "من:",
     "filter.noAvailableFilters": "لا توجد عوامل تصفية متاحة",
     "filter.noResultsFound": "لم يتم العثور على نتائج.",
+    "filter.noValues": "لا توجد قيمة في هذه النتائج",
     "filter.removeFilter": "إزالة عامل التصفية {{name}}",
     "filter.selectRange": "اختر نطاقاً",
     "filter.selectedCount": "{{count}} محدد",

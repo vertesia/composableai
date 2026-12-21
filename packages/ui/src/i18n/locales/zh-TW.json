@@ -436,6 +436,7 @@
     "filter.from": "從：",
     "filter.noAvailableFilters": "沒有可用的篩選條件",
     "filter.noResultsFound": "未找到結果。",
+    "filter.noValues": "這些結果中沒有值",
     "filter.removeFilter": "移除 {{name}} 篩選",
     "filter.selectRange": "選擇範圍",
     "filter.selectedCount": "已選取 {{count}} 個",
