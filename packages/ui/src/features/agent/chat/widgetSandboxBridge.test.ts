@@ -15,7 +15,7 @@ function makeHost(): WidgetBridgeHost {
     return {
         widgetUrl,
         hostContext: () => ({ theme: 'dark', locale: 'en' }),
-        openLink: vi.fn(() => true),
+        openLink: vi.fn(async () => true),
         onSizeChanged: vi.fn(),
         onInitialized: vi.fn(),
         onLog: vi.fn(),
@@ -57,24 +57,26 @@ describe('handleWidgetMessage', () => {
         },
     );
 
-    it('opens an https link through the host', () => {
+    it('asks the host to open an https link, and answers once the user has agreed', async () => {
         const host = makeHost();
-        const { response } = handleWidgetMessage(
+        const { response, deferred } = handleWidgetMessage(
             { jsonrpc: '2.0', id: 2, method: 'ui/open-link', params: { url: 'https://example.test/a?b=c' } },
             host,
         );
         expect(host.openLink).toHaveBeenCalledWith('https://example.test/a?b=c');
-        expect(response).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
+        expect(response).toBeUndefined();
+        expect((await deferred)?.response).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
     });
 
-    it('answers an error, and audits a refusal, when the host declines to open the link', () => {
-        const host = { ...makeHost(), openLink: vi.fn(() => false) };
-        const { response, audit } = handleWidgetMessage(
+    it('answers an error, and audits a refusal, when the user declines the link', async () => {
+        const host = { ...makeHost(), openLink: vi.fn(async () => false) };
+        const { deferred } = handleWidgetMessage(
             { jsonrpc: '2.0', id: 3, method: 'ui/open-link', params: { url: 'https://example.test/' } },
             host,
         );
-        expect(response).toMatchObject({ id: 3, error: { code: -32000 } });
-        expect(audit).toMatchObject({ allowed: false, reason: 'declined by the host' });
+        const answered = await deferred;
+        expect(answered?.response).toMatchObject({ id: 3, error: { code: -32000 } });
+        expect(answered?.audit).toMatchObject({ allowed: false, reason: 'declined' });
     });
 
     it.each(['javascript:alert(1)', 'data:text/html,<script>1</script>', 'not a url', 42])(

@@ -1,4 +1,6 @@
+import { Button } from '@vertesia/ui/core';
 import { Env } from '@vertesia/ui/env';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     handleWidgetMessage,
@@ -19,7 +21,7 @@ import { buildWidgetSandboxDocument, readHostImportMap, readHostStyles } from '.
  * so it cannot read Studio's storage (the Firebase session in IndexedDB, localStorage), cookies or DOM, and
  * cannot import the page's signed-in modules. Without `allow-popups`, `allow-top-navigation`,
  * `allow-forms` and `allow-modals` it cannot open windows, navigate Studio, submit forms or block the page
- * with dialogs; links go through the host's `ui/open-link`.
+ * with dialogs; links go through the host's `ui/open-link`, which asks the user first.
  */
 export const WIDGET_SANDBOX_FLAGS = 'allow-scripts';
 
@@ -44,6 +46,12 @@ function currentHostContext(): WidgetHostContext {
  */
 export const WIDGET_MESSAGES_PER_SECOND = 60;
 
+/**
+ * How long the link bar ignores its Open button after it appears. The widget picks the moment the bar shows,
+ * so without this it could show the bar under a click the user was already making.
+ */
+export const WIDGET_LINK_CONFIRM_DELAY_MS = 500;
+
 /** Host-defined, bounded log fields: never the widget's own payloads, which may echo the code block. */
 function defaultAudit(event: WidgetBridgeAuditEvent) {
     if (!event.allowed) {
@@ -61,8 +69,25 @@ function defaultAudit(event: WidgetBridgeAuditEvent) {
  * `postMessage` bridge in `widgetSandboxBridge.ts`.
  */
 export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAudit }: SandboxedWidgetFrameProps) {
+    const { t } = useUITranslation();
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const [height, setHeight] = useState(0);
+    // The link the widget asked to open, waiting for the user's answer. One at a time: a request that comes
+    // while one is waiting is declined, so a widget cannot queue up prompts.
+    const [pendingLink, setPendingLink] = useState<string>();
+    const answerLinkRef = useRef<(opened: boolean) => void>(undefined);
+    const pendingLinkRef = useRef<string>(undefined);
+    const linkShownAtRef = useRef(0);
+    const cancelLinkRef = useRef<HTMLButtonElement>(null);
+    const answerLink = useCallback((open: boolean) => {
+        const answer = answerLinkRef.current;
+        if (!answer) return;
+        answerLinkRef.current = undefined;
+        setPendingLink(undefined);
+        // Opened from the user's own click on the host's button, in a new browsing context without an opener.
+        if (open) window.open(pendingLinkRef.current, '_blank', 'noopener,noreferrer');
+        answer(open);
+    }, []);
     const [initialized, setInitialized] = useState(false);
     const [failed, setFailed] = useState(false);
     const auditRef = useRef(onAudit);
@@ -103,13 +128,19 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         const host: WidgetBridgeHost = {
             widgetUrl: url,
             hostContext: currentHostContext,
-            // Only a link the user asked for from the widget opens: the frame must hold the focus, which a
-            // click inside it gives and a click elsewhere in the page takes away.
-            openLink: (link) => {
-                if (document.activeElement !== iframeRef.current) return false;
-                window.open(link, '_blank', 'noopener,noreferrer');
-                return true;
-            },
+            // The widget cannot prove the user chose a link, so the user confirms it in the host's own bar,
+            // which shows the URL that will open.
+            openLink: (link) =>
+                new Promise<boolean>((resolve) => {
+                    if (answerLinkRef.current) {
+                        resolve(false);
+                        return;
+                    }
+                    answerLinkRef.current = resolve;
+                    pendingLinkRef.current = link;
+                    linkShownAtRef.current = Date.now();
+                    setPendingLink(link);
+                }),
             onSizeChanged: ({ height: next }) => {
                 pendingHeight = next;
                 frame ??= requestAnimationFrame(() => {
@@ -161,16 +192,23 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                 }
                 return;
             }
-            const { response, audit } = handleWidgetMessage(event.data, host);
+            const { response, audit, deferred } = handleWidgetMessage(event.data, host);
             auditRef.current(audit);
             if (response) post(response);
+            // A request waiting on the user (a link) is answered once they have.
+            void deferred?.then((answered) => {
+                auditRef.current(answered.audit);
+                post(answered.response);
+            });
         };
         window.addEventListener('message', listener);
         return () => {
             window.removeEventListener('message', listener);
             if (frame !== undefined) cancelAnimationFrame(frame);
+            // A prompt does not outlive the bridge that asked for it.
+            answerLink(false);
         };
-    }, [url, post]);
+    }, [url, post, answerLink]);
 
     // MCP Apps: nothing is sent to the view before it reports `ui/notifications/initialized`.
     useEffect(() => {
@@ -194,22 +232,58 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     }, [initialized, post]);
 
     // A widget that cannot run shows the block's own content, so the answer stays readable.
+    // The bar takes the focus on its safe choice, so a key the user was already pressing does not open the link.
+    useEffect(() => {
+        if (pendingLink) cancelLinkRef.current?.focus();
+    }, [pendingLink]);
+
+    // A widget that failed or was removed takes its pending prompt with it.
+    useEffect(() => {
+        if (failed) answerLink(false);
+    }, [failed, answerLink]);
+
     if (!srcDoc || failed) return <WidgetFallback code={code} />;
 
     return (
-        <iframe
-            ref={iframeRef}
-            title={`Widget ${language ?? ''}`.trim()}
-            sandbox={WIDGET_SANDBOX_FLAGS}
-            srcDoc={srcDoc}
-            onLoad={onFrameLoad}
-            referrerPolicy="no-referrer"
-            // No powerful feature is delegated to the widget.
-            allow=""
-            className="block w-full border-0"
-            style={{ height }}
-            data-widget-url={url}
-        />
+        <div>
+            <iframe
+                ref={iframeRef}
+                title={`Widget ${language ?? ''}`.trim()}
+                sandbox={WIDGET_SANDBOX_FLAGS}
+                srcDoc={srcDoc}
+                onLoad={onFrameLoad}
+                referrerPolicy="no-referrer"
+                // No powerful feature is delegated to the widget.
+                allow=""
+                className="block w-full border-0"
+                style={{ height }}
+                data-widget-url={url}
+            />
+            {pendingLink && (
+                <div
+                    role="alertdialog"
+                    aria-label={t('agent.widgetOpenLinkTitle')}
+                    className="mt-1 flex flex-wrap items-center gap-2 rounded border border-attention bg-attention p-2 text-sm text-attention"
+                >
+                    <span>{t('agent.widgetOpenLinkPrompt')}</span>
+                    <code className="min-w-0 flex-1 break-all text-foreground" dir="ltr">
+                        {pendingLink}
+                    </code>
+                    <Button ref={cancelLinkRef} size="sm" variant="outline" onClick={() => answerLink(false)}>
+                        {t('agent.widgetOpenLinkCancel')}
+                    </Button>
+                    <Button
+                        size="sm"
+                        onClick={() => {
+                            if (Date.now() - linkShownAtRef.current < WIDGET_LINK_CONFIRM_DELAY_MS) return;
+                            answerLink(true);
+                        }}
+                    >
+                        {t('agent.widgetOpenLinkConfirm')}
+                    </Button>
+                </div>
+            )}
+        </div>
     );
 }
 

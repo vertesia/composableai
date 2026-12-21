@@ -1,6 +1,11 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SandboxedWidgetFrame, WIDGET_MESSAGES_PER_SECOND, WIDGET_SANDBOX_FLAGS } from './SandboxedWidgetFrame';
+import {
+    SandboxedWidgetFrame,
+    WIDGET_LINK_CONFIRM_DELAY_MS,
+    WIDGET_MESSAGES_PER_SECOND,
+    WIDGET_SANDBOX_FLAGS,
+} from './SandboxedWidgetFrame';
 import type { WidgetBridgeAuditEvent } from './widgetSandboxBridge';
 
 const url = 'https://tools.example.test/widgets/map.js';
@@ -84,19 +89,53 @@ describe('SandboxedWidgetFrame', () => {
         ]);
     });
 
-    it('opens links in a new window without an opener when the widget has the focus', () => {
-        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-        const { iframe, fromWidget } = renderFrame();
-        iframe.focus();
-        fromWidget({ jsonrpc: '2.0', id: 2, method: 'ui/open-link', params: { url: 'https://example.test/' } });
-        expect(open).toHaveBeenCalledWith('https://example.test/', '_blank', 'noopener,noreferrer');
+    const openLink = (id: number, link = 'https://example.test/') => ({
+        jsonrpc: '2.0',
+        id,
+        method: 'ui/open-link',
+        params: { url: link },
     });
 
-    it('does not open a link the user did not ask for from the widget', () => {
+    it('opens a link only once the user confirms it in the host bar, which shows the URL', async () => {
         const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-        const { fromWidget } = renderFrame();
-        fromWidget({ jsonrpc: '2.0', id: 2, method: 'ui/open-link', params: { url: 'https://example.test/' } });
+        const { posted, fromWidget } = renderFrame();
+        fromWidget(openLink(2, 'https://example.test/page'));
         expect(open).not.toHaveBeenCalled();
+        expect(posted).not.toHaveBeenCalled();
+        expect(screen.getByRole('alertdialog').textContent).toContain('https://example.test/page');
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+        // A click that lands as the bar appears is ignored.
+        fireEvent.click(screen.getByRole('button', { name: 'Open link' }));
+        expect(open).not.toHaveBeenCalled();
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now() + WIDGET_LINK_CONFIRM_DELAY_MS);
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Open link' }));
+        });
+        expect(open).toHaveBeenCalledWith('https://example.test/page', '_blank', 'noopener,noreferrer');
+        expect(posted).toHaveBeenCalledWith({ jsonrpc: '2.0', id: 2, result: {} }, '*');
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('answers an error and opens nothing when the user cancels', async () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const { posted, fromWidget, audit } = renderFrame();
+        fromWidget(openLink(2));
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        });
+        expect(open).not.toHaveBeenCalled();
+        expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 2, error: expect.anything() }), '*');
+        expect(audit.at(-1)).toMatchObject({ method: 'ui/open-link', allowed: false });
+    });
+
+    it('declines a second link while one is waiting for the user', async () => {
+        const { posted, fromWidget } = renderFrame();
+        fromWidget(openLink(2, 'https://example.test/one'));
+        fromWidget(openLink(3, 'https://example.test/two'));
+        await act(async () => {});
+        expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 3, error: expect.anything() }), '*');
+        expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+        expect(screen.getByRole('alertdialog').textContent).toContain('https://example.test/one');
     });
 
     it('sizes the iframe from the widget, once per animation frame', async () => {

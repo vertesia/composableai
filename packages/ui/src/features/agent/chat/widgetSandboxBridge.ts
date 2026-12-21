@@ -96,8 +96,11 @@ export interface WidgetBridgeAuditEvent {
 export interface WidgetBridgeHost {
     widgetUrl: string;
     hostContext(): WidgetHostContext;
-    /** Opens the link, or returns false when the host declined it. */
-    openLink(url: string): boolean;
+    /**
+     * Asks the user whether to open the link, and opens it if they agree. Resolves to whether it opened.
+     * A widget cannot prove that the user chose a link, so only the user's answer in the host's own UI does.
+     */
+    openLink(url: string): Promise<boolean>;
     onSizeChanged(size: { width?: number; height: number }): void;
     onInitialized(): void;
     onLog(level: string, data: unknown): void;
@@ -107,6 +110,8 @@ export interface WidgetBridgeOutcome {
     /** The reply to post back to the view, for a request. */
     response?: JsonRpcResponse;
     audit: WidgetBridgeAuditEvent;
+    /** For a request that waits on the user: its reply and audit, once they have answered. */
+    deferred?: Promise<{ response: JsonRpcResponse; audit: WidgetBridgeAuditEvent }>;
 }
 
 type JsonRpcId = string | number;
@@ -196,13 +201,17 @@ export function handleWidgetMessage(data: unknown, host: WidgetBridgeHost): Widg
                         audit: audit(method, false, 'not an http(s) URL'),
                     };
                 }
-                if (!host.openLink(url)) {
-                    return {
-                        response: error(id, JSONRPC_REQUEST_DECLINED, 'The host declined to open the link'),
-                        audit: audit(method, false, 'declined by the host'),
-                    };
-                }
-                return { response: { jsonrpc: '2.0', id, result: {} }, audit: audit(method, true) };
+                return {
+                    audit: audit(method, true, 'waiting for the user to confirm'),
+                    deferred: host.openLink(url).then((opened) =>
+                        opened
+                            ? { response: { jsonrpc: '2.0', id, result: {} }, audit: audit(method, true) }
+                            : {
+                                  response: error(id, JSONRPC_REQUEST_DECLINED, 'The link was not opened'),
+                                  audit: audit(method, false, 'declined'),
+                              },
+                    ),
+                };
             }
             default:
                 return {
