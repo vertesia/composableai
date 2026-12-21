@@ -526,8 +526,11 @@ export class AgentsApi extends ApiTopic {
         // its read began before identities it would return again were forgotten.
         let pollSession = 0;
         let consecutivePollFailures = 0;
-        // The run record reported the run over: the next poll is the last.
+        // The run record reported the run over: the next read that succeeds without the server's verdict is the last.
         let finalPoll = false;
+        // Whether the server answers `ended` on /updates, as of the last read that succeeded: it then decides the end,
+        // and the run record is not consulted.
+        let serverAnswersEnded = false;
         let abortHandler: (() => void) | null = null;
 
         const maxReconnectAttempts = 10;
@@ -627,6 +630,7 @@ export class AgentsApi extends ApiTopic {
                 const { messages: recent, ended } = await this.readRunUpdates(id, resumeSince());
                 if (isStale()) return;
                 polledMessages = true;
+                serverAnswersEnded = ended !== undefined;
                 for (const msg of recent) {
                     if (isStale()) return;
                     // Read again within the overlap: delivered already. A terminal one ended nothing new.
@@ -653,27 +657,29 @@ export class AgentsApi extends ApiTopic {
                 warnPollFailure('GET /updates', err);
             }
             if (isStale()) return;
-            // The run record said the run is over on the previous tick: this read has delivered what it stored since.
-            if (finalPoll) {
-                exit(null);
-                return;
-            }
-            // Exit even when no terminal message ever streams, by reading the run record. A run records its end before
-            // it stores its last messages (a failing process checkpoints before its TERMINATED), so read the updates
-            // once more before closing.
-            try {
-                const run = (await this.get(`/${id}`)) as { status?: unknown };
-                if (isStale()) return;
-                if (isTerminalStatus(run?.status)) finalPoll = true;
-                if (polledMessages) consecutivePollFailures = 0;
-            } catch (err) {
-                if (isStale()) return;
-                if (isRunGone(err)) {
-                    exitBecauseRunGone();
+            // A server that answers `ended` decides the end: keep polling on `false` or a failed read. The run record
+            // is the fallback for one that does not, and it is read before the run's last messages may be stored (a
+            // failing process records its status before its TERMINATED): it closes only after a read without a verdict
+            // that delivered what the run stored since.
+            if (!serverAnswersEnded) {
+                if (finalPoll && polledMessages) {
+                    exit(null);
                     return;
                 }
-                warnPollFailure('run status check', err);
+                try {
+                    const run = (await this.get(`/${id}`)) as { status?: unknown };
+                    if (isStale()) return;
+                    if (isTerminalStatus(run?.status)) finalPoll = true;
+                } catch (err) {
+                    if (isStale()) return;
+                    if (isRunGone(err)) {
+                        exitBecauseRunGone();
+                        return;
+                    }
+                    warnPollFailure('run status check', err);
+                }
             }
+            if (polledMessages) consecutivePollFailures = 0;
             if (isStale()) return;
             pollTimer = setTimeout(() => {
                 pollTimer = null;
@@ -835,8 +841,25 @@ export class AgentsApi extends ApiTopic {
                         // Not a stream description this reader knows: keep judging terminal messages itself.
                     }
                 });
-                sse.addEventListener('end', () => {
-                    if (!isClosed) exit(null);
+                // Whether the last terminal message of the run delivered on this connection ends it by the reader's own
+                // rule (newer than where it resumed): what an unconfirmed end is judged on.
+                let terminalEnds = false;
+                sse.addEventListener('end', (ev: MessageEvent) => {
+                    if (isClosed) return;
+                    let confirmed = true;
+                    try {
+                        const end = JSON.parse(ev.data) as { confirmed?: unknown } | null;
+                        if (end?.confirmed === false) confirmed = false;
+                    } catch {
+                        // No details: a confirmed end.
+                    }
+                    if (confirmed || terminalEnds) {
+                        exit(null);
+                        return;
+                    }
+                    // The server could not confirm the end, and the terminal message was an earlier one read again:
+                    // reconnect, as after a dropped connection.
+                    reconnectAfterDrop();
                 });
 
                 sse.onopen = () => {
@@ -860,6 +883,7 @@ export class AgentsApi extends ApiTopic {
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
                         const isNewer = !compactMessage.ts || compactMessage.ts > resumedAt;
+                        if (shouldCloseCompactRunStream(compactMessage, id, false)) terminalEnds = isNewer;
                         const ends = serverEndsRun
                             ? isNewer && endsWithServerEnd(agentMessage, -Infinity)
                             : isNewer && shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle);
@@ -869,7 +893,7 @@ export class AgentsApi extends ApiTopic {
                     }
                 };
 
-                sse.onerror = (_err: unknown) => {
+                function reconnectAfterDrop() {
                     if (isClosed) return;
                     cleanup();
 
@@ -885,7 +909,8 @@ export class AgentsApi extends ApiTopic {
                     scheduleReconnect(
                         new Error(`SSE connection failed after ${maxReconnectAttempts} reconnection attempts`),
                     );
-                };
+                }
+                sse.onerror = () => reconnectAfterDrop();
             } catch (err) {
                 if (isClosed) return;
                 scheduleReconnect(err);

@@ -1017,6 +1017,29 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await expect(done).resolves.toBeNull();
     });
 
+    it('closes on a terminal run status only after a read that succeeds', async () => {
+        const harness = createHarness();
+        let failReads = false;
+        harness.setPollResponse(() => {
+            if (failReads) throw new Error('unavailable');
+            return [];
+        });
+        const settled = vi.fn();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID).then(settled);
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        harness.setRunStatus('completed');
+        failReads = true;
+        await settle(5000);
+        await settle(5000);
+        expect(settled).not.toHaveBeenCalled();
+
+        failReads = false;
+        await settle(6000);
+        expect(settled).toHaveBeenCalledWith(null);
+        await done;
+    });
+
     it.each([
         ['agent', 'reconnection', 1],
         ['workflow', 'reconnection', 1],
@@ -1233,6 +1256,61 @@ describe('AgentsApi.streamMessages with a server that decides the end of the run
         sse.emitEvent('stream', { end_event: true });
         sse.emit({ t: AgentMessageType.IDLE, m: 'Waiting for your command...', w: 'main', ts: 1_000, seq: 2 });
         await settle();
+        expect(settled).not.toHaveBeenCalled();
+        abort.abort();
+        await done;
+    });
+
+    it("closes on an unconfirmed end after the run's terminal message, by the reader's own rule", async () => {
+        const harness = createHarness();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID);
+        await settle();
+        const sse = FakeEventSource.instances[0];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit(complete);
+        await settle();
+        sse.emitEvent('end', { run_id: AGENT_RUN_ID, confirmed: false });
+        await expect(done).resolves.toBeNull();
+    });
+
+    it('reconnects after an unconfirmed end on a terminal message read again from before where it resumed', async () => {
+        const harness = createHarness();
+        const settled = vi.fn();
+        const abort = new AbortController();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
+            .then(settled);
+        await settle();
+        FakeEventSource.instances[0].emitEvent('stream', { end_event: true });
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 5 });
+        await failCurrentConnection();
+        const sse = FakeEventSource.instances[1];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit(complete);
+        sse.emitEvent('end', { run_id: AGENT_RUN_ID, confirmed: false });
+        await settle(BACKOFF_CEILING_MS);
+        expect(settled).not.toHaveBeenCalled();
+        expect(FakeEventSource.instances).toHaveLength(3);
+        abort.abort();
+        await done;
+    });
+
+    it('keeps polling while the server answers that the run has not ended, whatever the run record says', async () => {
+        const harness = createHarness();
+        harness.setEnded(false, false);
+        harness.setRunStatus('failed');
+        const settled = vi.fn();
+        const abort = new AbortController();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
+            .then(settled);
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        const polls = harness.pollSince.length;
+        await settle(6000);
+        await settle(6000);
+        await settle(6000);
+        expect(harness.pollSince.length).toBeGreaterThan(polls);
         expect(settled).not.toHaveBeenCalled();
         abort.abort();
         await done;
