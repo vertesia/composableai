@@ -1,5 +1,6 @@
 import type { ContentObject } from '@vertesia/common';
-import { useFetch } from '@vertesia/ui/core';
+import { Button, useFetch } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { UniversalDocumentSource } from '../../../document-viewer/UniversalDocumentViewer.js';
 import { ImagePanel } from '../../../media-viewer/ImagePanel.js';
 
@@ -14,7 +15,12 @@ export function CrossProjectImagePanel({
     object: ContentObject;
     resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
 }) {
-    const { data: url } = useFetch(
+    const { t } = useUITranslation();
+    const {
+        data: url,
+        error,
+        refetch,
+    } = useFetch(
         async () =>
             resolveUrl?.(
                 {
@@ -28,5 +34,15 @@ export function CrossProjectImagePanel({
             ),
         [object.id],
     );
+    if (error) {
+        return (
+            <div role="alert" className="flex flex-col items-center gap-2 p-4">
+                <p>{t('store.failedToLoadDocument')}</p>
+                <Button variant="outline" onClick={() => void refetch()}>
+                    {t('agent.retry')}
+                </Button>
+            </div>
+        );
+    }
     return <ImagePanel url={url} />;
 }
