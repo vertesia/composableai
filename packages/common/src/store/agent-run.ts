@@ -402,9 +402,6 @@ export type AgentRunSearchHit = Wire.AgentRunSearchHit;
 
 export type SearchAgentRunsResponse = Wire.SearchAgentRunsResponse;
 
-/** The run's current attempt: see `GET /agents/{id}/attempt`. */
-export type AgentRunAttempt = Wire.AgentRunAttempt;
-
 /**
  * Internal/Temporal details for an AgentRun.
  * Includes fields normally stripped from client responses.

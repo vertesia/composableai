@@ -6,7 +6,6 @@ import {
     type AgentEvent,
     type AgentMessage,
     type AgentRun,
-    type AgentRunAttempt,
     type AgentRunDetailsStreamEvent,
     type AgentRunFeedbackPayload,
     type AgentRunFeedbackResponse,
@@ -475,28 +474,14 @@ export class AgentsApi extends ApiTopic {
             return true;
         };
         /**
-         * Whether a terminal message (one `shouldCloseAgentRunStream` accepts) ends the stream. A restarted run keeps
-         * its stream, so the overlap a resume reads again can return the end of an earlier attempt that was never
-         * delivered (the connection dropped just before it).
-         *
-         * A message that names its attempt (`details.workflow_run_id`) ends the stream only when that is the run's
-         * current attempt, as the server reads it from Temporal. Otherwise (a message from an older worker, a server
-         * without the attempt endpoint, or a failed read) the timestamp decides, for a read that resumed after
-         * `resumedAt` (the newest timestamp delivered when it began; 0 for a first read): a terminal message at or
-         * before it is delivered but ends nothing, as a resume from exactly the last delivered timestamp never
-         * returned it.
+         * Whether a message ends the stream, for a read that resumed after `resumedAt` (the newest timestamp delivered
+         * when it began; 0 for a first read). A terminal message at or before it, read again by the overlap without
+         * having been delivered (the connection dropped just before it), belongs to the attempt the reader had already
+         * moved past, such as the previous attempt of a restarted run: it is delivered but ends nothing, as a resume
+         * from exactly the last delivered timestamp never returned it.
          */
-        const confirmsEnd = async (msg: AgentMessage, resumedAt: number): Promise<boolean> => {
-            const attempt = (msg.details as Record<string, unknown> | undefined)?.workflow_run_id;
-            if (typeof attempt === 'string') {
-                const current = await this.getAttempt(id).then(
-                    (response) => response?.attempt_run_id,
-                    () => undefined,
-                );
-                if (current) return current === attempt;
-            }
-            return msg.timestamp > resumedAt;
-        };
+        const endsStream = (msg: AgentMessage, resumedAt: number): boolean =>
+            msg.timestamp > resumedAt && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
         // A continuation resumes from what the read it continues delivered.
         const continuedAt = options?.resume ? delivered.newest : 0;
         const historyFetchStartedAt = Date.now();
@@ -615,13 +600,9 @@ export class AgentsApi extends ApiTopic {
                     if (!isNewDelivery(msg)) continue;
                     if (onMessage) onMessage(msg, exit, LIVE);
                     if (isClosed) return;
-                    if (shouldCloseAgentRunStream(msg, id, options?.closeOnIdle)) {
-                        const ends = await confirmsEnd(msg, resumedAt);
-                        if (isStale()) return;
-                        if (ends) {
-                            exit(null);
-                            return;
-                        }
+                    if (endsStream(msg, resumedAt)) {
+                        exit(null);
+                        return;
                     }
                 }
             } catch (err) {
@@ -723,20 +704,15 @@ export class AgentsApi extends ApiTopic {
                 // Whether the last message this read delivered ends the run. Messages delivered before (by the read this
                 // one continues) are neither repeated nor counted: one placed after a new terminal message in the batch
                 // (equal timestamps are returned newest first) must not keep the stream open.
-                let lastDelivered: AgentMessage | undefined;
+                let shouldCloseAfterHistory = false;
                 for (const msg of newInBatch) {
                     if (isClosed) break;
                     if (onMessage) onMessage(msg, exit, HISTORY);
                     if (isClosed) break;
-                    lastDelivered = msg;
+                    shouldCloseAfterHistory = endsStream(msg, continuedAt);
                 }
-                if (
-                    !isClosed &&
-                    lastDelivered &&
-                    shouldCloseAgentRunStream(lastDelivered, id, options?.closeOnIdle) &&
-                    (await confirmsEnd(lastDelivered, continuedAt))
-                ) {
-                    if (!isClosed) exit(null);
+                if (shouldCloseAfterHistory) {
+                    exit(null);
                     return promise;
                 }
             }
@@ -824,10 +800,11 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
-                        if (shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)) {
-                            void confirmsEnd(agentMessage, resumedAt).then((ends) => {
-                                if (ends && !isClosed) exit(null);
-                            });
+                        if (
+                            (!compactMessage.ts || compactMessage.ts > resumedAt) &&
+                            shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
+                        ) {
+                            exit(null);
                         }
                     } catch (err) {
                         console.error('Failed to parse SSE message:', err, ev.data);
@@ -871,15 +848,6 @@ export class AgentsApi extends ApiTopic {
      */
     getInternals(id: string): Promise<AgentRunInternals> {
         return this.get(`/${id}/internals`);
-    }
-
-    /**
-     * The run's current attempt: the first Temporal run id of its latest execution, which a restart replaces. The
-     * stream compares it with the `workflow_run_id` of a terminal message, so the end of an earlier attempt of a
-     * restarted run does not end it.
-     */
-    getAttempt(id: string): Promise<AgentRunAttempt> {
-        return this.get(`/${id}/attempt`);
     }
 
     /**

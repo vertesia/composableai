@@ -49707,16 +49707,6 @@
       "updated_at"
     ]
   },
-  "AgentRunAttempt": {
-    "type": "object",
-    "properties": {
-      "attempt_run_id": {
-        "type": "string",
-        "description": "The first Temporal run id of the run's current attempt. A restart starts a new attempt; a continue-as-new does not. Absent when the run has no workflow, or its workflow can no longer be found."
-      }
-    },
-    "description": "The run's current attempt, which a reader compares with the `workflow_run_id` of a terminal message to tell the end of the run from the end of an earlier attempt of a restarted run."
-  },
   "AgentRunDetailsQuery": {
     "type": "object",
     "properties": {

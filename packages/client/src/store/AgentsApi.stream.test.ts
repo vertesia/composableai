@@ -57,10 +57,6 @@ interface Harness {
     /** Replaces the run-status response; a thrown error carrying `status` models an HTTP error response. */
     setRunHandler: (handler: () => Promise<{ status: string }>) => void;
     issuedTokens: string[];
-    /** The run's current attempt, served by `GET /attempt`; unset, the endpoint is missing (404), as on an older server. */
-    setAttempt: (attemptRunId: string | undefined) => void;
-    /** How many times `GET /attempt` was read. */
-    attemptReads: () => number;
 }
 
 function createHarness(): Harness {
@@ -70,8 +66,6 @@ function createHarness(): Harness {
     let runStatus = 'running';
     let runHandler: (() => Promise<{ status: string }>) | undefined;
     let historyServed = false;
-    let attempt: string | undefined;
-    let attemptReads = 0;
     const pollSince: number[] = [];
     const issuedTokens: string[] = [];
 
@@ -97,11 +91,6 @@ function createHarness(): Harness {
                 }
                 throw err;
             }
-        }
-        if (url.pathname.endsWith(`/${AGENT_RUN_ID}/attempt`)) {
-            attemptReads++;
-            if (attempt === undefined) return Response.json({ error: 'not found' }, { status: 404 });
-            return Response.json({ attempt_run_id: attempt });
         }
         if (url.pathname.endsWith(`/${AGENT_RUN_ID}`)) {
             if (runHandler) {
@@ -147,10 +136,6 @@ function createHarness(): Harness {
         setRunHandler: (handler) => {
             runHandler = handler;
         },
-        setAttempt: (attemptRunId) => {
-            attempt = attemptRunId;
-        },
-        attemptReads: () => attemptReads,
     };
 }
 
@@ -605,110 +590,6 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(loaded).toEqual([['answer'], []]);
         abortSecond.abort();
         await settle();
-    });
-
-    it("does not close on the end of an attempt a restart replaced, and closes on the current attempt's", async () => {
-        const harness = createHarness();
-        harness.setAttempt('attempt-2');
-        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 100_000, seq: 4 }]);
-        let settled = false;
-        const abort = new AbortController();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
-        void done.then(() => {
-            settled = true;
-        });
-        await settle();
-        // Newer than anything delivered, so its timestamp alone would end the stream.
-        FakeEventSource.instances[0].emit({
-            t: AgentMessageType.COMPLETE,
-            m: 'old',
-            w: 'main',
-            ts: 200_000,
-            seq: 5,
-            d: { workflow_run_id: 'attempt-1' },
-        });
-        await settle();
-        expect(settled).toBe(false);
-        expect(harness.attemptReads()).toBe(1);
-        FakeEventSource.instances[0].emit({
-            t: AgentMessageType.COMPLETE,
-            m: 'done',
-            w: 'main',
-            ts: 300_000,
-            seq: 6,
-            d: { workflow_run_id: 'attempt-2' },
-        });
-        await settle();
-        expect(settled).toBe(true);
-    });
-
-    it("closes on the current attempt's end even at the point a continuation resumed from", async () => {
-        const delivered = new DeliveredAgentMessages();
-        delivered.isNew({
-            type: AgentMessageType.UPDATE,
-            message: 'last seen',
-            workstream_id: 'main',
-            timestamp: 100_000,
-            seq: 4,
-            workflow_run_id: AGENT_RUN_ID,
-        });
-        const harness = createHarness();
-        harness.setAttempt('attempt-1');
-        // The connection dropped just before the run's real end, stored in the same millisecond.
-        harness.setHistory([
-            {
-                t: AgentMessageType.COMPLETE,
-                m: 'done',
-                w: 'main',
-                ts: 100_000,
-                seq: 5,
-                d: { workflow_run_id: 'attempt-1' },
-            },
-        ]);
-        const result = await harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, undefined, {
-            resume: { delivered },
-        });
-        expect(result).toBeNull();
-    });
-
-    it("closes a poll on the current attempt's end, and not on an earlier attempt's", async () => {
-        const harness = createHarness();
-        harness.setAttempt('attempt-2');
-        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 100_000, seq: 4 }]);
-        harness.setPollResponse(() => [
-            {
-                t: AgentMessageType.COMPLETE,
-                m: 'old',
-                w: 'main',
-                ts: 150_000,
-                seq: 5,
-                d: { workflow_run_id: 'attempt-1' },
-            },
-        ]);
-        let settled = false;
-        const abort = new AbortController();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
-        void done.then(() => {
-            settled = true;
-        });
-        await settle();
-        for (let attempt = 0; attempt < 12 && harness.pollSince.length === 0; attempt++) {
-            await failCurrentConnection();
-        }
-        expect(harness.pollSince.length).toBeGreaterThan(0);
-        expect(settled).toBe(false);
-        harness.setPollResponse(() => [
-            {
-                t: AgentMessageType.COMPLETE,
-                m: 'done',
-                w: 'main',
-                ts: 200_000,
-                seq: 6,
-                d: { workflow_run_id: 'attempt-2' },
-            },
-        ]);
-        await settle(BACKOFF_CEILING_MS);
-        expect(settled).toBe(true);
     });
 
     it('delivers identical streaming chunks, which carry no identity, both', async () => {

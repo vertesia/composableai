@@ -1827,19 +1827,3 @@ export const AgentRunInternalsSchema = z
         updated_at: z.string().meta({ format: 'date-time' }),
     })
     .meta({ id: 'AgentRunInternals' });
-
-export const AgentRunAttemptSchema = z
-    .object({
-        attempt_run_id: z
-            .string()
-            .meta({
-                description:
-                    "The first Temporal run id of the run's current attempt. A restart starts a new attempt; a continue-as-new does not. Absent when the run has no workflow, or its workflow can no longer be found.",
-            })
-            .optional(),
-    })
-    .meta({
-        id: 'AgentRunAttempt',
-        description:
-            "The run's current attempt, which a reader compares with the `workflow_run_id` of a terminal message to tell the end of the run from the end of an earlier attempt of a restarted run.",
-    });
