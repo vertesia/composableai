@@ -13,7 +13,6 @@ import {
     type AgentRunResponse,
     type AgentRunUpdatesResponse,
     type AllocateAgentRunBudgetPayload,
-    agentMessageIdentity,
     type BindRunWorkflowPayload,
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
@@ -467,7 +466,10 @@ export class AgentsApi extends ApiTopic {
             // No read returns a message at or below the floor, except when the floor is this reader's clock (a first
             // read with no history) running ahead of the server's: the server's timestamp corrects it, so a later read
             // does not skip what was stored between the two.
-            if (msg.timestamp <= delivered.floor) delivered.floor = msg.timestamp - 1;
+            if (delivered.floorFromClock && msg.timestamp <= delivered.floor) {
+                delivered.floor = msg.timestamp - 1;
+                delivered.floorFromClock = false;
+            }
             if (delivered.size > DELIVERED_PRUNE_THRESHOLD) delivered.pruneOutsideOverlap();
             return true;
         };
@@ -693,25 +695,18 @@ export class AgentsApi extends ApiTopic {
             if (!isClosed) {
                 // A continuation reads from the overlap before what it delivered; a new read from the caller's `since`.
                 const historical = await this.retrieveMessages(id, options?.resume ? resumeSince() : since);
-                // A continuation's history holds the overlap it reads again: the caller gets what it has not had. A batch
-                // can also hold one stored message twice (an unnumbered write repeated): the caller gets it once.
-                const seen = new Set<string>();
-                const fresh = historical.filter((message) => {
-                    if (delivered.has(message)) return false;
-                    const identity = agentMessageIdentity(message);
-                    if (identity === undefined) return true;
-                    if (seen.has(identity)) return false;
-                    seen.add(identity);
-                    return true;
-                });
-                options?.onHistoryLoaded?.(fresh);
+                // A continuation's history holds the overlap it reads again, and a batch can hold one stored message
+                // twice (an unnumbered write repeated): the caller gets each message it has not had, once. Handed over
+                // by onHistoryLoaded, they are delivered whatever the caller does next (it may close the read), so a
+                // continuation never hands them over again.
+                const newInBatch = historical.filter(isNewDelivery);
+                options?.onHistoryLoaded?.(newInBatch);
                 // Whether the last message this read delivered ends the run. Messages delivered before (by the read this
                 // one continues) are neither repeated nor counted: one placed after a new terminal message in the batch
                 // (equal timestamps are returned newest first) must not keep the stream open.
                 let shouldCloseAfterHistory = false;
-                for (const msg of fresh) {
+                for (const msg of newInBatch) {
                     if (isClosed) break;
-                    if (!isNewDelivery(msg)) continue;
                     if (onMessage) onMessage(msg, exit, HISTORY);
                     if (isClosed) break;
                     shouldCloseAfterHistory = endsStream(msg, continuedAt);
@@ -734,6 +729,7 @@ export class AgentsApi extends ApiTopic {
             // is active.
             // A first read with no history starts here, which becomes the floor of every later read of the record.
             delivered.floor = Math.max(1, historyFetchStartedAt - 1);
+            delivered.floorFromClock = true;
         }
 
         // 2. Connect to SSE for real-time updates
@@ -745,8 +741,10 @@ export class AgentsApi extends ApiTopic {
                 const client = this.client as VertesiaClient;
                 const streamUrl = new URL(`${client.agents.baseUrl}/${id}/stream`);
 
-                // The first connection continues the history read; a reconnect resumes from what was delivered.
-                const resumedAt = mode === 'initial' ? continuedAt : delivered.newest;
+                // A reconnect resumes from what was delivered. The first connection continues the history read: a
+                // terminal message older than what that read delivered is one the overlap recovers late, and ends
+                // nothing; one of the same millisecond may be the run's real end, stored in the GET-to-SSE gap.
+                const resumedAt = mode === 'initial' ? Math.max(continuedAt, delivered.newest - 1) : delivered.newest;
                 const streamSince = resumeSince();
                 if (streamSince !== undefined) {
                     streamUrl.searchParams.set('since', streamSince.toString());

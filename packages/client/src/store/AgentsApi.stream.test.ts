@@ -531,6 +531,67 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
     });
 
+    it('does not close the first SSE connection on a terminal older than the history it continues', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'newer', w: 'main', ts: 200_000, seq: 8 }]);
+        let settled = false;
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        void done.then(() => {
+            settled = true;
+        });
+        await settle();
+        // A terminal stored late with an older timestamp, recovered by the overlap.
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'old', w: 'main', ts: 150_000, seq: 7 });
+        await settle();
+        expect(settled).toBe(false);
+        // The run's end, stored in the GET-to-SSE gap in the same millisecond as the last history message.
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 200_000, seq: 9 });
+        await settle();
+        expect(settled).toBe(true);
+    });
+
+    it("keeps the caller's since as the floor even when a live message is older", async () => {
+        const harness = createHarness();
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, 100_000, abort.signal);
+        await settle();
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'old', w: 'main', ts: 50_000, seq: 1 });
+        await failCurrentConnection();
+        expect(new URL(FakeEventSource.urls[1]).searchParams.get('since')).toBe('100000');
+        abort.abort();
+        await settle();
+    });
+
+    it('never hands a history batch over again after the caller closed the read in onHistoryLoaded', async () => {
+        const delivered = new DeliveredAgentMessages();
+        const batch = [{ t: AgentMessageType.ANSWER, m: 'answer', w: 'main', ts: 100_000, seq: 1 }];
+        const loaded: string[][] = [];
+        const first = createHarness();
+        first.setHistory(batch);
+        const abortFirst = new AbortController();
+        void first.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortFirst.signal, {
+            resume: { delivered },
+            onHistoryLoaded: (messages) => {
+                loaded.push(messages.map((message) => message.message));
+                abortFirst.abort();
+            },
+        });
+        await settle();
+
+        const second = createHarness();
+        second.setHistory(batch);
+        const abortSecond = new AbortController();
+        void second.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortSecond.signal, {
+            resume: { delivered },
+            onHistoryLoaded: (messages) => loaded.push(messages.map((message) => message.message)),
+        });
+        await settle();
+        expect(loaded).toEqual([['answer'], []]);
+        abortSecond.abort();
+        await settle();
+    });
+
     it('delivers identical streaming chunks, which carry no identity, both', async () => {
         const harness = createHarness();
         const received: string[] = [];

@@ -360,6 +360,11 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
 export class DeliveredAgentMessages {
     private readonly delivered = new Map<string, number>();
     floor = 0;
+    /**
+     * Whether `floor` is the reader's own clock (a first read with no history to start from) rather than a server
+     * timestamp or the caller's `since`: the server timestamp of a message delivered below it then corrects it.
+     */
+    floorFromClock = false;
     newest = 0;
 
     isNew(message: AgentMessage): boolean {
