@@ -108,6 +108,7 @@ import {
 } from './playback';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 import { retrieveAgentRunShared } from './sharedReads';
+import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
 import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
 import { ThinkingMessages } from './WaitingMessages';
@@ -829,6 +830,11 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     enablePlayback?: boolean;
     /** Show the Debug button for local playback controls. Defaults to true; set to false to hide it. */
     showPlaybackToggle?: boolean;
+    /**
+     * How remote skill widgets from installed tool apps run: `descriptor` (default) sandboxes only the widgets
+     * whose descriptor opts in, `sandbox` runs every remote widget in a sandboxed iframe.
+     */
+    widgetIsolation?: SkillWidgetIsolationPolicy;
 }
 
 export function ModernAgentConversation(props: ModernAgentConversationProps) {
@@ -836,7 +842,7 @@ export function ModernAgentConversation(props: ModernAgentConversationProps) {
 
     if (agentRunId) {
         const conversation = (
-            <SkillWidgetProvider>
+            <SkillWidgetProvider widgetIsolation={props.widgetIsolation}>
                 <ModernAgentConversationInner {...props} agentRunId={agentRunId} />
             </SkillWidgetProvider>
         );

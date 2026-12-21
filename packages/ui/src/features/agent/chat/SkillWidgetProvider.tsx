@@ -6,12 +6,25 @@ import { type CodeBlockRendererProps, CodeBlockRendererProvider } from '@vertesi
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { VegaLiteChartSpec } from './AgentChart';
 import { ProposalCodeBlockHandler } from './ProposalCodeBlockHandler';
+import { SandboxedWidgetFrame } from './SandboxedWidgetFrame';
 import { getInstalledToolAppsShared } from './sharedReads';
-import { parseSkillWidgets, type SkillWidgetSource, skillWidgetSources } from './skillWidgetSources';
+import {
+    isSandboxedWidget,
+    parseSkillWidgets,
+    type SkillWidget,
+    type SkillWidgetIsolationPolicy,
+    type SkillWidgetSource,
+    skillWidgetSources,
+} from './skillWidgetSources';
 import { VegaLiteChart } from './VegaLiteChart';
 
 interface SkillWidgetProviderProperties {
     children: React.ReactNode;
+    /**
+     * How remote skill widgets run. `descriptor` (the default) sandboxes the widgets whose descriptor asks for
+     * `isolation: 'sandbox'` and imports the others into the page, as before; `sandbox` sandboxes them all.
+     */
+    widgetIsolation?: SkillWidgetIsolationPolicy;
 }
 
 /**
@@ -98,7 +111,10 @@ function RemoteWidgetComponent({ url, code }: { url: string; code: string }) {
     return Component ? <Component code={code} /> : null;
 }
 
-async function loadSkillWidgets(client: VertesiaClient, source: SkillWidgetSource): Promise<Record<string, string>> {
+async function loadSkillWidgets(
+    client: VertesiaClient,
+    source: SkillWidgetSource,
+): Promise<Record<string, SkillWidget>> {
     const headers: Record<string, string> = {};
     if (source.type === 'package' && source.authenticated) {
         const jwt = await client.getRawJWT();
@@ -115,6 +131,7 @@ async function loadSkillWidgets(client: VertesiaClient, source: SkillWidgetSourc
 
 async function fetchSkillWidgets(
     client: VertesiaClient,
+    policy: SkillWidgetIsolationPolicy,
 ): Promise<Record<string, React.FunctionComponent<CodeBlockRendererProps>>> {
     const installedApps = await getInstalledToolAppsShared(client);
     const sources = skillWidgetSources(
@@ -125,12 +142,16 @@ async function fetchSkillWidgets(
     const allWidgets = await Promise.all(
         sources.map((source) => {
             return loadSkillWidgets(client, source)
-                .then((widgetUrls) =>
-                    Object.entries(widgetUrls).map(([name, widgetUrl]) => ({
+                .then((skillWidgets) =>
+                    Object.entries(skillWidgets).map(([name, widget]) => ({
                         name,
-                        component: (props: CodeBlockRendererProps) => (
-                            <RemoteWidgetComponent url={widgetUrl} code={props.code} />
-                        ),
+                        component: isSandboxedWidget(widget, policy)
+                            ? (props: CodeBlockRendererProps) => (
+                                  <SandboxedWidgetFrame url={widget.url} code={props.code} language={name} />
+                              )
+                            : (props: CodeBlockRendererProps) => (
+                                  <RemoteWidgetComponent url={widget.url} code={props.code} />
+                              ),
                     })),
                 )
                 .catch((err: unknown) => {
@@ -156,19 +177,19 @@ async function fetchSkillWidgets(
  * @param param0
  * @returns
  */
-export function SkillWidgetProvider({ children }: SkillWidgetProviderProperties) {
+export function SkillWidgetProvider({ children, widgetIsolation = 'descriptor' }: SkillWidgetProviderProperties) {
     const { client } = useUserSession();
     const [components, setComponents] =
         useState<Record<string, React.FunctionComponent<CodeBlockRendererProps>>>(defaultComponents);
     useEffect(() => {
         // fetch all skill components
-        void fetchSkillWidgets(client).then((widgets) => {
+        void fetchSkillWidgets(client, widgetIsolation).then((widgets) => {
             setComponents({
                 ...defaultComponents,
                 ...widgets,
             });
         });
-    }, [client]);
+    }, [client, widgetIsolation]);
 
     return <CodeBlockRendererProvider components={components}>{children}</CodeBlockRendererProvider>;
 }

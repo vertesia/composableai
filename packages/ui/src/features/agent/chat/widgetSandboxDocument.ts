@@ -1,0 +1,231 @@
+import { WIDGET_BRIDGE_PROTOCOL_VERSION } from './widgetSandboxBridge';
+
+/**
+ * The bare specifiers a sandboxed widget may import from the host's import map: React only. The widget
+ * bundler leaves these external (`@vertesia/build-tools` widget compiler), so a widget built today needs
+ * nothing else. `@vertesia/ui/session`, `firebase/auth` and the other shared libraries the Studio page maps
+ * are deliberately not offered: in the page they are the live, signed-in instances.
+ */
+export const SANDBOX_IMPORT_SPECIFIERS = [
+    'react',
+    'react-dom',
+    'react-dom/client',
+    'react/jsx-runtime',
+    'react/jsx-dev-runtime',
+] as const;
+
+export interface WidgetSandboxDocumentOptions {
+    /** Absolute URL of the widget's ES module. */
+    widgetUrl: string;
+    /** The host page's import map entries; only {@link SANDBOX_IMPORT_SPECIFIERS} are copied. */
+    importMap: Record<string, string>;
+    /** The URL the import map's relative entries resolve against: the host page's URL. */
+    baseUrl: string;
+    /** CSS text for the widget document, so it renders with the host's Tailwind classes and tokens. */
+    styles: string;
+}
+
+/** Whether a URL is one a module can be loaded from. */
+function isHttpUrl(url: string): boolean {
+    try {
+        const { protocol } = new URL(url);
+        return protocol === 'https:' || protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
+/** JSON for an inline `<script>`: `<` is escaped so the text cannot close the script element. */
+function scriptJson(value: unknown): string {
+    return JSON.stringify(value)
+        .replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
+/** The React entries of the host import map, made absolute: the sandbox's opaque origin has no `'self'`. */
+export function sandboxImportMap(importMap: Record<string, string>, baseUrl: string): Record<string, string> {
+    const imports: Record<string, string> = {};
+    for (const specifier of SANDBOX_IMPORT_SPECIFIERS) {
+        const target = importMap[specifier];
+        if (!target) continue;
+        const absolute = new URL(target, baseUrl).toString();
+        if (isHttpUrl(absolute)) imports[specifier] = absolute;
+    }
+    return imports;
+}
+
+/**
+ * The Content-Security-Policy of the widget document. Scripts come only from the widget's origin and the
+ * origins of the React modules; the inline import map and bootstrap need `'unsafe-inline'`, which grants
+ * nothing more in a document whose only inline scripts are the two the host wrote. Nothing may be fetched
+ * (`connect-src 'none'`), framed, submitted or loaded as an image or font from the network, so the code
+ * block the widget renders cannot be sent anywhere. This is MCP Apps' default policy for a view that
+ * declares no domains, with `'self'` dropped because the sandbox has no origin of its own.
+ */
+export function sandboxContentSecurityPolicy(scriptOrigins: string[]): string {
+    return [
+        "default-src 'none'",
+        ['script-src', "'unsafe-inline'", ...scriptOrigins].join(' '),
+        "style-src 'unsafe-inline'",
+        'img-src data: blob:',
+        'font-src data:',
+        'media-src data: blob:',
+        "connect-src 'none'",
+        "frame-src 'none'",
+        "object-src 'none'",
+        "form-action 'none'",
+        "base-uri 'none'",
+    ].join('; ');
+}
+
+/**
+ * The script the widget document runs: the view side of the bridge. It asks the host to initialize,
+ * loads React and the widget module, renders the widget with each `ui/notifications/tool-input` the host
+ * sends, reports its size, and routes link clicks through `ui/open-link` (the sandbox cannot open windows).
+ */
+function bootstrapScript(widgetUrl: string): string {
+    return `
+const WIDGET_URL = ${scriptJson(widgetUrl)};
+const PROTOCOL_VERSION = ${scriptJson(WIDGET_BRIDGE_PROTOCOL_VERSION)};
+let nextId = 1;
+const pending = new Map();
+const send = (message) => window.parent.postMessage(message, '*');
+const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    send({ jsonrpc: '2.0', id, method, params });
+});
+const notify = (method, params) => send({ jsonrpc: '2.0', method, params });
+const log = (level, data) => notify('notifications/message', { level, data });
+let input;
+let render;
+function applyContext(context) {
+    if (context && (context.theme === 'dark' || context.theme === 'light')) {
+        document.documentElement.classList.toggle('dark', context.theme === 'dark');
+        document.documentElement.style.colorScheme = context.theme;
+    }
+}
+window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (!message || message.jsonrpc !== '2.0') return;
+    if (message.method === undefined) {
+        const call = pending.get(message.id);
+        if (!call) return;
+        pending.delete(message.id);
+        if (message.error) call.reject(new Error(message.error.message));
+        else call.resolve(message.result);
+    } else if (message.method === 'ui/notifications/tool-input') {
+        input = (message.params && message.params.arguments) || { code: '' };
+        if (render) render();
+    } else if (message.method === 'ui/notifications/host-context-changed') {
+        applyContext(message.params);
+    }
+});
+document.addEventListener('click', (event) => {
+    const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!anchor) return;
+    event.preventDefault();
+    request('ui/open-link', { url: anchor.href }).catch((err) => log('warning', String(err && err.message)));
+});
+window.vertesiaWidgetHost = { openLink: (url) => request('ui/open-link', { url: String(url) }) };
+try {
+    const init = await request('ui/initialize', {
+        protocolVersion: PROTOCOL_VERSION,
+        appInfo: { name: WIDGET_URL },
+        appCapabilities: {},
+    });
+    applyContext(init && init.hostContext);
+    const [React, ReactDOMClient, widget] = await Promise.all([
+        import('react'),
+        import('react-dom/client'),
+        import(WIDGET_URL),
+    ]);
+    const createElement = React.createElement || React.default.createElement;
+    const createRoot = ReactDOMClient.createRoot || ReactDOMClient.default.createRoot;
+    const Widget = widget.default;
+    if (typeof Widget !== 'function') throw new Error('The widget module has no default export');
+    const root = createRoot(document.getElementById('root'));
+    render = () => {
+        if (input) root.render(createElement(Widget, { code: input.code, language: input.language }));
+    };
+    render();
+    const reportSize = () => notify('ui/notifications/size-changed', {
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+    });
+    new ResizeObserver(reportSize).observe(document.body);
+    reportSize();
+    notify('ui/notifications/initialized', {});
+} catch (err) {
+    log('error', 'Widget failed to load: ' + String(err && err.message ? err.message : err));
+}
+`;
+}
+
+/**
+ * The HTML document a sandboxed widget runs in, for an iframe's `srcdoc`. Returns undefined when the widget
+ * URL is not an http(s) URL.
+ */
+export function buildWidgetSandboxDocument(options: WidgetSandboxDocumentOptions): string | undefined {
+    if (!isHttpUrl(options.widgetUrl)) return undefined;
+    const imports = sandboxImportMap(options.importMap, options.baseUrl);
+    const scriptOrigins = new Set<string>([new URL(options.widgetUrl).origin]);
+    for (const url of Object.values(imports)) scriptOrigins.add(new URL(url).origin);
+    // A `</style>` in the host CSS would end the element early; CSS has no other use for that sequence.
+    const styles = options.styles.replace(/<\/style/gi, '<\\/style');
+    return [
+        '<!DOCTYPE html>',
+        '<html><head><meta charset="utf-8">',
+        `<meta http-equiv="Content-Security-Policy" content="${sandboxContentSecurityPolicy([...scriptOrigins])}">`,
+        '<meta name="referrer" content="no-referrer">',
+        `<style>${styles}\nhtml,body{margin:0;background:transparent;overflow:hidden}</style>`,
+        `<script type="importmap">${scriptJson({ imports })}</script>`,
+        '</head><body><div id="root"></div>',
+        `<script type="module">${bootstrapScript(options.widgetUrl)}</script>`,
+        '</body></html>',
+    ].join('\n');
+}
+
+/** The host page's import map, read from its `<script type="importmap">` elements. */
+export function readHostImportMap(doc: Document): Record<string, string> {
+    const imports: Record<string, string> = {};
+    for (const element of Array.from(doc.querySelectorAll('script[type="importmap"]'))) {
+        try {
+            const parsed = JSON.parse(element.textContent || '{}') as { imports?: Record<string, unknown> };
+            for (const [specifier, url] of Object.entries(parsed.imports ?? {})) {
+                if (typeof url === 'string') imports[specifier] = url;
+            }
+        } catch {
+            // A malformed import map resolves nothing in the page either.
+        }
+    }
+    return imports;
+}
+
+let cachedHostStyles: string | undefined;
+
+/**
+ * The CSS text of the host page's same-origin stylesheets, read once. The sandbox cannot load them itself:
+ * its opaque origin makes every request cross-origin, and Studio's own assets carry
+ * `Cross-Origin-Resource-Policy: same-site`.
+ */
+export function readHostStyles(doc: Document): string {
+    if (cachedHostStyles !== undefined) return cachedHostStyles;
+    const parts: string[] = [];
+    for (const sheet of Array.from(doc.styleSheets)) {
+        try {
+            for (const rule of Array.from(sheet.cssRules)) parts.push(rule.cssText);
+        } catch {
+            // A cross-origin stylesheet's rules cannot be read; the widget renders without them.
+        }
+    }
+    cachedHostStyles = parts.join('\n');
+    return cachedHostStyles;
+}
+
+/** For tests: forget the styles read by {@link readHostStyles}. */
+export function resetHostStylesCache() {
+    cachedHostStyles = undefined;
+}
