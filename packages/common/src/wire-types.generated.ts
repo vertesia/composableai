@@ -13121,6 +13121,9 @@ export type AgentRunInternalsWire = {
     created_at: string;
     updated_at: string;
 };
+export type AgentRunAttempt = {
+    attempt_run_id?: string | undefined;
+};
 export type RecordAgentRunPayloadWire = {
     workflow_id: string;
     first_workflow_run_id: string;
@@ -14571,6 +14574,7 @@ export interface ApiComponentTypes {
     ProgrammaticRunResponse: ProgrammaticRunResponseWire;
     SupervisedRunResponse: SupervisedRunResponseWire;
     AgentRunInternals: AgentRunInternalsWire;
+    AgentRunAttempt: AgentRunAttempt;
     AgentRunDetailsQuery: AgentRunDetailsQuery;
     ListAgentRunsQuery: ListAgentRunsQuery;
     RecordAgentRunPayload: RecordAgentRunPayloadWire;

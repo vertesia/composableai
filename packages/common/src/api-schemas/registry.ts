@@ -2343,6 +2343,7 @@ const AGENT_RUN_SCHEMAS = {
     ProgrammaticRunResponse: AgentRunSchemas.ProgrammaticRunResponseSchema,
     SupervisedRunResponse: AgentRunSchemas.SupervisedRunResponseSchema,
     AgentRunInternals: AgentRunSchemas.AgentRunInternalsSchema,
+    AgentRunAttempt: AgentRunSchemas.AgentRunAttemptSchema,
     AgentRunDetailsQuery: AgentRunSchemas.AgentRunDetailsQuerySchema,
     ListAgentRunsQuery: AgentRunSchemas.ListAgentRunsQuerySchema,
     RecordAgentRunPayload: AgentRunSchemas.RecordAgentRunPayloadSchema,

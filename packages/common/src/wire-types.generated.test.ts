@@ -5807,6 +5807,10 @@ interface Checks {
         W.AgentRunInternalsWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunInternalsSchema>
     >;
+    AgentRunAttempt: Same<
+        W.AgentRunAttempt,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunAttemptSchema>
+    >;
     RecordAgentRunPayloadWire: Same<
         W.RecordAgentRunPayloadWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').RecordAgentRunPayloadSchema>
@@ -10518,6 +10522,10 @@ interface Checks {
         W.ApiComponentTypes['AgentRunInternals'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunInternalsSchema>
     >;
+    'component:AgentRunAttempt': Same<
+        W.ApiComponentTypes['AgentRunAttempt'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunAttemptSchema>
+    >;
     'component:AgentRunDetailsQuery': Same<
         W.ApiComponentTypes['AgentRunDetailsQuery'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunDetailsQuerySchema>
@@ -14209,6 +14217,7 @@ const checks: Checks = {
     ProgrammaticRunResponseWire: true,
     SupervisedRunResponseWire: true,
     AgentRunInternalsWire: true,
+    AgentRunAttempt: true,
     RecordAgentRunPayloadWire: true,
     RecordRunPayloadWire: true,
     UpdateAgentRunStatusPayloadWire: true,
@@ -15390,6 +15399,7 @@ const checks: Checks = {
     'component:ProgrammaticRunResponse': true,
     'component:SupervisedRunResponse': true,
     'component:AgentRunInternals': true,
+    'component:AgentRunAttempt': true,
     'component:AgentRunDetailsQuery': true,
     'component:ListAgentRunsQuery': true,
     'component:RecordAgentRunPayload': true,
@@ -15919,6 +15929,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3296);
+        expect(Object.keys(checks)).toHaveLength(3298);
     });
 });
