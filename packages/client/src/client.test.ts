@@ -54,16 +54,16 @@ describe('Test Vertesia Client', () => {
         expect(client.tokenServerUrl).toBe('https://sts.us1.vertesia.io');
     });
 
-    test('Initialization with site api-preview.vertesia.io', () => {
+    test('Initialization with site api-preview.us1.vertesia.io', () => {
         const client = new VertesiaClient({
-            site: 'api-preview.vertesia.io',
+            site: 'api-preview.us1.vertesia.io',
         });
 
         expect(client).toBeDefined();
-        expect(client.baseUrl).toBe('https://api-preview.vertesia.io');
-        expect(client.storeUrl).toBe('https://api-preview.vertesia.io');
+        expect(client.baseUrl).toBe('https://api-preview.us1.vertesia.io');
+        expect(client.storeUrl).toBe('https://api-preview.us1.vertesia.io');
         // preview keeps its env segment: api-preview → sts-preview (its own STS)
-        expect(client.tokenServerUrl).toBe('https://sts-preview.vertesia.io');
+        expect(client.tokenServerUrl).toBe('https://sts-preview.us1.vertesia.io');
     });
 
     test('Initialization with site api.dev1.vertesia.io', () => {
