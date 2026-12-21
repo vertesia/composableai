@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useUITranslation } from '@vertesia/ui/i18n';
+import { type ReactNode, useEffect } from 'react';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '../dropdown';
 import { DynamicLabel } from './DynamicLabel';
 import { useFilterContext } from './filterBar';
@@ -13,13 +14,14 @@ interface FilterGroupButtonProps {
 /**
  * A filter shown directly in the toolbar instead of inside `FilterBtn`: a button named after the
  * group, opening the group's values as a checklist. Ticking a value applies it at once, and the
- * button shows how many values are selected.
+ * button shows it ("Status: completed"), or how many when there are several ("Status: 2").
  *
  * The group then leaves `FilterBtn` and `FilterBar`, so it is never offered or shown twice.
  * Renders nothing while the group has no values (facets not loaded yet).
  */
 export function FilterGroupButton({ name }: FilterGroupButtonProps) {
     const { filters, setFilters, filterGroups, registerOwnButton } = useFilterContext();
+    const { t } = useUITranslation();
     const group = filterGroups.find((g) => g.name === name);
 
     useEffect(() => registerOwnButton(name), [name, registerOwnButton]);
@@ -65,11 +67,20 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
     };
 
     const label = group.placeholder ?? group.name;
+    const value: ReactNode =
+        selected.length === 1 ? (
+            valueText(selected[0])
+        ) : selected.length > 1 ? (
+            <>
+                <span aria-hidden="true">{selected.length}</span>
+                <span className="sr-only">{t('filter.selectedCount', { count: selected.length })}</span>
+            </>
+        ) : undefined;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <FilterTrigger
-                    count={selected.length}
+                    selection={value}
                     tooltip={selected.map((item) => (
                         <div key={item.value}>
                             <DynamicLabel
@@ -108,4 +119,10 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
             </DropdownMenuContent>
         </DropdownMenu>
     );
+}
+
+/** A value as the button writes it: its label without the facet's count ("completed (12)" → "completed"). */
+function valueText(item: FilterOption): string {
+    const label = typeof item.label === 'string' ? item.label.replace(/\s*\(\d+\)$/, '').trim() : '';
+    return label || String(item.value ?? '');
 }

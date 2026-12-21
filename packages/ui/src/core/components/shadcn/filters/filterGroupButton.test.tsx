@@ -33,20 +33,36 @@ describe('FilterGroupButton', () => {
         expect(screen.getByRole('button', { name: 'Status' })).toBeTruthy();
     });
 
-    it('counts the selected values on the button, and keeps them out of the filter chips', () => {
+    it('writes the selected value on the button, without its count, and keeps it out of the filter chips', () => {
         renderWith([
             {
                 name: 'status',
                 placeholder: 'Status',
                 type: 'select',
                 multiple: true,
-                value: [{ value: 'completed', label: 'completed' }],
+                value: [{ value: 'completed', label: 'completed (12)' }],
             },
             { name: 'name', placeholder: 'Name', type: 'text', value: [{ value: 'bird', label: 'bird' }] },
         ]);
-        expect(screen.getByRole('button', { name: 'Status, 1 selected' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Status: completed' })).toBeTruthy();
         // The Name filter still shows as a chip; Status does not.
         expect(screen.getByText('Name')).toBeTruthy();
-        expect(screen.queryAllByText('Status')).toHaveLength(1);
+        expect(screen.queryAllByText(/^Status/)).toHaveLength(1);
+    });
+
+    it('says how many values when there are several', () => {
+        renderWith([
+            {
+                name: 'status',
+                placeholder: 'Status',
+                type: 'select',
+                multiple: true,
+                value: [
+                    { value: 'completed', label: 'completed (12)' },
+                    { value: 'failed', label: 'failed (3)' },
+                ],
+            },
+        ]);
+        expect(screen.getByRole('button', { name: 'Status: 2 selected' })).toBeTruthy();
     });
 });

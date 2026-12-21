@@ -1,15 +1,17 @@
-import { useUITranslation } from '@vertesia/ui/i18n';
 import { ChevronDown } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '../../libs/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../tooltip';
 
 interface FilterTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-    /** How many values are selected: shown as a badge next to the label, with a blue border. */
-    count?: number;
     /**
-     * Shown on hover: the selected values while `count` is above 0, or, for a field without a count (a single
-     * value, like a scope), anything about its value.
+     * What the filter is set to, written after the label ("Status: completed", "Date: Updated 10 Dec – 18 Dec", or how
+     * many values when there are several), with a blue border. Absent while the filter is not set.
+     */
+    selection?: React.ReactNode;
+    /**
+     * Shown on hover: every value while the filter is set, or, for a field that is its own value (a scope, a
+     * choice), anything about that value.
      */
     tooltip?: React.ReactNode;
 }
@@ -19,20 +21,19 @@ interface FilterTriggerProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
  * not as a button, since it holds a value. Same height as the search field, its width follows its label.
  *
  * The tooltip opens on hover only: the focus comes back to the trigger when its menu closes, and the
- * tooltip must not pop up then. Screen readers get the count in the accessible name instead.
+ * tooltip must not pop up then. The selection is part of the button's text, so of its accessible name.
  *
  * Rendered by a menu or popover trigger (`asChild`), whose props and ref it passes to the `<button>`.
  */
 export const FilterTrigger = React.forwardRef<HTMLButtonElement, FilterTriggerProps>(
-    ({ count, tooltip, className, children, onPointerEnter, onPointerLeave, onPointerDown, ...props }, ref) => {
-        const { t } = useUITranslation();
+    ({ selection, tooltip, className, children, onPointerEnter, onPointerLeave, onPointerDown, ...props }, ref) => {
         const [hovered, setHovered] = React.useState(false);
-        const active = (count ?? 0) > 0;
+        const active = selection !== undefined && selection !== null && selection !== '';
 
         return (
             // Always rendered, so the button keeps its identity (and the focus) when a value is picked.
             <TooltipProvider delayDuration={300}>
-                <Tooltip open={(active || count === undefined) && !!tooltip && hovered}>
+                <Tooltip open={(active || selection === undefined) && !!tooltip && hovered}>
                     <TooltipTrigger asChild>
                         {/* A raw button: styled as a select field, which Button's base styles (centred, medium
                             weight, sized icons) would undo. */}
@@ -61,14 +62,14 @@ export const FilterTrigger = React.forwardRef<HTMLButtonElement, FilterTriggerPr
                             }}
                             {...props}
                         >
-                            {children}
-                            {active && (
-                                <>
-                                    <span aria-hidden="true" className="rounded-full bg-info px-1.5 text-xs text-info">
-                                        {count}
-                                    </span>
-                                    <span className="sr-only">, {t('filter.selectedCount', { count })}</span>
-                                </>
+                            {active ? (
+                                // "Label: value", the value cut when long (the tooltip holds it whole).
+                                <span className="flex min-w-0 items-baseline gap-1">
+                                    <span className="shrink-0">{children}:</span>{' '}
+                                    <span className="max-w-40 truncate font-medium">{selection}</span>
+                                </span>
+                            ) : (
+                                children
                             )}
                             <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden="true" />
                         </button>

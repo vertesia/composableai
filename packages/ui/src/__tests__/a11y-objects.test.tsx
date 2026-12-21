@@ -61,9 +61,9 @@ describe('@vertesia/ui accessibility (axe): objects', () => {
         expect(screen.getByRole('button', { name: /6af775ba7851fad18bb60975/ })).toBeTruthy();
     });
 
-    it('FilterTrigger says how many values are selected in its name', async () => {
-        const { container } = renderWithProviders(<FilterTrigger count={2}>Type</FilterTrigger>);
+    it('FilterTrigger says what is selected in its name', async () => {
+        const { container } = renderWithProviders(<FilterTrigger selection="completed">Status</FilterTrigger>);
         expect(await axe(container)).toHaveNoViolations();
-        expect(screen.getByRole('button', { name: /Type.*2/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Status: completed' })).toBeTruthy();
     });
 });

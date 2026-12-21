@@ -44,7 +44,8 @@ export function ListSearchField({
         if (value && !next) onClear?.();
     };
     return (
-        <div data-slot="search-field" className="flex w-full max-w-lg min-w-64 flex-1 items-center">
+        // At most 24rem: room for the filters beside it, which write their values.
+        <div data-slot="search-field" className="flex w-full max-w-sm min-w-64 flex-1 items-center">
             <div
                 className={cn(
                     'relative min-w-0 flex-1',

@@ -1,6 +1,7 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import dayjs from '../../../utils/dayjs.js';
+import { Button } from '../button';
 import { Popover, PopoverContent, PopoverTrigger, usePopoverContext } from '../popover';
 import DateFilter from './filter/dateFilter';
 import { useFilterContext } from './filterBar';
@@ -9,9 +10,11 @@ import type { Filter, FilterGroup, FilterOption } from './types';
 
 /**
  * One "Date" filter for every date group of the surrounding `FilterProvider` (created, updated…):
- * the menu first picks which date, then the range. One date filter applies at a time.
+ * the menu first picks which date, then its range. Each date takes its own range, so several can apply
+ * together (created in March, updated this week).
  *
- * The date groups then leave `FilterBtn` and `FilterBar`; the button shows the applied range.
+ * The date groups then leave `FilterBtn` and `FilterBar`. The button writes what is applied ("Date: Updated
+ * 10 Dec – 18 Dec", or how many dates when there are several), every range in its tooltip.
  */
 export function FilterDateButton() {
     const { filters, filterGroups, registerOwnButton } = useFilterContext();
@@ -28,24 +31,40 @@ export function FilterDateButton() {
 
     if (dateGroups.length === 0) return null;
 
-    const applied = filters.find((filter) => dateGroups.some((group) => group.name === filter.name));
-    const appliedGroup = dateGroups.find((group) => group.name === applied?.name);
+    // Each applied date, in the order of the groups.
+    const applied = dateGroups.flatMap((group) => {
+        const filter = filters.find((f) => f.name === group.name && f.value?.length > 0);
+        return filter ? [{ group, filter }] : [];
+    });
+    // The field named only when the list has several dates to filter on.
+    const describe = ({ group, filter }: (typeof applied)[number], compact: boolean) =>
+        `${dateGroups.length > 1 ? `${fieldLabel(group)} ` : ''}${rangeLabel(filter, compact)}`;
+    const value: ReactNode =
+        applied.length === 1 ? (
+            describe(applied[0], true)
+        ) : applied.length > 1 ? (
+            <>
+                <span aria-hidden="true">{applied.length}</span>
+                <span className="sr-only">{t('filter.selectedCount', { count: applied.length })}</span>
+            </>
+        ) : undefined;
 
     return (
         <Popover>
             <PopoverTrigger asChild>
-                {/* The label stays "Date", like the other filters keep theirs; the range is in the tooltip. */}
                 <FilterTrigger
-                    count={applied ? 1 : 0}
+                    selection={value}
                     tooltip={
-                        applied && appliedGroup ? `${fieldLabel(appliedGroup)}: ${rangeLabel(applied)}` : undefined
+                        applied.length > 0
+                            ? applied.map((item) => <div key={item.group.name}>{describe(item, false)}</div>)
+                            : undefined
                     }
                 >
                     {t('filter.date')}
                 </FilterTrigger>
             </PopoverTrigger>
             <PopoverContent align="start" sideOffset={8} className="w-auto p-0">
-                <DateMenu dateGroups={dateGroups} initialField={appliedGroup?.name ?? dateGroups[0].name} />
+                <DateMenu dateGroups={dateGroups} initialField={applied[0]?.group.name ?? dateGroups[0].name} />
             </PopoverContent>
         </Popover>
     );
@@ -57,7 +76,7 @@ function DateMenu({ dateGroups, initialField }: { dateGroups: FilterGroup[]; ini
     const popover = usePopoverContext();
     const [field, setField] = useState(initialField);
     const [selectedDate, setSelectedDate] = useState<Date | undefined>();
-    const isDateFilter = (filter: Filter) => dateGroups.some((group) => group.name === filter.name);
+    const isApplied = (name: string) => filters.some((filter) => filter.name === name && filter.value?.length > 0);
 
     return (
         <div className="flex flex-col">
@@ -79,6 +98,13 @@ function DateMenu({ dateGroups, initialField }: { dateGroups: FilterGroup[]; ini
                             className="flex-1 cursor-pointer rounded-sm px-3 py-1 text-sm font-medium text-muted aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs"
                         >
                             {fieldLabel(group)}
+                            {/* This date has a range. */}
+                            {isApplied(group.name) && (
+                                <span
+                                    aria-hidden="true"
+                                    className="ms-1.5 inline-block size-1.5 rounded-full bg-primary align-middle"
+                                />
+                            )}
                         </button>
                     ))}
                 </div>
@@ -88,12 +114,29 @@ function DateMenu({ dateGroups, initialField }: { dateGroups: FilterGroup[]; ini
                 selectedView={field}
                 selectedDate={selectedDate}
                 setSelectedDate={setSelectedDate}
-                // The range replaces any date filter already applied, on either date.
-                filters={filters.filter((filter) => !isDateFilter(filter))}
+                // The range replaces this date's, and keeps the other dates'.
+                filters={filters.filter((filter) => filter.name !== field)}
+                // Opens on this date's range, when it has one.
+                initialRange={appliedRange(filters.find((filter) => filter.name === field))}
                 setFilters={setFilters}
                 handleClose={popover.close}
                 filterGroups={filterGroups}
             />
+            {isApplied(field) && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mx-2 mb-2 justify-start text-info"
+                    onClick={() => {
+                        setFilters((current) => current.filter((filter) => filter.name !== field));
+                        popover.close();
+                    }}
+                >
+                    {t('filter.removeFilter', {
+                        name: fieldLabel(dateGroups.find((g) => g.name === field) ?? dateGroups[0]),
+                    })}
+                </Button>
+            )}
         </div>
     );
 }
@@ -104,7 +147,19 @@ function fieldLabel(group: FilterGroup): string {
     return label.replace(/\s*date$/i, '') || label;
 }
 
-function rangeLabel(filter: Filter): string {
-    const dates = (filter.value as FilterOption[]).map((item) => dayjs(item.value).format('D MMM YYYY'));
+/** "10 Dec 2026 – 18 Dec 2026"; compact, the current year left out ("10 Dec – 18 Dec"). */
+function rangeLabel(filter: Filter, compact = false): string {
+    const thisYear = dayjs().year();
+    const dates = (filter.value as FilterOption[]).map((item) => {
+        const date = dayjs(item.value);
+        return date.format(compact && date.year() === thisYear ? 'D MMM' : 'D MMM YYYY');
+    });
     return dates.length > 1 && dates[0] !== dates[1] ? `${dates[0]} – ${dates[1]}` : (dates[0] ?? '');
+}
+
+/** A date filter's range as the calendar takes it; none when the filter is not set. */
+function appliedRange(filter: Filter | undefined): [Date | null, Date | null] | undefined {
+    const values = (filter?.value as FilterOption[] | undefined) ?? [];
+    if (!values[0]?.value) return undefined;
+    return [new Date(values[0].value), values[1]?.value ? new Date(values[1].value) : null];
 }
