@@ -1,6 +1,6 @@
 {
     "name": "plugin-template",
-    "version": "1.7.0-dev.20261216.095830Z",
+    "version": "1.7.0",
     "description": "A unified template for building custom UI plugins and tool servers for Vertesia",
     "type": "module",
     "main": "lib/tool-server/server.js",

@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/converters",
-    "version": "1.7.0-dev.20261216.095830Z",
+    "version": "1.7.0",
     "description": "Image and content converters",
     "type": "module",
     "main": "./lib/index.js",
@@ -51,10 +51,10 @@
         "mutool",
         "typescript"
     ],
-    "gitHead": "4053451a86465fe6dd7a827c53fcaaa955ef1c94",
+    "gitHead": "a688792de2fd8364d481cb2d6846c3d856443262",
     "releaseIdentity": {
-        "source_sha": "4053451a86465fe6dd7a827c53fcaaa955ef1c94",
-        "dependency_sha": "ce9287246888a351bd430ba5b619ddf86d4d6ae0",
-        "lock_sha256": "9aa73eb73f29e50a69d77f1fe2456568ca4f10194977ac8dd27d055247bd09bc"
+        "source_sha": "a688792de2fd8364d481cb2d6846c3d856443262",
+        "dependency_sha": "de9912e87f464c7059e5e6fa54c231a2fd0b0e48",
+        "lock_sha256": "1a4743f08b0a792e9eac43aa19985b1b68392e87ed27e230f668caa793179038"
     }
 }
