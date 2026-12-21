@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     buildWidgetSandboxDocument,
+    isPlainOrigin,
     readHostImportMap,
     readHostStyles,
     resetHostStylesCache,
@@ -89,6 +90,28 @@ describe('buildWidgetSandboxDocument', () => {
         // The CSP meta, the import map and the bootstrap: nothing else.
         expect(doc.querySelectorAll('script')).toHaveLength(2);
         expect(doc.querySelectorAll('style')).toHaveLength(1);
+    });
+
+    it('refuses a widget whose origin is not one plain CSP source', () => {
+        for (const widget of ['https://a";b.example.test/w.js', 'https://a;b.example.test/w.js']) {
+            expect(buildWidgetSandboxDocument({ widgetUrl: widget, importMap: {}, baseUrl, styles: '' })).toBe(
+                undefined,
+            );
+        }
+        expect(isPlainOrigin('https://tools.example.test:8443')).toBe(true);
+        expect(isPlainOrigin('https://a,b.example.test')).toBe(false);
+    });
+
+    it('accepts object component types such as React.memo and React.forwardRef', () => {
+        const html = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
+        expect(html).toContain("'$$typeof' in Widget");
+    });
+
+    it('measures the rendered content, and lets a widget taller than the cap scroll', () => {
+        const html = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
+        expect(html).toContain('container.getBoundingClientRect()');
+        expect(html).not.toContain('document.documentElement.scrollHeight');
+        expect(html).toContain('overflow-y:auto');
     });
 });
 

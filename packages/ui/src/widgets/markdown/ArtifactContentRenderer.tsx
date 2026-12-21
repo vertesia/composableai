@@ -202,13 +202,16 @@ export function sanitizeSvg(svg: string): string {
 }
 
 /**
- * Agent-supplied SVG, made responsive and then sanitized. The sanitizer runs last: the responsive rewrite
- * is a regex over markup, and markup rewritten after sanitizing is markup nobody sanitized. A browser that
- * serializes `<` and `>` unescaped in attribute values would let a `>` inside an attribute end the regex's
- * match early, so the rewrite could reopen a closed attribute and turn its rest into live tags.
+ * Agent-supplied SVG, made responsive, with the sanitizer both first and last.
+ *
+ * - First, so the responsive rewrite (a regex over markup) sees the sanitizer's normalised serialization:
+ *   double-quoted attributes, `>` escaped in attribute values. On raw markup a single-quoted `style` or a
+ *   literal `>` inside an attribute would make the rewrite drop the responsive styles or the `viewBox`.
+ * - Last, because markup rewritten after sanitizing is markup nobody sanitized: a browser that serializes
+ *   `<` and `>` unescaped in attribute values would let the rewrite reopen a closed attribute.
  */
 export function sanitizeResponsiveSvg(svg: string): string {
-    return sanitizeSvg(makeSvgResponsive(svg));
+    return sanitizeSvg(makeSvgResponsive(sanitizeSvg(svg)));
 }
 
 /**

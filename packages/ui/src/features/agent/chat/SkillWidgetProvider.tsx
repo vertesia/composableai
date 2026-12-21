@@ -129,47 +129,42 @@ async function loadSkillWidgets(
     return parseSkillWidgets(await r.json(), source.url);
 }
 
-async function fetchSkillWidgets(
-    client: VertesiaClient,
-    policy: SkillWidgetIsolationPolicy,
-): Promise<Record<string, React.FunctionComponent<CodeBlockRendererProps>>> {
+/** The widgets the installed apps declare, by code-block language. Later sources win. */
+async function fetchSkillWidgets(client: VertesiaClient): Promise<Record<string, SkillWidget>> {
     const installedApps = await getInstalledToolAppsShared(client);
     const sources = skillWidgetSources(
         installedApps.map((app) => app.manifest),
         { gateway: Env.endpoints.gateway },
     );
-
     const allWidgets = await Promise.all(
-        sources.map((source) => {
-            return loadSkillWidgets(client, source)
-                .then((skillWidgets) =>
-                    Object.entries(skillWidgets).map(([name, widget]) => ({
-                        name,
-                        component: isSandboxedWidget(widget, policy)
-                            ? (props: CodeBlockRendererProps) => (
-                                  <SandboxedWidgetFrame url={widget.url} code={props.code} language={name} />
-                              )
-                            : (props: CodeBlockRendererProps) => (
-                                  <RemoteWidgetComponent url={widget.url} code={props.code} />
-                              ),
-                    })),
-                )
-                .catch((err: unknown) => {
-                    // The chat still renders; only that app's custom widgets are missing.
-                    console.warn('Failed to fetch skill widgets from', source.url, err);
-                    return null;
-                });
-        }),
+        sources.map((source) =>
+            loadSkillWidgets(client, source).catch((err: unknown) => {
+                // The chat still renders; only that app's custom widgets are missing.
+                console.warn('Failed to fetch skill widgets from', source.url, err);
+                return {};
+            }),
+        ),
     );
+    return Object.assign({}, ...allWidgets);
+}
 
-    const widgets: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
-
-    for (const widgetSpec of allWidgets.flat()) {
-        if (widgetSpec) {
-            widgets[widgetSpec.name] = widgetSpec.component;
-        }
+/**
+ * The renderer for each widget, under the given isolation policy. Derived on every render from the current
+ * policy, so a host that switches to `sandbox` never keeps an in-page renderer built under an older policy.
+ */
+function widgetRenderers(
+    widgets: Record<string, SkillWidget>,
+    policy: SkillWidgetIsolationPolicy,
+): Record<string, React.FunctionComponent<CodeBlockRendererProps>> {
+    const renderers: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
+    for (const [name, widget] of Object.entries(widgets)) {
+        renderers[name] = isSandboxedWidget(widget, policy)
+            ? (props: CodeBlockRendererProps) => (
+                  <SandboxedWidgetFrame url={widget.url} code={props.code} language={name} />
+              )
+            : (props: CodeBlockRendererProps) => <RemoteWidgetComponent url={widget.url} code={props.code} />;
     }
-    return widgets;
+    return renderers;
 }
 
 /**
@@ -179,17 +174,21 @@ async function fetchSkillWidgets(
  */
 export function SkillWidgetProvider({ children, widgetIsolation = 'descriptor' }: SkillWidgetProviderProperties) {
     const { client } = useUserSession();
-    const [components, setComponents] =
-        useState<Record<string, React.FunctionComponent<CodeBlockRendererProps>>>(defaultComponents);
+    const [widgets, setWidgets] = useState<Record<string, SkillWidget>>({});
     useEffect(() => {
-        // fetch all skill components
-        void fetchSkillWidgets(client, widgetIsolation).then((widgets) => {
-            setComponents({
-                ...defaultComponents,
-                ...widgets,
-            });
+        // A discovery that finishes after a newer one started is dropped.
+        let current = true;
+        void fetchSkillWidgets(client).then((found) => {
+            if (current) setWidgets(found);
         });
-    }, [client, widgetIsolation]);
+        return () => {
+            current = false;
+        };
+    }, [client]);
+    const components = useMemo(
+        () => ({ ...defaultComponents, ...widgetRenderers(widgets, widgetIsolation) }),
+        [widgets, widgetIsolation],
+    );
 
     return <CodeBlockRendererProvider components={components}>{children}</CodeBlockRendererProvider>;
 }

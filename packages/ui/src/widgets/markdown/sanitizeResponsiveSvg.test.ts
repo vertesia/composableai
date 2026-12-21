@@ -16,6 +16,16 @@ describe('sanitizeResponsiveSvg', () => {
         expect(svg?.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
     });
 
+    it('keeps the responsive rewrite for single-quoted styles and a literal > inside an attribute', () => {
+        const quoted = parse(
+            sanitizeResponsiveSvg("<svg width='40' height='30' style='color:red' aria-label='a > b'><rect/></svg>"),
+        ).querySelector('svg');
+        expect(quoted?.getAttribute('viewBox')).toBe('0 0 40 30');
+        expect(quoted?.getAttribute('style')).toContain('width:100%');
+        expect(quoted?.getAttribute('aria-label')).toBe('a > b');
+        expect(quoted?.getAttributeNames().filter((name) => name === 'style')).toHaveLength(1);
+    });
+
     it('sanitizes after rewriting, so nothing the rewrite produces escapes the sanitizer', () => {
         // Unsanitized, the rewrite stops at the `>` inside the attribute and leaves the rest as live markup.
         const hostile =

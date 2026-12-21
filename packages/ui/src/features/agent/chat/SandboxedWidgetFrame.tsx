@@ -1,5 +1,5 @@
 import { Env } from '@vertesia/ui/env';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     handleWidgetMessage,
     hostContextChangedNotification,
@@ -36,14 +36,21 @@ function currentHostContext(): WidgetHostContext {
     return { theme: dark ? 'dark' : 'light', locale: document.documentElement.lang || navigator.language };
 }
 
+/**
+ * The most messages a widget may send in one second. Past it the frame's messages are dropped until the
+ * next second, so a noisy or hostile widget cannot keep the chat re-rendering or flood the logs.
+ */
+export const WIDGET_MESSAGES_PER_SECOND = 60;
+
+/** Host-defined, bounded log fields: never the widget's own payloads, which may echo the code block. */
 function defaultAudit(event: WidgetBridgeAuditEvent) {
     if (!event.allowed) {
-        Env.logger.warn('Sandboxed skill widget call refused', { ...event });
+        Env.logger.warn('Sandboxed skill widget call refused', {
+            widgetUrl: event.widgetUrl,
+            method: event.method.slice(0, 64),
+            reason: event.reason,
+        });
     }
-}
-
-function openLink(url: string) {
-    window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 /**
@@ -58,6 +65,23 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     const [failed, setFailed] = useState(false);
     const auditRef = useRef(onAudit);
     auditRef.current = onAudit;
+    // The bridge belongs to the document the host wrote. If the widget navigates its frame, the new document
+    // shares the window but not the host's CSP: the bridge is revoked and the frame removed.
+    const loadsRef = useRef(0);
+    const revokedRef = useRef(false);
+    const onFrameLoad = () => {
+        loadsRef.current += 1;
+        if (loadsRef.current > 1 && !revokedRef.current) {
+            revokedRef.current = true;
+            Env.logger.warn('Sandboxed skill widget navigated its frame; the widget was removed', { widgetUrl: url });
+            setFailed(true);
+        }
+    };
+    const post = useCallback((message: JsonRpcResponse | JsonRpcNotification) => {
+        if (revokedRef.current) return;
+        // The sandbox has an opaque origin, which no target origin names; the window reference is the target.
+        iframeRef.current?.contentWindow?.postMessage(message, '*');
+    }, []);
 
     const srcDoc = useMemo(
         () =>
@@ -71,40 +95,80 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     );
 
     useEffect(() => {
-        const post = (message: JsonRpcResponse | JsonRpcNotification) => {
-            // The sandbox has an opaque origin, which no target origin names; the window reference is the target.
-            iframeRef.current?.contentWindow?.postMessage(message, '*');
-        };
+        // Resizes are coalesced to one per animation frame.
+        let pendingHeight: number | undefined;
+        let frame: number | undefined;
         const host: WidgetBridgeHost = {
             widgetUrl: url,
             hostContext: currentHostContext,
-            openLink,
-            onSizeChanged: ({ height: next }) => setHeight(next),
+            // Only a link the user asked for from the widget opens: the frame must hold the focus, which a
+            // click inside it gives and a click elsewhere in the page takes away.
+            openLink: (link) => {
+                if (document.activeElement !== iframeRef.current) return;
+                window.open(link, '_blank', 'noopener,noreferrer');
+            },
+            onSizeChanged: ({ height: next }) => {
+                pendingHeight = next;
+                frame ??= requestAnimationFrame(() => {
+                    frame = undefined;
+                    if (pendingHeight !== undefined) setHeight(pendingHeight);
+                });
+            },
             onInitialized: () => setInitialized(true),
             onLog: (level, data) => {
                 if (level === 'error') {
                     setFailed(true);
-                    Env.logger.warn('Sandboxed skill widget reported an error', { widgetUrl: url, data });
+                    Env.logger.warn('Sandboxed skill widget reported an error', {
+                        widgetUrl: url,
+                        dataType: typeof data,
+                        dataLength: typeof data === 'string' ? data.length : undefined,
+                    });
                 }
             },
         };
+        let windowStart = 0;
+        let windowCount = 0;
+        let throttled = false;
         const listener = (event: MessageEvent) => {
             const frameWindow = iframeRef.current?.contentWindow;
-            if (!frameWindow || event.source !== frameWindow) return;
+            if (revokedRef.current || !frameWindow || event.source !== frameWindow) return;
+            const now = Date.now();
+            if (now - windowStart >= 1000) {
+                windowStart = now;
+                windowCount = 0;
+                throttled = false;
+            }
+            windowCount += 1;
+            if (windowCount > WIDGET_MESSAGES_PER_SECOND) {
+                if (!throttled) {
+                    throttled = true;
+                    auditRef.current({
+                        widgetUrl: url,
+                        direction: 'in',
+                        method: 'throttled',
+                        allowed: false,
+                        reason: `more than ${WIDGET_MESSAGES_PER_SECOND} messages in one second`,
+                    });
+                }
+                return;
+            }
             const { response, audit } = handleWidgetMessage(event.data, host);
             auditRef.current(audit);
             if (response) post(response);
         };
         window.addEventListener('message', listener);
-        return () => window.removeEventListener('message', listener);
-    }, [url]);
+        return () => {
+            window.removeEventListener('message', listener);
+            if (frame !== undefined) cancelAnimationFrame(frame);
+        };
+    }, [url, post]);
 
     // MCP Apps: nothing is sent to the view before it reports `ui/notifications/initialized`.
     useEffect(() => {
         if (!initialized) return;
-        iframeRef.current?.contentWindow?.postMessage(toolInputNotification(code, language), '*');
+        post(toolInputNotification(code, language));
         auditRef.current({ widgetUrl: url, direction: 'out', method: 'ui/notifications/tool-input', allowed: true });
-    }, [initialized, code, language, url]);
+    }, [initialized, code, language, url, post]);
 
     // Follow the host's theme: it is a class on <html>, toggled by the theme switcher.
     useEffect(() => {
@@ -114,11 +178,11 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             const next = currentHostContext().theme;
             if (next === theme) return;
             theme = next;
-            iframeRef.current?.contentWindow?.postMessage(hostContextChangedNotification({ theme }), '*');
+            post(hostContextChangedNotification({ theme }));
         });
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         return () => observer.disconnect();
-    }, [initialized]);
+    }, [initialized, post]);
 
     if (!srcDoc || failed) return null;
 
@@ -128,6 +192,7 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             title={`Widget ${language ?? ''}`.trim()}
             sandbox={WIDGET_SANDBOX_FLAGS}
             srcDoc={srcDoc}
+            onLoad={onFrameLoad}
             referrerPolicy="no-referrer"
             // No powerful feature is delegated to the widget.
             allow=""

@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SandboxedWidgetFrame, WIDGET_SANDBOX_FLAGS } from './SandboxedWidgetFrame';
+import { SandboxedWidgetFrame, WIDGET_MESSAGES_PER_SECOND, WIDGET_SANDBOX_FLAGS } from './SandboxedWidgetFrame';
 import type { WidgetBridgeAuditEvent } from './widgetSandboxBridge';
 
 const url = 'https://tools.example.test/widgets/map.js';
@@ -84,17 +84,50 @@ describe('SandboxedWidgetFrame', () => {
         ]);
     });
 
-    it('opens links in a new window without an opener', () => {
+    it('opens links in a new window without an opener when the widget has the focus', () => {
         const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-        const { fromWidget } = renderFrame();
+        const { iframe, fromWidget } = renderFrame();
+        iframe.focus();
         fromWidget({ jsonrpc: '2.0', id: 2, method: 'ui/open-link', params: { url: 'https://example.test/' } });
         expect(open).toHaveBeenCalledWith('https://example.test/', '_blank', 'noopener,noreferrer');
     });
 
-    it('sizes the iframe from the widget', () => {
+    it('does not open a link the user did not ask for from the widget', () => {
+        const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+        const { fromWidget } = renderFrame();
+        fromWidget({ jsonrpc: '2.0', id: 2, method: 'ui/open-link', params: { url: 'https://example.test/' } });
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it('sizes the iframe from the widget, once per animation frame', async () => {
         const { iframe, fromWidget } = renderFrame();
+        fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 120 } });
         fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 240 } });
+        await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
         expect(iframe.style.height).toBe('240px');
+    });
+
+    it('drops messages past the per-second budget and audits the throttling once', () => {
+        const { posted, fromWidget, audit } = renderFrame();
+        for (let i = 0; i < WIDGET_MESSAGES_PER_SECOND + 10; i++) {
+            fromWidget({ jsonrpc: '2.0', id: i, method: 'tools/call', params: {} });
+        }
+        expect(posted).toHaveBeenCalledTimes(WIDGET_MESSAGES_PER_SECOND);
+        expect(audit.filter((event) => event.method === 'throttled')).toHaveLength(1);
+    });
+
+    it('revokes the bridge and removes the frame when the widget navigates it', () => {
+        const { container, iframe, posted, fromWidget } = renderFrame();
+        act(() => {
+            iframe.dispatchEvent(new Event('load'));
+        });
+        expect(container.querySelector('iframe')).not.toBeNull();
+        act(() => {
+            iframe.dispatchEvent(new Event('load'));
+        });
+        fromWidget({ jsonrpc: '2.0', id: 1, method: 'ui/initialize', params: {} });
+        expect(posted).not.toHaveBeenCalled();
+        expect(container.querySelector('iframe')).toBeNull();
     });
 
     it('renders nothing once the widget reports that it failed to load', () => {

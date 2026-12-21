@@ -35,6 +35,20 @@ function isHttpUrl(url: string): boolean {
     }
 }
 
+/**
+ * Whether an origin is safe to write as one CSP source inside a double-quoted HTML attribute: scheme, host
+ * name made of letters, digits, dots and hyphens, optional port. URL parsing alone allows characters such as
+ * `"`, `;` or `,` in a host name, which would end the attribute or the directive.
+ */
+export function isPlainOrigin(origin: string): boolean {
+    return /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(origin);
+}
+
+/** Text for a double-quoted HTML attribute value. */
+function attributeText(value: string): string {
+    return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 /** JSON for an inline `<script>`: `<` is escaped so the text cannot close the script element. */
 function scriptJson(value: unknown): string {
     return JSON.stringify(value)
@@ -49,8 +63,8 @@ export function sandboxImportMap(importMap: Record<string, string>, baseUrl: str
     for (const specifier of SANDBOX_IMPORT_SPECIFIERS) {
         const target = importMap[specifier];
         if (!target) continue;
-        const absolute = new URL(target, baseUrl).toString();
-        if (isHttpUrl(absolute)) imports[specifier] = absolute;
+        const absolute = new URL(target, baseUrl);
+        if (isHttpUrl(absolute.toString()) && isPlainOrigin(absolute.origin)) imports[specifier] = absolute.toString();
     }
     return imports;
 }
@@ -58,10 +72,15 @@ export function sandboxImportMap(importMap: Record<string, string>, baseUrl: str
 /**
  * The Content-Security-Policy of the widget document. Scripts come only from the widget's origin and the
  * origins of the React modules; the inline import map and bootstrap need `'unsafe-inline'`, which grants
- * nothing more in a document whose only inline scripts are the two the host wrote. Nothing may be fetched
- * (`connect-src 'none'`), framed, submitted or loaded as an image or font from the network, so the code
- * block the widget renders cannot be sent anywhere. This is MCP Apps' default policy for a view that
- * declares no domains, with `'self'` dropped because the sandbox has no origin of its own.
+ * nothing more in a document whose only inline scripts are the two the host wrote. Nothing else may be
+ * fetched (`connect-src 'none'`), framed, submitted or loaded as an image or font from the network. This is
+ * MCP Apps' default policy for a view that declares no domains, with `'self'` dropped because the sandbox
+ * has no origin of its own.
+ *
+ * The policy protects the host, not the code block: the widget provider receives the code block it renders.
+ * Its origin may serve scripts, so a widget can encode data in a module request to that origin, or navigate
+ * its own frame. The sandbox's boundary is the user's session and the host page, which the widget never
+ * reaches.
  */
 export function sandboxContentSecurityPolicy(scriptOrigins: string[]): string {
     return [
@@ -145,17 +164,23 @@ try {
     const createElement = React.createElement || React.default.createElement;
     const createRoot = ReactDOMClient.createRoot || ReactDOMClient.default.createRoot;
     const Widget = widget.default;
-    if (typeof Widget !== 'function') throw new Error('The widget module has no default export');
-    const root = createRoot(document.getElementById('root'));
+    // A function component, or an object component type such as React.memo(...) or React.forwardRef(...).
+    const isComponent = typeof Widget === 'function'
+        || (Widget !== null && typeof Widget === 'object' && '$$typeof' in Widget);
+    if (!isComponent) throw new Error('The widget module has no default export');
+    const container = document.getElementById('root');
+    const root = createRoot(container);
     render = () => {
         if (input) root.render(createElement(Widget, { code: input.code, language: input.language }));
     };
     render();
-    const reportSize = () => notify('ui/notifications/size-changed', {
-        width: document.documentElement.scrollWidth,
-        height: document.documentElement.scrollHeight,
-    });
-    new ResizeObserver(reportSize).observe(document.body);
+    // The content's own size: the document's scroll height never drops below the iframe's viewport, so a
+    // widget measured that way could grow but never shrink.
+    const reportSize = () => {
+        const box = container.getBoundingClientRect();
+        notify('ui/notifications/size-changed', { width: Math.ceil(box.width), height: Math.ceil(box.height) });
+    };
+    new ResizeObserver(reportSize).observe(container);
     reportSize();
     notify('ui/notifications/initialized', {});
 } catch (err) {
@@ -166,21 +191,24 @@ try {
 
 /**
  * The HTML document a sandboxed widget runs in, for an iframe's `srcdoc`. Returns undefined when the widget
- * URL is not an http(s) URL.
+ * URL is not an http(s) URL with a plain origin. The page scrolls inside the frame, so a widget taller than
+ * the host's height cap stays reachable.
  */
 export function buildWidgetSandboxDocument(options: WidgetSandboxDocumentOptions): string | undefined {
     if (!isHttpUrl(options.widgetUrl)) return undefined;
+    const widgetOrigin = new URL(options.widgetUrl).origin;
+    if (!isPlainOrigin(widgetOrigin)) return undefined;
     const imports = sandboxImportMap(options.importMap, options.baseUrl);
-    const scriptOrigins = new Set<string>([new URL(options.widgetUrl).origin]);
+    const scriptOrigins = new Set<string>([widgetOrigin]);
     for (const url of Object.values(imports)) scriptOrigins.add(new URL(url).origin);
     // A `</style>` in the host CSS would end the element early; CSS has no other use for that sequence.
     const styles = options.styles.replace(/<\/style/gi, '<\\/style');
     return [
         '<!DOCTYPE html>',
         '<html><head><meta charset="utf-8">',
-        `<meta http-equiv="Content-Security-Policy" content="${sandboxContentSecurityPolicy([...scriptOrigins])}">`,
+        `<meta http-equiv="Content-Security-Policy" content="${attributeText(sandboxContentSecurityPolicy([...scriptOrigins]))}">`,
         '<meta name="referrer" content="no-referrer">',
-        `<style>${styles}\nhtml,body{margin:0;background:transparent;overflow:hidden}</style>`,
+        `<style>${styles}\nhtml,body{margin:0;background:transparent}html{overflow-x:hidden;overflow-y:auto}</style>`,
         `<script type="importmap">${scriptJson({ imports })}</script>`,
         '</head><body><div id="root"></div>',
         `<script type="module">${bootstrapScript(options.widgetUrl)}</script>`,

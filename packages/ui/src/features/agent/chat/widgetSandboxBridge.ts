@@ -35,6 +35,9 @@ export const WIDGET_BRIDGE_HOST_NOTIFICATIONS = {
 /** The largest height, in CSS pixels, a widget may ask for: a runaway resize loop must not grow the chat forever. */
 export const WIDGET_MAX_HEIGHT = 4000;
 
+/** The longest method name or string request id the host accepts: every method it serves is far shorter. */
+export const WIDGET_MAX_TOKEN_LENGTH = 128;
+
 const JSONRPC_INVALID_REQUEST = -32600;
 const JSONRPC_METHOD_NOT_FOUND = -32601;
 const JSONRPC_INVALID_PARAMS = -32602;
@@ -89,7 +92,10 @@ export interface WidgetBridgeOutcome {
 type JsonRpcId = string | number;
 
 function isId(value: unknown): value is JsonRpcId {
-    return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+    return (
+        (typeof value === 'string' && value.length <= WIDGET_MAX_TOKEN_LENGTH) ||
+        (typeof value === 'number' && Number.isFinite(value))
+    );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -129,7 +135,12 @@ export function handleWidgetMessage(data: unknown, host: WidgetBridgeHost): Widg
         ...(reason ? { reason } : {}),
     });
 
-    if (!isRecord(data) || data.jsonrpc !== '2.0' || typeof data.method !== 'string') {
+    if (
+        !isRecord(data) ||
+        data.jsonrpc !== '2.0' ||
+        typeof data.method !== 'string' ||
+        data.method.length > WIDGET_MAX_TOKEN_LENGTH
+    ) {
         const id = isRecord(data) && isId(data.id) ? data.id : undefined;
         return {
             response: id !== undefined ? error(id, JSONRPC_INVALID_REQUEST, 'Invalid request') : undefined,
