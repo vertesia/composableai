@@ -49246,6 +49246,10 @@
         "items": {
           "$ref": "#/components/schemas/CompactMessage"
         }
+      },
+      "ended": {
+        "type": "boolean",
+        "description": "Present when the request set `include_ended`: whether the run has ended after the last message returned, which ends the current attempt of a run that may have been restarted."
       }
     },
     "required": [
@@ -49940,6 +49944,10 @@
     "properties": {
       "since": {
         "type": "number"
+      },
+      "include_ended": {
+        "type": "boolean",
+        "description": "Also answer whether the run has ended after the returned messages (`ended`)."
       }
     }
   },

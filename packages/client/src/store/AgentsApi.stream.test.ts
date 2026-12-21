@@ -30,10 +30,19 @@ class FakeEventSource {
         this.readyState = FakeEventSource.CLOSED;
     }
 
-    addEventListener() {}
+    readonly listeners = new Map<string, ((event: MessageEvent) => void)[]>();
+
+    addEventListener(type: string, listener: (event: MessageEvent) => void) {
+        this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
     removeEventListener() {}
     dispatchEvent() {
         return true;
+    }
+
+    /** A named SSE event, such as the server's `stream` description or its `end`. */
+    emitEvent(type: string, data: unknown) {
+        for (const listener of this.listeners.get(type) ?? []) listener({ data: JSON.stringify(data) } as MessageEvent);
     }
 
     fail() {
@@ -57,6 +66,10 @@ interface Harness {
     /** Replaces the run-status response; a thrown error carrying `status` models an HTTP error response. */
     setRunHandler: (handler: () => Promise<{ status: string }>) => void;
     issuedTokens: string[];
+    /** `ended` in the history and poll responses; undefined (the default) answers as a server without it. */
+    setEnded: (history: boolean | undefined, poll?: boolean) => void;
+    /** `include_ended` of every GET /updates call. */
+    includeEnded: (string | null)[];
 }
 
 function createHarness(): Harness {
@@ -66,23 +79,29 @@ function createHarness(): Harness {
     let runStatus = 'running';
     let runHandler: (() => Promise<{ status: string }>) | undefined;
     let historyServed = false;
+    let historyEnded: boolean | undefined;
+    let pollEnded: boolean | undefined;
+    const includeEnded: (string | null)[] = [];
+    const withEnded = (messages: CompactMessage[], ended: boolean | undefined) =>
+        ended === undefined ? { messages } : { messages, ended };
     const pollSince: number[] = [];
     const issuedTokens: string[] = [];
 
     const fetchMock = vi.fn(async (input: Request | string) => {
         const url = new URL(typeof input === 'string' ? input : input.url);
         if (url.pathname.endsWith('/updates')) {
+            includeEnded.push(url.searchParams.get('include_ended'));
             if (!historyServed) {
                 historyServed = true;
                 const since = url.searchParams.get('since');
                 historySince = since === null ? null : Number(since);
                 if (history === 'error') return Response.json({ error: 'unavailable' }, { status: 500 });
-                return Response.json({ messages: history });
+                return Response.json(withEnded(history, historyEnded));
             }
             const since = Number(url.searchParams.get('since') ?? 0);
             pollSince.push(since);
             try {
-                return Response.json({ messages: await pollResponse(since) });
+                return Response.json(withEnded(await pollResponse(since), pollEnded));
             } catch (err) {
                 // A thrown error carrying `status` models an HTTP error response (e.g. 404).
                 const status = (err as { status?: unknown }).status;
@@ -136,6 +155,11 @@ function createHarness(): Harness {
         setRunHandler: (handler) => {
             runHandler = handler;
         },
+        setEnded: (history, poll) => {
+            historyEnded = history;
+            pollEnded = poll;
+        },
+        includeEnded,
     };
 }
 
@@ -1091,5 +1115,132 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await expect(done).resolves.toBeNull();
         expect(received).toEqual(['history', 'answer', 'complete']);
         expect(vi.getTimerCount()).toBe(0);
+    });
+});
+
+describe('AgentsApi.streamMessages with a server that decides the end of the run', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        FakeEventSource.instances = [];
+        FakeEventSource.urls = [];
+        vi.stubGlobal('EventSource', FakeEventSource);
+        vi.spyOn(console, 'log').mockImplementation(() => {});
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    const complete: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 5_000, seq: 4 };
+
+    it('asks the server whether the run ended', async () => {
+        const harness = createHarness();
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        await settle();
+        expect(harness.includeEnded).toEqual(['true']);
+        abort.abort();
+        await done;
+    });
+
+    it("does not close on a terminal message, which can be an earlier attempt's, until the end event", async () => {
+        const harness = createHarness();
+        const received: string[] = [];
+        const settled = vi.fn();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, (message) => received.push(message.message))
+            .then(settled);
+        await settle();
+        const sse = FakeEventSource.instances[0];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit(complete);
+        await settle();
+        expect(received).toEqual(['done']);
+        expect(settled).not.toHaveBeenCalled();
+
+        sse.emit({ t: AgentMessageType.ANSWER, m: 'the restarted attempt', w: 'main', ts: 6_000, seq: 5 });
+        sse.emitEvent('end', { run_id: AGENT_RUN_ID });
+        await settle();
+        expect(settled).toHaveBeenCalledWith(null);
+        expect(received).toEqual(['done', 'the restarted attempt']);
+        await done;
+    });
+
+    it('still closes on a terminal message from a server that does not send the end event', async () => {
+        const harness = createHarness();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID);
+        await settle();
+        FakeEventSource.instances[0].emit(complete);
+        await expect(done).resolves.toBeNull();
+    });
+
+    it('keeps closing on IDLE for a caller that asked for it', async () => {
+        const harness = createHarness();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, undefined, {
+            closeOnIdle: true,
+        });
+        await settle();
+        const sse = FakeEventSource.instances[0];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit({ t: AgentMessageType.IDLE, m: 'Waiting for your command...', w: 'main', ts: 1_000 });
+        await expect(done).resolves.toBeNull();
+    });
+
+    it('closes after the history when the server says the run ended, without opening the stream', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.ANSWER, m: 'answer', w: 'main', ts: 1_000, seq: 1 }]);
+        harness.setEnded(true);
+        const received: string[] = [];
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, (message) => received.push(message.message));
+        await expect(done).resolves.toBeNull();
+        expect(received).toEqual(['answer']);
+        expect(FakeEventSource.instances).toHaveLength(0);
+    });
+
+    it('does not close on a terminal history message the server says is not the end', async () => {
+        const harness = createHarness();
+        harness.setHistory([complete]);
+        harness.setEnded(false);
+        const abort = new AbortController();
+        const settled = vi.fn();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
+            .then(settled);
+        await settle();
+        expect(settled).not.toHaveBeenCalled();
+        expect(FakeEventSource.instances).toHaveLength(1);
+        abort.abort();
+        await done;
+    });
+
+    it('closes the polling fallback when the server says the run ended, not on a terminal message alone', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', w: 'main', ts: 1_000, seq: 1 }]);
+        let ended = false;
+        harness.setEnded(false, false);
+        harness.setPollResponse(() => {
+            harness.setEnded(false, ended);
+            return [complete];
+        });
+        const received: string[] = [];
+        const settled = vi.fn();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, (message) => received.push(message.message))
+            .then(settled);
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        await settle(6000);
+        expect(received).toEqual(['history', 'done']);
+        expect(settled).not.toHaveBeenCalled();
+
+        ended = true;
+        await settle(6000);
+        await settle(6000);
+        expect(settled).toHaveBeenCalledWith(null);
+        await done;
     });
 });

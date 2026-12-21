@@ -1,4 +1,9 @@
-import { AGENT_MESSAGE_RESUME_OVERLAP_MS, type AgentMessage, AgentMessageType } from '@vertesia/common';
+import {
+    AGENT_MESSAGE_RESUME_OVERLAP_MS,
+    type AgentMessage,
+    AgentMessageType,
+    toCompactMessage,
+} from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from '../client.js';
 
@@ -72,7 +77,7 @@ describe('streamMessages GET-to-SSE handoff', () => {
 
     it('uses a positive SSE since cursor for an agent run with empty initial history', async () => {
         const client = createClient();
-        vi.spyOn(client.agents, 'retrieveMessages').mockResolvedValue([]);
+        mockApiGet(client.agents, { messages: [] });
         const abort = new AbortController();
 
         const stream = client.agents.streamMessages('agent-run-1', undefined, undefined, abort.signal);
@@ -89,7 +94,7 @@ describe('streamMessages GET-to-SSE handoff', () => {
 
     it('opens the SSE stream a minute before the latest historical timestamp, for an agent run', async () => {
         const client = createClient();
-        vi.spyOn(client.agents, 'retrieveMessages').mockResolvedValue([message(1_234_567)]);
+        mockApiGet(client.agents, { messages: [toCompactMessage(message(1_234_567))] });
         const abort = new AbortController();
 
         const stream = client.agents.streamMessages('agent-run-1', undefined, undefined, abort.signal);
@@ -115,7 +120,7 @@ describe('streamMessages GET-to-SSE handoff', () => {
             ...message(2_000),
             message: 'newer historical message',
         };
-        vi.spyOn(client.agents, 'retrieveMessages').mockResolvedValue([complete, latest]);
+        mockApiGet(client.agents, { messages: [complete, latest].map(toCompactMessage) });
         const delivered: AgentMessage[] = [];
         const abort = new AbortController();
 
