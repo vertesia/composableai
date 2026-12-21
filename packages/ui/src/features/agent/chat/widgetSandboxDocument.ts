@@ -98,20 +98,19 @@ function importMapText(importMap: Record<string, string>): string {
 }
 
 /**
- * The import map entries of every `<script type="importmap">` text of a page, in order, later entries winning:
- * how the page's own import maps combine.
+ * The entries of one `<script type="importmap">` text. The widget document uses the page's first import map
+ * only: it is the one the server wrote, so the server hashes the same text the frame builds. A map a plugin
+ * adds later cannot change it, and the browser gives the first map's entries precedence anyway.
  */
-export function mergeImportMaps(texts: readonly string[]): Record<string, string> {
+export function parseImportMap(text: string | undefined): Record<string, string> {
     const imports: Record<string, string> = {};
-    for (const text of texts) {
-        try {
-            const parsed = JSON.parse(text || '{}') as { imports?: Record<string, unknown> };
-            for (const [specifier, url] of Object.entries(parsed.imports ?? {})) {
-                if (typeof url === 'string') imports[specifier] = url;
-            }
-        } catch {
-            // A malformed import map resolves nothing in the page either.
+    try {
+        const parsed = JSON.parse(text || '{}') as { imports?: Record<string, unknown> };
+        for (const [specifier, url] of Object.entries(parsed.imports ?? {})) {
+            if (typeof url === 'string') imports[specifier] = url;
         }
+    } catch {
+        // A malformed import map resolves nothing in the page either.
     }
     return imports;
 }
@@ -225,7 +224,19 @@ document.addEventListener('click', (event) => {
     // would navigate the frame away, and the host would remove the widget.
     const href = anchor.getAttribute('href') || '';
     if (href.startsWith('#')) {
-        const target = href.length > 1 ? document.getElementById(decodeURIComponent(href.slice(1))) : null;
+        const id = href.slice(1);
+        if (id === '' || id.toLowerCase() === 'top') {
+            window.scrollTo(0, 0);
+            return;
+        }
+        let target = document.getElementById(id);
+        if (!target) {
+            try {
+                target = document.getElementById(decodeURIComponent(id));
+            } catch {
+                // An id with a literal '%' is not percent-encoded; it was looked up as written above.
+            }
+        }
         if (target) target.scrollIntoView();
         return;
     }
@@ -332,11 +343,9 @@ export function buildWidgetSandboxDocument(options: WidgetSandboxDocumentOptions
     ].join('\n');
 }
 
-/** The host page's import map, read from its `<script type="importmap">` elements. */
+/** The host page's import map, read from its first `<script type="importmap">` element (see {@link parseImportMap}). */
 export function readHostImportMap(doc: Document): Record<string, string> {
-    return mergeImportMaps(
-        Array.from(doc.querySelectorAll('script[type="importmap"]')).map((element) => element.textContent ?? ''),
-    );
+    return parseImportMap(doc.querySelector('script[type="importmap"]')?.textContent ?? undefined);
 }
 
 let cachedHostStyles: string | undefined;

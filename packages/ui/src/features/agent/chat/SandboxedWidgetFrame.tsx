@@ -205,7 +205,8 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             const report = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : undefined;
             const params = report?.params as { height?: unknown } | undefined;
             const isSizeReport =
-                report?.method === 'ui/notifications/size-changed' &&
+                report?.jsonrpc === '2.0' &&
+                report.method === 'ui/notifications/size-changed' &&
                 !('id' in report) &&
                 typeof params?.height === 'number' &&
                 Number.isFinite(params.height) &&

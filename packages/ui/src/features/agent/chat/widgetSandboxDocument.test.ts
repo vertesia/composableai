@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
     buildWidgetSandboxDocument,
     isPlainOrigin,
-    mergeImportMaps,
+    parseImportMap,
     readHostImportMap,
     readHostStyles,
     resetHostStylesCache,
@@ -170,12 +170,22 @@ describe('widgetSandboxInlineScripts', () => {
         }
     });
 
-    it('combines import maps as the page does, later entries winning', () => {
-        expect(mergeImportMaps(['{"imports":{"react":"/a.js"}}', 'not json', '{"imports":{"react":"/b.js"}}'])).toEqual(
-            {
-                react: '/b.js',
-            },
-        );
+    it('reads one import map, and nothing from one it cannot parse', () => {
+        expect(parseImportMap('{"imports":{"react":"/a.js","x":1}}')).toEqual({ react: '/a.js' });
+        expect(parseImportMap('not json')).toEqual({});
+        expect(parseImportMap(undefined)).toEqual({});
+    });
+
+    it('scrolls to the top for an empty fragment, and finds an id with a literal percent sign', () => {
+        const page =
+            buildWidgetSandboxDocument({
+                widgetUrl: 'https://a.example.test/w.js',
+                importMap: {},
+                baseUrl,
+                styles: '',
+            }) ?? '';
+        expect(page).toContain('window.scrollTo(0, 0)');
+        expect(page).toContain('let target = document.getElementById(id);');
     });
 });
 
@@ -191,10 +201,10 @@ describe('host page readers', () => {
         resetHostStylesCache();
     });
 
-    it('reads every import map of the page', () => {
+    it('reads only the first import map, the one the server wrote', () => {
         document.head.innerHTML =
             '<script type="importmap">{"imports":{"react":"/cdn/r.js"}}</script>' +
-            '<script type="importmap">{bad json</script>';
+            '<script type="importmap">{"imports":{"react":"https://plugin.example.test/r.js"}}</script>';
         expect(readHostImportMap(document)).toEqual({ react: '/cdn/r.js' });
     });
 
