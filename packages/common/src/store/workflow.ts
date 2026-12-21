@@ -172,6 +172,16 @@ export function getDocumentIds(payload: WorkflowExecutionPayload<Record<string, 
     return [];
 }
 
+/**
+ * The value of the Temporal search attribute `DocumentId`: the first document ID of the payload, or an empty list.
+ *
+ * The attribute is a `Keyword`, and Temporal refuses to start a workflow or a child workflow that gives a `Keyword`
+ * several values. A run on several documents is therefore only found by its first document.
+ */
+export function getDocumentIdSearchAttribute(payload: WorkflowExecutionPayload<Record<string, unknown>>): string[] {
+    return getDocumentIds(payload).slice(0, 1);
+}
+
 export type ExecuteWorkflowPayload = Wire.ExecuteWorkflowPayload;
 
 export type ConversationActivityState = Wire.ConversationActivityState;

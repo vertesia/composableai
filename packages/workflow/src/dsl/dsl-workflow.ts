@@ -19,7 +19,7 @@ import {
     type DSLWorkflowExecutionPayload,
     type DSLWorkflowSpec,
     executionPayloadForLog,
-    getDocumentIds,
+    getDocumentIdSearchAttribute,
     getTenantId,
     type WorkflowExecutionPayload,
     type WorkflowInputFile,
@@ -326,7 +326,7 @@ async function startChildWorkflow(
         },
         searchAttributes: {
             AccountId: [payload.account_id],
-            DocumentId: getDocumentIds(payload),
+            DocumentId: getDocumentIdSearchAttribute(payload),
             ProjectId: [payload.project_id],
             TenantId: [getTenantId(payload.account_id, payload.project_id)],
             InitiatedBy: payload.initiated_by ? [payload.initiated_by] : [],
@@ -386,7 +386,7 @@ async function executeChildWorkflow(
         },
         searchAttributes: {
             AccountId: [payload.account_id],
-            DocumentId: getDocumentIds(payload),
+            DocumentId: getDocumentIdSearchAttribute(payload),
             ProjectId: [payload.project_id],
             TenantId: [getTenantId(payload.account_id, payload.project_id)],
             InitiatedBy: payload.initiated_by ? [payload.initiated_by] : [],

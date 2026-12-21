@@ -4,13 +4,30 @@ import {
     AgentMessageType,
     type CompactMessage,
     createCompactMessage,
+    getDocumentIdSearchAttribute,
     isCompactMessage,
     isLegacyMessage,
     normalizeMessageType,
     parseMessage,
     toAgentMessage,
     toCompactMessage,
+    type WorkflowExecutionPayload,
 } from './workflow.js';
+
+describe('getDocumentIdSearchAttribute', () => {
+    const payload = { event: 'create', vars: {}, account_id: 'a', project_id: 'p', auth_token: 't' };
+
+    it.each([
+        ['no document', {}, []],
+        ['one document', { objectIds: ['d1'] }, ['d1']],
+        ['the first of several legacy objectIds', { objectIds: ['d1', 'd2'] }, ['d1']],
+        ['the first of several input IDs', { input: { inputType: 'objectIds', objectIds: ['d1', 'd2'] } }, ['d1']],
+    ])('gives %s', (_label, documents, expected) => {
+        expect(getDocumentIdSearchAttribute({ ...payload, ...documents } as WorkflowExecutionPayload)).toEqual(
+            expected,
+        );
+    });
+});
 
 describe('CompactMessage converters', () => {
     describe('normalizeMessageType', () => {
