@@ -21,6 +21,8 @@ interface ImagePanelProps {
     object?: ContentObject;
     /** Extra classes for the wrapper. */
     className?: string;
+    /** Called by Retry instead of loading the same `url` again, for a URL the caller must resolve anew. */
+    onRetry?: () => void;
 }
 
 /**
@@ -34,7 +36,11 @@ export function ImagePanel(props: ImagePanelProps) {
         props.source ??
         `${props.object?.id}:${props.object?.content?.source}:${props.object?.content?.etag}`;
     return (
-        <ImagePanelContent key={`${identity}:${attempt}`} {...props} onRetry={() => setAttempt((value) => value + 1)} />
+        <ImagePanelContent
+            key={`${identity}:${attempt}`}
+            {...props}
+            onRetry={props.onRetry ?? (() => setAttempt((value) => value + 1))}
+        />
     );
 }
 

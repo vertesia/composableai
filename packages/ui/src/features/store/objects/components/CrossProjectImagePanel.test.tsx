@@ -4,7 +4,11 @@ import { expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
 
 vi.mock('../../../media-viewer/ImagePanel.js', () => ({
-    ImagePanel: ({ url }: { url?: string }) => <div data-testid="image" data-url={url ?? ''} />,
+    ImagePanel: ({ url, onRetry }: { url?: string; onRetry?: () => void }) => (
+        <button type="button" data-testid="image" data-url={url ?? ''} onClick={onRetry}>
+            image
+        </button>
+    ),
 }));
 
 import { CrossProjectImagePanel } from './CrossProjectImagePanel.js';
@@ -32,4 +36,33 @@ it('shows a retry when the URL cannot be resolved', async () => {
     await act(async () => fireEvent.click(alert.querySelector('button') as HTMLButtonElement));
     expect((await view.findByTestId('image')).getAttribute('data-url')).toBe('again');
     expect(resolveUrl).toHaveBeenCalledTimes(2);
+});
+
+it('resolves a new URL when the image itself fails to load and Retry is used', async () => {
+    const resolveUrl = vi.fn().mockResolvedValueOnce('rejected-ticket').mockResolvedValueOnce('new-ticket');
+    const object = { id: 'object', name: 'Photo', content: { source: 'photo' } } as unknown as ContentObject;
+
+    const view = renderWithProviders(<CrossProjectImagePanel object={object} resolveUrl={resolveUrl} />);
+    await view.findByTestId('image');
+    await act(async () => {});
+    expect(view.getByTestId('image').getAttribute('data-url')).toBe('rejected-ticket');
+    await act(async () => fireEvent.click(view.getByTestId('image')));
+    await act(async () => {});
+    expect(view.getByTestId('image').getAttribute('data-url')).toBe('new-ticket');
+    expect(resolveUrl).toHaveBeenCalledTimes(2);
+});
+
+it('ignores a lookup that ends after a newer one, so a late failure does not hide the image', async () => {
+    const requests: { resolve: (url: string) => void; reject: (err: Error) => void }[] = [];
+    const resolveUrl = vi.fn(() => new Promise<string>((resolve, reject) => requests.push({ resolve, reject })));
+    const object = { id: 'object', name: 'Photo', content: { source: 'photo' } } as unknown as ContentObject;
+
+    const view = renderWithProviders(<CrossProjectImagePanel object={object} resolveUrl={resolveUrl} />);
+    await act(async () => fireEvent.click(view.getByTestId('image')));
+    expect(resolveUrl).toHaveBeenCalledTimes(2);
+
+    await act(async () => requests[1].resolve('retried'));
+    await act(async () => requests[0].reject(new Error('late failure')));
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(view.getByTestId('image').getAttribute('data-url')).toBe('retried');
 });
