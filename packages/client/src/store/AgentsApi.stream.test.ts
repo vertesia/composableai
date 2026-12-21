@@ -327,6 +327,32 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
     });
 
+    it('delivers what a poll returns in storage order, so the run end of a millisecond comes last', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', w: 'main', ts: 100_000, seq: 4 }]);
+        // A server that orders only by timestamp returns the messages of one millisecond newest first.
+        harness.setPollResponse(() => [
+            { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 6 },
+            { t: AgentMessageType.ANSWER, m: 'answer', w: 'main', ts: 100_000, seq: 5 },
+        ]);
+        const received: string[] = [];
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        for (let i = 0; i < 11; i++) {
+            await failCurrentConnection();
+        }
+        await settle(6000);
+
+        await expect(done).resolves.toBeNull();
+        expect(received).toEqual(['history', 'answer', 'done']);
+    });
+
     it('delivers a message stored late with an older timestamp, and nothing twice', async () => {
         const harness = createHarness();
         harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000, seq: 1 }]);
@@ -570,18 +596,6 @@ describe('AgentsApi.streamMessages reconnection', () => {
         FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 200_000, seq: 9 });
         await settle();
         expect(settled).toBe(true);
-    });
-
-    it("closes the first SSE connection on an unnumbered terminal of the history's last millisecond", async () => {
-        const harness = createHarness();
-        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'newer', w: 'main', ts: 200_000, seq: 8 }]);
-        const abort = new AbortController();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
-        await settle();
-        // Stored in the handoff gap by a writer that does not number its messages.
-        FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 200_000 });
-        await settle();
-        await expect(done).resolves.toBeNull();
     });
 
     it('sends no end_after on a first connection that continues no history', async () => {

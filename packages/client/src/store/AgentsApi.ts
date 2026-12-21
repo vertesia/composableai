@@ -17,6 +17,7 @@ import {
     type BindRunWorkflowPayload,
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
+    compareAgentMessageStorageOrder,
     DeliveredAgentMessages,
     type ErrorAnalyticsResponse,
     type FirstResponseBehaviorAnalyticsResponse,
@@ -596,6 +597,9 @@ export class AgentsApi extends ApiTopic {
                 const recent = await this.retrieveMessages(id, resumeSince());
                 if (isStale()) return;
                 polledMessages = true;
+                // In storage order, so that the run's end comes after what was stored before it in its millisecond:
+                // a server that orders only by timestamp returns the messages of one millisecond newest first.
+                recent.sort(compareAgentMessageStorageOrder);
                 for (const msg of recent) {
                     if (isStale()) return;
                     // Read again within the overlap: delivered already. A terminal one ended nothing new.
@@ -817,17 +821,8 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
-                        // On the first connection, a terminal of the history's last millisecond stored without a `seq`
-                        // (by a writer that does not number its messages) may be the run's end stored in the handoff
-                        // gap, and ends the read as it did before messages had one.
-                        const isUnnumberedHandoffEnd =
-                            mode === 'initial' &&
-                            agentMessage.seq === undefined &&
-                            agentMessage.timestamp === resumedAt.timestamp;
                         if (
-                            (!compactMessage.ts ||
-                                isAfterAgentMessagePosition(agentMessage, resumedAt) ||
-                                isUnnumberedHandoffEnd) &&
+                            (!compactMessage.ts || isAfterAgentMessagePosition(agentMessage, resumedAt)) &&
                             shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
                         ) {
                             exit(null);

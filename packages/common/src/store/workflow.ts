@@ -376,6 +376,17 @@ export function isAfterAgentMessagePosition(
     return message.seq !== undefined && position.seq !== undefined && message.seq > position.seq;
 }
 
+/**
+ * Orders stored messages as they were stored: by timestamp, then by `seq` within a millisecond. A message without a
+ * `seq` sorts as 0 among those of its millisecond.
+ */
+export function compareAgentMessageStorageOrder(
+    a: { timestamp: number; seq?: number },
+    b: { timestamp: number; seq?: number },
+): number {
+    return a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0);
+}
+
 export class DeliveredAgentMessages {
     private readonly delivered = new Map<string, number>();
     floor = 0;
