@@ -37,7 +37,7 @@ describe('Test Vertesia Client', () => {
         const client = new VertesiaClient({
             serverUrl: 'https://api.vertesia.io',
             storeUrl: 'https://api.vertesia.io',
-            site: 'api.vertesia.io',
+            site: 'api.us1.vertesia.io',
         });
 
         expect(client).toBeDefined();
@@ -141,7 +141,7 @@ describe('Test Vertesia Client', () => {
         const client = new VertesiaClient({
             serverUrl: 'https://studio-server-production.api.becomposable.com',
             storeUrl: 'https://zeno-server-production.api.becomposable.com',
-            site: 'api.vertesia.io',
+            site: 'api.us1.vertesia.io',
         });
 
         expect(client).toBeDefined();
