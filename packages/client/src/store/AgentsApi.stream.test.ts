@@ -416,6 +416,121 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(settled).toBe(true);
     });
 
+    it('does not close on an undelivered terminal message at or before where a continuation resumed', async () => {
+        const delivered = new DeliveredAgentMessages();
+        delivered.isNew({
+            type: AgentMessageType.UPDATE,
+            message: 'last seen',
+            workstream_id: 'main',
+            timestamp: 100_000,
+            seq: 4,
+            workflow_run_id: AGENT_RUN_ID,
+        });
+        const harness = createHarness();
+        // The connection dropped just before the previous attempt's COMPLETE of the same millisecond; the run restarted.
+        harness.setHistory([
+            { t: AgentMessageType.RESTARTING, m: 'restarting', w: 'main', ts: 99_500, seq: 1 },
+            { t: AgentMessageType.COMPLETE, m: 'old done', w: 'main', ts: 100_000, seq: 5 },
+        ]);
+        const received: string[] = [];
+        let settled = false;
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+            { resume: { delivered } },
+        );
+        void done.then(() => {
+            settled = true;
+        });
+        await settle();
+        expect(received).toEqual(['restarting', 'old done']);
+        expect(settled).toBe(false);
+        FakeEventSource.instances[0].emit({
+            t: AgentMessageType.COMPLETE,
+            m: 'new done',
+            w: 'main',
+            ts: 130_000,
+            seq: 2,
+        });
+        await settle();
+        expect(settled).toBe(true);
+    });
+
+    it('does not close on an undelivered terminal message at or before where an SSE reconnect resumed', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'last seen', w: 'main', ts: 100_000, seq: 4 }]);
+        let settled = false;
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        void done.then(() => {
+            settled = true;
+        });
+        await settle();
+        await failCurrentConnection();
+        FakeEventSource.instances[1].emit({
+            t: AgentMessageType.COMPLETE,
+            m: 'old done',
+            w: 'main',
+            ts: 100_000,
+            seq: 5,
+        });
+        await settle();
+        expect(settled).toBe(false);
+        FakeEventSource.instances[1].emit({
+            t: AgentMessageType.COMPLETE,
+            m: 'new done',
+            w: 'main',
+            ts: 130_000,
+            seq: 2,
+        });
+        await settle();
+        expect(settled).toBe(true);
+    });
+
+    it("lowers a starting floor taken from this reader's clock to the server's timestamp of a delivered message", async () => {
+        const harness = createHarness();
+        const startedAt = Date.now();
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        await settle();
+        // The server's clock is five seconds behind this reader's.
+        FakeEventSource.instances[0].emit({
+            t: AgentMessageType.UPDATE,
+            m: 'live',
+            w: 'main',
+            ts: startedAt - 5_000,
+            seq: 1,
+        });
+        await failCurrentConnection();
+        expect(Number(new URL(FakeEventSource.urls[1]).searchParams.get('since'))).toBe(startedAt - 5_001);
+        abort.abort();
+        await settle();
+    });
+
+    it('hands a stored message that a history batch holds twice over once', async () => {
+        const harness = createHarness();
+        const repeated = { t: AgentMessageType.UPDATE, m: 'twice', w: 'main', ts: 100_000 };
+        harness.setHistory([repeated, { ...repeated }]);
+        const received: string[] = [];
+        const loaded: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+            { onHistoryLoaded: (messages) => loaded.push(...messages.map((message) => message.message)) },
+        );
+        await settle();
+        expect(loaded).toEqual(['twice']);
+        expect(received).toEqual(['twice']);
+        abort.abort();
+        await settle();
+    });
+
     it('delivers identical streaming chunks, which carry no identity, both', async () => {
         const harness = createHarness();
         const received: string[] = [];
@@ -729,33 +844,6 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(settled).toBe(false);
         abort.abort();
         await settle();
-    });
-
-    it('closes a continuation on a new terminal message even when a delivered one follows it in the batch', async () => {
-        const harness = createHarness();
-        const delivered = new DeliveredAgentMessages();
-        delivered.isNew({
-            type: AgentMessageType.UPDATE,
-            message: 'working',
-            workstream_id: 'main',
-            timestamp: 100_000,
-            seq: 3,
-            workflow_run_id: AGENT_RUN_ID,
-        });
-        harness.setHistory([
-            { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 4 },
-            { t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 100_000, seq: 3 },
-        ]);
-        const received: string[] = [];
-        const result = await harness.client.agents.streamMessages(
-            AGENT_RUN_ID,
-            (message) => received.push(message.message),
-            undefined,
-            undefined,
-            { resume: { delivered } },
-        );
-        expect(result).toBeNull();
-        expect(received).toEqual(['done']);
     });
 
     it('warns on every polling failure instead of failing silently', async () => {
