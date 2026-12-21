@@ -7287,7 +7287,9 @@ export type EventFeedType =
     | 'agent_run_completed'
     | 'agent_run_status_changed'
     | 'data_import_finished'
-    | 'dashboard_export_finished';
+    | 'dashboard_export_finished'
+    | 'process_run_finished'
+    | 'task_assigned';
 /** What the feed tells of a document whose intake ended. */
 export type DocumentIntakeFinishedEventData = {
     object_id: string;
@@ -7353,13 +7355,43 @@ export type DashboardExportFinishedFeedItem = {
     resource_id: string;
     data: DashboardExportFinishedEventData;
 };
+/** What the feed tells of a process run that ended. */
+export type ProcessRunFinishedEventData = {
+    process_run_id: string;
+    process_id?: string | undefined;
+    status: 'completed' | 'failed';
+};
+export type ProcessRunFinishedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'process_run_finished';
+    resource_id: string;
+    data: ProcessRunFinishedEventData;
+};
+/** What the feed tells the caller of a task assigned to it or to one of its groups. */
+export type TaskAssignedEventData = {
+    task_id: string;
+    run_id: string;
+    source_type: 'process' | 'agent';
+    assignee: string;
+    title?: string | undefined;
+};
+export type TaskAssignedFeedItem = {
+    event_id: string;
+    timestamp: string;
+    type: 'task_assigned';
+    resource_id: string;
+    data: TaskAssignedEventData;
+};
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem =
     | DocumentIntakeFinishedFeedItem
     | AgentRunCompletedFeedItem
     | AgentRunStatusChangedFeedItem
     | DataImportFinishedFeedItem
-    | DashboardExportFinishedFeedItem;
+    | DashboardExportFinishedFeedItem
+    | ProcessRunFinishedFeedItem
+    | TaskAssignedFeedItem;
 export type PollEventFeedPayload = {
     type: EventFeedType;
     cursor?: string | null | undefined;
@@ -14334,6 +14366,10 @@ export interface ApiComponentTypes {
     AgentRunStatusChangedFeedItem: AgentRunStatusChangedFeedItem;
     DataImportFinishedFeedItem: DataImportFinishedFeedItem;
     DashboardExportFinishedFeedItem: DashboardExportFinishedFeedItem;
+    ProcessRunFinishedEventData: ProcessRunFinishedEventData;
+    ProcessRunFinishedFeedItem: ProcessRunFinishedFeedItem;
+    TaskAssignedEventData: TaskAssignedEventData;
+    TaskAssignedFeedItem: TaskAssignedFeedItem;
     EventFeedItem: EventFeedItem;
     PollEventFeedPayload: PollEventFeedPayload;
     PollEventFeedResponse: PollEventFeedResponse;

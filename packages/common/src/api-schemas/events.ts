@@ -1046,11 +1046,13 @@ export const EventFeedTypeSchema = z
         'agent_run_status_changed',
         'data_import_finished',
         'dashboard_export_finished',
+        'process_run_finished',
+        'task_assigned',
     ])
     .meta({
         id: 'EventFeedType',
         description:
-            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed.',
+            'An event type of the project event feed:\n- `document_intake_finished`: the intake of a document ended, completed or failed.\n- `agent_run_completed`: a top-level agent run completed successfully.\n- `agent_run_status_changed`: a top-level agent run started working, waits for its user, or ended.\n- `data_import_finished`: a row import into a data store ended, completed or failed.\n- `dashboard_export_finished`: a dashboard render to an image ended, completed or failed.\n- `process_run_finished`: a top-level process run ended, completed or failed.\n- `task_assigned`: a human task was created for, or reassigned to, the caller or one of its groups.',
     });
 
 export const DocumentIntakeFinishedEventDataSchema = z
@@ -1126,6 +1128,34 @@ export const DashboardExportFinishedEventDataSchema = z
     })
     .meta({ id: 'DashboardExportFinishedEventData' });
 
+export const ProcessRunFinishedEventDataSchema = z
+    .strictObject({
+        process_run_id: z.string().meta({ description: 'The process run that ended.' }),
+        process_id: z
+            .string()
+            .meta({ description: 'The stored process the run executed. Absent for a run of an inline definition.' })
+            .optional(),
+        status: z.enum(['completed', 'failed']).meta({
+            description:
+                'How the run ended: `completed` when it finished, else `failed`. Read the run for its output or the reason it failed.',
+        }),
+    })
+    .meta({ id: 'ProcessRunFinishedEventData' });
+
+export const TaskAssignedEventDataSchema = z
+    .strictObject({
+        task_id: z.string().meta({ description: 'The task that was assigned.' }),
+        run_id: z.string().meta({ description: 'The process or agent run that waits on the task.' }),
+        source_type: z
+            .enum(['process', 'agent'])
+            .meta({ description: 'Whether a process run or an agent run created the task.' }),
+        assignee: z.string().meta({
+            description: 'Whom the task was assigned to: the caller, or a group of the caller as `group:<name>`.',
+        }),
+        title: z.string().meta({ description: 'The title of the task, when it has one.' }).optional(),
+    })
+    .meta({ id: 'TaskAssignedEventData' });
+
 /** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
 export const EVENT_FEED_DATA_SCHEMAS = {
     document_intake_finished: DocumentIntakeFinishedEventDataSchema,
@@ -1133,6 +1163,8 @@ export const EVENT_FEED_DATA_SCHEMAS = {
     agent_run_status_changed: AgentRunStatusChangedEventDataSchema,
     data_import_finished: DataImportFinishedEventDataSchema,
     dashboard_export_finished: DashboardExportFinishedEventDataSchema,
+    process_run_finished: ProcessRunFinishedEventDataSchema,
+    task_assigned: TaskAssignedEventDataSchema,
 } as const satisfies Record<Wire.EventFeedType, z.ZodType>;
 
 export const PollEventFeedPayloadSchema = z
@@ -1167,7 +1199,7 @@ export const PollEventFeedPayloadSchema = z
             .min(1)
             .meta({
                 description:
-                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`.',
+                    'Only events of this resource: a document ID for `document_intake_finished`, an agent run ID for `agent_run_completed` and `agent_run_status_changed`, a data store ID for `data_import_finished` and `dashboard_export_finished`, a process run ID for `process_run_finished`, the ID of the run waiting on the task for `task_assigned`.',
             })
             .optional(),
     })
@@ -1223,6 +1255,26 @@ export const DashboardExportFinishedFeedItemSchema = z
     })
     .meta({ id: 'DashboardExportFinishedFeedItem' });
 
+export const ProcessRunFinishedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('process_run_finished'),
+        resource_id: z.string().meta({ description: 'The process run ID.' }),
+        data: ProcessRunFinishedEventDataSchema,
+    })
+    .meta({ id: 'ProcessRunFinishedFeedItem' });
+
+export const TaskAssignedFeedItemSchema = z
+    .strictObject({
+        event_id: z.string().meta({ description: 'Stable identifier of the event, for deduplication.' }),
+        timestamp: z.string().meta({ format: 'date-time', description: 'When the event occurred.' }),
+        type: z.literal('task_assigned'),
+        resource_id: z.string().meta({ description: 'The ID of the run waiting on the task.' }),
+        data: TaskAssignedEventDataSchema,
+    })
+    .meta({ id: 'TaskAssignedFeedItem' });
+
 export const EventFeedItemSchema = z
     .discriminatedUnion('type', [
         DocumentIntakeFinishedFeedItemSchema,
@@ -1230,6 +1282,8 @@ export const EventFeedItemSchema = z
         AgentRunStatusChangedFeedItemSchema,
         DataImportFinishedFeedItemSchema,
         DashboardExportFinishedFeedItemSchema,
+        ProcessRunFinishedFeedItemSchema,
+        TaskAssignedFeedItemSchema,
     ])
     .meta({ id: 'EventFeedItem', description: 'One event of the project event feed, keyed on its type.' });
 
