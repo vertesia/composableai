@@ -1010,6 +1010,8 @@ describe('AgentsApi.streamMessages reconnection', () => {
             await failCurrentConnection();
         }
         harness.setRunStatus('completed');
+        // The status check sees the end; one more poll reads what the run stored before it ended, then closes.
+        await settle(6000);
         await settle(6000);
 
         await expect(done).resolves.toBeNull();
@@ -1135,7 +1137,15 @@ describe('AgentsApi.streamMessages with a server that decides the end of the run
         vi.useRealTimers();
     });
 
-    const complete: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 5_000, seq: 4 };
+    const complete: CompactMessage = {
+        t: AgentMessageType.COMPLETE,
+        m: 'done',
+        w: 'main',
+        ts: 5_000,
+        seq: 4,
+        d: { workflow_run_id: 'attempt-1' },
+    };
+    const untaggedComplete: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 5_000, seq: 4 };
 
     it('asks the server whether the run ended', async () => {
         const harness = createHarness();
@@ -1176,6 +1186,56 @@ describe('AgentsApi.streamMessages with a server that decides the end of the run
         await settle();
         FakeEventSource.instances[0].emit(complete);
         await expect(done).resolves.toBeNull();
+    });
+
+    it('closes on a terminal message that names no attempt, which the server cannot confirm', async () => {
+        const harness = createHarness();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID);
+        await settle();
+        const sse = FakeEventSource.instances[0];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit(untaggedComplete);
+        await expect(done).resolves.toBeNull();
+    });
+
+    it('does not close on an untagged terminal message at or before where an SSE reconnect resumed', async () => {
+        const harness = createHarness();
+        const settled = vi.fn();
+        const abort = new AbortController();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
+            .then(settled);
+        await settle();
+        FakeEventSource.instances[0].emitEvent('stream', { end_event: true });
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 5 });
+        await failCurrentConnection();
+        const sse = FakeEventSource.instances[1];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit(untaggedComplete);
+        await settle();
+        expect(settled).not.toHaveBeenCalled();
+        abort.abort();
+        await done;
+    });
+
+    it('does not close on an IDLE at or before where an SSE reconnect resumed, even for closeOnIdle', async () => {
+        const harness = createHarness();
+        const settled = vi.fn();
+        const abort = new AbortController();
+        const done = harness.client.agents
+            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal, { closeOnIdle: true })
+            .then(settled);
+        await settle();
+        FakeEventSource.instances[0].emitEvent('stream', { end_event: true });
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 5 });
+        await failCurrentConnection();
+        const sse = FakeEventSource.instances[1];
+        sse.emitEvent('stream', { end_event: true });
+        sse.emit({ t: AgentMessageType.IDLE, m: 'Waiting for your command...', w: 'main', ts: 1_000, seq: 2 });
+        await settle();
+        expect(settled).not.toHaveBeenCalled();
+        abort.abort();
+        await done;
     });
 
     it('keeps closing on IDLE for a caller that asked for it', async () => {

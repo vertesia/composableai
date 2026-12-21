@@ -1476,8 +1476,10 @@ export const AgentRunUpdatesResponseSchema = z
             .boolean()
             .meta({
                 description:
-                    'Present when the request set `include_ended`: whether the run has ended after the last message ' +
-                    'returned, which ends the current attempt of a run that may have been restarted.',
+                    'Present when the request set `include_ended` and the server can tell: whether the run has ended ' +
+                    'after the last message returned, which ends the current attempt of a run that may have been ' +
+                    'restarted. Absent when the last terminal message names no attempt, or the attempt could not be ' +
+                    'checked in time: the client then judges terminal messages itself.',
             })
             .optional(),
     })

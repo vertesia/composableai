@@ -61,7 +61,7 @@ import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
-import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
+import { namesRunAttempt, shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
 
 /**
  * The size past which a stream's record of delivered messages forgets those older than the resume overlap, which no
@@ -500,15 +500,18 @@ export class AgentsApi extends ApiTopic {
         const endsStream = (msg: AgentMessage, resumedAt: number): boolean =>
             msg.timestamp > resumedAt && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
         /**
-         * Whether a message ends the read by the caller's own rule (`closeOnIdle`), the one end a server that decides the
-         * end of the run (`ended`, the stream's end event) leaves to the reader: such a server never ends a stream on
-         * IDLE, and the reader no longer judges COMPLETE and TERMINATED, which can be an earlier attempt's.
+         * Whether a message ends the read against a server that decides the end of the run (`ended`, the stream's end
+         * event). Such a server confirms the end of a COMPLETE or TERMINATED that names its attempt
+         * (`details.workflow_run_id`), which can be an earlier attempt's: the reader leaves those to it. It judges the
+         * rest itself, by the timestamp rule: IDLE when the caller asked (`closeOnIdle`), which the server never ends a
+         * stream on, and a terminal message that names no attempt (an older worker's), whose end the server cannot
+         * confirm.
          */
-        const endsOnIdle = (msg: AgentMessage): boolean =>
-            shouldCloseAgentRunStream(msg, id, options?.closeOnIdle) && !shouldCloseAgentRunStream(msg, id, false);
+        const endsWithServerEnd = (msg: AgentMessage, resumedAt: number): boolean =>
+            endsStream(msg, resumedAt) && !(shouldCloseAgentRunStream(msg, id, false) && namesRunAttempt(msg));
         /** For a read whose server answered `ended` (or not, when undefined: the timestamp rule applies). */
         const endsRead = (msg: AgentMessage, ended: boolean | undefined, resumedAt: number): boolean =>
-            ended === undefined ? endsStream(msg, resumedAt) : endsOnIdle(msg);
+            ended === undefined ? endsStream(msg, resumedAt) : endsWithServerEnd(msg, resumedAt);
         // A continuation resumes from what the read it continues delivered.
         const continuedAt = options?.resume ? delivered.newest : 0;
         const historyFetchStartedAt = Date.now();
@@ -523,6 +526,8 @@ export class AgentsApi extends ApiTopic {
         // its read began before identities it would return again were forgotten.
         let pollSession = 0;
         let consecutivePollFailures = 0;
+        // The run record reported the run over: the next poll is the last.
+        let finalPoll = false;
         let abortHandler: (() => void) | null = null;
 
         const maxReconnectAttempts = 10;
@@ -537,6 +542,7 @@ export class AgentsApi extends ApiTopic {
 
         const stopPolling = () => {
             isPolling = false;
+            finalPoll = false;
             pollSession++;
             if (pollTimer) {
                 clearTimeout(pollTimer);
@@ -647,14 +653,18 @@ export class AgentsApi extends ApiTopic {
                 warnPollFailure('GET /updates', err);
             }
             if (isStale()) return;
-            // Exit even when no terminal message ever streams, by reading the run record.
+            // The run record said the run is over on the previous tick: this read has delivered what it stored since.
+            if (finalPoll) {
+                exit(null);
+                return;
+            }
+            // Exit even when no terminal message ever streams, by reading the run record. A run records its end before
+            // it stores its last messages (a failing process checkpoints before its TERMINATED), so read the updates
+            // once more before closing.
             try {
                 const run = (await this.get(`/${id}`)) as { status?: unknown };
                 if (isStale()) return;
-                if (isTerminalStatus(run?.status)) {
-                    exit(null);
-                    return;
-                }
+                if (isTerminalStatus(run?.status)) finalPoll = true;
                 if (polledMessages) consecutivePollFailures = 0;
             } catch (err) {
                 if (isStale()) return;
@@ -849,10 +859,10 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
+                        const isNewer = !compactMessage.ts || compactMessage.ts > resumedAt;
                         const ends = serverEndsRun
-                            ? endsOnIdle(agentMessage)
-                            : (!compactMessage.ts || compactMessage.ts > resumedAt) &&
-                              shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle);
+                            ? isNewer && endsWithServerEnd(agentMessage, -Infinity)
+                            : isNewer && shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle);
                         if (ends) exit(null);
                     } catch (err) {
                         console.error('Failed to parse SSE message:', err, ev.data);

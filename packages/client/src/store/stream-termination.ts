@@ -44,3 +44,16 @@ export function shouldCloseCompactRunStream(message: CompactMessage, rootRunId: 
         isRootProcessMessage(message.d, rootRunId)
     );
 }
+
+/**
+ * Whether a message names the attempt of the run it belongs to (`details.workflow_run_id`). A server that decides the
+ * end of a run confirms the end of such a terminal message itself; one without (an older worker's) it cannot confirm.
+ */
+export function namesRunAttempt(message: AgentMessage): boolean {
+    const details = message.details;
+    return (
+        !!details &&
+        typeof details === 'object' &&
+        typeof (details as { workflow_run_id?: unknown }).workflow_run_id === 'string'
+    );
+}
