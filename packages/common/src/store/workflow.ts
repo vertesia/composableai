@@ -329,8 +329,12 @@ export const AGENT_MESSAGE_RESUME_OVERLAP_MS = 60_000;
  * two identical chunks are both content.
  */
 export function agentMessageIdentity(message: AgentMessage): string | undefined {
-    if (message.type === AgentMessageType.STREAMING_CHUNK || !message.timestamp) return undefined;
+    if (!message.timestamp) return undefined;
+    // A stored message, a streaming chunk posted to the run's updates included, carries the server's `seq`.
     if (message.seq !== undefined) return `${message.seq}:${message.timestamp}`;
+    // A chunk without one was never stored, so no read returns it again; its timestamp may be the reader's clock, and
+    // two identical chunks in one millisecond are two chunks.
+    if (message.type === AgentMessageType.STREAMING_CHUNK) return undefined;
     return `${message.timestamp}:${message.type}:${message.workstream_id || 'main'}:${message.message}`;
 }
 
@@ -338,9 +342,14 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
  * The messages a reader has delivered within the resume overlap, by `agentMessageIdentity`. `isNew` records a message
  * and says whether it was not delivered before; `prune(since)` forgets those a read from `since` (which returns
  * timestamps above it) cannot return again.
+ *
+ * `floor` is where the read this record belongs to started: the caller's `since`, or the point it began from when it
+ * had no history to start from. A read that continues the record never reads before it, so it cannot replay what came
+ * before the reader started, such as the terminal message of a previous attempt of a restarted run.
  */
 export class DeliveredAgentMessages {
     private readonly delivered = new Map<string, number>();
+    floor = 0;
 
     isNew(message: AgentMessage): boolean {
         const identity = agentMessageIdentity(message);
@@ -350,9 +359,16 @@ export class DeliveredAgentMessages {
         return true;
     }
 
+    /**
+     * Forgets entries at or before `since`, from the oldest recorded. Messages are recorded in nearly increasing
+     * timestamp order, so this stops at the first entry still in the window: an entry stored late with an older
+     * timestamp may stay a little longer, which only keeps more than needed, and each entry is examined once when it
+     * is evicted, so pruning on every delivery costs no more than the deliveries themselves.
+     */
     prune(since: number): void {
         for (const [identity, timestamp] of this.delivered) {
-            if (timestamp <= since) this.delivered.delete(identity);
+            if (timestamp > since) return;
+            this.delivered.delete(identity);
         }
     }
 

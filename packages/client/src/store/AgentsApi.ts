@@ -92,8 +92,9 @@ export interface AgentRunStreamMessagesOptions {
     /**
      * Continue a previous read of the same run, such as a reconnect after a restart: the messages it delivered, and
      * the newest stored timestamp it delivered. The read starts the resume overlap before that timestamp and drops
-     * what the record holds, so it neither repeats messages nor misses one stored late. The record is updated in
-     * place; pass the same one to the next continuation.
+     * what the record holds, so it neither repeats messages nor misses one stored late. It never reads before the
+     * record's `floor`, where the first read started. The record is updated in place; pass the same one to the next
+     * continuation. With `after: 0` it starts a new read that keeps its record there.
      */
     resume?: { delivered: DeliveredAgentMessages; after: number };
 }
@@ -419,17 +420,18 @@ export class AgentsApi extends ApiTopic {
         // with an older timestamp is not skipped, and this record drops what that read returns again. It also keeps a
         // terminal message delivered before from ending the stream a second time.
         const delivered = options?.resume?.delivered ?? new DeliveredAgentMessages();
-        // The overlap only re-reads around messages already delivered. Before any (an empty history, or one that
-        // failed), there is nothing a late write could hide behind, and reading back would replay what came before the
-        // reader started, such as a previous attempt's terminal message, which would end the stream.
+        // The rule: a reader never reads before the point where it started, `delivered.floor`. That is the caller's
+        // `since`, or, when the read had no history to start from (empty, or the request failed), the moment it began,
+        // and a continuation (`resume`) keeps the floor of the read it continues. Everything before the floor came
+        // before the reader started, such as a previous attempt's terminal message, so no read can replay it and end
+        // the stream; everything after it was either delivered (and is in the record) or is read again by the overlap.
+        delivered.floor = Math.max(delivered.floor, since || 0);
+        // The overlap only re-reads around messages already delivered.
         let deliveredStored = (options?.resume?.after ?? 0) > 0;
-        /**
-         * The `since` a resume reads from: the overlap before the newest timestamp delivered, never before the
-         * caller's own `since`, which excludes what came before it.
-         */
+        /** The `since` a resume reads from: the overlap before the newest timestamp delivered, never below the floor. */
         const resumeSince = (): number | undefined => {
             const overlap = deliveredStored ? AGENT_MESSAGE_RESUME_OVERLAP_MS : 0;
-            const from = Math.max(since || 0, lastMessageTimestamp - overlap);
+            const from = Math.max(delivered.floor, lastMessageTimestamp - overlap);
             // A read from `from` returns only timestamps above it, which cannot repeat what the record forgets.
             delivered.prune(from);
             if (from > 0) return from;
@@ -567,6 +569,8 @@ export class AgentsApi extends ApiTopic {
                     }
                 }
             } catch (err) {
+                // A failure that resolves after its polling session ended belongs to no current read.
+                if (isStale()) return;
                 if (isRunGone(err)) {
                     exitBecauseRunGone();
                     return;
@@ -584,6 +588,7 @@ export class AgentsApi extends ApiTopic {
                 }
                 if (polledMessages) consecutivePollFailures = 0;
             } catch (err) {
+                if (isStale()) return;
                 if (isRunGone(err)) {
                     exitBecauseRunGone();
                     return;
@@ -686,7 +691,10 @@ export class AgentsApi extends ApiTopic {
             // New runs often have no history yet, so use the GET start time as the
             // cursor to avoid dropping messages emitted before the SSE subscription
             // is active.
-            lastMessageTimestamp = Math.max(1, historyFetchStartedAt - 1);
+            // A continuation that has delivered nothing yet keeps reading from its floor. A first read with no history
+            // starts here, which becomes the floor of every later read of the record.
+            lastMessageTimestamp = delivered.floor > 0 ? delivered.floor : Math.max(1, historyFetchStartedAt - 1);
+            delivered.floor = lastMessageTimestamp;
         }
 
         // 2. Connect to SSE for real-time updates

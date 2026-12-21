@@ -54,6 +54,8 @@ interface Harness {
     historySince: () => number | null;
     setPollResponse: (handler: (since: number) => CompactMessage[] | Promise<CompactMessage[]>) => void;
     setRunStatus: (status: string) => void;
+    /** Replaces the run-status response; a thrown error carrying `status` models an HTTP error response. */
+    setRunHandler: (handler: () => Promise<{ status: string }>) => void;
     issuedTokens: string[];
 }
 
@@ -62,6 +64,7 @@ function createHarness(): Harness {
     let historySince: number | null = null;
     let pollResponse: (since: number) => CompactMessage[] | Promise<CompactMessage[]> = () => [];
     let runStatus = 'running';
+    let runHandler: (() => Promise<{ status: string }>) | undefined;
     let historyServed = false;
     const pollSince: number[] = [];
     const issuedTokens: string[] = [];
@@ -90,6 +93,14 @@ function createHarness(): Harness {
             }
         }
         if (url.pathname.endsWith(`/${AGENT_RUN_ID}`)) {
+            if (runHandler) {
+                try {
+                    return Response.json({ id: AGENT_RUN_ID, ...(await runHandler()) });
+                } catch (err) {
+                    const status = (err as { status?: unknown }).status;
+                    return Response.json({ error: (err as Error).message }, { status: Number(status) || 500 });
+                }
+            }
             return Response.json({ id: AGENT_RUN_ID, status: runStatus });
         }
         return Response.json({ error: 'not found' }, { status: 404 });
@@ -121,6 +132,9 @@ function createHarness(): Harness {
         },
         setRunStatus: (status) => {
             runStatus = status;
+        },
+        setRunHandler: (handler) => {
+            runHandler = handler;
         },
     };
 }
@@ -473,6 +487,128 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle(80_000);
         expect(polls).toBeGreaterThanOrEqual(2);
         expect(received).toEqual(['history']);
+        abort.abort();
+        await settle();
+    });
+
+    it('ignores a 404 from a /updates poll that resolves after SSE has resumed', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
+        let polls = 0;
+        harness.setPollResponse(async () => {
+            polls++;
+            if (polls === 1) return [];
+            await new Promise((resolve) => setTimeout(resolve, 70_000));
+            throw Object.assign(new Error('Not Found'), { status: 404 });
+        });
+        let settled = false;
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal).then(() => {
+            settled = true;
+        });
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        await settle(80_000);
+        expect(polls).toBeGreaterThanOrEqual(2);
+        // The replacement SSE connection stays open: the 404 answered a read of an ended polling session.
+        expect(settled).toBe(false);
+        expect(warnings.some((line) => line.includes('the run no longer exists (404)'))).toBe(false);
+        abort.abort();
+        await settle();
+    });
+
+    it('ignores a 404 from a run-status check that resolves after SSE has resumed', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
+        let checks = 0;
+        harness.setRunHandler(async () => {
+            checks++;
+            if (checks === 1) return { status: 'running' };
+            await new Promise((resolve) => setTimeout(resolve, 70_000));
+            throw Object.assign(new Error('Not Found'), { status: 404 });
+        });
+        let settled = false;
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal).then(() => {
+            settled = true;
+        });
+        await settle();
+        for (let i = 0; i < 11; i++) await failCurrentConnection();
+        await settle(80_000);
+        expect(checks).toBeGreaterThanOrEqual(2);
+        expect(settled).toBe(false);
+        expect(warnings.some((line) => line.includes('the run no longer exists (404)'))).toBe(false);
+        abort.abort();
+        await settle();
+    });
+
+    it('never reads before where it started, even once it has delivered a message (the history failed)', async () => {
+        const harness = createHarness();
+        harness.setHistory('error');
+        const startedAt = Date.now();
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        // The new attempt stores an update just after the reader started; the previous attempt's COMPLETE, stored
+        // before it, is below the starting floor.
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', ts: startedAt + 1_000, seq: 1 });
+        await failCurrentConnection();
+        // The overlap would reach 59 seconds before the start, where the previous attempt's terminal is.
+        const since = Number(new URL(FakeEventSource.urls[1]).searchParams.get('since'));
+        expect(since).toBeGreaterThanOrEqual(startedAt - 1);
+        expect(received).toEqual(['working']);
+        abort.abort();
+        await settle();
+    });
+
+    it('keeps the starting floor across an explicit continuation', async () => {
+        const first = createHarness();
+        first.setHistory('error');
+        const startedAt = Date.now();
+        const delivered = new DeliveredAgentMessages();
+        const abortFirst = new AbortController();
+        void first.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortFirst.signal, {
+            resume: { delivered, after: 0 },
+        });
+        await settle();
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', ts: startedAt + 1_000, seq: 1 });
+        await settle();
+        abortFirst.abort();
+        await settle();
+
+        const second = createHarness();
+        const abortSecond = new AbortController();
+        void second.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortSecond.signal, {
+            resume: { delivered, after: startedAt + 1_000 },
+        });
+        await settle();
+        expect(second.historySince()).toBeGreaterThanOrEqual(startedAt - 1);
+        abortSecond.abort();
+        await settle();
+    });
+
+    it('delivers a streaming chunk stored with a seq once, when the SSE handoff replays it', async () => {
+        const harness = createHarness();
+        const chunk = { t: AgentMessageType.STREAMING_CHUNK, m: 'persisted', w: 'main', ts: 100_000, seq: 5 };
+        harness.setHistory([chunk, { t: AgentMessageType.UPDATE, m: 'next', w: 'main', ts: 100_500, seq: 6 }]);
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        FakeEventSource.instances[0].emit(chunk);
+        await settle();
+        expect(received).toEqual(['persisted', 'next']);
         abort.abort();
         await settle();
     });

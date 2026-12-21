@@ -651,7 +651,10 @@ describe('useAgentStream', () => {
         });
 
         expect(streamMessages.mock.calls[0][2]).toBeUndefined();
-        expect(streamMessages.mock.calls[0][4]?.resume).toBeUndefined();
+        // Every read of the run shares one SDK record, so a reconnect keeps the floor where the first read started.
+        expect(streamMessages.mock.calls[0][4]?.resume?.delivered).toBe(
+            streamMessages.mock.calls[1][4]?.resume?.delivered,
+        );
         // No caller floor: the reconnect reads the overlap before the last delivered stored message, with the SDK's
         // record of what it delivered, instead of clamping at that message.
         expect(streamMessages.mock.calls[1][2]).toBeUndefined();
@@ -661,6 +664,50 @@ describe('useAgentStream', () => {
         await waitFor(() => {
             expect(result.current.messages.map((message) => message.message)).toEqual(['done', 'continued']);
         });
+    });
+
+    it('forwards a message a reconnect recovers in the overlap, while the first history stays silent', async () => {
+        const first = createMessage(AgentMessageType.ANSWER, 1_000, 'first');
+        const recovered = createMessage(AgentMessageType.UPDATE, 990, 'recovered');
+        const streamMessages = vi
+            .fn<
+                (
+                    id: string,
+                    onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                    since?: number,
+                    signal?: AbortSignal,
+                    options?: AgentRunStreamMessagesOptions,
+                ) => Promise<unknown>
+            >()
+            .mockImplementationOnce(async (_id, onMessage, _since, _signal, options) => {
+                options?.onHistoryLoaded?.([first]);
+                onMessage?.(first);
+                return null;
+            })
+            // The overlap read returns the delivered message and one stored late; the SDK hands over only the new one.
+            .mockImplementationOnce(async (_id, onMessage, _since, _signal, options) => {
+                options?.onHistoryLoaded?.([recovered, first]);
+                onMessage?.(recovered);
+                return null;
+            });
+        const client = createClient(streamMessages);
+        const onMessage = vi.fn();
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1', onMessage));
+
+        await waitFor(() => {
+            expect(result.current.messages.map((message) => message.message)).toEqual(['first']);
+        });
+        expect(onMessage).not.toHaveBeenCalled();
+
+        act(() => {
+            result.current.reconnect();
+        });
+
+        await waitFor(() => {
+            expect(onMessage.mock.calls.map(([message]) => message.message)).toEqual(['recovered']);
+        });
+        expect(result.current.messages.map((message) => message.message)).toEqual(['recovered', 'first']);
     });
 
     it('resets state and fetches full history when the agent run id changes', async () => {

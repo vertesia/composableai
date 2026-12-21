@@ -369,14 +369,13 @@ export function useAgentStream(
         }
         const abortController = new AbortController();
 
-        // A reconnect continues the previous read: it reads the resume overlap before the last delivered message, so a
-        // message the new attempt stored just before it is not missed, and the SDK drops what was delivered, so the
-        // prior attempt's terminal message cannot end the new stream. A new conversation fetches the full history.
+        // Every read of one run shares the SDK's record, so a reconnect continues the previous read: it reads the resume
+        // overlap before the last delivered message, so a message the new attempt stored just before it is not missed,
+        // the SDK drops what was delivered, and it never reads before where the first read started, so a prior
+        // attempt's terminal message cannot end the new stream. A new conversation fetches the full history.
         const since = undefined;
-        const resume =
-            !isNewConversation && lastDeliveredTsRef.current > 0
-                ? { delivered: streamDeliveredRef.current, after: lastDeliveredTsRef.current }
-                : undefined;
+        const isContinuation = !isNewConversation;
+        const resume = { delivered: streamDeliveredRef.current, after: lastDeliveredTsRef.current };
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
@@ -564,11 +563,16 @@ export function useAgentStream(
                         // file_processing snapshots are excluded from timelineMessages, so
                         // scanning only that subset would leave the cursor behind them and
                         // the replay guard would never fire for a file-only history.
+                        //
+                        // A continuation is not hydration: the SDK hands over only what this run has not delivered, such
+                        // as a message recovered in the overlap, and that must reach onMessage, so it is not marked here.
                         for (const message of historical) {
-                            if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
-                                lastDeliveredTsRef.current = message.timestamp;
+                            if (!isContinuation) {
+                                if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
+                                    lastDeliveredTsRef.current = message.timestamp;
+                                }
+                                deliveredRef.current.isNew(message);
                             }
-                            deliveredRef.current.isNew(message);
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {
