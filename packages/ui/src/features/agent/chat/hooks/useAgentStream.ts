@@ -477,8 +477,9 @@ export function useAgentStream(
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
                     if (message.type === AgentMessageType.STREAMING_CHUNK) {
-                        // A stored chunk read again by a resume is already in the streamed text.
-                        if (isReplay) return;
+                        // A stored chunk read again by a resume is already in the streamed text. One of the first
+                        // history was never aggregated, however old it is.
+                        if (isReplay && !isHistoryChunk) return;
                         const details = message.details as Common.StreamingChunkDetails;
                         const streamKey = getStreamingChunkKey(message);
                         if (!streamKey) return;

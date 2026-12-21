@@ -1276,7 +1276,8 @@ function getAgentMessageRenderKey(message: AgentMessage, prefix = 'message'): st
         message.workflow_run_id,
         message.timestamp,
         message.type,
-        detailIdentity ?? contentIdentity,
+        detailIdentity,
+        contentIdentity,
     ]
         .filter(Boolean)
         .join(':');

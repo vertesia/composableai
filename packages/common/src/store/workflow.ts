@@ -324,9 +324,9 @@ export const AGENT_MESSAGE_RESUME_OVERLAP_MS = 60_000;
 
 /**
  * The identity of a stored message, for a reader that may receive it twice: its `seq` and `timestamp` (the `seq` alone
- * can repeat once the run's counter restarts), or, for a message without a `seq`, its timestamp, type, workstream and
- * text. Undefined for a streaming chunk: it is never stored, its timestamp (when it has one) is the reader's clock, and
- * two identical chunks are both content.
+ * can repeat once the run's counter restarts), or, for a message without a `seq`, its timestamp, type, workstream,
+ * text and details. Undefined for a streaming chunk: it is never stored, its timestamp (when it has one) is the
+ * reader's clock, and two identical chunks are both content.
  */
 export function agentMessageIdentity(message: AgentMessage): string | undefined {
     if (!message.timestamp) return undefined;
@@ -335,8 +335,15 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
     // A chunk without one was never stored, so no read returns it again; its timestamp may be the reader's clock, and
     // two identical chunks in one millisecond are two chunks.
     if (message.type === AgentMessageType.STREAMING_CHUNK) return undefined;
-    // A tuple, so no workstream or text can make two different messages read as one.
-    return JSON.stringify([message.timestamp, message.type, message.workstream_id || 'main', message.message]);
+    // A tuple, so no workstream or text can make two different messages read as one; with the details, as two updates
+    // of one millisecond can share a text and describe different events.
+    return JSON.stringify([
+        message.timestamp,
+        message.type,
+        message.workstream_id || 'main',
+        message.message,
+        message.details ?? null,
+    ]);
 }
 
 /**

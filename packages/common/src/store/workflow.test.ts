@@ -671,6 +671,10 @@ describe('agentMessageIdentity', () => {
     it('names a message without a seq by its content, and a streaming chunk not at all', () => {
         expect(agentMessageIdentity(message({}))).toBe(agentMessageIdentity(message({})));
         expect(agentMessageIdentity(message({ message: 'other' }))).not.toBe(agentMessageIdentity(message({})));
+        // Two updates of one millisecond with one text but different events stay apart.
+        expect(agentMessageIdentity(message({ details: { event_id: 'a' } }))).not.toBe(
+            agentMessageIdentity(message({ details: { event_id: 'b' } })),
+        );
         // A separator inside the workstream or the text cannot make two messages one.
         expect(agentMessageIdentity(message({ workstream_id: 'a:b', message: 'c' }))).not.toBe(
             agentMessageIdentity(message({ workstream_id: 'a', message: 'b:c' })),

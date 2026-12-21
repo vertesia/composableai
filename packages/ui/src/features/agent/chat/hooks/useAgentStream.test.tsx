@@ -1059,6 +1059,34 @@ describe('useAgentStream', () => {
         expect(onMessage).not.toHaveBeenCalled();
     });
 
+    it('shows a first-history chunk older than the resume overlap', async () => {
+        const chunk = {
+            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'old chunk'),
+            seq: 2,
+            details: { streaming_id: 'answer', streaming_id_scope: 'workflow_run' as const, is_final: false },
+        };
+        const later = { ...createMessage(AgentMessageType.UPDATE, 500_000, 'later'), seq: 3 };
+        const streamMessages = vi.fn(
+            async (
+                _id: string,
+                onStream?: (message: AgentMessage) => void,
+                _since?: number,
+                _signal?: AbortSignal,
+                options?: AgentRunStreamMessagesOptions,
+            ) => {
+                options?.onHistoryLoaded?.([chunk, later]);
+                onStream?.(chunk);
+                onStream?.(later);
+                return null;
+            },
+        );
+        const client = createClient(streamMessages);
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        await waitFor(() => {
+            expect(result.current.streamingMessages.get('answer')?.text).toBe('old chunk');
+        });
+    });
+
     it('keeps a live chunk whose browser timestamp is behind the server clock', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn(async (_id: string, onMessage?: (message: AgentMessage) => void) => {
