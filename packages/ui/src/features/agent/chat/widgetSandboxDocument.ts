@@ -1,4 +1,14 @@
-import { WIDGET_BRIDGE_PROTOCOL_VERSION } from './widgetSandboxBridge';
+import { WIDGET_BRIDGE_PROTOCOL_VERSION } from './widgetSandboxBridge.js';
+
+/*
+ * The widget document's executable inline scripts, its import map and its bootstrap, must be ones the host
+ * page's Content-Security-Policy allows: a `srcdoc` document inherits the page's policy, and its own policy
+ * can only narrow it. Studio's policy allows inline scripts by hash, so both are fixed text the server can
+ * compute from the page it renders, {@link widgetSandboxInlineScripts}. Nothing about one widget is written
+ * into them: the widget URL travels in a JSON data block, which the browser does not run.
+ *
+ * This module imports nothing but the bridge constants, so a server can bundle it (`@vertesia/ui/widget-sandbox`).
+ */
 
 /**
  * The bare specifiers a sandboxed widget may import from the host's import map: React only. The widget
@@ -57,21 +67,76 @@ function scriptJson(value: unknown): string {
         .replace(/\u2029/g, '\\u2029');
 }
 
-/** The React entries of the host import map, made absolute: the sandbox's opaque origin has no `'self'`. */
+/**
+ * The React entries of the host import map, as the page writes them. A relative entry resolves against the
+ * `srcdoc` document's base URL, which is the host page's, so it loads the same module as in the page; keeping
+ * the text verbatim lets the server compute the import map's hash from the page alone. Entries that do not
+ * resolve to an http(s) URL with a plain origin are left out.
+ */
 export function sandboxImportMap(importMap: Record<string, string>, baseUrl: string): Record<string, string> {
     const imports: Record<string, string> = {};
     for (const specifier of SANDBOX_IMPORT_SPECIFIERS) {
         const target = importMap[specifier];
         if (!target) continue;
-        const absolute = new URL(target, baseUrl);
-        if (isHttpUrl(absolute.toString()) && isPlainOrigin(absolute.origin)) imports[specifier] = absolute.toString();
+        let resolved: URL;
+        try {
+            resolved = new URL(target, baseUrl);
+        } catch {
+            continue;
+        }
+        if (isHttpUrl(resolved.toString()) && isPlainOrigin(resolved.origin)) imports[specifier] = target;
     }
     return imports;
 }
 
+/** A base URL for checking import map entries where the page's own URL is not known (the server). */
+const PLACEHOLDER_BASE_URL = 'https://host.invalid/';
+
+/** The text of the widget document's import map. */
+function importMapText(importMap: Record<string, string>): string {
+    return scriptJson({ imports: sandboxImportMap(importMap, PLACEHOLDER_BASE_URL) });
+}
+
+/**
+ * The import map entries of every `<script type="importmap">` text of a page, in order, later entries winning:
+ * how the page's own import maps combine.
+ */
+export function mergeImportMaps(texts: readonly string[]): Record<string, string> {
+    const imports: Record<string, string> = {};
+    for (const text of texts) {
+        try {
+            const parsed = JSON.parse(text || '{}') as { imports?: Record<string, unknown> };
+            for (const [specifier, url] of Object.entries(parsed.imports ?? {})) {
+                if (typeof url === 'string') imports[specifier] = url;
+            }
+        } catch {
+            // A malformed import map resolves nothing in the page either.
+        }
+    }
+    return imports;
+}
+
+/**
+ * The executable inline scripts of every widget document on a page with this import map: its import map and
+ * its bootstrap, as their exact text. A host whose Content-Security-Policy allows inline scripts by hash adds
+ * the hash of each; without them a sandboxed widget never starts, and shows its code block instead.
+ */
+export function widgetSandboxInlineScripts(hostImportMap: Record<string, string>): string[] {
+    return [importMapText(hostImportMap), WIDGET_SANDBOX_BOOTSTRAP];
+}
+
+/** The id of the JSON data block that tells the bootstrap which widget to load. */
+const WIDGET_CONFIG_ID = 'vertesia-widget-config';
+
 /** Whether the import map gives the sandbox the React modules its bootstrap loads. */
 export function hasSandboxReact(imports: Record<string, string>): boolean {
     return Boolean(imports.react && imports['react-dom/client']);
+}
+
+/** What the bootstrap reads from the widget document's JSON data block. */
+interface WidgetSandboxConfig {
+    url: string;
+    hasReact: boolean;
 }
 
 /**
@@ -108,10 +173,10 @@ export function sandboxContentSecurityPolicy(scriptOrigins: string[]): string {
  * loads React and the widget module, renders the widget with each `ui/notifications/tool-input` the host
  * sends, reports its size, and routes link clicks through `ui/open-link` (the sandbox cannot open windows).
  */
-function bootstrapScript(widgetUrl: string, hasReact: boolean): string {
-    return `
-const WIDGET_URL = ${scriptJson(widgetUrl)};
-const HAS_REACT = ${hasReact ? 'true' : 'false'};
+export const WIDGET_SANDBOX_BOOTSTRAP = `
+const config = JSON.parse(document.getElementById(${scriptJson(WIDGET_CONFIG_ID)}).textContent);
+const WIDGET_URL = config.url;
+const HAS_REACT = config.hasReact === true;
 const PROTOCOL_VERSION = ${scriptJson(WIDGET_BRIDGE_PROTOCOL_VERSION)};
 let nextId = 1;
 const pending = new Map();
@@ -124,6 +189,7 @@ const request = (method, params) => new Promise((resolve, reject) => {
 const notify = (method, params) => send({ jsonrpc: '2.0', method, params });
 const log = (level, data) => notify('notifications/message', { level, data });
 let input;
+let revision;
 let render;
 function applyContext(context) {
     if (context && (context.theme === 'dark' || context.theme === 'light')) {
@@ -143,6 +209,7 @@ window.addEventListener('message', (event) => {
         else call.resolve(message.result);
     } else if (message.method === 'ui/notifications/tool-input') {
         input = (message.params && message.params.arguments) || { code: '' };
+        revision = message.params && message.params.revision;
         if (render) render();
     } else if (message.method === 'ui/notifications/host-context-changed') {
         applyContext(message.params);
@@ -154,6 +221,14 @@ document.addEventListener('click', (event) => {
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!anchor) return;
     event.preventDefault();
+    // A link to a place in the widget scrolls there. Its URL resolves against the host page's, so following it
+    // would navigate the frame away, and the host would remove the widget.
+    const href = anchor.getAttribute('href') || '';
+    if (href.startsWith('#')) {
+        const target = href.length > 1 ? document.getElementById(decodeURIComponent(href.slice(1))) : null;
+        if (target) target.scrollIntoView();
+        return;
+    }
     request('ui/open-link', { url: anchor.href }).catch((err) => log('warning', String(err && err.message)));
 });
 window.vertesiaWidgetHost = { openLink: (url) => request('ui/open-link', { url: String(url) }) };
@@ -183,11 +258,15 @@ try {
     // React reports a widget that throws while rendering here, not to the try/catch around the first render,
     // which only schedules the work. The host shows the code block, and renders again when newer input arrives:
     // a code block still streaming in can fail to parse until it is complete.
+    // The error names the input revision being rendered, so the host can tell it from newer input.
+    let renderedRevision;
     const root = createRoot(container, {
-        onUncaughtError: () => log('error', { stage: 'render' }),
+        onUncaughtError: () => log('error', { stage: 'render', revision: renderedRevision }),
     });
     render = () => {
-        if (input) root.render(createElement(Widget, { code: input.code, language: input.language }));
+        if (!input) return;
+        renderedRevision = revision;
+        root.render(createElement(Widget, { code: input.code, language: input.language }));
     };
     render();
     // The content's own extent: the bottom of everything rendered in the body, portals and absolutely positioned
@@ -214,13 +293,15 @@ try {
     new MutationObserver(reportSize).observe(document.body, { childList: true, subtree: true, attributes: true });
     // An image or other resource that finishes loading can change the extent without resizing an observed element.
     document.addEventListener('load', reportSize, true);
+    // A transition or animation can move positioned content without resizing an observed element.
+    document.addEventListener('transitionend', reportSize, true);
+    document.addEventListener('animationend', reportSize, true);
     reportSize();
     notify('ui/notifications/initialized', {});
 } catch (err) {
     log('error', 'Widget failed to load: ' + String(err && err.message ? err.message : err));
 }
 `;
-}
 
 /**
  * The HTML document a sandboxed widget runs in, for an iframe's `srcdoc`. Returns undefined when the widget
@@ -232,8 +313,9 @@ export function buildWidgetSandboxDocument(options: WidgetSandboxDocumentOptions
     const widgetOrigin = new URL(options.widgetUrl).origin;
     if (!isPlainOrigin(widgetOrigin)) return undefined;
     const imports = sandboxImportMap(options.importMap, options.baseUrl);
+    const config: WidgetSandboxConfig = { url: options.widgetUrl, hasReact: hasSandboxReact(imports) };
     const scriptOrigins = new Set<string>([widgetOrigin]);
-    for (const url of Object.values(imports)) scriptOrigins.add(new URL(url).origin);
+    for (const url of Object.values(imports)) scriptOrigins.add(new URL(url, options.baseUrl).origin);
     // A `</style>` in the host CSS would end the element early; CSS has no other use for that sequence.
     const styles = options.styles.replace(/<\/style/gi, '<\\/style');
     return [
@@ -242,27 +324,19 @@ export function buildWidgetSandboxDocument(options: WidgetSandboxDocumentOptions
         `<meta http-equiv="Content-Security-Policy" content="${attributeText(sandboxContentSecurityPolicy([...scriptOrigins]))}">`,
         '<meta name="referrer" content="no-referrer">',
         `<style>${styles}\nhtml,body{margin:0;background:transparent}html{overflow-x:hidden;overflow-y:auto}</style>`,
-        `<script type="importmap">${scriptJson({ imports })}</script>`,
+        `<script type="importmap">${importMapText(options.importMap)}</script>`,
         '</head><body><div id="root"></div>',
-        `<script type="module">${bootstrapScript(options.widgetUrl, hasSandboxReact(imports))}</script>`,
+        `<script type="application/json" id="${WIDGET_CONFIG_ID}">${scriptJson(config)}</script>`,
+        `<script type="module">${WIDGET_SANDBOX_BOOTSTRAP}</script>`,
         '</body></html>',
     ].join('\n');
 }
 
 /** The host page's import map, read from its `<script type="importmap">` elements. */
 export function readHostImportMap(doc: Document): Record<string, string> {
-    const imports: Record<string, string> = {};
-    for (const element of Array.from(doc.querySelectorAll('script[type="importmap"]'))) {
-        try {
-            const parsed = JSON.parse(element.textContent || '{}') as { imports?: Record<string, unknown> };
-            for (const [specifier, url] of Object.entries(parsed.imports ?? {})) {
-                if (typeof url === 'string') imports[specifier] = url;
-            }
-        } catch {
-            // A malformed import map resolves nothing in the page either.
-        }
-    }
-    return imports;
+    return mergeImportMaps(
+        Array.from(doc.querySelectorAll('script[type="importmap"]')).map((element) => element.textContent ?? ''),
+    );
 }
 
 let cachedHostStyles: string | undefined;

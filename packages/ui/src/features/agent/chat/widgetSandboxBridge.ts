@@ -243,11 +243,18 @@ export function handleWidgetMessage(data: unknown, host: WidgetBridgeHost): Widg
 }
 
 /** The notification that hands the widget its code block, sent after the view reports it is initialized. */
-export function toolInputNotification(code: string, language?: string): JsonRpcNotification {
+/**
+ * The notification that hands the widget its code block. `revision` numbers the inputs the host sent, so a
+ * render error the widget reports late can be told apart from one about the latest input.
+ */
+export function toolInputNotification(code: string, language?: string, revision?: number): JsonRpcNotification {
     return {
         jsonrpc: '2.0',
         method: WIDGET_BRIDGE_HOST_NOTIFICATIONS.toolInput,
-        params: { arguments: { code, ...(language ? { language } : {}) } },
+        params: {
+            arguments: { code, ...(language ? { language } : {}) },
+            ...(revision !== undefined ? { revision } : {}),
+        },
     };
 }
 

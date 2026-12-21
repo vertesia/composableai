@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
     buildWidgetSandboxDocument,
     isPlainOrigin,
+    mergeImportMaps,
     readHostImportMap,
     readHostStyles,
     resetHostStylesCache,
     sandboxContentSecurityPolicy,
     sandboxImportMap,
+    widgetSandboxInlineScripts,
 } from './widgetSandboxDocument';
 
 const baseUrl = 'https://studio.example.test/agents/run/1';
@@ -27,10 +29,11 @@ function cspOf(doc: Document): string {
 }
 
 describe('sandboxImportMap', () => {
-    it('keeps only the React specifiers, made absolute', () => {
+    it('keeps only the React specifiers, as the page writes them', () => {
+        // Relative entries resolve against the srcdoc document's base URL, which is the page's.
         expect(sandboxImportMap(hostImportMap, baseUrl)).toEqual({
-            react: 'https://studio.example.test/cdn/react-all-19.js?v=abc',
-            'react-dom/client': 'https://studio.example.test/cdn/react-all-19.js?v=abc',
+            react: '/cdn/react-all-19.js?v=abc',
+            'react-dom/client': '/cdn/react-all-19.js?v=abc',
             'react/jsx-runtime': 'https://cdn.example.test/jsx-runtime.js',
         });
     });
@@ -87,8 +90,9 @@ describe('buildWidgetSandboxDocument', () => {
                 styles: 'a{}</style><script>alert(2)</script>',
             }) ?? '';
         const doc = parse(html);
-        // The CSP meta, the import map and the bootstrap: nothing else.
-        expect(doc.querySelectorAll('script')).toHaveLength(2);
+        // The import map, the widget's JSON data block and the bootstrap: nothing else.
+        expect(doc.querySelectorAll('script')).toHaveLength(3);
+        expect(JSON.parse(doc.querySelector('script[type="application/json"]')?.textContent ?? '{}').url).toBe(hostile);
         expect(doc.querySelectorAll('style')).toHaveLength(1);
     });
 
@@ -128,7 +132,7 @@ describe('the bootstrap', () => {
     });
 
     it('reports a widget that throws while rendering, so the host shows the code block', () => {
-        expect(html).toContain("onUncaughtError: () => log('error', { stage: 'render' })");
+        expect(html).toContain("log('error', { stage: 'render', revision: renderedRevision })");
         expect(html).toContain("document.addEventListener('load', reportSize, true)");
     });
 
@@ -137,9 +141,41 @@ describe('the bootstrap', () => {
     });
 
     it('fails visibly when the page gives it no React', () => {
-        expect(html).toContain('const HAS_REACT = true;');
+        const config = (page: string) =>
+            JSON.parse(parse(page).querySelector('script[type="application/json"]')?.textContent ?? '{}');
+        expect(config(html).hasReact).toBe(true);
         const without = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
-        expect(without).toContain('const HAS_REACT = false;');
+        expect(config(without).hasReact).toBe(false);
+    });
+
+    it('keeps a link to a place in the widget inside the frame', () => {
+        expect(html).toContain("if (href.startsWith('#'))");
+    });
+
+    it('remeasures when a transition or animation ends', () => {
+        expect(html).toContain("document.addEventListener('transitionend', reportSize, true)");
+    });
+});
+
+describe('widgetSandboxInlineScripts', () => {
+    const executable = (page: string) =>
+        Array.from(parse(page).querySelectorAll('script:not([type="application/json"])')).map(
+            (element) => element.textContent,
+        );
+
+    it("gives the exact text of a widget document's executable scripts, the same for every widget", () => {
+        for (const widgetUrl of ['https://a.example.test/w.js', 'https://b.example.test/x.js']) {
+            const page = buildWidgetSandboxDocument({ widgetUrl, importMap: hostImportMap, baseUrl, styles: '' }) ?? '';
+            expect(executable(page)).toEqual(widgetSandboxInlineScripts(hostImportMap));
+        }
+    });
+
+    it('combines import maps as the page does, later entries winning', () => {
+        expect(mergeImportMaps(['{"imports":{"react":"/a.js"}}', 'not json', '{"imports":{"react":"/b.js"}}'])).toEqual(
+            {
+                react: '/b.js',
+            },
+        );
     });
 });
 

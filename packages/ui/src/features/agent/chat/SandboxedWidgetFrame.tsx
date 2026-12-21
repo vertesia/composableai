@@ -106,8 +106,8 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     const [failed, setFailed] = useState(false);
     // The code block the widget failed to render, if it did. Newer input renders again.
     const [renderFailedCode, setRenderFailedCode] = useState<string>();
-    const codeRef = useRef(code);
-    codeRef.current = code;
+    // The latest input sent to the widget, numbered, so a late error about an older input is ignored.
+    const sentInputRef = useRef<{ revision: number; code: string }>({ revision: 0, code: '' });
     const auditRef = useRef(onAudit);
     auditRef.current = onAudit;
     // The bridge belongs to the document the host wrote. If the widget navigates its frame, the new document
@@ -170,10 +170,14 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             onInitialized: () => setInitialized(true),
             onLog: (level, data) => {
                 if (level === 'error') {
-                    const renderError =
-                        typeof data === 'object' && data !== null && (data as { stage?: unknown }).stage === 'render';
-                    if (renderError) setRenderFailedCode(codeRef.current);
-                    else setFailed(true);
+                    const report = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+                    if (report.stage === 'render') {
+                        // Only an error about the latest input hides the widget; newer input may render.
+                        const sent = sentInputRef.current;
+                        if (report.revision === sent.revision) setRenderFailedCode(sent.code);
+                    } else {
+                        setFailed(true);
+                    }
                     Env.logger.warn('Sandboxed skill widget reported an error', {
                         widgetUrl: url,
                         dataType: typeof data,
@@ -197,11 +201,15 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             // Size reports are cheap and coalesced to one layout per frame, and the last one must not be lost, so
             // they do not count against the budget: an animated widget on a fast display sends one per frame.
             const data: unknown = event.data;
+            // Only a well-formed report is exempt; a malformed one is refused and audited, and counts.
+            const report = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : undefined;
+            const params = report?.params as { height?: unknown } | undefined;
             const isSizeReport =
-                typeof data === 'object' &&
-                data !== null &&
-                (data as { method?: unknown }).method === 'ui/notifications/size-changed' &&
-                !('id' in data);
+                report?.method === 'ui/notifications/size-changed' &&
+                !('id' in report) &&
+                typeof params?.height === 'number' &&
+                Number.isFinite(params.height) &&
+                params.height >= 0;
             if (!isSizeReport) windowCount += 1;
             if (!isSizeReport && windowCount > WIDGET_MESSAGES_PER_SECOND) {
                 if (!throttled) {
@@ -242,7 +250,9 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     // MCP Apps: nothing is sent to the view before it reports `ui/notifications/initialized`.
     useEffect(() => {
         if (!initialized) return;
-        post(toolInputNotification(code, language));
+        const revision = sentInputRef.current.revision + 1;
+        sentInputRef.current = { revision, code };
+        post(toolInputNotification(code, language, revision));
         auditRef.current({ widgetUrl: url, direction: 'out', method: 'ui/notifications/tool-input', allowed: true });
     }, [initialized, code, language, url, post]);
 

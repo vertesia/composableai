@@ -49,7 +49,7 @@ describe('SandboxedWidgetFrame', () => {
             {
                 jsonrpc: '2.0',
                 method: 'ui/notifications/tool-input',
-                params: { arguments: { code: '{"a":1}', language: 'map' } },
+                params: { arguments: { code: '{"a":1}', language: 'map' }, revision: 1 },
             },
             '*',
         );
@@ -60,7 +60,7 @@ describe('SandboxedWidgetFrame', () => {
         fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
         rerender(<SandboxedWidgetFrame url={url} code='{"a":2}' language="map" onAudit={() => undefined} />);
         expect(posted).toHaveBeenLastCalledWith(
-            expect.objectContaining({ params: { arguments: { code: '{"a":2}', language: 'map' } } }),
+            expect.objectContaining({ params: { arguments: { code: '{"a":2}', language: 'map' }, revision: 2 } }),
             '*',
         );
     });
@@ -194,18 +194,40 @@ describe('SandboxedWidgetFrame', () => {
         expect(iframe.style.height).toBe('321px');
     });
 
+    const renderError = (revision: number) => ({
+        jsonrpc: '2.0',
+        method: 'notifications/message',
+        params: { level: 'error', data: { stage: 'render', revision } },
+    });
+    const initialized = { jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} };
+
     it('shows the code block when the widget fails to render this input, and retries with newer input', () => {
         const { container, iframe, fromWidget, rerender } = renderFrame('{"a"');
-        fromWidget({
-            jsonrpc: '2.0',
-            method: 'notifications/message',
-            params: { level: 'error', data: { stage: 'render' } },
-        });
+        fromWidget(initialized);
+        fromWidget(renderError(1));
         expect(container.querySelector('pre code')?.textContent).toBe('{"a"');
         expect(iframe.style.display).toBe('none');
         rerender(<SandboxedWidgetFrame url={url} code='{"a":2}' language="map" />);
         expect(container.querySelector('pre')).toBeNull();
         expect(container.querySelector('iframe')?.style.display).toBe('');
+    });
+
+    it('ignores a render error about an input older than the latest', () => {
+        const { container, iframe, fromWidget, rerender } = renderFrame('{"a"');
+        fromWidget(initialized);
+        rerender(<SandboxedWidgetFrame url={url} code='{"a":2}' language="map" />);
+        // The error about revision 1 arrives after revision 2 was sent.
+        fromWidget(renderError(1));
+        expect(container.querySelector('pre')).toBeNull();
+        expect(iframe.style.display).toBe('');
+    });
+
+    it('counts malformed size reports against the message budget', () => {
+        const { audit, fromWidget } = renderFrame();
+        for (let i = 0; i < WIDGET_MESSAGES_PER_SECOND + 5; i++) {
+            fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 'tall' } });
+        }
+        expect(audit.filter((event) => event.method === 'throttled')).toHaveLength(1);
     });
 
     it('declines a second link while one is waiting for the user', async () => {
