@@ -437,6 +437,7 @@
     "facets.runCount_other": "{{count}} запуска",
     "facets.agentRunSearchPlaceholder": "Искать по ID запуска агента",
     "facets.runSearchRunId": "ID запуска",
+    "filter.apply": "Применить",
     "filter.clearAll": "Очистить все",
     "filter.date": "Дата",
     "filter.filter": "Фильтр",

@@ -421,6 +421,7 @@
     "facets.runCount_other": "{{count}} 次執行",
     "facets.agentRunSearchPlaceholder": "依代理執行 ID 搜尋",
     "facets.runSearchRunId": "執行 ID",
+    "filter.apply": "套用",
     "filter.clearAll": "清除全部",
     "filter.date": "日期",
     "filter.filter": "篩選",

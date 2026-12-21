@@ -421,6 +421,7 @@
     "facets.runCount_other": "실행 {{count}}개",
     "facets.agentRunSearchPlaceholder": "에이전트 실행 ID로 검색",
     "facets.runSearchRunId": "실행 ID",
+    "filter.apply": "적용",
     "filter.clearAll": "모두 지우기",
     "filter.date": "날짜",
     "filter.filter": "필터",

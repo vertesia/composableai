@@ -69,6 +69,43 @@ describe('FilterGroupButton', () => {
         expect(screen.getByRole('button', { name: 'Status' })).toBeTruthy();
     });
 
+    it("writes the value with the group's label renderer, its facet count left out, not its id", () => {
+        const environments: FilterGroup[] = [
+            {
+                name: 'environment',
+                placeholder: 'Environment',
+                type: 'select',
+                options: [{ value: 'env-1', label: '(6183)' }],
+                labelRenderer: () => (
+                    <>
+                        <span>Bedrock</span>
+                        <span data-facet-count="">(6183)</span>
+                    </>
+                ),
+            },
+        ];
+        render(
+            <FilterProvider
+                filters={[
+                    {
+                        name: 'environment',
+                        type: 'select',
+                        value: [{ value: 'env-1', label: '(6183)' }],
+                    },
+                ]}
+                setFilters={vi.fn()}
+                filterGroups={environments}
+                inModal
+            >
+                <FilterGroupButton name="environment" />
+            </FilterProvider>,
+        );
+        const button = screen.getByRole('button', { name: /^Environment: Bedrock/ });
+        expect(button.textContent).not.toContain('env-1');
+        // The count is there for the list, hidden on the button.
+        expect(button.querySelector('[data-facet-count]')?.closest('[class*="data-facet-count"]')).toBeTruthy();
+    });
+
     it('says how many values when there are several', () => {
         renderWith([
             {

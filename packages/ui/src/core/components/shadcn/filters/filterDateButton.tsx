@@ -1,10 +1,10 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import dayjs from '../../../utils/dayjs.js';
 import { Button } from '../button';
 import { Popover, PopoverContent, PopoverTrigger, usePopoverContext } from '../popover';
 import DateFilter from './filter/dateFilter';
-import { useFilterContext } from './filterBar';
+import { FILTER_BUTTON_ATTRIBUTE, useFilterContext, useOwnFilterButton } from './filterBar';
 import { FilterTrigger } from './filterTrigger';
 import type { Filter, FilterGroup, FilterOption } from './types';
 
@@ -17,19 +17,15 @@ import type { Filter, FilterGroup, FilterOption } from './types';
  * 10 Dec – 18 Dec", or how many dates when there are several), every range in its tooltip.
  */
 export function FilterDateButton() {
-    const { filters, filterGroups, registerOwnButton } = useFilterContext();
+    const { filters, filterGroups } = useFilterContext();
     const { t } = useUITranslation();
     const dateGroups = filterGroups.filter((group) => group.type === 'date');
-    const groupNames = dateGroups.map((group) => group.name).join(',');
+    const collapsed = useOwnFilterButton(
+        'date',
+        dateGroups.map((group) => group.name),
+    );
 
-    useEffect(() => {
-        const unregister = groupNames.split(',').filter(Boolean).map(registerOwnButton);
-        return () => {
-            for (const undo of unregister) undo();
-        };
-    }, [groupNames, registerOwnButton]);
-
-    if (dateGroups.length === 0) return null;
+    if (dateGroups.length === 0 || collapsed) return null;
 
     // Each applied date, in the order of the groups.
     const applied = dateGroups.flatMap((group) => {
@@ -53,6 +49,7 @@ export function FilterDateButton() {
         <Popover>
             <PopoverTrigger asChild>
                 <FilterTrigger
+                    {...{ [FILTER_BUTTON_ATTRIBUTE]: 'date' }}
                     selection={value}
                     tooltip={
                         applied.length > 0
@@ -63,7 +60,7 @@ export function FilterDateButton() {
                     {t('filter.date')}
                 </FilterTrigger>
             </PopoverTrigger>
-            <PopoverContent align="start" sideOffset={8} className="w-auto p-0">
+            <PopoverContent align="start" sideOffset={8} className="w-auto p-0" aria-label={t('filter.date')}>
                 <DateMenu dateGroups={dateGroups} initialField={applied[0]?.group.name ?? dateGroups[0].name} />
             </PopoverContent>
         </Popover>

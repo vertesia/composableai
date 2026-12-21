@@ -19,17 +19,47 @@ const FilterContext = React.createContext<{
     /** Groups shown as their own button (`FilterGroupButton`): left out of `FilterBtn` and `FilterBar`. */
     ownButtons: ReadonlySet<string>;
     registerOwnButton: (name: string) => () => void;
+    /**
+     * The own buttons the toolbar has no room for (`ListToolbar` measures it), by their key: they render nothing, and
+     * their groups go back to `FilterBtn` and `FilterBar`.
+     */
+    collapsedButtons: ReadonlySet<string>;
+    setCollapsedButtons: (keys: ReadonlySet<string>) => void;
 }>({
     filters: [],
     setFilters: () => undefined,
     filterGroups: [],
     ownButtons: new Set(),
     registerOwnButton: () => () => undefined,
+    collapsedButtons: new Set(),
+    setCollapsedButtons: () => undefined,
 });
 
 /** For the filter parts that live in their own files (`FilterGroupButton`). */
 export function useFilterContext() {
     return React.useContext(FilterContext);
+}
+
+/** The attribute that marks an own button's trigger with its key, for the toolbar to measure it. */
+export const FILTER_BUTTON_ATTRIBUTE = 'data-filter-button';
+
+/**
+ * An own button (`FilterGroupButton`, `FilterDateButton`, `FilterTextButton`): takes its groups out of `FilterBtn`
+ * and `FilterBar` while it is shown. Returns whether the toolbar collapsed it for lack of room: it then renders
+ * nothing, and its groups are offered in `FilterBtn` again, their values as chips.
+ */
+export function useOwnFilterButton(key: string, groupNames: readonly string[]): boolean {
+    const { registerOwnButton, collapsedButtons } = React.useContext(FilterContext);
+    const collapsed = collapsedButtons.has(key);
+    const names = groupNames.join(',');
+    useEffect(() => {
+        if (collapsed) return;
+        const unregister = names.split(',').filter(Boolean).map(registerOwnButton);
+        return () => {
+            for (const undo of unregister) undo();
+        };
+    }, [collapsed, names, registerOwnButton]);
+    return collapsed;
 }
 
 interface FilterProviderProps {
@@ -207,8 +237,24 @@ const FilterProvider = ({ filters, setFilters, filterGroups, children, inModal }
             });
     }, []);
 
+    const [collapsedButtons, setCollapsed] = React.useState<ReadonlySet<string>>(() => new Set());
+    // A new set only when the keys change: the toolbar measures again on every render.
+    const setCollapsedButtons = React.useCallback((keys: ReadonlySet<string>) => {
+        setCollapsed((prev) => (prev.size === keys.size && [...keys].every((key) => prev.has(key)) ? prev : keys));
+    }, []);
+
     return (
-        <FilterContext.Provider value={{ filters, setFilters, filterGroups, ownButtons, registerOwnButton }}>
+        <FilterContext.Provider
+            value={{
+                filters,
+                setFilters,
+                filterGroups,
+                ownButtons,
+                registerOwnButton,
+                collapsedButtons,
+                setCollapsedButtons,
+            }}
+        >
             {children}
         </FilterContext.Provider>
     );
@@ -356,6 +402,8 @@ const FilterBtn = ({ className }: { className?: string }) => {
             <PopoverTrigger asChild>
                 <Button
                     variant="outline"
+                    // The toolbar keeps room for it when it collapses own buttons into it.
+                    data-filter-menu=""
                     role="combobox"
                     aria-expanded={open}
                     aria-label={t('filter.filter')}

@@ -421,6 +421,7 @@
     "facets.runCount_other": "{{count}} 次运行",
     "facets.agentRunSearchPlaceholder": "按智能体运行 ID 搜索",
     "facets.runSearchRunId": "运行 ID",
+    "filter.apply": "应用",
     "filter.clearAll": "清除全部",
     "filter.date": "日期",
     "filter.filter": "筛选",

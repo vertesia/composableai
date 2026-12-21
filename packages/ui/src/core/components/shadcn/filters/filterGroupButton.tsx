@@ -1,8 +1,9 @@
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '../dropdown';
 import { DynamicLabel } from './DynamicLabel';
-import { useFilterContext } from './filterBar';
+import { FILTER_BUTTON_ATTRIBUTE, useFilterContext, useOwnFilterButton } from './filterBar';
+import { HIDE_FACET_COUNT, withoutFacetCount } from './filterLabel';
 import { FilterTrigger } from './filterTrigger';
 import type { FilterGroup, FilterGroupOption, FilterOption } from './types';
 
@@ -21,7 +22,7 @@ interface FilterGroupButtonProps {
  * results hold no value for it (another filter left none): its menu says so, and the toolbar does not change.
  */
 export function FilterGroupButton({ name }: FilterGroupButtonProps) {
-    const { filters, setFilters, filterGroups, registerOwnButton } = useFilterContext();
+    const { filters, setFilters, filterGroups } = useFilterContext();
     const { t } = useUITranslation();
     const current = filterGroups.find((g) => g.name === name);
     // The group as last seen with values: results without any drop it, or empty it, but the button stays.
@@ -29,7 +30,7 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
     if (current?.options?.length) lastWithValues.current = current;
     const group = lastWithValues.current && { ...lastWithValues.current, options: current?.options ?? [] };
 
-    useEffect(() => registerOwnButton(name), [name, registerOwnButton]);
+    const collapsed = useOwnFilterButton(name, [name]);
 
     const filter = filters.find((f) => f.name === name);
     const selected = ((filter?.value ?? []) as (FilterOption | string)[]).map((item) =>
@@ -44,7 +45,7 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
         ...selected.filter((item) => !group?.options?.some((option) => option.value === item.value)),
     ];
 
-    if (!group) return null;
+    if (!group || collapsed) return null;
 
     const toggle = (option: FilterGroupOption, checked: boolean) => {
         const item: FilterOption = { value: option.value, label: option.label };
@@ -74,7 +75,14 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
     const label = group.placeholder ?? group.name;
     const value: ReactNode =
         selected.length === 1 ? (
-            valueText(selected[0])
+            <span className={HIDE_FACET_COUNT}>
+                <DynamicLabel
+                    value={selected[0].value ?? ''}
+                    // The group's renderer (a name for an id); a value's own (a status pill) is for the list.
+                    labelRenderer={group?.labelRenderer}
+                    fallbackLabel={valueText(selected[0])}
+                />
+            </span>
         ) : selected.length > 1 ? (
             <>
                 <span aria-hidden="true">{selected.length}</span>
@@ -85,6 +93,7 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <FilterTrigger
+                    {...{ [FILTER_BUTTON_ATTRIBUTE]: name }}
                     selection={value}
                     tooltip={selected.map((item) => (
                         <div key={item.value}>
@@ -129,6 +138,6 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
 
 /** A value as the button writes it: its label without the facet's count ("completed (12)" → "completed"). */
 function valueText(item: FilterOption): string {
-    const label = typeof item.label === 'string' ? item.label.replace(/\s*\(\d+\)$/, '').trim() : '';
+    const label = typeof item.label === 'string' ? withoutFacetCount(item.label) : '';
     return label || String(item.value ?? '');
 }

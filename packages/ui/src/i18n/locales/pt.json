@@ -423,6 +423,7 @@
     "facets.runCount_other": "{{count}} execuções",
     "facets.agentRunSearchPlaceholder": "Pesquisar por ID de execução do agente",
     "facets.runSearchRunId": "ID da execução",
+    "filter.apply": "Aplicar",
     "filter.clearAll": "Limpar tudo",
     "filter.date": "Data",
     "filter.filter": "Filtrar",

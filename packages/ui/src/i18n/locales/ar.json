@@ -453,6 +453,7 @@
     "facets.runCount_zero": "{{count}} عملية تشغيل",
     "facets.agentRunSearchPlaceholder": "البحث حسب معرّف تشغيل الوكيل",
     "facets.runSearchRunId": "معرّف التشغيل",
+    "filter.apply": "تطبيق",
     "filter.clearAll": "مسح الكل",
     "filter.date": "التاريخ",
     "filter.filter": "تصفية",

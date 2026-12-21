@@ -75,7 +75,9 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
                     <span className="truncate text-sm" title={typeData.unknown ? typeId : typeData.name}>
                         {typeData.name}
                     </span>
-                    <span className="ms-2 shrink-0 text-xs">({typeData.count})</span>
+                    <span className="ms-2 shrink-0 text-xs" data-facet-count="">
+                        ({typeData.count})
+                    </span>
                 </div>
             );
         },

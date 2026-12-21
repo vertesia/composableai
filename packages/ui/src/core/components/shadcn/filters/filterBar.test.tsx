@@ -84,6 +84,22 @@ describe('FilterBar chips', () => {
         fireEvent.click(remove);
         await waitFor(() => expect(screen.getByTestId('filters').textContent).toBe('[]'));
     });
+
+    it('writes the value without the count of its facet', () => {
+        renderWithProviders(
+            <Harness
+                initial={[
+                    {
+                        name: 'status',
+                        placeholder: 'Status',
+                        type: 'select',
+                        value: [{ value: 'completed', label: 'completed (9859)' }],
+                    },
+                ]}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'completed' })).toBeTruthy();
+    });
 });
 
 describe('FilterProvider URL sync', () => {

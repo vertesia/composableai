@@ -10,6 +10,7 @@ import {
     FilterDateButton,
     FilterGroupButton,
     FilterProvider,
+    FilterTextButton,
     SidePanel,
     useToast,
     useWatchSharedState,
@@ -543,10 +544,12 @@ function Toolsbar(props: ToolsbarProps) {
             <ListToolbar actions={actions}>
                 {search}
                 {scopeSelect}
-                {/* The main filters, shown directly; the others stay in Filter. */}
+                {/* The filters, shown directly while they fit, the last ones first into Filter when not. */}
                 <FilterGroupButton name="status" />
                 <FilterGroupButton name="types" />
                 <FilterDateButton />
+                <FilterTextButton name="name" />
+                <FilterTextButton name="id" />
                 <FilterBtn />
                 <FilterClear />
                 {/* Active chips of the Filter menu, on their own row; absent when there are none. */}

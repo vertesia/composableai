@@ -1,6 +1,8 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { SegmentedControl, SegmentedOption } from '../core/components/SegmentedControl.js';
+import { FilterProvider } from '../core/components/shadcn/filters/filterBar.js';
+import { FilterTextButton } from '../core/components/shadcn/filters/filterTextButton.js';
 import { FilterTrigger } from '../core/components/shadcn/filters/filterTrigger.js';
 import { Pill } from '../core/components/shadcn/pill.js';
 import { ObjectStatusBadge } from '../features/store/objects/components/ObjectStatusBadge.js';
@@ -65,5 +67,21 @@ describe('@vertesia/ui accessibility (axe): objects', () => {
         const { container } = renderWithProviders(<FilterTrigger selection="completed">Status</FilterTrigger>);
         expect(await axe(container)).toHaveNoViolations();
         expect(screen.getByRole('button', { name: 'Status: completed' })).toBeTruthy();
+    });
+
+    it('FilterTextButton opens a named field', async () => {
+        const { baseElement } = renderWithProviders(
+            <FilterProvider
+                filters={[]}
+                setFilters={vi.fn()}
+                filterGroups={[{ name: 'name', placeholder: 'Name', type: 'text', options: [] }]}
+                inModal
+            >
+                <FilterTextButton name="name" />
+            </FilterProvider>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Name' }));
+        expect(screen.getByRole('textbox', { name: 'Name' })).toBeTruthy();
+        expect(await axe(baseElement)).toHaveNoViolations();
     });
 });

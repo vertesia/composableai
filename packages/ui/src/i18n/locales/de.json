@@ -421,6 +421,7 @@
     "facets.runCount_other": "{{count}} Ausführungen",
     "facets.agentRunSearchPlaceholder": "Nach Agentenlauf-ID suchen",
     "facets.runSearchRunId": "Run-ID",
+    "filter.apply": "Anwenden",
     "filter.clearAll": "Alle löschen",
     "filter.date": "Datum",
     "filter.filter": "Filter",

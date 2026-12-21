@@ -8,6 +8,7 @@ import {
     type FilterGroup,
     FilterGroupButton,
     FilterProvider,
+    FilterTextButton,
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import {
@@ -296,12 +297,15 @@ export function RunsFacetsNav({
                     onClear={() => searchFor('')}
                     placeholder={textTargets.placeholder}
                 />
-                {/* The main filters shown directly, as the Objects list's; the others stay in Filter. */}
+                {/* The filters, shown directly while they fit, the last ones first into Filter when not. */}
                 <FilterGroupButton name="interaction" />
                 <FilterGroupButton name="status" />
+                <FilterDateButton />
                 <FilterGroupButton name="model" />
                 <FilterGroupButton name="environment" />
-                <FilterDateButton />
+                <FilterTextButton name="tags" />
+                <FilterTextButton name="workflow_ids" />
+                <FilterTextButton name="workflow_run_ids" />
                 <FilterBtn />
                 <FilterClear />
                 <FilterBar />

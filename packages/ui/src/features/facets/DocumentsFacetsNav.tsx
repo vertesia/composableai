@@ -92,7 +92,7 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
                 labelRenderer: (value: string) => (
                     <span className="flex items-center gap-2">
                         <ObjectStatusBadge status={value} />
-                        {typeof count === 'number' && <span>({count})</span>}
+                        {typeof count === 'number' && <span data-facet-count="">({count})</span>}
                     </span>
                 ),
             };

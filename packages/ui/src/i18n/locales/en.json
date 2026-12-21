@@ -496,6 +496,7 @@
     "facets.runCount_other": "{{count}} runs",
     "facets.agentRunSearchPlaceholder": "Search by agent run ID",
     "facets.runSearchRunId": "Run ID",
+    "filter.apply": "Apply",
     "filter.clearAll": "Clear All",
     "filter.date": "Date",
     "filter.filter": "Filter",

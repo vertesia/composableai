@@ -421,6 +421,7 @@
     "facets.runCount_other": "{{count}} 件の実行",
     "facets.agentRunSearchPlaceholder": "エージェント実行 ID で検索",
     "facets.runSearchRunId": "実行 ID",
+    "filter.apply": "適用",
     "filter.clearAll": "すべてクリア",
     "filter.date": "日付",
     "filter.filter": "フィルター",

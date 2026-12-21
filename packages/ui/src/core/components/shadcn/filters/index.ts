@@ -4,5 +4,6 @@ export * from './filterBar';
 export * from './filterDateButton';
 export * from './filterGroupButton';
 export * from './filters';
+export * from './filterTextButton';
 export * from './filterTrigger';
 export * from './types';
