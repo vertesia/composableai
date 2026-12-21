@@ -345,6 +345,35 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
     ]);
 }
 
+/** A point in a run's stream: a timestamp, and the `seq` that orders the messages of that millisecond, when known. */
+export interface AgentMessagePosition {
+    timestamp: number;
+    seq?: number;
+}
+
+/** The position of a compact message, at timestamp 0 when it has none. */
+export function compactMessagePosition(message: CompactMessage): AgentMessagePosition {
+    return { timestamp: message.ts || 0, seq: message.seq };
+}
+
+/**
+ * Whether a message was stored after `position`. A later timestamp is after it; within the same millisecond, only a
+ * higher `seq` is, since every message stored later gets a higher one. Without a `seq` on either side, a message of the
+ * same millisecond is not after it.
+ */
+export function isAfterAgentMessagePosition(message: AgentMessagePosition, position: AgentMessagePosition): boolean {
+    if (message.timestamp !== position.timestamp) return message.timestamp > position.timestamp;
+    return message.seq !== undefined && position.seq !== undefined && message.seq > position.seq;
+}
+
+/**
+ * Orders stored messages as they were stored: by timestamp, then by `seq` within a millisecond. A message without a
+ * `seq` sorts as 0 among those of its millisecond.
+ */
+export function compareAgentMessageStorageOrder(a: AgentMessagePosition, b: AgentMessagePosition): number {
+    return a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0);
+}
+
 /**
  * The messages a reader has delivered within the resume overlap, by `agentMessageIdentity`. `isNew` records a message
  * and says whether it was not delivered before; `prune(since)` forgets those a read from `since` (which returns
@@ -357,36 +386,6 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
  * had no history to start from. A read that continues the record never reads before it, so it cannot replay what came
  * before the reader started, such as the terminal message of a previous attempt of a restarted run.
  */
-/** A point in a run's stream: a timestamp, and the `seq` that orders the messages of that millisecond, when known. */
-export interface AgentMessagePosition {
-    timestamp: number;
-    seq?: number;
-}
-
-/**
- * Whether a message was stored after `position`. A later timestamp is after it; within the same millisecond, only a
- * higher `seq` is, since every message stored later gets a higher one. Without a `seq` on either side, a message of the
- * same millisecond is not after it.
- */
-export function isAfterAgentMessagePosition(
-    message: { timestamp: number; seq?: number },
-    position: AgentMessagePosition,
-): boolean {
-    if (message.timestamp !== position.timestamp) return message.timestamp > position.timestamp;
-    return message.seq !== undefined && position.seq !== undefined && message.seq > position.seq;
-}
-
-/**
- * Orders stored messages as they were stored: by timestamp, then by `seq` within a millisecond. A message without a
- * `seq` sorts as 0 among those of its millisecond.
- */
-export function compareAgentMessageStorageOrder(
-    a: { timestamp: number; seq?: number },
-    b: { timestamp: number; seq?: number },
-): number {
-    return a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0);
-}
-
 export class DeliveredAgentMessages {
     private readonly delivered = new Map<string, number>();
     floor = 0;

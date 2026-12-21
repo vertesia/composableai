@@ -17,6 +17,7 @@ import {
     type BindRunWorkflowPayload,
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
+    compactMessagePosition,
     compareAgentMessageStorageOrder,
     DeliveredAgentMessages,
     type ErrorAnalyticsResponse,
@@ -824,10 +825,7 @@ export class AgentsApi extends ApiTopic {
                         if (
                             // The position as received: the caller's onMessage may have edited `agentMessage`.
                             (!compactMessage.ts ||
-                                isAfterAgentMessagePosition(
-                                    { timestamp: compactMessage.ts, seq: compactMessage.seq },
-                                    resumedAt,
-                                )) &&
+                                isAfterAgentMessagePosition(compactMessagePosition(compactMessage), resumedAt)) &&
                             shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
                         ) {
                             exit(null);
