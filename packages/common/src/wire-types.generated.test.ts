@@ -4023,10 +4023,6 @@ interface Checks {
         W.SearchAgentRunsResponse,
         z.infer<typeof import('./api-schemas/agent-runs.js').SearchAgentRunsResponseSchema>
     >;
-    AgentRunAttempt: Same<
-        W.AgentRunAttempt,
-        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunAttemptSchema>
-    >;
     CreateProcessRunByIdPayload: Same<
         W.CreateProcessRunByIdPayload,
         z.infer<typeof import('./api-schemas/agent-runs.js').CreateProcessRunByIdPayloadSchema>
@@ -5810,6 +5806,10 @@ interface Checks {
     AgentRunInternalsWire: Same<
         W.AgentRunInternalsWire,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunInternalsSchema>
+    >;
+    AgentRunAttempt: Same<
+        W.AgentRunAttempt,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunAttemptSchema>
     >;
     RecordAgentRunPayloadWire: Same<
         W.RecordAgentRunPayloadWire,
@@ -13711,7 +13711,6 @@ const checks: Checks = {
     SearchAgentRunsQuery: true,
     AgentRunSearchHit: true,
     SearchAgentRunsResponse: true,
-    AgentRunAttempt: true,
     CreateProcessRunByIdPayload: true,
     CreateProcessRunWithDefinitionPayload: true,
     CreateRunPayload: true,
@@ -14218,6 +14217,7 @@ const checks: Checks = {
     ProgrammaticRunResponseWire: true,
     SupervisedRunResponseWire: true,
     AgentRunInternalsWire: true,
+    AgentRunAttempt: true,
     RecordAgentRunPayloadWire: true,
     RecordRunPayloadWire: true,
     UpdateAgentRunStatusPayloadWire: true,
