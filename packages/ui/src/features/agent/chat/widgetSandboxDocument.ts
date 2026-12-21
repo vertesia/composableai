@@ -69,6 +69,11 @@ export function sandboxImportMap(importMap: Record<string, string>, baseUrl: str
     return imports;
 }
 
+/** Whether the import map gives the sandbox the React modules its bootstrap loads. */
+export function hasSandboxReact(imports: Record<string, string>): boolean {
+    return Boolean(imports.react && imports['react-dom/client']);
+}
+
 /**
  * The Content-Security-Policy of the widget document. Scripts come only from the widget's origin and the
  * origins of the React modules; the inline import map and bootstrap need `'unsafe-inline'`, which grants
@@ -103,9 +108,10 @@ export function sandboxContentSecurityPolicy(scriptOrigins: string[]): string {
  * loads React and the widget module, renders the widget with each `ui/notifications/tool-input` the host
  * sends, reports its size, and routes link clicks through `ui/open-link` (the sandbox cannot open windows).
  */
-function bootstrapScript(widgetUrl: string): string {
+function bootstrapScript(widgetUrl: string, hasReact: boolean): string {
     return `
 const WIDGET_URL = ${scriptJson(widgetUrl)};
+const HAS_REACT = ${hasReact ? 'true' : 'false'};
 const PROTOCOL_VERSION = ${scriptJson(WIDGET_BRIDGE_PROTOCOL_VERSION)};
 let nextId = 1;
 const pending = new Map();
@@ -143,6 +149,8 @@ window.addEventListener('message', (event) => {
     }
 });
 document.addEventListener('click', (event) => {
+    // A click the widget handled itself (preventDefault) is not a request to open a link.
+    if (event.defaultPrevented) return;
     const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
     if (!anchor) return;
     event.preventDefault();
@@ -152,10 +160,13 @@ window.vertesiaWidgetHost = { openLink: (url) => request('ui/open-link', { url: 
 try {
     const init = await request('ui/initialize', {
         protocolVersion: PROTOCOL_VERSION,
-        appInfo: { name: WIDGET_URL },
+        appInfo: { name: WIDGET_URL, version: PROTOCOL_VERSION },
         appCapabilities: {},
     });
     applyContext(init && init.hostContext);
+    if (!HAS_REACT) {
+        throw new Error('This page does not provide React to sandboxed widgets (no import map entry for react)');
+    }
     const [React, ReactDOMClient, widget] = await Promise.all([
         import('react'),
         import('react-dom/client'),
@@ -174,13 +185,28 @@ try {
         if (input) root.render(createElement(Widget, { code: input.code, language: input.language }));
     };
     render();
-    // The content's own size: the document's scroll height never drops below the iframe's viewport, so a
-    // widget measured that way could grow but never shrink.
-    const reportSize = () => {
-        const box = container.getBoundingClientRect();
-        notify('ui/notifications/size-changed', { width: Math.ceil(box.width), height: Math.ceil(box.height) });
+    // The content's own extent: the bottom of everything rendered in the body, portals and absolutely positioned
+    // elements included. The document's scroll height never drops below the iframe's viewport, so a widget
+    // measured that way could grow but never shrink. Reports are coalesced to one per animation frame.
+    const measure = () => {
+        let bottom = 0;
+        let right = 0;
+        for (const element of document.body.querySelectorAll('*')) {
+            const box = element.getBoundingClientRect();
+            if (box.width === 0 && box.height === 0) continue;
+            bottom = Math.max(bottom, box.bottom + window.scrollY);
+            right = Math.max(right, box.right + window.scrollX);
+        }
+        notify('ui/notifications/size-changed', { width: Math.ceil(right), height: Math.ceil(bottom) });
     };
-    new ResizeObserver(reportSize).observe(container);
+    let sizeFrame;
+    const reportSize = () => {
+        if (sizeFrame === undefined) sizeFrame = requestAnimationFrame(() => { sizeFrame = undefined; measure(); });
+    };
+    const resizes = new ResizeObserver(reportSize);
+    resizes.observe(document.body);
+    resizes.observe(container);
+    new MutationObserver(reportSize).observe(document.body, { childList: true, subtree: true, attributes: true });
     reportSize();
     notify('ui/notifications/initialized', {});
 } catch (err) {
@@ -211,7 +237,7 @@ export function buildWidgetSandboxDocument(options: WidgetSandboxDocumentOptions
         `<style>${styles}\nhtml,body{margin:0;background:transparent}html{overflow-x:hidden;overflow-y:auto}</style>`,
         `<script type="importmap">${scriptJson({ imports })}</script>`,
         '</head><body><div id="root"></div>',
-        `<script type="module">${bootstrapScript(options.widgetUrl)}</script>`,
+        `<script type="module">${bootstrapScript(options.widgetUrl, hasSandboxReact(imports))}</script>`,
         '</body></html>',
     ].join('\n');
 }

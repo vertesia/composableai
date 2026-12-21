@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
     handleWidgetMessage,
+    reportedMethod,
     safeLinkUrl,
     toolInputNotification,
     WIDGET_BRIDGE_PROTOCOL_VERSION,
@@ -14,7 +15,7 @@ function makeHost(): WidgetBridgeHost {
     return {
         widgetUrl,
         hostContext: () => ({ theme: 'dark', locale: 'en' }),
-        openLink: vi.fn(),
+        openLink: vi.fn(() => true),
         onSizeChanged: vi.fn(),
         onInitialized: vi.fn(),
         onLog: vi.fn(),
@@ -33,7 +34,7 @@ describe('handleWidgetMessage', () => {
             id: 1,
             result: {
                 protocolVersion: WIDGET_BRIDGE_PROTOCOL_VERSION,
-                hostInfo: { name: 'vertesia-studio' },
+                hostInfo: { name: 'vertesia-studio', version: WIDGET_BRIDGE_PROTOCOL_VERSION },
                 hostCapabilities: { openLinks: {} },
                 hostContext: { theme: 'dark', locale: 'en' },
             },
@@ -64,6 +65,16 @@ describe('handleWidgetMessage', () => {
         );
         expect(host.openLink).toHaveBeenCalledWith('https://example.test/a?b=c');
         expect(response).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
+    });
+
+    it('answers an error, and audits a refusal, when the host declines to open the link', () => {
+        const host = { ...makeHost(), openLink: vi.fn(() => false) };
+        const { response, audit } = handleWidgetMessage(
+            { jsonrpc: '2.0', id: 3, method: 'ui/open-link', params: { url: 'https://example.test/' } },
+            host,
+        );
+        expect(response).toMatchObject({ id: 3, error: { code: -32000 } });
+        expect(audit).toMatchObject({ allowed: false, reason: 'declined by the host' });
     });
 
     it.each(['javascript:alert(1)', 'data:text/html,<script>1</script>', 'not a url', 42])(
@@ -148,5 +159,13 @@ describe('toolInputNotification', () => {
             method: 'ui/notifications/tool-input',
             params: { arguments: { code: '{"a":1}', language: 'map' } },
         });
+    });
+});
+
+describe('reportedMethod', () => {
+    it('keeps a method the bridge knows and replaces any other with a fixed label', () => {
+        expect(reportedMethod('ui/open-link')).toBe('ui/open-link');
+        expect(reportedMethod('tools/call')).toBe('tools/call');
+        expect(reportedMethod('secret: ghp_abc')).toBe('unrecognized');
     });
 });

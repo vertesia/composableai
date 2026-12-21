@@ -112,7 +112,10 @@ describe('SandboxedWidgetFrame', () => {
         for (let i = 0; i < WIDGET_MESSAGES_PER_SECOND + 10; i++) {
             fromWidget({ jsonrpc: '2.0', id: i, method: 'tools/call', params: {} });
         }
-        expect(posted).toHaveBeenCalledTimes(WIDGET_MESSAGES_PER_SECOND);
+        // The requests past the budget are answered with an error, so the widget's calls do not hang.
+        expect(posted).toHaveBeenCalledTimes(WIDGET_MESSAGES_PER_SECOND + 10);
+        const refused = posted.mock.calls.slice(WIDGET_MESSAGES_PER_SECOND).map(([message]) => message);
+        expect(refused.every((message: { error?: { code: number } }) => message.error?.code === -32000)).toBe(true);
         expect(audit.filter((event) => event.method === 'throttled')).toHaveLength(1);
     });
 
@@ -130,9 +133,10 @@ describe('SandboxedWidgetFrame', () => {
         expect(container.querySelector('iframe')).toBeNull();
     });
 
-    it('renders nothing once the widget reports that it failed to load', () => {
+    it('shows the code block once the widget reports that it failed to load', () => {
         const { container, fromWidget } = renderFrame();
         fromWidget({ jsonrpc: '2.0', method: 'notifications/message', params: { level: 'error', data: 'x' } });
         expect(container.querySelector('iframe')).toBeNull();
+        expect(container.querySelector('pre code')?.textContent).toBe('{"a":1}');
     });
 });

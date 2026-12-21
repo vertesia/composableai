@@ -5,7 +5,9 @@ import {
     hostContextChangedNotification,
     type JsonRpcNotification,
     type JsonRpcResponse,
+    reportedMethod,
     toolInputNotification,
+    WIDGET_MAX_TOKEN_LENGTH,
     type WidgetBridgeAuditEvent,
     type WidgetBridgeHost,
     type WidgetHostContext,
@@ -47,7 +49,7 @@ function defaultAudit(event: WidgetBridgeAuditEvent) {
     if (!event.allowed) {
         Env.logger.warn('Sandboxed skill widget call refused', {
             widgetUrl: event.widgetUrl,
-            method: event.method.slice(0, 64),
+            method: reportedMethod(event.method),
             reason: event.reason,
         });
     }
@@ -104,8 +106,9 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             // Only a link the user asked for from the widget opens: the frame must hold the focus, which a
             // click inside it gives and a click elsewhere in the page takes away.
             openLink: (link) => {
-                if (document.activeElement !== iframeRef.current) return;
+                if (document.activeElement !== iframeRef.current) return false;
                 window.open(link, '_blank', 'noopener,noreferrer');
+                return true;
             },
             onSizeChanged: ({ height: next }) => {
                 pendingHeight = next;
@@ -150,6 +153,12 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                         reason: `more than ${WIDGET_MESSAGES_PER_SECOND} messages in one second`,
                     });
                 }
+                // A dropped request is still answered, so the widget's pending call settles instead of hanging.
+                const data: unknown = event.data;
+                const id = typeof data === 'object' && data !== null ? (data as { id?: unknown }).id : undefined;
+                if (typeof id === 'number' || (typeof id === 'string' && id.length <= WIDGET_MAX_TOKEN_LENGTH)) {
+                    post({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Too many messages' } });
+                }
                 return;
             }
             const { response, audit } = handleWidgetMessage(event.data, host);
@@ -184,7 +193,8 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         return () => observer.disconnect();
     }, [initialized, post]);
 
-    if (!srcDoc || failed) return null;
+    // A widget that cannot run shows the block's own content, so the answer stays readable.
+    if (!srcDoc || failed) return <WidgetFallback code={code} />;
 
     return (
         <iframe
@@ -200,5 +210,14 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             style={{ height }}
             data-widget-url={url}
         />
+    );
+}
+
+/** What a widget that cannot run leaves in the conversation: the code block it was given. */
+function WidgetFallback({ code }: { code: string }) {
+    return (
+        <pre className="overflow-x-auto rounded bg-muted p-2 text-xs">
+            <code>{code}</code>
+        </pre>
     );
 }

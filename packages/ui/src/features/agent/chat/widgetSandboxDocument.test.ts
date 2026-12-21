@@ -109,9 +109,32 @@ describe('buildWidgetSandboxDocument', () => {
 
     it('measures the rendered content, and lets a widget taller than the cap scroll', () => {
         const html = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
-        expect(html).toContain('container.getBoundingClientRect()');
+        expect(html).toContain("document.body.querySelectorAll('*')");
         expect(html).not.toContain('document.documentElement.scrollHeight');
         expect(html).toContain('overflow-y:auto');
+    });
+});
+
+describe('the bootstrap', () => {
+    const widgetUrl = 'https://tools.example.test/widgets/map.js';
+    const html = buildWidgetSandboxDocument({ widgetUrl, importMap: hostImportMap, baseUrl, styles: '' }) ?? '';
+
+    it('leaves a link click the widget handled itself alone', () => {
+        expect(html).toContain('if (event.defaultPrevented) return;');
+    });
+
+    it('reports its own version in ui/initialize', () => {
+        expect(html).toContain('appInfo: { name: WIDGET_URL, version: PROTOCOL_VERSION }');
+    });
+
+    it('coalesces size reports to one per animation frame', () => {
+        expect(html).toContain('requestAnimationFrame');
+    });
+
+    it('fails visibly when the page gives it no React', () => {
+        expect(html).toContain('const HAS_REACT = true;');
+        const without = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
+        expect(without).toContain('const HAS_REACT = false;');
     });
 });
 

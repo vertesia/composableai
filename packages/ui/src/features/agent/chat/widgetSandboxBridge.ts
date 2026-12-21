@@ -26,6 +26,23 @@ export const WIDGET_BRIDGE_NOTIFICATIONS = [
     'notifications/message',
 ] as const;
 
+/**
+ * The method name to report for a message: its own name when it is one the bridge knows, else a fixed label.
+ * A method the widget invented is widget-controlled text, which must not reach the host's logs.
+ */
+export function reportedMethod(method: string): string {
+    const known: readonly string[] = [
+        ...WIDGET_BRIDGE_REQUESTS,
+        ...WIDGET_BRIDGE_NOTIFICATIONS,
+        'tools/call',
+        'resources/read',
+        'ui/message',
+        'invalid',
+        'throttled',
+    ];
+    return known.includes(method) ? method : 'unrecognized';
+}
+
 /** Notifications the host sends to the view. */
 export const WIDGET_BRIDGE_HOST_NOTIFICATIONS = {
     toolInput: 'ui/notifications/tool-input',
@@ -41,6 +58,8 @@ export const WIDGET_MAX_TOKEN_LENGTH = 128;
 const JSONRPC_INVALID_REQUEST = -32600;
 const JSONRPC_METHOD_NOT_FOUND = -32601;
 const JSONRPC_INVALID_PARAMS = -32602;
+/** JSON-RPC server-error range: a request the host understood and declined. */
+const JSONRPC_REQUEST_DECLINED = -32000;
 
 export interface WidgetHostContext {
     theme: 'light' | 'dark';
@@ -77,7 +96,8 @@ export interface WidgetBridgeAuditEvent {
 export interface WidgetBridgeHost {
     widgetUrl: string;
     hostContext(): WidgetHostContext;
-    openLink(url: string): void;
+    /** Opens the link, or returns false when the host declined it. */
+    openLink(url: string): boolean;
     onSizeChanged(size: { width?: number; height: number }): void;
     onInitialized(): void;
     onLog(level: string, data: unknown): void;
@@ -161,7 +181,7 @@ export function handleWidgetMessage(data: unknown, host: WidgetBridgeHost): Widg
                         id,
                         result: {
                             protocolVersion: WIDGET_BRIDGE_PROTOCOL_VERSION,
-                            hostInfo: { name: 'vertesia-studio' },
+                            hostInfo: { name: 'vertesia-studio', version: WIDGET_BRIDGE_PROTOCOL_VERSION },
                             hostCapabilities: { openLinks: {} },
                             hostContext: host.hostContext(),
                         },
@@ -176,7 +196,12 @@ export function handleWidgetMessage(data: unknown, host: WidgetBridgeHost): Widg
                         audit: audit(method, false, 'not an http(s) URL'),
                     };
                 }
-                host.openLink(url);
+                if (!host.openLink(url)) {
+                    return {
+                        response: error(id, JSONRPC_REQUEST_DECLINED, 'The host declined to open the link'),
+                        audit: audit(method, false, 'declined by the host'),
+                    };
+                }
                 return { response: { jsonrpc: '2.0', id, result: {} }, audit: audit(method, true) };
             }
             default:
