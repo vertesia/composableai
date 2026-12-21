@@ -817,8 +817,17 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
+                        // On the first connection, a terminal of the history's last millisecond stored without a `seq`
+                        // (by a writer that does not number its messages) may be the run's end stored in the handoff
+                        // gap, and ends the read as it did before messages had one.
+                        const isUnnumberedHandoffEnd =
+                            mode === 'initial' &&
+                            agentMessage.seq === undefined &&
+                            agentMessage.timestamp === resumedAt.timestamp;
                         if (
-                            (!compactMessage.ts || isAfterAgentMessagePosition(agentMessage, resumedAt)) &&
+                            (!compactMessage.ts ||
+                                isAfterAgentMessagePosition(agentMessage, resumedAt) ||
+                                isUnnumberedHandoffEnd) &&
                             shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
                         ) {
                             exit(null);

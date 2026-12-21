@@ -572,6 +572,18 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(settled).toBe(true);
     });
 
+    it("closes the first SSE connection on an unnumbered terminal of the history's last millisecond", async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'newer', w: 'main', ts: 200_000, seq: 8 }]);
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
+        await settle();
+        // Stored in the handoff gap by a writer that does not number its messages.
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 200_000 });
+        await settle();
+        await expect(done).resolves.toBeNull();
+    });
+
     it('sends no end_after on a first connection that continues no history', async () => {
         const harness = createHarness();
         const abort = new AbortController();
