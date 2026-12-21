@@ -1260,6 +1260,10 @@ function getStableDetailIdentity(details: Record<string, unknown>): string | und
 }
 
 function getAgentMessageRenderKey(message: AgentMessage, prefix = 'message'): string {
+    // A stored message's `seq` identifies it within the run's stream, even against another of the same millisecond.
+    if (message.seq !== undefined) {
+        return [prefix, message.workstream_id || 'main', 'seq', message.seq].join(':');
+    }
     const details = getDetailsRecord(message);
     const detailIdentity = getStableDetailIdentity(details);
     const contentIdentity = compactInlineText(getMessageText(message), 96);

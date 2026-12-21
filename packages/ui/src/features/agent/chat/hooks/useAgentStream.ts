@@ -140,15 +140,45 @@ function isInTimeline(prev: AgentMessage[], message: AgentMessage): boolean {
     return prev.some((m) => m.timestamp === message.timestamp);
 }
 
-/** Records a delivered `seq`, and raises the highest one, which a reconnect resumes after. */
-function recordDeliveredSeq(
-    delivered: { current: Set<number> },
-    highest: { current: number | undefined },
-    seq: number | undefined,
-): void {
-    if (seq === undefined) return;
-    delivered.current.add(seq);
-    if (highest.current === undefined || seq > highest.current) highest.current = seq;
+/**
+ * The `seq`s delivered to this hook: every one at or below the stream's checkpoint, which a reconnect resumes after,
+ * and those delivered above it. The record drops what the checkpoint passes, so it stays small.
+ */
+interface DeliveredSeqs {
+    checkpoint: number | undefined;
+    above: Set<number>;
+}
+
+function isDeliveredSeq(delivered: DeliveredSeqs, seq: number): boolean {
+    return (delivered.checkpoint !== undefined && seq <= delivered.checkpoint) || delivered.above.has(seq);
+}
+
+function recordDeliveredSeq(delivered: DeliveredSeqs, seq: number | undefined): void {
+    if (seq === undefined || (delivered.checkpoint !== undefined && seq <= delivered.checkpoint)) return;
+    delivered.above.add(seq);
+}
+
+function advanceDeliveredCheckpoint(delivered: DeliveredSeqs, checkpoint: number): void {
+    if (delivered.checkpoint !== undefined && checkpoint <= delivered.checkpoint) return;
+    delivered.checkpoint = checkpoint;
+    for (const seq of delivered.above) if (seq <= checkpoint) delivered.above.delete(seq);
+}
+
+/** The position of a file-processing snapshot: an older one, delivered late, must not replace a newer one. */
+interface SnapshotPosition {
+    seq?: number;
+    timestamp: number;
+}
+
+function isNewerSnapshot(message: AgentMessage, applied: SnapshotPosition | undefined): boolean {
+    if (!applied) return true;
+    if (message.seq !== undefined && applied.seq !== undefined) return message.seq > applied.seq;
+    // >= keeps last-wins for ties and for untimestamped messages.
+    return (message.timestamp ?? Number.NEGATIVE_INFINITY) >= applied.timestamp;
+}
+
+function snapshotPosition(message: AgentMessage): SnapshotPosition {
+    return { seq: message.seq, timestamp: message.timestamp ?? Number.NEGATIVE_INFINITY };
 }
 
 function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
@@ -272,10 +302,11 @@ export function useAgentStream(
     // (COMPLETE/TERMINATED) message — otherwise streamMessages would treat that stale
     // event as stream-ending and close before the restarted run's reply arrives.
     const lastDeliveredTsRef = useRef(0);
-    // The `seq` of every stored message delivered so far, and the highest one: a reconnect resumes after it
-    // (`sinceSeq`), and a message whose `seq` is here is a replay, even when it shares the last timestamp.
-    const deliveredSeqsRef = useRef(new Set<number>());
-    const lastDeliveredSeqRef = useRef<number | undefined>(undefined);
+    // The stored messages delivered so far, by `seq`: a reconnect resumes after the stream's checkpoint (`sinceSeq`),
+    // and a message delivered before is a replay, even when it shares the last timestamp.
+    const deliveredSeqsRef = useRef<DeliveredSeqs>({ checkpoint: undefined, above: new Set() });
+    // The file-processing snapshot last applied, so that one delivered late never rolls the file state back.
+    const appliedFileSnapshotRef = useRef<SnapshotPosition | undefined>(undefined);
 
     // Streaming messages by streaming_id for real-time chunk aggregation
     const [streamingMessages, setStreamingMessages] = useState<Map<string, StreamingData>>(new Map());
@@ -348,8 +379,8 @@ export function useAgentStream(
             setStreamingMessages(new Map());
             setServerFileUpdates(new Map());
             lastDeliveredTsRef.current = 0;
-            deliveredSeqsRef.current = new Set();
-            lastDeliveredSeqRef.current = undefined;
+            deliveredSeqsRef.current = { checkpoint: undefined, above: new Set() };
+            appliedFileSnapshotRef.current = undefined;
         }
         const abortController = new AbortController();
 
@@ -357,7 +388,7 @@ export function useAgentStream(
         // new conversation. The cursor is exclusive server-side (ts > since), so the prior
         // run's terminal message is skipped on reconnect.
         const since = isNewConversation ? undefined : lastDeliveredTsRef.current || undefined;
-        const sinceSeq = isNewConversation ? undefined : lastDeliveredSeqRef.current;
+        const sinceSeq = isNewConversation ? undefined : deliveredSeqsRef.current.checkpoint;
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
@@ -406,7 +437,7 @@ export function useAgentStream(
                     // to the timestamp cursor.
                     const isReplay =
                         message.seq !== undefined
-                            ? deliveredSeqsRef.current.has(message.seq)
+                            ? isDeliveredSeq(deliveredSeqsRef.current, message.seq)
                             : Boolean(message.timestamp && message.timestamp <= lastDeliveredTsRef.current);
                     // Only forward genuinely new deliveries so onMessage consumers
                     // never treat replayed events as fresh ones.
@@ -428,7 +459,7 @@ export function useAgentStream(
                     if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
                         lastDeliveredTsRef.current = message.timestamp;
                     }
-                    recordDeliveredSeq(deliveredSeqsRef, lastDeliveredSeqRef, message.seq);
+                    recordDeliveredSeq(deliveredSeqsRef.current, message.seq);
 
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
@@ -482,7 +513,8 @@ export function useAgentStream(
                             // READY; applying them on reconnect would rehydrate historical
                             // uploads as staged composer chips. Only genuinely new updates
                             // may touch the file state.
-                            if (!isReplay) {
+                            if (!isReplay && isNewerSnapshot(message, appliedFileSnapshotRef.current)) {
+                                appliedFileSnapshotRef.current = snapshotPosition(message);
                                 setServerFileUpdates(new Map(details.files.map((file) => [file.id, file])));
                             }
                             return;
@@ -523,14 +555,17 @@ export function useAgentStream(
                 abortController.signal,
                 {
                     sinceSeq,
+                    onCheckpoint: (checkpoint) => {
+                        if (abortController.signal.aborted) return;
+                        advanceDeliveredCheckpoint(deliveredSeqsRef.current, checkpoint);
+                    },
                     // Interactive conversations remain RUNNING at IDLE and must keep the
                     // subscription open so follow-up turns arrive on the same stream.
                     closeOnIdle: false,
                     onHistoryLoaded: (historical) => {
                         if (abortController.signal.aborted) return;
                         const timelineMessages = historical.filter(shouldStoreTimelineMessage);
-                        let latestFileSnapshot: FileProcessingDetails | undefined;
-                        let latestFileSnapshotTs = Number.NEGATIVE_INFINITY;
+                        let latestFileSnapshot: { details: FileProcessingDetails; message: AgentMessage } | undefined;
                         // Advance the watermark synchronously before React processes the
                         // history state update. Some completed streams replay history via
                         // the live callback immediately after onHistoryLoaded returns.
@@ -542,18 +577,17 @@ export function useAgentStream(
                             if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
                                 lastDeliveredTsRef.current = message.timestamp;
                             }
-                            recordDeliveredSeq(deliveredSeqsRef, lastDeliveredSeqRef, message.seq);
+                            recordDeliveredSeq(deliveredSeqsRef.current, message.seq);
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {
-                                    // GET /updates is returned unsorted (the client only ever
-                                    // takes a Math.max over timestamps), so select the newest
-                                    // snapshot by timestamp instead of trusting arrival order.
-                                    // >= keeps last-wins for ties and for untimestamped messages.
-                                    const timestamp = message.timestamp ?? Number.NEGATIVE_INFINITY;
-                                    if (!latestFileSnapshot || timestamp >= latestFileSnapshotTs) {
-                                        latestFileSnapshot = details;
-                                        latestFileSnapshotTs = timestamp;
+                                    // Select the newest snapshot by `seq`, else by timestamp, instead of
+                                    // trusting arrival order.
+                                    if (
+                                        !latestFileSnapshot ||
+                                        isNewerSnapshot(message, snapshotPosition(latestFileSnapshot.message))
+                                    ) {
+                                        latestFileSnapshot = { details, message };
                                     }
                                 }
                             }
@@ -561,8 +595,13 @@ export function useAgentStream(
                         // Hydrate the latest archived inventory once so an unconsumed staged file
                         // remains visible after reload. Subsequent live-callback replay is ignored
                         // by isReplay above, while useFileProcessing filters consumed/delivered files.
-                        if (latestFileSnapshot) {
-                            setServerFileUpdates(new Map(latestFileSnapshot.files.map((file) => [file.id, file])));
+                        if (
+                            latestFileSnapshot &&
+                            isNewerSnapshot(latestFileSnapshot.message, appliedFileSnapshotRef.current)
+                        ) {
+                            appliedFileSnapshotRef.current = snapshotPosition(latestFileSnapshot.message);
+                            const { files } = latestFileSnapshot.details;
+                            setServerFileUpdates(new Map(files.map((file) => [file.id, file])));
                         }
                         debugAgentChat('history loaded', {
                             agentRunId,

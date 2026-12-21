@@ -667,12 +667,14 @@ describe('useAgentStream', () => {
         });
     });
 
-    it('reconnects after the last delivered seq', async () => {
+    it("reconnects after the stream's checkpoint, not the highest seq delivered", async () => {
         const first = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'first'), seq: 4 };
         const second = { ...createMessage(AgentMessageType.ANSWER, 1_000, 'second'), seq: 5 };
         const streamMessages: StreamMessagesMock = vi
             .fn()
-            .mockImplementationOnce(async (_id, onMessage) => {
+            .mockImplementationOnce(async (_id, onMessage, _since, _signal, options) => {
+                options?.onCheckpoint?.(2);
+                // Seq 3 is still on its way: the checkpoint stays at 2.
                 onMessage?.(first);
                 return null;
             })
@@ -697,7 +699,7 @@ describe('useAgentStream', () => {
         });
         expect(streamMessages.mock.calls[0][4]?.sinceSeq).toBeUndefined();
         expect(streamMessages.mock.calls[1][2]).toBe(1_000);
-        expect(streamMessages.mock.calls[1][4]?.sinceSeq).toBe(4);
+        expect(streamMessages.mock.calls[1][4]?.sinceSeq).toBe(2);
 
         await waitFor(() => {
             expect(result.current.messages.map((message) => message.message)).toEqual(['first', 'second']);
@@ -1011,6 +1013,47 @@ describe('useAgentStream', () => {
         });
 
         expect(result.current.serverFileUpdates.has('file-1')).toBe(false);
+    });
+
+    it('keeps the newer file snapshot when an older one is delivered late', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+        const snapshot = (timestamp: number, seq: number, fileIds: string[]): AgentMessage => ({
+            ...createMessage(AgentMessageType.SYSTEM, timestamp, 'files'),
+            seq,
+            details: {
+                system_type: 'file_processing',
+                batch_id: 'batch-1',
+                files: fileIds.map((id) => ({
+                    id,
+                    name: `${id}.png`,
+                    content_type: 'image/png',
+                    size: 1,
+                    status: FileProcessingStatus.READY,
+                    started_at: timestamp,
+                })),
+                pending_count: 0,
+                ready_count: fileIds.length,
+                error_count: 0,
+            },
+        });
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        act(() => {
+            onStreamMessage?.(snapshot(1_100, 8, ['file-1', 'file-2']));
+            // Recovered late: a lower seq, even with a later timestamp, describes an older state.
+            onStreamMessage?.(snapshot(1_200, 7, ['file-1']));
+        });
+
+        expect([...result.current.serverFileUpdates.keys()]).toEqual(['file-1', 'file-2']);
     });
 
     it('hydrates the latest historical file snapshot once and ignores its live replay', async () => {

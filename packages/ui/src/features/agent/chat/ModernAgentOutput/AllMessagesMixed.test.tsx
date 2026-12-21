@@ -170,6 +170,22 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getByRole('button', { name: /Worked\s*for/ }).getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('renders two stored messages identical but for their seq without a key collision', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            renderStacked([
+                makeMessage({ timestamp: 1_000, type: AgentMessageType.ANSWER, message: 'Same text', seq: 1 }),
+                makeMessage({ timestamp: 1_000, type: AgentMessageType.ANSWER, message: 'Same text', seq: 2 }),
+            ]);
+
+            expect(screen.getAllByText('Same text')).toHaveLength(2);
+            const keyWarnings = consoleError.mock.calls.filter((call) => String(call[0]).includes('same key'));
+            expect(keyWarnings).toEqual([]);
+        } finally {
+            consoleError.mockRestore();
+        }
+    });
+
     it('renders delivery status on user bubbles in summary view', () => {
         renderSummary([
             makeMessage({
