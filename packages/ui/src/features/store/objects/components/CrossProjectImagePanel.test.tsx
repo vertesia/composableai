@@ -3,13 +3,22 @@ import type { ContentObject } from '@vertesia/common';
 import { expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
 
-vi.mock('../../../media-viewer/ImagePanel.js', () => ({
-    ImagePanel: ({ url, onRetry }: { url?: string; onRetry?: () => void }) => (
-        <button type="button" data-testid="image" data-url={url ?? ''} onClick={onRetry}>
-            image
-        </button>
-    ),
-}));
+const { mounts } = vi.hoisted(() => ({ mounts: { count: 0 } }));
+vi.mock('../../../media-viewer/ImagePanel.js', async () => {
+    const { useEffect } = await import('react');
+    return {
+        ImagePanel: ({ url, onRetry }: { url?: string; onRetry?: () => void }) => {
+            useEffect(() => {
+                mounts.count++;
+            }, []);
+            return (
+                <button type="button" data-testid="image" data-url={url ?? ''} onClick={onRetry}>
+                    image
+                </button>
+            );
+        },
+    };
+});
 
 import { CrossProjectImagePanel } from './CrossProjectImagePanel.js';
 
@@ -65,4 +74,16 @@ it('ignores a lookup that ends after a newer one, so a late failure does not hid
     await act(async () => requests[0].reject(new Error('late failure')));
     expect(view.queryByRole('alert')).toBeNull();
     expect(view.getByTestId('image').getAttribute('data-url')).toBe('retried');
+});
+
+it('loads the image again on Retry even when the URL is the same', async () => {
+    const resolveUrl = vi.fn(async () => 'same-url');
+    const object = { id: 'object', name: 'Photo', content: { source: 'photo' } } as unknown as ContentObject;
+
+    const view = renderWithProviders(<CrossProjectImagePanel object={object} resolveUrl={resolveUrl} />);
+    await act(async () => {});
+    const before = mounts.count;
+    await act(async () => fireEvent.click(view.getByTestId('image')));
+    expect(resolveUrl).toHaveBeenCalledTimes(2);
+    expect(mounts.count).toBe(before + 1);
 });

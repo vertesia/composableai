@@ -55,5 +55,6 @@ export function CrossProjectImagePanel({ object, resolveUrl }: { object: Content
             </div>
         );
     }
-    return <ImagePanel url={image.url} onRetry={retry} />;
+    // Keyed by attempt: a retry that resolves the same URL must still load the image again.
+    return <ImagePanel key={attempt} url={image.url} onRetry={retry} />;
 }
