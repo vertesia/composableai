@@ -113,6 +113,8 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     const [failed, setFailed] = useState(false);
     // The code block the widget failed to render, if it did. Newer input renders again.
     const [renderFailedCode, setRenderFailedCode] = useState<string>();
+    // Whether the widget is hidden by a render error: a hidden widget cannot ask to open a link.
+    const hiddenRef = useRef(false);
     // The latest input sent to the widget, numbered, so a late error about an older input is ignored.
     const sentInputRef = useRef<{ revision: number; code: string }>({ revision: 0, code: '' });
     const auditRef = useRef(onAudit);
@@ -157,7 +159,7 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             // which shows the URL that will open.
             openLink: (link) =>
                 new Promise<boolean>((resolve) => {
-                    if (answerLinkRef.current) {
+                    if (answerLinkRef.current || hiddenRef.current) {
                         resolve(false);
                         return;
                     }
@@ -306,6 +308,7 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     const renderFailed = renderFailedCode !== undefined && renderFailedCode === code;
     // A widget that failed, was hidden after a render error, or was removed takes its pending prompt with it.
     useEffect(() => {
+        hiddenRef.current = renderFailed;
         if (failed || renderFailed) answerLink(false);
     }, [failed, renderFailed, answerLink]);
 

@@ -115,8 +115,10 @@ describe('buildWidgetSandboxDocument', () => {
         const html = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
         expect(html).toContain('for (const child of document.body.children) visit(child, false);');
         // What a scrolling or hidden-overflow element clips does not count, but a fixed-position element does.
-        expect(html).toContain("const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible';");
-        expect(html).toContain("const shown = !clipped || style.position === 'fixed';");
+        expect(html).toContain("const clips = style.overflowY !== 'visible';");
+        expect(html).toContain('if (fixed) bottom = Math.max(bottom, box.height);');
+        expect(html).toContain('characterData: true');
+        expect(html).toContain('const shown = !clipped || fixed;');
         expect(html).not.toContain('document.documentElement.scrollHeight');
         expect(html).toContain('overflow-y:auto');
     });

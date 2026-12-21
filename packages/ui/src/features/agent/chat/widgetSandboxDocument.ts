@@ -297,18 +297,22 @@ try {
         let right = 0;
         // A fixed-position element (a menu, a dialog) escapes the clipping of its ancestors, so it is measured even
         // inside a clipping element, and so is what it holds.
+        // The height only follows vertical clipping: a container that clips only horizontally (overflow-x: clip) still
+        // shows its content's full height.
         const visit = (element, clipped) => {
             const style = getComputedStyle(element);
-            const shown = !clipped || style.position === 'fixed';
+            const fixed = style.position === 'fixed';
+            const shown = !clipped || fixed;
             if (shown) {
                 const box = element.getBoundingClientRect();
                 if (box.width !== 0 || box.height !== 0) {
                     bottom = Math.max(bottom, box.bottom + window.scrollY);
                     right = Math.max(right, box.right + window.scrollX);
+                    // A fixed panel anchored to the bottom reports the viewport's edge: the frame needs its whole height.
+                    if (fixed) bottom = Math.max(bottom, box.height);
                 }
             }
-            // One clipped axis makes the other scroll too (CSS computes its 'visible' to 'auto').
-            const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible';
+            const clips = style.overflowY !== 'visible';
             for (const child of element.children) visit(child, !shown || clips);
         };
         for (const child of document.body.children) visit(child, false);
@@ -321,7 +325,13 @@ try {
     const resizes = new ResizeObserver(reportSize);
     resizes.observe(document.body);
     resizes.observe(container);
-    new MutationObserver(reportSize).observe(document.body, { childList: true, subtree: true, attributes: true });
+    new MutationObserver(reportSize).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        // A text update in a positioned panel can grow it without resizing an observed element.
+        characterData: true,
+    });
     // An image or other resource that finishes loading can change the extent without resizing an observed element.
     document.addEventListener('load', reportSize, true);
     // A transition or animation can move positioned content without resizing an observed element.

@@ -254,6 +254,19 @@ describe('SandboxedWidgetFrame', () => {
         expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 2, error: expect.anything() }), '*');
     });
 
+    it('declines a link request from a widget hidden by a render error, and accepts one again on newer input', async () => {
+        const { posted, fromWidget, rerender } = renderFrame('{"a"');
+        fromWidget(initialized);
+        fromWidget(renderError(1));
+        fromWidget(openLink(2));
+        await act(async () => {});
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 2, error: expect.anything() }), '*');
+        rerender(<SandboxedWidgetFrame url={url} code='{"a":2}' language="map" />);
+        fromWidget(openLink(3));
+        expect(screen.getByRole('alertdialog')).toBeDefined();
+    });
+
     it('ignores a render error about an input older than the latest', () => {
         const { container, iframe, fromWidget, rerender } = renderFrame('{"a"');
         fromWidget(initialized);
