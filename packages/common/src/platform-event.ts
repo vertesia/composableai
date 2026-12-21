@@ -223,6 +223,16 @@ export type DataImportFinishedFeedItem = Wire.DataImportFinishedFeedItem;
 
 export type DashboardExportFinishedFeedItem = Wire.DashboardExportFinishedFeedItem;
 
+/** What the feed tells of a process run that ended. */
+export type ProcessRunFinishedEventData = Wire.ProcessRunFinishedEventData;
+
+export type ProcessRunFinishedFeedItem = Wire.ProcessRunFinishedFeedItem;
+
+/** What the feed tells the caller of a task assigned to it or to one of its groups. */
+export type TaskAssignedEventData = Wire.TaskAssignedEventData;
+
+export type TaskAssignedFeedItem = Wire.TaskAssignedFeedItem;
+
 /** One event of the project event feed, with only the details a reader of its resource may see. */
 export type EventFeedItem = Wire.EventFeedItem;
 
