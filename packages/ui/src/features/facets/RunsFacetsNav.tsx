@@ -300,9 +300,9 @@ export function RunsFacetsNav({
                 {/* The filters, shown directly while they fit, the last ones first into Filter when not. */}
                 <FilterGroupButton name="interaction" />
                 <FilterGroupButton name="status" />
-                <FilterDateButton />
                 <FilterGroupButton name="model" />
                 <FilterGroupButton name="environment" />
+                <FilterDateButton />
                 <FilterTextButton name="tags" />
                 <FilterTextButton name="workflow_ids" />
                 <FilterTextButton name="workflow_run_ids" />
