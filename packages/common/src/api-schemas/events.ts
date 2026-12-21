@@ -1152,9 +1152,11 @@ export const TaskAssignedEventDataSchema = z
         assignee: z.string().meta({
             description: 'Whom the task was assigned to: the caller, or a group of the caller as `group:<name>`.',
         }),
-        title: z.string().meta({ description: 'The title of the task, when it has one.' }).optional(),
     })
-    .meta({ id: 'TaskAssignedEventData' });
+    .meta({
+        id: 'TaskAssignedEventData',
+        description: 'A task assignment. The event names the task only: read the task for its title and fields.',
+    });
 
 /** The `data` schema of each feed type: what the feed stores and returns, and what MCP clients are told. */
 export const EVENT_FEED_DATA_SCHEMAS = {

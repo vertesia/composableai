@@ -7374,7 +7374,6 @@ export type TaskAssignedEventData = {
     run_id: string;
     source_type: 'process' | 'agent';
     assignee: string;
-    title?: string | undefined;
 };
 export type TaskAssignedFeedItem = {
     event_id: string;

@@ -42142,10 +42142,6 @@
       "assignee": {
         "type": "string",
         "description": "Whom the task was assigned to: the caller, or a group of the caller as `group:<name>`."
-      },
-      "title": {
-        "type": "string",
-        "description": "The title of the task, when it has one."
       }
     },
     "required": [
@@ -42154,7 +42150,8 @@
       "source_type",
       "assignee"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "description": "A task assignment. The event names the task only: read the task for its title and fields."
   },
   "TaskAssignedFeedItem": {
     "type": "object",
