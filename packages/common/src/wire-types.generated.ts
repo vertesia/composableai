@@ -9202,6 +9202,10 @@ export type SearchAgentRunsResponse = {
     hits: AgentRunSearchHit[];
     total: number;
 };
+/** The run's current attempt: see `GET /agents/{id}/attempt`. */
+export type AgentRunAttempt = {
+    attempt_run_id?: string | undefined;
+};
 export type CreateProcessRunByIdPayload = {
     run_type?: ProcessRunType | undefined;
     process_version?: number | undefined;
@@ -13120,9 +13124,6 @@ export type AgentRunInternalsWire = {
     started_by: string;
     created_at: string;
     updated_at: string;
-};
-export type AgentRunAttempt = {
-    attempt_run_id?: string | undefined;
 };
 export type RecordAgentRunPayloadWire = {
     workflow_id: string;
