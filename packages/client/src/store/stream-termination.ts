@@ -30,11 +30,7 @@ function isRunEndType(type: AgentMessageType, closeOnIdle: boolean): boolean {
 }
 
 export function shouldCloseAgentRunStream(message: AgentMessage, rootRunId: string, closeOnIdle = false): boolean {
-    return (
-        isRunEndType(message.type, closeOnIdle) &&
-        (message.workstream_id ?? 'main') === 'main' &&
-        isRootProcessMessage(message.details, rootRunId)
-    );
+    return isRunEndType(message.type, closeOnIdle) && isRootRunMessage(message, rootRunId);
 }
 
 export function shouldCloseCompactRunStream(message: CompactMessage, rootRunId: string, closeOnIdle = false): boolean {
@@ -43,4 +39,12 @@ export function shouldCloseCompactRunStream(message: CompactMessage, rootRunId: 
         (message.w ?? 'main') === 'main' &&
         isRootProcessMessage(message.d, rootRunId)
     );
+}
+
+/**
+ * Whether a message belongs to the run itself, rather than to a sub-agent's workstream or a child process run. Only
+ * these say whether a run went on after a terminal message: a child can still post after its parent has ended.
+ */
+export function isRootRunMessage(message: AgentMessage, rootRunId: string): boolean {
+    return (message.workstream_id ?? 'main') === 'main' && isRootProcessMessage(message.details, rootRunId);
 }

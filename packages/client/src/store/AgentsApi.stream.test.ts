@@ -618,6 +618,64 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await expect(done).resolves.toBeNull();
     });
 
+    it('closes after a history whose run end a sub-agent message follows', async () => {
+        const harness = createHarness();
+        harness.setHistory([
+            { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 200_000, seq: 8 },
+            { t: AgentMessageType.UPDATE, m: 'child', w: 'researcher', ts: 200_000, seq: 9 },
+        ]);
+        const received: string[] = [];
+        await harness.client.agents.streamMessages(AGENT_RUN_ID, (message) => received.push(message.message));
+        expect(received).toEqual(['done', 'child']);
+        expect(FakeEventSource.instances).toHaveLength(0);
+    });
+
+    it.each(['history', 'poll'])('ignores an older terminal whose seq the caller raises, read by %s', async (read) => {
+        const harness = createHarness();
+        const last = { t: AgentMessageType.UPDATE, m: 'last seen', w: 'main', ts: 100_000, seq: 4 };
+        const older = { t: AgentMessageType.COMPLETE, m: 'old done', w: 'main', ts: 100_000, seq: 3 };
+        const delivered = new DeliveredAgentMessages();
+        if (read === 'history') {
+            delivered.isNew({
+                type: last.t,
+                message: last.m,
+                workstream_id: last.w,
+                timestamp: last.ts,
+                seq: last.seq,
+                workflow_run_id: AGENT_RUN_ID,
+            });
+            harness.setHistory([older]);
+        } else {
+            harness.setHistory([last]);
+            harness.setPollResponse(() => [older]);
+        }
+        const received: string[] = [];
+        let settled = false;
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => {
+                received.push(message.message);
+                message.seq = 99;
+            },
+            undefined,
+            abort.signal,
+            read === 'history' ? { resume: { delivered } } : undefined,
+        );
+        void done.then(() => {
+            settled = true;
+        });
+        await settle();
+        if (read === 'poll') {
+            for (let i = 0; i < 11; i++) await failCurrentConnection();
+            await settle(6000);
+        }
+        expect(received).toContain('old done');
+        expect(settled).toBe(false);
+        abort.abort();
+        await settle();
+    });
+
     it('sends no end_after on a first connection that continues no history', async () => {
         const harness = createHarness();
         const abort = new AbortController();

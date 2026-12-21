@@ -65,7 +65,7 @@ import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
-import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
+import { isRootRunMessage, shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
 
 /**
  * The size past which a stream's record of delivered messages forgets those older than the resume overlap, which no
@@ -605,9 +605,11 @@ export class AgentsApi extends ApiTopic {
                     if (isStale()) return;
                     // Read again within the overlap: delivered already. A terminal one ended nothing new.
                     if (!isNewDelivery(msg)) continue;
+                    // Decided before the caller, who may edit the message, receives it.
+                    const isEnd = endsStream(msg, resumedAt);
                     if (onMessage) onMessage(msg, exit, LIVE);
                     if (isClosed) return;
-                    if (endsStream(msg, resumedAt)) {
+                    if (isEnd) {
                         exit(null);
                         return;
                     }
@@ -707,18 +709,17 @@ export class AgentsApi extends ApiTopic {
                 // by onHistoryLoaded, they are delivered whatever the caller does next (it may close the read), so a
                 // continuation never hands them over again.
                 const newInBatch = historical.filter(isNewDelivery);
+                // Whether the last message of the run itself that this read delivers ends it. Neither a message
+                // delivered before (by the read this one continues) nor a child's, which can follow the run's end,
+                // counts. Decided before the caller, who may edit the messages, receives them.
+                const lastOfRun = newInBatch.filter((msg) => isRootRunMessage(msg, id)).at(-1);
+                const shouldCloseAfterHistory = lastOfRun !== undefined && endsStream(lastOfRun, continuedAt);
                 options?.onHistoryLoaded?.(newInBatch);
-                // Whether the last message this read delivered ends the run. Messages delivered before (by the read this
-                // one continues) are neither repeated nor counted: one placed after a new terminal message in the batch
-                // (equal timestamps are returned newest first) must not keep the stream open.
-                let shouldCloseAfterHistory = false;
                 for (const msg of newInBatch) {
                     if (isClosed) break;
                     if (onMessage) onMessage(msg, exit, HISTORY);
-                    if (isClosed) break;
-                    shouldCloseAfterHistory = endsStream(msg, continuedAt);
                 }
-                if (shouldCloseAfterHistory) {
+                if (shouldCloseAfterHistory && !isClosed) {
                     exit(null);
                     return promise;
                 }
