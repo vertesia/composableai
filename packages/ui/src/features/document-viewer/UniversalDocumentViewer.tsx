@@ -2,7 +2,7 @@ import { Badge, Button, cn } from '@vertesia/ui/core';
 import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer, type MarkdownRendererProps, XMLViewer } from '@vertesia/ui/widgets';
 import { AlertCircleIcon, FileIcon, ImageIcon, Loader2Icon } from 'lucide-react';
-import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { SvgFrame } from '../media-viewer/SvgFrame.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
 import { useBrowserFileUrl } from './useBrowserFileUrl.js';
@@ -488,34 +488,8 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
     );
 }
 
-/**
- * The values of a source that decide what the viewer loads. Callers often build the source object on every
- * render, so the viewer reloads when these change rather than when its identity does.
- */
-function getSourceKey(source: UniversalDocumentSource): string {
-    return [
-        source.id,
-        source.title,
-        source.fileName,
-        source.contentType,
-        source.url,
-        source.sourcePath,
-        source.content,
-        source.artifact?.runId,
-        source.artifact?.path,
-    ].join('\0');
-}
-
-/** The first source object with the current key, so an equal source built on a later render loads nothing. */
-function useStableSource(source: UniversalDocumentSource): UniversalDocumentSource {
-    const key = getSourceKey(source);
-    const stable = useRef({ key, source });
-    if (stable.current.key !== key) stable.current = { key, source };
-    return stable.current.source;
-}
-
 export function UniversalDocumentViewer({
-    source: sourceProp,
+    source,
     className,
     bodyClassName,
     renderers = [],
@@ -528,7 +502,6 @@ export function UniversalDocumentViewer({
     onDownload,
 }: UniversalDocumentViewerProps) {
     const { client } = useUserSession();
-    const source = useStableSource(sourceProp);
     const fileName = useMemo(() => getFileName(source), [source]);
     const extension = useMemo(() => getExtension(fileName), [fileName]);
     const [url, setUrl] = useState(source.url);
@@ -537,7 +510,17 @@ export function UniversalDocumentViewer({
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
-    const sourceKey = getSourceKey(source);
+    const sourceKey = [
+        source.id,
+        source.title,
+        source.fileName,
+        source.contentType,
+        source.url,
+        source.sourcePath,
+        source.content,
+        source.artifact?.runId,
+        source.artifact?.path,
+    ].join('\0');
 
     const browserFileUrl = useBrowserFileUrl(client.files, sourceKey);
     const defaultResolveUrl = useCallback(
@@ -564,17 +547,13 @@ export function UniversalDocumentViewer({
         [browserFileUrl, client],
     );
 
-    // Callers often pass the resolver as an inline function: reading the latest one keeps a new function on
-    // each render from reloading the document.
-    const latestResolveUrl = useRef(resolveUrl);
-    latestResolveUrl.current = resolveUrl;
     // A custom resolver returns a bare URL, which may be a download ticket that only the client can fetch.
     const customResolveUrl = useCallback(
         async (currentSource: UniversalDocumentSource, disposition: 'inline' | 'attachment') => {
-            const resolvedUrl = (await latestResolveUrl.current?.(currentSource, disposition)) ?? '';
+            const resolvedUrl = (await resolveUrl?.(currentSource, disposition)) ?? '';
             return browserFileUrl({ url: resolvedUrl, mime_type: currentSource.contentType });
         },
-        [browserFileUrl],
+        [browserFileUrl, resolveUrl],
     );
 
     const resolveDocumentUrl = resolveUrl ? customResolveUrl : defaultResolveUrl;

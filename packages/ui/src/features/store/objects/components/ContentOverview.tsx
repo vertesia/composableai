@@ -50,6 +50,7 @@ import {
     isMarkdownContentType,
     setDocumentEditingScopeOpen,
 } from './documentEditingRun.js';
+import { PdfPreviewPanel } from './PdfPreviewPanel.js';
 import { PropertiesEditorModal } from './PropertiesEditorModal';
 import { SVG_CONTENT_TYPE, SvgEditAction, type SvgEditorComponent } from './SvgEditAction.js';
 import { SvgSaveAsPngAction } from './SvgSaveAsPngAction.js';
@@ -1270,28 +1271,6 @@ function OfficePdfActions({ object, pdfRendition, officePdfUrl }: OfficePdfActio
             <Button variant="ghost" size="sm" onClick={handleDownloadPdf} disabled={isDownloading} title="Download PDF">
                 {isDownloading ? <Spinner size="sm" /> : <Download className="size-4" />}
             </Button>
-        </div>
-    );
-}
-
-function PdfPreviewPanel({
-    object,
-    resolveUrl,
-}: {
-    object: ContentObject;
-    resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
-}) {
-    const source: UniversalDocumentSource = {
-        id: object.id,
-        title: object.name,
-        fileName: object.content?.name || object.name,
-        contentType: object.content?.type,
-        sourcePath: object.content?.source,
-    };
-
-    return (
-        <div className="h-full">
-            <UniversalDocumentViewer source={source} className="h-full" showHeader={false} resolveUrl={resolveUrl} />
         </div>
     );
 }

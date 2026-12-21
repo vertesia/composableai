@@ -217,17 +217,4 @@ describe('UniversalDocumentViewer with a custom URL resolver', () => {
         expect(await screen.findByText(`text of ${shown}`)).toBeTruthy();
         expect(getDownloadUrl).not.toHaveBeenCalled();
     });
-
-    it('keeps the loaded file when a render passes an equal source and a new resolver', async () => {
-        const resolveUrl = vi.fn(async () => TICKET_URL);
-        const pdf = () => ({ fileName: 'contract.pdf', contentType: 'application/pdf' });
-
-        const view = renderWithProviders(<UniversalDocumentViewer source={pdf()} resolveUrl={() => resolveUrl()} />);
-        expect((await screen.findByTestId('pdf-viewer')).getAttribute('data-url')).toBe('blob:ticket');
-
-        view.rerender(<UniversalDocumentViewer source={pdf()} resolveUrl={() => resolveUrl()} />);
-        expect(screen.getByTestId('pdf-viewer').getAttribute('data-url')).toBe('blob:ticket');
-        expect(resolveUrl).toHaveBeenCalledTimes(1);
-        expect(fetchDownloadUrl).toHaveBeenCalledTimes(1);
-    });
 });
