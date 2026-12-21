@@ -427,10 +427,11 @@ describe('AgentsApi.streamMessages reconnection', () => {
             workflow_run_id: AGENT_RUN_ID,
         });
         const harness = createHarness();
-        // The connection dropped just before the previous attempt's COMPLETE of the same millisecond; the run restarted.
+        // A terminal of the same millisecond stored before what the reader delivered (a lower seq), which the overlap
+        // returns late: it ends nothing.
         harness.setHistory([
-            { t: AgentMessageType.RESTARTING, m: 'restarting', w: 'main', ts: 99_500, seq: 1 },
-            { t: AgentMessageType.COMPLETE, m: 'old done', w: 'main', ts: 100_000, seq: 5 },
+            { t: AgentMessageType.UPDATE, m: 'restarting', w: 'main', ts: 99_500, seq: 1 },
+            { t: AgentMessageType.COMPLETE, m: 'old done', w: 'main', ts: 100_000, seq: 3 },
         ]);
         const received: string[] = [];
         let settled = false;
@@ -472,12 +473,14 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await failCurrentConnection();
         // The server is told where the reader resumed, so it does not end the stream on the old terminal either.
         expect(new URL(FakeEventSource.urls[1]).searchParams.get('end_after')).toBe('100000');
+        expect(new URL(FakeEventSource.urls[1]).searchParams.get('end_after_seq')).toBe('4');
+        // Stored before what the reader delivered in that millisecond: a lower seq.
         FakeEventSource.instances[1].emit({
             t: AgentMessageType.COMPLETE,
             m: 'old done',
             w: 'main',
             ts: 100_000,
-            seq: 5,
+            seq: 3,
         });
         await settle();
         expect(settled).toBe(false);
@@ -492,7 +495,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(settled).toBe(true);
     });
 
-    it('closes on a terminal of the resumed millisecond once the run record says the run ended', async () => {
+    it('closes on a terminal of the resumed millisecond stored after what was delivered (a higher seq)', async () => {
         const harness = createHarness();
         harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'last seen', w: 'main', ts: 100_000, seq: 4 }]);
         const abort = new AbortController();
@@ -500,7 +503,6 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
         await failCurrentConnection();
         // The run's real end, stored in the same millisecond as the last message delivered before the drop.
-        harness.setRunStatus('completed');
         FakeEventSource.instances[1].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 5 });
         await settle();
         await expect(done).resolves.toBeNull();
@@ -557,8 +559,9 @@ describe('AgentsApi.streamMessages reconnection', () => {
             settled = true;
         });
         await settle();
-        // One millisecond before the history's newest: a terminal of that same millisecond can be the run's real end.
-        expect(new URL(FakeEventSource.urls[0]).searchParams.get('end_after')).toBe('199999');
+        // Where the history ended: a terminal of that same millisecond with a higher seq is the run's real end.
+        expect(new URL(FakeEventSource.urls[0]).searchParams.get('end_after')).toBe('200000');
+        expect(new URL(FakeEventSource.urls[0]).searchParams.get('end_after_seq')).toBe('8');
         // A terminal stored late with an older timestamp, recovered by the overlap.
         FakeEventSource.instances[0].emit({ t: AgentMessageType.COMPLETE, m: 'old', w: 'main', ts: 150_000, seq: 7 });
         await settle();

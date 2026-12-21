@@ -5,6 +5,7 @@ import {
     type AgentArtifactUrlResponse,
     type AgentEvent,
     type AgentMessage,
+    type AgentMessagePosition,
     type AgentRun,
     type AgentRunDetailsStreamEvent,
     type AgentRunFeedbackPayload,
@@ -21,6 +22,7 @@ import {
     type FirstResponseBehaviorAnalyticsResponse,
     type IngestAgentEventsPayload,
     type IngestAgentEventsResponse,
+    isAfterAgentMessagePosition,
     type LatencyAnalyticsResponse,
     type ListAgentRunsQuery,
     type ListAgentRunsResponse,
@@ -474,16 +476,16 @@ export class AgentsApi extends ApiTopic {
             return true;
         };
         /**
-         * Whether a message ends the stream, for a read that resumed after `resumedAt` (the newest timestamp delivered
-         * when it began; 0 for a first read). A terminal message at or before it, read again by the overlap without
+         * Whether a message ends the stream, for a read that resumed at `resumedAt` (the position delivered when it
+         * began; nothing for a first read). A terminal message at or before it, read again by the overlap without
          * having been delivered (the connection dropped just before it), belongs to the attempt the reader had already
-         * moved past, such as the previous attempt of a restarted run: it is delivered but ends nothing, as a resume
-         * from exactly the last delivered timestamp never returned it.
+         * moved past, such as the previous attempt of a restarted run: it is delivered but ends nothing. Within the
+         * position's millisecond, `seq` tells a message stored after it, such as the run's real end.
          */
-        const endsStream = (msg: AgentMessage, resumedAt: number): boolean =>
-            msg.timestamp > resumedAt && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
+        const endsStream = (msg: AgentMessage, resumedAt: AgentMessagePosition): boolean =>
+            isAfterAgentMessagePosition(msg, resumedAt) && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
         // A continuation resumes from what the read it continues delivered.
-        const continuedAt = options?.resume ? delivered.newest : 0;
+        const continuedAt: AgentMessagePosition = options?.resume ? delivered.position() : { timestamp: 0 };
         const historyFetchStartedAt = Date.now();
         let isClosed = false;
         let currentSse: EventSource | null = null;
@@ -590,7 +592,7 @@ export class AgentsApi extends ApiTopic {
             try {
                 // Resume from the last message we handed to the caller, whether it came from history, SSE, or an
                 // earlier poll, less the overlap. The server returns messages with ts > since, unsorted.
-                const resumedAt = delivered.newest;
+                const resumedAt = delivered.position();
                 const recent = await this.retrieveMessages(id, resumeSince());
                 if (isStale()) return;
                 polledMessages = true;
@@ -637,21 +639,6 @@ export class AgentsApi extends ApiTopic {
                 pollTimer = null;
                 void pollTick();
             }, POLL_INTERVAL_MS);
-        };
-
-        /** Ends the read when the run record says the run is over; a failed check leaves the stream as it is. */
-        const closeIfRunEnded = async () => {
-            try {
-                const run = (await this.get(`/${id}`)) as { status?: unknown };
-                if (!isClosed && isTerminalStatus(run?.status)) exit(null);
-            } catch (err) {
-                if (isClosed) return;
-                if (isRunGone(err)) {
-                    exitBecauseRunGone();
-                    return;
-                }
-                warnPollFailure('run status check', err);
-            }
         };
 
         const retrySseAfterPolling = () => {
@@ -756,10 +743,16 @@ export class AgentsApi extends ApiTopic {
                 const client = this.client as VertesiaClient;
                 const streamUrl = new URL(`${client.agents.baseUrl}/${id}/stream`);
 
-                // A reconnect resumes from what was delivered. The first connection continues the history read: a
-                // terminal message older than what that read delivered is one the overlap recovers late, and ends
-                // nothing; one of the same millisecond may be the run's real end, stored in the GET-to-SSE gap.
-                const resumedAt = mode === 'initial' ? Math.max(continuedAt, delivered.newest - 1) : delivered.newest;
+                // A reconnect resumes from what was delivered, and so does the first connection, which continues the
+                // history read: a terminal message older than what that read delivered is one the overlap recovers
+                // late, and ends nothing, while one of the same millisecond with a higher `seq` is the run's real end,
+                // stored in the GET-to-SSE gap. Without a `seq` to tell them apart, the first connection takes such a
+                // terminal as the end, as it did before messages had one.
+                const reached = delivered.position();
+                const resumedAt: AgentMessagePosition =
+                    mode === 'initial' && reached.seq === undefined
+                        ? { timestamp: Math.max(continuedAt.timestamp, reached.timestamp - 1) }
+                        : reached;
                 const streamSince = resumeSince();
                 if (streamSince !== undefined) {
                     streamUrl.searchParams.set('since', streamSince.toString());
@@ -768,8 +761,11 @@ export class AgentsApi extends ApiTopic {
                 // The server applies the same rule when it decides to end the stream: without it, the overlap would
                 // replay the previous attempt's end of a restarted run, and the server would close every reconnect on
                 // it until the new attempt stores a message.
-                if (resumedAt > 0) {
-                    streamUrl.searchParams.set('end_after', Math.floor(resumedAt).toString());
+                if (resumedAt.timestamp > 0) {
+                    streamUrl.searchParams.set('end_after', resumedAt.timestamp.toString());
+                    if (resumedAt.seq !== undefined) {
+                        streamUrl.searchParams.set('end_after_seq', resumedAt.seq.toString());
+                    }
                 }
 
                 // Resolve the credential on every attempt (never reuse the one captured when the
@@ -821,15 +817,11 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
-                        if (shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)) {
-                            if (!compactMessage.ts || compactMessage.ts > resumedAt) {
-                                exit(null);
-                            } else if (compactMessage.ts === resumedAt) {
-                                // Of the same millisecond as the newest message delivered: the previous attempt's end
-                                // of a restarted run, or this run's real end stored just after that message. Neither
-                                // side ends the stream on it (`end_after`), so the run record decides.
-                                void closeIfRunEnded();
-                            }
+                        if (
+                            (!compactMessage.ts || isAfterAgentMessagePosition(agentMessage, resumedAt)) &&
+                            shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
+                        ) {
+                            exit(null);
                         }
                     } catch (err) {
                         console.error('Failed to parse SSE message:', err, ev.data);

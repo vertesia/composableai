@@ -50037,7 +50037,13 @@
       "end_after": {
         "type": "number",
         "minimum": 0,
-        "description": "The newest message timestamp the client already delivered, when it resumes with an overlap (`since` before it). A COMPLETE or TERMINATED message at or before it is still streamed, but does not end the stream: it belongs to what the client had already read, such as the previous attempt of a restarted run."
+        "description": "The newest message timestamp the client already delivered, when it resumes with an overlap (`since` before it). A COMPLETE or TERMINATED message at or before it is still streamed, but does not end the stream: it belongs to what the client had already read, such as the previous attempt of a restarted run. Within that millisecond, `end_after_seq` tells a message stored after it."
+      },
+      "end_after_seq": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The highest `seq` the client delivered in the `end_after` millisecond. A terminal message of that millisecond with a higher `seq` was stored after what the client read, and ends the stream. Without it, no terminal message of that millisecond ends the stream."
       }
     }
   },

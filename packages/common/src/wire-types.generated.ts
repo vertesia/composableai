@@ -9064,6 +9064,7 @@ export type StreamAgentRunQuery = {
     skipHistory?: boolean | undefined;
     since_seq?: number | undefined;
     end_after?: number | undefined;
+    end_after_seq?: number | undefined;
 };
 export type AgentRunDetailsQuery = {
     from?: string | undefined;

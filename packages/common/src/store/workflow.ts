@@ -357,6 +357,25 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
  * had no history to start from. A read that continues the record never reads before it, so it cannot replay what came
  * before the reader started, such as the terminal message of a previous attempt of a restarted run.
  */
+/** A point in a run's stream: a timestamp, and the `seq` that orders the messages of that millisecond, when known. */
+export interface AgentMessagePosition {
+    timestamp: number;
+    seq?: number;
+}
+
+/**
+ * Whether a message was stored after `position`. A later timestamp is after it; within the same millisecond, only a
+ * higher `seq` is, since every message stored later gets a higher one. Without a `seq` on either side, a message of the
+ * same millisecond is not after it.
+ */
+export function isAfterAgentMessagePosition(
+    message: { timestamp: number; seq?: number },
+    position: AgentMessagePosition,
+): boolean {
+    if (message.timestamp !== position.timestamp) return message.timestamp > position.timestamp;
+    return message.seq !== undefined && position.seq !== undefined && message.seq > position.seq;
+}
+
 export class DeliveredAgentMessages {
     private readonly delivered = new Map<string, number>();
     floor = 0;
@@ -366,14 +385,29 @@ export class DeliveredAgentMessages {
      */
     floorFromClock = false;
     newest = 0;
+    /**
+     * The highest `seq` among the recorded messages of the `newest` millisecond, undefined when none of them has one. With
+     * `newest` it is the position the reader has reached: see `isAfterAgentMessagePosition`.
+     */
+    newestSeq: number | undefined = undefined;
 
     isNew(message: AgentMessage): boolean {
         const identity = agentMessageIdentity(message);
         if (identity === undefined) return true;
         if (this.delivered.has(identity)) return false;
         this.delivered.set(identity, message.timestamp);
-        if (message.timestamp > this.newest) this.newest = message.timestamp;
+        if (message.timestamp > this.newest) {
+            this.newest = message.timestamp;
+            this.newestSeq = message.seq;
+        } else if (message.timestamp === this.newest && message.seq !== undefined) {
+            this.newestSeq = Math.max(this.newestSeq ?? message.seq, message.seq);
+        }
         return true;
+    }
+
+    /** The position the reader has reached: the newest timestamp delivered, and the highest `seq` of that millisecond. */
+    position(): AgentMessagePosition {
+        return { timestamp: this.newest, seq: this.newestSeq };
     }
 
     /** Whether this message was recorded, without recording it. */
