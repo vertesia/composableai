@@ -863,6 +863,18 @@ interface Checks {
         W.McpConnectionParameter,
         z.infer<typeof import('./api-schemas/apps.js').McpConnectionParameterSchema>
     >;
+    AppGithubUserConnection: Same<
+        W.AppGithubUserConnection,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubUserConnectionSchema>
+    >;
+    AppGithubConnectionStatus: Same<
+        W.AppGithubConnectionStatus,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConnectionStatusSchema>
+    >;
+    SelectAppGithubConnectionRequest: Same<
+        W.SelectAppGithubConnectionRequest,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SelectAppGithubConnectionRequestSchema>
+    >;
     AuditMeter: Same<W.AuditMeter, z.infer<typeof import('./api-schemas/audit-trail.js').AuditMeterSchema>>;
     AuditTrailEvent: Same<
         W.AuditTrailEvent,
@@ -11085,6 +11097,18 @@ interface Checks {
         W.ApiComponentTypes['AppGithubConfiguration'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
     >;
+    'component:AppGithubUserConnection': Same<
+        W.ApiComponentTypes['AppGithubUserConnection'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubUserConnectionSchema>
+    >;
+    'component:AppGithubConnectionStatus': Same<
+        W.ApiComponentTypes['AppGithubConnectionStatus'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConnectionStatusSchema>
+    >;
+    'component:SelectAppGithubConnectionRequest': Same<
+        W.ApiComponentTypes['SelectAppGithubConnectionRequest'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SelectAppGithubConnectionRequestSchema>
+    >;
     'component:AppGithubSourceToken': Same<
         W.ApiComponentTypes['AppGithubSourceToken'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
@@ -12261,6 +12285,9 @@ const checks: Checks = {
     McpPublicParameter: true,
     McpSecretParameter: true,
     McpConnectionParameter: true,
+    AppGithubUserConnection: true,
+    AppGithubConnectionStatus: true,
+    SelectAppGithubConnectionRequest: true,
     AuditMeter: true,
     AuditTrailEvent: true,
     AuditTrailQuery: true,
@@ -14931,6 +14958,9 @@ const checks: Checks = {
     'component:AppRepoDocumentCommit': true,
     'component:AppVersionGitSource': true,
     'component:AppGithubConfiguration': true,
+    'component:AppGithubUserConnection': true,
+    'component:AppGithubConnectionStatus': true,
+    'component:SelectAppGithubConnectionRequest': true,
     'component:AppGithubSourceToken': true,
     'component:StartAppGithubAuthorizationResponse': true,
     'component:ExchangeAppGithubAuthorizationRequest': true,
@@ -15169,6 +15199,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3143);
+        expect(Object.keys(checks)).toHaveLength(3149);
     });
 });

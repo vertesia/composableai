@@ -24533,18 +24533,77 @@
       "enabled"
     ]
   },
+  "AppGithubUserConnection": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "github_id": {
+        "type": "string"
+      },
+      "login": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "github_id",
+      "login"
+    ]
+  },
+  "AppGithubConnectionStatus": {
+    "type": "object",
+    "properties": {
+      "connections": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AppGithubUserConnection"
+        }
+      },
+      "selected_connection_id": {
+        "type": "string"
+      },
+      "can_read": {
+        "type": "boolean"
+      },
+      "can_write": {
+        "type": "boolean"
+      },
+      "access_error": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "connections",
+      "can_read",
+      "can_write"
+    ]
+  },
+  "SelectAppGithubConnectionRequest": {
+    "type": "object",
+    "properties": {
+      "connection_id": {
+        "type": "string",
+        "pattern": "^[a-fA-F0-9]{24}$"
+      }
+    },
+    "required": [
+      "connection_id"
+    ]
+  },
   "AppGithubSourceToken": {
     "type": "object",
     "properties": {
       "token": {
         "type": "string",
         "minLength": 1,
-        "description": "Secret GitHub installation token. Do not log or cache it."
+        "description": "Secret GitHub App user token. May cover other repositories authorized to the user and App. Do not log or cache it."
       },
       "expires_at": {
         "type": "string",
         "format": "date-time",
-        "description": "Expiry supplied by GitHub, normally one hour after issuance."
+        "description": "Expiry supplied by GitHub. User tokens normally last eight hours from issuance."
       },
       "repository": {
         "type": "string",
@@ -24671,6 +24730,12 @@
         "items": {
           "$ref": "#/components/schemas/AppGithubAccount"
         }
+      },
+      "user_connection_id": {
+        "type": "string"
+      },
+      "github_login": {
+        "type": "string"
       }
     },
     "required": [

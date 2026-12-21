@@ -619,10 +619,14 @@ export const StartAppScaffoldRequestSchema = z
 
 export const AppGithubSourceTokenSchema = z
     .object({
-        token: z.string().min(1).meta({ description: 'Secret GitHub installation token. Do not log or cache it.' }),
-        expires_at: z
-            .string()
-            .meta({ format: 'date-time', description: 'Expiry supplied by GitHub, normally one hour after issuance.' }),
+        token: z.string().min(1).meta({
+            description:
+                'Secret GitHub App user token. May cover other repositories authorized to the user and App. Do not log or cache it.',
+        }),
+        expires_at: z.string().meta({
+            format: 'date-time',
+            description: 'Expiry supplied by GitHub. User tokens normally last eight hours from issuance.',
+        }),
         repository: z.string().meta({ description: 'Verified owner/name repository bound to the target app.' }),
         repository_url: z.string().meta({ format: 'uri', description: 'HTTPS clone URL without credentials.' }),
         default_branch: z.string().optional(),
@@ -675,8 +679,34 @@ export const ExchangeAppGithubAuthorizationResponseSchema = z
         connection_id: z.string(),
         installations: z.array(AppGithubInstallationSchema),
         accounts: z.array(AppGithubAccountSchema),
+        user_connection_id: z.string().optional(),
+        github_login: z.string().optional(),
     })
     .meta({ id: 'ExchangeAppGithubAuthorizationResponse' });
+
+export const AppGithubUserConnectionSchema = z
+    .strictObject({
+        id: z.string(),
+        github_id: z.string(),
+        login: z.string(),
+    })
+    .meta({ id: 'AppGithubUserConnection' });
+
+export const AppGithubConnectionStatusSchema = z
+    .strictObject({
+        connections: z.array(AppGithubUserConnectionSchema),
+        selected_connection_id: z.string().optional(),
+        can_read: z.boolean(),
+        can_write: z.boolean(),
+        access_error: z.string().optional(),
+    })
+    .meta({ id: 'AppGithubConnectionStatus' });
+
+export const SelectAppGithubConnectionRequestSchema = z
+    .strictObject({
+        connection_id: z.string().regex(/^[a-fA-F0-9]{24}$/),
+    })
+    .meta({ id: 'SelectAppGithubConnectionRequest' });
 
 export const AppGithubRepositorySchema = z
     .strictObject({

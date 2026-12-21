@@ -861,3 +861,7 @@ export function isMcpOnlyInstanceManifest(
         manifest.tool_collections.every((collection) => normalizeToolCollection(collection).type === 'mcp')
     );
 }
+
+export type AppGithubUserConnection = Wire.AppGithubUserConnection;
+export type AppGithubConnectionStatus = Wire.AppGithubConnectionStatus;
+export type SelectAppGithubConnectionRequest = Wire.SelectAppGithubConnectionRequest;
