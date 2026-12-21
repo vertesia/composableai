@@ -822,7 +822,12 @@ export class AgentsApi extends ApiTopic {
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
                         if (
-                            (!compactMessage.ts || isAfterAgentMessagePosition(agentMessage, resumedAt)) &&
+                            // The position as received: the caller's onMessage may have edited `agentMessage`.
+                            (!compactMessage.ts ||
+                                isAfterAgentMessagePosition(
+                                    { timestamp: compactMessage.ts, seq: compactMessage.seq },
+                                    resumedAt,
+                                )) &&
                             shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
                         ) {
                             exit(null);

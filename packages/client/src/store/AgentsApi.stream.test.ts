@@ -598,6 +598,26 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(settled).toBe(true);
     });
 
+    it('decides the end from the position received, whatever the caller does to the message', async () => {
+        const harness = createHarness();
+        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'last seen', w: 'main', ts: 100_000, seq: 4 }]);
+        const abort = new AbortController();
+        const done = harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => {
+                // A caller that rewrites what it receives, here rounding the timestamp down to the second.
+                message.timestamp = Math.floor(message.timestamp / 1000) * 1000 - 1000;
+            },
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        await failCurrentConnection();
+        FakeEventSource.instances[1].emit({ t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 5 });
+        await settle();
+        await expect(done).resolves.toBeNull();
+    });
+
     it('sends no end_after on a first connection that continues no history', async () => {
         const harness = createHarness();
         const abort = new AbortController();
