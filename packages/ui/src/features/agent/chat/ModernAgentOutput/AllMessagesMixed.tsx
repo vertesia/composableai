@@ -3,6 +3,7 @@ import {
     AgentMessageType,
     type AgentResourceReference,
     type AskUserMessageDetails,
+    agentMessageIdentity,
     type BatchProgressDetails,
     getResourcesFromMessage,
     type JSONSchema,
@@ -1260,11 +1261,10 @@ function getStableDetailIdentity(details: Record<string, unknown>): string | und
 }
 
 function getAgentMessageRenderKey(message: AgentMessage, prefix = 'message'): string {
-    // A stored message's `seq` and timestamp identify it within the run's stream, even against another of the same
-    // millisecond; the `seq` alone can repeat once the run's counter restarts.
-    if (message.seq !== undefined) {
-        return [prefix, message.workstream_id || 'main', 'seq', message.seq, message.timestamp].join(':');
-    }
+    // The identity the stream de-duplicates by: every message it delivers once has a row of its own, even against
+    // another of the same millisecond.
+    const identity = agentMessageIdentity(message);
+    if (identity !== undefined) return [prefix, message.workflow_run_id, identity].join(':');
     const details = getDetailsRecord(message);
     const detailIdentity = getStableDetailIdentity(details);
     // The whole text, not a display excerpt: two messages of one millisecond whose texts share a prefix stay apart.
@@ -3223,7 +3223,7 @@ function AllMessagesMixedComponent({
                                     if (isBatchProgressMessage(message)) {
                                         return (
                                             <MessageErrorBoundary
-                                                key={`batch-${message.details.batch_id}-${message.timestamp}`}
+                                                key={getAgentMessageRenderKey(message, 'batch-progress')}
                                             >
                                                 <BatchProgressPanel
                                                     message={message}

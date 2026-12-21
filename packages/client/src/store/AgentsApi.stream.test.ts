@@ -613,6 +613,87 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
     });
 
+    it('delivers a streaming chunk stored without a seq once, when the SSE handoff replays it', async () => {
+        const harness = createHarness();
+        // Stored before the server numbered messages: it has the server's timestamp, not a seq.
+        const chunk = { t: AgentMessageType.STREAMING_CHUNK, m: 'legacy', w: 'main', ts: 100_000 };
+        harness.setHistory([chunk]);
+        const received: string[] = [];
+        const abort = new AbortController();
+        void harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            abort.signal,
+        );
+        await settle();
+        FakeEventSource.instances[0].emit(chunk);
+        await settle();
+        expect(received).toEqual(['legacy']);
+        abort.abort();
+        await settle();
+    });
+
+    it('tells the history a read starts with from live messages and from what a continuation recovers', async () => {
+        const delivered = new DeliveredAgentMessages();
+        const first = createHarness();
+        first.setHistory([{ t: AgentMessageType.ANSWER, m: 'backlog', w: 'main', ts: 100_000, seq: 1 }]);
+        const sources: string[] = [];
+        const record = (message: AgentMessage, _exit?: unknown, info?: { source: string }) =>
+            sources.push(`${message.message}:${info?.source}`);
+        const abortFirst = new AbortController();
+        void first.client.agents.streamMessages(AGENT_RUN_ID, record, undefined, abortFirst.signal, {
+            resume: { delivered },
+        });
+        await settle();
+        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'live', w: 'main', ts: 100_100, seq: 2 });
+        await settle();
+        abortFirst.abort();
+        await settle();
+
+        const second = createHarness();
+        second.setHistory([
+            { t: AgentMessageType.UPDATE, m: 'live', w: 'main', ts: 100_100, seq: 2 },
+            { t: AgentMessageType.UPDATE, m: 'missed', w: 'main', ts: 100_200, seq: 3 },
+        ]);
+        const abortSecond = new AbortController();
+        void second.client.agents.streamMessages(AGENT_RUN_ID, record, undefined, abortSecond.signal, {
+            resume: { delivered },
+        });
+        await settle();
+        expect(sources).toEqual(['backlog:history', 'live:live', 'missed:recovered']);
+        abortSecond.abort();
+        await settle();
+    });
+
+    it('treats the history of a continuation whose first read delivered nothing as the backlog', async () => {
+        const delivered = new DeliveredAgentMessages();
+        // A first read aborted before its history arrived, such as a React Strict Mode remount, leaves the record empty.
+        const first = createHarness();
+        const abortFirst = new AbortController();
+        abortFirst.abort();
+        void first.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortFirst.signal, {
+            resume: { delivered },
+        });
+        await settle();
+
+        const second = createHarness();
+        second.setHistory([{ t: AgentMessageType.ANSWER, m: 'archived', w: 'main', ts: 100_000, seq: 1 }]);
+        const sources: string[] = [];
+        const abortSecond = new AbortController();
+        void second.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message, _exit, info) => sources.push(`${message.message}:${info?.source}`),
+            undefined,
+            abortSecond.signal,
+            { resume: { delivered } },
+        );
+        await settle();
+        expect(sources).toEqual(['archived:history']);
+        abortSecond.abort();
+        await settle();
+    });
+
     it('continues a previous read: reads the overlap and neither repeats nor closes on a delivered terminal', async () => {
         const harness = createHarness();
         const delivered = new DeliveredAgentMessages();

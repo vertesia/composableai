@@ -1,15 +1,25 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { AgentRunStreamMessagesOptions, VertesiaClient } from '@vertesia/client';
+import type { AgentRunStreamMessageInfo, AgentRunStreamMessagesOptions, VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType, FileProcessingStatus } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAgentStream } from './useAgentStream';
 
+type StreamCallback = (
+    message: AgentMessage,
+    exitFn?: (payload: unknown) => void,
+    info?: AgentRunStreamMessageInfo,
+) => void;
+
+/** How the SDK tags a message of the history a stream starts with, and of the history a continuation reads. */
+const HISTORY: AgentRunStreamMessageInfo = { source: 'history' };
+const RECOVERED: AgentRunStreamMessageInfo = { source: 'recovered' };
+
 type StreamMessagesMock = ReturnType<
     typeof vi.fn<
         (
             id: string,
-            onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+            onMessage?: StreamCallback,
             since?: number,
             signal?: AbortSignal,
             options?: AgentRunStreamMessagesOptions,
@@ -52,7 +62,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -70,7 +80,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -93,7 +103,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -118,7 +128,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -141,14 +151,14 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
             ) => Promise<unknown>
         >(async (_id, onMessage, _since, _signal, options) => {
             options?.onHistoryLoaded?.([historicalMessage]);
-            onMessage?.(historicalMessage);
+            onMessage?.(historicalMessage, undefined, HISTORY);
             return null;
         });
         const client = createClient(streamMessages);
@@ -171,7 +181,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -203,7 +213,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -234,7 +244,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -255,12 +265,7 @@ describe('useAgentStream', () => {
     it('retains resource-bearing lifecycle messages received from the live stream', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -296,7 +301,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -321,7 +326,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -358,7 +363,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -369,8 +374,8 @@ describe('useAgentStream', () => {
             options?.onHistoryLoaded?.([historical, older]);
             // Mirror completed-run behavior where archived events can be replayed
             // immediately, before React has rendered the history state update.
-            onMessage?.(historical);
-            onMessage?.(older);
+            onMessage?.(historical, undefined, HISTORY);
+            onMessage?.(older, undefined, HISTORY);
             return null;
         });
         const client = createClient(streamMessages);
@@ -384,7 +389,7 @@ describe('useAgentStream', () => {
         expect(onMessage).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps two stored messages of the same millisecond and dedupes a re-delivery by seq', async () => {
+    it('keeps two stored messages of the same millisecond', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const forwarded: string[] = [];
         const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
@@ -406,7 +411,6 @@ describe('useAgentStream', () => {
         act(() => {
             onStreamMessage?.(first);
             onStreamMessage?.(second);
-            onStreamMessage?.(second);
         });
 
         await waitFor(() => {
@@ -416,7 +420,7 @@ describe('useAgentStream', () => {
         expect(forwarded).toEqual(['first', 'second']);
     });
 
-    it('keeps distinct messages without a seq that share a timestamp, and drops a true repeat', async () => {
+    it('keeps distinct messages without a seq that share a timestamp', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage) => {
             onStreamMessage = onMessage;
@@ -433,7 +437,6 @@ describe('useAgentStream', () => {
         act(() => {
             onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
             onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy again'));
-            onStreamMessage?.(createMessage(AgentMessageType.UPDATE, 1_000, 'legacy'));
         });
 
         await waitFor(() => {
@@ -441,13 +444,13 @@ describe('useAgentStream', () => {
         });
     });
 
-    it('forwards a message stored late with an older timestamp once, as new', async () => {
+    it('forwards a message stored late with an older timestamp as new', async () => {
         let deliver: ((message: AgentMessage) => void) | undefined;
         const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage, _since, _signal, options) => {
             deliver = onMessage;
             const historical = createMessage(AgentMessageType.UPDATE, 1_000, 'historical');
             options?.onHistoryLoaded?.([historical]);
-            onMessage?.(historical);
+            onMessage?.(historical, undefined, HISTORY);
             return null;
         });
         const client = createClient(streamMessages);
@@ -458,8 +461,6 @@ describe('useAgentStream', () => {
         const late = { ...createMessage(AgentMessageType.UPDATE, 1_050, 'late'), seq: 3 };
         act(() => {
             deliver?.({ ...createMessage(AgentMessageType.UPDATE, 1_100, 'live'), seq: 4 });
-            deliver?.(late);
-            // The resume overlap reads it again.
             deliver?.(late);
         });
         expect(forwarded).toEqual(['live', 'late']);
@@ -559,7 +560,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -570,7 +571,7 @@ describe('useAgentStream', () => {
             // Completed runs replay archived file_processing snapshots through the
             // live callback; applying them would rehydrate every historical upload
             // as a staged composer chip on reopen.
-            onMessage?.(historical);
+            onMessage?.(historical, undefined, HISTORY);
             return null;
         });
         const client = createClient(streamMessages);
@@ -593,7 +594,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -618,7 +619,7 @@ describe('useAgentStream', () => {
             .fn<
                 (
                     id: string,
-                    onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                    onMessage?: StreamCallback,
                     since?: number,
                     signal?: AbortSignal,
                     options?: AgentRunStreamMessagesOptions,
@@ -672,7 +673,7 @@ describe('useAgentStream', () => {
             .fn<
                 (
                     id: string,
-                    onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                    onMessage?: StreamCallback,
                     since?: number,
                     signal?: AbortSignal,
                     options?: AgentRunStreamMessagesOptions,
@@ -680,13 +681,13 @@ describe('useAgentStream', () => {
             >()
             .mockImplementationOnce(async (_id, onMessage, _since, _signal, options) => {
                 options?.onHistoryLoaded?.([first]);
-                onMessage?.(first);
+                onMessage?.(first, undefined, HISTORY);
                 return null;
             })
             // The overlap read returns the delivered message and one stored late; the SDK hands over only the new one.
             .mockImplementationOnce(async (_id, onMessage, _since, _signal, options) => {
-                options?.onHistoryLoaded?.([recovered, first]);
-                onMessage?.(recovered);
+                options?.onHistoryLoaded?.([recovered]);
+                onMessage?.(recovered, undefined, RECOVERED);
                 return null;
             });
         const client = createClient(streamMessages);
@@ -716,14 +717,7 @@ describe('useAgentStream', () => {
             workflow_run_id: 'run-2',
         };
         const streamMessages = vi
-            .fn<
-                (
-                    id: string,
-                    onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                    since?: number,
-                    signal?: AbortSignal,
-                ) => Promise<unknown>
-            >()
+            .fn<(id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>>()
             .mockImplementationOnce(async (_id, onMessage) => {
                 onMessage?.(firstRunMessage);
                 return null;
@@ -756,15 +750,10 @@ describe('useAgentStream', () => {
         });
     });
 
-    it('dedupes re-delivered messages by timestamp and replaces ack-matched optimistic questions', async () => {
+    it('replaces ack-matched optimistic questions', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -801,7 +790,6 @@ describe('useAgentStream', () => {
         const answer = createMessage(AgentMessageType.ANSWER, 1_200, 'answer');
         act(() => {
             onStreamMessage?.(answer);
-            onStreamMessage?.(answer);
         });
 
         await waitFor(() => {
@@ -812,12 +800,7 @@ describe('useAgentStream', () => {
     it('replaces an ack-matched optimistic stop marker when the workflow consumes Stop', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -859,12 +842,7 @@ describe('useAgentStream', () => {
     it('keeps non-matching optimistic questions when an acknowledged server question arrives', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -908,12 +886,7 @@ describe('useAgentStream', () => {
     it('updates optimistic message delivery status', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -943,12 +916,7 @@ describe('useAgentStream', () => {
     it('uses workflow-run scoped streaming ids so reused activity ids do not collide', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -1005,32 +973,7 @@ describe('useAgentStream', () => {
         });
     });
 
-    it('does not append a stored chunk a resume reads again to the streamed text', async () => {
-        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
-        const streamMessages = vi.fn(async (_id: string, onMessage?: (message: AgentMessage) => void) => {
-            onStreamMessage = onMessage;
-            return null;
-        });
-        const client = createClient(streamMessages);
-        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
-        await waitFor(() => {
-            expect(onStreamMessage).toBeDefined();
-        });
-        const chunk = {
-            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'once'),
-            seq: 5,
-            details: { streaming_id: 'answer', streaming_id_scope: 'workflow_run' as const, is_final: false },
-        };
-        act(() => {
-            onStreamMessage?.(chunk);
-            onStreamMessage?.({ ...chunk });
-        });
-        await waitFor(() => {
-            expect(result.current.streamingMessages.get('answer')?.text).toBe('once');
-        });
-    });
-
-    it('shows a stored chunk of the first history once, without forwarding it as a new message', async () => {
+    it('shows a stored chunk of the first history without forwarding it as a new message', async () => {
         const chunk = {
             ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'from history'),
             seq: 2,
@@ -1040,14 +983,13 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn(
             async (
                 _id: string,
-                onStream?: (message: AgentMessage) => void,
+                onStream?: StreamCallback,
                 _since?: number,
                 _signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
             ) => {
                 options?.onHistoryLoaded?.([chunk]);
-                onStream?.(chunk);
-                onStream?.({ ...chunk });
+                onStream?.(chunk, undefined, HISTORY);
                 return null;
             },
         );
@@ -1059,67 +1001,10 @@ describe('useAgentStream', () => {
         expect(onMessage).not.toHaveBeenCalled();
     });
 
-    it('shows a first-history chunk older than the resume overlap', async () => {
-        const chunk = {
-            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'old chunk'),
-            seq: 2,
-            details: { streaming_id: 'answer', streaming_id_scope: 'workflow_run' as const, is_final: false },
-        };
-        const later = { ...createMessage(AgentMessageType.UPDATE, 500_000, 'later'), seq: 3 };
-        const streamMessages = vi.fn(
-            async (
-                _id: string,
-                onStream?: (message: AgentMessage) => void,
-                _since?: number,
-                _signal?: AbortSignal,
-                options?: AgentRunStreamMessagesOptions,
-            ) => {
-                options?.onHistoryLoaded?.([chunk, later]);
-                onStream?.(chunk);
-                onStream?.(later);
-                return null;
-            },
-        );
-        const client = createClient(streamMessages);
-        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
-        await waitFor(() => {
-            expect(result.current.streamingMessages.get('answer')?.text).toBe('old chunk');
-        });
-    });
-
-    it('keeps a live chunk whose browser timestamp is behind the server clock', async () => {
-        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
-        const streamMessages = vi.fn(async (_id: string, onMessage?: (message: AgentMessage) => void) => {
-            onStreamMessage = onMessage;
-            return null;
-        });
-        const client = createClient(streamMessages);
-        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
-        await waitFor(() => {
-            expect(onStreamMessage).toBeDefined();
-        });
-        act(() => {
-            onStreamMessage?.({ ...createMessage(AgentMessageType.UPDATE, 500_000, 'server'), seq: 1 });
-            // Unnumbered, stamped by a browser clock more than the overlap behind the server's.
-            onStreamMessage?.({
-                ...createMessage(AgentMessageType.STREAMING_CHUNK, 100_000, 'live'),
-                details: { streaming_id: 'answer', streaming_id_scope: 'workflow_run' as const, is_final: false },
-            });
-        });
-        await waitFor(() => {
-            expect(result.current.streamingMessages.get('answer')?.text).toBe('live');
-        });
-    });
-
     it('keeps legacy activity-id cleanup for streaming chunks without scoped streaming ids', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -1164,12 +1049,7 @@ describe('useAgentStream', () => {
     it('replaces file processing status with the latest server snapshot', async () => {
         let onStreamMessage: ((message: AgentMessage) => void) | undefined;
         const streamMessages = vi.fn<
-            (
-                id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
-                since?: number,
-                signal?: AbortSignal,
-            ) => Promise<unknown>
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
         >(async (_id, onMessage) => {
             onStreamMessage = onMessage;
             return null;
@@ -1257,7 +1137,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,
@@ -1268,7 +1148,7 @@ describe('useAgentStream', () => {
             // Completed runs replay archived file_processing snapshots through the
             // live callback. Replaying the older snapshot must not replace the latest
             // inventory selected from history.
-            onMessage?.(olderHistorical);
+            onMessage?.(olderHistorical, undefined, HISTORY);
             return null;
         });
         const client = createClient(streamMessages);
@@ -1314,7 +1194,7 @@ describe('useAgentStream', () => {
         const streamMessages = vi.fn<
             (
                 id: string,
-                onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+                onMessage?: StreamCallback,
                 since?: number,
                 signal?: AbortSignal,
                 options?: AgentRunStreamMessagesOptions,

@@ -82,6 +82,23 @@ function readOptions(options: unknown): AgentRunReadOptions | undefined {
         : undefined;
 }
 
+/**
+ * Where a message `streamMessages` hands over came from:
+ * - `history`: the run's stored history, read when a stream starts with nothing delivered before. It was stored before
+ *   the reader arrived: a backlog, not news. `onHistoryLoaded` received it first.
+ * - `recovered`: the stored history a continuation (`resume`) reads after a reconnect, less what was delivered before.
+ *   It arrived while the reader was away: news. `onHistoryLoaded` received it first.
+ * - `live`: the live stream, or a poll that stands in for it.
+ *
+ * Whatever the source, `streamMessages` never hands over a stored message twice.
+ */
+export type AgentRunStreamMessageSource = 'history' | 'recovered' | 'live';
+
+/** What `streamMessages` tells its `onMessage` callback about a message, besides the message. */
+export interface AgentRunStreamMessageInfo {
+    source: AgentRunStreamMessageSource;
+}
+
 export interface AgentRunStreamMessagesOptions {
     /** Resolve the stream when the root conversation becomes idle. Headless followers should opt in. */
     closeOnIdle?: boolean;
@@ -398,7 +415,11 @@ export class AgentsApi extends ApiTopic {
      */
     async streamMessages(
         id: string,
-        onMessage?: (message: AgentMessage, exitFn?: (payload: unknown) => void) => void,
+        onMessage?: (
+            message: AgentMessage,
+            exitFn?: (payload: unknown) => void,
+            info?: AgentRunStreamMessageInfo,
+        ) => void,
         since?: number,
         signal?: AbortSignal,
         options?: AgentRunStreamMessagesOptions,
@@ -418,6 +439,12 @@ export class AgentsApi extends ApiTopic {
         // with an older timestamp is not skipped, and this record drops what that read returns again. It also keeps a
         // terminal message delivered before from ending the stream a second time.
         const delivered = options?.resume?.delivered ?? new DeliveredAgentMessages();
+        // A continuation of a read that delivered nothing and found no starting point, such as one aborted before its
+        // history arrived, has no reader to catch up: its history is the backlog, as for a first read.
+        const historySource: AgentRunStreamMessageSource =
+            delivered.floor > 0 || delivered.newest > 0 ? 'recovered' : 'history';
+        const LIVE: AgentRunStreamMessageInfo = { source: 'live' };
+        const HISTORY: AgentRunStreamMessageInfo = { source: historySource };
         // The rule: a reader never reads before the point where it started, `delivered.floor`. That is the caller's
         // `since`, or, when the read had no history to start from (empty, or the request failed), the moment it began,
         // and a continuation (`resume`) keeps the floor of the read it continues. Everything before the floor came
@@ -552,7 +579,7 @@ export class AgentsApi extends ApiTopic {
                     if (isStale()) return;
                     // Read again within the overlap: delivered already. A terminal one ended nothing new.
                     if (!isNewDelivery(msg)) continue;
-                    if (onMessage) onMessage(msg, exit);
+                    if (onMessage) onMessage(msg, exit, LIVE);
                     if (isClosed) return;
                     if (shouldCloseAgentRunStream(msg, id, options?.closeOnIdle)) {
                         exit(null);
@@ -660,7 +687,7 @@ export class AgentsApi extends ApiTopic {
                 for (const msg of historical) {
                     if (isClosed) break;
                     if (!isNewDelivery(msg)) continue;
-                    if (onMessage) onMessage(msg, exit);
+                    if (onMessage) onMessage(msg, exit, HISTORY);
                     if (isClosed) break;
                     shouldCloseAfterHistory = shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
                 }
@@ -741,10 +768,12 @@ export class AgentsApi extends ApiTopic {
                         const compactMessage = parseMessage(ev.data);
                         const agentMessage = toAgentMessage(compactMessage, id);
                         // The stream replays the overlap after a (re)connect: drop what was delivered, and never let a
-                        // terminal message delivered before end the stream again.
-                        if (!isNewDelivery(agentMessage)) return;
+                        // terminal message delivered before end the stream again. A message without the server's
+                        // timestamp (a streaming chunk published live) was never stored, so no read returns it again:
+                        // its timestamp is this reader's clock, and two identical chunks are two chunks.
+                        if (compactMessage.ts && !isNewDelivery(agentMessage)) return;
 
-                        if (onMessage) onMessage(agentMessage, exit);
+                        if (onMessage) onMessage(agentMessage, exit, LIVE);
 
                         if (shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)) {
                             exit(null);

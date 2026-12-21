@@ -668,7 +668,7 @@ describe('agentMessageIdentity', () => {
         );
     });
 
-    it('names a message without a seq by its content, and a streaming chunk not at all', () => {
+    it('names a message without a seq by its content, and one without a timestamp not at all', () => {
         expect(agentMessageIdentity(message({}))).toBe(agentMessageIdentity(message({})));
         expect(agentMessageIdentity(message({ message: 'other' }))).not.toBe(agentMessageIdentity(message({})));
         // Two updates of one millisecond with one text but different events stay apart.
@@ -680,8 +680,14 @@ describe('agentMessageIdentity', () => {
             agentMessageIdentity(message({ workstream_id: 'a', message: 'b:c' })),
         );
         expect(agentMessageIdentity(message({ timestamp: 0, type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
-        // A chunk the reader filled a timestamp in for (its own clock) is still not a stored message.
-        expect(agentMessageIdentity(message({ type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
+    });
+
+    it('names a streaming chunk stored without a seq by its content, so a GET and the stream do not both deliver it', () => {
+        const chunk = message({ type: AgentMessageType.STREAMING_CHUNK, details: { streaming_id: 's' } });
+        expect(agentMessageIdentity(chunk)).toBe(agentMessageIdentity({ ...chunk }));
+        const delivered = new DeliveredAgentMessages();
+        expect(delivered.isNew(chunk)).toBe(true);
+        expect(delivered.isNew({ ...chunk })).toBe(false);
     });
 
     it('names a streaming chunk stored with a seq by that seq, so a read that returns it again drops it', () => {
@@ -712,9 +718,6 @@ describe('agentMessageIdentity', () => {
         expect(delivered.resumeSince()).toBe(50_000);
         delivered.isNew(message({ seq: 3, timestamp: 200_000 }));
         expect(delivered.resumeSince()).toBe(200_000 - AGENT_MESSAGE_RESUME_OVERLAP_MS);
-        // A chunk the server never stored does not move it.
-        delivered.isNew(message({ type: AgentMessageType.STREAMING_CHUNK, timestamp: 900_000 }));
-        expect(delivered.newest).toBe(200_000);
     });
 
     it('prunes from the oldest entry and stops at the first one still in the window', () => {

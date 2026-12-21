@@ -1,10 +1,8 @@
 import type { VertesiaClient } from '@vertesia/client';
 import type * as Common from '@vertesia/common';
 import {
-    AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentMessage,
     AgentMessageType,
-    agentMessageIdentity,
     type ConversationFile,
     DeliveredAgentMessages,
     type FileProcessingDetails,
@@ -134,17 +132,6 @@ function summarizeMessage(message: AgentMessage | undefined): Record<string, unk
 }
 
 /**
- * Whether the timeline already holds this message, by the identity readers share (`agentMessageIdentity`): `seq` and
- * timestamp, or for a message without a `seq` its timestamp, type, workstream and text. Two different messages stored
- * in the same millisecond are both kept.
- */
-function isInTimeline(prev: AgentMessage[], message: AgentMessage): boolean {
-    const identity = agentMessageIdentity(message);
-    if (identity === undefined) return false;
-    return prev.some((m) => agentMessageIdentity(m) === identity);
-}
-
-/**
  * Whether a file-processing snapshot is at least as new as the one applied: an older one, stored late and delivered by
  * the resume overlap, must not roll the file state back. Equal timestamps keep last-wins, ordered by `seq` when both
  * have one.
@@ -157,34 +144,16 @@ function isNewerSnapshot(message: AgentMessage, applied: AgentMessage | undefine
     return message.seq === undefined || applied.seq === undefined || message.seq >= applied.seq;
 }
 
-/** Past this size the record of delivered messages forgets those older than the resume overlap. */
-const DELIVERED_PRUNE_THRESHOLD = 1000;
-
-/**
- * Inserts a batch, such as a history read, in one copy of the timeline, with the identities of what it holds indexed
- * once: a long run's history is tens of thousands of messages.
- */
+/** Inserts a batch, such as a history read, in one copy of the timeline. */
 function insertTimelineMessages(prev: AgentMessage[], messages: AgentMessage[]): AgentMessage[] {
-    const known = new Set<string>();
-    for (const message of prev) {
-        const identity = agentMessageIdentity(message);
-        if (identity !== undefined) known.add(identity);
-    }
-    let next = prev;
-    for (const message of messages) {
-        const identity = agentMessageIdentity(message);
-        if (identity !== undefined && known.has(identity)) continue;
-        if (next === prev) next = [...prev];
-        next = insertTimelineMessageInto(next, message);
-        if (identity !== undefined) known.add(identity);
-    }
-    return next;
+    return messages.reduce((next, message) => insertTimelineMessageInto(next, message), [...prev]);
 }
 
+/**
+ * Inserts a message in a copy of the timeline. The stream never hands over a stored message twice, so the timeline is
+ * not searched for it: two messages of one millisecond are two messages.
+ */
 function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
-    if (isInTimeline(prev, message)) {
-        return prev;
-    }
     return insertTimelineMessageInto([...prev], message);
 }
 
@@ -300,18 +269,10 @@ export function useAgentStream(
     // can be distinguished from switching to a different conversation.
     const prevAgentRunIdRef = useRef<string | null>(null);
 
-    // The messages delivered within the resume overlap. The client reads that minute again when it resumes, so a
-    // message is a replay when it was delivered before, not when its timestamp is behind the cursor: a message stored
-    // late with an older timestamp is new.
+    // The SDK's record of what it delivered, kept across a reconnect of the same run so the new read continues the
+    // previous one: it reads the resume overlap before the last delivered message, hands over only what it did not
+    // deliver, and tells a backlog (`history`) from what arrived while the stream was away (`recovered`).
     const deliveredRef = useRef(new DeliveredAgentMessages());
-    // The SDK's own record of what it delivered, kept across a reconnect of the same run so the new read starts the
-    // resume overlap before the last delivered message and drops what it already delivered. It is the one resume
-    // position of the run: the SDK moves it whether a message came live, from a poll, or from a history read. Separate from
-    // `deliveredRef`: the SDK records a message before handing it over, which here would make every message a replay.
-    const streamDeliveredRef = useRef(new DeliveredAgentMessages());
-    // The stored chunks of the first history, which is not hydrated into streamed text: the live callback aggregates
-    // each the first time the SDK hands it over, without forwarding it, as the history stays silent.
-    const historyChunksRef = useRef(new Set<string>());
     // The file-processing snapshot last applied, so that an older one delivered late never rolls the file state back.
     const appliedFileSnapshotRef = useRef<AgentMessage | undefined>(undefined);
 
@@ -373,8 +334,8 @@ export function useAgentStream(
 
         // Only reset state when switching to a different conversation. A reconnect
         // (nonce bump for the same agentRunId) keeps the existing timeline so newly
-        // streamed messages append in place — re-delivered history is de-duped by
-        // timestamp below.
+        // streamed messages append in place — the SDK continues the previous read
+        // (`resume`) and never hands over a message it delivered.
         const isNewConversation = prevAgentRunIdRef.current !== agentRunId;
         prevAgentRunIdRef.current = agentRunId;
 
@@ -386,8 +347,6 @@ export function useAgentStream(
             setStreamingMessages(new Map());
             setServerFileUpdates(new Map());
             deliveredRef.current = new DeliveredAgentMessages();
-            streamDeliveredRef.current = new DeliveredAgentMessages();
-            historyChunksRef.current = new Set();
             appliedFileSnapshotRef.current = undefined;
         }
         const abortController = new AbortController();
@@ -397,8 +356,7 @@ export function useAgentStream(
         // the SDK drops what was delivered, and it never reads before where the first read started, so a prior
         // attempt's terminal message cannot end the new stream. A new conversation fetches the full history.
         const since = undefined;
-        const isContinuation = !isNewConversation;
-        const resume = { delivered: streamDeliveredRef.current };
+        const resume = { delivered: deliveredRef.current };
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
@@ -437,30 +395,14 @@ export function useAgentStream(
         client.agents
             .streamMessages(
                 agentRunId,
-                (message) => {
+                (message, _exit, info) => {
                     if (abortController.signal.aborted) return;
-                    // Completed and idle runs replay their archived history through the live
-                    // stream. Track replay status once, before the cursor advances below —
-                    // every replay-sensitive consumer in this callback must use it.
-                    // A stored message delivered before (by the history, or the overlap a resume reads again) is a
-                    // replay; one older than the overlap was delivered before the record forgot it. A chunk the server
-                    // never stored has no identity, and its timestamp is this browser's clock: it is always new.
-                    const identity = agentMessageIdentity(message);
-                    const isStored = identity !== undefined;
-                    const isHistoryChunk = isStored && historyChunksRef.current.delete(identity);
-                    // Delivered before, so already in the timeline: the history's hydration or an earlier callback
-                    // inserted it.
-                    const wasDelivered = isStored && !deliveredRef.current.isNew(message);
-                    const isReplay =
-                        wasDelivered ||
-                        (isStored &&
-                            message.timestamp <= deliveredRef.current.newest - AGENT_MESSAGE_RESUME_OVERLAP_MS);
-                    if (deliveredRef.current.size > DELIVERED_PRUNE_THRESHOLD) {
-                        deliveredRef.current.pruneOutsideOverlap();
-                    }
-                    // Only forward genuinely new deliveries so onMessage consumers
-                    // never treat replayed events as fresh ones.
-                    if (!isReplay && !isHistoryChunk) {
+                    // The SDK hands over each stored message once. The history a stream starts with was stored before
+                    // this reader arrived: it hydrates the timeline (onHistoryLoaded) and stays silent here.
+                    const isBacklog = info?.source === 'history';
+                    // onHistoryLoaded already put a history read's messages, backlog or recovered, in the timeline.
+                    const isHydrated = info !== undefined && info.source !== 'live';
+                    if (!isBacklog) {
                         onMessageRef.current?.(message);
                     }
 
@@ -477,9 +419,6 @@ export function useAgentStream(
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
                     if (message.type === AgentMessageType.STREAMING_CHUNK) {
-                        // A stored chunk read again by a resume is already in the streamed text. One of the first
-                        // history was never aggregated, however old it is.
-                        if (isReplay && !isHistoryChunk) return;
                         const details = message.details as Common.StreamingChunkDetails;
                         const streamKey = getStreamingChunkKey(message);
                         if (!streamKey) return;
@@ -529,7 +468,7 @@ export function useAgentStream(
                             // READY; applying them on reconnect would rehydrate historical
                             // uploads as staged composer chips. Only genuinely new updates
                             // may touch the file state.
-                            if (!isReplay && isNewerSnapshot(message, appliedFileSnapshotRef.current)) {
+                            if (!isBacklog && isNewerSnapshot(message, appliedFileSnapshotRef.current)) {
                                 appliedFileSnapshotRef.current = message;
                                 setServerFileUpdates(new Map(details.files.map((file) => [file.id, file])));
                             }
@@ -563,9 +502,7 @@ export function useAgentStream(
                         }
                     }
 
-                    // A history of tens of thousands of messages is replayed through this callback after its hydration:
-                    // what was delivered before skips the timeline scan.
-                    if (!wasDelivered && shouldStoreTimelineMessage(message)) {
+                    if (!isHydrated && shouldStoreTimelineMessage(message)) {
                         setMessages((prev) => insertTimelineMessage(prev, message));
                     }
                 },
@@ -580,24 +517,7 @@ export function useAgentStream(
                         if (abortController.signal.aborted) return;
                         const timelineMessages = historical.filter(shouldStoreTimelineMessage);
                         let latestFileSnapshot: { details: FileProcessingDetails; message: AgentMessage } | undefined;
-                        // Advance the watermark synchronously before React processes the
-                        // history state update. Some completed streams replay history via
-                        // the live callback immediately after onHistoryLoaded returns.
-                        // Must cover every historical message, not just the timeline subset:
-                        // file_processing snapshots are excluded from timelineMessages, so
-                        // scanning only that subset would leave the cursor behind them and
-                        // the replay guard would never fire for a file-only history.
-                        //
-                        // A continuation is not hydration: the SDK hands over only what this run has not delivered, such
-                        // as a message recovered in the overlap, and that must reach onMessage, so it is not marked here.
                         for (const message of historical) {
-                            // A streaming chunk is not hydrated: the live callback aggregates it, so it is not marked.
-                            if (!isContinuation && message.type === AgentMessageType.STREAMING_CHUNK) {
-                                const chunkIdentity = agentMessageIdentity(message);
-                                if (chunkIdentity !== undefined) historyChunksRef.current.add(chunkIdentity);
-                            } else if (!isContinuation) {
-                                deliveredRef.current.isNew(message);
-                            }
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {
@@ -610,8 +530,8 @@ export function useAgentStream(
                             }
                         }
                         // Hydrate the latest archived inventory once so an unconsumed staged file
-                        // remains visible after reload. Subsequent live-callback replay is ignored
-                        // by isReplay above, while useFileProcessing filters consumed/delivered files.
+                        // remains visible after reload. The backlog's messages then reach the
+                        // callback silently, while useFileProcessing filters consumed/delivered files.
                         if (
                             latestFileSnapshot &&
                             isNewerSnapshot(latestFileSnapshot.message, appliedFileSnapshotRef.current)
