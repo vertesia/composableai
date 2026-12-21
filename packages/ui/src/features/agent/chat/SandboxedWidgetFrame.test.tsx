@@ -136,6 +136,8 @@ describe('SandboxedWidgetFrame', () => {
         const { fromWidget } = renderFrame();
         fromWidget(openLink(2, 'https://example.test/described'));
         const bar = screen.getByRole('alertdialog');
+        // Inside the code block's <pre>, the bar resets whitespace so a long URL wraps.
+        expect(bar.className).toContain('whitespace-normal');
         const described = document.getElementById(bar.getAttribute('aria-describedby') ?? '');
         expect(described?.textContent).toBe('https://example.test/described');
     });

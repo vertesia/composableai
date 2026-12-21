@@ -87,9 +87,6 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
     // The widget's latest size. While the link bar waits for the user the frame keeps its size, so the widget
     // cannot move the bar's buttons under the pointer; the latest size applies once the user has answered.
     const latestHeightRef = useRef(WIDGET_INITIAL_HEIGHT_PX);
-    // Whether the widget had the keyboard focus when it asked to open a link. Only then does the bar take it:
-    // a widget must not pull the focus from the chat composer, or wherever else the user is typing.
-    const focusLinkBarRef = useRef(false);
     const linkUrlId = useId();
     // The link the widget asked to open, waiting for the user's answer. One at a time: a request that comes
     // while one is waiting is declined, so a widget cannot queue up prompts.
@@ -107,7 +104,8 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         if (linkBarRef.current?.contains(document.activeElement)) iframeRef.current?.focus();
         setPendingLink(undefined);
         setHeight(latestHeightRef.current);
-        // Opened from the user's own click on the host's button, in a new browsing context without an opener.
+        // Opened from the user's own click on the host's button, in a new browsing context without an opener. The bar
+        // sits inside the code block's <pre>, hence its whitespace-normal, so a long URL wraps.
         if (open) window.open(pendingLinkRef.current, '_blank', 'noopener,noreferrer');
         answer(open);
     }, []);
@@ -165,7 +163,6 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                     }
                     answerLinkRef.current = resolve;
                     pendingLinkRef.current = link;
-                    focusLinkBarRef.current = document.activeElement === iframeRef.current;
                     setPendingLink(link);
                 }),
             onSizeChanged: ({ height: next }) => {
@@ -295,14 +292,15 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         return () => clearTimeout(timer);
     }, [initialized, failed, url]);
 
-    // When the widget had the focus, the bar takes it on its safe choice, so a key the user was already pressing
-    // does not open the link.
+    // When the widget has the focus as the bar appears, the bar takes it on its safe choice, so a key the user was
+    // already pressing does not open the link. A widget never pulls the focus from the chat composer, or wherever
+    // else the user is typing: checked when the bar is on screen, not when the widget asked.
     // The Open button's delay starts when the bar is on screen, not when the widget asked.
     useLayoutEffect(() => {
         if (pendingLink) linkShownAtRef.current = Date.now();
     }, [pendingLink]);
     useEffect(() => {
-        if (pendingLink && focusLinkBarRef.current) cancelLinkRef.current?.focus();
+        if (pendingLink && document.activeElement === iframeRef.current) cancelLinkRef.current?.focus();
     }, [pendingLink]);
 
     // A widget that failed or was removed takes its pending prompt with it.
@@ -336,7 +334,7 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                     role="alertdialog"
                     aria-label={t('agent.widgetOpenLinkTitle')}
                     aria-describedby={linkUrlId}
-                    className="mt-1 flex flex-wrap items-center gap-2 rounded border border-attention bg-attention p-2 text-sm text-attention"
+                    className="mt-1 flex flex-wrap items-center gap-2 whitespace-normal rounded border border-attention bg-attention p-2 text-sm text-attention"
                 >
                     <span>{t('agent.widgetOpenLinkPrompt')}</span>
                     <code id={linkUrlId} className="min-w-0 flex-1 break-all text-foreground" dir="ltr">

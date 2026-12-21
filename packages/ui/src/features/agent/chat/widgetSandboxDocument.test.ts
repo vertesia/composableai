@@ -113,7 +113,9 @@ describe('buildWidgetSandboxDocument', () => {
 
     it('measures the rendered content, and lets a widget taller than the cap scroll', () => {
         const html = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
-        expect(html).toContain("document.body.querySelectorAll('*')");
+        expect(html).toContain('for (const child of document.body.children) visit(child);');
+        // What a scrolling or hidden-overflow element clips does not count.
+        expect(html).toContain("if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return;");
         expect(html).not.toContain('document.documentElement.scrollHeight');
         expect(html).toContain('overflow-y:auto');
     });
@@ -150,6 +152,11 @@ describe('the bootstrap', () => {
 
     it('keeps a link to a place in the widget inside the frame', () => {
         expect(html).toContain("if (href.startsWith('#'))");
+    });
+
+    it('routes an SVG link that uses xlink:href through the host too', () => {
+        expect(html).toContain("closest('a[href], a[*|href]')");
+        expect(html).toContain("getAttributeNS('http://www.w3.org/1999/xlink', 'href')");
     });
 
     it('resolves a link from its attribute, so an SVG link opens too', () => {

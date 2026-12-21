@@ -217,12 +217,13 @@ window.addEventListener('message', (event) => {
 document.addEventListener('click', (event) => {
     // A click the widget handled itself (preventDefault) is not a request to open a link.
     if (event.defaultPrevented) return;
-    const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    // An SVG link may carry its destination as xlink:href (React's xlinkHref) rather than href.
+    const anchor = event.target instanceof Element ? event.target.closest('a[href], a[*|href]') : null;
     if (!anchor) return;
     event.preventDefault();
     // A link to a place in the widget scrolls there. Its URL resolves against the host page's, so following it
     // would navigate the frame away, and the host would remove the widget.
-    const href = anchor.getAttribute('href') || '';
+    const href = anchor.getAttribute('href') || anchor.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
     if (href.startsWith('#')) {
         const id = href.slice(1);
         if (id === '' || id.toLowerCase() === 'top') {
@@ -289,16 +290,23 @@ try {
     render();
     // The content's own extent: the bottom of everything rendered in the body, portals and absolutely positioned
     // elements included. The document's scroll height never drops below the iframe's viewport, so a widget
-    // measured that way could grow but never shrink. Reports are coalesced to one per animation frame.
+    // measured that way could grow but never shrink. What an element clips (a scrolling table, an overflow:hidden
+    // box) is not measured: the clipping element's own box bounds it. Reports are coalesced to one per animation frame.
     const measure = () => {
         let bottom = 0;
         let right = 0;
-        for (const element of document.body.querySelectorAll('*')) {
+        const visit = (element) => {
             const box = element.getBoundingClientRect();
-            if (box.width === 0 && box.height === 0) continue;
-            bottom = Math.max(bottom, box.bottom + window.scrollY);
-            right = Math.max(right, box.right + window.scrollX);
-        }
+            if (box.width !== 0 || box.height !== 0) {
+                bottom = Math.max(bottom, box.bottom + window.scrollY);
+                right = Math.max(right, box.right + window.scrollX);
+            }
+            const style = getComputedStyle(element);
+            // One clipped axis makes the other scroll too (CSS computes its 'visible' to 'auto').
+            if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return;
+            for (const child of element.children) visit(child);
+        };
+        for (const child of document.body.children) visit(child);
         notify('ui/notifications/size-changed', { width: Math.ceil(right), height: Math.ceil(bottom) });
     };
     let sizeFrame;

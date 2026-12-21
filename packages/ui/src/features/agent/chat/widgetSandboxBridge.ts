@@ -97,8 +97,10 @@ export interface WidgetBridgeHost {
     widgetUrl: string;
     hostContext(): WidgetHostContext;
     /**
-     * Asks the user whether to open the link, and opens it if they agree. Resolves to whether it opened.
-     * A widget cannot prove that the user chose a link, so only the user's answer in the host's own UI does.
+     * Asks the user whether to open the link, and opens it if they agree. Resolves to whether the user agreed, which
+     * is what the widget's request is answered with: a browser can still block the new tab, and the host cannot tell
+     * without giving the tab an opener. A widget cannot prove that the user chose a link, so only the user's answer
+     * in the host's own UI does.
      */
     openLink(url: string): Promise<boolean>;
     onSizeChanged(size: { width?: number; height: number }): void;
