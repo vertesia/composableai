@@ -12,8 +12,8 @@ if (!apikey) {
 
 // Initialize client
 const vertesia = new VertesiaClient({
-    storeUrl: process.env.ZENO_URL ? process.env.ZENO_URL : 'https://api.vertesia.io',
-    serverUrl: process.env.STUDIO_URL ? process.env.STUDIO_URL : 'https://api.vertesia.io',
+    storeUrl: process.env.ZENO_URL ? process.env.ZENO_URL : 'https://api.us1.vertesia.io',
+    serverUrl: process.env.STUDIO_URL ? process.env.STUDIO_URL : 'https://api.us1.vertesia.io',
     apikey,
 });
 
