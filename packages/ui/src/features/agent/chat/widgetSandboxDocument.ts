@@ -295,18 +295,23 @@ try {
     const measure = () => {
         let bottom = 0;
         let right = 0;
-        const visit = (element) => {
-            const box = element.getBoundingClientRect();
-            if (box.width !== 0 || box.height !== 0) {
-                bottom = Math.max(bottom, box.bottom + window.scrollY);
-                right = Math.max(right, box.right + window.scrollX);
-            }
+        // A fixed-position element (a menu, a dialog) escapes the clipping of its ancestors, so it is measured even
+        // inside a clipping element, and so is what it holds.
+        const visit = (element, clipped) => {
             const style = getComputedStyle(element);
+            const shown = !clipped || style.position === 'fixed';
+            if (shown) {
+                const box = element.getBoundingClientRect();
+                if (box.width !== 0 || box.height !== 0) {
+                    bottom = Math.max(bottom, box.bottom + window.scrollY);
+                    right = Math.max(right, box.right + window.scrollX);
+                }
+            }
             // One clipped axis makes the other scroll too (CSS computes its 'visible' to 'auto').
-            if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return;
-            for (const child of element.children) visit(child);
+            const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible';
+            for (const child of element.children) visit(child, !shown || clips);
         };
-        for (const child of document.body.children) visit(child);
+        for (const child of document.body.children) visit(child, false);
         notify('ui/notifications/size-changed', { width: Math.ceil(right), height: Math.ceil(bottom) });
     };
     let sizeFrame;

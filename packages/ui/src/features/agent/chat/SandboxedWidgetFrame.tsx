@@ -303,13 +303,13 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         if (pendingLink && document.activeElement === iframeRef.current) cancelLinkRef.current?.focus();
     }, [pendingLink]);
 
-    // A widget that failed or was removed takes its pending prompt with it.
+    const renderFailed = renderFailedCode !== undefined && renderFailedCode === code;
+    // A widget that failed, was hidden after a render error, or was removed takes its pending prompt with it.
     useEffect(() => {
-        if (failed) answerLink(false);
-    }, [failed, answerLink]);
+        if (failed || renderFailed) answerLink(false);
+    }, [failed, renderFailed, answerLink]);
 
     if (!srcDoc || failed) return <WidgetFallback code={code} />;
-    const renderFailed = renderFailedCode !== undefined && renderFailedCode === code;
 
     return (
         <div>

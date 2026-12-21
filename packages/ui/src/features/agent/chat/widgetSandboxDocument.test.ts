@@ -113,9 +113,10 @@ describe('buildWidgetSandboxDocument', () => {
 
     it('measures the rendered content, and lets a widget taller than the cap scroll', () => {
         const html = buildWidgetSandboxDocument({ widgetUrl, importMap: {}, baseUrl, styles: '' }) ?? '';
-        expect(html).toContain('for (const child of document.body.children) visit(child);');
-        // What a scrolling or hidden-overflow element clips does not count.
-        expect(html).toContain("if (style.overflowX !== 'visible' || style.overflowY !== 'visible') return;");
+        expect(html).toContain('for (const child of document.body.children) visit(child, false);');
+        // What a scrolling or hidden-overflow element clips does not count, but a fixed-position element does.
+        expect(html).toContain("const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible';");
+        expect(html).toContain("const shown = !clipped || style.position === 'fixed';");
         expect(html).not.toContain('document.documentElement.scrollHeight');
         expect(html).toContain('overflow-y:auto');
     });

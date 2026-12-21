@@ -242,6 +242,18 @@ describe('SandboxedWidgetFrame', () => {
         expect(container.querySelector('iframe')?.style.display).toBe('');
     });
 
+    it('declines a pending link prompt when a render error hides the widget', async () => {
+        const { posted, fromWidget } = renderFrame('{"a"');
+        fromWidget(initialized);
+        fromWidget(openLink(2));
+        expect(screen.getByRole('alertdialog')).toBeDefined();
+        fromWidget(renderError(1));
+        // The declined request is answered once its promise settles.
+        await act(async () => {});
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(posted).toHaveBeenCalledWith(expect.objectContaining({ id: 2, error: expect.anything() }), '*');
+    });
+
     it('ignores a render error about an input older than the latest', () => {
         const { container, iframe, fromWidget, rerender } = renderFrame('{"a"');
         fromWidget(initialized);
