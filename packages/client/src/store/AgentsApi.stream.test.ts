@@ -650,6 +650,33 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
     });
 
+    it('closes a continuation on a new terminal message even when a delivered one follows it in the batch', async () => {
+        const harness = createHarness();
+        const delivered = new DeliveredAgentMessages();
+        delivered.isNew({
+            type: AgentMessageType.UPDATE,
+            message: 'working',
+            workstream_id: 'main',
+            timestamp: 100_000,
+            seq: 3,
+            workflow_run_id: AGENT_RUN_ID,
+        });
+        harness.setHistory([
+            { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 100_000, seq: 4 },
+            { t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 100_000, seq: 3 },
+        ]);
+        const received: string[] = [];
+        const result = await harness.client.agents.streamMessages(
+            AGENT_RUN_ID,
+            (message) => received.push(message.message),
+            undefined,
+            undefined,
+            { resume: { delivered } },
+        );
+        expect(result).toBeNull();
+        expect(received).toEqual(['done']);
+    });
+
     it('warns on every polling failure instead of failing silently', async () => {
         const harness = createHarness();
         harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 1000 }]);

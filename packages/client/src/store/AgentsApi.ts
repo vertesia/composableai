@@ -653,20 +653,16 @@ export class AgentsApi extends ApiTopic {
                 options?.onHistoryLoaded?.(
                     options?.resume ? historical.filter((message) => !delivered.has(message)) : historical,
                 );
+                // Whether the last message this read delivered ends the run. Messages delivered before (by the read this
+                // one continues) are neither repeated nor counted: one placed after a new terminal message in the batch
+                // (equal timestamps are returned newest first) must not keep the stream open.
                 let shouldCloseAfterHistory = false;
-                for (let index = 0; index < historical.length; index++) {
-                    const msg = historical[index];
+                for (const msg of historical) {
                     if (isClosed) break;
-                    const isLast = index === historical.length - 1;
-                    // Delivered before (by the read this one continues): neither repeated nor allowed to end the stream.
-                    if (!isNewDelivery(msg)) {
-                        if (isLast) shouldCloseAfterHistory = false;
-                        continue;
-                    }
+                    if (!isNewDelivery(msg)) continue;
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) break;
-
-                    shouldCloseAfterHistory = isLast && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
+                    shouldCloseAfterHistory = shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
                 }
                 if (shouldCloseAfterHistory) {
                     exit(null);
