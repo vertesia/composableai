@@ -43,8 +43,10 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
     const [failed, setFailed] = useState(false);
     const { client } = useUserSession();
     const browserFileUrl = useBrowserFileUrl(client.files, source ?? object?.content?.source ?? url);
-    const [imageUrl, setImageUrl] = useState<string | undefined>(url);
-    const [isLoading, setIsLoading] = useState<boolean>(!url && (!!source || !!object));
+    // A download ticket is fetched with the user's credential in the effect below, never as an <img> src.
+    const directUrl = url && !client.files.isAuthenticatedDownloadUrl?.(url) ? url : undefined;
+    const [imageUrl, setImageUrl] = useState<string | undefined>(directUrl);
+    const [isLoading, setIsLoading] = useState<boolean>(!directUrl && (!!url || !!source || !!object));
     // The text of an SVG object, shown live, unless it turned out not to be showable that way.
     const [svg, setSvg] = useState<string>();
     const [svgUnusable, setSvgUnusable] = useState(false);
