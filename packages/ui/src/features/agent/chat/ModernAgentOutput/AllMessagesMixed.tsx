@@ -1267,7 +1267,8 @@ function getAgentMessageRenderKey(message: AgentMessage, prefix = 'message'): st
     }
     const details = getDetailsRecord(message);
     const detailIdentity = getStableDetailIdentity(details);
-    const contentIdentity = compactInlineText(getMessageText(message), 96);
+    // The whole text, not a display excerpt: two messages of one millisecond whose texts share a prefix stay apart.
+    const contentIdentity = getMessageText(message);
 
     return [
         prefix,

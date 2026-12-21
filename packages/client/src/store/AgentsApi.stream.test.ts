@@ -574,7 +574,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
         const delivered = new DeliveredAgentMessages();
         const abortFirst = new AbortController();
         void first.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortFirst.signal, {
-            resume: { delivered, after: 0 },
+            resume: { delivered },
         });
         await settle();
         FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', ts: startedAt + 1_000, seq: 1 });
@@ -585,7 +585,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
         const second = createHarness();
         const abortSecond = new AbortController();
         void second.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abortSecond.signal, {
-            resume: { delivered, after: startedAt + 1_000 },
+            resume: { delivered },
         });
         await settle();
         expect(second.historySince()).toBeGreaterThanOrEqual(startedAt - 1);
@@ -627,6 +627,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
         });
         harness.setHistory([{ t: AgentMessageType.RESTARTING, m: 'restarting', w: 'main', ts: 99_000 }, oldComplete]);
         const received: string[] = [];
+        const loaded: string[] = [];
         let settled = false;
         const abort = new AbortController();
         const done = harness.client.agents.streamMessages(
@@ -634,7 +635,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
             (message) => received.push(message.message),
             undefined,
             abort.signal,
-            { resume: { delivered, after: 100_000 } },
+            { resume: { delivered }, onHistoryLoaded: (messages) => loaded.push(...messages.map((m) => m.message)) },
         );
         void done.then(() => {
             settled = true;
@@ -642,6 +643,8 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await settle();
         expect(harness.historySince()).toBe(40_000);
         expect(received).toEqual(['restarting']);
+        // The history callback gets only what this continuation had not delivered.
+        expect(loaded).toEqual(['restarting']);
         expect(settled).toBe(false);
         abort.abort();
         await settle();

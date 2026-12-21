@@ -658,7 +658,6 @@ describe('useAgentStream', () => {
         // No caller floor: the reconnect reads the overlap before the last delivered stored message, with the SDK's
         // record of what it delivered, instead of clamping at that message.
         expect(streamMessages.mock.calls[1][2]).toBeUndefined();
-        expect(streamMessages.mock.calls[1][4]?.resume?.after).toBe(1_000);
         expect(streamMessages.mock.calls[1][4]?.resume?.delivered).toBeDefined();
 
         await waitFor(() => {
@@ -1003,6 +1002,30 @@ describe('useAgentStream', () => {
 
         await waitFor(() => {
             expect([...result.current.streamingMessages.keys()]).toEqual(['run-a-activity-7']);
+        });
+    });
+
+    it('does not append a stored chunk a resume reads again to the streamed text', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages = vi.fn(async (_id: string, onMessage?: (message: AgentMessage) => void) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const { result } = renderHook(() => useAgentStream(createClient(streamMessages), 'agent-run-1'));
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+        const chunk = {
+            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'once'),
+            seq: 5,
+            details: { streaming_id: 'answer', streaming_id_scope: 'workflow_run' as const, is_final: false },
+        };
+        act(() => {
+            onStreamMessage?.(chunk);
+            onStreamMessage?.({ ...chunk });
+        });
+        await waitFor(() => {
+            expect(result.current.streamingMessages.get('answer')?.text).toBe('once');
         });
     });
 

@@ -1,12 +1,10 @@
 import { ApiTopic, type ClientBase, type IRequestParams } from '@vertesia/api-fetch-client';
 import {
     type ActiveWorkstreamsQueryResult,
-    AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentArtifactContentResponse,
     type AgentArtifactUrlResponse,
     type AgentEvent,
     type AgentMessage,
-    AgentMessageType,
     type AgentRun,
     type AgentRunDetailsStreamEvent,
     type AgentRunFeedbackPayload,
@@ -90,13 +88,13 @@ export interface AgentRunStreamMessagesOptions {
     onHistoryLoaded?: (messages: AgentMessage[]) => void;
     onHistoryError?: (error: unknown) => void;
     /**
-     * Continue a previous read of the same run, such as a reconnect after a restart: the messages it delivered, and
-     * the newest stored timestamp it delivered. The read starts the resume overlap before that timestamp and drops
-     * what the record holds, so it neither repeats messages nor misses one stored late. It never reads before the
-     * record's `floor`, where the first read started. The record is updated in place; pass the same one to the next
-     * continuation. With `after: 0` it starts a new read that keeps its record there.
+     * Continue a previous read of the same run, such as a reconnect after a restart, from the record of what it
+     * delivered. The read starts the resume overlap before the newest message the record holds and drops what the
+     * record holds, so it neither repeats messages nor misses one stored late; `onHistoryLoaded` receives only what was
+     * not delivered. It never reads before the record's `floor`, where the first read started. The record is updated
+     * in place; pass the same one to the next continuation.
      */
-    resume?: { delivered: DeliveredAgentMessages; after: number };
+    resume?: { delivered: DeliveredAgentMessages };
 }
 
 /**
@@ -413,9 +411,9 @@ export class AgentsApi extends ApiTopic {
         });
 
         let reconnectAttempts = 0;
-        // The newest timestamp of a stored message delivered (never a streaming chunk's, which is the reader's clock).
-        let lastMessageTimestamp = Math.max(since || 0, options?.resume?.after || 0);
-        // The messages handed to the caller within the resume overlap. A resume (an SSE reconnect, or a poll) reads
+        // The messages handed to the caller within the resume overlap, and the newest timestamp among them (never a
+        // chunk's the server did not store, which is the reader's clock): every read, live, polled or continued,
+        // resumes from it. A resume (an SSE reconnect, or a poll) reads
         // from AGENT_MESSAGE_RESUME_OVERLAP_MS before the newest timestamp delivered, so that a message stored late
         // with an older timestamp is not skipped, and this record drops what that read returns again. It also keeps a
         // terminal message delivered before from ending the stream a second time.
@@ -426,25 +424,19 @@ export class AgentsApi extends ApiTopic {
         // before the reader started, such as a previous attempt's terminal message, so no read can replay it and end
         // the stream; everything after it was either delivered (and is in the record) or is read again by the overlap.
         delivered.floor = Math.max(delivered.floor, since || 0);
-        // The overlap only re-reads around messages already delivered.
-        let deliveredStored = (options?.resume?.after ?? 0) > 0;
         /** The `since` a resume reads from: the overlap before the newest timestamp delivered, never below the floor. */
         const resumeSince = (): number | undefined => {
-            const overlap = deliveredStored ? AGENT_MESSAGE_RESUME_OVERLAP_MS : 0;
-            const from = Math.max(delivered.floor, lastMessageTimestamp - overlap);
+            const from = delivered.resumeSince();
             // A read from `from` returns only timestamps above it, which cannot repeat what the record forgets.
             delivered.prune(from);
             if (from > 0) return from;
             // The server replays the GET-to-SSE handoff gap only for a positive `since`: once a cursor exists, keep one.
-            return lastMessageTimestamp > 0 ? 1 : undefined;
+            return delivered.newest > 0 ? 1 : undefined;
         };
         /** Records a message; false when it was delivered before. Keeps the record within the overlap. */
         const isNewDelivery = (msg: AgentMessage): boolean => {
             if (!delivered.isNew(msg)) return false;
-            if (msg.type !== AgentMessageType.STREAMING_CHUNK && msg.timestamp) deliveredStored = true;
-            if (delivered.size > DELIVERED_PRUNE_THRESHOLD) {
-                delivered.prune(lastMessageTimestamp - AGENT_MESSAGE_RESUME_OVERLAP_MS);
-            }
+            if (delivered.size > DELIVERED_PRUNE_THRESHOLD) delivered.pruneOutsideOverlap();
             return true;
         };
         const historyFetchStartedAt = Date.now();
@@ -560,7 +552,6 @@ export class AgentsApi extends ApiTopic {
                     if (isStale()) return;
                     // Read again within the overlap: delivered already. A terminal one ended nothing new.
                     if (!isNewDelivery(msg)) continue;
-                    lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) return;
                     if (shouldCloseAgentRunStream(msg, id, options?.closeOnIdle)) {
@@ -658,7 +649,10 @@ export class AgentsApi extends ApiTopic {
             if (!isClosed) {
                 // A continuation reads from the overlap before what it delivered; a new read from the caller's `since`.
                 const historical = await this.retrieveMessages(id, options?.resume ? resumeSince() : since);
-                options?.onHistoryLoaded?.(historical);
+                // A continuation's history holds the overlap it reads again: the caller gets what it has not had.
+                options?.onHistoryLoaded?.(
+                    options?.resume ? historical.filter((message) => !delivered.has(message)) : historical,
+                );
                 let shouldCloseAfterHistory = false;
                 for (let index = 0; index < historical.length; index++) {
                     const msg = historical[index];
@@ -669,7 +663,6 @@ export class AgentsApi extends ApiTopic {
                         if (isLast) shouldCloseAfterHistory = false;
                         continue;
                     }
-                    lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
                     if (onMessage) onMessage(msg, exit);
                     if (isClosed) break;
 
@@ -686,15 +679,13 @@ export class AgentsApi extends ApiTopic {
                 console.warn('Failed to fetch historical messages, continuing with SSE:', err);
             }
         }
-        if (!isClosed && lastMessageTimestamp <= 0) {
+        if (!isClosed && delivered.newest <= 0 && delivered.floor <= 0) {
             // The server only replays the GET-to-SSE handoff gap when `since > 0`.
             // New runs often have no history yet, so use the GET start time as the
             // cursor to avoid dropping messages emitted before the SSE subscription
             // is active.
-            // A continuation that has delivered nothing yet keeps reading from its floor. A first read with no history
-            // starts here, which becomes the floor of every later read of the record.
-            lastMessageTimestamp = delivered.floor > 0 ? delivered.floor : Math.max(1, historyFetchStartedAt - 1);
-            delivered.floor = lastMessageTimestamp;
+            // A first read with no history starts here, which becomes the floor of every later read of the record.
+            delivered.floor = Math.max(1, historyFetchStartedAt - 1);
         }
 
         // 2. Connect to SSE for real-time updates
@@ -756,11 +747,6 @@ export class AgentsApi extends ApiTopic {
                         // The stream replays the overlap after a (re)connect: drop what was delivered, and never let a
                         // terminal message delivered before end the stream again.
                         if (!isNewDelivery(agentMessage)) return;
-                        // Only a stored message's own timestamp moves the resume position: a chunk has none, and the
-                        // reader's clock may be behind the server's, which would move a later read backwards.
-                        if (compactMessage.ts && agentMessage.type !== AgentMessageType.STREAMING_CHUNK) {
-                            lastMessageTimestamp = Math.max(lastMessageTimestamp, compactMessage.ts);
-                        }
 
                         if (onMessage) onMessage(agentMessage, exit);
 

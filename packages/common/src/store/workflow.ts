@@ -335,13 +335,17 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
     // A chunk without one was never stored, so no read returns it again; its timestamp may be the reader's clock, and
     // two identical chunks in one millisecond are two chunks.
     if (message.type === AgentMessageType.STREAMING_CHUNK) return undefined;
-    return `${message.timestamp}:${message.type}:${message.workstream_id || 'main'}:${message.message}`;
+    // A tuple, so no workstream or text can make two different messages read as one.
+    return JSON.stringify([message.timestamp, message.type, message.workstream_id || 'main', message.message]);
 }
 
 /**
  * The messages a reader has delivered within the resume overlap, by `agentMessageIdentity`. `isNew` records a message
  * and says whether it was not delivered before; `prune(since)` forgets those a read from `since` (which returns
  * timestamps above it) cannot return again.
+ *
+ * `newest` is the newest timestamp of a message it recorded, the position every read of the record resumes from
+ * (`resumeSince`), whatever delivered it: the live stream, a poll, or a history read.
  *
  * `floor` is where the read this record belongs to started: the caller's `since`, or the point it began from when it
  * had no history to start from. A read that continues the record never reads before it, so it cannot replay what came
@@ -350,13 +354,34 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
 export class DeliveredAgentMessages {
     private readonly delivered = new Map<string, number>();
     floor = 0;
+    newest = 0;
 
     isNew(message: AgentMessage): boolean {
         const identity = agentMessageIdentity(message);
         if (identity === undefined) return true;
         if (this.delivered.has(identity)) return false;
         this.delivered.set(identity, message.timestamp);
+        if (message.timestamp > this.newest) this.newest = message.timestamp;
         return true;
+    }
+
+    /** Whether this message was recorded, without recording it. */
+    has(message: AgentMessage): boolean {
+        const identity = agentMessageIdentity(message);
+        return identity !== undefined && this.delivered.has(identity);
+    }
+
+    /**
+     * The `since` a read continuing this record starts from: the resume overlap before the newest message it recorded,
+     * never before its floor. The floor alone while it recorded nothing.
+     */
+    resumeSince(): number {
+        return this.newest > 0 ? Math.max(this.floor, this.newest - AGENT_MESSAGE_RESUME_OVERLAP_MS) : this.floor;
+    }
+
+    /** Forgets what no read continuing this record can return again. */
+    pruneOutsideOverlap(): void {
+        this.prune(this.newest - AGENT_MESSAGE_RESUME_OVERLAP_MS);
     }
 
     /**

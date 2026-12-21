@@ -160,11 +160,36 @@ function isNewerSnapshot(message: AgentMessage, applied: AgentMessage | undefine
 /** Past this size the record of delivered messages forgets those older than the resume overlap. */
 const DELIVERED_PRUNE_THRESHOLD = 1000;
 
+/**
+ * Inserts a batch, such as a history read, in one copy of the timeline, with the identities of what it holds indexed
+ * once: a long run's history is tens of thousands of messages.
+ */
+function insertTimelineMessages(prev: AgentMessage[], messages: AgentMessage[]): AgentMessage[] {
+    const known = new Set<string>();
+    for (const message of prev) {
+        const identity = agentMessageIdentity(message);
+        if (identity !== undefined) known.add(identity);
+    }
+    let next = prev;
+    for (const message of messages) {
+        const identity = agentMessageIdentity(message);
+        if (identity !== undefined && known.has(identity)) continue;
+        if (next === prev) next = [...prev];
+        next = insertTimelineMessageInto(next, message);
+        if (identity !== undefined) known.add(identity);
+    }
+    return next;
+}
+
 function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
     if (isInTimeline(prev, message)) {
         return prev;
     }
+    return insertTimelineMessageInto([...prev], message);
+}
 
+/** Inserts a message the timeline does not hold into `next`, which it may modify, and returns the timeline. */
+function insertTimelineMessageInto(timeline: AgentMessage[], message: AgentMessage): AgentMessage[] {
     // For acked server messages, replace the matching optimistic version.
     if (
         !message.details?._optimistic &&
@@ -174,7 +199,7 @@ function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): Age
         const consumedMessage = ack ? withDeliveryStatus(message, 'consumed') : message;
 
         if (ack) {
-            const next = prev.filter(
+            const next = timeline.filter(
                 (m) =>
                     !(
                         (m.type === message.type || isUserStoppedMessage(m)) &&
@@ -188,7 +213,7 @@ function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): Age
 
         if (message.type === AgentMessageType.QUESTION) {
             // Legacy fallback for older workflow echoes that predate `details.ack`.
-            const matchingOptimistic = prev.filter(
+            const matchingOptimistic = timeline.filter(
                 (m) =>
                     m.type === AgentMessageType.QUESTION &&
                     m.details?._optimistic &&
@@ -196,16 +221,15 @@ function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): Age
                     (m.workstream_id ?? 'main') === (message.workstream_id ?? 'main'),
             );
             if (matchingOptimistic.length === 1) {
-                const next = prev.filter((m) => m !== matchingOptimistic[0]);
+                const next = timeline.filter((m) => m !== matchingOptimistic[0]);
                 insertMessageInTimeline(next, message);
                 return next;
             }
         }
     }
 
-    const next = [...prev];
-    insertMessageInTimeline(next, message);
-    return next;
+    insertMessageInTimeline(timeline, message);
+    return timeline;
 }
 
 function getStreamingChunkKey(message: AgentMessage): string | undefined {
@@ -276,17 +300,13 @@ export function useAgentStream(
     // can be distinguished from switching to a different conversation.
     const prevAgentRunIdRef = useRef<string | null>(null);
 
-    // Highest message timestamp delivered so far. On a same-run reconnect this is passed
-    // as the `since` cursor so the history replay excludes the previous run's terminal
-    // (COMPLETE/TERMINATED) message — otherwise streamMessages would treat that stale
-    // event as stream-ending and close before the restarted run's reply arrives.
-    const lastDeliveredTsRef = useRef(0);
     // The messages delivered within the resume overlap. The client reads that minute again when it resumes, so a
     // message is a replay when it was delivered before, not when its timestamp is behind the cursor: a message stored
     // late with an older timestamp is new.
     const deliveredRef = useRef(new DeliveredAgentMessages());
     // The SDK's own record of what it delivered, kept across a reconnect of the same run so the new read starts the
-    // resume overlap before the last delivered message and drops what it already delivered. Separate from
+    // resume overlap before the last delivered message and drops what it already delivered. It is the one resume
+    // position of the run: the SDK moves it whether a message came live, from a poll, or from a history read. Separate from
     // `deliveredRef`: the SDK records a message before handing it over, which here would make every message a replay.
     const streamDeliveredRef = useRef(new DeliveredAgentMessages());
     // The file-processing snapshot last applied, so that an older one delivered late never rolls the file state back.
@@ -337,7 +357,7 @@ export function useAgentStream(
             streamingCount: streamingMessages.size,
             initialHistoryStatus,
             isCompleted,
-            lastDeliveredTs: lastDeliveredTsRef.current,
+            lastDeliveredTs: deliveredRef.current.newest,
             first: summarizeMessage(messages[0]),
             last: summarizeMessage(messages[messages.length - 1]),
         });
@@ -362,7 +382,6 @@ export function useAgentStream(
             setWorkflowRunId(null);
             setStreamingMessages(new Map());
             setServerFileUpdates(new Map());
-            lastDeliveredTsRef.current = 0;
             deliveredRef.current = new DeliveredAgentMessages();
             streamDeliveredRef.current = new DeliveredAgentMessages();
             appliedFileSnapshotRef.current = undefined;
@@ -375,7 +394,7 @@ export function useAgentStream(
         // attempt's terminal message cannot end the new stream. A new conversation fetches the full history.
         const since = undefined;
         const isContinuation = !isNewConversation;
-        const resume = { delivered: streamDeliveredRef.current, after: lastDeliveredTsRef.current };
+        const resume = { delivered: streamDeliveredRef.current };
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
@@ -424,10 +443,10 @@ export function useAgentStream(
                     const isReplay = Boolean(
                         message.timestamp &&
                             (!deliveredRef.current.isNew(message) ||
-                                message.timestamp <= lastDeliveredTsRef.current - AGENT_MESSAGE_RESUME_OVERLAP_MS),
+                                message.timestamp <= deliveredRef.current.newest - AGENT_MESSAGE_RESUME_OVERLAP_MS),
                     );
                     if (deliveredRef.current.size > DELIVERED_PRUNE_THRESHOLD) {
-                        deliveredRef.current.prune(lastDeliveredTsRef.current - AGENT_MESSAGE_RESUME_OVERLAP_MS);
+                        deliveredRef.current.pruneOutsideOverlap();
                     }
                     // Only forward genuinely new deliveries so onMessage consumers
                     // never treat replayed events as fresh ones.
@@ -445,19 +464,11 @@ export function useAgentStream(
                         source: message.details?.source,
                     });
 
-                    // Advance the reconnect cursor past every delivered stored message. A streaming chunk's timestamp is
-                    // this browser's clock, which may be ahead of the server's.
-                    if (
-                        message.type !== AgentMessageType.STREAMING_CHUNK &&
-                        message.timestamp &&
-                        message.timestamp > lastDeliveredTsRef.current
-                    ) {
-                        lastDeliveredTsRef.current = message.timestamp;
-                    }
-
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
                     if (message.type === AgentMessageType.STREAMING_CHUNK) {
+                        // A stored chunk read again by a resume is already in the streamed text.
+                        if (isReplay) return;
                         const details = message.details as Common.StreamingChunkDetails;
                         const streamKey = getStreamingChunkKey(message);
                         if (!streamKey) return;
@@ -567,12 +578,7 @@ export function useAgentStream(
                         // A continuation is not hydration: the SDK hands over only what this run has not delivered, such
                         // as a message recovered in the overlap, and that must reach onMessage, so it is not marked here.
                         for (const message of historical) {
-                            if (!isContinuation) {
-                                if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
-                                    lastDeliveredTsRef.current = message.timestamp;
-                                }
-                                deliveredRef.current.isNew(message);
-                            }
+                            if (!isContinuation) deliveredRef.current.isNew(message);
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {
@@ -605,9 +611,7 @@ export function useAgentStream(
                         });
                         setInitialHistoryStatus(historical.length > 0 ? 'has_messages' : 'empty');
                         if (timelineMessages.length > 0) {
-                            setMessages((prev) =>
-                                timelineMessages.reduce((next, message) => insertTimelineMessage(next, message), prev),
-                            );
+                            setMessages((prev) => insertTimelineMessages(prev, timelineMessages));
                         }
                     },
                     onHistoryError: (error) => {

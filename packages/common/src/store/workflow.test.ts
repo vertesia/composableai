@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentMessage,
     AgentMessageType,
     agentMessageIdentity,
@@ -670,6 +671,10 @@ describe('agentMessageIdentity', () => {
     it('names a message without a seq by its content, and a streaming chunk not at all', () => {
         expect(agentMessageIdentity(message({}))).toBe(agentMessageIdentity(message({})));
         expect(agentMessageIdentity(message({ message: 'other' }))).not.toBe(agentMessageIdentity(message({})));
+        // A separator inside the workstream or the text cannot make two messages one.
+        expect(agentMessageIdentity(message({ workstream_id: 'a:b', message: 'c' }))).not.toBe(
+            agentMessageIdentity(message({ workstream_id: 'a', message: 'b:c' })),
+        );
         expect(agentMessageIdentity(message({ timestamp: 0, type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
         // A chunk the reader filled a timestamp in for (its own clock) is still not a stored message.
         expect(agentMessageIdentity(message({ type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
@@ -691,6 +696,21 @@ describe('agentMessageIdentity', () => {
         delivered.prune(1_000);
         expect(delivered.size).toBe(1);
         expect(delivered.isNew(message({ seq: 2, timestamp: 5_000 }))).toBe(false);
+    });
+
+    it('resumes from the overlap before the newest message it recorded, never below its floor', () => {
+        const delivered = new DeliveredAgentMessages();
+        delivered.floor = 50_000;
+        expect(delivered.resumeSince()).toBe(50_000);
+        delivered.isNew(message({ seq: 1, timestamp: 100_000 }));
+        delivered.isNew(message({ seq: 2, timestamp: 90_000 }));
+        expect(delivered.newest).toBe(100_000);
+        expect(delivered.resumeSince()).toBe(50_000);
+        delivered.isNew(message({ seq: 3, timestamp: 200_000 }));
+        expect(delivered.resumeSince()).toBe(200_000 - AGENT_MESSAGE_RESUME_OVERLAP_MS);
+        // A chunk the server never stored does not move it.
+        delivered.isNew(message({ type: AgentMessageType.STREAMING_CHUNK, timestamp: 900_000 }));
+        expect(delivered.newest).toBe(200_000);
     });
 
     it('prunes from the oldest entry and stops at the first one still in the window', () => {
