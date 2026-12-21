@@ -30,19 +30,10 @@ class FakeEventSource {
         this.readyState = FakeEventSource.CLOSED;
     }
 
-    readonly listeners = new Map<string, ((event: MessageEvent) => void)[]>();
-
-    addEventListener(type: string, listener: (event: MessageEvent) => void) {
-        this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
-    }
+    addEventListener() {}
     removeEventListener() {}
     dispatchEvent() {
         return true;
-    }
-
-    /** A named SSE event, such as the server's `stream` description or its `end`. */
-    emitEvent(type: string, data: unknown) {
-        for (const listener of this.listeners.get(type) ?? []) listener({ data: JSON.stringify(data) } as MessageEvent);
     }
 
     fail() {
@@ -66,10 +57,6 @@ interface Harness {
     /** Replaces the run-status response; a thrown error carrying `status` models an HTTP error response. */
     setRunHandler: (handler: () => Promise<{ status: string }>) => void;
     issuedTokens: string[];
-    /** `ended` in the history and poll responses; undefined (the default) answers as a server without it. */
-    setEnded: (history: boolean | undefined, poll?: boolean) => void;
-    /** `include_ended` of every GET /updates call. */
-    includeEnded: (string | null)[];
 }
 
 function createHarness(): Harness {
@@ -79,29 +66,23 @@ function createHarness(): Harness {
     let runStatus = 'running';
     let runHandler: (() => Promise<{ status: string }>) | undefined;
     let historyServed = false;
-    let historyEnded: boolean | undefined;
-    let pollEnded: boolean | undefined;
-    const includeEnded: (string | null)[] = [];
-    const withEnded = (messages: CompactMessage[], ended: boolean | undefined) =>
-        ended === undefined ? { messages } : { messages, ended };
     const pollSince: number[] = [];
     const issuedTokens: string[] = [];
 
     const fetchMock = vi.fn(async (input: Request | string) => {
         const url = new URL(typeof input === 'string' ? input : input.url);
         if (url.pathname.endsWith('/updates')) {
-            includeEnded.push(url.searchParams.get('include_ended'));
             if (!historyServed) {
                 historyServed = true;
                 const since = url.searchParams.get('since');
                 historySince = since === null ? null : Number(since);
                 if (history === 'error') return Response.json({ error: 'unavailable' }, { status: 500 });
-                return Response.json(withEnded(history, historyEnded));
+                return Response.json({ messages: history });
             }
             const since = Number(url.searchParams.get('since') ?? 0);
             pollSince.push(since);
             try {
-                return Response.json(withEnded(await pollResponse(since), pollEnded));
+                return Response.json({ messages: await pollResponse(since) });
             } catch (err) {
                 // A thrown error carrying `status` models an HTTP error response (e.g. 404).
                 const status = (err as { status?: unknown }).status;
@@ -155,11 +136,6 @@ function createHarness(): Harness {
         setRunHandler: (handler) => {
             runHandler = handler;
         },
-        setEnded: (history, poll) => {
-            historyEnded = history;
-            pollEnded = poll;
-        },
-        includeEnded,
     };
 }
 
@@ -666,9 +642,12 @@ describe('AgentsApi.streamMessages reconnection', () => {
         const harness = createHarness();
         harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
         let polls = 0;
+        let slowNext = false;
         harness.setPollResponse(async () => {
             polls++;
-            if (polls === 1) return [];
+            // Reconnects read too (their catch-up), and so does the SSE retry: only the poll after them is slow.
+            if (!slowNext) return [];
+            slowNext = false;
             // This read outlives its polling session: SSE is retried while it is in flight.
             await new Promise((resolve) => setTimeout(resolve, 70_000));
             return [{ t: AgentMessageType.UPDATE, m: 'stale poll', ts: 150_000 }];
@@ -683,7 +662,8 @@ describe('AgentsApi.streamMessages reconnection', () => {
         );
         await settle();
         for (let i = 0; i < 11; i++) await failCurrentConnection();
-        // The second poll starts, then the SSE retry ends the polling session before it resolves.
+        slowNext = true;
+        // The next poll starts, then the SSE retry ends the polling session before it resolves.
         await settle(80_000);
         expect(polls).toBeGreaterThanOrEqual(2);
         expect(received).toEqual(['history']);
@@ -695,9 +675,11 @@ describe('AgentsApi.streamMessages reconnection', () => {
         const harness = createHarness();
         harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 100_000 }]);
         let polls = 0;
+        let slowNext = false;
         harness.setPollResponse(async () => {
             polls++;
-            if (polls === 1) return [];
+            if (!slowNext) return [];
+            slowNext = false;
             await new Promise((resolve) => setTimeout(resolve, 70_000));
             throw Object.assign(new Error('Not Found'), { status: 404 });
         });
@@ -708,6 +690,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
         });
         await settle();
         for (let i = 0; i < 11; i++) await failCurrentConnection();
+        slowNext = true;
         await settle(80_000);
         expect(polls).toBeGreaterThanOrEqual(2);
         // The replacement SSE connection stays open: the 404 answered a read of an ended polling session.
@@ -1010,34 +993,9 @@ describe('AgentsApi.streamMessages reconnection', () => {
             await failCurrentConnection();
         }
         harness.setRunStatus('completed');
-        // The status check sees the end; one more poll reads what the run stored before it ended, then closes.
-        await settle(6000);
         await settle(6000);
 
         await expect(done).resolves.toBeNull();
-    });
-
-    it('closes on a terminal run status only after a read that succeeds', async () => {
-        const harness = createHarness();
-        let failReads = false;
-        harness.setPollResponse(() => {
-            if (failReads) throw new Error('unavailable');
-            return [];
-        });
-        const settled = vi.fn();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID).then(settled);
-        await settle();
-        for (let i = 0; i < 11; i++) await failCurrentConnection();
-        harness.setRunStatus('completed');
-        failReads = true;
-        await settle(5000);
-        await settle(5000);
-        expect(settled).not.toHaveBeenCalled();
-
-        failReads = false;
-        await settle(6000);
-        expect(settled).toHaveBeenCalledWith(null);
-        await done;
     });
 
     it.each([
@@ -1143,7 +1101,7 @@ describe('AgentsApi.streamMessages reconnection', () => {
     });
 });
 
-describe('AgentsApi.streamMessages with a server that decides the end of the run', () => {
+describe('AgentsApi.streamMessages across a restart of the run', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         FakeEventSource.instances = [];
@@ -1160,225 +1118,146 @@ describe('AgentsApi.streamMessages with a server that decides the end of the run
         vi.useRealTimers();
     });
 
-    const complete: CompactMessage = {
-        t: AgentMessageType.COMPLETE,
-        m: 'done',
-        w: 'main',
-        ts: 5_000,
-        seq: 4,
-        d: { workflow_run_id: 'attempt-1' },
-    };
-    const untaggedComplete: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 5_000, seq: 4 };
+    // The previous attempt's end, and the marker the restart stores right after it.
+    const working: CompactMessage = { t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 3 };
+    const oldEnd: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'old end', w: 'main', ts: 20_000, seq: 4 };
+    const marker: CompactMessage = { t: AgentMessageType.RESTARTING, m: 'Restarting', w: 'main', ts: 20_001, seq: 5 };
 
-    it('asks the server whether the run ended', async () => {
-        const harness = createHarness();
+    function stream(harness: Harness) {
+        const settled = vi.fn();
         const abort = new AbortController();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal);
-        await settle();
-        expect(harness.includeEnded).toEqual(['true']);
-        abort.abort();
-        await done;
-    });
-
-    it("does not close on a terminal message, which can be an earlier attempt's, until the end event", async () => {
-        const harness = createHarness();
         const received: string[] = [];
-        const settled = vi.fn();
         const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, (message) => received.push(message.message))
+            .streamMessages(AGENT_RUN_ID, (message) => received.push(message.message), undefined, abort.signal)
             .then(settled);
-        await settle();
-        const sse = FakeEventSource.instances[0];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit(complete);
-        await settle();
-        expect(received).toEqual(['done']);
-        expect(settled).not.toHaveBeenCalled();
+        const stop = async () => {
+            abort.abort();
+            await done;
+        };
+        return { settled, received, done, stop };
+    }
 
-        sse.emit({ t: AgentMessageType.ANSWER, m: 'the restarted attempt', w: 'main', ts: 6_000, seq: 5 });
-        sse.emitEvent('end', { run_id: AGENT_RUN_ID });
+    it('keeps reading after a history that holds the previous end and then the marker', async () => {
+        const harness = createHarness();
+        harness.setHistory([working, oldEnd, marker]);
+        const read = stream(harness);
         await settle();
-        expect(settled).toHaveBeenCalledWith(null);
-        expect(received).toEqual(['done', 'the restarted attempt']);
-        await done;
+        expect(read.received).toEqual(['working', 'old end', 'Restarting']);
+        expect(read.settled).not.toHaveBeenCalled();
+        expect(FakeEventSource.instances).toHaveLength(1);
+        await read.stop();
     });
 
-    it('still closes on a terminal message from a server that does not send the end event', async () => {
+    it('still closes after a history that ends on a terminal message', async () => {
         const harness = createHarness();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID);
+        harness.setHistory([working, oldEnd]);
+        const read = stream(harness);
         await settle();
-        FakeEventSource.instances[0].emit(complete);
-        await expect(done).resolves.toBeNull();
-    });
-
-    it('closes on a terminal message that names no attempt, which the server cannot confirm', async () => {
-        const harness = createHarness();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID);
-        await settle();
-        const sse = FakeEventSource.instances[0];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit(untaggedComplete);
-        await expect(done).resolves.toBeNull();
-    });
-
-    it('does not close on an untagged terminal message at or before where an SSE reconnect resumed', async () => {
-        const harness = createHarness();
-        const settled = vi.fn();
-        const abort = new AbortController();
-        const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
-            .then(settled);
-        await settle();
-        FakeEventSource.instances[0].emitEvent('stream', { end_event: true });
-        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 5 });
-        await failCurrentConnection();
-        const sse = FakeEventSource.instances[1];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit(untaggedComplete);
-        await settle();
-        expect(settled).not.toHaveBeenCalled();
-        abort.abort();
-        await done;
-    });
-
-    it('does not close on an IDLE at or before where an SSE reconnect resumed, even for closeOnIdle', async () => {
-        const harness = createHarness();
-        const settled = vi.fn();
-        const abort = new AbortController();
-        const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal, { closeOnIdle: true })
-            .then(settled);
-        await settle();
-        FakeEventSource.instances[0].emitEvent('stream', { end_event: true });
-        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 5 });
-        await failCurrentConnection();
-        const sse = FakeEventSource.instances[1];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit({ t: AgentMessageType.IDLE, m: 'Waiting for your command...', w: 'main', ts: 1_000, seq: 2 });
-        await settle();
-        expect(settled).not.toHaveBeenCalled();
-        abort.abort();
-        await done;
-    });
-
-    it("closes on an unconfirmed end after the run's terminal message, by the reader's own rule", async () => {
-        const harness = createHarness();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID);
-        await settle();
-        const sse = FakeEventSource.instances[0];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit(complete);
-        await settle();
-        sse.emitEvent('end', { run_id: AGENT_RUN_ID, confirmed: false });
-        await expect(done).resolves.toBeNull();
-    });
-
-    it('reconnects after an unconfirmed end on a terminal message read again from before where it resumed', async () => {
-        const harness = createHarness();
-        const settled = vi.fn();
-        const abort = new AbortController();
-        const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
-            .then(settled);
-        await settle();
-        FakeEventSource.instances[0].emitEvent('stream', { end_event: true });
-        FakeEventSource.instances[0].emit({ t: AgentMessageType.UPDATE, m: 'working', w: 'main', ts: 10_000, seq: 5 });
-        await failCurrentConnection();
-        const sse = FakeEventSource.instances[1];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit(complete);
-        sse.emitEvent('end', { run_id: AGENT_RUN_ID, confirmed: false });
-        await settle(BACKOFF_CEILING_MS);
-        expect(settled).not.toHaveBeenCalled();
-        expect(FakeEventSource.instances).toHaveLength(3);
-        abort.abort();
-        await done;
-    });
-
-    it('keeps polling while the server answers that the run has not ended, whatever the run record says', async () => {
-        const harness = createHarness();
-        harness.setEnded(false, false);
-        harness.setRunStatus('failed');
-        const settled = vi.fn();
-        const abort = new AbortController();
-        const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
-            .then(settled);
-        await settle();
-        for (let i = 0; i < 11; i++) await failCurrentConnection();
-        const polls = harness.pollSince.length;
-        await settle(6000);
-        await settle(6000);
-        await settle(6000);
-        expect(harness.pollSince.length).toBeGreaterThan(polls);
-        expect(settled).not.toHaveBeenCalled();
-        abort.abort();
-        await done;
-    });
-
-    it('keeps closing on IDLE for a caller that asked for it', async () => {
-        const harness = createHarness();
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, undefined, undefined, undefined, {
-            closeOnIdle: true,
-        });
-        await settle();
-        const sse = FakeEventSource.instances[0];
-        sse.emitEvent('stream', { end_event: true });
-        sse.emit({ t: AgentMessageType.IDLE, m: 'Waiting for your command...', w: 'main', ts: 1_000 });
-        await expect(done).resolves.toBeNull();
-    });
-
-    it('closes after the history when the server says the run ended, without opening the stream', async () => {
-        const harness = createHarness();
-        harness.setHistory([{ t: AgentMessageType.ANSWER, m: 'answer', w: 'main', ts: 1_000, seq: 1 }]);
-        harness.setEnded(true);
-        const received: string[] = [];
-        const done = harness.client.agents.streamMessages(AGENT_RUN_ID, (message) => received.push(message.message));
-        await expect(done).resolves.toBeNull();
-        expect(received).toEqual(['answer']);
+        expect(read.settled).toHaveBeenCalledWith(null);
         expect(FakeEventSource.instances).toHaveLength(0);
     });
 
-    it('does not close on a terminal history message the server says is not the end', async () => {
+    it('closes on a live terminal message', async () => {
         const harness = createHarness();
-        harness.setHistory([complete]);
-        harness.setEnded(false);
-        const abort = new AbortController();
-        const settled = vi.fn();
-        const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, undefined, undefined, abort.signal)
-            .then(settled);
+        harness.setHistory([working]);
+        const read = stream(harness);
         await settle();
-        expect(settled).not.toHaveBeenCalled();
-        expect(FakeEventSource.instances).toHaveLength(1);
-        abort.abort();
-        await done;
+        FakeEventSource.instances[0].emit(oldEnd);
+        await settle();
+        expect(read.settled).toHaveBeenCalledWith(null);
     });
 
-    it('closes the polling fallback when the server says the run ended, not on a terminal message alone', async () => {
+    it('reads a reconnect gap first, so a missed end followed by the marker does not close the stream', async () => {
         const harness = createHarness();
-        harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', w: 'main', ts: 1_000, seq: 1 }]);
-        let ended = false;
-        harness.setEnded(false, false);
-        harness.setPollResponse(() => {
-            harness.setEnded(false, ended);
-            return [complete];
-        });
-        const received: string[] = [];
-        const settled = vi.fn();
-        const done = harness.client.agents
-            .streamMessages(AGENT_RUN_ID, (message) => received.push(message.message))
-            .then(settled);
+        harness.setHistory([working]);
+        // The connection dropped just before the previous attempt ended; the run was restarted meanwhile.
+        harness.setPollResponse(() => [working, oldEnd, marker]);
+        const read = stream(harness);
         await settle();
-        for (let i = 0; i < 11; i++) await failCurrentConnection();
-        await settle(6000);
-        expect(received).toEqual(['history', 'done']);
-        expect(settled).not.toHaveBeenCalled();
+        await failCurrentConnection();
+        expect(read.received).toEqual(['working', 'old end', 'Restarting']);
+        expect(read.settled).not.toHaveBeenCalled();
+        // The stream opens after the read, and its replay of the same messages ends nothing.
+        expect(FakeEventSource.instances).toHaveLength(2);
+        const sse = FakeEventSource.instances[1];
+        sse.emit(oldEnd);
+        sse.emit(marker);
+        await settle();
+        expect(read.settled).not.toHaveBeenCalled();
+        expect(read.received).toEqual(['working', 'old end', 'Restarting']);
+        await read.stop();
+    });
 
-        ended = true;
+    it('does not close on a missed end whose marker was already delivered', async () => {
+        const harness = createHarness();
+        harness.setHistory([working]);
+        const read = stream(harness);
+        await settle();
+        // The subscription lost the previous attempt's end, then delivered the marker.
+        FakeEventSource.instances[0].emit(marker);
+        harness.setPollResponse(() => [working, oldEnd, marker]);
+        await failCurrentConnection();
+        expect(read.received).toEqual(['working', 'Restarting', 'old end']);
+        expect(read.settled).not.toHaveBeenCalled();
+        await read.stop();
+    });
+
+    it('closes when the reconnect gap ends on a terminal message', async () => {
+        const harness = createHarness();
+        harness.setHistory([working]);
+        harness.setPollResponse(() => [working, oldEnd]);
+        const read = stream(harness);
+        await settle();
+        await failCurrentConnection();
+        expect(read.settled).toHaveBeenCalledWith(null);
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it('retries the connection, without opening the stream, when the reconnect gap cannot be read', async () => {
+        const harness = createHarness();
+        harness.setHistory([working]);
+        let failRead = true;
+        harness.setPollResponse(() => {
+            if (failRead) throw new Error('unavailable');
+            return [working, oldEnd, marker];
+        });
+        const read = stream(harness);
+        await settle();
+        await failCurrentConnection();
+        expect(FakeEventSource.instances).toHaveLength(1);
+        failRead = false;
+        await settle(BACKOFF_CEILING_MS);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(read.settled).not.toHaveBeenCalled();
+        await read.stop();
+    });
+
+    it('keeps polling past a polled end followed by the marker, and closes on a polled end alone', async () => {
+        const harness = createHarness();
+        harness.setHistory([working]);
+        const read = stream(harness);
+        await settle();
+        for (let i = 0; i < 10; i++) await failCurrentConnection();
+        harness.setPollResponse(() => [working, oldEnd, marker]);
+        await failCurrentConnection();
         await settle(6000);
+        expect(read.received).toEqual(['working', 'old end', 'Restarting']);
+        expect(read.settled).not.toHaveBeenCalled();
+
+        const newEnd: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'new end', w: 'main', ts: 30_000, seq: 6 };
+        harness.setPollResponse(() => [marker, newEnd]);
         await settle(6000);
-        expect(settled).toHaveBeenCalledWith(null);
-        await done;
+        expect(read.settled).toHaveBeenCalledWith(null);
+    });
+
+    it('keeps reading after an end followed by newer messages, from a server that stores no marker', async () => {
+        const harness = createHarness();
+        const restarted: CompactMessage = { t: AgentMessageType.ANSWER, m: 'restarted', w: 'main', ts: 25_000, seq: 5 };
+        harness.setHistory([working, oldEnd, restarted]);
+        const read = stream(harness);
+        await settle();
+        expect(read.settled).not.toHaveBeenCalled();
+        expect(FakeEventSource.instances).toHaveLength(1);
+        await read.stop();
     });
 });

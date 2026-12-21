@@ -1472,16 +1472,6 @@ export const PostAgentRunUpdatePayloadSchema = z
 export const AgentRunUpdatesResponseSchema = z
     .strictObject({
         messages: z.array(CompactMessageSchema),
-        ended: z
-            .boolean()
-            .meta({
-                description:
-                    'Present when the request set `include_ended` and the server can tell: whether the run has ended ' +
-                    'after the last message returned, which ends the current attempt of a run that may have been ' +
-                    'restarted. Absent when the last terminal message names no attempt, or the attempt could not be ' +
-                    'checked in time: the client then judges terminal messages itself.',
-            })
-            .optional(),
     })
     .meta({ id: 'AgentRunUpdatesResponse', description: 'Response payload for retrieving compact agent updates.' });
 
@@ -1706,10 +1696,6 @@ export const ListAgentRunsQuerySchema = z
 export const AgentRunUpdatesQuerySchema = z
     .object({
         since: z.number().optional(),
-        include_ended: z
-            .boolean()
-            .meta({ description: 'Also answer whether the run has ended after the returned messages (`ended`).' })
-            .optional(),
     })
     .meta({ id: 'AgentRunUpdatesQuery' });
 
@@ -1753,21 +1739,19 @@ export const SearchAgentRunsQuerySchema = z
     })
     .meta({ id: 'SearchAgentRunsQuery' });
 
-export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.omit({ include_ended: true })
-    .extend({
-        skipHistory: z.boolean().optional(),
-        since_seq: z
-            .number()
-            .int()
-            .min(0)
-            .meta({
-                description:
-                    'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
-                    'Messages without a `seq` are still filtered by `since`.',
-            })
-            .optional(),
-    })
-    .meta({ id: 'StreamAgentRunQuery' });
+export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
+    skipHistory: z.boolean().optional(),
+    since_seq: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. ' +
+                'Messages without a `seq` are still filtered by `since`.',
+        })
+        .optional(),
+}).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z
     .strictObject({

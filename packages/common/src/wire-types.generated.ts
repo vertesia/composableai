@@ -9055,11 +9055,9 @@ export type AllocateAgentRunBudgetPayload =
       };
 export type AgentRunUpdatesResponse = {
     messages: CompactMessage[];
-    ended?: boolean | undefined;
 };
 export type AgentRunUpdatesQuery = {
     since?: number | undefined;
-    include_ended?: boolean | undefined;
 };
 export type StreamAgentRunQuery = {
     since?: number | undefined;

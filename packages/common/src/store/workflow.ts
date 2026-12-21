@@ -567,8 +567,8 @@ const INT_TO_TYPE_MAP: Record<number, AgentMessageType> = {
     11: AgentMessageType.TERMINATED,
     12: AgentMessageType.STREAMING_CHUNK,
     13: AgentMessageType.BATCH_PROGRESS,
-    // No workflow emits RESTARTING today, but readers (UI, CLI, MCP, the agent tools) handle it: map it so a stored 14
-    // is not read back as UPDATE.
+    // The server stores a RESTARTING message when a run is restarted, before its new attempt starts: map it so a stored
+    // 14 is not read back as UPDATE.
     14: AgentMessageType.RESTARTING,
 };
 
