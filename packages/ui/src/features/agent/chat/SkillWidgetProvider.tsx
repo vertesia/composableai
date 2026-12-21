@@ -178,9 +178,14 @@ export function SkillWidgetProvider({ children, widgetIsolation = 'descriptor' }
     useEffect(() => {
         // A discovery that finishes after a newer one started is dropped.
         let current = true;
-        void fetchSkillWidgets(client).then((found) => {
-            if (current) setWidgets(found);
-        });
+        fetchSkillWidgets(client)
+            .then((found) => {
+                if (current) setWidgets(found);
+            })
+            .catch((err: unknown) => {
+                // The built-in renderers stay; only the installed apps' widgets are missing.
+                console.warn('Failed to discover skill widgets', err);
+            });
         return () => {
             current = false;
         };

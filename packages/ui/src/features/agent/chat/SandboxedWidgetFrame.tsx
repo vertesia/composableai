@@ -54,9 +54,15 @@ export const WIDGET_LINK_CONFIRM_DELAY_MS = 500;
 
 /**
  * How long a widget has to report that it started. A frame that never does (its module stalls, or the page's own
- * CSP blocks the bootstrap) would otherwise stay an empty, zero-height frame; past this the code block shows.
+ * CSP blocks the bootstrap) would otherwise stay an empty frame; past this the code block shows.
  */
 export const WIDGET_INITIALIZE_TIMEOUT_MS = 15_000;
+
+/**
+ * The frame's height until the widget reports its own: the HTML default for an iframe. A widget sized to its
+ * viewport (\`height: 100vh\`) measures this height, so it must not start at zero.
+ */
+export const WIDGET_INITIAL_HEIGHT_PX = 150;
 
 /** Host-defined, bounded log fields: never the widget's own payloads, which may echo the code block. */
 function defaultAudit(event: WidgetBridgeAuditEvent) {
@@ -77,10 +83,13 @@ function defaultAudit(event: WidgetBridgeAuditEvent) {
 export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAudit }: SandboxedWidgetFrameProps) {
     const { t } = useUITranslation();
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const [height, setHeight] = useState(0);
+    const [height, setHeight] = useState(WIDGET_INITIAL_HEIGHT_PX);
     // The widget's latest size. While the link bar waits for the user the frame keeps its size, so the widget
     // cannot move the bar's buttons under the pointer; the latest size applies once the user has answered.
-    const latestHeightRef = useRef(0);
+    const latestHeightRef = useRef(WIDGET_INITIAL_HEIGHT_PX);
+    // Whether the widget had the keyboard focus when it asked to open a link. Only then does the bar take it:
+    // a widget must not pull the focus from the chat composer, or wherever else the user is typing.
+    const focusLinkBarRef = useRef(false);
     const linkUrlId = useId();
     // The link the widget asked to open, waiting for the user's answer. One at a time: a request that comes
     // while one is waiting is declined, so a widget cannot queue up prompts.
@@ -156,13 +165,16 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
                     }
                     answerLinkRef.current = resolve;
                     pendingLinkRef.current = link;
+                    focusLinkBarRef.current = document.activeElement === iframeRef.current;
                     setPendingLink(link);
                 }),
             onSizeChanged: ({ height: next }) => {
                 pendingHeight = next;
                 frame ??= requestAnimationFrame(() => {
                     frame = undefined;
-                    if (pendingHeight === undefined) return;
+                    // A zero size would collapse a widget sized to its viewport (`100vh`) for good: it would then
+                    // measure zero again. The frame keeps its last size instead.
+                    if (!pendingHeight) return;
                     latestHeightRef.current = pendingHeight;
                     if (!answerLinkRef.current) setHeight(pendingHeight);
                 });
@@ -283,13 +295,14 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
         return () => clearTimeout(timer);
     }, [initialized, failed, url]);
 
-    // The bar takes the focus on its safe choice, so a key the user was already pressing does not open the link.
+    // When the widget had the focus, the bar takes it on its safe choice, so a key the user was already pressing
+    // does not open the link.
     // The Open button's delay starts when the bar is on screen, not when the widget asked.
     useLayoutEffect(() => {
         if (pendingLink) linkShownAtRef.current = Date.now();
     }, [pendingLink]);
     useEffect(() => {
-        if (pendingLink) cancelLinkRef.current?.focus();
+        if (pendingLink && focusLinkBarRef.current) cancelLinkRef.current?.focus();
     }, [pendingLink]);
 
     // A widget that failed or was removed takes its pending prompt with it.
@@ -305,7 +318,7 @@ export function SandboxedWidgetFrame({ url, code, language, onAudit = defaultAud
             {renderFailed && <WidgetFallback code={code} />}
             <iframe
                 ref={iframeRef}
-                title={`Widget ${language ?? ''}`.trim()}
+                title={t('agent.widgetFrameTitle', { language: language ?? '' }).trim()}
                 sandbox={WIDGET_SANDBOX_FLAGS}
                 srcDoc={srcDoc}
                 onLoad={onFrameLoad}

@@ -301,6 +301,7 @@
     "agent.waitForFilesProcessing": "전송 전에 모든 파일 처리가 완료될 때까지 기다려 주세요",
     "agent.waiting": "대기 중...",
     "agent.waitingForAgentResponse": "에이전트 응답 대기 중...",
+    "agent.widgetFrameTitle": "위젯 {{language}}",
     "agent.widgetOpenLinkCancel": "취소",
     "agent.widgetOpenLinkConfirm": "링크 열기",
     "agent.widgetOpenLinkPrompt": "이 위젯이 다음을 열려고 합니다:",

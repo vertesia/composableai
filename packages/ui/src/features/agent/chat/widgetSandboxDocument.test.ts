@@ -152,6 +152,11 @@ describe('the bootstrap', () => {
         expect(html).toContain("if (href.startsWith('#'))");
     });
 
+    it('resolves a link from its attribute, so an SVG link opens too', () => {
+        expect(html).toContain('url = new URL(href, document.baseURI).href;');
+        expect(html).not.toContain('anchor.href');
+    });
+
     it('remeasures when a transition or animation ends', () => {
         expect(html).toContain("document.addEventListener('transitionend', reportSize, true)");
     });

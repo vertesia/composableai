@@ -303,6 +303,7 @@
     "agent.waitForFilesProcessing": "Por favor, aguarde todos os arquivos terminarem de processar antes de enviar",
     "agent.waiting": "Aguardando...",
     "agent.waitingForAgentResponse": "Aguardando resposta do agente...",
+    "agent.widgetFrameTitle": "Widget {{language}}",
     "agent.widgetOpenLinkCancel": "Cancelar",
     "agent.widgetOpenLinkConfirm": "Abrir link",
     "agent.widgetOpenLinkPrompt": "Este widget quer abrir:",

@@ -301,6 +301,7 @@
     "agent.waitForFilesProcessing": "送信前にすべてのファイルの処理が完了するまでお待ちください",
     "agent.waiting": "待機中...",
     "agent.waitingForAgentResponse": "エージェントの応答を待っています...",
+    "agent.widgetFrameTitle": "ウィジェット {{language}}",
     "agent.widgetOpenLinkCancel": "キャンセル",
     "agent.widgetOpenLinkConfirm": "リンクを開く",
     "agent.widgetOpenLinkPrompt": "このウィジェットが次を開こうとしています：",

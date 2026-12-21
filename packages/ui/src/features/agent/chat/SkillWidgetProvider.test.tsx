@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const captured: { components?: Record<string, (props: { code: string }) => ReactNode> } = {};
+const installedApps = vi.hoisted(() => ({ fail: false }));
 
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => ({ client: {} }) }));
 vi.mock('@vertesia/ui/env', () => ({ Env: { endpoints: { gateway: undefined }, logger: { warn: vi.fn() } } }));
@@ -24,9 +25,10 @@ vi.mock('@vertesia/ui/widgets', () => ({
     },
 }));
 vi.mock('./sharedReads', () => ({
-    getInstalledToolAppsShared: async () => [
-        { manifest: { name: 'maps', endpoint: 'https://tools.example.test/api' } },
-    ],
+    getInstalledToolAppsShared: async () => {
+        if (installedApps.fail) throw new Error('installed apps unavailable');
+        return [{ manifest: { name: 'maps', endpoint: 'https://tools.example.test/api' } }];
+    },
 }));
 vi.mock('./skillWidgetSources', async (importOriginal) => ({
     ...(await importOriginal<typeof import('./skillWidgetSources')>()),
@@ -46,6 +48,17 @@ describe('SkillWidgetProvider', () => {
         cleanup();
         vi.unstubAllGlobals();
         captured.components = undefined;
+        installedApps.fail = false;
+        vi.restoreAllMocks();
+    });
+
+    it('keeps the built-in renderers when widget discovery fails', async () => {
+        installedApps.fail = true;
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        render(<SkillWidgetProvider>x</SkillWidgetProvider>);
+        await waitFor(() => expect(warn).toHaveBeenCalledWith('Failed to discover skill widgets', expect.any(Error)));
+        expect(captured.components).toBeDefined();
+        expect(captured.components?.map).toBeUndefined();
     });
 
     it('renders remote widgets under the current isolation policy, not the one they were fetched under', async () => {

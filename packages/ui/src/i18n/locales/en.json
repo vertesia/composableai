@@ -375,6 +375,7 @@
     "agent.waitForFilesProcessing": "Please wait for all files to finish processing before sending",
     "agent.waiting": "Waiting...",
     "agent.waitingForAgentResponse": "Waiting for agent response...",
+    "agent.widgetFrameTitle": "Widget {{language}}",
     "agent.widgetOpenLinkCancel": "Cancel",
     "agent.widgetOpenLinkConfirm": "Open link",
     "agent.widgetOpenLinkPrompt": "This widget wants to open:",

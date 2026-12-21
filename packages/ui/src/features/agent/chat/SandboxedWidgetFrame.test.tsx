@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     SandboxedWidgetFrame,
+    WIDGET_INITIAL_HEIGHT_PX,
     WIDGET_INITIALIZE_TIMEOUT_MS,
     WIDGET_LINK_CONFIRM_DELAY_MS,
     WIDGET_MESSAGES_PER_SECOND,
@@ -99,7 +100,9 @@ describe('SandboxedWidgetFrame', () => {
 
     it('opens a link only once the user confirms it in the host bar, which shows the URL', async () => {
         const open = vi.spyOn(window, 'open').mockImplementation(() => null);
-        const { posted, fromWidget } = renderFrame();
+        const { iframe, posted, fromWidget } = renderFrame();
+        // The user clicked a link in the widget, so the widget has the focus.
+        iframe.focus();
         fromWidget(openLink(2, 'https://example.test/page'));
         expect(open).not.toHaveBeenCalled();
         expect(posted).not.toHaveBeenCalled();
@@ -175,9 +178,34 @@ describe('SandboxedWidgetFrame', () => {
         );
     });
 
+    it('takes the focus only from the widget that asked, never from where the user is typing', () => {
+        const { fromWidget } = renderFrame();
+        const composer = document.createElement('textarea');
+        document.body.append(composer);
+        try {
+            composer.focus();
+            fromWidget(openLink(2));
+            expect(screen.getByRole('alertdialog')).toBeDefined();
+            expect(document.activeElement).toBe(composer);
+        } finally {
+            composer.remove();
+        }
+    });
+
+    it('starts with a usable height and ignores a zero size report', async () => {
+        const nextFrame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        const { iframe, fromWidget } = renderFrame();
+        expect(iframe.style.height).toBe(`${WIDGET_INITIAL_HEIGHT_PX}px`);
+        fromWidget({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height: 0 } });
+        await nextFrame();
+        expect(iframe.style.height).toBe(`${WIDGET_INITIAL_HEIGHT_PX}px`);
+    });
+
     it('returns the focus to the widget when the prompt closes', async () => {
         const { iframe, fromWidget } = renderFrame();
+        iframe.focus();
         fromWidget(openLink(2));
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
         await act(async () => {
             fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         });

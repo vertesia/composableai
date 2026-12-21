@@ -240,7 +240,14 @@ document.addEventListener('click', (event) => {
         if (target) target.scrollIntoView();
         return;
     }
-    request('ui/open-link', { url: anchor.href }).catch((err) => log('warning', String(err && err.message)));
+    // Resolved from the attribute: an SVG link's \`href\` property is an SVGAnimatedString, not a URL.
+    let url;
+    try {
+        url = new URL(href, document.baseURI).href;
+    } catch {
+        return;
+    }
+    request('ui/open-link', { url }).catch((err) => log('warning', String(err && err.message)));
 });
 window.vertesiaWidgetHost = { openLink: (url) => request('ui/open-link', { url: String(url) }) };
 try {

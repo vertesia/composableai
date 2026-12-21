@@ -301,6 +301,7 @@
     "agent.waitForFilesProcessing": "Göndermeden önce tüm dosyaların işlenmesini bekleyin",
     "agent.waiting": "Bekleniyor...",
     "agent.waitingForAgentResponse": "Ajan yanıtı bekleniyor...",
+    "agent.widgetFrameTitle": "Bileşen {{language}}",
     "agent.widgetOpenLinkCancel": "İptal",
     "agent.widgetOpenLinkConfirm": "Bağlantıyı aç",
     "agent.widgetOpenLinkPrompt": "Bu widget şunu açmak istiyor:",
