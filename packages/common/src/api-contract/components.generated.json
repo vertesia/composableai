@@ -50033,6 +50033,12 @@
         "minimum": 0,
         "maximum": 9007199254740991,
         "description": "Resume after this `seq`: stored messages with a `seq` at or below it are not streamed again. Messages without a `seq` are still filtered by `since`."
+      },
+      "end_after": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991,
+        "description": "The newest message timestamp the client already delivered, when it resumes with an overlap (`since` before it). A COMPLETE or TERMINATED message at or before it is still streamed, but does not end the stream: it belongs to what the client had already read, such as the previous attempt of a restarted run."
       }
     }
   },

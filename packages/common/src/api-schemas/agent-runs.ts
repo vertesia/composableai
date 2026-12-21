@@ -1751,6 +1751,18 @@ export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
                 'Messages without a `seq` are still filtered by `since`.',
         })
         .optional(),
+    end_after: z
+        .number()
+        .int()
+        .min(0)
+        .meta({
+            description:
+                'The newest message timestamp the client already delivered, when it resumes with an overlap ' +
+                '(`since` before it). A COMPLETE or TERMINATED message at or before it is still streamed, but ' +
+                'does not end the stream: it belongs to what the client had already read, such as the previous ' +
+                'attempt of a restarted run.',
+        })
+        .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
 export const RecordAgentRunPayloadSchema = z

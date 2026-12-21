@@ -323,18 +323,6 @@ export interface AgentMessage {
 export const AGENT_MESSAGE_RESUME_OVERLAP_MS = 60_000;
 
 /**
- * The named SSE events an agent run stream sends around its replay: `replayStart` before the first message it replays
- * (stored before the connection, or published while it was reading them), `replayEnd` after the last. Whatever comes
- * after `replayEnd` is live. A reader judges the replay as one read: a terminal message the replay holds ends the
- * stream only when nothing replayed after it says the run went on, such as the RESTARTING marker of a restart. A
- * server that sends neither replays and streams as before, and a reader that ignores them reads the same messages.
- */
-export const AgentRunStreamEvent = {
-    replayStart: 'replay_start',
-    replayEnd: 'replay_end',
-} as const;
-
-/**
  * The identity of a stored message, for a reader that may receive it twice: its `seq` and `timestamp` (the `seq` alone
  * can repeat once the run's counter restarts), or, for a message stored without a `seq`, its timestamp, type,
  * workstream, text and details. Undefined for a message without a timestamp.
@@ -378,11 +366,6 @@ export class DeliveredAgentMessages {
      */
     floorFromClock = false;
     newest = 0;
-    /**
-     * The highest `seq` of a message it recorded, undefined while none had one. A message of the same millisecond as
-     * `newest` with a higher `seq` was stored after everything recorded.
-     */
-    newestSeq: number | undefined;
 
     isNew(message: AgentMessage): boolean {
         const identity = agentMessageIdentity(message);
@@ -390,9 +373,6 @@ export class DeliveredAgentMessages {
         if (this.delivered.has(identity)) return false;
         this.delivered.set(identity, message.timestamp);
         if (message.timestamp > this.newest) this.newest = message.timestamp;
-        if (message.seq !== undefined && (this.newestSeq === undefined || message.seq > this.newestSeq)) {
-            this.newestSeq = message.seq;
-        }
         return true;
     }
 
@@ -587,8 +567,8 @@ const INT_TO_TYPE_MAP: Record<number, AgentMessageType> = {
     11: AgentMessageType.TERMINATED,
     12: AgentMessageType.STREAMING_CHUNK,
     13: AgentMessageType.BATCH_PROGRESS,
-    // The server stores a RESTARTING message when a run is restarted, before its new attempt starts: map it so a stored
-    // 14 is not read back as UPDATE.
+    // No workflow emits RESTARTING today, but readers (UI, CLI, MCP, the agent tools) handle it: map it so a stored 14
+    // is not read back as UPDATE.
     14: AgentMessageType.RESTARTING,
 };
 

@@ -11,7 +11,6 @@ import {
     type AgentRunFeedbackResponse,
     type AgentRunInternals,
     type AgentRunResponse,
-    AgentRunStreamEvent,
     type AgentRunUpdatesResponse,
     type AllocateAgentRunBudgetPayload,
     type BindRunWorkflowPayload,
@@ -62,35 +61,13 @@ import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
-import {
-    isRunBudgetSummary,
-    isRunRestartMarker,
-    shouldCloseAgentRunStream,
-    shouldCloseCompactRunStream,
-} from './stream-termination.js';
+import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
 
 /**
  * The size past which a stream's record of delivered messages forgets those older than the resume overlap, which no
  * later read can return. Only a bound on memory for a long stream: below it the record is pruned at each resume.
  */
 const DELIVERED_PRUNE_THRESHOLD = 1000;
-
-/** Where a read of a run's messages resumed: the newest timestamp delivered when it began, and the highest `seq`. */
-interface StreamPosition {
-    timestamp: number;
-    seq?: number;
-}
-
-/**
- * Whether a stored message (its timestamp and `seq`) was stored after `at`: it is later, or of the same millisecond
- * with a higher `seq`, which the server gives in the order it stores messages.
- */
-function isAfterPosition(timestamp: number, seq: number | undefined, at: StreamPosition): boolean {
-    return (
-        timestamp > at.timestamp ||
-        (timestamp === at.timestamp && seq !== undefined && at.seq !== undefined && seq > at.seq)
-    );
-}
 
 /** Request options for agent-run reads: extra headers, a caller abort signal, and a timeout. */
 export type AgentRunReadOptions = Pick<IRequestParams, 'headers' | 'signal' | 'timeoutMs'>;
@@ -462,11 +439,6 @@ export class AgentsApi extends ApiTopic {
         // with an older timestamp is not skipped, and this record drops what that read returns again. It also keeps a
         // terminal message delivered before from ending the stream a second time.
         const delivered = options?.resume?.delivered ?? new DeliveredAgentMessages();
-        /** Where a read that begins now resumes from. */
-        const position = (): StreamPosition => ({ timestamp: delivered.newest, seq: delivered.newestSeq });
-        // Whether the newest restart marker delivered came after the newest end of the run: the run was restarted, and
-        // the run record can still say it is over until the new attempt has started, or ended again.
-        let restartPending = false;
         // A continuation of a read that delivered nothing and found no starting point, such as one aborted before its
         // history arrived, has no reader to catch up: its history is the backlog, as for a first read.
         const historySource: AgentRunStreamMessageSource =
@@ -491,8 +463,6 @@ export class AgentsApi extends ApiTopic {
         /** Records a message; false when it was delivered before. Keeps the record within the overlap. */
         const isNewDelivery = (msg: AgentMessage): boolean => {
             if (!delivered.isNew(msg)) return false;
-            if (isRunRestartMarker(msg)) restartPending = true;
-            else if (shouldCloseAgentRunStream(msg, id, options?.closeOnIdle)) restartPending = false;
             // No read returns a message at or below the floor, except when the floor is this reader's clock (a first
             // read with no history) running ahead of the server's: the server's timestamp corrects it, so a later read
             // does not skip what was stored between the two.
@@ -505,37 +475,15 @@ export class AgentsApi extends ApiTopic {
         };
         /**
          * Whether a message ends the stream, for a read that resumed after `resumedAt` (the newest timestamp delivered
-         * when it began, 0 for a first read, and the highest `seq` then). A terminal message at or before it, read
-         * again by the overlap without having been delivered (the connection dropped just before it), belongs to the
-         * attempt the reader had already moved past, such as the previous attempt of a restarted run: it is delivered
-         * but ends nothing, as a resume from exactly the last delivered timestamp never returned it. One of the same
-         * millisecond with a higher `seq` was stored after everything delivered, and ends the stream.
+         * when it began; 0 for a first read). A terminal message at or before it, read again by the overlap without
+         * having been delivered (the connection dropped just before it), belongs to the attempt the reader had already
+         * moved past, such as the previous attempt of a restarted run: it is delivered but ends nothing, as a resume
+         * from exactly the last delivered timestamp never returned it.
          */
-        const endsStream = (msg: AgentMessage, resumedAt: StreamPosition): boolean =>
-            isAfterPosition(msg.timestamp, msg.seq, resumedAt) &&
-            shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
-        /**
-         * Whether a batch read (the history, a poll, the catch-up before a connection) ends the stream: the last message
-         * it delivered now (`fresh`, in the order the read returns them) ends it (`endsStream`). Anything stored after a
-         * terminal message means the run went on. A restart stores a RESTARTING marker after everything the previous
-         * attempt stored and before the new attempt starts, so a read never sees the previous attempt's end last once
-         * the run was restarted; a run restarted before the marker existed went on with the new attempt's messages.
-         * Messages delivered before (by the read this one continues) are neither repeated nor counted: one placed after
-         * a new terminal message (equal timestamps are returned newest first) must not keep the stream open. Nor is the
-         * dollar budget summary a conversation stores after its COMPLETE (`isRunBudgetSummary`), which is not the run
-         * going on.
-         */
-        const batchEnds = (fresh: AgentMessage[], resumedAt: StreamPosition): boolean => {
-            for (let index = fresh.length - 1; index >= 0; index--) {
-                if (!isRunBudgetSummary(fresh[index])) return endsStream(fresh[index], resumedAt);
-            }
-            return false;
-        };
+        const endsStream = (msg: AgentMessage, resumedAt: number): boolean =>
+            msg.timestamp > resumedAt && shouldCloseAgentRunStream(msg, id, options?.closeOnIdle);
         // A continuation resumes from what the read it continues delivered.
-        const continuedAt: StreamPosition = options?.resume ? position() : { timestamp: 0 };
-        // Whether the server marks the replay of a connection (AgentRunStreamEvent), learned from the first one that
-        // opened. Each connection's replay is then judged as one read, and needs no catch-up read before it.
-        let serverMarksReplay = false;
+        const continuedAt = options?.resume ? delivered.newest : 0;
         const historyFetchStartedAt = Date.now();
         let isClosed = false;
         let currentSse: EventSource | null = null;
@@ -634,22 +582,6 @@ export class AgentsApi extends ApiTopic {
             exit(null);
         };
 
-        /**
-         * Hands over the messages of a batch read it has not delivered yet, in order, and says whether the read ends
-         * the stream (`batchEnds`). Stops, ending nothing, once `isStale` says the batch belongs to no current read.
-         */
-        const deliverBatch = (batch: AgentMessage[], resumedAt: StreamPosition, isStale: () => boolean): boolean => {
-            const fresh: AgentMessage[] = [];
-            for (const msg of batch) {
-                if (isStale()) return false;
-                // Read again within the overlap: delivered already, and a terminal one ends nothing new.
-                if (!isNewDelivery(msg)) continue;
-                fresh.push(msg);
-                if (onMessage) onMessage(msg, exit, LIVE);
-            }
-            return !isStale() && batchEnds(fresh, resumedAt);
-        };
-
         const pollTick = async () => {
             if (isClosed || !isPolling) return;
             const session = pollSession;
@@ -658,15 +590,21 @@ export class AgentsApi extends ApiTopic {
             try {
                 // Resume from the last message we handed to the caller, whether it came from history, SSE, or an
                 // earlier poll, less the overlap. The server returns messages with ts > since, unsorted.
-                const resumedAt = position();
+                const resumedAt = delivered.newest;
                 const recent = await this.retrieveMessages(id, resumeSince());
                 if (isStale()) return;
                 polledMessages = true;
-                if (deliverBatch(recent, resumedAt, isStale)) {
-                    exit(null);
-                    return;
+                for (const msg of recent) {
+                    if (isStale()) return;
+                    // Read again within the overlap: delivered already. A terminal one ended nothing new.
+                    if (!isNewDelivery(msg)) continue;
+                    if (onMessage) onMessage(msg, exit, LIVE);
+                    if (isClosed) return;
+                    if (endsStream(msg, resumedAt)) {
+                        exit(null);
+                        return;
+                    }
                 }
-                if (isStale()) return;
             } catch (err) {
                 // A failure that resolves after its polling session ended belongs to no current read.
                 if (isStale()) return;
@@ -677,12 +615,11 @@ export class AgentsApi extends ApiTopic {
                 warnPollFailure('GET /updates', err);
             }
             if (isStale()) return;
-            // Exit even when no terminal message ever streams, by reading the run record. Not after a restart marker
-            // that no end followed: the record says the previous attempt's end until the new attempt has started.
+            // Exit even when no terminal message ever streams, by reading the run record.
             try {
                 const run = (await this.get(`/${id}`)) as { status?: unknown };
                 if (isStale()) return;
-                if (isTerminalStatus(run?.status) && !restartPending) {
+                if (isTerminalStatus(run?.status)) {
                     exit(null);
                     return;
                 }
@@ -753,8 +690,6 @@ export class AgentsApi extends ApiTopic {
             signal.addEventListener('abort', abortHandler, { once: true });
         }
 
-        // Whether the history read succeeded: the first connection then continues it directly.
-        let historyRead = false;
         // 1. Fetch historical messages via GET /updates (gzip-compressed)
         try {
             if (!isClosed) {
@@ -766,13 +701,17 @@ export class AgentsApi extends ApiTopic {
                 // continuation never hands them over again.
                 const newInBatch = historical.filter(isNewDelivery);
                 options?.onHistoryLoaded?.(newInBatch);
-                historyRead = true;
+                // Whether the last message this read delivered ends the run. Messages delivered before (by the read this
+                // one continues) are neither repeated nor counted: one placed after a new terminal message in the batch
+                // (equal timestamps are returned newest first) must not keep the stream open.
+                let shouldCloseAfterHistory = false;
                 for (const msg of newInBatch) {
                     if (isClosed) break;
                     if (onMessage) onMessage(msg, exit, HISTORY);
+                    if (isClosed) break;
+                    shouldCloseAfterHistory = endsStream(msg, continuedAt);
                 }
-                // Messages delivered before (by the read this one continues) are not repeated, and end nothing.
-                if (!isClosed && batchEnds(newInBatch, continuedAt)) {
+                if (shouldCloseAfterHistory) {
                     exit(null);
                     return promise;
                 }
@@ -796,33 +735,6 @@ export class AgentsApi extends ApiTopic {
         // 2. Connect to SSE for real-time updates
         const setupStream = async (mode: 'initial' | 'reconnect' | 'resume' = 'initial') => {
             if (isClosed) return;
-            // A server that marks its replay (AgentRunStreamEvent) lets the reader judge it as one read, where the
-            // restart rule sees a terminal message and the marker after it together. With one that does not (an older
-            // server, or before any connection opened), every connection that does not directly follow the history read
-            // first catches up with a batch read, for the same rule. The stream then only replays what was stored after
-            // that read: a terminal message among it was stored after the read, when the run ended, and ends the stream
-            // as a live one does.
-            if ((mode !== 'initial' || !historyRead) && !serverMarksReplay) {
-                try {
-                    const resumedAt = position();
-                    const batch = await this.retrieveMessages(id, resumeSince());
-                    if (isClosed) return;
-                    if (deliverBatch(batch, resumedAt, () => isClosed)) {
-                        exit(null);
-                        return;
-                    }
-                    if (isClosed) return;
-                } catch (err) {
-                    if (isClosed) return;
-                    if (isRunGone(err)) {
-                        exitBecauseRunGone();
-                        return;
-                    }
-                    // Part of connecting: retried, then degraded to polling, as a failed connection is.
-                    scheduleReconnect(err);
-                    return;
-                }
-            }
             try {
                 const EventSourceImpl = await EventSourceProvider();
                 if (isClosed) return;
@@ -832,17 +744,18 @@ export class AgentsApi extends ApiTopic {
                 // A reconnect resumes from what was delivered. The first connection continues the history read: a
                 // terminal message older than what that read delivered is one the overlap recovers late, and ends
                 // nothing; one of the same millisecond may be the run's real end, stored in the GET-to-SSE gap.
-                const resumedAt: StreamPosition =
-                    mode !== 'initial'
-                        ? position()
-                        : delivered.newest - 1 > continuedAt.timestamp
-                          ? { timestamp: delivered.newest - 1 }
-                          : continuedAt;
+                const resumedAt = mode === 'initial' ? Math.max(continuedAt, delivered.newest - 1) : delivered.newest;
                 const streamSince = resumeSince();
                 if (streamSince !== undefined) {
                     streamUrl.searchParams.set('since', streamSince.toString());
                 }
                 streamUrl.searchParams.set('skipHistory', 'true');
+                // The server applies the same rule when it decides to end the stream: without it, the overlap would
+                // replay the previous attempt's end of a restarted run, and the server would close every reconnect on
+                // it until the new attempt stores a message.
+                if (resumedAt > 0) {
+                    streamUrl.searchParams.set('end_after', Math.floor(resumedAt).toString());
+                }
 
                 // Resolve the credential on every attempt (never reuse the one captured when the
                 // stream started): a stream can stay open far longer than the access token TTL,
@@ -878,25 +791,6 @@ export class AgentsApi extends ApiTopic {
                     connectionOpenedAt = Date.now();
                 };
 
-                // The stored messages this connection's replay delivered, judged as one read when it ends: from the
-                // server's replayStart to its replayEnd. Undefined outside the replay, and with a server that marks none.
-                let replay: AgentMessage[] | undefined;
-                // Whether the replay ended: whatever comes after it is live, and its terminal message ends the stream.
-                let replayEnded = false;
-                // Sent before any message, so the reader knows before the first one that the replay is marked.
-                sse.addEventListener(AgentRunStreamEvent.replayStart, () => {
-                    if (isClosed) return;
-                    serverMarksReplay = true;
-                    replay = [];
-                });
-                sse.addEventListener(AgentRunStreamEvent.replayEnd, () => {
-                    if (isClosed || !replay) return;
-                    const replayed = replay;
-                    replay = undefined;
-                    replayEnded = true;
-                    if (batchEnds(replayed, resumedAt)) exit(null);
-                });
-
                 sse.onmessage = (ev: MessageEvent) => {
                     if (isClosed) return;
                     if (!ev.data || ev.data.startsWith(':')) return;
@@ -912,19 +806,10 @@ export class AgentsApi extends ApiTopic {
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
-                        if (replay) {
-                            // A streaming chunk was never stored, and ends nothing.
-                            if (compactMessage.ts) replay.push(agentMessage);
-                            return;
-                        }
-                        // After a marked replay, a message is live: stored after the replay's read, so a terminal one
-                        // ends the run. Without a marked replay, one at or before the resume position is read again by
-                        // the overlap, and ends nothing (`endsStream`).
-                        const isLive =
-                            replayEnded ||
-                            !compactMessage.ts ||
-                            isAfterPosition(compactMessage.ts, compactMessage.seq, resumedAt);
-                        if (isLive && shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)) {
+                        if (
+                            (!compactMessage.ts || compactMessage.ts > resumedAt) &&
+                            shouldCloseCompactRunStream(compactMessage, id, options?.closeOnIdle)
+                        ) {
                             exit(null);
                         }
                     } catch (err) {

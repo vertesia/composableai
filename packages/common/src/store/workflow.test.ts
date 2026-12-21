@@ -720,17 +720,6 @@ describe('agentMessageIdentity', () => {
         expect(delivered.resumeSince()).toBe(200_000 - AGENT_MESSAGE_RESUME_OVERLAP_MS);
     });
 
-    it('keeps the highest seq it recorded, and none for messages without one', () => {
-        const delivered = new DeliveredAgentMessages();
-        delivered.isNew(message({}));
-        expect(delivered.newestSeq).toBeUndefined();
-        delivered.isNew(message({ seq: 7, timestamp: 100_000 }));
-        // Stored later with an older timestamp: its seq still says it came after.
-        delivered.isNew(message({ seq: 8, timestamp: 90_000 }));
-        delivered.isNew(message({ seq: 3, timestamp: 110_000 }));
-        expect(delivered.newestSeq).toBe(8);
-    });
-
     it('prunes from the oldest entry and stops at the first one still in the window', () => {
         const delivered = new DeliveredAgentMessages();
         // Count the entries each prune examines.
