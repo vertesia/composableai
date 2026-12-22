@@ -182,6 +182,9 @@ overrides:
   "undici@>=8.0.0 <8.12.2": 8.12.2
   # GHSA-r5fr-rjxr-66jc and GHSA-f23m-r3pf-42rh: template injection and prototype pollution.
   "lodash-es@<4.18.1": 4.18.1
+  # GHSA-wp8c-jm64-5g84: two consecutive low surrogates crash the parser. Fixed only in 8.1.1, which also fixes
+  # further crashes, quadratic parse times and mutation XSS. Reached via rehype-katex, still on 7.x.
+  "parse5@>=7.0.0 <8.1.1": 8.1.1
   path-to-regexp@>=4.0.0 <6.3.0: ^6.3.0
   # create-plugin's @vercel/node pins undici 5.28.4 (WebSocket/decompression DoS, request smuggling,
   # CRLF and cookie injection; GHSA-vxpw-j846-p89q and others) even on its latest release. It only
