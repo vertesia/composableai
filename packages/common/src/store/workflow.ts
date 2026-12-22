@@ -346,6 +346,48 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
 }
 
 /**
+ * Identifies the standalone accounting events in live and saved runs. They report what the run spent and nothing it
+ * did: a run with a budget stores one after its COMPLETE.
+ */
+export function isRunBudgetUsageUpdate(message: Pick<AgentMessage, 'type' | 'message' | 'details'>): boolean {
+    return (
+        message.type === AgentMessageType.UPDATE &&
+        typeof message.details?.budget_used_units === 'number' &&
+        (message.message === 'Run budget usage updated.' ||
+            message.message.startsWith('Run budget — approximate platform model usage: '))
+    );
+}
+
+/** A point in a run's stream: a timestamp, and the `seq` that orders the messages of that millisecond, when known. */
+export interface AgentMessagePosition {
+    timestamp: number;
+    seq?: number;
+}
+
+/** The position of a compact message, at timestamp 0 when it has none. */
+export function compactMessagePosition(message: CompactMessage): AgentMessagePosition {
+    return { timestamp: message.ts || 0, seq: message.seq };
+}
+
+/**
+ * Whether a message was stored after `position`. A later timestamp is after it; within the same millisecond, only a
+ * higher `seq` is, since every message stored later gets a higher one. Without a `seq` on either side, a message of the
+ * same millisecond is not after it.
+ */
+export function isAfterAgentMessagePosition(message: AgentMessagePosition, position: AgentMessagePosition): boolean {
+    if (message.timestamp !== position.timestamp) return message.timestamp > position.timestamp;
+    return message.seq !== undefined && position.seq !== undefined && message.seq > position.seq;
+}
+
+/**
+ * Orders stored messages as they were stored: by timestamp, then by `seq` within a millisecond. A message without a
+ * `seq` sorts as 0 among those of its millisecond.
+ */
+export function compareAgentMessageStorageOrder(a: AgentMessagePosition, b: AgentMessagePosition): number {
+    return a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0);
+}
+
+/**
  * The messages a reader has delivered within the resume overlap, by `agentMessageIdentity`. `isNew` records a message
  * and says whether it was not delivered before; `prune(since)` forgets those a read from `since` (which returns
  * timestamps above it) cannot return again.
@@ -366,14 +408,29 @@ export class DeliveredAgentMessages {
      */
     floorFromClock = false;
     newest = 0;
+    /**
+     * The highest `seq` among the recorded messages of the `newest` millisecond, undefined when none of them has one. With
+     * `newest` it is the position the reader has reached: see `isAfterAgentMessagePosition`.
+     */
+    newestSeq: number | undefined = undefined;
 
     isNew(message: AgentMessage): boolean {
         const identity = agentMessageIdentity(message);
         if (identity === undefined) return true;
         if (this.delivered.has(identity)) return false;
         this.delivered.set(identity, message.timestamp);
-        if (message.timestamp > this.newest) this.newest = message.timestamp;
+        if (message.timestamp > this.newest) {
+            this.newest = message.timestamp;
+            this.newestSeq = message.seq;
+        } else if (message.timestamp === this.newest && message.seq !== undefined) {
+            this.newestSeq = Math.max(this.newestSeq ?? message.seq, message.seq);
+        }
         return true;
+    }
+
+    /** The position the reader has reached: the newest timestamp delivered, and the highest `seq` of that millisecond. */
+    position(): AgentMessagePosition {
+        return { timestamp: this.newest, seq: this.newestSeq };
     }
 
     /** Whether this message was recorded, without recording it. */

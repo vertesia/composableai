@@ -12,6 +12,7 @@ import {
     type ConversationFileBatchRef,
     type ConversationFileRef,
     FileProcessingStatus,
+    isRunBudgetUsageUpdate,
     type McpConnectUxConfig,
     normalizeAgentToolApprovalMode,
     Permission,
@@ -56,7 +57,7 @@ import { AgentRequestInputOverlay } from './AgentRequestInputOverlay';
 import { AgentRightPanel, type WorkstreamInfo } from './AgentRightPanel.js';
 import { AgentRunFeedbackProvider } from './AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from './AnimatedThinkingDots';
-import { findBudgetPause, findRunBudgetRemaining, isRunBudgetUsageUpdate } from './budgetPause';
+import { findBudgetPause, findRunBudgetRemaining } from './budgetPause';
 import { extractFilesFromClipboard } from './clipboardFiles.js';
 import { conversationFileArtifactPath, conversationFileName } from './conversationFileName';
 import { useAgentPlans } from './hooks/useAgentPlans.js';
