@@ -323,9 +323,12 @@ export default class AppsApi extends ApiTopic {
     /**
      * Start GitHub user authorization. The server creates a short-lived, single-use OAuth state
      * bound to the current Vertesia user/account/project and returns the GitHub authorization URL.
+     * For an existing app, pass its ID or name to use its authorized development project instead.
      */
-    startGithubAuthorization(): Promise<StartAppGithubAuthorizationResponse> {
-        return this.post('/source-providers/github/authorize', {});
+    startGithubAuthorization(appIdOrName?: string): Promise<StartAppGithubAuthorizationResponse> {
+        return this.post('/source-providers/github/authorize', {
+            ...(appIdOrName ? { query: { app_id: appIdOrName } } : {}),
+        });
     }
 
     /**
@@ -334,9 +337,17 @@ export default class AppsApi extends ApiTopic {
      * and returns those installations plus an opaque `connection_id`. That id references a
      * short-lived server-side snapshot of the writable repositories verified for this Vertesia
      * user/account/project; selecting a repository consumes it once.
+     * Pass the same optional app ID or name used when starting authorization.
      */
-    exchangeGithubAuthorization(code: string, state: string): Promise<ExchangeAppGithubAuthorizationResponse> {
-        return this.post('/source-providers/github/exchange', { payload: { code, state } });
+    exchangeGithubAuthorization(
+        code: string,
+        state: string,
+        appIdOrName?: string,
+    ): Promise<ExchangeAppGithubAuthorizationResponse> {
+        return this.post('/source-providers/github/exchange', {
+            payload: { code, state },
+            ...(appIdOrName ? { query: { app_id: appIdOrName } } : {}),
+        });
     }
 
     /**

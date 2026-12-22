@@ -314,6 +314,7 @@ export type AppScaffoldDevelopmentTask = Wire.AppScaffoldDevelopmentTask;
 export type AppGithubConfiguration = Wire.AppGithubConfiguration;
 /** Short-lived source credentials; fetch a new token after expiry, with authorization checked again. */
 export type AppGithubSourceToken = Wire.AppGithubSourceToken;
+export type AppGithubAuthorizationQuery = Wire.AppGithubAuthorizationQuery;
 export type StartAppGithubAuthorizationResponse = Wire.StartAppGithubAuthorizationResponse;
 export type ExchangeAppGithubAuthorizationRequest = Wire.ExchangeAppGithubAuthorizationRequest;
 export type AppGithubRepositoriesQuery = Wire.AppGithubRepositoriesQuery;

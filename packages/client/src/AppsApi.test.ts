@@ -437,3 +437,18 @@ it('forwards shared parameter replacements and clears through installation and s
         { app_id: 'installed', mcp_shared_parameters: { tenant: null, key: 'replacement' } },
     ]);
 });
+
+it.each([undefined, 'target/app'])('binds both OAuth calls to the optional app scope: %s', async (appId) => {
+    const requests: Request[] = [];
+    const client = new VertesiaClient({
+        serverUrl: 'https://api.example.com',
+        storeUrl: 'https://store.example.com',
+        fetch: vi.fn(async () => Response.json({})),
+        onRequest: (request) => requests.push(request),
+    });
+    await client.apps.startGithubAuthorization(appId);
+    await client.apps.exchangeGithubAuthorization('code', 'state', appId);
+    expect(requests).toHaveLength(2);
+    for (const request of requests) expect(new URL(request.url).searchParams.get('app_id')).toBe(appId ?? null);
+    expect(await requests[1]?.json()).toEqual({ code: 'code', state: 'state' });
+});

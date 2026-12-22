@@ -24631,6 +24631,16 @@
     ],
     "additionalProperties": false
   },
+  "AppGithubAuthorizationQuery": {
+    "type": "object",
+    "properties": {
+      "app_id": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Existing app ID or name. Authorizes and stores the connection in its development project; omitted when creating a new app in the selected project."
+      }
+    }
+  },
   "StartAppGithubAuthorizationResponse": {
     "type": "object",
     "properties": {

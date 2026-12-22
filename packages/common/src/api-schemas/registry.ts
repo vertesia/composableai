@@ -96,6 +96,7 @@ import {
     AppDevelopmentTaskSchema,
     AppDevelopmentTaskVersionSchema,
     AppGithubAccountSchema,
+    AppGithubAuthorizationQuerySchema,
     AppGithubBranchStateSchema,
     AppGithubConfigurationSchema,
     AppGithubConnectionStatusSchema,
@@ -2580,6 +2581,7 @@ const APP_LIFECYCLE_SCHEMAS = {
     SelectAppGithubConnectionRequest: SelectAppGithubConnectionRequestSchema,
 
     AppGithubSourceToken: AppGithubSourceTokenSchema,
+    AppGithubAuthorizationQuery: AppGithubAuthorizationQuerySchema,
     StartAppGithubAuthorizationResponse: StartAppGithubAuthorizationResponseSchema,
     ExchangeAppGithubAuthorizationRequest: ExchangeAppGithubAuthorizationRequestSchema,
     AppGithubRepositoriesQuery: AppGithubRepositoriesQuerySchema,

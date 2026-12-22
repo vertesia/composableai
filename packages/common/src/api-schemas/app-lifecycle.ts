@@ -642,6 +642,15 @@ export const AppGithubConfigurationSchema = z
     })
     .meta({ id: 'AppGithubConfiguration' });
 
+export const AppGithubAuthorizationQuerySchema = z
+    .strictObject({
+        app_id: z.string().trim().min(1).optional().meta({
+            description:
+                'Existing app ID or name. Authorizes and stores the connection in its development project; omitted when creating a new app in the selected project.',
+        }),
+    })
+    .meta({ id: 'AppGithubAuthorizationQuery' });
+
 export const StartAppGithubAuthorizationResponseSchema = z
     .strictObject({ authorization_url: z.string() })
     .meta({ id: 'StartAppGithubAuthorizationResponse' });

@@ -941,6 +941,9 @@ export type AppGithubSourceToken = {
     repository_url: string;
     default_branch?: string | undefined;
 };
+export type AppGithubAuthorizationQuery = {
+    app_id?: string | undefined;
+};
 export type StartAppGithubAuthorizationResponse = {
     authorization_url: string;
 };
@@ -14193,6 +14196,7 @@ export interface ApiComponentTypes {
     AppGithubConnectionStatus: AppGithubConnectionStatus;
     SelectAppGithubConnectionRequest: SelectAppGithubConnectionRequest;
     AppGithubSourceToken: AppGithubSourceToken;
+    AppGithubAuthorizationQuery: AppGithubAuthorizationQuery;
     StartAppGithubAuthorizationResponse: StartAppGithubAuthorizationResponse;
     ExchangeAppGithubAuthorizationRequest: ExchangeAppGithubAuthorizationRequest;
     AppGithubRepositoriesQuery: AppGithubRepositoriesQuery;
