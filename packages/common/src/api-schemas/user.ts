@@ -189,7 +189,7 @@ export const BindIamUserFederationIdentityPayloadSchema = IamFederationIdentityS
 /**
  * The request to add a user to the current account without an invitation email and without a SCIM
  * directory: the record is created as a SCIM-provisioned one would be, and joins the account as a
- * `member`. Project roles are granted separately, through ACEs.
+ * `member`. Project roles are granted separately, through ACEs, or with `project_role` where enabled.
  *
  * `username` and `externalId` stay with SCIM. Federation uses a separate connection-scoped identity.
  * Authorization attributes are picked from {@link UserSchema} so they mean the same as on `User`.
@@ -228,6 +228,18 @@ export const CreateUserPayloadSchema = UserSchema.pick({
                 description:
                     'Federation identities to bind when the user is created, at most one per connection. ' +
                     'Repeating the request with identities already bound to the user returns the user.',
+            }),
+        project_role: z
+            .string()
+            .min(1)
+            .optional()
+            .meta({
+                description:
+                    "Role to give the user on the token's project, a built-in role or a custom role (`c:<name>`), in the " +
+                    'same request. Available only in regions that enable it. Needs `project:admin` on that project, and ' +
+                    'the role cannot hold a permission the caller lacks. `groups` and authorization attributes are then ' +
+                    'refused, an existing user must already be a permanent member of the account, and a different ' +
+                    'role the user already has on the project is not replaced.',
             }),
     })
     .meta({
