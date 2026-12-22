@@ -806,8 +806,8 @@ importers:
         specifier: ^2.4.9
         version: 2.4.9
       '@vercel/node':
-        specifier: 34.0.0
-        version: 34.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.7.0)(supports-color@10.2.2)
+        specifier: 41.0.0
+        version: 41.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.14.0)(supports-color@10.2.2)
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -4849,24 +4849,24 @@ packages:
   '@upsetjs/venn.js@2.0.0':
     resolution: {integrity: sha512-WbBhLrooyePuQ1VZxrJjtLvTc4NVfpOyKx0sKqioq9bX1C1m7Jgykkn8gLrtwumBioXIqam8DLxp88Adbue6Hw==}
 
-  '@vercel/build-utils@15.7.0':
-    resolution: {integrity: sha512-851SQdDE+oEBo8hEst+ja+M2DNOrP87qmf5fV/f5CO6MzAfk1Dw0fIp/6jkOVadnbXCl9d0YDpQty9+uYzNj4A==}
+  '@vercel/build-utils@15.14.0':
+    resolution: {integrity: sha512-16PhWgyJfcz2I27JGqwpG7Q72SEAZuILopPlSFJYk+IuYkh0vYmiyQv7JS9fv1AGZ5ZaQRJvG2Q5uEz6V7/HXQ==}
 
-  '@vercel/error-utils@2.2.1':
-    resolution: {integrity: sha512-9DhP8jP7raLML4hGsBemxX5fXuQnu5xxMV+HjGygGbzEmVK/+KyJ3QP2Cw7PdF0uXdb9N0Qa4c3tRGH34ZX6vw==}
+  '@vercel/error-utils@2.2.2':
+    resolution: {integrity: sha512-/9u0e2pRp3KlBb3xOH6Al/UsK8EazxmsDYgrba7Byx3hJXLirJuF4MQBlFHc+NLBXgD/aun4OeS+9D5gyd9nqQ==}
 
-  '@vercel/nft@1.10.0':
-    resolution: {integrity: sha512-iLOW4fcsgkipfOh2Bw3wB38YDfxTlxr7+j4uFeui2OswkNT28jIitS/aMce7tS0mef1YPQ8zLIDYr3a0aahNrA==}
+  '@vercel/nft@1.11.2':
+    resolution: {integrity: sha512-joJ/I0qH6GN+aB+GH1Eq5ID2BEbp0PbBNjXmOz1EpaE3uYN7PwQ2Gou6hfw5zwRTYj6EcHzLlk78gkJY15lp2w==}
     engines: {node: '>=20'}
     hasBin: true
 
-  '@vercel/node@34.0.0':
-    resolution: {integrity: sha512-rrijN7XblFwa62tnZqrpDED231+NZolLYjlv2f5y7O+saMsM2igazPSkTm0xmWhmLlkrdAorqustdVnLuL6lCg==}
+  '@vercel/node@41.0.0':
+    resolution: {integrity: sha512-NNTVczf8UL99fefeAxcWO1cPQoevcPV5M06TFmp0x5l2coHEX+xUR7PGaO5vaYVxKJ6obYwjtzR7/+h0DWIVkQ==}
     peerDependencies:
-      '@vercel/build-utils': 15.7.0
+      '@vercel/build-utils': 15.14.0
 
-  '@vercel/static-config@3.4.4':
-    resolution: {integrity: sha512-WppaPyEKQhO8qo5gVee3mSo1QSCgDZaUcUDHrqICSlt90oYeC/SHTmKCPWY1x1NB9hU+kR2oDzJwAeRKKv5NIw==}
+  '@vercel/static-config@3.4.5':
+    resolution: {integrity: sha512-j8hKQOVSuNqcjb05kixrxBYFd3npSCm5nNjQ6nypjYSXAhdgvNI04Qj9Sxp8OnUdaELuTVbl8L4/5bUViBjhiQ==}
 
   '@vitejs/plugin-basic-ssl@2.3.0':
     resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
@@ -11412,14 +11412,14 @@ snapshots:
       d3-selection: 3.0.0
       d3-transition: 3.0.1(d3-selection@3.0.0)
 
-  '@vercel/build-utils@15.7.0':
+  '@vercel/build-utils@15.14.0':
     dependencies:
       cjs-module-lexer: 1.2.3
       es-module-lexer: 1.5.0
 
-  '@vercel/error-utils@2.2.1': {}
+  '@vercel/error-utils@2.2.2': {}
 
-  '@vercel/nft@1.10.0(supports-color@10.2.2)':
+  '@vercel/nft@1.11.2(supports-color@10.2.2)':
     dependencies:
       '@mapbox/node-pre-gyp': 2.0.3(supports-color@10.2.2)
       '@rollup/pluginutils': 5.4.0
@@ -11438,16 +11438,16 @@ snapshots:
       - rollup
       - supports-color
 
-  '@vercel/node@34.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.7.0)(supports-color@10.2.2)':
+  '@vercel/node@41.0.0(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)(@vercel/build-utils@15.14.0)(supports-color@10.2.2)':
     dependencies:
       '@edge-runtime/node-utils': 2.3.0
       '@edge-runtime/primitives': 4.1.0
       '@edge-runtime/vm': 3.2.0
       '@types/node': 24.19.4
-      '@vercel/build-utils': 15.7.0
-      '@vercel/error-utils': 2.2.1
-      '@vercel/nft': 1.10.0(supports-color@10.2.2)
-      '@vercel/static-config': 3.4.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
+      '@vercel/build-utils': 15.14.0
+      '@vercel/error-utils': 2.2.2
+      '@vercel/nft': 1.11.2(supports-color@10.2.2)
+      '@vercel/static-config': 3.4.5(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)
       async-listen: 3.0.0
       cjs-module-lexer: 1.2.3
       edge-runtime: 2.5.9
@@ -11469,7 +11469,7 @@ snapshots:
       - rollup
       - supports-color
 
-  '@vercel/static-config@3.4.4(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)':
+  '@vercel/static-config@3.4.5(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@1.11.3)':
     dependencies:
       ajv: 8.20.0
       json-schema-to-ts: 1.6.4
