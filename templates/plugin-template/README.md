@@ -878,6 +878,15 @@ restore the last project for that account. These settings select a workspace; th
 
 #### Local development
 
+An app created by Vertesia's App Builder needs no setup: its repository carries the app's client ID in `.env.app`
+(`VITE_OAUTH_CLIENT_ID`), so a clone signs in with `{{PM_RUN}} dev`. You need access to the installed app, in the
+environment that `.env.app` names. Serve it over HTTPS, the default: the app's client accepts `https://localhost/` on any
+port, not `http` or `127.0.0.1`. Behind the App Gateway and inside Studio the app ignores this ID. To host the app
+elsewhere, add that address to the app's callbacks first. For an older app, ask App Builder to upgrade it to the current
+template, or use the settings below.
+
+For any other app, or to use another environment:
+
 In the app's settings in Vertesia, turn on **Allow localhost sign-in**: it registers `https://localhost/`,
 which the token service accepts on any port. Install the app in the project you develop against, then set
 the client ID shown in the installed app's settings in `.env.app.local` and restart `pnpm dev`. The CLI
