@@ -1,7 +1,6 @@
 import type { VertesiaClient } from '@vertesia/client';
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, isRunBudgetUsageUpdate } from '@vertesia/common';
 import dayjs from '../../../../core/utils/dayjs.js';
-import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { getWorkstreamActivityDetails, getWorkstreamLaunchDetails } from '../workstreams.js';
 import { withoutCitationMarkers } from './citationMarkers.js';
 

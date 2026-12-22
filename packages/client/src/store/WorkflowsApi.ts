@@ -50,7 +50,7 @@ import {
 } from '@vertesia/common';
 import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
-import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
+import { shouldCloseAgentRunStream, shouldCloseCompactRunStream, tellsRunState } from './stream-termination.js';
 
 export class WorkflowsApi extends ApiTopic {
     constructor(parent: ClientBase) {
@@ -390,15 +390,16 @@ export class WorkflowsApi extends ApiTopic {
                 // 1. Fetch historical messages via GET /updates (gzip-compressed if > 3KB)
                 try {
                     const historical = await this.retrieveMessages(workflowId, runId, since);
-                    let shouldCloseAfterHistory = false;
-                    for (let index = 0; index < historical.length; index++) {
-                        const msg = historical[index];
+                    // The last message that tells the run's state decides: a child's or a budget accounting message can
+                    // follow the run's end.
+                    const lastOfRun = historical.filter((msg) => tellsRunState(msg, runId)).at(-1);
+                    const shouldCloseAfterHistory =
+                        lastOfRun !== undefined && shouldCloseAgentRunStream(lastOfRun, runId);
+                    for (const msg of historical) {
                         lastMessageTimestamp = Math.max(lastMessageTimestamp, msg.timestamp || 0);
                         if (onMessage) {
                             onMessage(msg, exit);
                         }
-                        shouldCloseAfterHistory =
-                            index === historical.length - 1 && shouldCloseAgentRunStream(msg, runId);
                     }
                     if (shouldCloseAfterHistory) {
                         exit(null);
