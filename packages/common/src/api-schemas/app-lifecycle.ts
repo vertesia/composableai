@@ -621,11 +621,11 @@ export const AppGithubSourceTokenSchema = z
     .object({
         token: z.string().min(1).meta({
             description:
-                'Secret GitHub App user token. May cover other repositories authorized to the user and App. Do not log or cache it.',
+                'Secret repository-scoped GitHub App user token with contents:write and metadata:read permissions. Do not log or cache it.',
         }),
         expires_at: z.string().meta({
             format: 'date-time',
-            description: 'Expiry supplied by GitHub. User tokens normally last eight hours from issuance.',
+            description: 'Expiry of the scoped credential supplied by GitHub. Use this timestamp when renewing.',
         }),
         repository: z.string().meta({ description: 'Verified owner/name repository bound to the target app.' }),
         repository_url: z.string().meta({ format: 'uri', description: 'HTTPS clone URL without credentials.' }),

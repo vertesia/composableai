@@ -24603,12 +24603,12 @@
       "token": {
         "type": "string",
         "minLength": 1,
-        "description": "Secret GitHub App user token. May cover other repositories authorized to the user and App. Do not log or cache it."
+        "description": "Secret repository-scoped GitHub App user token with contents:write and metadata:read permissions. Do not log or cache it."
       },
       "expires_at": {
         "type": "string",
         "format": "date-time",
-        "description": "Expiry supplied by GitHub. User tokens normally last eight hours from issuance."
+        "description": "Expiry of the scoped credential supplied by GitHub. Use this timestamp when renewing."
       },
       "repository": {
         "type": "string",
