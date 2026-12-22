@@ -45,6 +45,7 @@ export function registerIamCommand(program: Command) {
         )
         .option('--name <name>', 'Display name; defaults to the address')
         .option('--group <groupId...>', 'Add the user to these groups of the account')
+        .option('--project-role <role>', 'Also give this role on the current project, in regions that enable it')
         .option('--properties <json>', 'ABAC properties as a JSON object')
         .option('--clearance <level>', 'ABAC clearance level')
         .option('--compartment <name...>', 'ABAC compartments')

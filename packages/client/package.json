@@ -25,10 +25,10 @@
     },
     "devDependencies": {
         "@azure/storage-blob": "^12.34.0",
-        "@google-cloud/storage": "^9.0.0",
+        "@google-cloud/storage": "^9.1.0",
         "@types/node": "catalog:",
         "@vertesia/tsconfig": "workspace:*",
-        "google-auth-library": "^11.3.4",
+        "google-auth-library": "^11.4.1",
         "rolldown": "catalog:",
         "typescript": "catalog:",
         "vitest": "catalog:"
@@ -43,8 +43,8 @@
     },
     "peerDependencies": {
         "@azure/storage-blob": "^12.34.0",
-        "@google-cloud/storage": ">=9.0.0",
-        "google-auth-library": ">=11.3.4"
+        "@google-cloud/storage": ">=9.1.0",
+        "google-auth-library": ">=11.4.1"
     },
     "peerDependenciesMeta": {
         "@azure/storage-blob": {

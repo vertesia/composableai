@@ -1503,6 +1503,11 @@
           "$ref": "#/components/schemas/IamFederationIdentity"
         },
         "description": "Federation identities to bind when the user is created, at most one per connection. Repeating the request with identities already bound to the user returns the user."
+      },
+      "project_role": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Role to give the user on the token's project, a built-in role or a custom role (`c:<name>`), in the same request. Available only in regions that enable it. Needs `project:admin` on that project, and the role cannot hold a permission the caller lacks. `groups` and authorization attributes are then refused, an existing user must already be a permanent member of the account, and a different role the user already has on the project is not replaced."
       }
     },
     "required": [
@@ -10241,7 +10246,7 @@
           "type": "string",
           "minLength": 1
         },
-        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin for an organization administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it."
+        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin at the level the user holds it: on the organization for an organization administrator, on the selected project for a project administrator. A connection bound to an app delegates account:admin to organization administrators only. An explicit list further restricts the grant, and delegates account:admin only when it names it."
       },
       "app_name": {
         "anyOf": [
@@ -10375,7 +10380,7 @@
           "type": "string",
           "minLength": 1
         },
-        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin for an organization administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it."
+        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin at the level the user holds it: on the organization for an organization administrator, on the selected project for a project administrator. A connection bound to an app delegates account:admin to organization administrators only. An explicit list further restricts the grant, and delegates account:admin only when it names it."
       },
       "app_name": {
         "type": "string",

@@ -33,7 +33,7 @@ importers:
         version: 3.1180.0
       '@vertesia/client':
         specifier: 1.6.0
-        version: 1.6.0(google-auth-library@11.3.4)
+        version: 1.6.0(google-auth-library@11.4.1)
       '@vertesia/common':
         specifier: 1.6.0
         version: 1.6.0
@@ -44,8 +44,8 @@ importers:
         specifier: ^18.0.10
         version: 18.0.10
       google-auth-library:
-        specifier: ^11.3.4
-        version: 11.3.4
+        specifier: ^11.4.1
+        version: 11.4.1
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.9
@@ -495,8 +495,8 @@ packages:
     resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
     engines: {node: '>=18'}
 
-  google-auth-library@11.3.4:
-    resolution: {integrity: sha512-RaYCDoeYIIFTRgH8hesSxqLrmtC2l+DB3cSCS/SN1TPGjI2VpPdJmF3bfRLUn8VvP/4I2Af9fsktw2f9SvVSVg==}
+  google-auth-library@11.4.1:
+    resolution: {integrity: sha512-PendZ+c9zzT1LeDURlleb9yzRsuPQbettzSNd5xZlsNPPOG774NVQhWBwa3gMBmUk0w9L9SHGVYqgj2Ed/lB+g==}
     engines: {node: '>=22'}
 
   google-logging-utils@2.1.1:
@@ -890,7 +890,7 @@ snapshots:
     dependencies:
       eventsource-parser: 4.1.3
 
-  '@vertesia/client@1.6.0(google-auth-library@11.3.4)':
+  '@vertesia/client@1.6.0(google-auth-library@11.4.1)':
     dependencies:
       '@llumiverse/common': 1.6.0
       '@vertesia/api-fetch-client': 1.6.0
@@ -898,7 +898,7 @@ snapshots:
       '@vertesia/studio-utils': 1.6.0
       eventsource: 5.1.7
     optionalDependencies:
-      google-auth-library: 11.3.4
+      google-auth-library: 11.4.1
 
   '@vertesia/common@1.6.0':
     dependencies:
@@ -1011,7 +1011,7 @@ snapshots:
 
   globals@17.15.0: {}
 
-  google-auth-library@11.3.4:
+  google-auth-library@11.4.1:
     dependencies:
       base64-js: 1.5.1
       ecdsa-sig-formatter: 1.0.11
