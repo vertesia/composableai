@@ -538,7 +538,7 @@ export const OidcFederationConnectionPayloadSchema = z
         }),
         allowed_scopes: z.array(z.string().min(1)).min(1).max(100).optional().meta({
             description:
-                'Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin at the level the user holds it: on the organization for an organization administrator, on the selected project for a project administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it.',
+                'Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin at the level the user holds it: on the organization for an organization administrator, on the selected project for a project administrator. A connection bound to an app delegates account:admin to organization administrators only. An explicit list further restricts the grant, and delegates account:admin only when it names it.',
         }),
         app_name: z.string().min(1).max(200).nullable().optional().meta({
             description:
