@@ -19,6 +19,8 @@ interface ListSearchFieldProps {
     submitDisabled?: boolean;
     /** A button inside the field, at its end (the settings of a search by meaning). */
     settings?: ReactNode;
+    /** Where the list looks (this project, shared content): a menu joined to the field's start, one block with it. */
+    scope?: ReactNode;
 }
 
 /**
@@ -37,6 +39,7 @@ export function ListSearchField({
     isLoading = false,
     submitDisabled = false,
     settings,
+    scope,
 }: ListSearchFieldProps) {
     const { t } = useUITranslation();
     const change = (next: string) => {
@@ -44,8 +47,20 @@ export function ListSearchField({
         if (value && !next) onClear?.();
     };
     return (
-        // At most 24rem: room for the filters beside it, which write their values.
-        <div data-slot="search-field" className="flex w-full max-w-sm min-w-64 flex-1 items-center">
+        // At most 24rem (28rem with a scope): room for the filters beside it, which write their values.
+        <div
+            data-slot="search-field"
+            className={cn('flex w-full min-w-64 flex-1 items-center', scope ? 'max-w-md' : 'max-w-sm')}
+        >
+            {scope && (
+                // Joined to the field: square on its end, over the field's border, above it while focused or open.
+                <div
+                    data-slot="search-scope"
+                    className="relative -me-px flex shrink-0 [&_button]:rounded-e-none [&_button:focus-visible]:z-10 [&_button[data-state=open]]:z-10"
+                >
+                    {scope}
+                </div>
+            )}
             <div
                 className={cn(
                     'relative min-w-0 flex-1',
@@ -65,7 +80,10 @@ export function ListSearchField({
                     }}
                     // Focused, the field's own border turns blue (no second line inside it): it joins the search
                     // button, of the same blue.
-                    className="h-9 min-w-[200px] rounded-e-none focus-visible:border-primary focus-visible:ring-0"
+                    className={cn(
+                        'h-9 min-w-[200px] rounded-e-none focus-visible:border-primary focus-visible:ring-0',
+                        scope && 'rounded-s-none',
+                    )}
                 />
                 {settings}
             </div>

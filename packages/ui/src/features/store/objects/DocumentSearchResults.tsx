@@ -528,7 +528,12 @@ function Toolsbar(props: ToolsbarProps) {
     } = props;
 
     const search = allowSearch && (
-        <VectorSearchWidget onChange={handleVectorSearch} isLoading={isLoading} refresh={refreshTrigger} />
+        <VectorSearchWidget
+            onChange={handleVectorSearch}
+            isLoading={isLoading}
+            refresh={refreshTrigger}
+            scope={scopeSelect}
+        />
     );
     const actions = (
         <>
@@ -543,7 +548,6 @@ function Toolsbar(props: ToolsbarProps) {
         <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={handleFilterChange}>
             <ListToolbar actions={actions}>
                 {search}
-                {scopeSelect}
                 {/* The filters, shown directly while they fit, the last ones first into Filter when not. */}
                 <FilterGroupButton name="status" />
                 <FilterGroupButton name="types" />

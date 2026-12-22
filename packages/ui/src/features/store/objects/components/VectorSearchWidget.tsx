@@ -8,7 +8,7 @@ import { useToast } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ListSearchField, type SearchTarget, SearchTargetsMenu, useSearchTargets } from '@vertesia/ui/layout';
 import { useUserSession } from '@vertesia/ui/session';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ALL_SEARCH_KINDS,
     ContentSearchSettings,
@@ -25,6 +25,8 @@ interface VectorSearchWidgetProps {
     refresh: number;
     /** The kinds of search in the content checked by default; all of them when omitted. */
     searchTypes?: (keyof typeof SearchTypes)[];
+    /** Where the list looks, joined to the field's start (see `ListSearchField`). */
+    scope?: ReactNode;
 }
 
 const embeddingTypes = Object.values(SupportedEmbeddingTypes);
@@ -33,7 +35,7 @@ const embeddingTypes = Object.values(SupportedEmbeddingTypes);
  * The search field of the objects, in their content (by words, meaning, images, properties), set on its gear
  * (`SearchTargetsMenu`). The name and the id are filters (ID, Name), which combine with it.
  */
-export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }: VectorSearchWidgetProps) {
+export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes, scope }: VectorSearchWidgetProps) {
     const { client, project } = useUserSession();
     const { t } = useUITranslation();
     const toast = useToast();
@@ -150,6 +152,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }
             placeholder={textTargets.placeholder}
             isLoading={isLoading}
             submitDisabled={!isReady}
+            scope={scope}
             settings={
                 <SearchTargetsMenu
                     search={textTargets}
