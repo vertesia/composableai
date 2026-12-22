@@ -2006,6 +2006,13 @@ export const ContentTypeIntakePolicySchema: JSONObject = {
                     type: 'string',
                     const: 'openrouter-text',
                 },
+                cache_enabled: {
+                    type: 'boolean',
+                },
+                cache_ttl: {
+                    type: 'string',
+                    enum: ['5m', '1h'],
+                },
                 provider_sort: {
                     type: 'string',
                     enum: ['price', 'throughput', 'latency', 'exacto'],
