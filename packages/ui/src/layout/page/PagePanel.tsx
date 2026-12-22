@@ -13,8 +13,8 @@ interface PagePanelProps {
 /**
  * A panel docked on the right of a page, for a preview or the details of a selected item.
  *
- * Placed by `PageLayout`: under the page header, which keeps the full width (its actions do not move), next to
- * the body, which narrows and stays usable. It scrolls on its own (`PanelBody`).
+ * Placed by `PageLayout`: it takes the full height of the page, next to the page header and body,
+ * which narrow and stay usable. It scrolls on its own (`PanelBody`).
  *
  * - Resized by dragging its left edge, or with the arrow keys on that edge (`PanelResizeHandle`). The width is
  *   kept: the next panel, on any page and visit, opens at it (`usePagePanelWidth`).
