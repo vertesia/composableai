@@ -6,5 +6,5 @@
 export const HIDE_FACET_COUNT = '[&_[data-facet-count]]:hidden';
 
 export function withoutFacetCount<T>(label: T): T | string {
-    return typeof label === 'string' ? label.replace(/\s*\(\d+\)$/, '').trim() : label;
+    return typeof label === 'string' ? label.replace(/\(\d+\)$/, '').trim() : label;
 }

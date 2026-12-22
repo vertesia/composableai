@@ -141,7 +141,8 @@ function DateMenu({ dateGroups, initialField }: { dateGroups: FilterGroup[]; ini
 /** "Created Date" → "Created": inside the Date menu, the word "Date" is implied. */
 function fieldLabel(group: FilterGroup): string {
     const label = group.placeholder ?? group.name;
-    return label.replace(/\s*date$/i, '') || label;
+    // Trimmed after: a leading `\s*` before the anchor backtracks on long runs of spaces.
+    return label.replace(/date$/i, '').trimEnd() || label;
 }
 
 /** "10 Dec 2026 – 18 Dec 2026"; compact, the current year left out ("10 Dec – 18 Dec"). */
