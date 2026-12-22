@@ -11720,6 +11720,7 @@ export type CreateUserPayload = {
     email: string;
     groups?: string[] | undefined;
     federation_identities?: IamFederationIdentity[] | undefined;
+    project_role?: string | undefined;
 };
 export type IamFederationIdentity = {
     connection_id: string;

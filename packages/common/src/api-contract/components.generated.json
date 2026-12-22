@@ -1503,6 +1503,11 @@
           "$ref": "#/components/schemas/IamFederationIdentity"
         },
         "description": "Federation identities to bind when the user is created, at most one per connection. Repeating the request with identities already bound to the user returns the user."
+      },
+      "project_role": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Role to give the user on the token's project, a built-in role or a custom role (`c:<name>`), in the same request. Available only in regions that enable it. Needs `project:admin` on that project, and the role cannot hold a permission the caller lacks. `groups` and authorization attributes are then refused, an existing user must already be a permanent member of the account, and a different role the user already has on the project is not replaced."
       }
     },
     "required": [

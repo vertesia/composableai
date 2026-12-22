@@ -103,6 +103,7 @@ type CreateUserOptions = CliOptions<{
     compartment?: string[];
     federationConnection?: string;
     federationExternalId?: string;
+    projectRole?: string;
     json?: boolean;
 }>;
 
@@ -113,6 +114,11 @@ export async function createUser(program: Command, email: string, options: Creat
         groups: options.group?.length ? options.group : undefined,
         compartments: options.compartment?.length ? options.compartment : undefined,
     };
+    if (options.projectRole !== undefined) {
+        // Without the role, the request would add the user to the organization only.
+        if (!options.projectRole.trim()) throw new Error('--project-role cannot be empty');
+        payload.project_role = options.projectRole.trim();
+    }
     const connectionId = options.federationConnection;
     const externalId = options.federationExternalId;
     if (connectionId !== undefined || externalId !== undefined) {
