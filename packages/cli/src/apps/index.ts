@@ -19,6 +19,7 @@ import {
     updateAppInstallationSettings,
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
+import { registerAppGithubConnectionCommands } from './github-connection.js';
 import { registerAppPermissionsCommands } from './permissions.js';
 import { registerAppSourceTokenCommand } from './source-token.js';
 import { registerAppVersionCommands } from './versions.js';
@@ -358,4 +359,5 @@ ${JSON.stringify(exampleManifest, null, 2)}
     registerAppPermissionsCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
     registerAppSourceTokenCommand(apps, program);
+    registerAppGithubConnectionCommands(apps, program);
 }
