@@ -860,6 +860,14 @@ restore the last project for that account. These settings select a workspace; th
 
 #### Local development
 
+An app created by Vertesia's App Builder needs no setup: its repository carries the app's client ID in `.env.app`
+(`VITE_LOCAL_OAUTH_CLIENT_ID`), so a clone signs in with `{{PM_RUN}} dev`. You need access to the installed app, in the
+environment that `.env.app` names. Only the dev server on localhost reads that variable. Serve it over HTTPS, the
+default: the app's client accepts `https://localhost/` on any port, not `http` or `127.0.0.1`. For an older app, ask
+App Builder to upgrade it to the current template, or use the commands below.
+
+For any other app, or to use another environment:
+
 `vertesia apps local init` and `vertesia apps local link` (see [Prerequisites](#prerequisites)) set this up: they register
 `https://localhost/`, which the token service accepts on any port, and write the app's client ID into `.env.app.local`.
 Run `vertesia apps local link` again after changing profiles, then restart `{{PM_RUN}} dev`.

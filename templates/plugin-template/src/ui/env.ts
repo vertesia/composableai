@@ -10,7 +10,13 @@ const appTitle = branding.title ?? branding.name;
 document.title = appTitle;
 
 const localOrigin = isLoopbackHostname(normalizeHostname(window.location.hostname));
-const oauthClientId = import.meta.env.VITE_OAUTH_CLIENT_ID?.trim();
+// App Builder commits the app's own client for `dev` on localhost, where the App Gateway cannot sign users in. It
+// accepts https://localhost/ on any port and nothing else. An explicit client wins, and a build never uses this one.
+const localOauthClientId =
+    import.meta.env.DEV && window.location.protocol === 'https:' && window.location.hostname === 'localhost'
+        ? import.meta.env.VITE_LOCAL_OAUTH_CLIENT_ID?.trim()
+        : undefined;
+const oauthClientId = import.meta.env.VITE_OAUTH_CLIENT_ID?.trim() || localOauthClientId;
 
 export class LocalOAuthConfigurationError extends Error {
     constructor() {
@@ -21,7 +27,7 @@ export class LocalOAuthConfigurationError extends Error {
                 "Set VITE_OAUTH_CLIENT_ID and register this app's callback URL " +
                 '(VITE_OAUTH_REDIRECT_URI) in Vertesia. ' +
                 (import.meta.env.DEV
-                    ? 'Update .env.app.local, then restart the dev server.'
+                    ? 'Update .env.app.local, then restart the dev server. "vertesia apps local link" does all of this.'
                     : 'Set these build environment variables, then rebuild and redeploy the app.'),
         );
         this.name = 'LocalOAuthConfigurationError';

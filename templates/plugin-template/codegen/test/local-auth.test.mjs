@@ -7,6 +7,7 @@ const envEntry = new URL('../../src/ui/env.ts', import.meta.url);
 async function bootstrap({
     origin = 'https://localhost:5173',
     clientId,
+    localClientId,
     redirectUri,
     devAuthToken,
     prod = false,
@@ -39,6 +40,7 @@ async function bootstrap({
                 PROD: prod,
                 DEV: !prod,
                 VITE_OAUTH_CLIENT_ID: clientId,
+                VITE_LOCAL_OAUTH_CLIENT_ID: localClientId,
                 VITE_OAUTH_REDIRECT_URI: redirectUri,
                 VITE_VERTESIA_AUTH_TOKEN: devAuthToken,
                 VITE_VERTESIA_STUDIO_URL: 'https://api.dev1.vertesia.io',
@@ -128,6 +130,27 @@ for (const origin of [
         assert.doesNotThrow(() => app.validate());
     });
 }
+
+test('the committed localhost client signs in the dev server without any setup', async () => {
+    const app = await bootstrap({ origin: 'https://localhost:5174', localClientId: 'vts_local' });
+    assert.equal(app.env.oauth.clientId, 'vts_local');
+    assert.equal(app.env.oauth.redirectUri, 'https://localhost:5174/');
+    assert.doesNotThrow(() => app.validate());
+});
+
+test('an explicit client wins over the committed localhost client', async () => {
+    const app = await bootstrap({ clientId: 'vts_explicit', localClientId: 'vts_local' });
+    assert.equal(app.env.oauth.clientId, 'vts_explicit');
+});
+
+test('builds and other hosts never use the committed localhost client', async () => {
+    const built = await bootstrap({ localClientId: 'vts_local', prod: true });
+    assert.equal(built.env.oauth, undefined);
+    for (const origin of ['https://preview.example.com', 'http://localhost:5173', 'https://127.0.0.1:5173']) {
+        const other = await bootstrap({ origin, localClientId: 'vts_local' });
+        assert.equal(other.env.oauth, undefined);
+    }
+});
 
 for (const prod of [false, true]) {
     test(`trailing-dot localhost requires a registered client (prod=${prod})`, async () => {
