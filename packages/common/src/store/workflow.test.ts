@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+    AGENT_MESSAGE_RESUME_OVERLAP_MS,
     type AgentMessage,
     AgentMessageType,
+    agentMessageIdentity,
     type CompactMessage,
     createCompactMessage,
+    DeliveredAgentMessages,
     isCompactMessage,
     isLegacyMessage,
     normalizeMessageType,
@@ -29,6 +32,7 @@ describe('CompactMessage converters', () => {
             expect(normalizeMessageType(11)).toBe(AgentMessageType.TERMINATED);
             expect(normalizeMessageType(12)).toBe(AgentMessageType.STREAMING_CHUNK);
             expect(normalizeMessageType(13)).toBe(AgentMessageType.BATCH_PROGRESS);
+            expect(normalizeMessageType(14)).toBe(AgentMessageType.RESTARTING);
         });
 
         it('handles string values (legacy format)', () => {
@@ -46,6 +50,7 @@ describe('CompactMessage converters', () => {
             expect(normalizeMessageType('terminated')).toBe(AgentMessageType.TERMINATED);
             expect(normalizeMessageType('streaming_chunk')).toBe(AgentMessageType.STREAMING_CHUNK);
             expect(normalizeMessageType('batch_progress')).toBe(AgentMessageType.BATCH_PROGRESS);
+            expect(normalizeMessageType('restarting')).toBe(AgentMessageType.RESTARTING);
         });
 
         it('handles AgentMessageType enum values', () => {
@@ -283,6 +288,14 @@ describe('CompactMessage converters', () => {
             expect(legacy.timestamp).toBe(1234567890);
             expect(legacy.workflow_run_id).toBe('run-456');
             expect(legacy.workstream_id).toBe('main');
+            expect(legacy).not.toHaveProperty('seq');
+        });
+
+        it('keeps the seq the server stored the message with', () => {
+            const legacy = toAgentMessage({ t: AgentMessageType.UPDATE, m: 'Working...', ts: 1, seq: 42 }, 'run-1');
+
+            expect(legacy.seq).toBe(42);
+            expect(toCompactMessage(legacy).seq).toBe(42);
         });
 
         it('restores workstream_id', () => {
@@ -636,5 +649,111 @@ describe('CompactMessage converters', () => {
 
             expect(restored.details).toEqual(original.details);
         });
+    });
+});
+
+describe('agentMessageIdentity', () => {
+    const message = (overrides: Partial<AgentMessage>): AgentMessage => ({
+        timestamp: 1_000,
+        workflow_run_id: 'run-1',
+        type: AgentMessageType.UPDATE,
+        message: 'Working...',
+        ...overrides,
+    });
+
+    it('names a numbered message by its seq and timestamp, since the seq alone can repeat', () => {
+        expect(agentMessageIdentity(message({ seq: 3 }))).toBe('3:1000');
+        expect(agentMessageIdentity(message({ seq: 3, timestamp: 2_000 }))).not.toBe(
+            agentMessageIdentity(message({ seq: 3 })),
+        );
+    });
+
+    it('names a message without a seq by its content, and one without a timestamp not at all', () => {
+        expect(agentMessageIdentity(message({}))).toBe(agentMessageIdentity(message({})));
+        expect(agentMessageIdentity(message({ message: 'other' }))).not.toBe(agentMessageIdentity(message({})));
+        // Two updates of one millisecond with one text but different events stay apart.
+        expect(agentMessageIdentity(message({ details: { event_id: 'a' } }))).not.toBe(
+            agentMessageIdentity(message({ details: { event_id: 'b' } })),
+        );
+        // A separator inside the workstream or the text cannot make two messages one.
+        expect(agentMessageIdentity(message({ workstream_id: 'a:b', message: 'c' }))).not.toBe(
+            agentMessageIdentity(message({ workstream_id: 'a', message: 'b:c' })),
+        );
+        expect(agentMessageIdentity(message({ timestamp: 0, type: AgentMessageType.STREAMING_CHUNK }))).toBeUndefined();
+    });
+
+    it('names a streaming chunk stored without a seq by its content, so a GET and the stream do not both deliver it', () => {
+        const chunk = message({ type: AgentMessageType.STREAMING_CHUNK, details: { streaming_id: 's' } });
+        expect(agentMessageIdentity(chunk)).toBe(agentMessageIdentity({ ...chunk }));
+        const delivered = new DeliveredAgentMessages();
+        expect(delivered.isNew(chunk)).toBe(true);
+        expect(delivered.isNew({ ...chunk })).toBe(false);
+    });
+
+    it('names a streaming chunk stored with a seq by that seq, so a read that returns it again drops it', () => {
+        const chunk = message({ type: AgentMessageType.STREAMING_CHUNK, seq: 7 });
+        expect(agentMessageIdentity(chunk)).toBe('7:1000');
+        const delivered = new DeliveredAgentMessages();
+        expect(delivered.isNew(chunk)).toBe(true);
+        expect(delivered.isNew({ ...chunk })).toBe(false);
+    });
+
+    it('records deliveries, and forgets those a read from since cannot return again', () => {
+        const delivered = new DeliveredAgentMessages();
+        expect(delivered.isNew(message({ seq: 1 }))).toBe(true);
+        expect(delivered.isNew(message({ seq: 1 }))).toBe(false);
+        expect(delivered.isNew(message({ seq: 2, timestamp: 5_000 }))).toBe(true);
+        delivered.prune(1_000);
+        expect(delivered.size).toBe(1);
+        expect(delivered.isNew(message({ seq: 2, timestamp: 5_000 }))).toBe(false);
+    });
+
+    it('resumes from the overlap before the newest message it recorded, never below its floor', () => {
+        const delivered = new DeliveredAgentMessages();
+        delivered.floor = 50_000;
+        expect(delivered.resumeSince()).toBe(50_000);
+        delivered.isNew(message({ seq: 1, timestamp: 100_000 }));
+        delivered.isNew(message({ seq: 2, timestamp: 90_000 }));
+        expect(delivered.newest).toBe(100_000);
+        expect(delivered.resumeSince()).toBe(50_000);
+        delivered.isNew(message({ seq: 3, timestamp: 200_000 }));
+        expect(delivered.resumeSince()).toBe(200_000 - AGENT_MESSAGE_RESUME_OVERLAP_MS);
+    });
+
+    it('prunes from the oldest entry and stops at the first one still in the window', () => {
+        const delivered = new DeliveredAgentMessages();
+        // Count the entries each prune examines.
+        const map = (delivered as unknown as { delivered: Map<string, number> }).delivered;
+        const entries = map[Symbol.iterator].bind(map);
+        let examined = 0;
+        map[Symbol.iterator] = () => {
+            const iterator = entries();
+            return {
+                next: () => {
+                    const result = iterator.next();
+                    if (!result.done) examined++;
+                    return result;
+                },
+                [Symbol.iterator]() {
+                    return this;
+                },
+            } as MapIterator<[string, number]>;
+        };
+        // A burst of 25,000 messages within one minute, the most a history read returns, pruned as a reader does on
+        // every delivery past 1,000 entries: nothing is old enough to evict.
+        const start = 1_000_000;
+        for (let i = 0; i < 25_000; i++) {
+            const timestamp = start + i;
+            delivered.isNew(message({ seq: i, timestamp }));
+            if (delivered.size > 1_000) delivered.prune(timestamp - 60_000);
+        }
+        expect(delivered.size).toBe(25_000);
+        // One entry examined per prune: a full scan would examine about 300 million.
+        expect(examined).toBeLessThanOrEqual(25_000);
+        // Once the window moves past them, the old entries are evicted in one pass that stops at the first kept one.
+        examined = 0;
+        delivered.prune(start + 19_999);
+        expect(delivered.size).toBe(5_000);
+        expect(examined).toBe(20_001);
     });
 });
