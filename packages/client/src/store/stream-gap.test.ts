@@ -1,4 +1,4 @@
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { AGENT_MESSAGE_RESUME_OVERLAP_MS, type AgentMessage, AgentMessageType } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from '../client.js';
 
@@ -87,9 +87,9 @@ describe('streamMessages GET-to-SSE handoff', () => {
         await stream;
     });
 
-    it('keeps the latest historical timestamp as the SSE since cursor for an agent run', async () => {
+    it('opens the SSE stream a minute before the latest historical timestamp, for an agent run', async () => {
         const client = createClient();
-        vi.spyOn(client.agents, 'retrieveMessages').mockResolvedValue([message(1_234)]);
+        vi.spyOn(client.agents, 'retrieveMessages').mockResolvedValue([message(1_234_567)]);
         const abort = new AbortController();
 
         const stream = client.agents.streamMessages('agent-run-1', undefined, undefined, abort.signal);
@@ -97,7 +97,8 @@ describe('streamMessages GET-to-SSE handoff', () => {
         await vi.waitFor(() => expect(FakeEventSource.urls).toHaveLength(1));
 
         const streamUrl = new URL(FakeEventSource.urls[0]);
-        expect(streamUrl.searchParams.get('since')).toBe('1234');
+        // The resume overlap: a message stored late with an older timestamp is still replayed.
+        expect(streamUrl.searchParams.get('since')).toBe(String(1_234_567 - AGENT_MESSAGE_RESUME_OVERLAP_MS));
 
         abort.abort();
         await stream;
@@ -130,7 +131,8 @@ describe('streamMessages GET-to-SSE handoff', () => {
         await vi.waitFor(() => expect(FakeEventSource.urls).toHaveLength(1));
 
         expect(delivered.map((msg) => msg.message)).toEqual(['previous turn complete', 'newer historical message']);
-        expect(new URL(FakeEventSource.urls[0]).searchParams.get('since')).toBe('2000');
+        // Within the first minute the overlap reaches back to the start: the cursor stays positive.
+        expect(new URL(FakeEventSource.urls[0]).searchParams.get('since')).toBe('1');
 
         abort.abort();
         await stream;

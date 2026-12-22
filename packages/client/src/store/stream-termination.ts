@@ -1,4 +1,4 @@
-import { type AgentMessage, AgentMessageType, type CompactMessage } from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, type CompactMessage, isRunBudgetUsageUpdate } from '@vertesia/common';
 
 type MessageDetails = AgentMessage['details'] | CompactMessage['d'];
 
@@ -30,11 +30,7 @@ function isRunEndType(type: AgentMessageType, closeOnIdle: boolean): boolean {
 }
 
 export function shouldCloseAgentRunStream(message: AgentMessage, rootRunId: string, closeOnIdle = false): boolean {
-    return (
-        isRunEndType(message.type, closeOnIdle) &&
-        (message.workstream_id ?? 'main') === 'main' &&
-        isRootProcessMessage(message.details, rootRunId)
-    );
+    return isRunEndType(message.type, closeOnIdle) && isRootRunMessage(message, rootRunId);
 }
 
 export function shouldCloseCompactRunStream(message: CompactMessage, rootRunId: string, closeOnIdle = false): boolean {
@@ -43,4 +39,17 @@ export function shouldCloseCompactRunStream(message: CompactMessage, rootRunId: 
         (message.w ?? 'main') === 'main' &&
         isRootProcessMessage(message.d, rootRunId)
     );
+}
+
+/** Whether a message belongs to the run itself, rather than to a sub-agent's workstream or a child process run. */
+function isRootRunMessage(message: AgentMessage, rootRunId: string): boolean {
+    return (message.workstream_id ?? 'main') === 'main' && isRootProcessMessage(message.details, rootRunId);
+}
+
+/**
+ * Whether a message says if the run has ended: its end, or something it did after an earlier end. Neither a child's
+ * message nor the run's own budget accounting does, and both can be stored after the run's end.
+ */
+export function tellsRunState(message: AgentMessage, rootRunId: string): boolean {
+    return isRootRunMessage(message, rootRunId) && !isRunBudgetUsageUpdate(message);
 }

@@ -170,6 +170,77 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getByRole('button', { name: /Worked\s*for/ }).getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('renders two stored messages identical but for their seq without a key collision', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            renderStacked([
+                makeMessage({ timestamp: 1_000, type: AgentMessageType.ANSWER, message: 'Same text', seq: 1 }),
+                makeMessage({ timestamp: 1_000, type: AgentMessageType.ANSWER, message: 'Same text', seq: 2 }),
+            ]);
+
+            expect(screen.getAllByText('Same text')).toHaveLength(2);
+            const keyWarnings = consoleError.mock.calls.filter((call) => String(call[0]).includes('same key'));
+            expect(keyWarnings).toEqual([]);
+        } finally {
+            consoleError.mockRestore();
+        }
+    });
+
+    it('renders two unnumbered messages of one millisecond that differ only by their details apart', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            renderStacked([
+                makeMessage({
+                    timestamp: 1_000,
+                    type: AgentMessageType.ANSWER,
+                    message: 'Same text',
+                    details: { source: 'a' },
+                }),
+                makeMessage({
+                    timestamp: 1_000,
+                    type: AgentMessageType.ANSWER,
+                    message: 'Same text',
+                    details: { source: 'b' },
+                }),
+            ]);
+
+            expect(screen.getAllByText('Same text')).toHaveLength(2);
+            const keyWarnings = consoleError.mock.calls.filter((call) => String(call[0]).includes('same key'));
+            expect(keyWarnings).toEqual([]);
+        } finally {
+            consoleError.mockRestore();
+        }
+    });
+
+    it('renders two progress reports of one batch and millisecond without a key collision', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const progress = (seq: number, completed: number) =>
+            makeMessage({
+                timestamp: 1_000,
+                type: AgentMessageType.BATCH_PROGRESS,
+                message: '',
+                seq,
+                details: {
+                    batch_id: 'batch-1',
+                    tool_name: 'fetch',
+                    total: 2,
+                    completed,
+                    succeeded: completed,
+                    failed: 0,
+                    items: [],
+                    started_at: 900,
+                },
+            });
+        try {
+            renderStacked([progress(1, 1), progress(2, 2)]);
+
+            const keyWarnings = consoleError.mock.calls.filter((call) => String(call[0]).includes('same key'));
+            expect(keyWarnings).toEqual([]);
+        } finally {
+            consoleError.mockRestore();
+        }
+    });
+
     it('renders delivery status on user bubbles in summary view', () => {
         renderSummary([
             makeMessage({

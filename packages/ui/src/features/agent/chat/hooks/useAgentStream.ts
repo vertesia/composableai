@@ -4,6 +4,7 @@ import {
     type AgentMessage,
     AgentMessageType,
     type ConversationFile,
+    DeliveredAgentMessages,
     type FileProcessingDetails,
     getResourcesFromMessage,
 } from '@vertesia/common';
@@ -130,11 +131,34 @@ function summarizeMessage(message: AgentMessage | undefined): Record<string, unk
     };
 }
 
-function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
-    if (prev.some((m) => m.timestamp === message.timestamp)) {
-        return prev;
-    }
+/**
+ * Whether a file-processing snapshot is at least as new as the one applied: an older one, stored late and delivered by
+ * the resume overlap, must not roll the file state back. Equal timestamps keep last-wins, ordered by `seq` when both
+ * have one.
+ */
+function isNewerSnapshot(message: AgentMessage, applied: AgentMessage | undefined): boolean {
+    if (!applied) return true;
+    const timestamp = message.timestamp ?? Number.NEGATIVE_INFINITY;
+    const appliedTimestamp = applied.timestamp ?? Number.NEGATIVE_INFINITY;
+    if (timestamp !== appliedTimestamp) return timestamp > appliedTimestamp;
+    return message.seq === undefined || applied.seq === undefined || message.seq >= applied.seq;
+}
 
+/** Inserts a batch, such as a history read, in one copy of the timeline. */
+function insertTimelineMessages(prev: AgentMessage[], messages: AgentMessage[]): AgentMessage[] {
+    return messages.reduce((next, message) => insertTimelineMessageInto(next, message), [...prev]);
+}
+
+/**
+ * Inserts a message in a copy of the timeline. The stream never hands over a stored message twice, so the timeline is
+ * not searched for it: two messages of one millisecond are two messages.
+ */
+function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): AgentMessage[] {
+    return insertTimelineMessageInto([...prev], message);
+}
+
+/** Inserts a message the timeline does not hold into `next`, which it may modify, and returns the timeline. */
+function insertTimelineMessageInto(timeline: AgentMessage[], message: AgentMessage): AgentMessage[] {
     // For acked server messages, replace the matching optimistic version.
     if (
         !message.details?._optimistic &&
@@ -144,7 +168,7 @@ function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): Age
         const consumedMessage = ack ? withDeliveryStatus(message, 'consumed') : message;
 
         if (ack) {
-            const next = prev.filter(
+            const next = timeline.filter(
                 (m) =>
                     !(
                         (m.type === message.type || isUserStoppedMessage(m)) &&
@@ -158,7 +182,7 @@ function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): Age
 
         if (message.type === AgentMessageType.QUESTION) {
             // Legacy fallback for older workflow echoes that predate `details.ack`.
-            const matchingOptimistic = prev.filter(
+            const matchingOptimistic = timeline.filter(
                 (m) =>
                     m.type === AgentMessageType.QUESTION &&
                     m.details?._optimistic &&
@@ -166,16 +190,15 @@ function insertTimelineMessage(prev: AgentMessage[], message: AgentMessage): Age
                     (m.workstream_id ?? 'main') === (message.workstream_id ?? 'main'),
             );
             if (matchingOptimistic.length === 1) {
-                const next = prev.filter((m) => m !== matchingOptimistic[0]);
+                const next = timeline.filter((m) => m !== matchingOptimistic[0]);
                 insertMessageInTimeline(next, message);
                 return next;
             }
         }
     }
 
-    const next = [...prev];
-    insertMessageInTimeline(next, message);
-    return next;
+    insertMessageInTimeline(timeline, message);
+    return timeline;
 }
 
 function getStreamingChunkKey(message: AgentMessage): string | undefined {
@@ -246,11 +269,12 @@ export function useAgentStream(
     // can be distinguished from switching to a different conversation.
     const prevAgentRunIdRef = useRef<string | null>(null);
 
-    // Highest message timestamp delivered so far. On a same-run reconnect this is passed
-    // as the `since` cursor so the history replay excludes the previous run's terminal
-    // (COMPLETE/TERMINATED) message — otherwise streamMessages would treat that stale
-    // event as stream-ending and close before the restarted run's reply arrives.
-    const lastDeliveredTsRef = useRef(0);
+    // The SDK's record of what it delivered, kept across a reconnect of the same run so the new read continues the
+    // previous one: it reads the resume overlap before the last delivered message, hands over only what it did not
+    // deliver, and tells a backlog (`history`) from what arrived while the stream was away (`recovered`).
+    const deliveredRef = useRef(new DeliveredAgentMessages());
+    // The file-processing snapshot last applied, so that an older one delivered late never rolls the file state back.
+    const appliedFileSnapshotRef = useRef<AgentMessage | undefined>(undefined);
 
     // Streaming messages by streaming_id for real-time chunk aggregation
     const [streamingMessages, setStreamingMessages] = useState<Map<string, StreamingData>>(new Map());
@@ -297,7 +321,7 @@ export function useAgentStream(
             streamingCount: streamingMessages.size,
             initialHistoryStatus,
             isCompleted,
-            lastDeliveredTs: lastDeliveredTsRef.current,
+            lastDeliveredTs: deliveredRef.current.newest,
             first: summarizeMessage(messages[0]),
             last: summarizeMessage(messages[messages.length - 1]),
         });
@@ -310,8 +334,8 @@ export function useAgentStream(
 
         // Only reset state when switching to a different conversation. A reconnect
         // (nonce bump for the same agentRunId) keeps the existing timeline so newly
-        // streamed messages append in place — re-delivered history is de-duped by
-        // timestamp below.
+        // streamed messages append in place — the SDK continues the previous read
+        // (`resume`) and never hands over a message it delivered.
         const isNewConversation = prevAgentRunIdRef.current !== agentRunId;
         prevAgentRunIdRef.current = agentRunId;
 
@@ -322,14 +346,17 @@ export function useAgentStream(
             setWorkflowRunId(null);
             setStreamingMessages(new Map());
             setServerFileUpdates(new Map());
-            lastDeliveredTsRef.current = 0;
+            deliveredRef.current = new DeliveredAgentMessages();
+            appliedFileSnapshotRef.current = undefined;
         }
         const abortController = new AbortController();
 
-        // Resume from the last delivered message on a reconnect; fetch full history for a
-        // new conversation. The cursor is exclusive server-side (ts > since), so the prior
-        // run's terminal message is skipped on reconnect.
-        const since = isNewConversation ? undefined : lastDeliveredTsRef.current || undefined;
+        // Every read of one run shares the SDK's record, so a reconnect continues the previous read: it reads the resume
+        // overlap before the last delivered message, so a message the new attempt stored just before it is not missed,
+        // the SDK drops what was delivered, and it never reads before where the first read started, so a prior
+        // attempt's terminal message cannot end the new stream. A new conversation fetches the full history.
+        const since = undefined;
+        const resume = { delivered: deliveredRef.current };
         debugAgentChat('stream start', {
             agentRunId,
             isNewConversation,
@@ -368,15 +395,14 @@ export function useAgentStream(
         client.agents
             .streamMessages(
                 agentRunId,
-                (message) => {
+                (message, _exit, info) => {
                     if (abortController.signal.aborted) return;
-                    // Completed and idle runs replay their archived history through the live
-                    // stream. Track replay status once, before the cursor advances below —
-                    // every replay-sensitive consumer in this callback must use it.
-                    const isReplay = Boolean(message.timestamp && message.timestamp <= lastDeliveredTsRef.current);
-                    // Only forward genuinely new deliveries so onMessage consumers
-                    // never treat replayed events as fresh ones.
-                    if (!isReplay) {
+                    // The SDK hands over each stored message once. The history a stream starts with was stored before
+                    // this reader arrived: it hydrates the timeline (onHistoryLoaded) and stays silent here.
+                    const isBacklog = info?.source === 'history';
+                    // onHistoryLoaded already put a history read's messages, backlog or recovered, in the timeline.
+                    const isHydrated = info !== undefined && info.source !== 'live';
+                    if (!isBacklog) {
                         onMessageRef.current?.(message);
                     }
 
@@ -389,11 +415,6 @@ export function useAgentStream(
                         display_role: message.details?.display_role,
                         source: message.details?.source,
                     });
-
-                    // Advance the reconnect cursor past every delivered message.
-                    if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
-                        lastDeliveredTsRef.current = message.timestamp;
-                    }
 
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
@@ -447,7 +468,8 @@ export function useAgentStream(
                             // READY; applying them on reconnect would rehydrate historical
                             // uploads as staged composer chips. Only genuinely new updates
                             // may touch the file state.
-                            if (!isReplay) {
+                            if (!isBacklog && isNewerSnapshot(message, appliedFileSnapshotRef.current)) {
+                                appliedFileSnapshotRef.current = message;
                                 setServerFileUpdates(new Map(details.files.map((file) => [file.id, file])));
                             }
                             return;
@@ -480,7 +502,7 @@ export function useAgentStream(
                         }
                     }
 
-                    if (shouldStoreTimelineMessage(message)) {
+                    if (!isHydrated && shouldStoreTimelineMessage(message)) {
                         setMessages((prev) => insertTimelineMessage(prev, message));
                     }
                 },
@@ -490,42 +512,33 @@ export function useAgentStream(
                     // Interactive conversations remain RUNNING at IDLE and must keep the
                     // subscription open so follow-up turns arrive on the same stream.
                     closeOnIdle: false,
+                    resume,
                     onHistoryLoaded: (historical) => {
                         if (abortController.signal.aborted) return;
                         const timelineMessages = historical.filter(shouldStoreTimelineMessage);
-                        let latestFileSnapshot: FileProcessingDetails | undefined;
-                        let latestFileSnapshotTs = Number.NEGATIVE_INFINITY;
-                        // Advance the watermark synchronously before React processes the
-                        // history state update. Some completed streams replay history via
-                        // the live callback immediately after onHistoryLoaded returns.
-                        // Must cover every historical message, not just the timeline subset:
-                        // file_processing snapshots are excluded from timelineMessages, so
-                        // scanning only that subset would leave the cursor behind them and
-                        // the replay guard would never fire for a file-only history.
+                        let latestFileSnapshot: { details: FileProcessingDetails; message: AgentMessage } | undefined;
                         for (const message of historical) {
-                            if (message.timestamp && message.timestamp > lastDeliveredTsRef.current) {
-                                lastDeliveredTsRef.current = message.timestamp;
-                            }
                             if (message.type === AgentMessageType.SYSTEM) {
                                 const details = message.details as FileProcessingDetails | undefined;
                                 if (details?.system_type === 'file_processing' && details.files) {
-                                    // GET /updates is returned unsorted (the client only ever
-                                    // takes a Math.max over timestamps), so select the newest
-                                    // snapshot by timestamp instead of trusting arrival order.
-                                    // >= keeps last-wins for ties and for untimestamped messages.
-                                    const timestamp = message.timestamp ?? Number.NEGATIVE_INFINITY;
-                                    if (!latestFileSnapshot || timestamp >= latestFileSnapshotTs) {
-                                        latestFileSnapshot = details;
-                                        latestFileSnapshotTs = timestamp;
+                                    // GET /updates is returned unsorted, so select the newest
+                                    // snapshot instead of trusting arrival order.
+                                    if (!latestFileSnapshot || isNewerSnapshot(message, latestFileSnapshot.message)) {
+                                        latestFileSnapshot = { details, message };
                                     }
                                 }
                             }
                         }
                         // Hydrate the latest archived inventory once so an unconsumed staged file
-                        // remains visible after reload. Subsequent live-callback replay is ignored
-                        // by isReplay above, while useFileProcessing filters consumed/delivered files.
-                        if (latestFileSnapshot) {
-                            setServerFileUpdates(new Map(latestFileSnapshot.files.map((file) => [file.id, file])));
+                        // remains visible after reload. The backlog's messages then reach the
+                        // callback silently, while useFileProcessing filters consumed/delivered files.
+                        if (
+                            latestFileSnapshot &&
+                            isNewerSnapshot(latestFileSnapshot.message, appliedFileSnapshotRef.current)
+                        ) {
+                            appliedFileSnapshotRef.current = latestFileSnapshot.message;
+                            const { files } = latestFileSnapshot.details;
+                            setServerFileUpdates(new Map(files.map((file) => [file.id, file])));
                         }
                         debugAgentChat('history loaded', {
                             agentRunId,
@@ -537,9 +550,7 @@ export function useAgentStream(
                         });
                         setInitialHistoryStatus(historical.length > 0 ? 'has_messages' : 'empty');
                         if (timelineMessages.length > 0) {
-                            setMessages((prev) =>
-                                timelineMessages.reduce((next, message) => insertTimelineMessage(next, message), prev),
-                            );
+                            setMessages((prev) => insertTimelineMessages(prev, timelineMessages));
                         }
                     },
                     onHistoryError: (error) => {

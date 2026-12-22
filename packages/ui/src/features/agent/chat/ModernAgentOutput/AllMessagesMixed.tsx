@@ -3,8 +3,10 @@ import {
     AgentMessageType,
     type AgentResourceReference,
     type AskUserMessageDetails,
+    agentMessageIdentity,
     type BatchProgressDetails,
     getResourcesFromMessage,
+    isRunBudgetUsageUpdate,
     type JSONSchema,
     type Plan,
 } from '@vertesia/common';
@@ -32,7 +34,6 @@ import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowle
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
-import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
@@ -1260,9 +1261,14 @@ function getStableDetailIdentity(details: Record<string, unknown>): string | und
 }
 
 function getAgentMessageRenderKey(message: AgentMessage, prefix = 'message'): string {
+    // The identity the stream de-duplicates by: every message it delivers once has a row of its own, even against
+    // another of the same millisecond.
+    const identity = agentMessageIdentity(message);
+    if (identity !== undefined) return [prefix, message.workflow_run_id, identity].join(':');
     const details = getDetailsRecord(message);
     const detailIdentity = getStableDetailIdentity(details);
-    const contentIdentity = compactInlineText(getMessageText(message), 96);
+    // The whole text, not a display excerpt: two messages of one millisecond whose texts share a prefix stay apart.
+    const contentIdentity = getMessageText(message);
 
     return [
         prefix,
@@ -1270,7 +1276,8 @@ function getAgentMessageRenderKey(message: AgentMessage, prefix = 'message'): st
         message.workflow_run_id,
         message.timestamp,
         message.type,
-        detailIdentity ?? contentIdentity,
+        detailIdentity,
+        contentIdentity,
     ]
         .filter(Boolean)
         .join(':');
@@ -3216,7 +3223,7 @@ function AllMessagesMixedComponent({
                                     if (isBatchProgressMessage(message)) {
                                         return (
                                             <MessageErrorBoundary
-                                                key={`batch-${message.details.batch_id}-${message.timestamp}`}
+                                                key={getAgentMessageRenderKey(message, 'batch-progress')}
                                             >
                                                 <BatchProgressPanel
                                                     message={message}

@@ -12,6 +12,7 @@ import {
     type ConversationFileBatchRef,
     type ConversationFileRef,
     FileProcessingStatus,
+    isRunBudgetUsageUpdate,
     type McpConnectUxConfig,
     normalizeAgentToolApprovalMode,
     Permission,
@@ -56,7 +57,7 @@ import { AgentRequestInputOverlay } from './AgentRequestInputOverlay';
 import { AgentRightPanel, type WorkstreamInfo } from './AgentRightPanel.js';
 import { AgentRunFeedbackProvider } from './AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from './AnimatedThinkingDots';
-import { findBudgetPause, findRunBudgetRemaining, isRunBudgetUsageUpdate } from './budgetPause';
+import { findBudgetPause, findRunBudgetRemaining } from './budgetPause';
 import { extractFilesFromClipboard } from './clipboardFiles.js';
 import { conversationFileArtifactPath, conversationFileName } from './conversationFileName';
 import { useAgentPlans } from './hooks/useAgentPlans.js';
@@ -108,6 +109,7 @@ import {
 } from './playback';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 import { retrieveAgentRunShared } from './sharedReads';
+import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
 import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
 import { ThinkingMessages } from './WaitingMessages';
@@ -829,6 +831,11 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     enablePlayback?: boolean;
     /** Show the Debug button for local playback controls. Defaults to true; set to false to hide it. */
     showPlaybackToggle?: boolean;
+    /**
+     * How remote skill widgets from installed tool apps run: `descriptor` (default) sandboxes only the widgets
+     * whose descriptor opts in, `sandbox` runs every remote widget in a sandboxed iframe.
+     */
+    widgetIsolation?: SkillWidgetIsolationPolicy;
 }
 
 export function ModernAgentConversation(props: ModernAgentConversationProps) {
@@ -836,7 +843,7 @@ export function ModernAgentConversation(props: ModernAgentConversationProps) {
 
     if (agentRunId) {
         const conversation = (
-            <SkillWidgetProvider>
+            <SkillWidgetProvider widgetIsolation={props.widgetIsolation}>
                 <ModernAgentConversationInner {...props} agentRunId={agentRunId} />
             </SkillWidgetProvider>
         );
@@ -846,8 +853,13 @@ export function ModernAgentConversation(props: ModernAgentConversationProps) {
             conversation
         );
     } else if (startWorkflow) {
-        // If we have startWorkflow capability but no agentRunId yet
-        return <StartWorkflowView {...props} />;
+        // If we have startWorkflow capability but no agentRunId yet. The run it starts renders inside this view, so
+        // the widget policy applies to it as well.
+        return (
+            <SkillWidgetProvider widgetIsolation={props.widgetIsolation}>
+                <StartWorkflowView {...props} />
+            </SkillWidgetProvider>
+        );
     } else {
         // Empty state
         return <EmptyState />;

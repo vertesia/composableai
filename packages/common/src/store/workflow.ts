@@ -305,8 +305,169 @@ export interface AgentMessage {
     /**
      * The message's position in its run, from 1, in the order the messages were stored. Assigned by the server when
      * it stores the message; absent on messages stored before it was introduced and on streaming chunks.
+     *
+     * Together with `timestamp` it identifies the message (see `agentMessageIdentity`). It is not a resume position:
+     * the counter can restart (after a run restart, or once it expires during a long wait), and messages without one
+     * are interleaved with it; readers resume by `timestamp`.
      */
     seq?: number;
+}
+
+/**
+ * How far before the newest timestamp it has delivered a reader of a run's messages reads again when it resumes or
+ * polls. A message can be stored with a timestamp older than one already delivered (its publisher's clock, or a
+ * write that lands late), and a read of `since` = the newest timestamp would skip it; the reader instead reads this
+ * much earlier and drops what it already delivered by `agentMessageIdentity`. The same window the server reconciles a
+ * live stream over.
+ */
+export const AGENT_MESSAGE_RESUME_OVERLAP_MS = 60_000;
+
+/**
+ * The identity of a stored message, for a reader that may receive it twice: its `seq` and `timestamp` (the `seq` alone
+ * can repeat once the run's counter restarts), or, for a message stored without a `seq`, its timestamp, type,
+ * workstream, text and details. Undefined for a message without a timestamp.
+ *
+ * Only a stored message has one: a streaming chunk published live is never stored and carries no timestamp of its own,
+ * so a reader that fills one in (`toAgentMessage` uses its own clock) must not ask for its identity. A chunk read from
+ * the run's stored updates is a stored message like any other.
+ */
+export function agentMessageIdentity(message: AgentMessage): string | undefined {
+    if (!message.timestamp) return undefined;
+    if (message.seq !== undefined) return `${message.seq}:${message.timestamp}`;
+    // A tuple, so no workstream or text can make two different messages read as one; with the details, as two updates
+    // of one millisecond can share a text and describe different events.
+    return JSON.stringify([
+        message.timestamp,
+        message.type,
+        message.workstream_id || 'main',
+        message.message,
+        message.details ?? null,
+    ]);
+}
+
+/**
+ * Identifies the standalone accounting events in live and saved runs. They report what the run spent and nothing it
+ * did: a run with a budget stores one after its COMPLETE.
+ */
+export function isRunBudgetUsageUpdate(message: Pick<AgentMessage, 'type' | 'message' | 'details'>): boolean {
+    return (
+        message.type === AgentMessageType.UPDATE &&
+        typeof message.details?.budget_used_units === 'number' &&
+        (message.message === 'Run budget usage updated.' ||
+            message.message.startsWith('Run budget — approximate platform model usage: '))
+    );
+}
+
+/** A point in a run's stream: a timestamp, and the `seq` that orders the messages of that millisecond, when known. */
+export interface AgentMessagePosition {
+    timestamp: number;
+    seq?: number;
+}
+
+/** The position of a compact message, at timestamp 0 when it has none. */
+export function compactMessagePosition(message: CompactMessage): AgentMessagePosition {
+    return { timestamp: message.ts || 0, seq: message.seq };
+}
+
+/**
+ * Whether a message was stored after `position`. A later timestamp is after it; within the same millisecond, only a
+ * higher `seq` is, since every message stored later gets a higher one. Without a `seq` on either side, a message of the
+ * same millisecond is not after it.
+ */
+export function isAfterAgentMessagePosition(message: AgentMessagePosition, position: AgentMessagePosition): boolean {
+    if (message.timestamp !== position.timestamp) return message.timestamp > position.timestamp;
+    return message.seq !== undefined && position.seq !== undefined && message.seq > position.seq;
+}
+
+/**
+ * Orders stored messages as they were stored: by timestamp, then by `seq` within a millisecond. A message without a
+ * `seq` sorts as 0 among those of its millisecond.
+ */
+export function compareAgentMessageStorageOrder(a: AgentMessagePosition, b: AgentMessagePosition): number {
+    return a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0);
+}
+
+/**
+ * The messages a reader has delivered within the resume overlap, by `agentMessageIdentity`. `isNew` records a message
+ * and says whether it was not delivered before; `prune(since)` forgets those a read from `since` (which returns
+ * timestamps above it) cannot return again.
+ *
+ * `newest` is the newest timestamp of a message it recorded, the position every read of the record resumes from
+ * (`resumeSince`), whatever delivered it: the live stream, a poll, or a history read.
+ *
+ * `floor` is where the read this record belongs to started: the caller's `since`, or the point it began from when it
+ * had no history to start from. A read that continues the record never reads before it, so it cannot replay what came
+ * before the reader started, such as the terminal message of a previous attempt of a restarted run.
+ */
+export class DeliveredAgentMessages {
+    private readonly delivered = new Map<string, number>();
+    floor = 0;
+    /**
+     * Whether `floor` is the reader's own clock (a first read with no history to start from) rather than a server
+     * timestamp or the caller's `since`: the server timestamp of a message delivered below it then corrects it.
+     */
+    floorFromClock = false;
+    newest = 0;
+    /**
+     * The highest `seq` among the recorded messages of the `newest` millisecond, undefined when none of them has one. With
+     * `newest` it is the position the reader has reached: see `isAfterAgentMessagePosition`.
+     */
+    newestSeq: number | undefined = undefined;
+
+    isNew(message: AgentMessage): boolean {
+        const identity = agentMessageIdentity(message);
+        if (identity === undefined) return true;
+        if (this.delivered.has(identity)) return false;
+        this.delivered.set(identity, message.timestamp);
+        if (message.timestamp > this.newest) {
+            this.newest = message.timestamp;
+            this.newestSeq = message.seq;
+        } else if (message.timestamp === this.newest && message.seq !== undefined) {
+            this.newestSeq = Math.max(this.newestSeq ?? message.seq, message.seq);
+        }
+        return true;
+    }
+
+    /** The position the reader has reached: the newest timestamp delivered, and the highest `seq` of that millisecond. */
+    position(): AgentMessagePosition {
+        return { timestamp: this.newest, seq: this.newestSeq };
+    }
+
+    /** Whether this message was recorded, without recording it. */
+    has(message: AgentMessage): boolean {
+        const identity = agentMessageIdentity(message);
+        return identity !== undefined && this.delivered.has(identity);
+    }
+
+    /**
+     * The `since` a read continuing this record starts from: the resume overlap before the newest message it recorded,
+     * never before its floor. The floor alone while it recorded nothing.
+     */
+    resumeSince(): number {
+        return this.newest > 0 ? Math.max(this.floor, this.newest - AGENT_MESSAGE_RESUME_OVERLAP_MS) : this.floor;
+    }
+
+    /** Forgets what no read continuing this record can return again. */
+    pruneOutsideOverlap(): void {
+        this.prune(this.newest - AGENT_MESSAGE_RESUME_OVERLAP_MS);
+    }
+
+    /**
+     * Forgets entries at or before `since`, from the oldest recorded. Messages are recorded in nearly increasing
+     * timestamp order, so this stops at the first entry still in the window: an entry stored late with an older
+     * timestamp may stay a little longer, which only keeps more than needed, and each entry is examined once when it
+     * is evicted, so pruning on every delivery costs no more than the deliveries themselves.
+     */
+    prune(since: number): void {
+        for (const [identity, timestamp] of this.delivered) {
+            if (timestamp > since) return;
+            this.delivered.delete(identity);
+        }
+    }
+
+    get size(): number {
+        return this.delivered.size;
+    }
 }
 
 export enum AgentMessageType {
@@ -442,6 +603,7 @@ const STRING_TO_TYPE_MAP: Record<string, AgentMessageType> = {
     terminated: AgentMessageType.TERMINATED,
     streaming_chunk: AgentMessageType.STREAMING_CHUNK,
     batch_progress: AgentMessageType.BATCH_PROGRESS,
+    restarting: AgentMessageType.RESTARTING,
 };
 
 /**
@@ -462,6 +624,9 @@ const INT_TO_TYPE_MAP: Record<number, AgentMessageType> = {
     11: AgentMessageType.TERMINATED,
     12: AgentMessageType.STREAMING_CHUNK,
     13: AgentMessageType.BATCH_PROGRESS,
+    // No workflow emits RESTARTING today, but readers (UI, CLI, MCP, the agent tools) handle it: map it so a stored 14
+    // is not read back as UPDATE.
+    14: AgentMessageType.RESTARTING,
 };
 
 /**
@@ -554,6 +719,7 @@ export function toAgentMessage(compact: CompactMessage, workflowRunId: string = 
         workstream_id: compact.w || 'main',
     };
 
+    if (compact.seq !== undefined) message.seq = compact.seq;
     if (compact.d !== undefined && compact.d !== null) message.details = compact.d;
 
     // For streaming chunks, restore is_final and preserve an explicit streaming_id
