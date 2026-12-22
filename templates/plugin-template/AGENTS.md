@@ -130,7 +130,7 @@ Rules of thumb:
 - Declare standalone auth with `VITE_AUTH_MODE=central` (OAuth) or `firebase` (Firebase configuration).
 - Standalone OAuth sign-in requires an explicit public client ID (PKCE, auth method `none`).
   For deployments, configure it in Vertesia app installation settings and set `VITE_OAUTH_CLIENT_ID`.
-  An App Builder app signs in from localhost with the committed `VITE_LOCAL_OAUTH_CLIENT_ID`; keep that line.
+  An App Builder app signs in from localhost with the `VITE_OAUTH_CLIENT_ID` committed in `.env.app`; keep that line.
   For any other app's local development, `vertesia apps local link` registers `https://localhost/` (any port) and writes
   `VITE_OAUTH_CLIENT_ID` into `.env.app.local`. HTTP loopback callbacks are also supported when local HTTPS is
   disabled.

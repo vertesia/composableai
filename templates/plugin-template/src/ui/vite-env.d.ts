@@ -19,8 +19,6 @@ interface ImportMetaEnv {
      */
     readonly VITE_FEDERATION_SIGN_IN?: 'auto' | 'click';
     readonly VITE_OAUTH_CLIENT_ID?: string;
-    /** The app's own client for `dev` on localhost, committed by App Builder; VITE_OAUTH_CLIENT_ID wins over it. */
-    readonly VITE_LOCAL_OAUTH_CLIENT_ID?: string;
     readonly VITE_OAUTH_REDIRECT_URI?: string;
     readonly VITE_OAUTH_SCOPES?: string;
     readonly VITE_APP_NAME: string;
