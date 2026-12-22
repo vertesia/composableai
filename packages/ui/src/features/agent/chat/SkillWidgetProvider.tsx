@@ -6,12 +6,25 @@ import { type CodeBlockRendererProps, CodeBlockRendererProvider } from '@vertesi
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { VegaLiteChartSpec } from './AgentChart';
 import { ProposalCodeBlockHandler } from './ProposalCodeBlockHandler';
+import { SandboxedWidgetFrame } from './SandboxedWidgetFrame';
 import { getInstalledToolAppsShared } from './sharedReads';
-import { parseSkillWidgets, type SkillWidgetSource, skillWidgetSources } from './skillWidgetSources';
+import {
+    isSandboxedWidget,
+    parseSkillWidgets,
+    type SkillWidget,
+    type SkillWidgetIsolationPolicy,
+    type SkillWidgetSource,
+    skillWidgetSources,
+} from './skillWidgetSources';
 import { VegaLiteChart } from './VegaLiteChart';
 
 interface SkillWidgetProviderProperties {
     children: React.ReactNode;
+    /**
+     * How remote skill widgets run. `descriptor` (the default) sandboxes the widgets whose descriptor asks for
+     * `isolation: 'sandbox'` and imports the others into the page, as before; `sandbox` sandboxes them all.
+     */
+    widgetIsolation?: SkillWidgetIsolationPolicy;
 }
 
 /**
@@ -98,7 +111,10 @@ function RemoteWidgetComponent({ url, code }: { url: string; code: string }) {
     return Component ? <Component code={code} /> : null;
 }
 
-async function loadSkillWidgets(client: VertesiaClient, source: SkillWidgetSource): Promise<Record<string, string>> {
+async function loadSkillWidgets(
+    client: VertesiaClient,
+    source: SkillWidgetSource,
+): Promise<Record<string, SkillWidget>> {
     const headers: Record<string, string> = {};
     if (source.type === 'package' && source.authenticated) {
         const jwt = await client.getRawJWT();
@@ -113,42 +129,42 @@ async function loadSkillWidgets(client: VertesiaClient, source: SkillWidgetSourc
     return parseSkillWidgets(await r.json(), source.url);
 }
 
-async function fetchSkillWidgets(
-    client: VertesiaClient,
-): Promise<Record<string, React.FunctionComponent<CodeBlockRendererProps>>> {
+/** The widgets the installed apps declare, by code-block language. Later sources win. */
+async function fetchSkillWidgets(client: VertesiaClient): Promise<Record<string, SkillWidget>> {
     const installedApps = await getInstalledToolAppsShared(client);
     const sources = skillWidgetSources(
         installedApps.map((app) => app.manifest),
         { gateway: Env.endpoints.gateway },
     );
-
     const allWidgets = await Promise.all(
-        sources.map((source) => {
-            return loadSkillWidgets(client, source)
-                .then((widgetUrls) =>
-                    Object.entries(widgetUrls).map(([name, widgetUrl]) => ({
-                        name,
-                        component: (props: CodeBlockRendererProps) => (
-                            <RemoteWidgetComponent url={widgetUrl} code={props.code} />
-                        ),
-                    })),
-                )
-                .catch((err: unknown) => {
-                    // The chat still renders; only that app's custom widgets are missing.
-                    console.warn('Failed to fetch skill widgets from', source.url, err);
-                    return null;
-                });
-        }),
+        sources.map((source) =>
+            loadSkillWidgets(client, source).catch((err: unknown) => {
+                // The chat still renders; only that app's custom widgets are missing.
+                console.warn('Failed to fetch skill widgets from', source.url, err);
+                return {};
+            }),
+        ),
     );
+    return Object.assign({}, ...allWidgets);
+}
 
-    const widgets: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
-
-    for (const widgetSpec of allWidgets.flat()) {
-        if (widgetSpec) {
-            widgets[widgetSpec.name] = widgetSpec.component;
-        }
+/**
+ * The renderer for each widget, under the given isolation policy. Derived on every render from the current
+ * policy, so a host that switches to `sandbox` never keeps an in-page renderer built under an older policy.
+ */
+function widgetRenderers(
+    widgets: Record<string, SkillWidget>,
+    policy: SkillWidgetIsolationPolicy,
+): Record<string, React.FunctionComponent<CodeBlockRendererProps>> {
+    const renderers: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
+    for (const [name, widget] of Object.entries(widgets)) {
+        renderers[name] = isSandboxedWidget(widget, policy)
+            ? (props: CodeBlockRendererProps) => (
+                  <SandboxedWidgetFrame url={widget.url} code={props.code} language={name} />
+              )
+            : (props: CodeBlockRendererProps) => <RemoteWidgetComponent url={widget.url} code={props.code} />;
     }
-    return widgets;
+    return renderers;
 }
 
 /**
@@ -156,19 +172,28 @@ async function fetchSkillWidgets(
  * @param param0
  * @returns
  */
-export function SkillWidgetProvider({ children }: SkillWidgetProviderProperties) {
+export function SkillWidgetProvider({ children, widgetIsolation = 'descriptor' }: SkillWidgetProviderProperties) {
     const { client } = useUserSession();
-    const [components, setComponents] =
-        useState<Record<string, React.FunctionComponent<CodeBlockRendererProps>>>(defaultComponents);
+    const [widgets, setWidgets] = useState<Record<string, SkillWidget>>({});
     useEffect(() => {
-        // fetch all skill components
-        void fetchSkillWidgets(client).then((widgets) => {
-            setComponents({
-                ...defaultComponents,
-                ...widgets,
+        // A discovery that finishes after a newer one started is dropped.
+        let current = true;
+        fetchSkillWidgets(client)
+            .then((found) => {
+                if (current) setWidgets(found);
+            })
+            .catch((err: unknown) => {
+                // The built-in renderers stay; only the installed apps' widgets are missing.
+                console.warn('Failed to discover skill widgets', err);
             });
-        });
+        return () => {
+            current = false;
+        };
     }, [client]);
+    const components = useMemo(
+        () => ({ ...defaultComponents, ...widgetRenderers(widgets, widgetIsolation) }),
+        [widgets, widgetIsolation],
+    );
 
     return <CodeBlockRendererProvider components={components}>{children}</CodeBlockRendererProvider>;
 }

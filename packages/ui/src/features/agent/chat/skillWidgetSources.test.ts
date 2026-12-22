@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSkillWidgets, skillWidgetSources } from './skillWidgetSources';
+import { isSandboxedWidget, parseSkillWidgets, skillWidgetSources } from './skillWidgetSources';
 
 const gateway = 'https://app-gateway-dev-main.api.dev2.vertesia.io';
 const appMount = `${gateway}/tenants/429844_42991f/apps/charts`;
@@ -97,7 +97,7 @@ describe('parseSkillWidgets', () => {
             { widgets: { 'bar-chart': { url: '/tenants/429844_42991f/apps/charts/widgets/bar-chart.js' } } },
             `${appMount}/api/package?scope=widgets`,
         );
-        expect(widgets).toEqual({ 'bar-chart': `${appMount}/widgets/bar-chart.js` });
+        expect(widgets).toEqual({ 'bar-chart': { url: `${appMount}/widgets/bar-chart.js` } });
     });
 
     it('keeps absolute widget URLs and ignores malformed entries', () => {
@@ -110,7 +110,43 @@ describe('parseSkillWidgets', () => {
             },
             'https://tools.example.test/api/widgets',
         );
-        expect(widgets).toEqual({ map: 'https://tools.example.test/widgets/map.js' });
+        expect(widgets).toEqual({ map: { url: 'https://tools.example.test/widgets/map.js' } });
         expect(parseSkillWidgets({}, 'https://tools.example.test/api/widgets')).toEqual({});
+    });
+
+    it('reads the isolation a widget asks for and ignores unknown values', () => {
+        const widgets = parseSkillWidgets(
+            {
+                widgets: {
+                    boxed: { url: '/widgets/boxed.js', isolation: 'sandbox' },
+                    inline: { url: '/widgets/inline.js', isolation: 'module' },
+                    odd: { url: '/widgets/odd.js', isolation: 'iframe' },
+                },
+            },
+            'https://tools.example.test/api/widgets',
+        );
+        expect(widgets).toEqual({
+            boxed: { url: 'https://tools.example.test/widgets/boxed.js', isolation: 'sandbox' },
+            inline: { url: 'https://tools.example.test/widgets/inline.js', isolation: 'module' },
+            odd: { url: 'https://tools.example.test/widgets/odd.js' },
+        });
+    });
+});
+
+describe('isSandboxedWidget', () => {
+    const url = 'https://tools.example.test/widgets/w.js';
+
+    it('keeps a widget that names no isolation in the page under the default policy', () => {
+        expect(isSandboxedWidget({ url })).toBe(false);
+        expect(isSandboxedWidget({ url, isolation: 'module' }, 'descriptor')).toBe(false);
+    });
+
+    it('sandboxes a widget that opts in', () => {
+        expect(isSandboxedWidget({ url, isolation: 'sandbox' })).toBe(true);
+    });
+
+    it('sandboxes every widget when the host forces it, whatever the descriptor says', () => {
+        expect(isSandboxedWidget({ url }, 'sandbox')).toBe(true);
+        expect(isSandboxedWidget({ url, isolation: 'module' }, 'sandbox')).toBe(true);
     });
 });

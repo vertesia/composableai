@@ -38,6 +38,8 @@ export function insertMessageInTimeline(arr: AgentMessage[], m: AgentMessage) {
     const t = typeof m.timestamp === 'number' ? m.timestamp : new Date(m.timestamp).getTime();
     const idx = arr.findIndex((a) => {
         const at = typeof a.timestamp === 'number' ? a.timestamp : new Date(a.timestamp).getTime();
+        // Messages stored in the same millisecond keep their stored order (`seq`), whatever order they arrive in.
+        if (at === t && a.seq !== undefined && m.seq !== undefined) return a.seq > m.seq;
         return at > t;
     });
     if (idx === -1) arr.push(m);

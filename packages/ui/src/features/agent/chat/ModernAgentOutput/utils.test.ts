@@ -11,6 +11,7 @@ import {
 import {
     getSlidingViewMessageBuckets,
     groupMessagesWithStreaming,
+    insertMessageInTimeline,
     isInProgress,
     isStreamingDataVisibleInWorkstream,
     isStreamReplacedByMessage,
@@ -2081,5 +2082,22 @@ describe('ModernAgentOutput summary - completion result without an answer', () =
         const childComplete = { ...complete, workstream_id: 'child-1', message: '{"clients": 42}' };
 
         expect(messageTexts(buildSummaryConversationItems([tool, childComplete], true))).toEqual([]);
+    });
+});
+
+describe('insertMessageInTimeline', () => {
+    const message = (type: AgentMessageType, seq: number): AgentMessage => ({
+        timestamp: 1_000,
+        workflow_run_id: 'run-1',
+        type,
+        message: AgentMessageType[type],
+        seq,
+    });
+
+    it('orders messages stored in the same millisecond by seq, whatever order they arrive in', () => {
+        const timeline: AgentMessage[] = [];
+        insertMessageInTimeline(timeline, message(AgentMessageType.COMPLETE, 2));
+        insertMessageInTimeline(timeline, message(AgentMessageType.ANSWER, 1));
+        expect(timeline.map((m) => m.seq)).toEqual([1, 2]);
     });
 });
