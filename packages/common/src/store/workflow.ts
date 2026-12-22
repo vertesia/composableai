@@ -345,6 +345,19 @@ export function agentMessageIdentity(message: AgentMessage): string | undefined 
     ]);
 }
 
+/**
+ * Identifies the standalone accounting events in live and saved runs. They report what the run spent and nothing it
+ * did: a run with a budget stores one after its COMPLETE.
+ */
+export function isRunBudgetUsageUpdate(message: Pick<AgentMessage, 'type' | 'message' | 'details'>): boolean {
+    return (
+        message.type === AgentMessageType.UPDATE &&
+        typeof message.details?.budget_used_units === 'number' &&
+        (message.message === 'Run budget usage updated.' ||
+            message.message.startsWith('Run budget — approximate platform model usage: '))
+    );
+}
+
 /** A point in a run's stream: a timestamp, and the `seq` that orders the messages of that millisecond, when known. */
 export interface AgentMessagePosition {
     timestamp: number;

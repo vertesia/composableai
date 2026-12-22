@@ -630,6 +630,21 @@ describe('AgentsApi.streamMessages reconnection', () => {
         expect(FakeEventSource.instances).toHaveLength(0);
     });
 
+    it.each([
+        'Run budget usage updated.',
+        'Run budget — approximate platform model usage: $0.1000 reported + $0.0000 estimated; 0 fallback weighted tokens.',
+    ])('closes after a history whose run end a budget message follows: %s', async (budgetMessage) => {
+        const harness = createHarness();
+        harness.setHistory([
+            { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 200_000, seq: 8 },
+            { t: AgentMessageType.UPDATE, m: budgetMessage, ts: 200_500, seq: 9, d: { budget_used_units: 12 } },
+        ]);
+        const received: string[] = [];
+        await harness.client.agents.streamMessages(AGENT_RUN_ID, (message) => received.push(message.message));
+        expect(received).toEqual(['done', budgetMessage]);
+        expect(FakeEventSource.instances).toHaveLength(0);
+    });
+
     it.each(['history', 'poll'])('ignores an older terminal whose seq the caller raises, read by %s', async (read) => {
         const harness = createHarness();
         const last = { t: AgentMessageType.UPDATE, m: 'last seen', w: 'main', ts: 100_000, seq: 4 };

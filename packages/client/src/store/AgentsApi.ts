@@ -65,7 +65,7 @@ import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
 import { fetchSignedUrl } from './signed-url.js';
-import { isRootRunMessage, shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
+import { shouldCloseAgentRunStream, shouldCloseCompactRunStream, tellsRunState } from './stream-termination.js';
 
 /**
  * The size past which a stream's record of delivered messages forgets those older than the resume overlap, which no
@@ -709,10 +709,10 @@ export class AgentsApi extends ApiTopic {
                 // by onHistoryLoaded, they are delivered whatever the caller does next (it may close the read), so a
                 // continuation never hands them over again.
                 const newInBatch = historical.filter(isNewDelivery);
-                // Whether the last message of the run itself that this read delivers ends it. Neither a message
-                // delivered before (by the read this one continues) nor a child's, which can follow the run's end,
-                // counts. Decided before the caller, who may edit the messages, receives them.
-                const lastOfRun = newInBatch.filter((msg) => isRootRunMessage(msg, id)).at(-1);
+                // Whether the last message this read delivers that tells the run's state ends it. Neither a message
+                // delivered before (by the read this one continues) nor a child's or a budget accounting message,
+                // which can follow the run's end, counts. Decided before the caller, who may edit the messages, receives them.
+                const lastOfRun = newInBatch.filter((msg) => tellsRunState(msg, id)).at(-1);
                 const shouldCloseAfterHistory = lastOfRun !== undefined && endsStream(lastOfRun, continuedAt);
                 options?.onHistoryLoaded?.(newInBatch);
                 for (const msg of newInBatch) {

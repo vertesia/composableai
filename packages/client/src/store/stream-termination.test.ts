@@ -1,9 +1,27 @@
 import { type AgentMessage, AgentMessageType, type CompactMessage } from '@vertesia/common';
 import { describe, expect, it } from 'vitest';
-import { shouldCloseAgentRunStream, shouldCloseCompactRunStream } from './stream-termination.js';
+import { shouldCloseAgentRunStream, shouldCloseCompactRunStream, tellsRunState } from './stream-termination.js';
 
 describe('stream termination', () => {
     const rootRunId = 'root-run';
+
+    it("tells the run's state from its own messages, not from a child's or its budget accounting", () => {
+        const update = (extra: Partial<AgentMessage>): AgentMessage => ({
+            type: AgentMessageType.UPDATE,
+            timestamp: 1,
+            workflow_run_id: rootRunId,
+            message: 'Working on it',
+            workstream_id: 'main',
+            ...extra,
+        });
+        const details = { budget_used_units: 12 };
+
+        // Every update of a run with a budget carries its usage: that alone does not make it an accounting message.
+        expect(tellsRunState(update({ details }), rootRunId)).toBe(true);
+        expect(tellsRunState(update({ details, message: 'Run budget usage updated.' }), rootRunId)).toBe(false);
+        expect(tellsRunState(update({ workstream_id: 'research-task' }), rootRunId)).toBe(false);
+        expect(tellsRunState(update({ details: { process_run_id: 'child-run' } }), rootRunId)).toBe(false);
+    });
 
     it('closes agent streams on the root run completion', () => {
         const message: AgentMessage = {
