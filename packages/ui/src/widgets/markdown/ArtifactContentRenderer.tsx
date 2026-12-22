@@ -202,7 +202,21 @@ export function sanitizeSvg(svg: string): string {
 }
 
 /**
- * Make SVG responsive — remove fixed dimensions, ensure viewBox.
+ * Agent-supplied SVG, made responsive, with the sanitizer both first and last.
+ *
+ * - First, so the responsive rewrite (a regex over markup) sees the sanitizer's normalised serialization:
+ *   double-quoted attributes, `>` escaped in attribute values. On raw markup a single-quoted `style` or a
+ *   literal `>` inside an attribute would make the rewrite drop the responsive styles or the `viewBox`.
+ * - Last, because markup rewritten after sanitizing is markup nobody sanitized: a browser that serializes
+ *   `<` and `>` unescaped in attribute values would let the rewrite reopen a closed attribute.
+ */
+export function sanitizeResponsiveSvg(svg: string): string {
+    return sanitizeSvg(makeSvgResponsive(sanitizeSvg(svg)));
+}
+
+/**
+ * Make SVG responsive — remove fixed dimensions, ensure viewBox. Its output is not safe to insert:
+ * use {@link sanitizeResponsiveSvg} for untrusted SVG.
  */
 export function makeSvgResponsive(svg: string): string {
     return svg.replace(/<svg([^>]*)>/i, (_full: string, attrs: string) => {
@@ -237,7 +251,7 @@ function MockupRenderer({ content }: { content: unknown }): ReactElement {
     const processedSvg = useMemo(() => {
         const raw = typeof content === 'string' ? content.trim() : '';
         if (!raw) return null;
-        return makeSvgResponsive(sanitizeSvg(raw));
+        return sanitizeResponsiveSvg(raw);
     }, [content]);
 
     if (!processedSvg) {

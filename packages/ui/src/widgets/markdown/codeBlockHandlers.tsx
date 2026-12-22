@@ -2,12 +2,7 @@ import type React from 'react';
 import { useMemo } from 'react';
 import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
 import { VegaLiteChart } from '../../features/agent/chat/VegaLiteChart';
-import {
-    ArtifactContentRenderer,
-    type ExpandRenderType,
-    makeSvgResponsive,
-    sanitizeSvg,
-} from './ArtifactContentRenderer';
+import { ArtifactContentRenderer, type ExpandRenderType, sanitizeResponsiveSvg } from './ArtifactContentRenderer';
 import { useCodeBlockContext } from './CodeBlockContext';
 import { CodeBlockErrorBoundary, CodeBlockPlaceholder } from './CodeBlockPlaceholder';
 import type { CodeBlockRendererProps } from './CodeBlockRendering';
@@ -220,7 +215,7 @@ export function MockupCodeBlockHandler({ code }: CodeBlockRendererProps) {
     const processedSvg = useMemo(() => {
         const trimmed = code.trim();
         if (!trimmed) return null;
-        return makeSvgResponsive(sanitizeSvg(trimmed));
+        return sanitizeResponsiveSvg(trimmed);
     }, [code]);
 
     if (!processedSvg) {
