@@ -10243,7 +10243,7 @@
           "type": "string",
           "minLength": 1
         },
-        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin for an organization administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it."
+        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin at the level the user holds it: on the organization for an organization administrator, on the selected project for a project administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it."
       },
       "app_name": {
         "anyOf": [
@@ -10377,7 +10377,7 @@
           "type": "string",
           "minLength": 1
         },
-        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin for an organization administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it."
+        "description": "Optional restriction on delegable Vertesia permissions. Omit to use the user’s current permissions, including account:admin at the level the user holds it: on the organization for an organization administrator, on the selected project for a project administrator. An explicit list further restricts the grant, and delegates account:admin only when it names it."
       },
       "app_name": {
         "type": "string",
