@@ -201,6 +201,10 @@
             "types": "./lib/boot/vite.d.ts",
             "default": "./lib/boot/vite.js"
         },
+        "./widget-sandbox": {
+            "types": "./lib/features/agent/chat/widgetSandboxDocument.d.ts",
+            "default": "./lib/features/agent/chat/widgetSandboxDocument.js"
+        },
         "./assets/*": "./src/assets/*"
     },
     "repository": {
