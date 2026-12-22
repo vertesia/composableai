@@ -5,8 +5,10 @@ import {
     AgentMessageType,
     agentMessageIdentity,
     type CompactMessage,
+    compareAgentMessageStorageOrder,
     createCompactMessage,
     DeliveredAgentMessages,
+    isAfterAgentMessagePosition,
     isCompactMessage,
     isLegacyMessage,
     normalizeMessageType,
@@ -706,6 +708,42 @@ describe('agentMessageIdentity', () => {
         delivered.prune(1_000);
         expect(delivered.size).toBe(1);
         expect(delivered.isNew(message({ seq: 2, timestamp: 5_000 }))).toBe(false);
+    });
+
+    it('tracks its position: the newest timestamp and the highest seq of that millisecond', () => {
+        const delivered = new DeliveredAgentMessages();
+        expect(delivered.position()).toEqual({ timestamp: 0, seq: undefined });
+        delivered.isNew(message({ seq: 4, timestamp: 100_000 }));
+        delivered.isNew(message({ seq: 3, timestamp: 100_000 }));
+        delivered.isNew(message({ seq: 9, timestamp: 90_000 }));
+        expect(delivered.position()).toEqual({ timestamp: 100_000, seq: 4 });
+        delivered.isNew(message({ timestamp: 200_000 }));
+        expect(delivered.position()).toEqual({ timestamp: 200_000, seq: undefined });
+        delivered.isNew(message({ seq: 12, timestamp: 200_000 }));
+        expect(delivered.position()).toEqual({ timestamp: 200_000, seq: 12 });
+    });
+
+    it('orders messages by timestamp, then by seq within a millisecond', () => {
+        const sorted = [
+            { timestamp: 200, seq: 6 },
+            { timestamp: 200, seq: 5 },
+            { timestamp: 100, seq: 9 },
+        ].sort(compareAgentMessageStorageOrder);
+        expect(sorted).toEqual([
+            { timestamp: 100, seq: 9 },
+            { timestamp: 200, seq: 5 },
+            { timestamp: 200, seq: 6 },
+        ]);
+    });
+
+    it('places a message after a position by timestamp, then by seq within the same millisecond', () => {
+        const position = { timestamp: 100_000, seq: 4 };
+        expect(isAfterAgentMessagePosition({ timestamp: 100_001 }, position)).toBe(true);
+        expect(isAfterAgentMessagePosition({ timestamp: 99_999, seq: 50 }, position)).toBe(false);
+        expect(isAfterAgentMessagePosition({ timestamp: 100_000, seq: 5 }, position)).toBe(true);
+        expect(isAfterAgentMessagePosition({ timestamp: 100_000, seq: 4 }, position)).toBe(false);
+        expect(isAfterAgentMessagePosition({ timestamp: 100_000 }, position)).toBe(false);
+        expect(isAfterAgentMessagePosition({ timestamp: 100_000, seq: 5 }, { timestamp: 100_000 })).toBe(false);
     });
 
     it('resumes from the overlap before the newest message it recorded, never below its floor', () => {

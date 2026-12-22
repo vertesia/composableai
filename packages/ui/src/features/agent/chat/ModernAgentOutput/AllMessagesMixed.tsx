@@ -6,6 +6,7 @@ import {
     agentMessageIdentity,
     type BatchProgressDetails,
     getResourcesFromMessage,
+    isRunBudgetUsageUpdate,
     type JSONSchema,
     type Plan,
 } from '@vertesia/common';
@@ -33,7 +34,6 @@ import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowle
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
-import { isRunBudgetUsageUpdate } from '../budgetPause.js';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
