@@ -218,7 +218,8 @@ overrides:
   '@hono/node-server@<2.1.6': 2.1.6
   re2js@>=2.2.0 <2.8.7: 2.9.0
   browserslist@<4.28.7: 4.28.8
-  hono@<4.13.13: 4.13.16
+  hono@<4.13.27: 4.13.27
+  es-toolkit@>=1.26.0 <1.53.1: 1.53.2
   brace-expansion@>=2.0.0 <2.1.7: 2.1.7
   brace-expansion@>=3.0.0 <5.0.12: 5.0.12
   diff@>=6.0.0 <8.0.3: ^8.0.3
@@ -556,7 +557,7 @@ importers:
     devDependencies:
       '@hono/node-server':
         specifier: ^2.1.9
-        version: 2.1.11(hono@4.13.16)
+        version: 2.1.11(hono@4.13.27)
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
@@ -1035,8 +1036,8 @@ importers:
         specifier: workspace:*
         version: link:../studio-utils
       hono:
-        specifier: ^4.13.19
-        version: 4.13.19
+        specifier: ^4.13.27
+        version: 4.13.27
       jose:
         specifier: ^6.2.17
         version: 6.2.17
@@ -1459,7 +1460,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.9
-        version: 2.1.11(hono@4.13.19)
+        version: 2.1.11(hono@4.13.27)
       '@llumiverse/common':
         specifier: workspace:*
         version: link:../../llumiverse/common
@@ -1482,8 +1483,8 @@ importers:
         specifier: ^18.0.10
         version: 18.0.10
       hono:
-        specifier: ^4.13.19
-        version: 4.13.19
+        specifier: ^4.13.27
+        version: 4.13.27
       html-parse-stringify:
         specifier: ^4.0.1
         version: 4.0.1
@@ -1511,7 +1512,7 @@ importers:
         version: 2.6.8
       '@hono/vite-dev-server':
         specifier: ^0.26.1
-        version: 0.26.1(hono@4.13.19)
+        version: 0.26.1(hono@4.13.27)
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -2536,19 +2537,19 @@ packages:
     resolution: {integrity: sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog==}
     engines: {node: '>=20'}
     peerDependencies:
-      hono: 4.13.16
+      hono: 4.13.27
 
   '@hono/node-server@2.1.6':
     resolution: {integrity: sha512-p/KH9MnfNcsm3sR6x4lNgm5j+QN4Et8srKredl9DZfXiyZ1UQ3aQ2YVpFLbqktYN5JI+DB+VZFKM2PqE5hLKjQ==}
     engines: {node: '>=20'}
     peerDependencies:
-      hono: 4.13.16
+      hono: 4.13.27
 
   '@hono/vite-dev-server@0.26.1':
     resolution: {integrity: sha512-OlcWoXjNogKiJhVwV/ftMK87UcsJmIBfmImSdI4e8to/ZdwNHrW9ddKw2OGHjXI5/uS2RaZr+2y+l8T9VFbCmw==}
     engines: {node: '>=18.14.1'}
     peerDependencies:
-      hono: 4.13.16
+      hono: 4.13.27
       miniflare: '*'
       wrangler: '*'
     peerDependenciesMeta:
@@ -5776,8 +5777,8 @@ packages:
     resolution: {integrity: sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA==}
     engines: {node: '>= 0.4'}
 
-  es-toolkit@1.52.0:
-    resolution: {integrity: sha512-XTNEJQh1tY1ZJVcf6ayP/2n4ZPyaHlW2FWs7xvw5ddPuhUVjLD3olQVQS7kf58JbAB48iL0uL/jerTrjtV3lDA==}
+  es-toolkit@1.53.2:
+    resolution: {integrity: sha512-iUqZ+NlwH4jUgRmXZUxFBsV/9762TQEa1O4IXLFBmDEjVHScBytKuseX23I0+v9ShZ5MYxEx6WKNzm6IPnex8g==}
 
   esbuild@0.27.0:
     resolution: {integrity: sha512-jd0f4NHbD6cALCyGElNpGAOtWxSq46l9X/sWB0Nzd5er4Kz2YTm+Vl0qKFT9KUJvD8+fiO8AvoHhFvEatfVixA==}
@@ -6107,12 +6108,8 @@ packages:
     resolution: {integrity: sha512-EQfezRg0NCZGNlhlDR3Evrw1FVL2G3LhU7EgPoxufQKruNBSYA8MiRPHeWbU+36o+Fhel0wMwM+sLEiBAlNLJA==}
     engines: {node: '>=10.0.0'}
 
-  hono@4.13.16:
-    resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
-    engines: {node: '>=16.9.0'}
-
-  hono@4.13.19:
-    resolution: {integrity: sha512-KmXvQAXwcAHV+muzbIwoJ23niEB5nMoDVr9WcRkU8mvjUECm/1+7v4Jgp7P7a+H6MLFrh+vXrGonGrGS+RQfkA==}
+  hono@4.13.27:
+    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@7.0.0:
@@ -9356,22 +9353,18 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.3
 
-  '@hono/node-server@2.1.11(hono@4.13.16)':
+  '@hono/node-server@2.1.11(hono@4.13.27)':
     dependencies:
-      hono: 4.13.16
+      hono: 4.13.27
 
-  '@hono/node-server@2.1.11(hono@4.13.19)':
+  '@hono/node-server@2.1.6(hono@4.13.27)':
     dependencies:
-      hono: 4.13.19
+      hono: 4.13.27
 
-  '@hono/node-server@2.1.6(hono@4.13.19)':
+  '@hono/vite-dev-server@0.26.1(hono@4.13.27)':
     dependencies:
-      hono: 4.13.19
-
-  '@hono/vite-dev-server@0.26.1(hono@4.13.19)':
-    dependencies:
-      '@hono/node-server': 2.1.6(hono@4.13.19)
-      hono: 4.13.19
+      '@hono/node-server': 2.1.6(hono@4.13.27)
+      hono: 4.13.27
       minimatch: 11.0.10
 
   '@iconify/types@2.0.0': {}
@@ -12383,7 +12376,7 @@ snapshots:
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
-  es-toolkit@1.52.0: {}
+  es-toolkit@1.53.2: {}
 
   esbuild@0.27.0:
     optionalDependencies:
@@ -12885,9 +12878,7 @@ snapshots:
 
   heap-js@2.7.1: {}
 
-  hono@4.13.16: {}
-
-  hono@4.13.19: {}
+  hono@4.13.27: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@1.8.0):
     dependencies:
@@ -13575,7 +13566,7 @@ snapshots:
       dayjs: 1.11.23
       dompurify: 3.5.0
       elkjs: 0.12.1
-      es-toolkit: 1.52.0
+      es-toolkit: 1.53.2
       katex: 0.18.9
       khroma: 2.1.0
       marked: 16.4.2
@@ -14319,7 +14310,7 @@ snapshots:
     dependencies:
       clsx: 2.1.1
       dequal: 2.0.3
-      es-toolkit: 1.52.0
+      es-toolkit: 1.53.2
       make-cancellable-promise: 2.0.0
       make-event-props: 2.0.0
       merge-refs: 2.0.0(@types/react@19.3.0)
