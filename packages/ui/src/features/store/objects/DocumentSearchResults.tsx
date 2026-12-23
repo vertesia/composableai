@@ -16,6 +16,7 @@ import {
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
+import clsx from 'clsx';
 import { Download, ExternalLink, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDocumentFilterGroups, useDocumentFilterHandler } from '../../facets/DocumentsFacetsNav';
@@ -320,7 +321,6 @@ export function DocumentSearchResults({
     return (
         <div className="flex flex-col gap-y-2 flex-1 min-h-0 ">
             <OverviewDrawer object={selectedObject} onClose={() => setSelectedObject(null)} />
-            {error && <ErrorBox title={t('store.error')}>{error.message}</ErrorBox>}
             <Toolsbar
                 isLoading={isLoading}
                 refreshTrigger={refreshTrigger}
@@ -334,29 +334,40 @@ export function DocumentSearchResults({
                 setIsGridView={setIsGridView}
                 toolbarActions={toolbarActions}
             />
-            <div className="flex flex-col w-full flex-1 min-h-0 border rounded-md mb-2">
+            <div
+                className={clsx(
+                    'flex flex-col w-full flex-1 min-h-0 mb-2',
+                    !(error && !isLoading) && 'border rounded-md',
+                )}
+            >
                 <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto">
-                    <DocumentQuickFilterProvider onFilter={addQuickFilter}>
-                        <DocumentTable
-                            objects={objects}
-                            isLoading={!objects.length && isLoading}
-                            layout={actualLayout}
-                            onRowClick={onRowClick}
-                            previewObject={previewObject}
-                            selectedObject={selectedObject}
-                            onUpload={onUpload}
-                            isGridView={isGridView}
-                            collectionId={searchContext.collectionId}
-                        />
-                    </DocumentQuickFilterProvider>
-                    {hasMore ? (
-                        <div ref={loadMoreRef} className="w-full flex justify-center">
-                            <Spinner size="xl" />
-                        </div>
+                    {error && !isLoading ? (
+                        <ErrorBox title={t('store.searchFailed')}>{error.message}</ErrorBox>
                     ) : (
-                        <div className="text-muted text-center text-sm py-1">
-                            {`All ${objects.length} objects loaded.`}
-                        </div>
+                        <>
+                            <DocumentQuickFilterProvider onFilter={addQuickFilter}>
+                                <DocumentTable
+                                    objects={objects}
+                                    isLoading={!objects.length && isLoading}
+                                    layout={actualLayout}
+                                    onRowClick={onRowClick}
+                                    previewObject={previewObject}
+                                    selectedObject={selectedObject}
+                                    onUpload={onUpload}
+                                    isGridView={isGridView}
+                                    collectionId={searchContext.collectionId}
+                                />
+                            </DocumentQuickFilterProvider>
+                            {hasMore ? (
+                                <div ref={loadMoreRef} className="w-full flex justify-center">
+                                    <Spinner size="xl" />
+                                </div>
+                            ) : (
+                                <div className="text-muted text-center text-sm py-1">
+                                    {`All ${objects.length} objects loaded.`}
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
             </div>

@@ -677,7 +677,6 @@
     "store.editText": "テキストを編集",
     "store.embeddings": "エンベディング",
     "store.enableSyncMemberHeads": "メンバーHEAD同期を有効にする",
-    "store.error": "エラー",
     "store.errorCheckingDuplicates": "重複ファイルのチェック中にエラーが発生しました",
     "store.errorCreatingType": "タイプの作成エラー",
     "store.errorInUploadProcessingCheck": "ファイルアップロード処理チェックでエラーが発生しました",

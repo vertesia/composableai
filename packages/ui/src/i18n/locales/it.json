@@ -681,7 +681,6 @@
     "store.editText": "Modifica testo",
     "store.embeddings": "Embedding",
     "store.enableSyncMemberHeads": "Abilita la sincronizzazione degli head dei membri",
-    "store.error": "Errore",
     "store.errorCheckingDuplicates": "Si è verificato un errore durante il controllo dei file duplicati",
     "store.errorCreatingType": "Errore nella creazione del tipo",
     "store.errorInUploadProcessingCheck": "Errore nel controllo dell'elaborazione del caricamento",

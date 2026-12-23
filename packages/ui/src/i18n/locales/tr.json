@@ -677,7 +677,6 @@
     "store.editText": "Metni düzenle",
     "store.embeddings": "Gömüler",
     "store.enableSyncMemberHeads": "Üye başlıklarını senkronize etmeyi etkinleştir",
-    "store.error": "Hata",
     "store.errorCheckingDuplicates": "Yinelenen dosyalar kontrol edilirken bir hata oluştu",
     "store.errorCreatingType": "Tür oluşturma hatası",
     "store.errorInUploadProcessingCheck": "Dosya yükleme işleme kontrolünde hata",

@@ -12,6 +12,7 @@ import {
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
+import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ContentObjectTypesTable } from './ContentObjectTypesTable';
@@ -124,10 +125,6 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
         setShowCreateModal(true);
     };
 
-    if (error) {
-        return <ErrorBox title={t('store.failedToFetchTypes')}>{error.message}</ErrorBox>;
-    }
-
     const onCloseCreateModal = async (payload?: CreateOrUpdateTypePayload) => {
         if (!payload) {
             setShowCreateModal(false);
@@ -190,9 +187,16 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
                     </div>
                 )}
             </div>
-            <div className="flex flex-col w-full flex-1 min-h-0 border rounded-md my-2">
+            <div
+                className={clsx(
+                    'flex flex-col w-full flex-1 min-h-0 my-2',
+                    !(error && !isLoading) && 'border rounded-md',
+                )}
+            >
                 <div className="flex-1 min-h-0 overflow-y-auto">
-                    {!isLoading && objects?.length === 0 ? (
+                    {error && !isLoading ? (
+                        <ErrorBox title={t('store.failedToFetchTypes')}>{error.message}</ErrorBox>
+                    ) : !isLoading && objects?.length === 0 ? (
                         <EmptyCollection
                             title={t('store.noType')}
                             buttonLabel={t('store.createType')}

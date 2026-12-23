@@ -677,7 +677,6 @@
     "store.editText": "Text bearbeiten",
     "store.embeddings": "Einbettungen",
     "store.enableSyncMemberHeads": "Synchronisierung der Mitglieder-Heads aktivieren",
-    "store.error": "Fehler",
     "store.errorCheckingDuplicates": "Beim Prüfen auf doppelte Dateien ist ein Fehler aufgetreten",
     "store.errorCreatingType": "Fehler beim Erstellen des Typs",
     "store.errorInUploadProcessingCheck": "Fehler bei der Überprüfung der Dateiverarbeitung",

@@ -681,7 +681,6 @@
     "store.editText": "Editar texto",
     "store.embeddings": "Representações vetoriais",
     "store.enableSyncMemberHeads": "Habilitar sincronização de versões dos membros",
-    "store.error": "Erro",
     "store.errorCheckingDuplicates": "Houve um erro ao verificar arquivos duplicados",
     "store.errorCreatingType": "Erro ao criar o tipo",
     "store.errorInUploadProcessingCheck": "Erro na verificação do processamento de arquivos",

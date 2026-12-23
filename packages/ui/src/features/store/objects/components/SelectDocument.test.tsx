@@ -84,4 +84,15 @@ describe('SelectDocument', () => {
             }),
         );
     });
+
+    it('replaces the table with the error and keeps the toolbar when the search fails', async () => {
+        mocks.searchObjects.mockRejectedValue(new Error('Search is down'));
+
+        renderSelectDocument();
+
+        expect(await screen.findByText('Search is down')).toBeTruthy();
+        expect(screen.queryByTestId('document-table')).toBeNull();
+        expect(screen.getByTestId('document-facets')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    });
 });
