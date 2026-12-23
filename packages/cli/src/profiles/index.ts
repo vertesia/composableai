@@ -211,7 +211,7 @@ export class ConfigureProfile {
             await deleteAuthBundle(oldName);
         }
         if (oldName) {
-            this.config.remove(oldName);
+            this.config.remove(oldName, { keepDefault: oldName === result.profile });
         }
         this.config.add(this.data as Profile);
         if (this.isNew) {
@@ -344,14 +344,15 @@ export class Config {
         return this;
     }
 
-    remove(name: string) {
+    /** `keepDefault`: the profile is added back at once, as a token refresh does, and stays the default if it was. */
+    remove(name: string, options: { keepDefault?: boolean } = {}) {
         const i = this.profiles.findIndex((p) => p.name === name);
         if (i > -1) {
             this.profiles.splice(i, 1);
             if (this.current?.name === name) {
                 this.current = undefined;
             }
-            if (this.defaultName === name) {
+            if (this.defaultName === name && !options.keepDefault) {
                 this.defaultName = undefined;
             }
         }
