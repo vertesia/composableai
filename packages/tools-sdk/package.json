@@ -43,7 +43,7 @@
         "@vertesia/client": "workspace:*",
         "@vertesia/common": "workspace:*",
         "@vertesia/studio-utils": "workspace:*",
-        "jose": "^6.2.19",
+        "jose": "^6.3.1",
         "zod": "catalog:"
     },
     "repository": {
