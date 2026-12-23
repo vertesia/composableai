@@ -1039,7 +1039,6 @@
     "store.editingGenericDocument": "Editing properties for generic document",
     "store.embeddings": "Embeddings",
     "store.enableSyncMemberHeads": "Enable synchronizing member heads",
-    "store.error": "Error",
     "store.errorCheckingDuplicates": "There was an error checking for duplicate files",
     "store.errorCreatingType": "Error creating type",
     "store.errorInUploadProcessingCheck": "Error in file upload processing check",
