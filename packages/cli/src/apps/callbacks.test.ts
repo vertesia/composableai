@@ -90,6 +90,30 @@ afterEach(() => {
 });
 
 describe('apps callbacks add', () => {
+    it('sends the caller to the development project of an App Builder app', async () => {
+        const message = 'This app can only be developed from its App Builder development project';
+        updateError = { status: 403, message };
+        const failure = command('add', 'my-app', 'https://localhost/');
+        await expect(failure).rejects.toThrow('Use a profile for the project the app is developed in');
+        await expect(failure).rejects.not.toThrow('ask someone who holds');
+    });
+
+    it('does not suggest another profile when the development project is unknown', async () => {
+        const message = 'The App Builder development project could not be determined for this app';
+        updateError = { status: 409, message };
+        await expect(command('add', 'my-app', 'https://localhost/')).rejects.not.toThrow('Use a profile');
+    });
+
+    it('declares the UI of an App Builder draft, which the server needs to accept a callback', async () => {
+        const { oauth_client: _none, source: _source, ...draft } = record;
+        stored = { ...draft, tags: ['appgen'] } as unknown as typeof record;
+        await command('add', 'my-app', 'https://localhost/');
+        expect(sent[0]).toMatchObject({
+            capabilities: ['ui'],
+            oauth_client: { redirect_uris: ['https://localhost/'] },
+        });
+    });
+
     it('sends the manifest back as it was read, with the URL added and the revision it was read at', async () => {
         await command('add', 'my-app', 'https://localhost/');
 
@@ -167,6 +191,7 @@ describe('apps callbacks add', () => {
             oauth_client: { redirect_uris: [...record.oauth_client.redirect_uris, 'https://localhost/'] },
         }));
         const getOAuthClient = vi.fn(async () => {
+            if (!update.mock.calls.length) return registration;
             throw new Error('socket hang up');
         });
         mocks.getClient.mockResolvedValue({
@@ -178,9 +203,28 @@ describe('apps callbacks add', () => {
         expect(printed()).toContain('The app my-app lists https://localhost/.');
         expect(printed()).not.toContain('Client ID');
     });
+
+    it('changes nothing when the callbacks the client registers cannot be read', async () => {
+        const update = vi.fn();
+        const getOAuthClient = vi.fn(async () => {
+            throw new Error('socket hang up');
+        });
+        mocks.getClient.mockResolvedValue({ apps: { list: vi.fn(async () => [record]), update, getOAuthClient } });
+        await expect(command('add', 'my-app', 'https://localhost/')).rejects.toThrow('socket hang up');
+        expect(update).not.toHaveBeenCalled();
+    });
 });
 
 describe('apps callbacks remove', () => {
+    it('keeps the callbacks only the OAuth client registers', async () => {
+        stored.oauth_client.redirect_uris.push('https://old.example.com/app');
+        registration.redirect_uris.push('https://only-client.example.com/app');
+
+        await command('remove', 'my-app', 'https://old.example.com/app');
+
+        expect(sentCallbacks()).toEqual([['https://my-app.example.com/app', 'https://only-client.example.com/app']]);
+    });
+
     it('removes only the URLs named, including one that is not an http(s) URL, and keeps the others', async () => {
         stored.oauth_client.redirect_uris.push('com.example.app:/callback');
 
@@ -223,6 +267,14 @@ describe('apps callbacks remove', () => {
         await command('remove', 'my-app', 'https://old.example.com:443/app');
 
         expect(sentCallbacks()).toEqual([['https://my-app.example.com/app', 'https://old.example.com/app']]);
+    });
+
+    it('refuses to remove a callback only the OAuth client registers, which the server would keep', async () => {
+        registration.redirect_uris.push('https://only-client.example.com/app');
+        await expect(command('remove', 'my-app', 'https://only-client.example.com/app')).rejects.toThrow(
+            'does not list https://only-client.example.com/app',
+        );
+        expect(updates()).toHaveLength(0);
     });
 
     it('refuses to remove a callback the app does not list', async () => {

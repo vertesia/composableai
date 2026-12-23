@@ -1,15 +1,22 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { VertesiaClient } from '@vertesia/client';
-import { type AppManifest, type AppManifestData, SystemRoles } from '@vertesia/common';
+import {
+    type AppInstallation,
+    type AppManifest,
+    type AppManifestData,
+    hasAppInstallationAccess,
+    PrincipalType,
+    SystemRoles,
+} from '@vertesia/common';
 import colors from 'ansi-colors';
 import type { Command } from 'commander';
 import { parse as parseDotenv } from 'dotenv';
 import { getClient } from '../client.js';
-import { config, type Profile } from '../profiles/index.js';
+import type { Profile } from '../profiles/index.js';
 import { getProfileOAuthServerUrlCandidates } from '../profiles/oauth.js';
 import { errorMessage, hasErrorCode, hasStatus } from '../utils/options.js';
-import { appCallbacks, appRegistration, LOCALHOST_CALLBACK, saveCallbacks } from './callbacks.js';
+import { appCallbacks, appRegistration, callbacksToKeep, LOCALHOST_CALLBACK, saveCallbacks } from './callbacks.js';
 import { grantAppMember } from './commands.js';
 
 /** The broker the app's UI falls back to for sign-in when no region is known, as @vertesia/ui does. */
@@ -23,20 +30,23 @@ const URL_VARIABLES = {
     AUTH_SERVER_URL: 'VITE_AUTH_SERVER_URL',
 } as const;
 
+const CLIENT_ID = 'VITE_OAUTH_CLIENT_ID';
+
 type EnvironmentAnswers = Record<keyof typeof URL_VARIABLES, string>;
 
 export const LINK_HELP = `
 "link" connects a project folder to its app in the profile's environment: run it in a teammate's clone,
-or after switching profiles. It reads the app name from VITE_APP_NAME in
+or after switching profiles. It reads the app name from VITE_APP_NAME in .env.app.local, or else in
 .env.app, then:
 
   1. creates the app, private to your account, when the profile's environment has none of that name,
      and installs it in the profile's project when it is not;
   2. registers ${LOCALHOST_CALLBACK} as a callback when the app has no localhost callback;
   3. writes the account and project IDs, the app's client ID, VITE_APP_NAME when the project has none and,
-     when .env.app points to another environment, the profile's URLs into .env.app.local.
+     when .env.app has other URLs than the profile, the profile's into .env.app.local.
 
-Values already in .env.app.local are kept; the command says which ones differ from the profile.`;
+Values already in .env.app.local are never replaced. When one differs from the profile, the command names it
+and writes nothing to the file; a different environment, account or project also leaves the app unchanged.`;
 
 interface LinkOptions {
     dir?: string;
@@ -45,23 +55,27 @@ interface LinkOptions {
 }
 
 /** The selected profile: `link` reads the environment's URLs and the project from it. */
-function requireProfile(): Profile {
+async function requireProfile(): Promise<Profile> {
+    // Loaded here because the module reads, and may migrate, the user's profile file as it loads.
+    const { config } = await import('../profiles/index.js');
     const profile = config.current;
     if (!profile) {
         throw new Error('No profile is selected. Create one with "vertesia profiles create", or pass -p <profile>.');
     }
-    return profile;
+    // A copy: refreshing the token stores the token service this process used, VERTESIA_TOKEN_SERVER_URL included.
+    return { ...profile };
 }
 
 /**
  * The auth broker of the deployment an STS host belongs to: a region serves every host under its domain, so
- * sts.<domain> and sts-preview.<domain> go with auth.<domain>, whether the domain is us1.vertesia.io or
- * us1.harness.vertesia.io. us1's sts.vertesia.io goes with auth.us1.vertesia.io. Other hosts have none known.
+ * sts.<domain>, sts-preview.<domain> and sts-preprod.<domain> go with auth.<domain>, whether the domain is
+ * us1.vertesia.io or us1.harness.vertesia.io.
+ * us1's sts.vertesia.io goes with auth.us1.vertesia.io. Other hosts have none known.
  */
 export function authBrokerUrl(stsUrl: string): string | undefined {
     const host = new URL(stsUrl).hostname;
     if (host === 'sts.vertesia.io') return 'https://auth.us1.vertesia.io/';
-    const domain = /^sts(?:-preview)?\.((?:[a-z0-9-]+\.)+vertesia\.io)$/.exec(host)?.[1];
+    const domain = /^sts(?:-preview|-preprod)?\.((?:[a-z0-9-]+\.)+vertesia\.io)$/.exec(host)?.[1];
     return domain ? `https://auth.${domain}/` : undefined;
 }
 
@@ -70,7 +84,10 @@ export function authBrokerUrl(stsUrl: string): string | undefined {
  * redirects this CLI's own sign-in, does not change the environment the app is configured for.
  */
 export function environmentAnswers(profile: Profile): EnvironmentAnswers {
-    const stsUrl = getProfileOAuthServerUrlCandidates(profile)[0];
+    const profileStsUrl = getProfileOAuthServerUrlCandidates(profile)[0];
+    // us1's token service answers on both hosts but names itself sts.vertesia.io, and the app's sign-in refuses a
+    // service that names itself otherwise than the URL it is configured with.
+    const stsUrl = profileStsUrl === 'https://sts.us1.vertesia.io' ? 'https://sts.vertesia.io' : profileStsUrl;
     if (!stsUrl) {
         throw new Error(
             `The profile ${profile.name} names no token service. Set oauth_server_url with "vertesia profiles edit".`,
@@ -125,10 +142,6 @@ function warn(message: string): void {
     console.log(`${colors.yellow('!')} ${message}`);
 }
 
-/**
- * Whether the app lists a callback that sign-in from the template's development server can use: it serves HTTPS, and
- * the token service ignores a loopback callback's port but not its scheme.
- */
 /** Whether a callback lets the dev server sign in: https://localhost/, which the token service accepts on any port. */
 function isLocalhostCallback(url: string): boolean {
     try {
@@ -153,11 +166,11 @@ function titleCase(name: string): string {
         .join(' ');
 }
 
-/** The account and project a command changes: those of the profile, which the client's credentials must select. */
 function sameUrl(a: string, b: string): boolean {
     return a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
 }
 
+/** The account and project a command changes: those of the profile, which the client's credentials must select. */
 interface Workspace {
     account: string;
     project: string;
@@ -184,10 +197,11 @@ async function profileWorkspace(client: VertesiaClient, profile: Profile): Promi
     }
     const jwt = await client.getDecodedJWT();
     const account = jwt?.account?.id ?? profile.account;
-    const project = jwt?.project?.id ?? profile.project;
+    // A token that selects no project can create the app but not install it: it is refused like another project's.
+    const project = jwt ? jwt.project?.id : profile.project;
     if (account !== profile.account || project !== profile.project) {
         throw new Error(
-            `The credentials in use select the project ${project} of the account ${account}, but the profile ` +
+            `The credentials in use select ${project ? `the project ${project}` : 'no project'} of the account ${account}, but the profile ` +
                 `${profile.name} selects the project ${profile.project} of the account ${profile.account}. ` +
                 'Unset VERTESIA_TOKEN and VERTESIA_APIKEY, or select the matching profile.',
         );
@@ -221,7 +235,7 @@ async function createAppRecord(
         if (hasStatus(error, 403)) {
             throw new Error(
                 `Could not create the app ${name}: creating an app needs app:manage. Ask an account administrator ` +
-                    `to create it, then run "vertesia apps local link".`,
+                    'to create it, then run this command again.',
                 { cause: error },
             );
         }
@@ -244,6 +258,35 @@ async function linkProject(
 ): Promise<{ complete: boolean }> {
     // Read first: a profile whose token service is unknown must fail before the app is created or changed.
     const answers = environmentAnswers(profile);
+
+    // The profile's URLs go into .env.app.local when the committed .env.app names another environment, and are
+    // compared with the ones .env.app.local already overrides, which Vite reads instead.
+    const committed = parseEnv(await readOptional(path.join(dir, '.env.app')));
+    const localFile = path.join(dir, '.env.app.local');
+    const localContent = await readOptional(localFile);
+    const local = parseEnv(localContent);
+    const wanted: Record<string, string> = {
+        VITE_VERTESIA_ACCOUNT_ID: workspace.account,
+        VITE_VERTESIA_PROJECT_ID: workspace.project,
+    };
+    // The UI opens the app named VITE_APP_NAME: a project without one gets the name it was linked to.
+    if (options.writeName) wanted.VITE_APP_NAME = name;
+    for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
+        if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
+    }
+    const warnKept = (kept: string[]) =>
+        warn(
+            `.env.app.local sets ${kept.join(', ')} to other values than the profile ${profile.name}, so it ` +
+                `was left unchanged. To use the profile, remove those lines${kept.includes(CLIENT_ID) ? '' : `, and ${CLIENT_ID} if it belongs to another environment`}, ` +
+                'then run this command again.',
+        );
+    // Before the app is created or changed: a file set up for another environment may mean the wrong profile.
+    const conflicts = mergeEnv(localContent, wanted).kept;
+    if (conflicts.length) {
+        warnKept(conflicts);
+        return { complete: false };
+    }
+
     let complete = true;
     let app = await findAppByName(client, name);
     if (app) {
@@ -258,7 +301,10 @@ async function linkProject(
         step('The app signs in from localhost');
     } else {
         try {
-            app = await saveCallbacks(client, app, [...appCallbacks(app), LOCALHOST_CALLBACK]);
+            app = await saveCallbacks(client, app, [
+                ...(await callbacksToKeep(client, app)).filter((url) => url !== LOCALHOST_CALLBACK),
+                LOCALHOST_CALLBACK,
+            ]);
             step(`Callback ${LOCALHOST_CALLBACK} added`);
         } catch (error: unknown) {
             complete = false;
@@ -267,8 +313,19 @@ async function linkProject(
     }
 
     // The installation this command reads back: after a refused grant, the caller may not read it again.
-    let installation: { oauth_client_id?: string } | null = null;
+    let installation: Pick<AppInstallation, 'id' | 'oauth_client_id' | 'access_control' | 'instance_key'> | null = null;
     let denied = false;
+    // An installation can give everyone its tools and only its members its UI, which signs in to nothing then.
+    const uiRefused = async (installed: { id: string; instance_key?: string }) => {
+        const jwt = await client.getDecodedJWT();
+        const target = { ...installed, project: workspace.project, manifest: { name } };
+        return !!jwt && hasAppInstallationAccess(jwt, target) && !hasAppInstallationAccess(jwt, target, true);
+    };
+    // A token holds the access given before it was issued. Without a stored sign-in to renew, it stays as it is.
+    const renewToken = async () => {
+        const { refreshProfileAccessToken } = await import('../profiles/auth.js');
+        await refreshProfileAccessToken(profile).catch(() => undefined);
+    };
     try {
         installation = await client.apps.getAppInstallationByName(name);
     } catch (error: unknown) {
@@ -278,39 +335,96 @@ async function linkProject(
     }
     if (denied) {
         // Installed, but not given to this user: give it, as after a new install, which an account administrator may.
-        const existing = (await client.apps.getAllAppInstallations().catch(() => [])).find(
-            (entry) => entry.manifest?.name === name,
+        let lookup = '';
+        const installations = await client.apps.getAllAppInstallations().catch((error: unknown) => {
+            lookup = ` Looking it up was refused or failed (it needs project:admin): ${errorMessage(error)}`;
+            return [];
+        });
+        const existing = installations.find(
+            // A named instance of the app is another installation: standalone sign-in uses the default one.
+            (entry) => entry.manifest?.name === name && (entry.instance_key ?? 'default') === 'default',
         );
         const noAccess = `The app is installed in the project ${workspace.project}, but you have no access to it`;
         if (!existing) {
             complete = false;
-            warn(`${noAccess}: ask an account administrator to give you access to the installation.`);
-        } else if (await giveAccess(client, existing.id, profile.name, `${noAccess}, and giving it was refused`)) {
+            warn(`${noAccess}: ask an account administrator to give you access to the installation.${lookup}`);
+        } else if (await giveAccess(client, existing.id, profile.name, `${noAccess}, and giving it failed`)) {
             step(`Installed in the project ${workspace.project}`);
-            // The client refreshes its token once on a 403, so it reads the installation with the new grant.
-            installation = await client.apps.getAppInstallationByName(name).catch(() => null);
         } else {
             complete = false;
         }
+        // Whoever gives the access, sign-in then uses this installation's client.
+        if (existing) installation = existing;
     } else if (installation) {
         step(`Installed in the project ${workspace.project}`);
+        let refused = await uiRefused(installation);
+        if (refused) {
+            await renewToken();
+            const jwt = await client.getDecodedJWT();
+            const target = { ...installation, project: workspace.project, manifest: { name } };
+            refused = !jwt || !hasAppInstallationAccess(jwt, target, true);
+        }
+        // Reported, not given: a new grant would replace one the token may not show yet, with its expiry.
+        if (refused) {
+            complete = false;
+            warn(
+                'You have no access to the UI of the app: ask an account administrator to give you access to the ' +
+                    'installation. If you were given it already, run ' +
+                    `"vertesia -p ${profile.name} auth refresh", then this command again.`,
+            );
+        }
     } else {
-        const installed = await client.apps.install(app.id);
-        installation = installed;
-        step(`Installed in the project ${workspace.project}`);
-        const lead = 'Could not give you access to the installation';
-        if (!(await giveAccess(client, installed.id, profile.name, lead))) complete = false;
+        try {
+            installation = await client.apps.install(app.id);
+        } catch (error: unknown) {
+            if (!hasStatus(error, 403)) throw error;
+            complete = false;
+            warn(
+                `Could not install the app in the project ${workspace.project}: ${errorMessage(error)}\n` +
+                    '  Installing an app needs app:manage: ask someone who holds it in this project.',
+            );
+        }
+        if (installation) {
+            step(`Installed in the project ${workspace.project}`);
+            const lead = 'Could not confirm your access to the installation, and giving it failed';
+            // `none` opens the app to the whole project, without a grant.
+            const open = (installation.access_control ?? app.access_control) === 'none';
+            // Installing can give access by itself, to a group of developers for example.
+            if (!open) await renewToken();
+            const readable = await client.apps.getAppInstallationByName(name).then(Boolean, () => false);
+            const hasAccess = open || (readable && !(await uiRefused(installation)));
+            if (!hasAccess && !(await giveAccess(client, installation.id, profile.name, lead))) complete = false;
+        }
     }
 
     // The installation's own client, kept by older installations, comes first: the server signs them in with it.
-    const registration = await appRegistration(client, app);
+    // For another account's app the server answers 404 whether or not a client exists.
+    let registration = app.account === workspace.account ? await appRegistration(client, app) : undefined;
+    if (!installation?.oauth_client_id && registration === null && hasLocalhostCallback(app)) {
+        // The app lists its callbacks but was not saved since the server creates clients: saving it unchanged does.
+        try {
+            app = await saveCallbacks(client, app, appCallbacks(app));
+            registration = await appRegistration(client, app);
+        } catch (error: unknown) {
+            warn(errorMessage(error));
+        }
+    }
     const clientId = installation?.oauth_client_id ?? registration?.client_id;
-    if (!clientId) {
+    if (clientId) wanted[CLIENT_ID] = clientId;
+    if (!clientId && registration === null) {
+        complete = false;
+        warn('The app has no OAuth client yet: it gets one when its localhost callback is saved.');
+    } else if (!clientId && !app.account) {
+        complete = false;
+        warn('This catalog app has no OAuth client in this region: its publisher must register it here first.');
+    } else if (!clientId) {
         complete = false;
         warn(
             'Could not read the app client ID: it needs app:manage in the account that publishes the app. ' +
                 'Ask its publisher, then set VITE_OAUTH_CLIENT_ID in .env.app.local.',
         );
+    } else if (registration === undefined) {
+        // Only the publisher may read the client: nothing more to check.
     } else if (registration?.client_id === clientId && registration.status === 'disabled') {
         complete = false;
         warn('The app OAuth client is disabled: nobody can sign in with it until it is enabled again.');
@@ -321,39 +435,20 @@ async function linkProject(
                 'sign-in fails, ask the app publisher whether that client is enabled and accepts ' +
                 `${LOCALHOST_CALLBACK}.`,
         );
-    } else if (!registration.redirect_uris.some(isLocalhostCallback)) {
+    } else if (hasLocalhostCallback(app) && !registration.redirect_uris.some(isLocalhostCallback)) {
         // A callback edited on the client itself is kept through manifest saves, so the client can differ from the app.
         complete = false;
         warn(
             `The app OAuth client does not accept ${LOCALHOST_CALLBACK}, although the app lists it: sign-in from ` +
-                'localhost fails until its publisher adds it to the client.',
+                'localhost fails until its publisher changes the callbacks in the app manifest, which updates the client.',
         );
     }
 
-    // The profile's URLs go into .env.app.local when the committed .env.app names another environment, and are
-    // compared with the ones .env.app.local already overrides, which Vite reads instead.
-    const committed = parseEnv(await readOptional(path.join(dir, '.env.app')));
-    const localFile = path.join(dir, '.env.app.local');
-    const localContent = await readOptional(localFile);
-    const local = parseEnv(localContent);
-    const wanted: Record<string, string> = {
-        VITE_VERTESIA_ACCOUNT_ID: workspace.account,
-        VITE_VERTESIA_PROJECT_ID: workspace.project,
-    };
-    if (clientId) wanted.VITE_OAUTH_CLIENT_ID = clientId;
-    // The UI opens the app named VITE_APP_NAME: a project without one gets the name it was linked to.
-    if (options.writeName) wanted.VITE_APP_NAME = name;
-    for (const [variable, key] of Object.entries(URL_VARIABLES) as [keyof EnvironmentAnswers, string][]) {
-        if (committed.get(key) !== answers[variable] || local.has(key)) wanted[key] = answers[variable];
-    }
-
-    const merge = mergeEnv(localContent, wanted);
+    // Read again: the file may have been edited while the server was called.
+    const merge = mergeEnv(await readOptional(localFile), wanted);
     if (merge.kept.length) {
         // Writing the rest would mix two environments' settings: nothing is written until the file is consistent.
-        warn(
-            `.env.app.local sets ${merge.kept.join(', ')} to other values than the profile ${profile.name}, so it ` +
-                'was left unchanged. Remove those lines and run "vertesia apps local link" again to use the profile.',
-        );
+        warnKept(merge.kept);
         return { complete: false };
     }
     if (merge.written.length) {
@@ -378,7 +473,10 @@ async function giveAccess(
         return true;
     } catch (error: unknown) {
         const jwt = await client.getDecodedJWT().catch(() => null);
-        warn(`${refusal}: ${errorMessage(error)}\n` + `  ${grantRefusalHint(jwt?.account_roles, profileName)}`);
+        let hint = 'Run this command again.';
+        if (jwt?.type === PrincipalType.ApiKey) hint = 'An API key has no personal access: sign in as a user.';
+        else if (hasStatus(error, 403)) hint = grantRefusalHint(jwt?.account_roles, profileName);
+        warn(`${refusal}: ${errorMessage(error)}\n  ${hint}`);
         return false;
     }
 }
@@ -389,17 +487,20 @@ async function giveAccess(
  * app_member role needs every permission of that role.
  */
 export function grantRefusalHint(accountRoles: readonly string[] | undefined, profileName: string): string {
-    if (accountRoles?.includes(SystemRoles.admin)) {
+    if (accountRoles?.some((role) => role === SystemRoles.admin || role === SystemRoles.owner)) {
         return (
             'Your sign-in did not approve every permission the app_member role needs. Approve them with ' +
-            `"vertesia profiles edit ${profileName}", selecting all the permissions, then run "vertesia apps local link".`
+            `"vertesia profiles edit ${profileName}", selecting all the permissions, then run this command again.`
         );
     }
-    return 'This needs account:admin or account:membership:manage: ask an account administrator.';
+    return (
+        'This needs account:admin and every permission of the app_member role: approve them with ' +
+        `"vertesia profiles edit ${profileName}" if you hold them, or ask an account administrator.`
+    );
 }
 
 export async function linkApp(program: Command, nameArg: string | undefined, options: LinkOptions): Promise<void> {
-    const profile = requireProfile();
+    const profile = await requireProfile();
     const dir = path.resolve(options.dir ?? '.');
     // A mistyped folder must fail before the app is created or changed.
     const folder = await stat(dir).catch(() => undefined);
@@ -448,7 +549,7 @@ export function registerAppLocalCommands(apps: Command, program: Command): void 
     apps.command('link [name]')
         .description(
             'Connect a local app project to its app in the profile environment: install it, allow localhost ' +
-                'sign-in and write .env.app.local. <name> defaults to VITE_APP_NAME in .env.app',
+                'sign-in and write .env.app.local. <name> defaults to VITE_APP_NAME in .env.app.local, or else in .env.app',
         )
         .option('--dir <path>', 'Project folder. Default: the current folder')
         .option('--title <title>', 'Title of the app, when it has to be created')
