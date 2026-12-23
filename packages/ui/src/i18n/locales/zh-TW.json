@@ -677,7 +677,6 @@
     "store.editText": "編輯文字",
     "store.embeddings": "嵌入向量",
     "store.enableSyncMemberHeads": "啟用同步成員HEAD",
-    "store.error": "錯誤",
     "store.errorCheckingDuplicates": "檢查重複檔案時出錯",
     "store.errorCreatingType": "建立類型時出錯",
     "store.errorInUploadProcessingCheck": "檔案上傳處理檢查出錯",

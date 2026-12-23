@@ -682,7 +682,6 @@
     "store.editText": "Modifier le texte",
     "store.embeddings": "Embeddings",
     "store.enableSyncMemberHeads": "Activer la synchronisation des versions membres",
-    "store.error": "Erreur",
     "store.errorCheckingDuplicates": "Une erreur est survenue lors de la vérification des doublons",
     "store.errorCreatingType": "Erreur lors de la création du type",
     "store.errorInUploadProcessingCheck": "Erreur lors de la vérification du traitement des fichiers",

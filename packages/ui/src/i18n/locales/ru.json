@@ -697,7 +697,6 @@
     "store.editText": "Редактировать текст",
     "store.embeddings": "Эмбеддинги",
     "store.enableSyncMemberHeads": "Включить синхронизацию заголовков участников",
-    "store.error": "Ошибка",
     "store.errorCheckingDuplicates": "Произошла ошибка при проверке дублирующихся файлов",
     "store.errorCreatingType": "Ошибка создания типа",
     "store.errorInUploadProcessingCheck": "Ошибка при проверке обработки загрузки",

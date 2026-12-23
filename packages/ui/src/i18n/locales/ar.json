@@ -717,7 +717,6 @@
     "store.editText": "تحرير النص",
     "store.embeddings": "التضمينات",
     "store.enableSyncMemberHeads": "تفعيل مزامنة رؤوس الأعضاء",
-    "store.error": "خطأ",
     "store.errorCheckingDuplicates": "حدث خطأ أثناء التحقق من الملفات المكررة",
     "store.errorCreatingType": "خطأ في إنشاء النوع",
     "store.errorInUploadProcessingCheck": "خطأ في فحص معالجة رفع الملفات",
