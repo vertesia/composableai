@@ -11,9 +11,7 @@ export interface AgentResourceLinkReference {
 }
 
 export type AgentResourceTarget =
-    | { kind: 'navigate'; href: string }
-    | { kind: 'activate'; onActivate: () => void }
-    | { kind: 'none' };
+    { kind: 'navigate'; href: string } | { kind: 'activate'; onActivate: () => void } | { kind: 'none' };
 
 export interface ResourceResolveContext {
     workflowRunId?: string;
