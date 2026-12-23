@@ -16,7 +16,8 @@ import { type Command, Option } from 'commander';
 import { parse as parseDotenv } from 'dotenv';
 import enquirer from 'enquirer';
 import { getClient } from '../client.js';
-import type { Profile } from '../profiles/index.js';
+import { refreshProfileAccessToken } from '../profiles/auth.js';
+import { config, type Profile } from '../profiles/index.js';
 import { getProfileOAuthServerUrlCandidates } from '../profiles/oauth.js';
 import { errorMessage, hasErrorCode, hasStatus } from '../utils/options.js';
 import { appCallbacks, appRegistration, callbacksToKeep, LOCALHOST_CALLBACK, saveCallbacks } from './callbacks.js';
@@ -90,8 +91,6 @@ interface LinkOptions {
 
 /** The selected profile: `init` and `link` read the environment's URLs and the project from it. */
 async function requireProfile(): Promise<Profile> {
-    // Loaded here because the module reads, and may migrate, the user's profile file as it loads.
-    const { config } = await import('../profiles/index.js');
     const profile = config.current;
     if (!profile) {
         throw new Error('No profile is selected. Create one with "vertesia profiles create", or pass -p <profile>.');
@@ -377,7 +376,6 @@ async function linkProject(
     };
     // A token holds the access given before it was issued. Without a stored sign-in to renew, it stays as it is.
     const renewToken = async () => {
-        const { refreshProfileAccessToken } = await import('../profiles/auth.js');
         await refreshProfileAccessToken(profile).catch(() => undefined);
     };
     try {
