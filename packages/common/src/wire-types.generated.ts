@@ -1042,6 +1042,9 @@ export type AppGithubSourceToken = {
     repository_url: string;
     default_branch?: string | undefined;
 };
+export type AppGithubAuthorizationQuery = {
+    app_id?: string | undefined;
+};
 export type StartAppGithubAuthorizationResponse = {
     authorization_url: string;
 };
@@ -1068,6 +1071,8 @@ export type ExchangeAppGithubAuthorizationResponse = {
     connection_id: string;
     installations: AppGithubInstallation[];
     accounts: AppGithubAccount[];
+    user_connection_id?: string | undefined;
+    github_login?: string | undefined;
 };
 export type AppGithubRepository = {
     name: string;
@@ -2055,6 +2060,21 @@ export type McpSecretParameter = {
     type: 'secret';
 };
 export type McpConnectionParameter = McpPublicParameter | McpSecretParameter;
+export type AppGithubUserConnection = {
+    id: string;
+    github_id: string;
+    login: string;
+};
+export type AppGithubConnectionStatus = {
+    connections: AppGithubUserConnection[];
+    selected_connection_id?: string | undefined;
+    can_read: boolean;
+    can_write: boolean;
+    access_error?: string | undefined;
+};
+export type SelectAppGithubConnectionRequest = {
+    connection_id: string;
+};
 /**
  * Generic metering entry attached to audit events.
  * Used for cost attribution, usage tracking, and billing.
@@ -15036,7 +15056,11 @@ export interface ApiComponentTypes {
     AppRepoDocumentCommit: AppRepoDocumentCommit;
     AppVersionGitSource: AppVersionGitSource;
     AppGithubConfiguration: AppGithubConfiguration;
+    AppGithubUserConnection: AppGithubUserConnection;
+    AppGithubConnectionStatus: AppGithubConnectionStatus;
+    SelectAppGithubConnectionRequest: SelectAppGithubConnectionRequest;
     AppGithubSourceToken: AppGithubSourceToken;
+    AppGithubAuthorizationQuery: AppGithubAuthorizationQuery;
     StartAppGithubAuthorizationResponse: StartAppGithubAuthorizationResponse;
     ExchangeAppGithubAuthorizationRequest: ExchangeAppGithubAuthorizationRequest;
     AppGithubRepositoriesQuery: AppGithubRepositoriesQuery;

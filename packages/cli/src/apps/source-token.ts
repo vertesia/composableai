@@ -3,7 +3,7 @@ import { getClient } from '../client.js';
 
 export function registerAppSourceTokenCommand(apps: Command, program: Command) {
     apps.command('source-token <app>')
-        .description('Issue a one-hour GitHub source token (requires app:manage in the development project)')
+        .description('Obtain your GitHub source token (requires app:manage in the development project)')
         .option('--json', 'Print the complete credentials response, including the secret token')
         .addHelpText(
             'after',
