@@ -56,3 +56,11 @@ describe('managed SharePoint reader setup', () => {
         ).toBe(false);
     });
 });
+
+describe('bucket content source updates', () => {
+    it('takes new credentials, never another prefix', () => {
+        const credentials = { role_arn: 'arn:aws:iam::123456789012:role/vertesia' };
+        expect(validateApiRequest('UpdateContentSourcePayload', { credentials }).valid).toBe(true);
+        expect(validateApiRequest('UpdateContentSourcePayload', { credentials, prefix: 'legal/' }).valid).toBe(false);
+    });
+});

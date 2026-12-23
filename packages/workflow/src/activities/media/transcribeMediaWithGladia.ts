@@ -2,9 +2,11 @@ import { activityInfo, CompleteAsyncError, log } from '@temporalio/activity';
 import { FetchClient, RequestError } from '@vertesia/api-fetch-client';
 import {
     AUDIO_RENDITION_NAME,
+    type AudioMetadata,
     ContentNature,
     type DSLActivityExecutionPayload,
     type DSLActivitySpec,
+    type GetFileUrlResponse,
     type GladiaConfigurationWithSecrets,
     SupportedIntegrations,
     type VideoMetadata,
@@ -66,6 +68,8 @@ export async function transcribeMedia(
 
     let mediaSource: string;
     let storageId: string;
+    // Read instead of an original that Gladia cannot open.
+    let preparedAudio: string | undefined;
 
     if (inputType === 'objectIds') {
         // Object mode: fetch from object store
@@ -98,6 +102,11 @@ export async function transcribeMedia(
             }
         }
 
+        if (object.metadata?.type === ContentNature.Audio) {
+            preparedAudio = (object.metadata as AudioMetadata).renditions?.find((r) => r.name === AUDIO_RENDITION_NAME)
+                ?.content?.source;
+        }
+
         storageId = objectId;
     } else {
         // File mode: use file input
@@ -111,8 +120,15 @@ export async function transcribeMedia(
     }
 
     // Get download URL for the media source
-    const { url: mediaUrl, authentication_required } = await client.files.getDownloadUrl(mediaSource);
-    if (authentication_required || client.files.isAuthenticatedDownloadUrl?.(mediaUrl)) {
+    const needsSession = ({ url, authentication_required }: GetFileUrlResponse) =>
+        authentication_required || client.files.isAuthenticatedDownloadUrl?.(url);
+    let download = await client.files.getDownloadUrl(mediaSource);
+    if (preparedAudio && needsSession(download)) {
+        mediaSource = preparedAudio;
+        download = await client.files.getDownloadUrl(mediaSource);
+    }
+    const mediaUrl = download.url;
+    if (needsSession(download)) {
         return {
             hasText: false,
             objectId: storageId,
