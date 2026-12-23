@@ -11,11 +11,11 @@ catalogs:
       version: 7.1.2
 
 overrides:
-  '@types/node': ^24.19.4
+  '@types/node': ^24.19.5
   minimatch@>=3.0.0 <4.0.0: legacy-v3
-  minimatch@>=4.0.0 <11.0.10: ^11.0.10
+  minimatch@>=4.0.0 <11.0.10: ^11.0.13
   ajv@>=7.0.0 <8.18.0: ^8.20.0
-  flatted@<3.4.2: ^3.5.1
+  flatted@<3.4.2: ^3.6.1
   yaml@>=2.0.0 <2.8.3: ^2.9.1
   picomatch@<2.3.2: ^4.0.7
   picomatch@>=4.0.0 <4.0.4: ^4.0.7
@@ -57,8 +57,8 @@ importers:
         specifier: ^1.4.5
         version: 1.4.5
       '@types/node':
-        specifier: ^24.19.4
-        version: 24.19.4
+        specifier: ^24.19.5
+        version: 24.19.5
       globals:
         specifier: ^17.15.0
         version: 17.15.0
@@ -234,8 +234,8 @@ packages:
   '@types/bun@1.4.5':
     resolution: {integrity: sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q==}
 
-  '@types/node@24.19.4':
-    resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
+  '@types/node@24.19.5':
+    resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -819,7 +819,7 @@ snapshots:
     dependencies:
       bun-types: 1.4.5
 
-  '@types/node@24.19.4':
+  '@types/node@24.19.5':
     dependencies:
       undici-types: 7.24.6
 
@@ -909,7 +909,7 @@ snapshots:
 
   '@vertesia/jst@1.6.0(handlebars@4.7.10)':
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 24.19.5
       acorn: 8.19.0
       acorn-walk: 8.3.5
       dayjs: 1.11.23
@@ -953,7 +953,7 @@ snapshots:
 
   bun-types@1.4.5:
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 24.19.5
       undici-types: 7.24.6
 
   commander@15.1.0: {}
