@@ -10,6 +10,9 @@ follow [the 1.4 migration](migrate-from-1.4.md).
 The changes below arrived in 1.6 and still apply on later releases. Migrate straight to your platform's
 current release: there is no need to stop at 1.6 first.
 
+An app already on the 1.6 template or later needs no template change to sign in from localhost: run
+`vertesia apps local link` in its folder, as step 5 describes.
+
 ## Background: what changed
 
 - Authentication can use the central broker or direct Firebase sign-in, configured through build
@@ -225,14 +228,16 @@ host-token authentication.
 
 The app signs in with its own OAuth client, which Vertesia creates from the app record:
 
-1. In the app's settings in Vertesia, turn on **Allow localhost sign-in**. It registers
-   `https://localhost/`, which the token service accepts on any port. Add the deployment's callback too,
-   such as `https://your-app.vercel.app/app`; wildcard callbacks are rejected.
-   Only a signed-in Vertesia session can change these settings; the CLI cannot.
-2. Install the app in the project you develop against, and copy the client ID shown in the installed app's
-   settings, or print it with the CLI:
-   `vertesia apps get-installation <your-app> | jq -r .oauth_client_id` (`null` until step 1 is done).
-3. Set it in `.env.app.local` for local development, or in the deployment's build environment:
+- **Local development:** run `vertesia -p my-profile apps local link` in the project folder. It installs the app in the
+  profile's project if it is not, registers `https://localhost/`, which the token service accepts on any port, and
+  writes the client ID, account and project into `.env.app.local`. The README's
+  [Prerequisites](../README.md#prerequisites) list the permissions it needs, and its
+  [Local development](../README.md#local-development) section has the manual steps for a CLI without this command.
+- **Deployments:** add the deployment's callback, such as `https://your-app.vercel.app/app`, in the app's settings in
+  Vertesia or with `vertesia apps callbacks add`; wildcard callbacks are rejected. Then set the client ID shown in the
+  installed app's settings in the deployment's build environment.
+
+Both end up with this setting:
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id

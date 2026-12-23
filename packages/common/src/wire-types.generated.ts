@@ -786,14 +786,7 @@ export type RemoteActivityDefinition = {
     options?: DSLActivityOptions | undefined;
 };
 export type AppCapabilities =
-    | 'ui'
-    | 'tools'
-    | 'interactions'
-    | 'types'
-    | 'processes'
-    | 'views'
-    | 'templates'
-    | 'dashboards';
+    'ui' | 'tools' | 'interactions' | 'types' | 'processes' | 'views' | 'templates' | 'dashboards';
 export type AppAvailableIn = 'app_portal' | 'composite_app';
 export type AppVersionKind = 'design' | 'version';
 export type AppDeploymentAlias = string;
@@ -1042,6 +1035,9 @@ export type AppGithubSourceToken = {
     repository_url: string;
     default_branch?: string | undefined;
 };
+export type AppGithubAuthorizationQuery = {
+    app_id?: string | undefined;
+};
 export type StartAppGithubAuthorizationResponse = {
     authorization_url: string;
 };
@@ -1068,6 +1064,8 @@ export type ExchangeAppGithubAuthorizationResponse = {
     connection_id: string;
     installations: AppGithubInstallation[];
     accounts: AppGithubAccount[];
+    user_connection_id?: string | undefined;
+    github_login?: string | undefined;
 };
 export type AppGithubRepository = {
     name: string;
@@ -1108,13 +1106,7 @@ export type StartAppDevelopmentTaskRequest = {
     tool_approval_mode?: AgentToolApprovalMode | undefined;
 };
 export type AppScaffoldProgressStatus =
-    | 'queued'
-    | 'reserving'
-    | 'scaffolding'
-    | 'pushing'
-    | 'building'
-    | 'completed'
-    | 'failed';
+    'queued' | 'reserving' | 'scaffolding' | 'pushing' | 'building' | 'completed' | 'failed';
 export type AppScaffoldProgress = {
     status: AppScaffoldProgressStatus;
     step: string;
@@ -2055,6 +2047,21 @@ export type McpSecretParameter = {
     type: 'secret';
 };
 export type McpConnectionParameter = McpPublicParameter | McpSecretParameter;
+export type AppGithubUserConnection = {
+    id: string;
+    github_id: string;
+    login: string;
+};
+export type AppGithubConnectionStatus = {
+    connections: AppGithubUserConnection[];
+    selected_connection_id?: string | undefined;
+    can_read: boolean;
+    can_write: boolean;
+    access_error?: string | undefined;
+};
+export type SelectAppGithubConnectionRequest = {
+    connection_id: string;
+};
 /**
  * Generic metering entry attached to audit events.
  * Used for cost attribution, usage tracking, and billing.
@@ -2480,10 +2487,7 @@ export type BulkObjectCreateResult = {
     }[];
 };
 export type BulkOperationResponse =
-    | BulkOperationResult
-    | BulkObjectCreateResult
-    | BulkObjectUpdateResult
-    | BulkObjectDeleteResult;
+    BulkOperationResult | BulkObjectCreateResult | BulkObjectUpdateResult | BulkObjectDeleteResult;
 export type RunMigrationPayload = {
     force?: boolean | undefined;
     params?:
@@ -2731,7 +2735,13 @@ export type ContentQueryResult = {
     took?: number | undefined;
 };
 /** A folder of an external content system whose files are synced into the project without copies. */
-export type ExternalContentSource = SharePointContentSource | BoxContentSource | GoogleDriveContentSource;
+export type ExternalContentSource =
+    | SharePointContentSource
+    | BoxContentSource
+    | GoogleDriveContentSource
+    | S3ContentSource
+    | GcsContentSource
+    | AzureBlobContentSource;
 export type SharePointContentSource = {
     id: string;
     name: string;
@@ -2835,10 +2845,156 @@ export type BoxContentSource = {
     folder_name: string;
     folder_path: string;
 };
+/** An Amazon S3 bucket, or a prefix of one, indexed in place. */
+export type S3ContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 's3';
+    bucket: string;
+    region: string;
+    prefix: string;
+    role_arn: string;
+    expected_bucket_owner?: string | undefined;
+};
+/** A Google Cloud Storage bucket, or a prefix of one, indexed in place. */
+export type GcsContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 'gcs';
+    bucket: string;
+    prefix: string;
+    audience: string;
+    service_account: string;
+};
+/** An Azure Blob Storage container, or a prefix of one, indexed in place. */
+export type AzureBlobContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 'azure-blob';
+    storage_account: string;
+    container: string;
+    prefix: string;
+    tenant_id: string;
+    client_id: string;
+};
+export type CreateS3ContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 's3';
+    bucket: string;
+    region: string;
+    prefix?: string | undefined;
+    role_arn: string;
+    expected_bucket_owner?: string | undefined;
+};
+export type CreateGcsContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 'gcs';
+    bucket: string;
+    prefix?: string | undefined;
+    audience: string;
+    service_account: string;
+};
+export type CreateAzureBlobContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 'azure-blob';
+    storage_account: string;
+    container: string;
+    prefix?: string | undefined;
+    tenant_id: string;
+    client_id: string;
+};
+export type ContentSourceCredentials = {
+    role_arn?: string | undefined;
+    expected_bucket_owner?: string | null | undefined;
+    audience?: string | undefined;
+    service_account?: string | undefined;
+    tenant_id?: string | undefined;
+    client_id?: string | undefined;
+};
+export type ContentSourceFederationQuery = {
+    type: 's3' | 'gcs' | 'azure-blob';
+};
+export type ContentSourceFederation = {
+    type: 's3' | 'gcs' | 'azure-blob';
+    issuer: string;
+    subject: string;
+    audience?: string | undefined;
+};
+export type DiscoverBucketFoldersPayload =
+    DiscoverS3FoldersPayload | DiscoverGcsFoldersPayload | DiscoverAzureBlobFoldersPayload;
+export type DiscoverS3FoldersPayload = {
+    type: 's3';
+    bucket: string;
+    region: string;
+    prefix?: string | undefined;
+    role_arn: string;
+    expected_bucket_owner?: string | undefined;
+};
+export type DiscoverGcsFoldersPayload = {
+    type: 'gcs';
+    bucket: string;
+    prefix?: string | undefined;
+    audience: string;
+    service_account: string;
+};
+export type DiscoverAzureBlobFoldersPayload = {
+    type: 'azure-blob';
+    storage_account: string;
+    container: string;
+    prefix?: string | undefined;
+    tenant_id: string;
+    client_id: string;
+};
 export type ContentSourcePermissionSettings =
-    | ProjectContentSourcePermissions
-    | SharePointContentSourcePermissions
-    | GoogleDriveContentSourcePermissions;
+    ProjectContentSourcePermissions | SharePointContentSourcePermissions | GoogleDriveContentSourcePermissions;
 export type ContentSourcePermissionStatus = {
     state: string;
     version: number;
@@ -2866,7 +3022,10 @@ export type ContentSourceSyncSettings = {
 export type CreateContentSourcePayload =
     | CreateSharePointContentSourcePayload
     | CreateBoxContentSourcePayload
-    | CreateGoogleDriveContentSourcePayload;
+    | CreateGoogleDriveContentSourcePayload
+    | CreateS3ContentSourcePayload
+    | CreateGcsContentSourcePayload
+    | CreateAzureBlobContentSourcePayload;
 export type CreateSharePointContentSourcePayload = {
     name: string;
     description?: string | undefined;
@@ -2897,6 +3056,7 @@ export type CreateBoxContentSourcePayload = {
 };
 export type UpdateContentSourcePayload = {
     selection?: GoogleDriveSelection | undefined;
+    credentials?: ContentSourceCredentials | undefined;
     name?: string | undefined;
     description?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
@@ -2909,6 +3069,7 @@ export type UpdateContentSourcePayload = {
 };
 export type SyncContentSourcePayload = {
     full?: boolean | undefined;
+    paths?: string[] | undefined;
 };
 /** A content source's sync state. */
 export type ContentSourceStatus = {
@@ -2953,7 +3114,7 @@ export type ContentSourceSummary = {
     id: string;
     name: string;
     description?: string | undefined;
-    type: 'sharepoint' | 'box' | 'google-drive';
+    type: 'sharepoint' | 'box' | 'google-drive' | 's3' | 'gcs' | 'azure-blob';
     location_root: string;
     site_url?: string | undefined;
     library_name?: string | undefined;
@@ -4138,8 +4299,7 @@ export type DashboardElasticsearchAggregationBucketsMapping = {
  * How an Elasticsearch DSL result should be converted into Vega rows.
  */
 export type DashboardElasticsearchResultMapping =
-    | DashboardElasticsearchHitsMapping
-    | DashboardElasticsearchAggregationBucketsMapping;
+    DashboardElasticsearchHitsMapping | DashboardElasticsearchAggregationBucketsMapping;
 /**
  * Dashboard data source backed by a Data Platform SQL query.
  */
@@ -4552,10 +4712,7 @@ export type ForwardEmailResponse = {
  * document carried for as long as the types lived here.
  */
 export type EmbeddingsApiInput =
-    | EmbeddingsApiTextInput
-    | EmbeddingsApiImageInput
-    | EmbeddingsApiVideoInput
-    | EmbeddingsApiAudioInput;
+    EmbeddingsApiTextInput | EmbeddingsApiImageInput | EmbeddingsApiVideoInput | EmbeddingsApiAudioInput;
 export type EmbeddingsApiSource = {
     name?: string | undefined;
     mime_type?: string | undefined;
@@ -6336,13 +6493,7 @@ export type OAuthAuthorizationRequestStatus = 'pending' | 'denied' | 'consumed';
 export type OAuthClientRegistrationMode = 'registered' | 'client_id_metadata_document';
 export type OAuthGrantStatus = 'active' | 'revoked' | 'expired';
 export type OAuthGrantSortField =
-    | 'granted_at'
-    | 'client_name'
-    | 'user_name'
-    | 'resource'
-    | 'last_used_at'
-    | 'expires_at'
-    | 'status';
+    'granted_at' | 'client_name' | 'user_name' | 'resource' | 'last_used_at' | 'expires_at' | 'status';
 export type OAuthGrantSortOrder = 'asc' | 'desc';
 /** An OAuth client's registration, without the id the server issues for it. */
 export type OAuthClientData = {
@@ -7020,15 +7171,7 @@ export type WebhookSigningMode = 'signed' | 'legacy_unsigned';
 export type WebhookPayloadMode = 'event_envelope' | 'legacy_notify_endpoint' | 'workflow_notification';
 export type EventOutboxStatus = 'pending' | 'routing' | 'routed' | 'partially_routed' | 'failed' | 'dropped';
 export type EventDeliveryIntentStatus =
-    | 'pending'
-    | 'evaluating'
-    | 'starting'
-    | 'running'
-    | 'succeeded'
-    | 'retrying'
-    | 'failed'
-    | 'cancelled'
-    | 'skipped';
+    'pending' | 'evaluating' | 'starting' | 'running' | 'succeeded' | 'retrying' | 'failed' | 'cancelled' | 'skipped';
 export type EventRef = {
     event_id: string;
     root_event_id: string;
@@ -7676,14 +7819,7 @@ export type AgentBudgetConfiguration = {
     cached_input_token_weight?: number | undefined;
 };
 export type ProjectSearchPropertyType =
-    | 'keyword'
-    | 'text'
-    | 'boolean'
-    | 'long'
-    | 'double'
-    | 'date'
-    | 'geo_point'
-    | 'nested';
+    'keyword' | 'text' | 'boolean' | 'long' | 'double' | 'date' | 'geo_point' | 'nested';
 export type ProjectSearchPropertyMapping = {
     type: ProjectSearchPropertyType;
     format?: string | undefined;
@@ -9237,9 +9373,7 @@ export type CreateProcessRunWithDefinitionPayload = {
     process_definition: ProcessDefinitionBodyWire;
 };
 export type CreateRunPayload =
-    | CreateAgentRunPayloadWire
-    | CreateProcessRunByIdPayload
-    | CreateProcessRunWithDefinitionPayload;
+    CreateAgentRunPayloadWire | CreateProcessRunByIdPayload | CreateProcessRunWithDefinitionPayload;
 export type RestartAgentRunPayload = {
     nd_restart_count?: number | undefined;
 };
@@ -11720,6 +11854,7 @@ export type CreateUserPayload = {
     email: string;
     groups?: string[] | undefined;
     federation_identities?: IamFederationIdentity[] | undefined;
+    project_role?: string | undefined;
 };
 export type IamFederationIdentity = {
     connection_id: string;
@@ -12047,11 +12182,7 @@ export type ViewBoardDisplay = {
     card: ViewBoardCardConfiguration;
 };
 export type ViewDisplayConfiguration =
-    | ViewListDisplay
-    | ViewTableDisplay
-    | ViewCardsDisplay
-    | ViewGalleryDisplay
-    | ViewBoardDisplay;
+    ViewListDisplay | ViewTableDisplay | ViewCardsDisplay | ViewGalleryDisplay | ViewBoardDisplay;
 export type ViewResultsConfiguration = {
     default_display: string;
     allow_display_switch?: boolean | undefined;
@@ -12192,12 +12323,7 @@ export type ViewExecutionWarning = {
     path?: string | undefined;
 };
 export type ViewQueryPlanningFailureCode =
-    | 'interaction_failed'
-    | 'invalid_output'
-    | 'invalid_query'
-    | 'low_confidence'
-    | 'timeout'
-    | 'unknown';
+    'interaction_failed' | 'invalid_output' | 'invalid_query' | 'low_confidence' | 'timeout' | 'unknown';
 export type ViewExecutionQueryPlan = {
     status: 'applied' | 'fallback';
     query?: ViewElasticsearchQuery | undefined;
@@ -13194,13 +13320,7 @@ export type TurnEvaluationFlagWire =
     | 'context_near_full'
     | 'checkpoint_forced';
 export type ToolErrorClassWire =
-    | 'schema'
-    | 'unknown_tool'
-    | 'platform'
-    | 'config'
-    | 'environment'
-    | 'unknown_outcome'
-    | 'other';
+    'schema' | 'unknown_tool' | 'platform' | 'config' | 'environment' | 'unknown_outcome' | 'other';
 export type ToolApprovalOriginWire =
     | 'not_required'
     | 'unattended'
@@ -13245,15 +13365,7 @@ export type TaskType_SIGNAL = 'signal';
 export type TaskType_CHILD_WORKFLOW = 'childWorkflow';
 export type TaskType_ACTIVITY = 'activity';
 export type TaskStatusWire =
-    | 'scheduled'
-    | 'running'
-    | 'completed'
-    | 'failed'
-    | 'canceled'
-    | 'timed_out'
-    | 'terminated'
-    | 'sent'
-    | 'received';
+    'scheduled' | 'running' | 'completed' | 'failed' | 'canceled' | 'timed_out' | 'terminated' | 'sent' | 'received';
 export type ViewNavigationNodeWire = ViewNavigationNode;
 export type ViewNavigationResultWire = {
     id: string;
@@ -14487,6 +14599,19 @@ export interface ApiComponentTypes {
     GoogleDriveContentSource: GoogleDriveContentSource;
     CreateGoogleDriveContentSourcePayload: CreateGoogleDriveContentSourcePayload;
     BoxContentSource: BoxContentSource;
+    S3ContentSource: S3ContentSource;
+    GcsContentSource: GcsContentSource;
+    AzureBlobContentSource: AzureBlobContentSource;
+    CreateS3ContentSourcePayload: CreateS3ContentSourcePayload;
+    CreateGcsContentSourcePayload: CreateGcsContentSourcePayload;
+    CreateAzureBlobContentSourcePayload: CreateAzureBlobContentSourcePayload;
+    ContentSourceCredentials: ContentSourceCredentials;
+    ContentSourceFederationQuery: ContentSourceFederationQuery;
+    ContentSourceFederation: ContentSourceFederation;
+    DiscoverS3FoldersPayload: DiscoverS3FoldersPayload;
+    DiscoverGcsFoldersPayload: DiscoverGcsFoldersPayload;
+    DiscoverAzureBlobFoldersPayload: DiscoverAzureBlobFoldersPayload;
+    DiscoverBucketFoldersPayload: DiscoverBucketFoldersPayload;
     ExternalContentSource: ExternalContentSource;
     ExternalContentSourceArray: ExternalContentSourceArray;
     CreateSharePointContentSourcePayload: CreateSharePointContentSourcePayload;
@@ -14861,7 +14986,11 @@ export interface ApiComponentTypes {
     AppRepoDocumentCommit: AppRepoDocumentCommit;
     AppVersionGitSource: AppVersionGitSource;
     AppGithubConfiguration: AppGithubConfiguration;
+    AppGithubUserConnection: AppGithubUserConnection;
+    AppGithubConnectionStatus: AppGithubConnectionStatus;
+    SelectAppGithubConnectionRequest: SelectAppGithubConnectionRequest;
     AppGithubSourceToken: AppGithubSourceToken;
+    AppGithubAuthorizationQuery: AppGithubAuthorizationQuery;
     StartAppGithubAuthorizationResponse: StartAppGithubAuthorizationResponse;
     ExchangeAppGithubAuthorizationRequest: ExchangeAppGithubAuthorizationRequest;
     AppGithubRepositoriesQuery: AppGithubRepositoriesQuery;

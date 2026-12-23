@@ -4,6 +4,7 @@ import {
     CONTENT_SOURCE_MAX_SAMPLE_ITEM_IDS,
     CONTENT_SOURCE_MAX_SAMPLE_PERCENT,
     CONTENT_SOURCE_MAX_SYNC_INTERVAL_MINUTES,
+    CONTENT_SOURCE_MAX_SYNC_PATHS,
     CONTENT_SOURCE_MIN_SAMPLE_PERCENT,
     CONTENT_SOURCE_MIN_SYNC_INTERVAL_MINUTES,
     CONTENT_SOURCE_REPORT_MAX_LIMIT,
@@ -231,11 +232,126 @@ export const GoogleDriveContentSourceSchema = z
     .omit({ oauth_provider_id: true })
     .meta({ id: 'GoogleDriveContentSource' });
 
+// Customer buckets. Synced and attached files point at their object with `<scheme>://<source_id>/<key>`: the
+// scheme names the provider (`s3-source`, `gcp-source`, `az-source`), the key is the object's full key, each
+// `/`-separated segment percent-encoded.
+
+const S3_BUCKET_NAME = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const AWS_REGION = /^[a-z]{2}(-[a-z]+)+-\d$/;
+const AWS_ROLE_ARN = /^arn:aws(-[a-z]+)*:iam::\d{12}:role\/[\w+=,.@/-]{1,512}$/;
+const GCS_BUCKET_NAME = /^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/;
+const AZURE_STORAGE_ACCOUNT = /^[a-z0-9]{3,24}$/;
+const AZURE_CONTAINER_NAME = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/;
+const GUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+const bucketPrefix = z
+    .string()
+    .max(1024)
+    .meta({
+        description:
+            'The key prefix the source covers, without a leading `/`; empty for the whole bucket. A prefix that does not ' +
+            'end with `/` is a folder, and gets one.',
+    });
+
+const s3BindingFields = {
+    bucket: z.string().regex(S3_BUCKET_NAME).meta({ description: 'The S3 bucket name.' }),
+    region: z.string().regex(AWS_REGION).meta({ description: 'The bucket’s AWS region, e.g. `eu-west-1`.' }),
+    prefix: bucketPrefix,
+};
+const s3IdentityFields = {
+    role_arn: z
+        .string()
+        .regex(AWS_ROLE_ARN)
+        .meta({
+            description:
+                'The IAM role Vertesia assumes with web identity. Its trust policy names the region’s Vertesia issuer, ' +
+                'the audience and the subject `GET /content-sources/federation?type=s3` returns.',
+        }),
+    expected_bucket_owner: z
+        .string()
+        .regex(/^\d{12}$/)
+        .meta({ description: 'The AWS account that must own the bucket, checked on every request.' })
+        .optional(),
+};
+const gcsBindingFields = {
+    bucket: z.string().regex(GCS_BUCKET_NAME).meta({ description: 'The Cloud Storage bucket name.' }),
+    prefix: bucketPrefix,
+};
+const gcsIdentityFields = {
+    audience: GoogleDriveReaderConfigSchema.shape.audience.meta({
+        description:
+            'The full resource name of the workload identity provider that trusts the region’s Vertesia issuer, e.g. ' +
+            '`//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/vertesia/providers/vertesia`.',
+    }),
+    service_account: GoogleDriveReaderConfigSchema.shape.service_account.meta({
+        description: 'The service account Vertesia impersonates. It needs read access to the bucket.',
+    }),
+};
+const azureBindingFields = {
+    storage_account: z.string().regex(AZURE_STORAGE_ACCOUNT).meta({ description: 'The storage account name.' }),
+    container: z.string().regex(AZURE_CONTAINER_NAME).meta({ description: 'The blob container name.' }),
+    prefix: bucketPrefix,
+};
+const azureIdentityFields = {
+    tenant_id: z.string().regex(GUID).meta({ description: 'The Microsoft Entra tenant of the identity.' }),
+    client_id: z
+        .string()
+        .regex(GUID)
+        .meta({
+            description:
+                'The client ID of the app registration or user-assigned managed identity Vertesia signs in as. Its ' +
+                'federated credential trusts the subject `GET /content-sources/federation?type=azure-blob` returns.',
+        }),
+};
+
+const bucketSourceFields = (({ oauth_provider_id: _omitted, ...fields }) => fields)(commonSourceFields);
+
+export const S3ContentSourceSchema = z
+    .strictObject({ ...bucketSourceFields, type: z.literal('s3'), ...s3BindingFields, ...s3IdentityFields })
+    .meta({
+        id: 'S3ContentSource',
+        description:
+            'An Amazon S3 bucket, or a prefix of one. Its documents reference their object ' +
+            '(`s3-source://<source_id>/<key>`) instead of a copy.',
+    });
+
+export const GcsContentSourceSchema = z
+    .strictObject({ ...bucketSourceFields, type: z.literal('gcs'), ...gcsBindingFields, ...gcsIdentityFields })
+    .meta({
+        id: 'GcsContentSource',
+        description:
+            'A Google Cloud Storage bucket, or a prefix of one. Its documents reference their object ' +
+            '(`gcp-source://<source_id>/<key>`) instead of a copy.',
+    });
+
+export const AzureBlobContentSourceSchema = z
+    .strictObject({
+        ...bucketSourceFields,
+        type: z.literal('azure-blob'),
+        ...azureBindingFields,
+        ...azureIdentityFields,
+    })
+    .meta({
+        id: 'AzureBlobContentSource',
+        description:
+            'An Azure Blob Storage container, or a prefix of one. Its documents reference their blob ' +
+            '(`az-source://<source_id>/<key>`) instead of a copy.',
+    });
+
 export const ExternalContentSourceSchema = z
-    .discriminatedUnion('type', [SharePointContentSourceSchema, BoxContentSourceSchema, GoogleDriveContentSourceSchema])
+    .discriminatedUnion('type', [
+        SharePointContentSourceSchema,
+        BoxContentSourceSchema,
+        GoogleDriveContentSourceSchema,
+        S3ContentSourceSchema,
+        GcsContentSourceSchema,
+        AzureBlobContentSourceSchema,
+    ])
     .meta({
         id: 'ExternalContentSource',
-        description: 'A folder of an external content system whose files are synced into the project without copies.',
+        description:
+            'A folder of an external content system, or a prefix of a bucket, whose files are indexed in the project ' +
+            'without copies.',
     });
 
 export const ExternalContentSourceArraySchema = z
@@ -338,11 +454,61 @@ export const CreateGoogleDriveContentSourcePayloadSchema = z
     .omit({ oauth_provider_id: true })
     .meta({ id: 'CreateGoogleDriveContentSourcePayload' });
 
+const bucketCreateFields = (({ oauth_provider_id: _omitted, ...fields }) => fields)(commonCreateFields);
+
+export const CreateS3ContentSourcePayloadSchema = z
+    .strictObject({
+        ...bucketCreateFields,
+        type: z.literal('s3'),
+        ...s3BindingFields,
+        prefix: bucketPrefix.optional(),
+        ...s3IdentityFields,
+    })
+    .meta({
+        id: 'CreateS3ContentSourcePayload',
+        description:
+            'Registers an S3 bucket or prefix. The server assumes the role and lists one key of the prefix before ' +
+            'saving: it answers 400 naming the step that was refused.',
+    });
+
+export const CreateGcsContentSourcePayloadSchema = z
+    .strictObject({
+        ...bucketCreateFields,
+        type: z.literal('gcs'),
+        ...gcsBindingFields,
+        prefix: bucketPrefix.optional(),
+        ...gcsIdentityFields,
+    })
+    .meta({
+        id: 'CreateGcsContentSourcePayload',
+        description:
+            'Registers a Cloud Storage bucket or prefix. The server impersonates the service account and lists one ' +
+            'object of the prefix before saving: it answers 400 naming the step that was refused.',
+    });
+
+export const CreateAzureBlobContentSourcePayloadSchema = z
+    .strictObject({
+        ...bucketCreateFields,
+        type: z.literal('azure-blob'),
+        ...azureBindingFields,
+        prefix: bucketPrefix.optional(),
+        ...azureIdentityFields,
+    })
+    .meta({
+        id: 'CreateAzureBlobContentSourcePayload',
+        description:
+            'Registers an Azure Blob Storage container or prefix. The server signs in as the identity and lists one ' +
+            'blob of the prefix before saving: it answers 400 naming the step that was refused.',
+    });
+
 export const CreateContentSourcePayloadSchema = z
     .discriminatedUnion('type', [
         CreateSharePointContentSourcePayloadSchema,
         CreateBoxContentSourcePayloadSchema,
         CreateGoogleDriveContentSourcePayloadSchema,
+        CreateS3ContentSourcePayloadSchema,
+        CreateGcsContentSourcePayloadSchema,
+        CreateAzureBlobContentSourcePayloadSchema,
     ])
     .meta({
         id: 'CreateContentSourcePayload',
@@ -351,9 +517,29 @@ export const CreateContentSourcePayloadSchema = z
             'when the name is already used in the project. Nothing is imported until a sync is requested.',
     });
 
+export const ContentSourceCredentialsSchema = z
+    .strictObject({
+        role_arn: s3IdentityFields.role_arn.optional(),
+        expected_bucket_owner: s3IdentityFields.expected_bucket_owner.unwrap().nullable().optional().meta({
+            description: 'S3: the AWS account that must own the bucket; `null` removes the check.',
+        }),
+        audience: gcsIdentityFields.audience.optional(),
+        service_account: gcsIdentityFields.service_account.optional(),
+        tenant_id: azureIdentityFields.tenant_id.optional(),
+        client_id: azureIdentityFields.client_id.optional(),
+    })
+    .meta({
+        id: 'ContentSourceCredentials',
+        description:
+            'The identity a bucket source reads with: `role_arn` and `expected_bucket_owner` for S3, `audience` and ' +
+            '`service_account` for Cloud Storage, `tenant_id` and `client_id` for Azure. Fields of another provider ' +
+            'answer 400. The server checks the new identity like a creation before saving it.',
+    });
+
 export const UpdateContentSourcePayloadSchema = z
     .strictObject({
         selection: GoogleDriveSelectionSchema.optional(),
+        credentials: ContentSourceCredentialsSchema.optional(),
         name: z.string().min(1).max(CONTENT_SOURCE_NAME_MAX_LENGTH).optional(),
         description: z.string().optional(),
         sync: ContentSourceSyncSettingsSchema.optional(),
@@ -418,7 +604,20 @@ export const SyncContentSourcePayloadSchema = z
             .meta({
                 description:
                     'List the whole folder again and delete the documents of files that no longer exist, instead of ' +
-                    'reading only the changes.',
+                    'reading only the changes. Bucket sources list everything on every round, so it changes nothing ' +
+                    'for them.',
+            })
+            .optional(),
+        paths: z
+            .array(z.string().min(1).max(1024))
+            .min(1)
+            .max(CONTENT_SOURCE_MAX_SYNC_PATHS)
+            .meta({
+                description:
+                    'Bucket sources only: import only these keys and folders, relative to the source prefix. A path ' +
+                    'that ends with `/` is a folder and everything under it; any other path is one file. Only the ' +
+                    'documents of files under these paths are deleted when their file is gone. Answers 400 for other ' +
+                    'sources.',
             })
             .optional(),
     })
@@ -547,14 +746,14 @@ export const ContentSourceSummarySchema = z
         id: z.string(),
         name: z.string(),
         description: z.string().optional(),
-        type: z.enum(['sharepoint', 'box', 'google-drive']),
+        type: z.enum(['sharepoint', 'box', 'google-drive', 's3', 'gcs', 'azure-blob']),
         location_root: commonSourceFields.location_root,
         site_url: z.string().meta({ description: 'SharePoint only: the site URL.' }).optional(),
         library_name: z.string().meta({ description: 'SharePoint only: the document library name.' }).optional(),
         folder_path: z.string().meta({
             description:
                 'The folder synced: relative to the library root for SharePoint (empty for the whole library), the ' +
-                'folder path below All Files for Box.',
+                'folder path below All Files for Box, the key prefix for a bucket (empty for the whole bucket).',
         }),
         sync: ContentSourceSyncSettingsSchema,
         state: ContentSourceStatusSchema.shape.state,
@@ -986,4 +1185,71 @@ export const ContentSourceSampleDiscoverySchema = z
     .meta({
         id: 'ContentSourceSampleDiscovery',
         description: 'A bounded sample of the files under a folder, spread over its subfolders.',
+    });
+
+export const ContentSourceFederationQuerySchema = z
+    .strictObject({
+        type: z.enum(['s3', 'gcs', 'azure-blob']).meta({ description: 'The bucket provider to set up.' }),
+    })
+    .meta({ id: 'ContentSourceFederationQuery' });
+
+export const ContentSourceFederationSchema = z
+    .strictObject({
+        type: ContentSourceFederationQuerySchema.shape.type,
+        issuer: z.string().meta({ description: 'The OIDC issuer of the region’s Vertesia tokens, to trust.' }),
+        subject: z.string().meta({
+            description:
+                'The subject of every token this project’s bucket sources of this provider present. Trust it exactly.',
+        }),
+        audience: z
+            .string()
+            .meta({
+                description:
+                    'The audience of the tokens: for S3, the client ID to add to the IAM OIDC provider; for Azure, ' +
+                    'the audience of the federated credential. Absent for Cloud Storage, where the audience is the ' +
+                    'workload identity provider the source names.',
+            })
+            .optional(),
+    })
+    .meta({
+        id: 'ContentSourceFederation',
+        description:
+            'What a bucket’s cloud account must trust before a bucket source of this project can read it: the ' +
+            'issuer, subject and audience of the tokens Vertesia presents. It depends only on the project and the ' +
+            'provider, so it can be set up before the source exists.',
+    });
+
+export const DiscoverS3FoldersPayloadSchema = z
+    .strictObject({ type: z.literal('s3'), ...s3BindingFields, prefix: bucketPrefix.optional(), ...s3IdentityFields })
+    .meta({ id: 'DiscoverS3FoldersPayload' });
+
+export const DiscoverGcsFoldersPayloadSchema = z
+    .strictObject({
+        type: z.literal('gcs'),
+        ...gcsBindingFields,
+        prefix: bucketPrefix.optional(),
+        ...gcsIdentityFields,
+    })
+    .meta({ id: 'DiscoverGcsFoldersPayload' });
+
+export const DiscoverAzureBlobFoldersPayloadSchema = z
+    .strictObject({
+        type: z.literal('azure-blob'),
+        ...azureBindingFields,
+        prefix: bucketPrefix.optional(),
+        ...azureIdentityFields,
+    })
+    .meta({ id: 'DiscoverAzureBlobFoldersPayload' });
+
+export const DiscoverBucketFoldersPayloadSchema = z
+    .discriminatedUnion('type', [
+        DiscoverS3FoldersPayloadSchema,
+        DiscoverGcsFoldersPayloadSchema,
+        DiscoverAzureBlobFoldersPayloadSchema,
+    ])
+    .meta({
+        id: 'DiscoverBucketFoldersPayload',
+        description:
+            'A bucket and the identity to read it with, and the prefix to list the folders of (the top of the bucket ' +
+            'by default). No content source needs to exist, so this also tests the setup.',
     });

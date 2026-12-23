@@ -122,6 +122,14 @@ describe('default profile', () => {
         expect(config.current?.name).toBe('b');
     });
 
+    it('keeps the default when --profile names it and its token is refreshed', async () => {
+        const config = await loadConfig();
+        config.use('a', { explicit: true });
+        await config.updateProfile('a').persistConfigResult({ ...result, profile: 'a' });
+        expect(savedDefault()).toBe('a');
+        expect(config.current?.name).toBe('a');
+    });
+
     it('makes a profile created under a --profile override the default', async () => {
         const config = await loadConfig();
         config.use('b', { explicit: true });

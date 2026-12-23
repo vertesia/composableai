@@ -37,7 +37,7 @@
         }
     },
     "devDependencies": {
-        "@hono/node-server": "^2.1.11",
+        "@hono/node-server": "^2.1.13",
         "@types/js-yaml": "^4.0.9",
         "@types/node": "catalog:",
         "@vertesia/tsconfig": "workspace:*",
@@ -50,14 +50,14 @@
         "@vertesia/common": "workspace:*",
         "@vertesia/studio-utils": "workspace:*",
         "ajv": "^8.20.0",
-        "es-module-lexer": "^3.0.5",
+        "es-module-lexer": "^3.0.6",
         "esbuild": "^0.28.2",
-        "js-yaml": "^5.5.0",
+        "js-yaml": "^5.6.0",
         "zod": "catalog:"
     },
     "peerDependencies": {
-        "@hono/node-server": "^2.1.11",
-        "vite": "^8.4.0"
+        "@hono/node-server": "^2.1.13",
+        "vite": "^8.4.3"
     },
     "peerDependenciesMeta": {
         "@hono/node-server": {

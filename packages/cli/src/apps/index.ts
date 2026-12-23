@@ -21,6 +21,7 @@ import {
     updateAppInstallationSettings,
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
+import { registerAppGithubConnectionCommands } from './github-connection.js';
 import { registerAppInitCommands } from './init.js';
 import { registerAppPermissionsCommands } from './permissions.js';
 import { registerAppSourceTokenCommand } from './source-token.js';
@@ -124,6 +125,7 @@ export function registerAppsCommand(program: Command) {
     registerAppVanityNameCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
     registerAppSourceTokenCommand(apps, program);
+    registerAppGithubConnectionCommands(apps, program);
     groupAppsHelp(apps);
 }
 
@@ -404,7 +406,7 @@ ${JSON.stringify(exampleManifest, null, 2)}
  */
 export const APPS_HELP_GROUPS: Record<string, readonly string[]> = {
     'Develop an app on your machine (your code, your repository):': ['local'],
-    'Build an app with App Builder (code hosted and built in Vertesia):': ['builder'],
+    'Build an app with App Builder (code hosted and built in Vertesia):': ['builder', 'github-connection'],
     'Manage app records (manifests), whoever builds the code:': [
         'list',
         'get',

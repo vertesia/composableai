@@ -274,10 +274,7 @@ interface EventDeliveryStreamError {
 }
 
 export type EventDeliveryStreamEnvelope =
-    | EventDeliveryStreamSnapshot
-    | EventDeliveryStreamUpdate
-    | EventDeliveryStreamHeartbeat
-    | EventDeliveryStreamError;
+    EventDeliveryStreamSnapshot | EventDeliveryStreamUpdate | EventDeliveryStreamHeartbeat | EventDeliveryStreamError;
 
 export type EventSubscriptionSortField = 'name' | 'scope' | 'target_type' | 'enabled' | 'updated_at';
 

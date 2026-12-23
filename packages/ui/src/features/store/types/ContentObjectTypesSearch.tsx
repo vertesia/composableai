@@ -126,10 +126,6 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
         setShowCreateModal(true);
     };
 
-    if (error) {
-        return <ErrorBox title={t('store.failedToFetchTypes')}>{error.message}</ErrorBox>;
-    }
-
     const onCloseCreateModal = async (payload?: CreateOrUpdateTypePayload) => {
         if (!payload) {
             setShowCreateModal(false);
@@ -205,7 +201,15 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
             </ListToolbar>
             <ListBody>
                 <div>
-                    {!isLoading && objects?.length === 0 ? (
+                    {error && !isLoading ? (
+                        <ErrorBox
+                            title={t('store.failedToFetchTypes')}
+                            action={() => void search.search()}
+                            actionLabel={t('agent.retry')}
+                        >
+                            {error.message}
+                        </ErrorBox>
+                    ) : !isLoading && objects?.length === 0 ? (
                         <EmptyCollection
                             title={t('store.noType')}
                             buttonLabel={t('store.createType')}

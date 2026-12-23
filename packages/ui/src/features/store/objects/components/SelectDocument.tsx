@@ -56,14 +56,14 @@ function SelectDocumentImpl({ onRowClick, selectedIds }: Readonly<SelectDocument
     useIntersectionObserver(
         loadMoreRef,
         () => {
-            if (isReady && hasMore && !isLoading) {
+            if (isReady && hasMore && !isLoading && !error) {
                 setIsReady(false);
                 search.loadMore(true).finally(() => {
                     setIsReady(true);
                 });
             }
         },
-        { threshold: 0.1, deps: [isReady, hasMore, isLoading] },
+        { threshold: 0.1, deps: [isReady, hasMore, isLoading, error] },
     );
 
     useEffect(() => {
@@ -80,10 +80,6 @@ function SelectDocumentImpl({ onRowClick, selectedIds }: Readonly<SelectDocument
         search.search().then(() => setIsReady(true));
     };
 
-    if (error) {
-        return <ErrorBox title={t('store.searchFailed')}>{error.message}</ErrorBox>;
-    }
-
     return (
         <div className="flex flex-col gap-2 h-full w-full">
             <div className="flex justify-between items-center shrink-0">
@@ -96,18 +92,24 @@ function SelectDocumentImpl({ onRowClick, selectedIds }: Readonly<SelectDocument
                 </div>
             </div>
             <div className="@container relative flex-1 overflow-y-auto">
-                {/* Documents Display Grid or Table */}
-                <DocumentTable
-                    objects={objects || []}
-                    isLoading={!objects.length && isLoading}
-                    layout={layout}
-                    onRowClick={onRowClick}
-                    highlightRow={selectedIds?.size ? highlightRow : undefined}
-                    isGridView={isGridView}
-                />
+                {error && !isLoading ? (
+                    <ErrorBox title={t('store.searchFailed')}>{error.message}</ErrorBox>
+                ) : (
+                    <>
+                        {/* Documents Display Grid or Table */}
+                        <DocumentTable
+                            objects={objects || []}
+                            isLoading={!objects.length && isLoading}
+                            layout={layout}
+                            onRowClick={onRowClick}
+                            highlightRow={selectedIds?.size ? highlightRow : undefined}
+                            isGridView={isGridView}
+                        />
 
-                {/* Intersection observer target */}
-                <div ref={loadMoreRef} className="h-4 w-full" />
+                        {/* Intersection observer target */}
+                        <div ref={loadMoreRef} className="h-4 w-full" />
+                    </>
+                )}
             </div>
         </div>
     );

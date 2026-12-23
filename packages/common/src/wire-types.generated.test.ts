@@ -525,6 +525,10 @@ interface Checks {
         W.AppGithubSourceToken,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
     >;
+    AppGithubAuthorizationQuery: Same<
+        W.AppGithubAuthorizationQuery,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubAuthorizationQuerySchema>
+    >;
     StartAppGithubAuthorizationResponse: Same<
         W.StartAppGithubAuthorizationResponse,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').StartAppGithubAuthorizationResponseSchema>
@@ -916,6 +920,18 @@ interface Checks {
         W.McpConnectionParameter,
         z.infer<typeof import('./api-schemas/apps.js').McpConnectionParameterSchema>
     >;
+    AppGithubUserConnection: Same<
+        W.AppGithubUserConnection,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubUserConnectionSchema>
+    >;
+    AppGithubConnectionStatus: Same<
+        W.AppGithubConnectionStatus,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConnectionStatusSchema>
+    >;
+    SelectAppGithubConnectionRequest: Same<
+        W.SelectAppGithubConnectionRequest,
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SelectAppGithubConnectionRequestSchema>
+    >;
     AuditMeter: Same<W.AuditMeter, z.infer<typeof import('./api-schemas/audit-trail.js').AuditMeterSchema>>;
     AuditTrailEvent: Same<
         W.AuditTrailEvent,
@@ -1264,6 +1280,58 @@ interface Checks {
     BoxContentSource: Same<
         W.BoxContentSource,
         z.infer<typeof import('./api-schemas/content-sources.js').BoxContentSourceSchema>
+    >;
+    S3ContentSource: Same<
+        W.S3ContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').S3ContentSourceSchema>
+    >;
+    GcsContentSource: Same<
+        W.GcsContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').GcsContentSourceSchema>
+    >;
+    AzureBlobContentSource: Same<
+        W.AzureBlobContentSource,
+        z.infer<typeof import('./api-schemas/content-sources.js').AzureBlobContentSourceSchema>
+    >;
+    CreateS3ContentSourcePayload: Same<
+        W.CreateS3ContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateS3ContentSourcePayloadSchema>
+    >;
+    CreateGcsContentSourcePayload: Same<
+        W.CreateGcsContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateGcsContentSourcePayloadSchema>
+    >;
+    CreateAzureBlobContentSourcePayload: Same<
+        W.CreateAzureBlobContentSourcePayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateAzureBlobContentSourcePayloadSchema>
+    >;
+    ContentSourceCredentials: Same<
+        W.ContentSourceCredentials,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceCredentialsSchema>
+    >;
+    ContentSourceFederationQuery: Same<
+        W.ContentSourceFederationQuery,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFederationQuerySchema>
+    >;
+    ContentSourceFederation: Same<
+        W.ContentSourceFederation,
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFederationSchema>
+    >;
+    DiscoverBucketFoldersPayload: Same<
+        W.DiscoverBucketFoldersPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverBucketFoldersPayloadSchema>
+    >;
+    DiscoverS3FoldersPayload: Same<
+        W.DiscoverS3FoldersPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverS3FoldersPayloadSchema>
+    >;
+    DiscoverGcsFoldersPayload: Same<
+        W.DiscoverGcsFoldersPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverGcsFoldersPayloadSchema>
+    >;
+    DiscoverAzureBlobFoldersPayload: Same<
+        W.DiscoverAzureBlobFoldersPayload,
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverAzureBlobFoldersPayloadSchema>
     >;
     ContentSourcePermissionSettings: Same<
         W.ContentSourcePermissionSettings,
@@ -10174,6 +10242,58 @@ interface Checks {
         W.ApiComponentTypes['BoxContentSource'],
         z.infer<typeof import('./api-schemas/content-sources.js').BoxContentSourceSchema>
     >;
+    'component:S3ContentSource': Same<
+        W.ApiComponentTypes['S3ContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').S3ContentSourceSchema>
+    >;
+    'component:GcsContentSource': Same<
+        W.ApiComponentTypes['GcsContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').GcsContentSourceSchema>
+    >;
+    'component:AzureBlobContentSource': Same<
+        W.ApiComponentTypes['AzureBlobContentSource'],
+        z.infer<typeof import('./api-schemas/content-sources.js').AzureBlobContentSourceSchema>
+    >;
+    'component:CreateS3ContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateS3ContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateS3ContentSourcePayloadSchema>
+    >;
+    'component:CreateGcsContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateGcsContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateGcsContentSourcePayloadSchema>
+    >;
+    'component:CreateAzureBlobContentSourcePayload': Same<
+        W.ApiComponentTypes['CreateAzureBlobContentSourcePayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').CreateAzureBlobContentSourcePayloadSchema>
+    >;
+    'component:ContentSourceCredentials': Same<
+        W.ApiComponentTypes['ContentSourceCredentials'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceCredentialsSchema>
+    >;
+    'component:ContentSourceFederationQuery': Same<
+        W.ApiComponentTypes['ContentSourceFederationQuery'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFederationQuerySchema>
+    >;
+    'component:ContentSourceFederation': Same<
+        W.ApiComponentTypes['ContentSourceFederation'],
+        z.infer<typeof import('./api-schemas/content-sources.js').ContentSourceFederationSchema>
+    >;
+    'component:DiscoverS3FoldersPayload': Same<
+        W.ApiComponentTypes['DiscoverS3FoldersPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverS3FoldersPayloadSchema>
+    >;
+    'component:DiscoverGcsFoldersPayload': Same<
+        W.ApiComponentTypes['DiscoverGcsFoldersPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverGcsFoldersPayloadSchema>
+    >;
+    'component:DiscoverAzureBlobFoldersPayload': Same<
+        W.ApiComponentTypes['DiscoverAzureBlobFoldersPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverAzureBlobFoldersPayloadSchema>
+    >;
+    'component:DiscoverBucketFoldersPayload': Same<
+        W.ApiComponentTypes['DiscoverBucketFoldersPayload'],
+        z.infer<typeof import('./api-schemas/content-sources.js').DiscoverBucketFoldersPayloadSchema>
+    >;
     'component:ExternalContentSource': Same<
         W.ApiComponentTypes['ExternalContentSource'],
         z.infer<typeof import('./api-schemas/content-sources.js').ExternalContentSourceSchema>
@@ -11670,9 +11790,25 @@ interface Checks {
         W.ApiComponentTypes['AppGithubConfiguration'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConfigurationSchema>
     >;
+    'component:AppGithubUserConnection': Same<
+        W.ApiComponentTypes['AppGithubUserConnection'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubUserConnectionSchema>
+    >;
+    'component:AppGithubConnectionStatus': Same<
+        W.ApiComponentTypes['AppGithubConnectionStatus'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubConnectionStatusSchema>
+    >;
+    'component:SelectAppGithubConnectionRequest': Same<
+        W.ApiComponentTypes['SelectAppGithubConnectionRequest'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').SelectAppGithubConnectionRequestSchema>
+    >;
     'component:AppGithubSourceToken': Same<
         W.ApiComponentTypes['AppGithubSourceToken'],
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubSourceTokenSchema>
+    >;
+    'component:AppGithubAuthorizationQuery': Same<
+        W.ApiComponentTypes['AppGithubAuthorizationQuery'],
+        z.infer<typeof import('./api-schemas/app-lifecycle.js').AppGithubAuthorizationQuerySchema>
     >;
     'component:StartAppGithubAuthorizationResponse': Same<
         W.ApiComponentTypes['StartAppGithubAuthorizationResponse'],
@@ -12763,6 +12899,7 @@ const checks: Checks = {
     AppScaffoldDevelopmentTask: true,
     AppGithubConfiguration: true,
     AppGithubSourceToken: true,
+    AppGithubAuthorizationQuery: true,
     StartAppGithubAuthorizationResponse: true,
     ExchangeAppGithubAuthorizationRequest: true,
     AppGithubRepositoriesQuery: true,
@@ -12872,6 +13009,9 @@ const checks: Checks = {
     McpPublicParameter: true,
     McpSecretParameter: true,
     McpConnectionParameter: true,
+    AppGithubUserConnection: true,
+    AppGithubConnectionStatus: true,
+    SelectAppGithubConnectionRequest: true,
     AuditMeter: true,
     AuditTrailEvent: true,
     AuditTrailQuery: true,
@@ -12963,6 +13103,19 @@ const checks: Checks = {
     GoogleDriveContentSource: true,
     CreateGoogleDriveContentSourcePayload: true,
     BoxContentSource: true,
+    S3ContentSource: true,
+    GcsContentSource: true,
+    AzureBlobContentSource: true,
+    CreateS3ContentSourcePayload: true,
+    CreateGcsContentSourcePayload: true,
+    CreateAzureBlobContentSourcePayload: true,
+    ContentSourceCredentials: true,
+    ContentSourceFederationQuery: true,
+    ContentSourceFederation: true,
+    DiscoverBucketFoldersPayload: true,
+    DiscoverS3FoldersPayload: true,
+    DiscoverGcsFoldersPayload: true,
+    DiscoverAzureBlobFoldersPayload: true,
     ContentSourcePermissionSettings: true,
     ContentSourcePermissionStatus: true,
     ProjectContentSourcePermissions: true,
@@ -15304,6 +15457,19 @@ const checks: Checks = {
     'component:GoogleDriveContentSource': true,
     'component:CreateGoogleDriveContentSourcePayload': true,
     'component:BoxContentSource': true,
+    'component:S3ContentSource': true,
+    'component:GcsContentSource': true,
+    'component:AzureBlobContentSource': true,
+    'component:CreateS3ContentSourcePayload': true,
+    'component:CreateGcsContentSourcePayload': true,
+    'component:CreateAzureBlobContentSourcePayload': true,
+    'component:ContentSourceCredentials': true,
+    'component:ContentSourceFederationQuery': true,
+    'component:ContentSourceFederation': true,
+    'component:DiscoverS3FoldersPayload': true,
+    'component:DiscoverGcsFoldersPayload': true,
+    'component:DiscoverAzureBlobFoldersPayload': true,
+    'component:DiscoverBucketFoldersPayload': true,
     'component:ExternalContentSource': true,
     'component:ExternalContentSourceArray': true,
     'component:CreateSharePointContentSourcePayload': true,
@@ -15678,7 +15844,11 @@ const checks: Checks = {
     'component:AppRepoDocumentCommit': true,
     'component:AppVersionGitSource': true,
     'component:AppGithubConfiguration': true,
+    'component:AppGithubUserConnection': true,
+    'component:AppGithubConnectionStatus': true,
+    'component:SelectAppGithubConnectionRequest': true,
     'component:AppGithubSourceToken': true,
+    'component:AppGithubAuthorizationQuery': true,
     'component:StartAppGithubAuthorizationResponse': true,
     'component:ExchangeAppGithubAuthorizationRequest': true,
     'component:AppGithubRepositoriesQuery': true,
@@ -15919,6 +16089,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3296);
+        expect(Object.keys(checks)).toHaveLength(3330);
     });
 });

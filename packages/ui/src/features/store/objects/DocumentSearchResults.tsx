@@ -435,7 +435,6 @@ export function DocumentSearchResults({
         <ObjectOriginContext.Provider value={origins}>
             <ListLayout>
                 {!pagePreview && <OverviewDrawer object={ownPreview} onClose={() => setOwnPreview(null)} />}
-                {error && <ErrorBox title={t('store.error')}>{error.message}</ErrorBox>}
                 <Toolsbar
                     isLoading={isLoading}
                     refreshTrigger={refreshTrigger}
@@ -473,23 +472,30 @@ export function DocumentSearchResults({
                     }
                 />
                 <ListBody selectionBar={selectionBar}>
-                    <DocumentTable
-                        objects={objects}
-                        isLoading={!objects.length && isLoading}
-                        layout={actualLayout}
-                        onRowClick={onRowClick}
-                        previewObject={previewObject}
-                        selectedObject={objects.find((obj) => obj.id === selectedId) ?? null}
-                        onUpload={onUpload}
-                        isGridView={isGridView}
-                        collectionId={searchContext.collectionId}
-                        sort={sort}
-                        onSortChange={onSortChange}
-                        sortDisabledReason={rankedByRelevance ? t('store.sortedByRelevance') : undefined}
-                        emptyMessage={emptyMessage}
-                        uploadWhenEmpty={uploadWhenEmpty}
-                    />
-                    {hasMore && objects.length > 0 && <ListLoadMore onLoadMore={loadMore} />}
+                    {/* A failed search takes the list's place; the toolbar stays, to change it. */}
+                    {error && !isLoading ? (
+                        <ErrorBox title={t('store.searchFailed')}>{error.message}</ErrorBox>
+                    ) : (
+                        <>
+                            <DocumentTable
+                                objects={objects}
+                                isLoading={!objects.length && isLoading}
+                                layout={actualLayout}
+                                onRowClick={onRowClick}
+                                previewObject={previewObject}
+                                selectedObject={objects.find((obj) => obj.id === selectedId) ?? null}
+                                onUpload={onUpload}
+                                isGridView={isGridView}
+                                collectionId={searchContext.collectionId}
+                                sort={sort}
+                                onSortChange={onSortChange}
+                                sortDisabledReason={rankedByRelevance ? t('store.sortedByRelevance') : undefined}
+                                emptyMessage={emptyMessage}
+                                uploadWhenEmpty={uploadWhenEmpty}
+                            />
+                            {hasMore && objects.length > 0 && <ListLoadMore onLoadMore={loadMore} />}
+                        </>
+                    )}
                 </ListBody>
             </ListLayout>
         </ObjectOriginContext.Provider>

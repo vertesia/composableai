@@ -9,7 +9,12 @@ describe('externalSourceSystem', () => {
         ['sharepoint://6af577/01ABC', 'sharepoint'],
         ['box://6af577/12345', 'box'],
         ['google-drive://6af577/12345', 'google-drive'],
+        ['s3-source://6af577/reports/2026/q1.pdf', 's3'],
+        ['gcp-source://6af577/reports/q1.pdf', 'gcs'],
+        ['az-source://6af577/reports/q1.pdf', 'azure-blob'],
         ['gs://bucket/file.pdf', undefined],
+        ['s3://bucket/file.pdf', undefined],
+        ['az://account/container/file.pdf', undefined],
         ['', undefined],
         [undefined, undefined],
     ])('should map %s to %s', (source, system) => {
@@ -25,6 +30,19 @@ describe('ContentSourceIcon', () => {
             </I18nProvider>,
         );
         expect(screen.getByRole('img', { name: 'Synced from SharePoint' })).toBeTruthy();
+    });
+
+    it.each([
+        ['s3-source://6af577/a.pdf', 'Synced from Amazon S3'],
+        ['gcp-source://6af577/a.pdf', 'Synced from Google Cloud Storage'],
+        ['az-source://6af577/a.pdf', 'Synced from Azure Blob Storage'],
+    ])('should label a bucket document %s', (source, label) => {
+        render(
+            <I18nProvider lng="en">
+                <ContentSourceIcon source={source} />
+            </I18nProvider>,
+        );
+        expect(screen.getByRole('img', { name: label })).toBeTruthy();
     });
 
     it('should render nothing for a document stored in Vertesia', () => {

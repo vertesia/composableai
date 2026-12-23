@@ -94,6 +94,21 @@ describe('AppsApi', () => {
         expect(requests[0]?.url).toBe('https://api.example.com/api/v1/apps/app%2Fname/oauth-client');
     });
 
+    it('reads an installation by an encoded app name, and null when there is none', async () => {
+        const requests: Request[] = [];
+        let status = 404;
+        const client = new VertesiaClient({
+            serverUrl: 'https://api.example.com',
+            storeUrl: 'https://store.example.com',
+            fetch: vi.fn(async () => Response.json({ message: 'refused' }, { status })),
+            onRequest: (request) => requests.push(request),
+        });
+        expect(await client.apps.getAppInstallationByName('@publisher/my-app')).toBeNull();
+        expect(requests[0]?.url).toBe('https://api.example.com/api/v1/apps/installations/name/%40publisher%2Fmy-app');
+        status = 403;
+        await expect(client.apps.getAppInstallationByName('my-app')).rejects.toMatchObject({ status: 403 });
+    });
+
     it('loads a package from a selected deployment alias', async () => {
         const requests: Request[] = [];
         const client = new VertesiaClient({
@@ -436,4 +451,19 @@ it('forwards shared parameter replacements and clears through installation and s
         { app_id: 'app', mcp_shared_parameters: { tenant: 'one', key: 'private' } },
         { app_id: 'installed', mcp_shared_parameters: { tenant: null, key: 'replacement' } },
     ]);
+});
+
+it.each([undefined, 'target/app'])('binds both OAuth calls to the optional app scope: %s', async (appId) => {
+    const requests: Request[] = [];
+    const client = new VertesiaClient({
+        serverUrl: 'https://api.example.com',
+        storeUrl: 'https://store.example.com',
+        fetch: vi.fn(async () => Response.json({})),
+        onRequest: (request) => requests.push(request),
+    });
+    await client.apps.startGithubAuthorization(appId);
+    await client.apps.exchangeGithubAuthorization('code', 'state', appId);
+    expect(requests).toHaveLength(2);
+    for (const request of requests) expect(new URL(request.url).searchParams.get('app_id')).toBe(appId ?? null);
+    expect(await requests[1]?.json()).toEqual({ code: 'code', state: 'state' });
 });
