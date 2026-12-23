@@ -1,5 +1,6 @@
 import type { AppManifestData } from '@vertesia/common';
 import { type Command, Option } from 'commander';
+import { registerAppCallbacksCommands } from './callbacks.js';
 import {
     createApp,
     createDevelopmentTask,
@@ -20,6 +21,7 @@ import {
 } from './commands.js';
 import { registerAppCredentialsCommands } from './credentials.js';
 import { registerAppGithubConnectionCommands } from './github-connection.js';
+import { registerAppLocalCommands } from './init.js';
 import { registerAppPermissionsCommands } from './permissions.js';
 import { registerAppSourceTokenCommand } from './source-token.js';
 import { registerAppVersionCommands } from './versions.js';
@@ -94,6 +96,11 @@ function sourceRefOption(description: string): Option {
 
 export function registerAppsCommand(program: Command) {
     const apps = program.command('apps').description('Manage applications and app installations');
+
+    const local = apps
+        .command('local')
+        .description('Develop an app on your machine: your code, in your repository, signed in from localhost');
+    registerAppLocalCommands(local, program);
 
     const scaffolds = apps.command('scaffolds').description('Create source-backed App Builder applications');
     scaffolds
@@ -357,6 +364,7 @@ ${JSON.stringify(exampleManifest, null, 2)}
 
     registerAppVersionCommands(apps, program);
     registerAppPermissionsCommands(apps, program);
+    registerAppCallbacksCommands(apps, program);
     registerAppCredentialsCommands(apps, program);
     registerAppSourceTokenCommand(apps, program);
     registerAppGithubConnectionCommands(apps, program);

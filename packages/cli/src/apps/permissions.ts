@@ -31,7 +31,7 @@ content:read ("Read content") can show the project's records but not save one; s
 ones named; the others stay. A change works the next time the app is opened, without a new version.
 
 Anyone who may manage the app can remove a permission. To add one you must hold it yourself, and be
-signed in as yourself: an API key, an agent or an MCP client cannot add one. Some environments do not
+signed in as yourself with app:manage: an API key or an agent cannot add one. Some environments do not
 let the CLI's sign-in add app permissions; "allow" then says so, and you add it in Studio instead: open
 the app (the App Builder section, for an app the App Builder made), Overview tab, Permissions, Edit, tick
 it, and save. If you are told you do not hold the permission, ask a project administrator.
@@ -75,11 +75,14 @@ export function checkPermissionNames(names: readonly string[]): void {
 }
 
 /**
- * The update that changes only the app's scopes: the record as read, limited to the fields an update takes (the
+ * The update that changes only the fields in `changes`: the record as read, limited to the fields an update takes (the
  * server stores the manifest as sent, so a field left out would be removed), and the revision it was read at, so a
  * change made meanwhile is refused instead of overwritten.
  */
-export function permissionsUpdate(app: AppManifest, oauthScopes: string[]): UpdateAppPayload {
+export function appManifestUpdate(
+    app: AppManifest,
+    changes: Partial<Omit<UpdateAppPayload, 'expected_edit_revision'>>,
+): UpdateAppPayload {
     const record = app as unknown as Record<string, unknown>;
     const fields = Object.keys(AppManifestDataSchema.shape).filter((field) => record[field] !== undefined);
     return {
@@ -87,9 +90,14 @@ export function permissionsUpdate(app: AppManifest, oauthScopes: string[]): Upda
             UpdateAppPayload,
             'expected_edit_revision'
         >),
-        oauth_scopes: oauthScopes,
+        ...changes,
         expected_edit_revision: app.edit_revision,
     };
+}
+
+/** The update that changes only the app's scopes; see {@link appManifestUpdate}. */
+export function permissionsUpdate(app: AppManifest, oauthScopes: string[]): UpdateAppPayload {
+    return appManifestUpdate(app, { oauth_scopes: oauthScopes });
 }
 
 /** Why the server refused to change the permissions, said for the person at the terminal. */
