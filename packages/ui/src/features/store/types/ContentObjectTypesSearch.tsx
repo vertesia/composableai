@@ -195,7 +195,13 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
             >
                 <div className="flex-1 min-h-0 overflow-y-auto">
                     {error && !isLoading ? (
-                        <ErrorBox title={t('store.failedToFetchTypes')}>{error.message}</ErrorBox>
+                        <ErrorBox
+                            title={t('store.failedToFetchTypes')}
+                            action={() => void search.search()}
+                            actionLabel={t('agent.retry')}
+                        >
+                            {error.message}
+                        </ErrorBox>
                     ) : !isLoading && objects?.length === 0 ? (
                         <EmptyCollection
                             title={t('store.noType')}
