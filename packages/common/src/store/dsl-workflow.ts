@@ -231,8 +231,7 @@ export type UpdateWorkflowDefinitionPayloadWithActivities = DSLWorkflowSpecWithA
 
 /** The guarded request body of `PUT /workflows/definitions/:id`. */
 export type UpdateWorkflowDefinitionPayload =
-    | UpdateWorkflowDefinitionPayloadWithSteps
-    | UpdateWorkflowDefinitionPayloadWithActivities;
+    UpdateWorkflowDefinitionPayloadWithSteps | UpdateWorkflowDefinitionPayloadWithActivities;
 
 export function withDSLWorkflowSpecDiscriminator(spec: DSLWorkflowSpecBase): DSLWorkflowSpec {
     if ('steps' in spec && spec.steps) {

@@ -34,7 +34,7 @@ export interface ResolveAppEndpointOptions {
  * override keys. Reserving them prevents a manifest from hijacking auto-resolution
  * on a shared production studio-server (whose environment is one of these).
  */
-const RESERVED_ENDPOINT_OVERRIDE_ENVS = new Set(['production', 'preview', 'staging']);
+const RESERVED_ENDPOINT_OVERRIDE_ENVS = new Set(['production', 'preview', 'preprod', 'staging']);
 const GATEWAY_APP_ENDPOINT_PATTERN = new RegExp(
     '^(.*)/tenants/([^/]+)/(?:' +
         'package/([^/]+)|' +

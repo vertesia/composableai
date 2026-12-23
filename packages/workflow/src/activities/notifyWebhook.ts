@@ -122,12 +122,7 @@ export const WEBHOOK_DELIVERY_FAILED_EVENT = 'webhook_delivery_failed';
  * request before it left) are Vertesia's side; the others are the receiver or its URL.
  */
 type WebhookFailureType =
-    | 'validation_unavailable'
-    | 'url_validation'
-    | 'redirect_blocked'
-    | 'request_error'
-    | 'unreachable'
-    | 'http_status';
+    'validation_unavailable' | 'url_validation' | 'redirect_blocked' | 'request_error' | 'unreachable' | 'http_status';
 
 /**
  * The fields of a failed-delivery log line. The activity logger carries the workflow, not the tenant, so
