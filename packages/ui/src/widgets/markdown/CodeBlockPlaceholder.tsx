@@ -3,16 +3,7 @@ import { BarChart3, Code, Download, FileText, GitBranch, Image, Link, MessageSqu
 import React from 'react';
 
 export type CodeBlockType =
-    | 'chart'
-    | 'mermaid'
-    | 'proposal'
-    | 'code'
-    | 'image'
-    | 'link'
-    | 'expand'
-    | 'table'
-    | 'markdown'
-    | 'fusion-fragment';
+    'chart' | 'mermaid' | 'proposal' | 'code' | 'image' | 'link' | 'expand' | 'table' | 'markdown' | 'fusion-fragment';
 
 export interface CodeBlockPlaceholderProps {
     /** The type of content being loaded */

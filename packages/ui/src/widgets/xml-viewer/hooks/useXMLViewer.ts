@@ -44,8 +44,7 @@ function loadParser(): Promise<XMLParserLike> {
 }
 
 export type ParsedXML =
-    | { valid: true; json: Element[]; errorMessage?: undefined }
-    | { valid: false; json: null; errorMessage: string };
+    { valid: true; json: Element[]; errorMessage?: undefined } | { valid: false; json: null; errorMessage: string };
 
 export async function parseXML(xml: string): Promise<ParsedXML> {
     try {
