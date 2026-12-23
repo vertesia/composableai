@@ -48,8 +48,7 @@ export type ValidateApiPayloadResult<T> =
     | { valid: false; errors: string[]; issues: ApiValidationIssue[] };
 
 export type PruneAndValidateResult<T> =
-    | { valid: true; data: T }
-    | { valid: false; data: unknown; errors: string[]; issues: ApiValidationIssue[] };
+    { valid: true; data: T } | { valid: false; data: unknown; errors: string[]; issues: ApiValidationIssue[] };
 
 /** Bind shared validation policies to an independently owned component registry. */
 export function createApiContract<T extends object>(ApiSchemaComponents: Readonly<Record<string, JsonObject>>) {

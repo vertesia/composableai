@@ -122,13 +122,7 @@ export interface TurnCheck {
  * taken effect.
  */
 export type ToolErrorClass =
-    | 'schema'
-    | 'unknown_tool'
-    | 'platform'
-    | 'config'
-    | 'environment'
-    | 'unknown_outcome'
-    | 'other';
+    'schema' | 'unknown_tool' | 'platform' | 'config' | 'environment' | 'unknown_outcome' | 'other';
 
 /**
  * Reason codes recorded on a successful tool call whose result looks suspicious. They only measure: none of them
@@ -175,13 +169,7 @@ export type ToolResultCheck = (typeof ToolResultChecks)[keyof typeof ToolResultC
  * The list may grow; readers must accept values they do not know.
  */
 export type ToolOutputSchemaCheck =
-    | 'valid'
-    | 'invalid'
-    | 'missing'
-    | 'absent'
-    | 'unavailable'
-    | 'unchecked'
-    | 'unsupported_dialect';
+    'valid' | 'invalid' | 'missing' | 'absent' | 'unavailable' | 'unchecked' | 'unsupported_dialect';
 
 /**
  * How a tool call came to run, or not to run, under the tool approval policy.

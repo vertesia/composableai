@@ -12,11 +12,7 @@ import { type AgentMessage, AgentMessageType } from './workflow.js';
  * out and it is paused until budget is added; messages sent meanwhile wait for it.
  */
 export type AgentConversationState =
-    | 'working'
-    | 'waiting_for_message'
-    | 'waiting_for_answer'
-    | 'waiting_for_budget'
-    | 'ended';
+    'working' | 'waiting_for_message' | 'waiting_for_answer' | 'waiting_for_budget' | 'ended';
 
 export interface AgentConversationEntry {
     timestamp: number;

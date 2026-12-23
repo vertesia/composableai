@@ -18,10 +18,7 @@ import { appVersionBuiltAt, appVersionSource, compareAppVersionsByBuild, shortAp
  * Each resolves to an exact commit, which is what a new task branch is created from.
  */
 export type AppTaskStart =
-    | { kind: 'live' }
-    | { kind: 'version'; version: string }
-    | { kind: 'task'; task: string }
-    | { kind: 'template' };
+    { kind: 'live' } | { kind: 'version'; version: string } | { kind: 'task'; task: string } | { kind: 'template' };
 
 export type AppTaskStartKind = AppTaskStart['kind'];
 
