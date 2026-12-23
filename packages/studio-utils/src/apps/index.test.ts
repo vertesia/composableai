@@ -2,6 +2,7 @@ import type { AppManifestData } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import { installStudioUtilsLogger, type StudioUtilsLogger } from '../logger.js';
 import {
+    isValidEndpointOverrideEnv,
     parseGatewayAppEndpoint,
     type ResolveAppEndpointOptions,
     resolveAppApiBase,
@@ -112,6 +113,18 @@ describe('app endpoint resolution', () => {
         );
         expect(resolve(APPS_MOUNT, { envName: 'dev' }, endpoint_overrides)).toBe(PACKAGE_MOUNT);
     });
+
+    it.each(['production', 'preview', 'preprod', 'staging'])(
+        'does not let a manifest redirect the shared %s deployment',
+        (envName) => {
+            const base = 'https://plugin.example.com/api/package';
+            const endpoint_overrides = { [envName]: 'https://elsewhere.example.com/api/package' };
+
+            expect(isValidEndpointOverrideEnv(envName)).toBe(false);
+            expect(resolve(base, { envName }, endpoint_overrides)).toBe(base);
+            expect(resolve(base, { requestedOverride: envName }, endpoint_overrides)).toBe(base);
+        },
+    );
 
     it('uses endpoint overrides in version, requested override, environment, endpoint order', () => {
         const endpoint_overrides = {
