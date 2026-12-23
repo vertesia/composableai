@@ -837,7 +837,7 @@ export async function createApp(program: Command, options: ManifestOptions) {
 
 /**
  * Gives the signed-in user the app_member role on the installation, as `apps create --install` does. Returns who got
- * it, or undefined when the token names no user. Needs account:admin or account:membership:manage.
+ * it, or undefined when the token names no user. Needs account:admin.
  */
 export async function grantAppMember(client: VertesiaClient, installationId: string): Promise<string | undefined> {
     const jwt = await client.getDecodedJWT();
