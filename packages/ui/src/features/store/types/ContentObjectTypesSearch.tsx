@@ -3,18 +3,16 @@ import {
     ConfirmModal,
     EmptyCollection,
     ErrorBox,
-    Input,
     SelectBox,
-    useDebounce,
     useIntersectionObserver,
     useToast,
     VTooltip,
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
+import { ListBody, ListLayout, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
 import { useUserSession } from '@vertesia/ui/session';
-import clsx from 'clsx';
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ContentObjectTypesTable } from './ContentObjectTypesTable';
 import { CreateOrUpdateTypeModal, type CreateOrUpdateTypePayload } from './CreateOrUpdateTypeModal';
 import { useWatchSearchResult } from './search/ObjectTypeSearchContext';
@@ -27,8 +25,10 @@ enum ChunkableOptions {
 
 interface ContentObjectTypesSearchProps {
     isDirty?: boolean;
+    /** Where the list reads (the project's types, the platform's, an app's), first in its toolbar. */
+    source?: ReactNode;
 }
-export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypesSearchProps) {
+export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObjectTypesSearchProps) {
     const { store } = useUserSession();
     const { reload: reloadTypes } = useTypeRegistry();
     const { t } = useUITranslation();
@@ -90,8 +90,9 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
         }
     };
 
-    const [searchTerm, setSearchTerm] = useState<string>('');
-    const debounceValue = useDebounce(searchTerm, 500);
+    // The text typed, and the name searched: as every list, on Enter or the search button, not while typing.
+    const [searchText, setSearchText] = useState('');
+    const [searchTerm, setSearchTerm] = useState('');
 
     const loadMoreRef = useRef<HTMLDivElement>(null);
     useIntersectionObserver(
@@ -107,12 +108,12 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
         setChunkable(data);
     };
 
-    // One effect, so mounting searches once; it re-runs when the debounced name or chunkable filter changes.
+    // One effect, so mounting searches once; it re-runs when the searched name or chunkable filter changes.
     useEffect(() => {
-        search.query.name = debounceValue;
+        search.query.name = searchTerm;
         search.query.chunkable = chunkable ? chunkable === 'Yes' : undefined;
         void search.search().finally(() => setIsReady(true));
-    }, [debounceValue, chunkable, search]);
+    }, [searchTerm, chunkable, search]);
 
     useEffect(() => {
         if (isDirty && isReady) {
@@ -152,9 +153,43 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
     };
 
     return (
-        <div className="flex flex-col flex-1 min-h-0">
-            <div className="flex shrink-0 gap-4 items-center">
-                <Input placeholder={t('store.filterByName')} value={searchTerm} onChange={setSearchTerm} />
+        // The lists' layout (as Objects): it owns the spacing of the toolbar and of the list under it.
+        <ListLayout>
+            <ListToolbar
+                actions={
+                    selectedCount > 0 && (
+                        <>
+                            <span className="text-sm font-medium whitespace-nowrap">
+                                {t('store.actions.selectedCount', { n: selectedCount })}
+                            </span>
+                            <VTooltip description={t('store.actions.clearSelection')} asChild>
+                                <Button
+                                    variant="ghost"
+                                    aria-label={t('store.actions.clearSelection')}
+                                    onClick={() => setSelectedIds([])}
+                                >
+                                    <X className="size-4" />
+                                </Button>
+                            </VTooltip>
+                            <Button
+                                variant="destructive"
+                                isDisabled={isBulkDeleting}
+                                onClick={() => setShowBulkDelete(true)}
+                            >
+                                {isBulkDeleting ? t('store.actions.deleting') : t('store.actions.deleteSelected')}
+                            </Button>
+                        </>
+                    )
+                }
+            >
+                {source}
+                <ListSearchField
+                    value={searchText}
+                    onChange={setSearchText}
+                    onSubmit={() => setSearchTerm(searchText.trim())}
+                    onClear={() => setSearchTerm('')}
+                    placeholder={t('store.filterByName')}
+                />
                 <SelectBox
                     className="w-60"
                     isClearable
@@ -163,37 +198,9 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
                     onChange={onChunkableChange}
                     placeholder={t('store.isChunkable')}
                 />
-                {selectedCount > 0 && (
-                    <div className="flex items-center gap-2 ms-auto">
-                        <span className="text-sm font-medium whitespace-nowrap">
-                            {t('store.actions.selectedCount', { n: selectedCount })}
-                        </span>
-                        <VTooltip description={t('store.actions.clearSelection')} asChild>
-                            <Button
-                                variant="ghost"
-                                aria-label={t('store.actions.clearSelection')}
-                                onClick={() => setSelectedIds([])}
-                            >
-                                <X className="size-4" />
-                            </Button>
-                        </VTooltip>
-                        <Button
-                            variant="destructive"
-                            isDisabled={isBulkDeleting}
-                            onClick={() => setShowBulkDelete(true)}
-                        >
-                            {isBulkDeleting ? t('store.actions.deleting') : t('store.actions.deleteSelected')}
-                        </Button>
-                    </div>
-                )}
-            </div>
-            <div
-                className={clsx(
-                    'flex flex-col w-full flex-1 min-h-0 my-2',
-                    !(error && !isLoading) && 'border rounded-md',
-                )}
-            >
-                <div className="flex-1 min-h-0 overflow-y-auto">
+            </ListToolbar>
+            <ListBody>
+                <div>
                     {error && !isLoading ? (
                         <ErrorBox
                             title={t('store.failedToFetchTypes')}
@@ -216,7 +223,10 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
                                 objects={objects}
                                 isLoading={isLoading}
                                 onFilter={(field, value) => {
-                                    if (field === 'name') setSearchTerm(value);
+                                    if (field === 'name') {
+                                        setSearchText(value);
+                                        setSearchTerm(value);
+                                    }
                                 }}
                                 selectedIds={selectedIds}
                                 onToggleOne={toggleOne}
@@ -259,7 +269,7 @@ export function ContentObjectTypesSearch({ isDirty = false }: ContentObjectTypes
                         confirmationPlaceholder="delete"
                     />
                 </div>
-            </div>
-        </div>
+            </ListBody>
+        </ListLayout>
     );
 }

@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority';
-import { X } from 'lucide-react';
+import { CircleX } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import * as React from 'react';
 import { cn } from '../libs/utils';
@@ -62,28 +62,27 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         const ariaInvalid = props['aria-invalid'] ?? (invalid ? true : undefined);
 
         return (
-            <div className="w-full relative inline-block [&:hover_.clear-button]:opacity-100">
+            <div className="w-full relative inline-block">
                 <input
                     type={type}
-                    className={cn(variants({ size, variant }), className, clearable && value ? 'pe-8' : '')}
+                    className={cn(variants({ size, variant }), className, clearable && value ? 'pe-9' : '')}
                     ref={ref}
                     value={value == null ? '' : value}
                     onChange={_onChange}
                     {...props}
                     aria-invalid={ariaInvalid}
                 />
+                {/* Shown as long as there is text to clear, like the ghost icon buttons a field can hold. */}
                 {clearable && value && !props.readOnly && !props.disabled && (
                     <Button
-                        variant={'link'}
-                        size={'icon'}
+                        variant="ghost"
                         type="button"
+                        data-action="clear"
                         onClick={_onClear}
-                        className={`clear-button opacity-0 transition-opacity duration-200
-              absolute top-1/2 -translate-y-1/2 text-muted hover:text-destructive! cursor-pointer
-              flex items-center justify-center size-6 rounded inset-e-2`}
+                        className="absolute inset-e-1 top-1/2 size-7 -translate-y-1/2 p-0"
                         aria-label="Clear input"
                     >
-                        <X size={16} />
+                        <CircleX />
                     </Button>
                 )}
             </div>

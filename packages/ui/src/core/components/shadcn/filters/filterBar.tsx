@@ -16,11 +16,51 @@ const FilterContext = React.createContext<{
     filters: Filter[];
     setFilters: Dispatch<SetStateAction<Filter[]>>;
     filterGroups: FilterGroup[];
+    /** Groups shown as their own button (`FilterGroupButton`): left out of `FilterBtn` and `FilterBar`. */
+    ownButtons: ReadonlySet<string>;
+    registerOwnButton: (name: string) => () => void;
+    /**
+     * The own buttons the toolbar has no room for (`ListToolbar` measures it), by their key: they render nothing, and
+     * their groups go back to `FilterBtn` and `FilterBar`.
+     */
+    collapsedButtons: ReadonlySet<string>;
+    setCollapsedButtons: (keys: ReadonlySet<string>) => void;
 }>({
     filters: [],
     setFilters: () => undefined,
     filterGroups: [],
+    ownButtons: new Set(),
+    registerOwnButton: () => () => undefined,
+    collapsedButtons: new Set(),
+    setCollapsedButtons: () => undefined,
 });
+
+/** For the filter parts that live in their own files (`FilterGroupButton`). */
+export function useFilterContext() {
+    return React.useContext(FilterContext);
+}
+
+/** The attribute that marks an own button's trigger with its key, for the toolbar to measure it. */
+export const FILTER_BUTTON_ATTRIBUTE = 'data-filter-button';
+
+/**
+ * An own button (`FilterGroupButton`, `FilterDateButton`, `FilterTextButton`): takes its groups out of `FilterBtn`
+ * and `FilterBar` while it is shown. Returns whether the toolbar collapsed it for lack of room: it then renders
+ * nothing, and its groups are offered in `FilterBtn` again, their values as chips.
+ */
+export function useOwnFilterButton(key: string, groupNames: readonly string[]): boolean {
+    const { registerOwnButton, collapsedButtons } = React.useContext(FilterContext);
+    const collapsed = collapsedButtons.has(key);
+    const names = groupNames.join(',');
+    useEffect(() => {
+        if (collapsed) return;
+        const unregister = names.split(',').filter(Boolean).map(registerOwnButton);
+        return () => {
+            for (const undo of unregister) undo();
+        };
+    }, [collapsed, names, registerOwnButton]);
+    return collapsed;
+}
 
 interface FilterProviderProps {
     filters: Filter[];
@@ -186,11 +226,44 @@ const FilterProvider = ({ filters, setFilters, filterGroups, children, inModal }
         }
     }, [filterGroups, inModal, initialFiltersParam, setFilters]);
 
-    return <FilterContext.Provider value={{ filters, setFilters, filterGroups }}>{children}</FilterContext.Provider>;
+    const [ownButtons, setOwnButtons] = React.useState<ReadonlySet<string>>(() => new Set());
+    const registerOwnButton = React.useCallback((name: string) => {
+        setOwnButtons((prev) => new Set(prev).add(name));
+        return () =>
+            setOwnButtons((prev) => {
+                const next = new Set(prev);
+                next.delete(name);
+                return next;
+            });
+    }, []);
+
+    const [collapsedButtons, setCollapsed] = React.useState<ReadonlySet<string>>(() => new Set());
+    // A new set only when the keys change: the toolbar measures again on every render.
+    const setCollapsedButtons = React.useCallback((keys: ReadonlySet<string>) => {
+        setCollapsed((prev) => (prev.size === keys.size && [...keys].every((key) => prev.has(key)) ? prev : keys));
+    }, []);
+
+    return (
+        <FilterContext.Provider
+            value={{
+                filters,
+                setFilters,
+                filterGroups,
+                ownButtons,
+                registerOwnButton,
+                collapsedButtons,
+                setCollapsedButtons,
+            }}
+        >
+            {children}
+        </FilterContext.Provider>
+    );
 };
 
 const FilterBtn = ({ className }: { className?: string }) => {
-    const { filters, setFilters, filterGroups } = React.useContext(FilterContext);
+    const { filters, setFilters, filterGroups: allGroups, ownButtons } = React.useContext(FilterContext);
+    // A group with its own button is not offered a second time here.
+    const filterGroups = allGroups.filter((group) => !ownButtons.has(group.name));
     const { t } = useUITranslation();
     const [open, setOpen] = React.useState(false);
     const [selectedView, setSelectedView] = React.useState<string | null>(null);
@@ -321,11 +394,16 @@ const FilterBtn = ({ className }: { className?: string }) => {
         }
     };
 
+    // Every filter has its own button, or the list offers none: a menu with nothing in it is not shown.
+    if (filterGroups.length === 0) return null;
+
     return (
         <Popover _open={open} onOpenChange={handleOpen}>
             <PopoverTrigger asChild>
                 <Button
                     variant="outline"
+                    // The toolbar keeps room for it when it collapses own buttons into it.
+                    data-filter-menu=""
                     role="combobox"
                     aria-expanded={open}
                     aria-label={t('filter.filter')}
@@ -377,11 +455,16 @@ const FilterBtn = ({ className }: { className?: string }) => {
 };
 
 const FilterBar = ({ className }: { className?: string }) => {
-    const { filters, setFilters, filterGroups } = React.useContext(FilterContext);
+    const { filters, setFilters, filterGroups, ownButtons } = React.useContext(FilterContext);
+    // A group with its own button shows its selection on that button, not as a chip here. The setter
+    // still receives every filter, so editing a chip keeps the others.
+    const chips = filters.filter((filter) => !ownButtons.has(filter.name));
+    // No active chip: no empty row (and no spacing) under the toolbar.
+    if (!chips.some((filter) => filter.value?.length > 0)) return null;
 
     return (
-        <div className={cn(className)}>
-            <Filters filters={filters} setFilters={setFilters} filterGroups={filterGroups} />
+        <div data-slot="filter-bar" className={cn(className)}>
+            <Filters filters={chips} setFilters={setFilters} filterGroups={filterGroups} />
         </div>
     );
 };
@@ -397,12 +480,8 @@ const FilterClear = ({ className }: { className?: string }) => {
     }
 
     return (
-        <Button
-            variant="outline"
-            size="md"
-            className={cn('transition group', className)}
-            onClick={() => setFilters([])}
-        >
+        // Ghost: a secondary action next to the filters, which must not read as one more filter.
+        <Button variant="ghost" size="md" className={cn('transition group', className)} onClick={() => setFilters([])}>
             {t('filter.clearAll')}
         </Button>
     );

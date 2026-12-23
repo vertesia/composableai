@@ -1,4 +1,4 @@
-import type { ZenoClient } from '@vertesia/client';
+import type { SharedSearchCoverage, ZenoClient } from '@vertesia/client';
 import type {
     ComplexSearchPayload,
     ComplexSearchQuery,
@@ -8,6 +8,7 @@ import type {
     FacetBucket,
     FacetSpec,
     ObjectSearchQuery,
+    SortOption,
 } from '@vertesia/common';
 import { SharedState, useWatchSharedState } from '@vertesia/ui/core';
 import type { SearchInterface } from '@vertesia/ui/features';
@@ -20,6 +21,9 @@ interface DocumentSearchResult {
     hasMore?: boolean;
 }
 
+/** The query key a facet's filter sets, when it is not the facet's name (the Type filter sets `types`). */
+const FACET_FILTER_KEYS: Record<string, string> = { type: 'types' };
+
 /** The query fields that make up a scored (full-text, vector or hybrid) search. */
 const SCORED_SEARCH_FIELDS = [
     'full_text',
@@ -30,6 +34,16 @@ const SCORED_SEARCH_FIELDS = [
     'diversity',
 ] as const satisfies readonly (keyof ComplexSearchQuery)[];
 
+/**
+ * Where a search looks:
+ * - `project`: this project only;
+ * - `withShared`, `sharedOnly`: this project and the projects sharing with it, or only those, through the
+ *   shared content search (results stamped with their project; a search by meaning only covers the
+ *   projects with compatible embeddings);
+ * - `sharedByProject`: the objects this project explicitly shares (its shared roots; content admins).
+ */
+export type DocumentSearchScope = 'project' | 'withShared' | 'sharedOnly' | 'sharedByProject';
+
 export class DocumentSearch implements SearchInterface {
     collectionId?: string;
     facets = new SharedState<ComputedFacetResponse>({});
@@ -38,6 +52,15 @@ export class DocumentSearch implements SearchInterface {
 
     facetSpecs: FacetSpec[] = [];
     query: ComplexSearchQuery = {};
+    /**
+     * The order of the results (a field and a direction). Undefined: the server's default, most recently
+     * updated first. Ignored while the query ranks by relevance (a text, vector or id search).
+     */
+    sort?: SortOption[];
+    /** See `DocumentSearchScope`. Not for a collection's members, which always stay in this project. */
+    scope: DocumentSearchScope = 'project';
+    /** In a shared scope, which projects the last search covered (and which missed the meaning search). */
+    coverage = new SharedState<SharedSearchCoverage | undefined>(undefined);
 
     /**
      * Ids the server confirmed deleted, hidden until the index stops returning them.
@@ -157,6 +180,19 @@ export class DocumentSearch implements SearchInterface {
         }
     }
 
+    /**
+     * Shows an object's new values in the rows already loaded (a rename in the preview, say), without
+     * searching again: the row keeps its place, and a search later brings what the index holds.
+     */
+    updateObject(id: string, changes: Partial<ContentObjectItemApiResponse>) {
+        const previous = this.result.value;
+        if (!previous.objects.some((obj) => obj.id === id)) return;
+        this.result.value = {
+            ...previous,
+            objects: previous.objects.map((obj) => (obj.id === id ? { ...obj, ...changes } : obj)),
+        };
+    }
+
     reset(isLoading = false) {
         this.initialized = false;
         this.deletedIds.clear();
@@ -178,16 +214,39 @@ export class DocumentSearch implements SearchInterface {
         };
     }
 
-    _searchRequest(query: ComplexSearchQuery, limit: number, offset: number, includeFacets: boolean = true) {
+    /** `includeFacets`: all the facets, none, or only the given ones. */
+    _searchRequest(
+        query: ComplexSearchQuery,
+        limit: number,
+        offset: number,
+        includeFacets: boolean | FacetSpec[] = true,
+    ) {
         // Keep this as `satisfies`: the full-object overload depends on preserving the literal
         // `select?: undefined` shape rather than widening to a generic ComplexSearchPayload.
+        const rankedByRelevance = !!(query.full_text || query.vector || query.id);
         const payload = {
             limit,
             offset,
             query,
-            facets: includeFacets ? this.facetSpecs : undefined,
+            facets: Array.isArray(includeFacets) ? includeFacets : includeFacets ? this.facetSpecs : undefined,
+            sort: rankedByRelevance ? undefined : this.sort,
         } satisfies ComplexSearchPayload;
 
+        if (this.scope === 'sharedByProject' && !this.collectionId) {
+            // The objects this project shares, then searched like any others (filters, sort, paging) by their ids.
+            this.coverage.value = undefined;
+            return this.client.content.managed().then((entries) => {
+                const ids = entries.filter((entry) => entry.type === 'object').map((entry) => entry.id);
+                return this.client.objects.search({ ...payload, query: { ...query, ids } });
+            });
+        }
+        if ((this.scope === 'withShared' || this.scope === 'sharedOnly') && !this.collectionId) {
+            return this.client.content.search(payload, { onlyShared: this.scope === 'sharedOnly' }).then((response) => {
+                this.coverage.value = response.coverage;
+                return response;
+            });
+        }
+        this.coverage.value = undefined;
         const request = this.collectionId
             ? this.client.collections.searchMembers(this.collectionId, payload)
             : this.client.objects.search(payload);
@@ -202,6 +261,27 @@ export class DocumentSearch implements SearchInterface {
             : this.client.objects.computeFacets(payload);
     }
 
+    /**
+     * The values of each filtered facet without its own filter (the other filters still apply), so a filter
+     * keeps offering all its values once one is picked: picking another is one click, not clear then pick.
+     */
+    _selfExcludedFacets(): Promise<Record<string, unknown>> {
+        const query = this.query as Record<string, unknown>;
+        const filtered = this.facetSpecs.filter((spec) => {
+            const value = query[FACET_FILTER_KEYS[spec.name] ?? spec.name];
+            return value !== undefined && !(Array.isArray(value) && value.length === 0);
+        });
+        return Promise.all(
+            filtered.map((spec) => {
+                const { [FACET_FILTER_KEYS[spec.name] ?? spec.name]: _own, ...others } = query;
+                return this._searchRequest(others as ComplexSearchQuery, 1, 0, [spec]).then(
+                    (res) => [spec.name, res.facets?.[spec.name]] as const,
+                    () => [spec.name, undefined] as const,
+                );
+            }),
+        ).then((entries) => Object.fromEntries(entries.filter(([, buckets]) => buckets !== undefined)));
+    }
+
     computeFacets(_query: ObjectSearchQuery) {
         this._facetsRequest()
             .then((facets) => {
@@ -213,7 +293,7 @@ export class DocumentSearch implements SearchInterface {
             });
     }
 
-    async _search(loadMore = false, noFacets = false): Promise<boolean> {
+    async _search(loadMore = false, noFacets = false, keepRows = false): Promise<boolean> {
         // A new search supersedes a request in flight; only a next-page load waits for it.
         if (this.isRunning && loadMore) {
             return false;
@@ -225,18 +305,25 @@ export class DocumentSearch implements SearchInterface {
         }
         this.result.value = {
             isLoading: true,
-            objects: loadMore ? this.objects : [],
+            // A new order keeps the rows on screen until the reordered ones arrive (no placeholder flash,
+            // the columns keep their widths).
+            objects: loadMore || keepRows ? this.objects : [],
             hasMore: loadMore ? this.result.value.hasMore : true,
         };
         const limit = this.limit;
         const offset = loadMore ? this.loadedCount : 0;
         try {
-            const res = await this._searchRequest(this.query, limit, offset, !noFacets);
+            const withFacets = !noFacets;
+            const [res, ownFacets] = await Promise.all([
+                this._searchRequest(this.query, limit, offset, !noFacets),
+                withFacets ? this._selfExcludedFacets() : Promise.resolve({}),
+            ]);
             if (requestId !== this.requestId) {
                 return false;
             }
             // Handle the new format with results and facets
-            const results = res.results || [];
+            // A shared search's hits carry their project and score: still content object items.
+            const results = (res.results || []) as ContentObjectItemApiResponse[];
             const facets = res.facets || {};
 
             this.loadedCount = loadMore ? this.loadedCount + results.length : results.length;
@@ -262,7 +349,7 @@ export class DocumentSearch implements SearchInterface {
 
             // Update facets if they were requested and returned
             if (!noFacets && facets && Object.keys(facets).length > 0) {
-                this.facets.value = facets;
+                this.facets.value = { ...facets, ...ownFacets };
             }
 
             return true;
@@ -284,6 +371,13 @@ export class DocumentSearch implements SearchInterface {
             };
             return false;
         }
+    }
+
+    /** Sorts the results again (`sort`), keeping the current rows on screen until the new order arrives. */
+    reorder(sort: SortOption[] | undefined) {
+        this.sort = sort;
+        // Like a new search, it supersedes a request in flight.
+        return this._search(false, false, true);
     }
 
     search(noFacets = false) {

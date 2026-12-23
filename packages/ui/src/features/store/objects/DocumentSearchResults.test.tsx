@@ -50,13 +50,11 @@ it('replaces the table with the error, keeps the toolbar, and shows the table ag
 
     expect(await screen.findByText('Search is down')).toBeTruthy();
     expect(screen.queryByTestId('document-table')).toBeNull();
-    expect(screen.queryByText(/objects loaded/)).toBeNull();
     expect(screen.getByTestId('search-box')).toBeTruthy();
 
     mocks.search.mockResolvedValue({ results: [{ id: 'one' }], facets: {} });
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
-    expect(await screen.findByText('All 1 objects loaded.')).toBeTruthy();
-    expect(screen.getByTestId('document-table').textContent).toBe('1');
+    expect((await screen.findByTestId('document-table')).textContent).toBe('1');
     expect(screen.queryByText('Search is down')).toBeNull();
 });

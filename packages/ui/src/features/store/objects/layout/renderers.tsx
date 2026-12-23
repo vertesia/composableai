@@ -1,4 +1,4 @@
-import { Button, VTooltip } from '@vertesia/ui/core';
+import { Button, DataTableCell, DataTableDateCell, Identifier } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { ExternalLink, Eye } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -40,7 +40,7 @@ const renderers: Record<
     (
         params?: URLSearchParams,
         onClick?: (id: string) => void,
-    ) => (value: unknown, index: number, actions?: ReactNode) => React.ReactNode
+    ) => (value: unknown, index: number, actions?: ReactNode, author?: ReactNode) => React.ReactNode
 > = {
     string(params?: URLSearchParams, _onClick?: (id: string) => void) {
         const transforms: ((value: string) => string)[] = [];
@@ -80,7 +80,7 @@ const renderers: Record<
             }
 
             return (
-                <td key={index} className="group/field">
+                <DataTableCell key={index}>
                     {actions ? (
                         <div className={TRUNCATED_CELL_CLASS}>
                             <span className="truncate" title={value ? String(value) : undefined}>
@@ -91,7 +91,7 @@ const renderers: Record<
                     ) : (
                         v
                     )}
-                </td>
+                </DataTableCell>
             );
         };
     },
@@ -113,11 +113,7 @@ const renderers: Record<
                     fileSize = String(value);
                 }
             }
-            return (
-                <td key={index} className="group/field">
-                    {fileSize}
-                </td>
-            );
+            return <DataTableCell key={index}>{fileSize}</DataTableCell>;
         };
     },
 
@@ -138,11 +134,7 @@ const renderers: Record<
                 currency,
                 maximumFractionDigits: digits,
             }).format(Number.isFinite(numberValue) ? numberValue : 0);
-            return (
-                <td key={index} className="group/field">
-                    {v}
-                </td>
-            );
+            return <DataTableCell key={index}>{v}</DataTableCell>;
         };
     },
     objectId(params?: URLSearchParams, onClick?: (id: string) => void) {
@@ -159,21 +151,22 @@ const renderers: Record<
             const objectId = getObjectId(value);
             const displayValue = transforms.reduce((v, t) => t(v), objectId);
             return (
-                <td key={index} className="flex justify-start items-center gap-2 group/field">
-                    <Button
-                        variant="ghost"
-                        title={previewObjectLabel()}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onClick?.(objectId);
-                        }}
-                    >
-                        <Eye className="size-4" />
-                    </Button>
-                    {hasSlice ? '~' : ''}
-                    {displayValue}
-                    {actions}
-                </td>
+                <DataTableCell key={index}>
+                    <div className="flex items-center justify-start gap-2">
+                        <Button
+                            variant="ghost"
+                            title={previewObjectLabel()}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onClick?.(objectId);
+                            }}
+                        >
+                            <Eye className="size-4" />
+                        </Button>
+                        <Identifier>{`${hasSlice ? '~' : ''}${displayValue}`}</Identifier>
+                        {actions}
+                    </div>
+                </DataTableCell>
             );
         };
     },
@@ -192,7 +185,7 @@ const renderers: Record<
             const source = isRecord(value) ? getStringProperty(value.content, 'source') : undefined;
             const hasSourceIcon = !!externalSourceSystem(source);
             return (
-                <td key={index} className="group/field">
+                <DataTableCell key={index}>
                     <div className={TRUNCATED_CELL_CLASS}>
                         {hasSourceIcon && <ContentSourceIcon source={source} />}
                         <span
@@ -205,7 +198,7 @@ const renderers: Record<
                         </span>
                         {actions}
                     </div>
-                </td>
+                </DataTableCell>
             );
         };
     },
@@ -219,20 +212,21 @@ const renderers: Record<
             const objectId = getObjectId(value);
             const displayValue = transforms.reduce((v, t) => t(v), objectId);
             return (
-                <td key={index} className="flex justify-between items-center gap-2 max-w-48 group/field">
-                    {hasSlice ? '~' : ''}
-                    {displayValue}
-                    <Button
-                        variant="ghost"
-                        title={previewObjectLabel()}
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onClick?.(objectId);
-                        }}
-                    >
-                        <Eye className="size-4" />
-                    </Button>
-                </td>
+                <DataTableCell key={index}>
+                    <div className="flex max-w-48 items-center justify-between gap-2">
+                        <Identifier>{`${hasSlice ? '~' : ''}${displayValue}`}</Identifier>
+                        <Button
+                            variant="ghost"
+                            title={previewObjectLabel()}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onClick?.(objectId);
+                            }}
+                        >
+                            <Eye className="size-4" />
+                        </Button>
+                    </div>
+                </DataTableCell>
             );
         };
     },
@@ -240,7 +234,7 @@ const renderers: Record<
         return (value: unknown, index: number, actions?: ReactNode) => {
             const content = getStringProperty(value, 'name') || 'n/a';
             return (
-                <td key={index} className="group/field">
+                <DataTableCell key={index}>
                     {actions ? (
                         <div className="flex items-center gap-2 min-w-0">
                             <span className="truncate">{content}</span>
@@ -249,18 +243,18 @@ const renderers: Record<
                     ) : (
                         content
                     )}
-                </td>
+                </DataTableCell>
             );
         };
     },
     revision(_params?: URLSearchParams, _onClick?: (id: string) => void) {
         return (value: unknown, index: number) => {
             const rev = isRecord(value) && isRecord(value.revision) ? value.revision : undefined;
-            if (!rev) return <td key={index} />;
+            if (!rev) return <DataTableCell key={index} />;
             const root = getStringProperty(rev, 'root');
             const label = getStringProperty(rev, 'label');
             return (
-                <td key={index} className="group/field">
+                <DataTableCell key={index}>
                     <div className="flex flex-col gap-0.5">
                         {root && (
                             <div className="flex items-center gap-1">
@@ -272,7 +266,7 @@ const renderers: Record<
                         )}
                         {label && <span className="text-xs text-muted">label: {label}</span>}
                     </div>
-                </td>
+                </DataTableCell>
             );
         };
     },
@@ -293,21 +287,22 @@ const renderers: Record<
                 }
             }
         }
-        return (value: unknown, index: number, actions?: ReactNode) => {
+        // `author`: who made the change, when the column is the object's last change or creation.
+        return (value: unknown, index: number, actions?: ReactNode, author?: ReactNode) => {
             const dateValue =
                 typeof value === 'string' || typeof value === 'number' || value instanceof Date ? value : undefined;
-            if (dateValue === undefined) {
-                return <td key={index}>{actions}</td>;
-            }
-            const date = dayjs(dateValue);
-            const text = method === 'format' ? date.format(arg) : method === 'toNow' ? date.toNow() : date.fromNow();
+            const date = dateValue === undefined ? undefined : dayjs(dateValue);
+            const text = !date
+                ? undefined
+                : method === 'format'
+                  ? date.format(arg)
+                  : method === 'toNow'
+                    ? date.toNow()
+                    : date.fromNow();
             return (
-                <td key={index} className="group/field">
-                    <div className="flex items-center gap-2">
-                        <VTooltip description={date.format('LLL')}>{text}</VTooltip>
-                        {actions}
-                    </div>
-                </td>
+                <DataTableDateCell key={index} date={dateValue} text={text} author={author}>
+                    {actions}
+                </DataTableDateCell>
             );
         };
     },

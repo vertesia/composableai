@@ -47,16 +47,18 @@ const buttonVariants = cva(
                     'bg-destructive text-destructive ring-1 ring-inset ring-destructive/50 shadow-xs hover:bg-destructive/50',
                 outline: 'border border-input bg-background shadow-xs hover:bg-muted ring-inset',
                 secondary: 'bg-info text-info shadow-xs hover:bg-mixer-info/10 ring-inset',
-                ghost: 'hover:bg-muted/50 ring-inset',
+                // bg-mixer-muted, not bg-muted/50: an opacity modifier skips the theme's muted surface and tints
+                // with the dark muted ink instead.
+                ghost: 'hover:bg-mixer-muted/50 ring-inset',
                 link: 'text-foreground underline-offset-4 hover:underline ring-inset',
                 primary: 'bg-primary text-primary shadow-xs hover:bg-primary/90 ring-inset',
                 unstyled: '',
             },
             size: {
-                xs: 'h-7 rounded px-2 py-1 text-xs gap-x-1',
-                sm: 'h-8 rounded px-3 text-xs',
+                xs: 'h-7 rounded-sm px-2 py-1 text-xs gap-x-1',
+                sm: 'h-8 rounded-md px-3 text-xs',
                 md: 'h-9 rounded-md px-4 py-2',
-                lg: 'h-10 rounded-md px-3',
+                lg: 'h-10 rounded-md px-5',
                 xl: 'rounded-md px-3.5 py-2.5 text-sm gap-x-2',
                 icon: 'p-0 m-0 rounded-full',
                 none: '',
@@ -91,6 +93,18 @@ export interface ButtonProps
     isLoading?: boolean;
 }
 
+type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>['size']>;
+
+const ButtonSizeContext = React.createContext<ButtonSize | undefined>(undefined);
+
+/**
+ * Sets the size of the buttons inside it that do not set one themselves, so a container (a page header)
+ * decides how big its buttons are without overriding their styles. A button's own `size` still wins.
+ */
+function ButtonSizeProvider({ size, children }: { size: ButtonSize; children: React.ReactNode }) {
+    return <ButtonSizeContext.Provider value={size}>{children}</ButtonSizeContext.Provider>;
+}
+
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     (
         {
@@ -117,6 +131,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                 '`alt` remains an alias for one release.',
         );
 
+        const contextSize = React.useContext(ButtonSizeContext);
+        const resolvedSize = size ?? contextSize ?? 'md';
         const Comp = asChild ? Slot : 'button';
         // Default type="button" only when rendering an actual <button>. With asChild,
         // the rendered element may be an <a> or other tag where injecting `type` is wrong.
@@ -149,12 +165,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
         const buttonElement = (
             <Comp
-                className={cn(buttonVariants({ variant, size }), className)}
+                className={cn(buttonVariants({ variant, size: resolvedSize }), className)}
                 ref={ref}
                 onClick={onClick}
                 type={resolvedType}
                 autoFocus={false}
                 {...props}
+                // After the props: a Radix trigger rendered asChild (dropdown, collapsible) passes its own
+                // data-slot, which must not hide that this element is a Button.
+                data-slot="button"
+                data-variant={variant ?? 'primary'}
+                data-size={resolvedSize}
                 // After the spread: an explicit `disabled={false}` must not re-enable a loading button.
                 disabled={isDisabled || isLoading || disabled}
                 aria-label={ariaLabel}
@@ -256,4 +277,4 @@ const CopyButton = React.forwardRef<HTMLButtonElement, CopyButtonProps>(
 );
 CopyButton.displayName = 'CopyButton';
 
-export { Button, buttonVariants, CopyButton };
+export { Button, ButtonSizeProvider, buttonVariants, CopyButton };

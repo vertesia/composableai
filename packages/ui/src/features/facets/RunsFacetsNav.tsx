@@ -1,17 +1,28 @@
 import type { ComputeRunFacetsResponse, RunSearchQuery } from '@vertesia/common';
 import {
     type Filter as BaseFilter,
-    Button,
     FilterBar,
     FilterBtn,
     FilterClear,
+    FilterDateButton,
     type FilterGroup,
+    FilterGroupButton,
     FilterProvider,
+    FilterTextButton,
 } from '@vertesia/ui/core';
-import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useUITranslation } from '@vertesia/ui/i18n';
+import {
+    ListCount,
+    ListRefreshButton,
+    ListSearchField,
+    ListToolbar,
+    type SearchTarget,
+    useSearchTargets,
+} from '@vertesia/ui/layout';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
     createSearchQueryKeyGuard,
+    dateRangeBounds,
     filterValueToQueryValue,
     type SearchInterface,
     setSearchQueryValue,
@@ -34,6 +45,9 @@ const runFilterNames = [
     'workflow_ids',
 ] as const satisfies readonly (keyof RunSearchQuery)[];
 const isRunFilterName = createSearchQueryKeyGuard<RunSearchQuery>(runFilterNames);
+
+/** The search field's filter: a run's id. The other ids and the tags are text filters of the Filter menu. */
+const FIELD_FILTER = 'run_ids';
 
 interface RunsFacetsNavProps {
     facets: Pick<ComputeRunFacetsResponse, 'interactions' | 'environments' | 'models' | 'statuses' | 'finish_reason'>;
@@ -126,21 +140,13 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
         customFilterGroups.push(finishReasonFilterGroup);
     }
 
-    const dateAfterFilterGroup = {
-        name: 'start',
-        placeholder: 'Date After',
+    // One date range, as the Objects list's (its own "Date" button): the search's start and end.
+    customFilterGroups.push({
+        name: 'date',
+        placeholder: 'Date',
         type: 'date' as const,
-        multiple: false,
-    };
-    customFilterGroups.push(dateAfterFilterGroup);
-
-    const dateBeforeFilterGroup = {
-        name: 'end',
-        placeholder: 'Date Before',
-        type: 'date' as const,
-        multiple: false,
-    };
-    customFilterGroups.push(dateBeforeFilterGroup);
+        multiple: true,
+    });
 
     const workflowRunIdFilterGroup = {
         name: 'workflow_run_ids',
@@ -175,6 +181,12 @@ export function useRunsFilterHandler(search: SearchInterface<RunSearchQuery>) {
 
         newFilters.forEach((filter) => {
             if (filter.value && filter.value.length > 0) {
+                if (filter.name === 'date') {
+                    const [start, end] = dateRangeBounds(filter);
+                    setSearchQueryValue(search, 'start', start);
+                    setSearchQueryValue(search, 'end', end);
+                    return;
+                }
                 if (!isRunFilterName(filter.name)) {
                     return;
                 }
@@ -207,6 +219,7 @@ export function RunsFacetsNav({
     setFilters: controlledSetFilters,
     filterGroups: controlledFilterGroups,
 }: RunsFacetsNavProps) {
+    const { t } = useUITranslation();
     const [internalFilters, setInternalFilters] = useState<BaseFilter[]>([]);
     const internalFilterGroups = useRunsFilterGroups(facets);
     const handleFilterLogic = useRunsFilterHandler(search);
@@ -231,40 +244,88 @@ export function RunsFacetsNav({
         void search.search();
     };
 
+    // The search field: a run's id, sent as the query's run_ids filter. That filter stays out of the Filter menu and
+    // its chips; the other ids and the tags are filters there, so they combine with it and with each other.
+    const targets = useMemo<SearchTarget[]>(() => [{ value: FIELD_FILTER, label: t('facets.runSearchRunId') }], [t]);
+    const textTargets = useSearchTargets({ targets, multiple: false });
+    // An old link's run ID filter (`?filters=run_ids:…`), read before the filter bar drops it from the URL.
+    const [legacyId] = useState(readRunIdFilter);
+    const [text, setText] = useState(legacyId);
+    const searchFor = (value: string) =>
+        handleFilterChange((current) => [
+            ...current.filter((filter) => filter.name !== FIELD_FILTER),
+            ...(value ? [{ name: FIELD_FILTER, type: 'text' as const, value: [{ value, label: value }] }] : []),
+        ]);
+    const searchForRef = useRef(searchFor);
+    searchForRef.current = searchFor;
+    useEffect(() => {
+        if (legacyId) searchForRef.current(legacyId);
+    }, [legacyId]);
+
+    // The filter bar sees the other filters only; a change it makes keeps the field's.
+    const barFilters = filters.filter((filter) => filter.name !== FIELD_FILTER);
+    const barFilterGroups = filterGroups.filter((group) => group.name !== FIELD_FILTER);
+    const setBarFilters: React.Dispatch<React.SetStateAction<BaseFilter[]>> = (value) =>
+        handleFilterChange((current) => {
+            const field = current.filter((filter) => filter.name === FIELD_FILTER);
+            const others = current.filter((filter) => filter.name !== FIELD_FILTER);
+            return [...(typeof value === 'function' ? value(others) : value), ...field];
+        });
+
     return (
-        <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={handleFilterChange}>
-            <div className="gap-2 items-center w-full">
-                <div className="flex justify-between mb-1">
-                    <FilterBtn />
-                    <div className="flex justify-end">
-                        {!selectionCount && (
-                            <div className="flex items-center justify-between px-2 py-1">
-                                <div className="text-sm text-muted">
-                                    {search.initialized
-                                        ? `${(search.totalCount ?? 0).toLocaleString()} calls`
-                                        : 'Loading calls...'}
-                                </div>
-                            </div>
+        <FilterProvider filterGroups={barFilterGroups} filters={barFilters} setFilters={setBarFilters}>
+            {/* As the Objects list's toolbar: the filters on the left, their chips under them; the count (or the
+                selection's actions), then refresh on the right. */}
+            <ListToolbar
+                actions={
+                    <>
+                        {/* No count when the server gave none (the count timed out on a large project). */}
+                        {!selectionCount && search.initialized && typeof search.totalCount === 'number' && (
+                            <ListCount>{t('facets.runCount', { count: search.totalCount })}</ListCount>
                         )}
-                        {actions && actions.length > 0 ? (
-                            <div className="flex items-center gap-2 mb-1 me-2">
-                                {actions.map((action, index) => (
-                                    <div key={`action-${index}`}>{action}</div>
-                                ))}
-                            </div>
-                        ) : null}
-                        <Button onClick={handleRefetch} variant="outline" title="Refresh">
-                            <RefreshCw className="size-5" />
-                        </Button>
-                    </div>
-                </div>
-                {filters.length > 0 && (
-                    <div className="flex items-center gap-2 mb-1">
-                        <FilterBar />
-                        <FilterClear />
-                    </div>
-                )}
-            </div>
+                        {actions?.map((action, index) => (
+                            <Fragment key={index}>{action}</Fragment>
+                        ))}
+                        <ListRefreshButton onRefresh={handleRefetch} />
+                    </>
+                }
+            >
+                <ListSearchField
+                    value={text}
+                    onChange={setText}
+                    onSubmit={() => searchFor(text.trim())}
+                    onClear={() => searchFor('')}
+                    placeholder={textTargets.placeholder}
+                />
+                {/* The filters, shown directly while they fit, the last ones first into Filter when not. */}
+                <FilterGroupButton name="interaction" />
+                <FilterGroupButton name="status" />
+                <FilterGroupButton name="model" />
+                <FilterGroupButton name="environment" />
+                <FilterDateButton />
+                <FilterTextButton name="tags" />
+                <FilterTextButton name="workflow_ids" />
+                <FilterTextButton name="workflow_run_ids" />
+                <FilterBtn />
+                <FilterClear />
+                <FilterBar />
+            </ListToolbar>
         </FilterProvider>
     );
+}
+
+/** `?filters=run_ids:…` from a link made when the run ID was a filter of the menu: the id. */
+function readRunIdFilter(): string {
+    const param = new URLSearchParams(window.location.search).get('filters');
+    for (const pair of param?.split(';') ?? []) {
+        const separator = pair.indexOf(':');
+        if (separator === -1 || decodeURIComponent(pair.slice(0, separator)) !== FIELD_FILTER) continue;
+        return decodeURIComponent(
+            pair
+                .slice(separator + 1)
+                .replace(/^\[|\]$/g, '')
+                .split(',')[0] ?? '',
+        ).trim();
+    }
+    return '';
 }

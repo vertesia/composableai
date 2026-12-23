@@ -97,7 +97,7 @@ export function ConfirmModal({
 
     return (
         <Modal isOpen={isOpen} onClose={onCancel} noCloseButton={noCloseButton}>
-            <div className="sm:flex sm:items-start p-2">
+            <div className="sm:flex sm:items-start">
                 <div className="mx-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-destructive sm:mx-0 sm:h-10 sm:w-10">
                     <TriangleAlert className="size-6 text-destructive" aria-hidden="true" />
                 </div>
@@ -111,7 +111,7 @@ export function ConfirmModal({
                 </div>
             </div>
             {requiresConfirmation && (
-                <div className="px-2 pb-2 text-start">
+                <div className="text-start">
                     <FormItem label={confirmationLabel ?? confirmationPlaceholder}>
                         <Input
                             autoFocus
@@ -128,12 +128,13 @@ export function ConfirmModal({
                     </FormItem>
                 </div>
             )}
+            {/* Cancel, then the action, as in every modal. */}
             <ModalFooter align="right">
-                <Button variant="destructive" onClick={handleConfirm} isLoading={isBusy} disabled={!isConfirmed}>
-                    {t('modal.confirm')}
-                </Button>
                 <Button variant="outline" onClick={onCancel} ref={cancelButtonRef}>
                     {t('modal.cancel')}
+                </Button>
+                <Button variant="destructive" onClick={handleConfirm} isLoading={isBusy} disabled={!isConfirmed}>
+                    {t('modal.confirm')}
                 </Button>
             </ModalFooter>
         </Modal>

@@ -11,6 +11,7 @@ import { useUserSession } from '@vertesia/ui/session';
 import { useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { formatDuration, WEB_SUPPORTED_AUDIO_FORMATS } from './formats.js';
+import { useStableMediaObject } from './useStableMediaObject.js';
 
 interface AudioPanelProps {
     /** Direct signed URL — used as-is, no resolution. */
@@ -78,7 +79,9 @@ export function pcm16LeToWav(pcm: ArrayBuffer, format: PcmFormat): Blob {
  * Renders an audio player from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`. Duration is shown only in object mode.
  */
-export function AudioPanel({ url, source, object, audio, className }: AudioPanelProps) {
+export function AudioPanel({ url, source, object: givenObject, audio, className }: AudioPanelProps) {
+    // Not reloaded when the page reloads the same object (after an edit).
+    const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
     const { client } = useUserSession();
     const browserFileUrl = useBrowserFileUrl(client.files, source ?? object?.content?.source ?? url);

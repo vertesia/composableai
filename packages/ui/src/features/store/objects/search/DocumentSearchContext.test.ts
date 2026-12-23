@@ -12,6 +12,80 @@ function createClient(searchImpl: () => Promise<unknown>): ZenoClient {
 }
 
 describe('DocumentSearch', () => {
+    it('keeps the rows on screen while a new order loads, and sends the order unless ranking by relevance', async () => {
+        let resolve: (value: unknown) => void = () => undefined;
+        const client = createClient(() => new Promise((r) => (resolve = r)));
+        const search = new DocumentSearch(client);
+        const rows = [{ id: 'a' }, { id: 'b' }] as unknown as ContentObjectItemApiResponse[];
+        search.result.value = { objects: rows, isLoading: false, hasMore: false };
+
+        const done = search.reorder([{ field: 'name.keyword', order: 'asc' }]);
+        expect(search.result.value.objects).toBe(rows);
+        expect(search.result.value.isLoading).toBe(true);
+        const payload = (client.objects.search as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0];
+        expect(payload).toMatchObject({ sort: [{ field: 'name.keyword', order: 'asc' }] });
+        resolve({ results: [] });
+        await done;
+
+        search.query.full_text = 'moineau';
+        void search.search();
+        const ranked = (client.objects.search as unknown as { mock: { calls: unknown[][] } }).mock.calls[1][0];
+        expect((ranked as { sort?: unknown }).sort).toBeUndefined();
+    });
+
+    it('offers all the values of a filtered facet, counted under the other filters only', async () => {
+        const client = createClient(() => Promise.resolve({}));
+        const searchMock = client.objects.search as unknown as {
+            mockImplementation: (impl: (payload: { query: Record<string, unknown> }) => Promise<unknown>) => void;
+            mock: { calls: { query: Record<string, unknown>; facets?: { name: string }[] }[][] };
+        };
+        searchMock.mockImplementation(({ query }) =>
+            Promise.resolve(
+                query.types
+                    ? {
+                          results: [],
+                          facets: { type: [{ _id: 'bird', count: 3 }], status: [{ _id: 'ready', count: 3 }] },
+                      }
+                    : {
+                          results: [],
+                          facets: {
+                              type: [
+                                  { _id: 'bird', count: 3 },
+                                  { _id: 'tree', count: 5 },
+                              ],
+                          },
+                      },
+            ),
+        );
+        const search = new DocumentSearch(client).withFacets([
+            { name: 'type', field: 'type' },
+            { name: 'status', field: 'status' },
+        ]);
+        search.query = { types: ['bird'], status: ['ready'] };
+
+        await search.search();
+
+        expect(search.facets.value.type).toEqual([
+            { _id: 'bird', count: 3 },
+            { _id: 'tree', count: 5 },
+        ]);
+        const typeOnly = searchMock.mock.calls.find(
+            ([payload]) => payload.facets?.length === 1 && !payload.query.types,
+        );
+        expect(typeOnly?.[0]).toMatchObject({ query: { status: ['ready'] }, facets: [{ name: 'type' }] });
+    });
+
+    it('keeps the text searched when the filters are cleared, and drops the ID and Name filters', () => {
+        const search = new DocumentSearch(createClient(() => Promise.resolve({ results: [] })));
+
+        search.setScoredSearchQuery({ full_text: 'moineau' });
+        search.query.id = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+        search.query.name = 'passer';
+        search.query.status = ['completed'];
+        search.clearFilters(false);
+        expect(search.query).toEqual({ full_text: 'moineau' });
+    });
+
     it('clears stale vector search when switching to full-text only', () => {
         const search = new DocumentSearch(createClient(() => Promise.resolve({ results: [] })));
         search.query = {
@@ -111,6 +185,26 @@ describe('DocumentSearch', () => {
             hasMore: false,
         });
     });
+
+    it('shows the new values of an object in its row, leaving the others and the order as they are', () => {
+        const search = new DocumentSearch(createClient(() => Promise.resolve({})));
+        const rows = [
+            { id: 'a', properties: { title: 'A' } },
+            { id: 'b', properties: { title: 'B' } },
+        ] as unknown as ContentObjectItemApiResponse[];
+        search.result.value = { objects: rows, isLoading: false, hasMore: false };
+
+        search.updateObject('b', { properties: { title: 'Renamed' } });
+
+        expect(search.result.value.objects.map((row) => row.properties?.title)).toEqual(['A', 'Renamed']);
+        expect(search.result.value.objects[0]).toBe(rows[0]);
+
+        // An object the list has not loaded: nothing to update.
+        const before = search.result.value;
+        search.updateObject('c', { properties: { title: 'C' } });
+        expect(search.result.value).toBe(before);
+    });
+
     it('runs a new search while a page is loading and drops the stale page', async () => {
         const page = (ids: string[]) => ({ results: ids.map((id) => ({ id }) as ContentObjectItemApiResponse) });
         let resolvePage2!: (value: unknown) => void;

@@ -1,11 +1,12 @@
 import { ContentNature, type ContentObject, ImageRenditionFormat } from '@vertesia/common';
-import { Button, Spinner } from '@vertesia/ui/core';
+import { Button, cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { useCallback, useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { WEB_SUPPORTED_IMAGE_FORMATS } from './formats.js';
 import { SvgFrame } from './SvgFrame.js';
+import { useStableMediaObject } from './useStableMediaObject.js';
 
 const SVG_MIME = 'image/svg+xml';
 
@@ -27,7 +28,9 @@ interface ImagePanelProps {
  * Renders an image from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`.
  */
-export function ImagePanel(props: ImagePanelProps) {
+export function ImagePanel(givenProps: ImagePanelProps) {
+    // Not reloaded when the page reloads the same object (after an edit).
+    const props = { ...givenProps, object: useStableMediaObject(givenProps.object) };
     const [attempt, setAttempt] = useState(0);
     const identity =
         props.url ??
@@ -139,7 +142,7 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
 
     if (isLoading) {
         return (
-            <div className={className}>
+            <div className={cn('flex items-center justify-center', className)}>
                 <Spinner size="md" />
             </div>
         );

@@ -1,6 +1,7 @@
 import { useToast } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
+import { Shapes } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { SelectContentTypeModal } from '../../../types';
 import { useObjectsActionCallback } from '../ObjectsActionHooks';
@@ -72,6 +73,7 @@ export function ChangeTypeActionComponent({ action, objectIds, children }: Actio
 
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const ChangeTypeAction: ObjectsActionSpec = {
+    icon: Shapes,
     id: 'changeType',
     name: t('store.actions.changeContentType'),
     description: t('store.actions.changeContentTypeDesc'),

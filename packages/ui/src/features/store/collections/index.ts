@@ -1,4 +1,5 @@
 export * from './BrowseCollectionView';
+export * from './CollectionPicker';
 export * from './CollectionsTable';
 export * from './CreateCollection';
 export * from './EditCollectionView';
