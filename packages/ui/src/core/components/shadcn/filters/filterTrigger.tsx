@@ -69,7 +69,8 @@ export const FilterTrigger = React.forwardRef<HTMLButtonElement, FilterTriggerPr
                                     <span className="max-w-40 truncate font-medium">{selection}</span>
                                 </span>
                             ) : (
-                                children
+                                // Cut when the trigger is given less room than its label (a search scope).
+                                <span className="min-w-0 truncate">{children}</span>
                             )}
                             <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden="true" />
                         </button>

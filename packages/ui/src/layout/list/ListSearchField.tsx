@@ -50,20 +50,22 @@ export function ListSearchField({
         // At most 24rem (28rem with a scope): room for the filters beside it, which write their values.
         <div
             data-slot="search-field"
-            className={cn('flex w-full min-w-64 flex-1 items-center', scope ? 'max-w-md' : 'max-w-sm')}
+            className={cn('flex w-full flex-1 items-center', scope ? 'min-w-80 max-w-md' : 'min-w-64 max-w-sm')}
         >
             {scope && (
                 // Joined to the field: square on its end, over the field's border, above it while focused or open.
+                // A long scope gives way to the field: its label is cut, the field keeps its minimum width.
                 <div
                     data-slot="search-scope"
-                    className="relative -me-px flex shrink-0 [&_button]:rounded-e-none [&_button:focus-visible]:z-10 [&_button[data-state=open]]:z-10"
+                    className="relative -me-px flex min-w-0 shrink [&_button]:max-w-full [&_button]:min-w-0 [&_button]:shrink [&_button]:rounded-e-none [&_button:focus-visible]:z-10 [&_button[data-state=open]]:z-10"
                 >
                     {scope}
                 </div>
             )}
             <div
                 className={cn(
-                    'relative min-w-0 flex-1',
+                    // Never narrower than the input: it would run under the search button.
+                    'relative min-w-[200px] flex-1',
                     // Room for the settings button, and for the input's clear button next to it once there is text.
                     settings
                         ? cn(value ? '[&_input]:pe-16' : '[&_input]:pe-10', '[&_[data-action=clear]]:inset-e-8')
