@@ -13,9 +13,11 @@ export const LOCALHOST_CALLBACK = 'https://localhost/';
 export const CALLBACKS_HELP = `
 An app that signs people in by itself, outside Vertesia, returns them to one of its callback URLs: the
 exact URLs registered on the app's OAuth client. "add" and "remove" change only the URLs named and keep
-the others the manifest lists; the rest of the manifest is sent back as it was read, as the app's settings
-in Vertesia do, and the app's OAuth client then registers the manifest's callbacks. An added URL is saved as
-a browser writes it, without a default port.
+the others, listed by the manifest or by the client alone; the rest of the manifest is sent back as it was
+read, as the app's settings in Vertesia do, and the app's OAuth client then registers the manifest's
+callbacks. "remove" takes only a URL the manifest lists; one the client alone registers joins the manifest with
+the next change. When sign-in was turned off, the client's old callbacks are not brought back, and an App
+Builder app that declares nothing yet is saved with a UI, which sign-in needs. An added URL is saved as a browser writes it, without a default port.
 
 ${LOCALHOST_CALLBACK} lets the app sign people in from a local development server, on any port; with
 plain HTTP, use http://localhost/. Register each deployment's callback, such as
@@ -66,6 +68,9 @@ export function checkCallbackUrls(urls: readonly string[]): void {
 
 function refusal(error: unknown, app: AppManifest): Error {
     const refused = text`Could not change the callbacks of the app ${app.name}: ${serverText(errorMessage(error))}`;
+    if (hasStatus(error, 403) && /App Builder development project/.test(errorMessage(error))) {
+        return fail(text`${refused}\nUse a profile for the project the app is developed in.`);
+    }
     if (hasStatus(error, 409)) {
         return fail(text`${refused}\nIf the app was edited while the command ran, run it again.`);
     }
@@ -87,9 +92,12 @@ interface AppRegistration {
 
 /**
  * The app's shared OAuth registration, read whatever the manifest declares: turning standalone sign-in off can leave
- * one behind. `undefined` when there is none, or when the caller may not read it.
+ * one behind. `null` when there is none yet, `undefined` when the caller may not read it.
  */
-export async function appRegistration(client: VertesiaClient, app: AppManifest): Promise<AppRegistration | undefined> {
+export async function appRegistration(
+    client: VertesiaClient,
+    app: AppManifest,
+): Promise<AppRegistration | null | undefined> {
     try {
         const registration = await client.apps.getOAuthClient(app.id);
         return {
@@ -98,11 +106,22 @@ export async function appRegistration(client: VertesiaClient, app: AppManifest):
             status: registration.status ?? null,
         };
     } catch (error: unknown) {
-        // 404: no shared client yet; 409: an app imported from another region; 403: the caller may read the app but
-        // not manage it.
-        if (hasStatus(error, 404) || hasStatus(error, 409) || hasStatus(error, 403)) return undefined;
+        if (hasStatus(error, 404)) return null;
+        // 409: an app imported from another region; 403: the caller may read the app but not manage it.
+        if (hasStatus(error, 409) || hasStatus(error, 403)) return undefined;
         throw error;
     }
+}
+
+/**
+ * The callbacks sign-in accepts now: the manifest's and the ones only the OAuth client registers, because saving the
+ * manifest replaces the client's list and would end sign-in at a deployment registered there alone. While standalone
+ * sign-in is off, the client's leftover callbacks are dead, and stay so.
+ */
+export async function callbacksToKeep(client: VertesiaClient, app: AppManifest): Promise<string[]> {
+    if (!app.oauth_client) return [];
+    const registration = await appRegistration(client, app);
+    return [...new Set([...appCallbacks(app), ...(registration?.redirect_uris ?? [])])];
 }
 
 // Output boundary. Callback URLs, app names and server messages come from records and responses this command does
@@ -198,7 +217,7 @@ function escaped<A extends unknown[]>(action: (...args: A) => Promise<void>): (.
     };
 }
 
-function printCallbacks(app: AppManifest, registration?: AppRegistration): void {
+function printCallbacks(app: AppManifest, registration?: AppRegistration | null): void {
     const declared = appCallbacks(app);
     if (registration) {
         say(
@@ -227,6 +246,17 @@ function printCallbacks(app: AppManifest, registration?: AppRegistration): void 
 }
 
 /**
+ * An App Builder app with no promoted version declares nothing yet, and the server refuses sign-in to an app without a
+ * UI: it is given the `ui` capability every App Builder build sets.
+ */
+function withDeclaredUi(app: AppManifest): AppManifest {
+    const declares =
+        app.ui || app.capabilities?.length || app.endpoint || app.interactions || app.tool_collections?.length;
+    const fromAppBuilder = app.source?.kind === 'git' || app.tags?.includes('appgen');
+    return fromAppBuilder && !declares ? { ...app, capabilities: ['ui'] } : app;
+}
+
+/**
  * Saves the app's callbacks, sending the rest of the manifest back as it was read, with its revision. The request
  * goes out even when nothing changes, so the server provisions the app's OAuth client if it has none yet. A refusal
  * says what to do instead.
@@ -239,7 +269,9 @@ export async function saveCallbacks(
     try {
         return await client.apps.update(
             app.id,
-            appManifestUpdate(app, { oauth_client: { ...app.oauth_client, redirect_uris: [...callbacks] } }),
+            appManifestUpdate(withDeclaredUi(app), {
+                oauth_client: { ...app.oauth_client, redirect_uris: [...callbacks] },
+            }),
         );
     } catch (error: unknown) {
         throw refusal(error, app);
@@ -257,17 +289,19 @@ async function changeCallbacks(
     // An added URL is saved as the browser serializes it (no default port, a path), because the token service
     // compares a non-loopback callback exactly. A removed one matches as written or in that form.
     const unique = [...new Set(urls.map((url) => (change === 'add' ? new URL(url.trim()).href : url.trim())))];
-    const current = appCallbacks(app);
+    const declared = appCallbacks(app);
     // The exact entry when the app lists it, else its browser form: a legacy list can hold both spellings, which the
     // token service treats as different callbacks.
-    const removed = new Set(unique.map((url) => (current.includes(url) ? url : canonicalUrl(url))));
+    const removed = new Set(unique.map((url) => (declared.includes(url) ? url : canonicalUrl(url))));
     const missing =
-        change === 'remove' ? unique.filter((url) => !current.some((c) => c === url || c === canonicalUrl(url))) : [];
+        change === 'remove' ? unique.filter((url) => !declared.some((c) => c === url || c === canonicalUrl(url))) : [];
     if (missing.length) {
         throw fail(
-            text`The app ${app.name} does not list ${joined(missing)}. Run "vertesia apps callbacks list ${app.id}".`,
+            text`The app ${app.name} does not list ${joined(missing)} in its manifest. Run "vertesia apps callbacks list ${app.id}".`,
         );
     }
+    // Only a callback the manifest declares can be removed: the server updates the client when the manifest changes.
+    const current = await callbacksToKeep(client, app);
     const callbacks =
         change === 'add' ? [...new Set([...current, ...unique])] : current.filter((url) => !removed.has(url));
     if (!callbacks.length) {
@@ -280,7 +314,7 @@ async function changeCallbacks(
     // sign-in accepts.
     done(text`The app ${updated.name} ${new Safe(change === 'add' ? 'lists' : 'no longer lists')} ${joined(unique)}.`);
     // The change is saved; a failed registration lookup must not turn it into an error.
-    let registration: AppRegistration | undefined;
+    let registration: AppRegistration | null | undefined;
     try {
         registration = await appRegistration(client, updated);
     } catch {

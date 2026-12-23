@@ -75,15 +75,21 @@ In a clone of an existing app, or to develop against another profile, run in the
 vertesia -p my-profile apps local link
 ```
 
-It reads the app name from `VITE_APP_NAME` in `.env.app`, installs the app in the profile's project if it is not,
-adds the localhost callback if it is missing, and writes the same values into `.env.app.local`, with the profile's
-Vertesia URLs when `.env.app` names another environment. It keeps values `.env.app.local` already has and says which
-ones differ from the profile. It is safe to run again.
+It reads the app name from `VITE_APP_NAME` in `.env.app.local`, or else in `.env.app`, creates the app if the profile's
+environment has none of that name, installs it in the profile's project if it is not, and registers `https://localhost/`
+as a callback, which creates the app's OAuth client. It then writes `VITE_VERTESIA_ACCOUNT_ID`,
+`VITE_VERTESIA_PROJECT_ID` and `VITE_OAUTH_CLIENT_ID` into `.env.app.local`, with the profile's Vertesia URLs when
+`.env.app` has others. It never replaces a value `.env.app.local` already has: when one differs from the profile, it
+names it and leaves the file unchanged. It is safe to run again.
 
-Creating the app and changing its callbacks need the `app:manage` permission; giving yourself access to the new
-installation needs `account:admin` or `account:membership:manage`. When a step is refused, the command says what is
-missing and goes on with the rest: once someone with the permission has done that step, run `vertesia apps local link`
-again. To change the app's manifest later (title, `endpoint`, capabilities), use `vertesia apps update`.
+Creating the app, installing it and changing its callbacks need the `app:manage` permission; changing callbacks also
+needs every permission the app declares. Giving yourself access to the installation, when installing it did not, takes
+`account:admin`, every permission of the app member role and, to find an installation you cannot read, `project:admin`,
+all approved at the CLI sign-in. For an app whose UI is open to its members only, ask an administrator. When you lack
+the permission for a step other than creating the app, the command says what is missing and goes on with the rest: once
+someone with the permission has done that step, run it again. If your CLI has no `apps local` command, update it, or
+follow [Local development](#local-development). To change the app's manifest later (title, `endpoint`,
+capabilities), use `vertesia apps update`.
 
 Once created, keep the app name in `.env.app`:
 
@@ -860,24 +866,23 @@ restore the last project for that account. These settings select a workspace; th
 
 #### Local development
 
-An app created by Vertesia's App Builder needs no setup: its repository carries the app's client ID in `.env.app`
-(`VITE_OAUTH_CLIENT_ID`), so a clone signs in with `{{PM_RUN}} dev`. You need access to the installed app, in the
-environment that `.env.app` names. Serve it over HTTPS, the default: the app's client accepts `https://localhost/` on any
-port, not `http` or `127.0.0.1`. Behind the App Gateway and inside Studio the app ignores this ID. To host the app
-elsewhere, add that address to the app's callbacks first. For an older app, ask App Builder to upgrade it to the current
-template, or use the commands below.
+An app whose `.env.app` has a `VITE_OAUTH_CLIENT_ID` that starts with `vts_`, as Vertesia's App Builder writes for new
+apps, needs no setup: a clone signs in with `{{PM_RUN}} dev`. You need access to the installed app, in the environment
+that `.env.app` names. Serve it over HTTPS, the default: the app's client accepts `https://localhost/` on any port, not
+`http` or `127.0.0.1`. Behind the App Gateway and inside Studio the app ignores this ID. To host the app elsewhere, add
+that address to the app's callbacks first. Without an ID in `.env.app`, use the command below; an app made from a
+template older than 1.6 does not read the ID, so upgrade it first.
 
-For any other app, or to use another environment:
+For any other app that signs in with Vertesia OAuth, or to use another environment, run `vertesia apps local link` in
+the project folder (see [Prerequisites](#prerequisites)), then restart `{{PM_RUN}} dev`. A project made with
+`vertesia apps local init` is linked already.
+`vertesia apps callbacks list my-plugin` shows the app's callbacks and, if you hold `app:manage` in the account that
+publishes it, its client ID.
 
-`vertesia apps local init` and `vertesia apps local link` (see [Prerequisites](#prerequisites)) set this up: they register
-`https://localhost/`, which the token service accepts on any port, and write the app's client ID into `.env.app.local`.
-Run `vertesia apps local link` again after changing profiles, then restart `{{PM_RUN}} dev`.
-
-When the CLI cannot read the client ID (it needs `app:manage` in the account that publishes the app), ask the app's
-publisher for it, or turn on **Allow localhost sign-in** in the app's settings in Vertesia and read it there.
-`vertesia apps callbacks list my-plugin` shows the app's callbacks and client ID, and says when the client is
-disabled. An installation made with an older, per-installation client keeps its own client ID: copy the
-`oauth_client_id` printed by `vertesia apps get-installation my-plugin`.
+Without the CLI, the app's publisher opens **Edit Manifest** on the app in Vertesia and turns on **Allow localhost
+sign-in**: it registers `https://localhost/`, which the token service accepts on any port. After saving, open the dialog
+again: it shows the client ID under **Web application sign-in**. Install the app in the project you develop against, set
+that client ID in `.env.app.local` and restart `{{PM_RUN}} dev`.
 
 ```dotenv
 VITE_OAUTH_CLIENT_ID=vts_your_app_client_id
