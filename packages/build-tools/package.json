@@ -1,6 +1,6 @@
 {
     "name": "@vertesia/build-tools",
-    "version": "1.7.0",
+    "version": "1.7.1",
     "description": "Build tools for Vertesia projects - import transformers (skill / template / prompt / raw), esbuild widget bundler, vertesia-build CLI, and a Vite dev plugin",
     "type": "module",
     "main": "./lib/index.js",
@@ -88,10 +88,10 @@
         "zod",
         "validation"
     ],
-    "gitHead": "a688792de2fd8364d481cb2d6846c3d856443262",
+    "gitHead": "aba9b3f2a05801dec808c0f9cebf9943bd3a6125",
     "releaseIdentity": {
-        "source_sha": "a688792de2fd8364d481cb2d6846c3d856443262",
-        "dependency_sha": "de9912e87f464c7059e5e6fa54c231a2fd0b0e48",
-        "lock_sha256": "1a4743f08b0a792e9eac43aa19985b1b68392e87ed27e230f668caa793179038"
+        "source_sha": "aba9b3f2a05801dec808c0f9cebf9943bd3a6125",
+        "dependency_sha": "b50d73f325034a9adf18abcc835e156acd92764c",
+        "lock_sha256": "b3fa5fb147fa98780911c5fac42b07c52c0828299b785cd5bde38f19d1ce6d00"
     }
 }
