@@ -1029,7 +1029,7 @@ importers:
         version: link:../studio-utils
       hono:
         specifier: ^4.13.23
-        version: 4.13.23
+        version: 4.13.26
       jose:
         specifier: ^6.3.1
         version: 6.3.1
@@ -1461,7 +1461,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.13
-        version: 2.1.13(hono@4.13.23)
+        version: 2.1.13(hono@4.13.26)
       '@llumiverse/common':
         specifier: workspace:*
         version: link:../../llumiverse/common
@@ -1484,8 +1484,8 @@ importers:
         specifier: ^18.0.10
         version: 18.0.10
       hono:
-        specifier: ^4.13.23
-        version: 4.13.23
+        specifier: ^4.13.26
+        version: 4.13.26
       html-parse-stringify:
         specifier: ^4.0.1
         version: 4.0.1
@@ -1513,7 +1513,7 @@ importers:
         version: 2.6.11
       '@hono/vite-dev-server':
         specifier: ^0.26.1
-        version: 0.26.1(hono@4.13.23)
+        version: 0.26.1(hono@4.13.26)
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.1
@@ -6107,8 +6107,8 @@ packages:
     resolution: {integrity: sha512-AOLOEhvrV+iH92xXCnFr/5+3KjPKcI3xP63XJtX5spAnkznPdHijlIsUTpi7/9EhWqrTCekw5c5zh1K+YsVw7A==}
     engines: {node: '>=16.9.0'}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   html-encoding-sniffer@7.0.0:
@@ -9352,18 +9352,18 @@ snapshots:
     dependencies:
       hono: 4.13.16
 
-  '@hono/node-server@2.1.13(hono@4.13.23)':
+  '@hono/node-server@2.1.13(hono@4.13.26)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
 
-  '@hono/node-server@2.1.6(hono@4.13.23)':
+  '@hono/node-server@2.1.6(hono@4.13.26)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
 
-  '@hono/vite-dev-server@0.26.1(hono@4.13.23)':
+  '@hono/vite-dev-server@0.26.1(hono@4.13.26)':
     dependencies:
-      '@hono/node-server': 2.1.6(hono@4.13.23)
-      hono: 4.13.23
+      '@hono/node-server': 2.1.6(hono@4.13.26)
+      hono: 4.13.26
       minimatch: 11.0.19
 
   '@iconify/types@2.0.0': {}
@@ -12877,7 +12877,7 @@ snapshots:
 
   hono@4.13.16: {}
 
-  hono@4.13.23: {}
+  hono@4.13.26: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@1.8.0):
     dependencies:
