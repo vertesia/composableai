@@ -1,5 +1,7 @@
 import { ApiTopic, type ClientBase } from '@vertesia/api-fetch-client';
 import type {
+    ContentSourceFederation,
+    ContentSourceFederationQuery,
     ContentSourceFileDownload,
     ContentSourceFoldersDiscovery,
     ContentSourceReport,
@@ -12,6 +14,7 @@ import type {
     ContentSourceSummary,
     CreateContentSourcePayload,
     DeleteCountResult,
+    DiscoverBucketFoldersPayload,
     DiscoverContentSourceFilePayload,
     DiscoverContentSourceFoldersPayload,
     DiscoverContentSourceSamplePayload,
@@ -27,7 +30,8 @@ import type {
 } from '@vertesia/common';
 
 /**
- * Folders of external content systems (SharePoint, Box) synced into the project without copies. Each source has
+ * Folders of external content systems (SharePoint, Box, Google shared drives) and customer buckets (S3, Cloud
+ * Storage, Azure Blob Storage) indexed in the project without copies. Each source has
  * a sync that imports the folder, then reads its changes on a schedule or on request.
  */
 export class ContentSourcesApi extends ApiTopic {
@@ -86,6 +90,22 @@ export class ContentSourcesApi extends ApiTopic {
      */
     report(id: string, roundId: string, query: ContentSourceReportQuery = {}): Promise<ContentSourceReport> {
         return this.get(`/${id}/rounds/${encodeURIComponent(roundId)}/report`, { query: { ...query } });
+    }
+
+    /**
+     * What a bucket's cloud account must trust before a bucket source of this project can read it: the issuer,
+     * subject and audience of the tokens Vertesia presents. Needs a server that knows bucket sources.
+     */
+    federation(type: ContentSourceFederationQuery['type']): Promise<ContentSourceFederation> {
+        return this.get('/federation', { query: { type } });
+    }
+
+    /**
+     * The folders (common prefixes) directly under a prefix of a bucket, read with the identity given, before any
+     * source exists: it also tests the setup.
+     */
+    discoverBucketFolders(payload: DiscoverBucketFoldersPayload): Promise<ContentSourceFoldersDiscovery> {
+        return this.post('/discover/bucket-folders', { payload });
     }
 
     /**

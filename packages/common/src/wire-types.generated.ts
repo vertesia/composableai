@@ -2735,7 +2735,13 @@ export type ContentQueryResult = {
     took?: number | undefined;
 };
 /** A folder of an external content system whose files are synced into the project without copies. */
-export type ExternalContentSource = SharePointContentSource | BoxContentSource | GoogleDriveContentSource;
+export type ExternalContentSource =
+    | SharePointContentSource
+    | BoxContentSource
+    | GoogleDriveContentSource
+    | S3ContentSource
+    | GcsContentSource
+    | AzureBlobContentSource;
 export type SharePointContentSource = {
     id: string;
     name: string;
@@ -2839,6 +2845,154 @@ export type BoxContentSource = {
     folder_name: string;
     folder_path: string;
 };
+/** An Amazon S3 bucket, or a prefix of one, indexed in place. */
+export type S3ContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 's3';
+    bucket: string;
+    region: string;
+    prefix: string;
+    role_arn: string;
+    expected_bucket_owner?: string | undefined;
+};
+/** A Google Cloud Storage bucket, or a prefix of one, indexed in place. */
+export type GcsContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 'gcs';
+    bucket: string;
+    prefix: string;
+    audience: string;
+    service_account: string;
+};
+/** An Azure Blob Storage container, or a prefix of one, indexed in place. */
+export type AzureBlobContentSource = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    location_root: string;
+    collection_id?: string | undefined;
+    sync: ContentSourceSyncSettings;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    created_by?: string | undefined;
+    updated_by?: string | undefined;
+    created_at?: string | undefined;
+    updated_at?: string | undefined;
+    type: 'azure-blob';
+    storage_account: string;
+    container: string;
+    prefix: string;
+    tenant_id: string;
+    client_id: string;
+};
+export type CreateS3ContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 's3';
+    bucket: string;
+    region: string;
+    prefix?: string | undefined;
+    role_arn: string;
+    expected_bucket_owner?: string | undefined;
+};
+export type CreateGcsContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 'gcs';
+    bucket: string;
+    prefix?: string | undefined;
+    audience: string;
+    service_account: string;
+};
+export type CreateAzureBlobContentSourcePayload = {
+    name: string;
+    description?: string | undefined;
+    location_root?: string | undefined;
+    collection_id?: string | undefined;
+    sync?: ContentSourceSyncSettings | undefined;
+    sample_percent?: number | undefined;
+    sample_item_ids?: string[] | undefined;
+    type: 'azure-blob';
+    storage_account: string;
+    container: string;
+    prefix?: string | undefined;
+    tenant_id: string;
+    client_id: string;
+};
+export type ContentSourceCredentials = {
+    role_arn?: string | undefined;
+    expected_bucket_owner?: string | null | undefined;
+    audience?: string | undefined;
+    service_account?: string | undefined;
+    tenant_id?: string | undefined;
+    client_id?: string | undefined;
+};
+export type ContentSourceFederationQuery = {
+    type: 's3' | 'gcs' | 'azure-blob';
+};
+export type ContentSourceFederation = {
+    type: 's3' | 'gcs' | 'azure-blob';
+    issuer: string;
+    subject: string;
+    audience?: string | undefined;
+};
+export type DiscoverBucketFoldersPayload =
+    DiscoverS3FoldersPayload | DiscoverGcsFoldersPayload | DiscoverAzureBlobFoldersPayload;
+export type DiscoverS3FoldersPayload = {
+    type: 's3';
+    bucket: string;
+    region: string;
+    prefix?: string | undefined;
+    role_arn: string;
+    expected_bucket_owner?: string | undefined;
+};
+export type DiscoverGcsFoldersPayload = {
+    type: 'gcs';
+    bucket: string;
+    prefix?: string | undefined;
+    audience: string;
+    service_account: string;
+};
+export type DiscoverAzureBlobFoldersPayload = {
+    type: 'azure-blob';
+    storage_account: string;
+    container: string;
+    prefix?: string | undefined;
+    tenant_id: string;
+    client_id: string;
+};
 export type ContentSourcePermissionSettings =
     ProjectContentSourcePermissions | SharePointContentSourcePermissions | GoogleDriveContentSourcePermissions;
 export type ContentSourcePermissionStatus = {
@@ -2866,7 +3020,12 @@ export type ContentSourceSyncSettings = {
 };
 /** Registers a content source. */
 export type CreateContentSourcePayload =
-    CreateSharePointContentSourcePayload | CreateBoxContentSourcePayload | CreateGoogleDriveContentSourcePayload;
+    | CreateSharePointContentSourcePayload
+    | CreateBoxContentSourcePayload
+    | CreateGoogleDriveContentSourcePayload
+    | CreateS3ContentSourcePayload
+    | CreateGcsContentSourcePayload
+    | CreateAzureBlobContentSourcePayload;
 export type CreateSharePointContentSourcePayload = {
     name: string;
     description?: string | undefined;
@@ -2897,6 +3056,7 @@ export type CreateBoxContentSourcePayload = {
 };
 export type UpdateContentSourcePayload = {
     selection?: GoogleDriveSelection | undefined;
+    credentials?: ContentSourceCredentials | undefined;
     name?: string | undefined;
     description?: string | undefined;
     sync?: ContentSourceSyncSettings | undefined;
@@ -2909,6 +3069,7 @@ export type UpdateContentSourcePayload = {
 };
 export type SyncContentSourcePayload = {
     full?: boolean | undefined;
+    paths?: string[] | undefined;
 };
 /** A content source's sync state. */
 export type ContentSourceStatus = {
@@ -2953,7 +3114,7 @@ export type ContentSourceSummary = {
     id: string;
     name: string;
     description?: string | undefined;
-    type: 'sharepoint' | 'box' | 'google-drive';
+    type: 'sharepoint' | 'box' | 'google-drive' | 's3' | 'gcs' | 'azure-blob';
     location_root: string;
     site_url?: string | undefined;
     library_name?: string | undefined;
@@ -14438,6 +14599,19 @@ export interface ApiComponentTypes {
     GoogleDriveContentSource: GoogleDriveContentSource;
     CreateGoogleDriveContentSourcePayload: CreateGoogleDriveContentSourcePayload;
     BoxContentSource: BoxContentSource;
+    S3ContentSource: S3ContentSource;
+    GcsContentSource: GcsContentSource;
+    AzureBlobContentSource: AzureBlobContentSource;
+    CreateS3ContentSourcePayload: CreateS3ContentSourcePayload;
+    CreateGcsContentSourcePayload: CreateGcsContentSourcePayload;
+    CreateAzureBlobContentSourcePayload: CreateAzureBlobContentSourcePayload;
+    ContentSourceCredentials: ContentSourceCredentials;
+    ContentSourceFederationQuery: ContentSourceFederationQuery;
+    ContentSourceFederation: ContentSourceFederation;
+    DiscoverS3FoldersPayload: DiscoverS3FoldersPayload;
+    DiscoverGcsFoldersPayload: DiscoverGcsFoldersPayload;
+    DiscoverAzureBlobFoldersPayload: DiscoverAzureBlobFoldersPayload;
+    DiscoverBucketFoldersPayload: DiscoverBucketFoldersPayload;
     ExternalContentSource: ExternalContentSource;
     ExternalContentSourceArray: ExternalContentSourceArray;
     CreateSharePointContentSourcePayload: CreateSharePointContentSourcePayload;
