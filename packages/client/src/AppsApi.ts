@@ -7,6 +7,7 @@ import type {
     AppDevelopmentTaskDetails,
     AppDevelopmentTaskList,
     AppGithubConfiguration,
+    AppGithubConnectionStatus,
     AppGithubRepositoryList,
     AppGithubRepositorySetup,
     AppGithubSourceToken,
@@ -328,16 +329,28 @@ export default class AppsApi extends ApiTopic {
         return this.get(`/scaffolds/${encodeURIComponent(workflowId)}/${encodeURIComponent(runId)}/progress`);
     }
 
-    /**
-     * Return whether the global App Builder GitHub App is configured, together with its slug and
-     * installation URL when available.
-     */
+    /** List the current user's connected GitHub identities and access to this app's repository. */
+    getGithubConnection(appId: string): Promise<AppGithubConnectionStatus> {
+        return this.get(`/${encodeURIComponent(appId)}/github-connection`);
+    }
+
+    selectGithubConnection(appId: string, connectionId: string): Promise<AppGithubConnectionStatus> {
+        return this.put(`/${encodeURIComponent(appId)}/github-connection`, {
+            payload: { connection_id: connectionId },
+        });
+    }
+
+    disconnectGithubConnection(appId: string): Promise<AppGithubConnectionStatus> {
+        return this.del(`/${encodeURIComponent(appId)}/github-connection`);
+    }
+
+    /** Return the deployment's GitHub App configuration and installation URL, when available. */
     getGithubConfiguration(): Promise<AppGithubConfiguration> {
         return this.get('/source-providers/github');
     }
 
     /**
-     * Issue repository-scoped GitHub source credentials for an app. Requires app:manage in its
+     * Return the initiating user's GitHub source credentials for an app. Requires app:manage in its
      * development project. Keep the token out of logs; call again after expires_at to reauthorize.
      */
     createGithubSourceToken(appIdOrName: string): Promise<AppGithubSourceToken> {
@@ -347,20 +360,31 @@ export default class AppsApi extends ApiTopic {
     /**
      * Start GitHub user authorization. The server creates a short-lived, single-use OAuth state
      * bound to the current Vertesia user/account/project and returns the GitHub authorization URL.
+     * For an existing app, pass its ID or name to use its authorized development project instead.
      */
-    startGithubAuthorization(): Promise<StartAppGithubAuthorizationResponse> {
-        return this.post('/source-providers/github/authorize', {});
+    startGithubAuthorization(appIdOrName?: string): Promise<StartAppGithubAuthorizationResponse> {
+        return this.post('/source-providers/github/authorize', {
+            ...(appIdOrName ? { query: { app_id: appIdOrName } } : {}),
+        });
     }
 
     /**
      * Complete GitHub authorization with the callback code and state. The server consumes the state,
-     * verifies the current user's writable GitHub App installations, discards the GitHub user token,
+     * verifies the current user's writable GitHub App installations, encrypts and stores the user grant,
      * and returns those installations plus an opaque `connection_id`. That id references a
      * short-lived server-side snapshot of the writable repositories verified for this Vertesia
      * user/account/project; selecting a repository consumes it once.
+     * Pass the same optional app ID or name used when starting authorization.
      */
-    exchangeGithubAuthorization(code: string, state: string): Promise<ExchangeAppGithubAuthorizationResponse> {
-        return this.post('/source-providers/github/exchange', { payload: { code, state } });
+    exchangeGithubAuthorization(
+        code: string,
+        state: string,
+        appIdOrName?: string,
+    ): Promise<ExchangeAppGithubAuthorizationResponse> {
+        return this.post('/source-providers/github/exchange', {
+            payload: { code, state },
+            ...(appIdOrName ? { query: { app_id: appIdOrName } } : {}),
+        });
     }
 
     /**
