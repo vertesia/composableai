@@ -15,15 +15,7 @@ import { ExternalImageGate } from './ExternalImageGate';
 
 // Render type mapping
 export type ExpandRenderType =
-    | 'chart'
-    | 'vega-lite'
-    | 'table'
-    | 'markdown'
-    | 'fusion-fragment'
-    | 'mockup'
-    | 'code'
-    | 'image'
-    | 'auto';
+    'chart' | 'vega-lite' | 'table' | 'markdown' | 'fusion-fragment' | 'mockup' | 'code' | 'image' | 'auto';
 
 export interface ArtifactContentRendererProps {
     /** The fetched content (parsed JSON or string) */
