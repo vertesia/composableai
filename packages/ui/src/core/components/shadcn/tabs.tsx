@@ -1115,7 +1115,7 @@ const TabsContent: React.ForwardRefExoticComponent<
     ({ className, ...props }, ref) => (
         <TabsPrimitive.Content
             ref={ref}
-            className={cn('focus-visible:outline-none', 'flex-1 overflow-y-auto min-h-0 pt-2 pb-4', className)}
+            className={cn('focus-visible:outline-none', 'flex-1 overflow-y-auto min-h-0 py-2', className)}
             {...props}
         />
     ),
