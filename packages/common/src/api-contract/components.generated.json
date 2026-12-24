@@ -38427,6 +38427,10 @@
       "is_final": {
         "type": "boolean"
       },
+      "is_discarded": {
+        "type": "boolean",
+        "description": "True on the last chunk of an attempt that failed: drop every chunk received with this streaming_id."
+      },
       "_optimistic": {
         "type": "boolean"
       },

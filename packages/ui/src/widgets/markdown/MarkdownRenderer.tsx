@@ -18,6 +18,7 @@ import { MarkdownOverflowBoundary } from './MarkdownOverflowBoundary';
 import { normalizeCustomSchemeLinks } from './normalizeCustomSchemeLinks';
 import { normalizeDirectives } from './normalizeDirectives';
 import { maskMathDelimiters, preprocessMathDelimiters } from './preprocessMathDelimiters';
+import { rehypeLinkedExternalImages } from './rehypeLinkedExternalImages';
 import { rehypeOrderedListMarkerWidth } from './rehypeOrderedListMarkerWidth';
 import { rehypeTableCellWrapping } from './rehypeTableCellWrapping';
 import { remarkDirectiveHandler } from './remarkDirectiveHandler';
@@ -34,7 +35,11 @@ type RehypePlugin = RehypePluginList[number];
 // node. Currency is escaped to `\$` by `preprocessMathDelimiters` (or masked by
 // `maskMathDelimiters`), so it does not match.
 const MATH_DELIMITER_REGEX = /(?:^|[^\\])\$/;
-const BASE_REHYPE_PLUGINS: RehypePluginList = [rehypeOrderedListMarkerWidth, rehypeTableCellWrapping];
+const BASE_REHYPE_PLUGINS: RehypePluginList = [
+    rehypeLinkedExternalImages,
+    rehypeOrderedListMarkerWidth,
+    rehypeTableCellWrapping,
+];
 
 let rehypeKatex: RehypePlugin | undefined;
 let rehypeKatexPromise: Promise<RehypePlugin> | undefined;

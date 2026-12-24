@@ -36,15 +36,18 @@ describe('markdown nested too deeply to render', () => {
         expect(container.querySelector('strong')?.textContent).toBe('fine');
     });
 
-    it('leaves other errors to the boundary of the host', () => {
-        const components = {
-            strong: () => {
-                throw new Error('broken component');
-            },
-        };
-        expect(() => render(<MarkdownRenderer components={components}>{'**x**'}</MarkdownRenderer>)).toThrow(
-            'broken component',
-        );
-        expect(screen.queryByText('**x**')).toBeNull();
-    });
+    it.each([new Error('broken component'), new RangeError('Invalid time value')])(
+        'leaves %s to the boundary of the host',
+        (error) => {
+            const components = {
+                strong: () => {
+                    throw error;
+                },
+            };
+            expect(() => render(<MarkdownRenderer components={components}>{'**x**'}</MarkdownRenderer>)).toThrow(
+                error.message,
+            );
+            expect(screen.queryByText('**x**')).toBeNull();
+        },
+    );
 });

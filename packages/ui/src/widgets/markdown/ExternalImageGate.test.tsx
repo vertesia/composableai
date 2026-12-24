@@ -83,12 +83,30 @@ describe('external images in markdown', () => {
         expect(screen.getByText('Caption')).toBeTruthy();
     });
 
-    it('does not follow the link around an image when the user loads it', () => {
-        renderMarkdown(
-            <MarkdownRenderer>{'[![x](https://linked.example/a.png)](https://target.example)'}</MarkdownRenderer>,
+    it('puts the button after a link around the image, and the text in the link', () => {
+        const { container } = renderMarkdown(
+            <MarkdownRenderer>{'[![Build](https://linked.example/a.png)](https://target.example)'}</MarkdownRenderer>,
         );
-        // fireEvent returns false when the click's default action was prevented.
-        expect(fireEvent.click(screen.getByRole('button'))).toBe(false);
+        const link = screen.getByRole('link', { name: 'Build' });
+        expect(link.getAttribute('href')).toBe('https://target.example');
+        expect(link.querySelector('button')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Build. Load image from linked.example' }));
+        expect(container.querySelector('img')?.getAttribute('src')).toBe('https://linked.example/a.png');
+    });
+
+    it('names a link by its address when its image has no text', () => {
+        renderMarkdown(
+            <MarkdownRenderer>{'[![](https://unnamed.example/a.png)](https://target.example)'}</MarkdownRenderer>,
+        );
+        expect(screen.getByRole('link', { name: 'https://target.example' })).toBeTruthy();
+    });
+
+    it('keeps a same-origin image inside its link', () => {
+        const { container } = renderMarkdown(
+            <MarkdownRenderer>{'[![Logo](/logo.png)](https://target.example)'}</MarkdownRenderer>,
+        );
+        expect(container.querySelector('a img')).not.toBeNull();
     });
 
     it('loads same-origin images directly', () => {

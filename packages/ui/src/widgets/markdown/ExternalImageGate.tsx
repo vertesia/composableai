@@ -43,18 +43,25 @@ export function ExternalImageGate({ src, alt, children }: ExternalImageGateProps
     if (!src || !host || acceptedUrl === src || acceptedUrls.has(src)) return children;
 
     const load = (event: MouseEvent) => {
-        // The image may be inside a link, which must not open.
+        // The rich text editor can draw the image inside a link, which must not open.
         event.preventDefault();
         event.stopPropagation();
         acceptedUrls.add(src);
         setAcceptedUrl(src);
     };
 
+    const label = t('markdown.loadExternalImage', { host });
     return (
-        <Button variant="outline" size="sm" className="my-1 h-auto max-w-full whitespace-normal py-1" onClick={load}>
+        <Button
+            variant="outline"
+            size="sm"
+            className="my-1 h-auto max-w-full whitespace-normal py-1"
+            aria-label={alt ? `${alt}. ${label}` : label}
+            onClick={load}
+        >
             <ImageIcon className="size-4 shrink-0" aria-hidden="true" />
             {alt && <span className="text-start wrap-anywhere">{alt}</span>}
-            <span className="text-start text-muted wrap-anywhere">{t('markdown.loadExternalImage', { host })}</span>
+            <span className="text-start text-muted wrap-anywhere">{label}</span>
         </Button>
     );
 }
