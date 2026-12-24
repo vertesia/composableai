@@ -29,4 +29,4 @@
  * vertical space, such as the page header's padding. Same threshold as base.css. */
 @custom-variant short (@media (max-height: 1000px));
 /* A very short screen: `shorter:` drops what can wait, such as the page description (a tooltip by the title). */
-@custom-variant shorter (@media (max-height: 900px));
+@custom-variant shorter (@media (max-height: 800px));
