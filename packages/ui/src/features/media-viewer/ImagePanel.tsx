@@ -21,6 +21,8 @@ interface ImagePanelProps {
     object?: ContentObject;
     /** Extra classes for the wrapper. */
     className?: string;
+    /** Called by Retry instead of loading the same `url` again, for a URL the caller must resolve anew. */
+    onRetry?: () => void;
 }
 
 /**
@@ -34,7 +36,11 @@ export function ImagePanel(props: ImagePanelProps) {
         props.source ??
         `${props.object?.id}:${props.object?.content?.source}:${props.object?.content?.etag}`;
     return (
-        <ImagePanelContent key={`${identity}:${attempt}`} {...props} onRetry={() => setAttempt((value) => value + 1)} />
+        <ImagePanelContent
+            key={`${identity}:${attempt}`}
+            {...props}
+            onRetry={props.onRetry ?? (() => setAttempt((value) => value + 1))}
+        />
     );
 }
 
@@ -43,8 +49,10 @@ function ImagePanelContent({ url, source, object, className, onRetry }: ImagePan
     const [failed, setFailed] = useState(false);
     const { client } = useUserSession();
     const browserFileUrl = useBrowserFileUrl(client.files, source ?? object?.content?.source ?? url);
-    const [imageUrl, setImageUrl] = useState<string | undefined>(url);
-    const [isLoading, setIsLoading] = useState<boolean>(!url && (!!source || !!object));
+    // A download ticket is fetched with the user's credential in the effect below, never as an <img> src.
+    const directUrl = url && !client.files.isAuthenticatedDownloadUrl?.(url) ? url : undefined;
+    const [imageUrl, setImageUrl] = useState<string | undefined>(directUrl);
+    const [isLoading, setIsLoading] = useState<boolean>(!directUrl && (!!url || !!source || !!object));
     // The text of an SVG object, shown live, unless it turned out not to be showable that way.
     const [svg, setSvg] = useState<string>();
     const [svgUnusable, setSvgUnusable] = useState(false);

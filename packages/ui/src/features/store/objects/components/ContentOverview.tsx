@@ -40,6 +40,7 @@ import { AudioPanel, ImagePanel, VideoPanel } from '../../../media-viewer';
 import { SecureButton } from '../../../permissions/SecureButton.js';
 import { getWorkflowStatusColor, getWorkflowStatusName, isPreviewableAsPdf } from '../../../utils/index.js';
 import { resolveTypeCached } from '../../types/typeCatalogCache.js';
+import { CrossProjectImagePanel } from './CrossProjectImagePanel.js';
 import { DocumentEditingPanel } from './DocumentEditingPanel.js';
 import {
     createDocumentEditingScopeKey,
@@ -552,25 +553,6 @@ function DataPanelContent({
     const { client } = useUserSession();
     const { t } = useUITranslation();
     const { crossProject, resolveUrl } = access;
-    // Cross-project preview URL for the image panel (ImagePanel can't reach the owner project's client,
-    // so pre-resolve through the shared resolver and hand it a direct URL). PDFs resolve lazily inside
-    // the document viewer via `resolveUrl`, so they don't need this.
-    const { data: crossProjectFileUrl } = useFetch(
-        () =>
-            crossProject && resolveUrl
-                ? resolveUrl(
-                      {
-                          id: object.id,
-                          title: object.name,
-                          fileName: object.content?.name || object.name,
-                          contentType: object.content?.type,
-                          sourcePath: object.content?.source,
-                      },
-                      'inline',
-                  ).catch(() => undefined)
-                : Promise.resolve(undefined),
-        [crossProject, object.id],
-    );
     const isImage = object?.metadata?.type === ContentNature.Image;
     const isVideo = object?.metadata?.type === ContentNature.Video;
     const isAudio = object?.metadata?.type === ContentNature.Audio;
@@ -846,10 +828,11 @@ function DataPanelContent({
             </div>
             {currentPanel === PanelView.Image && (
                 <div className={getPanelVisibility(true)}>
-                    <ImagePanel
-                        object={crossProject ? undefined : object}
-                        url={crossProject ? crossProjectFileUrl : undefined}
-                    />
+                    {crossProject ? (
+                        <CrossProjectImagePanel key={object.id} object={object} resolveUrl={resolveUrl} />
+                    ) : (
+                        <ImagePanel object={object} />
+                    )}
                 </div>
             )}
             {currentPanel === PanelView.Video && (
