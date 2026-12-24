@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ArtifactContentRenderer } from './ArtifactContentRenderer.js';
 import { externalImageHost } from './ExternalImageGate.js';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
 
@@ -107,6 +108,19 @@ describe('external images in markdown', () => {
             <MarkdownRenderer>{'[![Logo](/logo.png)](https://target.example)'}</MarkdownRenderer>,
         );
         expect(container.querySelector('a img')).not.toBeNull();
+    });
+
+    it('holds back an image whose URL is the text of an artifact, and loads an image artifact', () => {
+        const url = 'https://artifact.example/a.png?d=secret';
+        const { container, rerender } = renderMarkdown(
+            <ArtifactContentRenderer content={url} renderType="image" path="out/url.txt" contentType="text" />,
+        );
+        expect(container.querySelector('img')).toBeNull();
+        expect(screen.getByRole('button', { name: /artifact\.example/ })).toBeTruthy();
+
+        // For an image file, the content is the signed URL of the platform's own storage.
+        rerender(<ArtifactContentRenderer content={url} renderType="image" path="out/a.png" contentType="binary" />);
+        expect(container.querySelector('img')?.getAttribute('src')).toBe(url);
     });
 
     it('loads same-origin images directly', () => {

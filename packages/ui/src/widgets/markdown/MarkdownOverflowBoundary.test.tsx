@@ -17,6 +17,9 @@ afterEach(() => {
 // Deep enough to overflow inside the parser itself, before any plugin could measure the tree.
 const TOO_DEEP = `${'>'.repeat(20_000)} deep`;
 
+// What Firefox throws for a regular expression it cannot run.
+const internalError = Object.assign(new Error('regular expression too complex'), { name: 'InternalError' });
+
 describe('markdown nested too deeply to render', () => {
     it('shows the source instead of throwing', () => {
         const { container } = render(<MarkdownRenderer className="custom">{TOO_DEEP}</MarkdownRenderer>);
@@ -36,7 +39,7 @@ describe('markdown nested too deeply to render', () => {
         expect(container.querySelector('strong')?.textContent).toBe('fine');
     });
 
-    it.each([new Error('broken component'), new RangeError('Invalid time value')])(
+    it.each([new Error('broken component'), new RangeError('Invalid time value'), internalError])(
         'leaves %s to the boundary of the host',
         (error) => {
             const components = {

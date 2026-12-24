@@ -13,9 +13,8 @@ interface MarkdownOverflowBoundaryState {
 }
 
 function isStackOverflow(error: unknown): boolean {
-    // Chrome and Safari throw a RangeError ("Maximum call stack size exceeded"); Firefox throws an InternalError ("too much recursion").
-    if (!(error instanceof Error)) return false;
-    return (error instanceof RangeError && /call stack/i.test(error.message)) || error.name === 'InternalError';
+    // "Maximum call stack size exceeded" in Chrome and Safari, "too much recursion" in Firefox.
+    return error instanceof Error && /call stack|recursion/i.test(error.message);
 }
 
 /**

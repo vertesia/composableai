@@ -11,10 +11,19 @@ import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
 import { VegaLiteChart } from '../../features/agent/chat/VegaLiteChart';
 import { useCodeBlockContext } from './CodeBlockContext';
 import { CodeBlockErrorBoundary, CodeBlockPlaceholder } from './CodeBlockPlaceholder';
+import { ExternalImageGate } from './ExternalImageGate';
 
 // Render type mapping
 export type ExpandRenderType =
-    'chart' | 'vega-lite' | 'table' | 'markdown' | 'fusion-fragment' | 'mockup' | 'code' | 'image' | 'auto';
+    | 'chart'
+    | 'vega-lite'
+    | 'table'
+    | 'markdown'
+    | 'fusion-fragment'
+    | 'mockup'
+    | 'code'
+    | 'image'
+    | 'auto';
 
 export interface ArtifactContentRendererProps {
     /** The fetched content (parsed JSON or string) */
@@ -260,13 +269,24 @@ function MockupRenderer({ content }: { content: unknown }): ReactElement {
 }
 
 /**
- * Image renderer
+ * Image renderer. The content of an image file is the signed URL of our own storage; any other content is text
+ * that the agent wrote, so an image of another host waits for the user.
  */
-function ImageRenderer({ content, path }: { content: unknown; path: string }): ReactElement {
+function ImageRenderer({
+    content,
+    path,
+    contentType,
+}: Pick<ArtifactContentRendererProps, 'content' | 'path' | 'contentType'>): ReactElement {
     const url = typeof content === 'string' ? content : '';
     const alt = path.split('/').pop() || 'Artifact image';
 
-    return <img src={url} alt={alt} className="max-w-full h-auto rounded" loading="lazy" />;
+    const image = <img src={url} alt={alt} className="max-w-full h-auto rounded" loading="lazy" />;
+    if (contentType === 'binary') return image;
+    return (
+        <ExternalImageGate src={url} alt={alt}>
+            {image}
+        </ExternalImageGate>
+    );
 }
 
 /**
@@ -388,7 +408,7 @@ export function ArtifactContentRenderer({
         case 'image':
             return (
                 <CodeBlockErrorBoundary type="image" fallbackCode={path}>
-                    <ImageRenderer content={content} path={path} />
+                    <ImageRenderer content={content} path={path} contentType={contentType} />
                 </CodeBlockErrorBoundary>
             );
         default:
