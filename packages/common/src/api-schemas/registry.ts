@@ -3422,6 +3422,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CopyFileResponse',
     'DeleteFileResult',
     'FileBucketResponse',
+    'FileListItem',
     'FileListResponse',
     'FileMetadataResponse',
     'FileMetadataUpdateResult',

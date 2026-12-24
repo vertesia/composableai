@@ -35154,7 +35154,8 @@
     },
     "required": [
       "path"
-    ]
+    ],
+    "additionalProperties": false
   },
   "FileListResponse": {
     "type": "object",

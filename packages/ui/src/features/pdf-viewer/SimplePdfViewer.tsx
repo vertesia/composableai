@@ -3,7 +3,7 @@ import { Button, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Maximize2, X } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BrowserFileScope } from '../document-viewer/useBrowserFileUrl.js';
 import { PdfPageSlider } from './PdfPageSlider';
 
@@ -45,6 +45,11 @@ export function SimplePdfViewer({
     const [pdfUrlLoading, setPdfUrlLoading] = useState(!url);
     const [pageCount, setPageCount] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    // Read when a download fails, so a new callback does not download the PDF again.
+    const latestOnLoadError = useRef(onLoadError);
+    useLayoutEffect(() => {
+        latestOnLoadError.current = onLoadError;
+    });
 
     useEffect(() => {
         if (goTo) setCurrentPage(goTo.page);
@@ -76,8 +81,9 @@ export function SimplePdfViewer({
             .then((resolved) => {
                 if (active) setPdfUrl(resolved);
             })
-            .catch((err) => {
+            .catch((err: unknown) => {
                 console.error('Failed to get PDF URL:', err);
+                if (active) latestOnLoadError.current?.(err instanceof Error ? err : new Error(String(err)));
             })
             .finally(() => {
                 if (active) setPdfUrlLoading(false);
