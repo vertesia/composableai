@@ -25,6 +25,8 @@ interface PdfPageSliderProps {
     onChange: (pageNumber: number) => void;
     /** Callback when actual page count is determined from the PDF */
     onPageCountChange?: (pageCount: number) => void;
+    /** Called when the PDF cannot be opened */
+    onLoadError?: (error: Error) => void;
     /** Additional CSS class names */
     className?: string;
     /** Compact mode reduces padding and navigation bar heights */
@@ -47,6 +49,7 @@ export function PdfPageSlider({
     currentPage,
     onChange,
     onPageCountChange,
+    onLoadError,
     className,
     compact = false,
     headerExtra,
@@ -185,11 +188,35 @@ export function PdfPageSlider({
         }
     }, [zoom, currentPage]);
 
-    // When itemHeight changes (after zoom), perform the pending scroll
+    // Entering or leaving compact mode (fullscreen) changes the item height twice: once for the new padding, then once
+    // for the new width. Keep the current page at the top through every step, until the user scrolls or navigates.
+    const pinnedPageRef = useRef<number | null>(null);
+    const prevCompactRef = useRef(compact);
+    useEffect(() => {
+        if (prevCompactRef.current !== compact) {
+            prevCompactRef.current = compact;
+            pinnedPageRef.current = currentPage;
+            isProgrammaticScrollRef.current = true;
+        }
+    }, [compact, currentPage]);
+
+    // When itemHeight changes (after zoom, resize or a compact change), perform the pending scroll
     useEffect(() => {
         const container = scrollContainerRef.current;
-        const pendingScroll = pendingZoomScrollRef.current;
+        const pinnedPage = pinnedPageRef.current;
+        if (pinnedPage !== null && container && itemHeight) {
+            pendingZoomScrollRef.current = null;
+            isProgrammaticScrollRef.current = true;
+            requestAnimationFrame(() => {
+                container.scrollTo({ top: (pinnedPage - 1) * itemHeight, behavior: 'instant' });
+                requestAnimationFrame(() => {
+                    isProgrammaticScrollRef.current = false;
+                });
+            });
+            return;
+        }
 
+        const pendingScroll = pendingZoomScrollRef.current;
         if (pendingScroll && container && itemHeight) {
             pendingZoomScrollRef.current = null;
 
@@ -244,6 +271,7 @@ export function PdfPageSlider({
         // Only scroll if the page actually changed (user navigation)
         if (prevPageRef.current !== currentPage) {
             prevPageRef.current = currentPage;
+            pinnedPageRef.current = null;
 
             // Mark as programmatic scroll to avoid triggering onChange
             isProgrammaticScrollRef.current = true;
@@ -270,6 +298,7 @@ export function PdfPageSlider({
         const handleScroll = () => {
             // Skip if this is a programmatic scroll
             if (isProgrammaticScrollRef.current) return;
+            pinnedPageRef.current = null;
 
             // Debounce scroll updates
             if (scrollDebounceTimer) clearTimeout(scrollDebounceTimer);
@@ -345,6 +374,7 @@ export function PdfPageSlider({
                     thumbnailWidth={thumbnailWidth}
                     onPageSelect={onChange}
                     onPageCountChange={onPageCountChange}
+                    onLoadError={onLoadError}
                     scrollContainerRef={scrollContainerRef}
                     onAspectRatioChange={setAspectRatio}
                     onItemHeightChange={setItemHeight}

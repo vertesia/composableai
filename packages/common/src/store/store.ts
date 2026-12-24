@@ -783,6 +783,8 @@ export type AbortUploadSessionResponse = Wire.AbortUploadSessionResponse;
 
 export type FileBucketResponse = Wire.FileBucketResponse;
 
+export type FileListItem = Wire.FileListItem;
+
 export type FileListResponse = Wire.FileListResponse;
 
 export type FileMetadataQuery = Wire.FileMetadataQuery;

@@ -1,4 +1,5 @@
 import type { VertesiaClient } from '@vertesia/client';
+import type { FileListItem } from '@vertesia/common';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 // ---------------------------------------------------------------------------
@@ -113,6 +114,11 @@ export interface UseArtifactsResult {
     totalCount: number;
     /** Number of system files currently hidden (0 when `showSystem` is true). */
     systemHiddenCount: number;
+    /**
+     * A token per run-relative path that changes when the file is rewritten, from the latest listing. Empty when
+     * the server sends none.
+     */
+    versions: Record<string, string>;
     isLoading: boolean;
     error: string | null;
     refresh: () => void;
@@ -125,6 +131,7 @@ export function useArtifacts(
     showSystem = false,
 ): UseArtifactsResult {
     const [allFiles, setAllFiles] = useState<string[]>([]);
+    const [versions, setVersions] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [manualRefreshKey, setManualRefreshKey] = useState(0);
@@ -138,16 +145,28 @@ export function useArtifacts(
         setError(null);
 
         try {
-            const paths = await client.files.listArtifacts(runId);
+            // `list` rather than `listArtifacts`, which drops the versions: every client has it.
+            const listing = await client.files.list(`agents/${runId}/`);
             if (fetchId !== fetchIdRef.current) return; // stale
 
-            const relatives = paths.map((p) => stripToRelativePath(p, runId)).filter((p) => !!p);
+            const relatives: string[] = [];
+            const relativeVersions: Record<string, string> = {};
+            // An older server sends only the paths.
+            const items: FileListItem[] = listing.items ?? listing.files.map((path) => ({ path }));
+            for (const { path, version } of items) {
+                const relative = stripToRelativePath(path, runId);
+                if (!relative) continue;
+                relatives.push(relative);
+                if (version) relativeVersions[relative] = version;
+            }
 
             setAllFiles(relatives);
+            setVersions(relativeVersions);
         } catch (err) {
             if (fetchId !== fetchIdRef.current) return;
             setError(err instanceof Error ? err.message : 'Failed to list artifacts');
             setAllFiles([]);
+            setVersions({});
         } finally {
             if (fetchId === fetchIdRef.current) {
                 setIsLoading(false);
@@ -172,5 +191,5 @@ export function useArtifacts(
         setManualRefreshKey((k) => k + 1);
     }, []);
 
-    return { tree, flatFiles, totalCount: allFiles.length, systemHiddenCount, isLoading, error, refresh };
+    return { tree, flatFiles, totalCount: allFiles.length, systemHiddenCount, versions, isLoading, error, refresh };
 }

@@ -446,6 +446,7 @@
     "auth.tenant.viaIdp": "عبر {{idp}}",
     "auth.tenant.viaIdpFallback": "موفر الهوية الخاص بك",
     "auth.termsOfService": "شروط الخدمة",
+    "documentViewer.failedToOpen": "تعذّر فتح {{fileName}}",
     "errors.somethingWentWrong": "عذراً، حدث خطأ ما...",
     "errors.teamNotifiedLine1": "تم إبلاغ فريقنا وسيعمل بسرعة على حل المشكلة.",
     "errors.teamNotifiedLine2": "إذا كنت ترغب في التصعيد أو التواصل معنا، يرجى مراسلتنا على",

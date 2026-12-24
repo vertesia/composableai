@@ -90,7 +90,7 @@ interface TextPanelProps {
 
 interface OfficePdfPreviewPanelProps {
     object: ContentObject;
-    pdfRendition?: { content?: { source?: string } };
+    pdfRendition?: { content?: { source?: string; etag?: string } };
     officePdfUrl?: string;
     converters: UniversalDocumentConverter[];
     officePdfConverting: boolean;
@@ -1287,6 +1287,7 @@ function PdfPreviewPanel({
         fileName: object.content?.name || object.name,
         contentType: object.content?.type,
         sourcePath: object.content?.source,
+        version: object.content?.etag,
     };
 
     return (
@@ -1334,6 +1335,7 @@ function OfficePdfPreviewPanel({
             fileName: `${object.name || 'document'}.pdf`,
             contentType: 'application/pdf',
             sourcePath: pdfRendition.content.source,
+            version: pdfRendition.content.etag,
         };
 
         return (
@@ -1365,6 +1367,7 @@ function OfficePdfPreviewPanel({
         fileName: object.content?.name || object.name,
         contentType: object.content?.type,
         sourcePath: object.content?.source,
+        version: object.content?.etag,
     };
 
     return (

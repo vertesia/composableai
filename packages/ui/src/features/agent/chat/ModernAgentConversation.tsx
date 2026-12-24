@@ -2883,11 +2883,17 @@ function ModernAgentConversationInner({
         setIsPdfModalOpen(false);
     };
 
-    // Artifact refresh key — bumps when tool calls complete or conversation finishes,
-    // which is when new artifacts are most likely to appear.
+    // Artifact refresh key — bumps when tool calls complete and at the end of each turn, which is when new or
+    // rewritten artifacts are most likely to appear. The turn end also covers a tool whose completion has no text.
     const artifactRefreshKey = useMemo(() => {
         return messages.filter((m) => {
-            if (m.type === AgentMessageType.COMPLETE) return true;
+            if (
+                m.type === AgentMessageType.COMPLETE ||
+                m.type === AgentMessageType.IDLE ||
+                m.type === AgentMessageType.REQUEST_INPUT
+            ) {
+                return true;
+            }
             if (m.type === AgentMessageType.THOUGHT) {
                 const details = m.details as Record<string, unknown> | undefined;
                 return details?.tool_status === 'completed';
