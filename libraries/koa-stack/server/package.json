@@ -32,7 +32,7 @@
         "koa": "^3.3.1"
     },
     "devDependencies": {
-        "@types/koa": "^3.0.3",
+        "@types/koa": "^3.0.6",
         "@vertesia/tsconfig": "workspace:*",
         "typescript": "catalog:"
     },
