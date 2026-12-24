@@ -544,6 +544,13 @@ export interface StreamingChunkDetails {
     is_final: boolean;
     /** Activity ID for deduplication with final THOUGHT/ANSWER message */
     activity_id?: string;
+    /** Scope in which `streaming_id` is unique */
+    streaming_id_scope?: 'workflow_run' | 'workstream';
+    /**
+     * True on the last chunk of an attempt that failed: drop every chunk received with this `streaming_id`.
+     * A retry streams the whole text again under a new `streaming_id`.
+     */
+    is_discarded?: boolean;
 }
 
 // ============================================

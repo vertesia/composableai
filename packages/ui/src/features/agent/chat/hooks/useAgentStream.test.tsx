@@ -973,6 +973,59 @@ describe('useAgentStream', () => {
         });
     });
 
+    it('drops the text of a failed attempt when the server discards its stream', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages = vi.fn<
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
+        >(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        const sendChunk = (text: string, streamingId: string, details = {}) =>
+            act(() => {
+                onStreamMessage?.({
+                    ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, text),
+                    details: {
+                        streaming_id: streamingId,
+                        streaming_id_scope: 'workflow_run',
+                        activity_id: 'activity-7',
+                        is_final: false,
+                        ...details,
+                    },
+                });
+            });
+
+        sendChunk('partial', 'attempt-1');
+        await waitFor(() => {
+            expect(result.current.streamingMessages.get('attempt-1')?.text).toBe('partial');
+        });
+
+        sendChunk('', 'attempt-1', { is_final: true, is_discarded: true });
+        await waitFor(() => {
+            expect(result.current.streamingMessages.size).toBe(0);
+        });
+
+        sendChunk('retry', 'attempt-2');
+        await waitFor(() => {
+            expect([...result.current.streamingMessages.keys()]).toEqual(['attempt-2']);
+        });
+
+        // A chunk discarded before it was ever flushed must not come back with the next flush.
+        sendChunk('late', 'attempt-3');
+        sendChunk('', 'attempt-3', { is_final: true, is_discarded: true });
+        sendChunk(' text', 'attempt-2');
+        await waitFor(() => {
+            expect(result.current.streamingMessages.get('attempt-2')?.text).toBe('retry text');
+        });
+        expect([...result.current.streamingMessages.keys()]).toEqual(['attempt-2']);
+    });
+
     it('shows a stored chunk of the first history without forwarding it as a new message', async () => {
         const chunk = {
             ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'from history'),

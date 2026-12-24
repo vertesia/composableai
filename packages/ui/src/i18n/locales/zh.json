@@ -467,6 +467,7 @@
     "login.terminal.upgradeThenRetry": "然后重新运行登录命令。您可以关闭此页面，并停止终端中正在等待的命令。",
     "login.terminal.upgradeTitle": "升级 Vertesia CLI",
     "login.userMenu": "用户菜单",
+    "markdown.loadExternalImage": "从 {{host}} 加载图片",
     "mcpConnections.activateAria": "为此对话启用 {{name}}",
     "mcpConnections.apiKey": "API 密钥",
     "mcpConnections.checkingStatus": "正在检查状态",

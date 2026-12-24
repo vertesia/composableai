@@ -309,6 +309,20 @@ export function useAgentStream(
         streamingFlushScheduled.current = null;
     }, []);
 
+    const dropStreams = useCallback((keys: string[]) => {
+        for (const key of keys) {
+            pendingStreamingChunks.current.delete(key);
+        }
+        setStreamingMessages((prev) => {
+            const next = new Map(prev);
+            let changed = false;
+            for (const key of keys) {
+                changed = next.delete(key) || changed;
+            }
+            return changed ? next : prev;
+        });
+    }, []);
+
     // Update isCompleted when messages change
     useEffect(() => {
         setIsCompleted(!isInProgress(messages));
@@ -423,6 +437,11 @@ export function useAgentStream(
                         const streamKey = getStreamingChunkKey(message);
                         if (!streamKey) return;
 
+                        if (details.is_discarded) {
+                            dropStreams([streamKey]);
+                            return;
+                        }
+
                         // Accumulate chunks in the ref (no state update yet)
                         const current = pendingStreamingChunks.current.get(streamKey) || {
                             text: '',
@@ -480,19 +499,7 @@ export function useAgentStream(
                     // When THOUGHT or ANSWER arrives, remove matching live streaming content.
                     if (message.type === AgentMessageType.THOUGHT || message.type === AgentMessageType.ANSWER) {
                         const replacementKeys = getStreamingReplacementKeys(message);
-                        if (replacementKeys.length > 0) {
-                            for (const key of replacementKeys) {
-                                pendingStreamingChunks.current.delete(key);
-                            }
-                            setStreamingMessages((prev) => {
-                                const next = new Map(prev);
-                                let changed = false;
-                                for (const key of replacementKeys) {
-                                    changed = next.delete(key) || changed;
-                                }
-                                return changed ? next : prev;
-                            });
-                        }
+                        if (replacementKeys.length > 0) dropStreams(replacementKeys);
                     }
 
                     // On COMPLETE or IDLE, flush any pending chunks
@@ -610,7 +617,7 @@ export function useAgentStream(
                 debugFlashTimeout.current = null;
             }
         };
-    }, [agentRunId, streamNonce, client.agents, flushStreamingChunks, cancelScheduledStreamingFlush]);
+    }, [agentRunId, streamNonce, client.agents, flushStreamingChunks, cancelScheduledStreamingFlush, dropStreams]);
 
     // Flush pending streaming chunks when tab becomes visible.
     useEffect(() => {

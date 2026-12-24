@@ -1413,6 +1413,13 @@ export const AgentMessageDetailsSchema = z
         streaming_id_scope: z.enum(['workflow_run', 'workstream']).optional(),
         chunk_index: z.number().optional(),
         is_final: z.boolean().optional(),
+        is_discarded: z
+            .boolean()
+            .meta({
+                description:
+                    'True on the last chunk of an attempt that failed: drop every chunk received with this streaming_id.',
+            })
+            .optional(),
         _optimistic: z.boolean().optional(),
         _messageId: z.string().optional(),
         _deliveryStatus: z.enum(['sending', 'received', 'consumed', 'failed']).optional(),

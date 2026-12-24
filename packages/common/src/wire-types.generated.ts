@@ -11587,6 +11587,7 @@ export type AgentMessageDetails = {
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
     chunk_index?: number | undefined;
     is_final?: boolean | undefined;
+    is_discarded?: boolean | undefined;
     _optimistic?: boolean | undefined;
     _messageId?: string | undefined;
     _deliveryStatus?: 'sending' | 'received' | 'consumed' | 'failed' | undefined;

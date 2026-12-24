@@ -467,6 +467,7 @@
     "login.terminal.upgradeThenRetry": "Führen Sie danach Ihren Anmeldebefehl erneut aus. Sie können diese Seite schließen und den wartenden Befehl in Ihrem Terminal beenden.",
     "login.terminal.upgradeTitle": "Vertesia CLI aktualisieren",
     "login.userMenu": "Benutzermenü",
+    "markdown.loadExternalImage": "Bild von {{host}} laden",
     "mcpConnections.activateAria": "{{name}} für diese Unterhaltung aktivieren",
     "mcpConnections.apiKey": "API-Schlüssel",
     "mcpConnections.checkingStatus": "Status wird geprüft",

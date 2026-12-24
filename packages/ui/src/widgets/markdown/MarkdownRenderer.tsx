@@ -14,9 +14,11 @@ import { createDefaultCodeBlockHandlers, ExpandCodeBlockHandler, isExpandLanguag
 import { MarkdownFigure } from './MarkdownFigure';
 import { MarkdownImage, type MarkdownImageProps } from './MarkdownImage';
 import { MarkdownLink, type MarkdownLinkProps } from './MarkdownLink';
+import { MarkdownOverflowBoundary } from './MarkdownOverflowBoundary';
 import { normalizeCustomSchemeLinks } from './normalizeCustomSchemeLinks';
 import { normalizeDirectives } from './normalizeDirectives';
 import { maskMathDelimiters, preprocessMathDelimiters } from './preprocessMathDelimiters';
+import { rehypeLinkedExternalImages } from './rehypeLinkedExternalImages';
 import { rehypeOrderedListMarkerWidth } from './rehypeOrderedListMarkerWidth';
 import { rehypeTableCellWrapping } from './rehypeTableCellWrapping';
 import { remarkDirectiveHandler } from './remarkDirectiveHandler';
@@ -33,7 +35,11 @@ type RehypePlugin = RehypePluginList[number];
 // node. Currency is escaped to `\$` by `preprocessMathDelimiters` (or masked by
 // `maskMathDelimiters`), so it does not match.
 const MATH_DELIMITER_REGEX = /(?:^|[^\\])\$/;
-const BASE_REHYPE_PLUGINS: RehypePluginList = [rehypeOrderedListMarkerWidth, rehypeTableCellWrapping];
+const BASE_REHYPE_PLUGINS: RehypePluginList = [
+    rehypeLinkedExternalImages,
+    rehypeOrderedListMarkerWidth,
+    rehypeTableCellWrapping,
+];
 
 let rehypeKatex: RehypePlugin | undefined;
 let rehypeKatexPromise: Promise<RehypePlugin> | undefined;
@@ -387,15 +393,17 @@ export function MarkdownRenderer({
             onProposalSubmit={onProposalSubmit}
             MarkdownRenderer={MarkdownRenderer}
         >
-            <Markdown
-                remarkPlugins={remarkPluginsArray}
-                rehypePlugins={rehypePluginsArray}
-                remarkRehypeOptions={remarkRehypeOptions}
-                components={componentsWithOverrides}
-                urlTransform={customUrlTransform}
-            >
-                {normalizedMarkdown}
-            </Markdown>
+            <MarkdownOverflowBoundary source={children}>
+                <Markdown
+                    remarkPlugins={remarkPluginsArray}
+                    rehypePlugins={rehypePluginsArray}
+                    remarkRehypeOptions={remarkRehypeOptions}
+                    components={componentsWithOverrides}
+                    urlTransform={customUrlTransform}
+                >
+                    {normalizedMarkdown}
+                </Markdown>
+            </MarkdownOverflowBoundary>
         </CodeBlockHandlerProvider>
     );
 

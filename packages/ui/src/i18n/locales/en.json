@@ -777,6 +777,7 @@
     "login.terminal.upgradeThenRetry": "Then run your sign-in command again. You can close this page and stop the command waiting in your terminal.",
     "login.terminal.upgradeTitle": "Upgrade the Vertesia CLI",
     "login.userMenu": "User menu",
+    "markdown.loadExternalImage": "Load image from {{host}}",
     "mcpConnections.activateAria": "Activate {{name}} for this conversation",
     "mcpConnections.apiKey": "API key",
     "mcpConnections.checkingStatus": "Checking status",
