@@ -11,7 +11,10 @@ describe('useArtifacts', () => {
     it('keys the listed versions by run-relative path', async () => {
         const client = clientListing({
             files: ['bucket/agents/run-1/out/report.pdf', 'bucket/agents/run-1/notes.md'],
-            items: [{ path: 'bucket/agents/run-1/out/report.pdf', version: '17' }, { path: 'bucket/agents/run-1/notes.md' }],
+            items: [
+                { path: 'bucket/agents/run-1/out/report.pdf', version: '17' },
+                { path: 'bucket/agents/run-1/notes.md' },
+            ],
         });
 
         const { result } = renderHook(() => useArtifacts(client, 'run-1'));

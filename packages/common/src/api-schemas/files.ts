@@ -50,11 +50,14 @@ export const FileMetadataUpdateResultSchema = z
 export const FileListItemSchema = z
     .strictObject({
         path: z.string(),
-        version: z.string().optional().meta({
-            description:
-                'A token that changes when the file is rewritten (its storage generation or ETag). ' +
-                'Compare it only for equality.',
-        }),
+        version: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'A token that changes when the file is rewritten (its storage generation or ETag). ' +
+                    'Compare it only for equality.',
+            }),
     })
     .meta({ id: 'FileListItem' });
 
