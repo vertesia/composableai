@@ -418,6 +418,7 @@
     "auth.tenant.viaIdp": "über {{idp}}",
     "auth.tenant.viaIdpFallback": "Ihr Identitätsanbieter",
     "auth.termsOfService": "Nutzungsbedingungen",
+    "documentViewer.failedToOpen": "{{fileName}} konnte nicht geöffnet werden",
     "errors.somethingWentWrong": "Entschuldigung, etwas ist schiefgelaufen...",
     "errors.teamNotifiedLine1": "Unser Team wurde benachrichtigt und arbeitet schnell an einer Lösung.",
     "errors.teamNotifiedLine2": "Wenn Sie eskalieren oder uns einfach kontaktieren möchten, senden Sie uns bitte eine E-Mail an",

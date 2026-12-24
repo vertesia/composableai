@@ -4843,6 +4843,7 @@ interface Checks {
         W.FileBucketResponse,
         z.infer<typeof import('./api-schemas/files.js').FileBucketResponseSchema>
     >;
+    FileListItem: Same<W.FileListItem, z.infer<typeof import('./api-schemas/files.js').FileListItemSchema>>;
     FileListResponse: Same<W.FileListResponse, z.infer<typeof import('./api-schemas/files.js').FileListResponseSchema>>;
     FileMetadataQuery: Same<
         W.FileMetadataQuery,
@@ -8056,6 +8057,10 @@ interface Checks {
     'component:FileBucketResponse': Same<
         W.ApiComponentTypes['FileBucketResponse'],
         z.infer<typeof import('./api-schemas/files.js').FileBucketResponseSchema>
+    >;
+    'component:FileListItem': Same<
+        W.ApiComponentTypes['FileListItem'],
+        z.infer<typeof import('./api-schemas/files.js').FileListItemSchema>
     >;
     'component:FileListResponse': Same<
         W.ApiComponentTypes['FileListResponse'],
@@ -14059,6 +14064,7 @@ const checks: Checks = {
     AbortUploadSessionPayload: true,
     AbortUploadSessionResponse: true,
     FileBucketResponse: true,
+    FileListItem: true,
     FileListResponse: true,
     FileMetadataQuery: true,
     FileListQuery: true,
@@ -14910,6 +14916,7 @@ const checks: Checks = {
     'component:CopyFileResponse': true,
     'component:DeleteFileResult': true,
     'component:FileBucketResponse': true,
+    'component:FileListItem': true,
     'component:FileListResponse': true,
     'component:FileMetadataResponse': true,
     'component:FileMetadataUpdateResult': true,
@@ -16089,6 +16096,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3330);
+        expect(Object.keys(checks)).toHaveLength(3332);
     });
 });

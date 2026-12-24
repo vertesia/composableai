@@ -493,6 +493,7 @@
     "auth.tenant.viaIdp": "via {{idp}}",
     "auth.tenant.viaIdpFallback": "your identity provider",
     "auth.termsOfService": "Terms of Service",
+    "documentViewer.failedToOpen": "Failed to open {{fileName}}",
     "errors.somethingWentWrong": "Sorry, something went wrong...",
     "errors.teamNotifiedLine1": "Our team has been notified and will be quickly working on resolving it.",
     "errors.teamNotifiedLine2": "If you'd like to escalate or simply contact us, please email us at",

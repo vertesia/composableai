@@ -418,6 +418,7 @@
     "auth.tenant.viaIdp": "透過 {{idp}}",
     "auth.tenant.viaIdpFallback": "您的身分提供者",
     "auth.termsOfService": "服務條款",
+    "documentViewer.failedToOpen": "無法開啟 {{fileName}}",
     "errors.somethingWentWrong": "抱歉，出了點問題...",
     "errors.teamNotifiedLine1": "我們的團隊已收到通知，將儘快解決。",
     "errors.teamNotifiedLine2": "如果您想反映問題或聯繫我們，請發送郵件至",

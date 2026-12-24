@@ -1,11 +1,21 @@
 import { Badge, Button, cn } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer, type MarkdownRendererProps, XMLViewer } from '@vertesia/ui/widgets';
 import { AlertCircleIcon, FileIcon, ImageIcon, Loader2Icon } from 'lucide-react';
-import { type ComponentType, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+    type ComponentType,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { SvgFrame } from '../media-viewer/SvgFrame.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
-import { useBrowserFileUrl } from './useBrowserFileUrl.js';
+import { BrowserFileScope, isInMemoryUrl } from './useBrowserFileUrl.js';
 
 export type UniversalDocumentRenditionTarget = 'pdf' | 'markdown' | 'text' | 'image';
 
@@ -17,6 +27,11 @@ export interface UniversalDocumentSource {
     url?: string;
     sourcePath?: string;
     content?: string;
+    /**
+     * The version of the file, such as its etag. A new value loads the file again, even at the same `url` or
+     * `sourcePath`.
+     */
+    version?: string;
     artifact?: {
         runId: string;
         path: string;
@@ -355,25 +370,12 @@ function TsxRenderDetails({ metadata }: { metadata?: TsxRenderMetadata }) {
 
 function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewerContext }) {
     const { client } = useUserSession();
-    const artifact = context.source.artifact;
-    const sourcePath = artifact?.path || context.source.sourcePath;
-    const artifactMode = !!artifact;
+    const runId = context.source.artifact?.runId;
+    const sourcePath = context.source.artifact?.path || context.source.sourcePath;
     const code = context.content || '';
     const [state, setState] = useState<TsxSandboxPreviewState>({ isLoading: false });
 
-    const browserFileUrl = useBrowserFileUrl(client.files, sourcePath);
-    const getRelatedUrl = useCallback(
-        async (path: string, disposition: 'inline' | 'attachment') => {
-            if (artifact) {
-                const result = await client.files.getArtifactDownloadUrl(artifact.runId, path, disposition);
-                return browserFileUrl(result);
-            }
-            const result = await client.files.getDownloadUrl(path, fileNameFromPath(path), disposition);
-            return browserFileUrl(result);
-        },
-        [artifact, browserFileUrl, client],
-    );
-
+    // Keyed on the run and path, not on the source object: a rerender of the viewer must not download them again.
     useEffect(() => {
         if (!sourcePath) {
             setState({ isLoading: false, previewError: 'No source path is available for this TSX artifact.' });
@@ -382,8 +384,16 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
         const currentSourcePath: string = sourcePath;
 
         let cancelled = false;
+        const files = new BrowserFileScope(client.files);
         const pngPath = replaceExtension(currentSourcePath, '.png');
         const metadataPath = replaceExtension(currentSourcePath, '.render.json');
+
+        async function getRelatedUrl(path: string) {
+            const result = runId
+                ? await client.files.getArtifactDownloadUrl(runId, path, 'inline')
+                : await client.files.getDownloadUrl(path, fileNameFromPath(path), 'inline');
+            return files.resolve(result);
+        }
 
         async function loadPreview() {
             setState({ isLoading: true });
@@ -393,13 +403,13 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
             let imagePath = pngPath;
 
             try {
-                const metadataUrl = await getRelatedUrl(metadataPath, 'inline');
+                const metadataUrl = await getRelatedUrl(metadataPath);
                 metadata = parseTsxRenderMetadata(await fetchText(metadataUrl, fileNameFromPath(metadataPath)));
                 imagePath = resolveScreenshotPath({
                     metadata,
                     sourcePath: currentSourcePath,
                     fallbackPath: pngPath,
-                    artifactMode,
+                    artifactMode: !!runId,
                 });
             } catch (err: unknown) {
                 metadataError = err instanceof Error ? err.message : 'Render metadata is not available';
@@ -408,7 +418,7 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
             let imageUrl: string | undefined;
             let previewError: string | undefined;
             try {
-                imageUrl = await getRelatedUrl(imagePath, 'inline');
+                imageUrl = await getRelatedUrl(imagePath);
             } catch (err: unknown) {
                 previewError = err instanceof Error ? err.message : 'Sandbox render image is not available';
             }
@@ -427,8 +437,9 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
         void loadPreview();
         return () => {
             cancelled = true;
+            files.dispose();
         };
-    }, [artifactMode, getRelatedUrl, sourcePath]);
+    }, [client, runId, sourcePath]);
 
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -488,6 +499,73 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
     );
 }
 
+/**
+ * A signed URL that a renderer fails to open this soon after it was resolved has not expired: a new one would fail
+ * the same way.
+ */
+const MIN_URL_AGE_FOR_REFRESH_MS = 60_000;
+
+type LoadPlan =
+    | { kind: 'rendition'; converter?: UniversalDocumentConverter }
+    | { kind: 'text' }
+    | { kind: 'url' }
+    | { kind: 'none' };
+
+/** What the viewer loads for a source, decided from the source alone and not from what an earlier load returned. */
+function getLoadPlan(
+    context: UniversalDocumentViewerContext,
+    renderers: UniversalDocumentRenderer[],
+    converters: UniversalDocumentConverter[],
+    hasCreateRendition: boolean,
+): LoadPlan {
+    if (renderers.some((renderer) => renderer.canRender(context))) return { kind: 'none' };
+    if (!context.url) {
+        const converterContext: UniversalDocumentConverterContext = {
+            source: context.source,
+            fileName: context.fileName,
+            extension: context.extension,
+            contentType: context.source.contentType,
+            target: 'pdf',
+        };
+        const converter = converters.find((item) => item.target === 'pdf' && item.canConvert(converterContext));
+        if (converter || (hasCreateRendition && canUsePdfRendition(context))) return { kind: 'rendition', converter };
+    }
+    if (isSvg(context) || isMarkdown(context) || isHtml(context) || isXml(context) || isCodeOrText(context)) {
+        return { kind: 'text' };
+    }
+    if (isPdf(context) || isImage(context)) return { kind: 'url' };
+    return { kind: 'none' };
+}
+
+/**
+ * The values that decide what the viewer loads. Callers build a new source object and resolver on every render, so
+ * only a change of one of these loads the document again. JSON keeps empty text (`""`) apart from no text (`null`),
+ * which means "fetch the file".
+ */
+function getLoadKey(source: UniversalDocumentSource, fileName: string, plan: LoadPlan): string {
+    return JSON.stringify([
+        plan.kind,
+        plan.kind === 'rendition' ? (plan.converter?.id ?? null) : null,
+        source.id ?? null,
+        fileName,
+        source.fileName ?? null,
+        source.contentType ?? null,
+        source.url ?? null,
+        source.sourcePath ?? null,
+        source.artifact?.runId ?? null,
+        source.artifact?.path ?? null,
+        source.version ?? null,
+        source.content ?? null,
+    ]);
+}
+
+interface ResolvedUrl {
+    url: string;
+    at: number;
+    /** Whether resolving again can return a new URL: not for a URL the caller gave as it is. */
+    refreshable: boolean;
+}
+
 export function UniversalDocumentViewer({
     source,
     className,
@@ -502,185 +580,201 @@ export function UniversalDocumentViewer({
     onDownload,
 }: UniversalDocumentViewerProps) {
     const { client } = useUserSession();
-    const fileName = useMemo(() => getFileName(source), [source]);
-    const extension = useMemo(() => getExtension(fileName), [fileName]);
-    const [url, setUrl] = useState(source.url);
+    const { t } = useUITranslation();
+    const fileName = getFileName(source);
+    const extension = getExtension(fileName);
+    const [refreshKey, setRefreshKey] = useState(0);
+    const reload = useCallback(() => setRefreshKey((key) => key + 1), []);
+    const resolved = useRef<ResolvedUrl | undefined>(undefined);
+
+    const plan = getLoadPlan(
+        {
+            source,
+            fileName,
+            extension,
+            contentType: source.contentType,
+            url: source.url,
+            content: source.content,
+            isLoading: false,
+            error: null,
+            reload,
+        },
+        renderers,
+        converters,
+        !!createRendition,
+    );
+    const loadKey = getLoadKey(source, fileName, plan);
+    // A URL to load is not shown before its load: it may be a download ticket, which an element would request
+    // without the user's credential.
+    const [url, setUrl] = useState(plan.kind === 'url' ? undefined : source.url);
     const [content, setContent] = useState(source.content);
     const [rendition, setRendition] = useState<UniversalDocumentRendition | null>(null);
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(plan.kind !== 'none');
     const [error, setError] = useState<string | null>(null);
-    const [refreshKey, setRefreshKey] = useState(0);
-    const sourceKey = [
-        source.id,
-        source.title,
-        source.fileName,
-        source.contentType,
-        source.url,
-        source.sourcePath,
-        source.content,
-        source.artifact?.runId,
-        source.artifact?.path,
-    ].join('\0');
+    // Counts completed loads. A renderer starts again for each one, even when the new version has the same URL.
+    const [loadCount, setLoadCount] = useState(0);
 
-    const browserFileUrl = useBrowserFileUrl(client.files, sourceKey);
-    const defaultResolveUrl = useCallback(
-        async (currentSource: UniversalDocumentSource, disposition: 'inline' | 'attachment') => {
-            if (currentSource.url) return browserFileUrl({ url: currentSource.url });
+    // A load reads the props of the render that started it, but does not start again when only their identity changes.
+    const latest = useRef({ source, fileName, extension, plan, resolveUrl, loadText, createRendition });
+    useLayoutEffect(() => {
+        latest.current = { source, fileName, extension, plan, resolveUrl, loadText, createRendition };
+    });
+
+    useEffect(() => {
+        // A reload, or a renderer finding that its signed URL expired, loads the same key again.
+        void refreshKey;
+        void loadKey;
+        const {
+            source: currentSource,
+            fileName: currentFileName,
+            extension: currentExtension,
+            plan: currentPlan,
+            resolveUrl: customResolveUrl,
+            loadText: customLoadText,
+            createRendition: legacyCreateRendition,
+        } = latest.current;
+        let cancelled = false;
+        // Every file this load downloads is released when the next load replaces it, or when the viewer closes.
+        const files = new BrowserFileScope(client.files);
+        resolved.current = undefined;
+        setError(null);
+        setUrl(currentPlan.kind === 'url' ? undefined : currentSource.url);
+        setContent(currentSource.content);
+        setRendition(null);
+
+        async function resolveDocumentUrl(): Promise<string> {
+            // A custom resolver returns a bare URL, which may be a download ticket that only the client can fetch.
+            if (customResolveUrl) {
+                const resolvedUrl = (await customResolveUrl(currentSource, 'inline')) ?? '';
+                return files.resolve({ url: resolvedUrl, mime_type: currentSource.contentType });
+            }
+            if (currentSource.url) return files.resolve({ url: currentSource.url });
             if (currentSource.artifact) {
                 const result = await client.files.getArtifactDownloadUrl(
                     currentSource.artifact.runId,
                     currentSource.artifact.path,
-                    disposition,
+                    'inline',
                 );
-                return browserFileUrl(result);
+                return files.resolve(result);
             }
             if (currentSource.sourcePath) {
                 const result = await client.files.getDownloadUrl(
                     currentSource.sourcePath,
                     currentSource.fileName,
-                    disposition,
+                    'inline',
                 );
-                return browserFileUrl(result);
+                return files.resolve(result);
             }
             return '';
-        },
-        [browserFileUrl, client],
-    );
+        }
 
-    const resolveDocumentUrl = resolveUrl || defaultResolveUrl;
-
-    const defaultLoadText = useCallback(
-        async (currentSource: UniversalDocumentSource) => {
+        async function loadDocumentText(): Promise<string> {
+            if (customLoadText) return customLoadText(currentSource);
             if (currentSource.content !== undefined) return currentSource.content;
-            const resolvedUrl = await resolveDocumentUrl(currentSource, 'inline');
+            const resolvedUrl = await resolveDocumentUrl();
             if (!resolvedUrl) return '';
             const response = await fetch(resolvedUrl);
             if (!response.ok) {
                 throw new Error(`Failed to load ${getFileName(currentSource)}: ${response.statusText}`);
             }
             return response.text();
-        },
-        [resolveDocumentUrl],
-    );
+        }
 
-    const loadDocumentText = loadText || defaultLoadText;
-
-    const baseContext: UniversalDocumentViewerContext = {
-        source,
-        fileName,
-        extension,
-        contentType: source.contentType || rendition?.contentType,
-        url: rendition?.url || url,
-        content: rendition?.content || content,
-        isLoading,
-        error,
-        reload: () => setRefreshKey((key) => key + 1),
-    };
-
-    const selectedCustomRenderer = renderers.find((renderer) => renderer.canRender(baseContext));
-    const needsText =
-        !selectedCustomRenderer &&
-        (isSvg(baseContext) ||
-            isMarkdown(baseContext) ||
-            isHtml(baseContext) ||
-            isXml(baseContext) ||
-            isCodeOrText(baseContext));
-    const needsUrl = !selectedCustomRenderer && !isSvg(baseContext) && (isPdf(baseContext) || isImage(baseContext));
-    const converterContext: UniversalDocumentConverterContext = {
-        source,
-        fileName,
-        extension,
-        contentType: source.contentType,
-        target: 'pdf',
-    };
-    const selectedConverter =
-        !selectedCustomRenderer && !baseContext.url
-            ? converters.find((converter) => converter.target === 'pdf' && converter.canConvert(converterContext))
-            : undefined;
-    const needsPdfRendition =
-        !selectedCustomRenderer &&
-        !baseContext.url &&
-        (canUsePdfRendition(baseContext) || !!selectedConverter) &&
-        (!!selectedConverter || !!createRendition);
-
-    useEffect(() => {
-        let cancelled = false;
-        // These values intentionally retrigger loading even when source object identity is stable.
-        void refreshKey;
-        void sourceKey;
-        const currentSource = source;
-        setError(null);
-        setUrl(currentSource.url);
-        setContent(currentSource.content);
-        setRendition(null);
+        function keepResolved(resolvedUrl: string, refreshable: boolean) {
+            resolved.current = { url: resolvedUrl, at: Date.now(), refreshable };
+        }
 
         async function load() {
-            if (!needsText && !needsUrl && !needsPdfRendition) return;
+            if (currentPlan.kind === 'none') {
+                // A load this one replaced may have left the viewer loading.
+                setIsLoading(false);
+                return;
+            }
             setIsLoading(true);
             try {
-                if (needsPdfRendition) {
-                    const result = selectedConverter
-                        ? await selectedConverter.convert({
+                if (currentPlan.kind === 'rendition') {
+                    const result = currentPlan.converter
+                        ? await currentPlan.converter.convert({
                               source: currentSource,
-                              fileName,
-                              extension,
+                              fileName: currentFileName,
+                              extension: currentExtension,
                               contentType: currentSource.contentType,
                               target: 'pdf',
                           })
-                        : await createRendition?.(currentSource, 'pdf');
-                    const resolved = result?.url
-                        ? { ...result, url: await browserFileUrl({ url: result.url }) }
-                        : result;
-                    if (!cancelled) setRendition(resolved ?? null);
+                        : await legacyCreateRendition?.(currentSource, 'pdf');
+                    const renditionUrl = result?.url ? await files.resolve({ url: result.url }) : undefined;
+                    if (cancelled) return;
+                    if (renditionUrl) keepResolved(renditionUrl, true);
+                    setRendition(result ? { ...result, url: renditionUrl ?? result.url } : null);
                     return;
                 }
 
-                if (needsText) {
-                    const result = await loadDocumentText(currentSource);
+                if (currentPlan.kind === 'text') {
+                    const result = await loadDocumentText();
                     if (!cancelled) setContent(result);
                     return;
                 }
 
-                if (needsUrl) {
-                    const result = await resolveDocumentUrl(currentSource, 'inline');
-                    if (!cancelled) setUrl(result);
-                }
+                const result = await resolveDocumentUrl();
+                if (cancelled) return;
+                keepResolved(result, !!customResolveUrl || !currentSource.url);
+                setUrl(result);
             } catch (err: unknown) {
                 if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load document');
             } finally {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled) {
+                    setIsLoading(false);
+                    setLoadCount((count) => count + 1);
+                }
             }
         }
 
         void load();
         return () => {
             cancelled = true;
+            files.dispose();
         };
-    }, [
-        browserFileUrl,
-        createRendition,
-        extension,
-        fileName,
-        loadDocumentText,
-        needsPdfRendition,
-        needsText,
-        needsUrl,
-        refreshKey,
-        resolveDocumentUrl,
-        selectedConverter,
-        source,
-        sourceKey,
-    ]);
+    }, [client, loadKey, refreshKey]);
 
+    /**
+     * A renderer could not open the URL. A signed URL expires (after about 15 minutes on GCS), and a renderer that
+     * mounts again later fetches it again: resolve a new one. Not for a file in memory, which does not expire, nor for
+     * a URL resolved moments ago: show the error and let the user retry.
+     */
+    const onRenderError = useCallback(
+        (failedUrl: string | undefined) => {
+            const current = resolved.current;
+            if (!current || current.url !== failedUrl) return;
+            resolved.current = undefined;
+            const expired =
+                current.refreshable &&
+                !isInMemoryUrl(failedUrl) &&
+                Date.now() - current.at >= MIN_URL_AGE_FOR_REFRESH_MS;
+            if (expired) reload();
+            else setError(t('documentViewer.failedToOpen', { fileName }));
+        },
+        [reload, fileName, t],
+    );
+
+    // With nothing to load, the source is what is shown, from the render where it changes: the state still holds the
+    // previous source until the load effect runs, and a renderer mounting with it would open that one.
+    const nothingToLoad = plan.kind === 'none';
     const context: UniversalDocumentViewerContext = {
-        ...baseContext,
-        url: rendition?.url || url,
-        content: rendition?.content || content,
+        source,
+        fileName,
+        extension,
+        url: nothingToLoad ? source.url : rendition?.url || url,
+        content: nothingToLoad ? source.content : rendition?.content || content,
         contentType: rendition?.contentType || source.contentType,
         isLoading,
         error,
+        reload,
     };
+    const selectedCustomRenderer = renderers.find((renderer) => renderer.canRender(context));
 
+    // A renderer starts again for each completed load. With nothing to load, it starts again for each new version of
+    // the source and each reload instead.
+    const bodyKey = nothingToLoad ? `${loadKey}:${refreshKey}` : `load:${loadCount}`;
     let body: ReactNode;
     if (isLoading) {
         body = (
@@ -702,13 +796,18 @@ export function UniversalDocumentViewer({
     } else if (selectedCustomRenderer) {
         body = renderWithCustomRenderer(selectedCustomRenderer, context);
     } else if ((isPdf(context) || rendition?.contentType === 'application/pdf') && context.url) {
-        body = <SimplePdfViewer url={context.url} className="h-full" />;
+        body = <SimplePdfViewer url={context.url} className="h-full" onLoadError={() => onRenderError(context.url)} />;
     } else if (isSvg(context) && context.content !== undefined) {
         body = <SvgDocumentPreview xml={context.content} fileName={fileName} />;
     } else if (isImage(context) && context.url) {
         body = (
             <div className="flex h-full min-h-0 items-center justify-center overflow-auto bg-muted/10 p-3">
-                <img src={context.url} alt={fileName} className="max-h-full max-w-full rounded-md object-contain" />
+                <img
+                    src={context.url}
+                    alt={fileName}
+                    className="max-h-full max-w-full rounded-md object-contain"
+                    onError={() => onRenderError(context.url)}
+                />
             </div>
         );
     } else if (isMarkdown(context)) {
@@ -738,7 +837,7 @@ export function UniversalDocumentViewer({
         body = <TsxSandboxRenderPreview context={context} />;
     } else if (isCodeOrText(context)) {
         body = <CodeViewer content={context.content} extension={extension} />;
-    } else if (canUsePdfRendition(context) && !selectedConverter && !createRendition) {
+    } else if (canUsePdfRendition(context) && plan.kind !== 'rendition') {
         body = <EmptyState message="This file needs a PDF rendition before it can be previewed." />;
     } else {
         body = <EmptyState message="Preview is not available for this file type." />;
@@ -763,7 +862,9 @@ export function UniversalDocumentViewer({
                     )}
                 </div>
             )}
-            <div className={cn('min-h-0 flex-1 overflow-auto', bodyClassName)}>{body}</div>
+            <div key={bodyKey} className={cn('min-h-0 flex-1 overflow-auto', bodyClassName)}>
+                {body}
+            </div>
         </div>
     );
 }

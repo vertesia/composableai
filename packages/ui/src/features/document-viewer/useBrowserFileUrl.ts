@@ -17,7 +17,45 @@ export async function fetchBrowserFile(files: FileReader, download: Download): P
     return blob.slice(0, blob.size, PASSIVE_MEDIA.test(type) ? type : 'application/octet-stream');
 }
 
-/** Resolve a ticket for an element that cannot send the user's Authorization header. */
+/** A URL held in this page's memory: it never expires, and fetching it again downloads nothing. */
+export function isInMemoryUrl(url: string | undefined): boolean {
+    return !!url && (url.startsWith('blob:') || url.startsWith('data:'));
+}
+
+/**
+ * The browser URLs of one load of a file. An element cannot send the user's Authorization header, so a download
+ * ticket is fetched by the client and shown from a blob URL; a signed URL is returned as it is.
+ *
+ * Dispose the scope when its load is replaced or its view closes: that releases every blob it made, and a download
+ * still in flight is released as soon as it arrives.
+ */
+export class BrowserFileScope {
+    private readonly urls = new Set<string>();
+    private disposed = false;
+
+    constructor(private readonly files: FileReader) {}
+
+    async resolve(download: Download): Promise<string> {
+        if (!download.authentication_required && !this.files.isAuthenticatedDownloadUrl?.(download.url))
+            return download.url;
+        const blob = await fetchBrowserFile(this.files, download);
+        if (this.disposed) throw new DOMException('Preview closed', 'AbortError');
+        const url = URL.createObjectURL(blob);
+        this.urls.add(url);
+        return url;
+    }
+
+    dispose() {
+        this.disposed = true;
+        for (const url of this.urls) URL.revokeObjectURL(url);
+        this.urls.clear();
+    }
+}
+
+/**
+ * Resolve tickets for an element whose source changes rarely: the blobs stay until `source` changes or the component
+ * unmounts. A view that may load the same file again gives each load its own `BrowserFileScope` instead.
+ */
 export function useBrowserFileUrl(files: FileReader, source: string | undefined) {
     // Keep the original source identity even when its next download uses a different ticket.
     const view = useMemo(() => ({ source, files, urls: new Set<string>(), active: true }), [source, files]);

@@ -4,7 +4,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Maximize2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
+import { BrowserFileScope } from '../document-viewer/useBrowserFileUrl.js';
 import { PdfPageSlider } from './PdfPageSlider';
 
 interface SimplePdfViewerProps {
@@ -20,6 +20,8 @@ interface SimplePdfViewerProps {
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
     /** Shows this page; every new object moves to its page again, even the page already shown. */
     goTo?: { page: number };
+    /** Called when the PDF cannot be opened, for example when its signed URL has expired. */
+    onLoadError?: (error: Error) => void;
 }
 
 /**
@@ -27,10 +29,17 @@ interface SimplePdfViewerProps {
  * Fetches the PDF URL from the content object and displays it using PdfThumbnailSlider.
  * Does not depend on any magic-pdf context.
  */
-export function SimplePdfViewer({ object, url, source, className, renderPageOverlay, goTo }: SimplePdfViewerProps) {
+export function SimplePdfViewer({
+    object,
+    url,
+    source,
+    className,
+    renderPageOverlay,
+    goTo,
+    onLoadError,
+}: SimplePdfViewerProps) {
     const { t } = useUITranslation();
     const { client } = useUserSession();
-    const browserFileUrl = useBrowserFileUrl(client.files, url ?? source ?? object?.content?.source);
     const [currentPage, setCurrentPage] = useState(1);
     const [pdfUrl, setPdfUrl] = useState<string>(url || '');
     const [pdfUrlLoading, setPdfUrlLoading] = useState(!url);
@@ -60,8 +69,10 @@ export function SimplePdfViewer({ object, url, source, className, renderPageOver
         setPdfUrlLoading(true);
         const download = url ? Promise.resolve({ url }) : client.files.getDownloadUrl(sourceToResolve ?? '');
         let active = true;
+        // The downloaded file is released when another one replaces it, or when the viewer closes.
+        const files = new BrowserFileScope(client.files);
         download
-            .then(browserFileUrl)
+            .then((result) => files.resolve(result))
             .then((resolved) => {
                 if (active) setPdfUrl(resolved);
             })
@@ -73,8 +84,9 @@ export function SimplePdfViewer({ object, url, source, className, renderPageOver
             });
         return () => {
             active = false;
+            files.dispose();
         };
-    }, [url, source, object?.content?.source, client, browserFileUrl]);
+    }, [url, source, object?.content?.source, client]);
 
     // Get initial page count from metadata, but actual count will be updated when PDF loads
     useEffect(() => {
@@ -105,11 +117,16 @@ export function SimplePdfViewer({ object, url, source, className, renderPageOver
         return <div className="flex items-center justify-center h-full text-muted">{t('pdf.noPdfAvailable')}</div>;
     }
 
-    // Fullscreen overlay
-    if (isFullscreen) {
-        return (
-            <div className="fixed inset-0 bg-background z-50 flex flex-col overflow-hidden">
-                {/* Header with close button */}
+    // The same slider in both layouts: opening fullscreen keeps the loaded PDF instead of fetching it again.
+    return (
+        <div
+            className={
+                isFullscreen
+                    ? 'fixed inset-0 bg-background z-50 flex flex-col overflow-hidden'
+                    : 'relative h-full flex flex-col'
+            }
+        >
+            {isFullscreen && (
                 <div className="flex h-9 items-center justify-end shrink-0 bg-sidebar px-2 border-b border-sidebar-border">
                     <Button
                         variant="ghost"
@@ -120,23 +137,7 @@ export function SimplePdfViewer({ object, url, source, className, renderPageOver
                         <X className="size-4" />
                     </Button>
                 </div>
-                {/* PDF viewer - min-h-0 allows flex child to shrink below content size */}
-                <PdfPageSlider
-                    pdfUrl={pdfUrl}
-                    pdfUrlLoading={pdfUrlLoading}
-                    pageCount={pageCount || 100}
-                    currentPage={currentPage}
-                    onChange={setCurrentPage}
-                    onPageCountChange={handlePageCountChange}
-                    className="flex-1 min-h-0"
-                    renderPageOverlay={renderPageOverlay}
-                />
-            </div>
-        );
-    }
-
-    return (
-        <div className="relative h-full flex flex-col">
+            )}
             <PdfPageSlider
                 pdfUrl={pdfUrl}
                 pdfUrlLoading={pdfUrlLoading}
@@ -144,19 +145,23 @@ export function SimplePdfViewer({ object, url, source, className, renderPageOver
                 currentPage={currentPage}
                 onChange={setCurrentPage}
                 onPageCountChange={handlePageCountChange}
-                className={className}
-                compact
+                onLoadError={onLoadError}
+                // min-h-0 lets the slider shrink below its content in the fullscreen column
+                className={isFullscreen ? 'flex-1 min-h-0' : className}
+                compact={!isFullscreen}
                 renderPageOverlay={renderPageOverlay}
                 headerExtra={
-                    <Button
-                        title={t('pdf.fullscreen')}
-                        tooltipPlacement="bottom"
-                        variant="unstyled"
-                        className="p-1 rounded cursor-pointer transition-colors text-muted hover:text-foreground hover:bg-muted"
-                        onClick={() => setIsFullscreen(true)}
-                    >
-                        <Maximize2 className="size-4" />
-                    </Button>
+                    isFullscreen ? undefined : (
+                        <Button
+                            title={t('pdf.fullscreen')}
+                            tooltipPlacement="bottom"
+                            variant="unstyled"
+                            className="p-1 rounded cursor-pointer transition-colors text-muted hover:text-foreground hover:bg-muted"
+                            onClick={() => setIsFullscreen(true)}
+                        >
+                            <Maximize2 className="size-4" />
+                        </Button>
+                    )
                 }
             />
         </div>

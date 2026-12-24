@@ -35141,6 +35141,21 @@
     ],
     "additionalProperties": false
   },
+  "FileListItem": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string"
+      },
+      "version": {
+        "type": "string",
+        "description": "A token that changes when the file is rewritten (its storage generation or ETag). Compare it only for equality."
+      }
+    },
+    "required": [
+      "path"
+    ]
+  },
   "FileListResponse": {
     "type": "object",
     "properties": {
@@ -35148,7 +35163,17 @@
         "type": "array",
         "items": {
           "type": "string"
-        }
+        },
+        "deprecated": true,
+        "x-deprecated-message": "Use items, which gives each path with its version.",
+        "description": "Deprecated: use items, which gives each path with its version. Kept for older clients."
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/FileListItem"
+        },
+        "description": "The listed files, each with its version. An older server omits it; read files then."
       }
     },
     "required": [

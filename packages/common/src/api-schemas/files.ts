@@ -47,9 +47,27 @@ export const FileMetadataUpdateResultSchema = z
     })
     .meta({ id: 'FileMetadataUpdateResult' });
 
+export const FileListItemSchema = z
+    .strictObject({
+        path: z.string(),
+        version: z.string().optional().meta({
+            description:
+                'A token that changes when the file is rewritten (its storage generation or ETag). ' +
+                'Compare it only for equality.',
+        }),
+    })
+    .meta({ id: 'FileListItem' });
+
 export const FileListResponseSchema = z
     .strictObject({
-        files: z.array(z.string()),
+        files: z.array(z.string()).meta({
+            description: 'Deprecated: use items, which gives each path with its version. Kept for older clients.',
+            deprecated: true,
+            'x-deprecated-message': 'Use items, which gives each path with its version.',
+        }),
+        items: z.array(FileListItemSchema).optional().meta({
+            description: 'The listed files, each with its version. An older server omits it; read files then.',
+        }),
     })
     .meta({ id: 'FileListResponse' });
 
