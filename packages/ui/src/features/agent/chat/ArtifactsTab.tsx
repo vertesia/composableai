@@ -211,6 +211,18 @@ function getArtifactContentType(path: string): string | undefined {
     }
 }
 
+/**
+ * The version of what a preview shows, from the listing: it changes when the file is rewritten, so the preview
+ * loads again then and only then. A TSX or JSX preview also shows the screenshot and render metadata written next to it.
+ * Without versions from the server it stays the same, and a reopened preview loads the current file.
+ */
+function getPreviewVersion(path: string, versions: Record<string, string>): string {
+    const sandboxed = /\.[jt]sx$/i.test(path);
+    const base = path.slice(0, -'.tsx'.length);
+    const paths = sandboxed ? [path, `${base}.render.json`, `${base}.png`] : [path];
+    return paths.map((p) => versions[p] ?? '').join(':');
+}
+
 // ---------------------------------------------------------------------------
 // Main tab component
 // ---------------------------------------------------------------------------
@@ -371,7 +383,7 @@ function ArtifactsTabComponent({
     const { t } = useUITranslation();
     const { client } = useUserSession();
     const [showSystem, setShowSystem] = useState(false);
-    const { tree, flatFiles, totalCount, systemHiddenCount, isLoading, error, refresh } = useArtifacts(
+    const { tree, flatFiles, totalCount, systemHiddenCount, versions, isLoading, error, refresh } = useArtifacts(
         client,
         runId,
         refreshKey,
@@ -427,6 +439,7 @@ function ArtifactsTabComponent({
                   title: previewPath.split('/').pop() || previewPath,
                   fileName: previewPath.split('/').pop() || previewPath,
                   contentType: getArtifactContentType(previewPath),
+                  version: getPreviewVersion(previewPath, versions),
                   artifact: {
                       runId,
                       path: previewPath,

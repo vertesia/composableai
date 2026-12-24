@@ -11049,8 +11049,13 @@ export type FileBucketResponse = {
     bucket: string;
     location?: string | undefined;
 };
+export type FileListItem = {
+    path: string;
+    version?: string | undefined;
+};
 export type FileListResponse = {
     files: string[];
+    items?: FileListItem[] | undefined;
 };
 export type FileMetadataQuery = {
     file: string;
@@ -14052,6 +14057,7 @@ export interface ApiComponentTypes {
     CopyFileResponse: CopyFileResponse;
     DeleteFileResult: DeleteFileResult;
     FileBucketResponse: FileBucketResponse;
+    FileListItem: FileListItem;
     FileListResponse: FileListResponse;
     FileMetadataResponse: FileMetadataResponse;
     FileMetadataUpdateResult: FileMetadataUpdateResult;

@@ -418,6 +418,7 @@
     "auth.tenant.viaIdp": "{{idp}} üzerinden",
     "auth.tenant.viaIdpFallback": "kimlik sağlayıcınız",
     "auth.termsOfService": "Hizmet Şartları",
+    "documentViewer.failedToOpen": "{{fileName}} açılamadı",
     "errors.somethingWentWrong": "Üzgünüz, bir şeyler ters gitti...",
     "errors.teamNotifiedLine1": "Ekibimiz bilgilendirildi ve sorunu hızla çözmeye çalışacaktır.",
     "errors.teamNotifiedLine2": "Konuyu iletmek veya bizimle iletişime geçmek isterseniz, lütfen bize şu adresten e-posta gönderin:",

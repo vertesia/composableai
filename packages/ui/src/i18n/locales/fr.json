@@ -420,6 +420,7 @@
     "auth.tenant.viaIdp": "via {{idp}}",
     "auth.tenant.viaIdpFallback": "votre fournisseur d'identité",
     "auth.termsOfService": "Conditions d'utilisation",
+    "documentViewer.failedToOpen": "Impossible d'ouvrir {{fileName}}",
     "errors.somethingWentWrong": "Désolé, une erreur est survenue...",
     "errors.teamNotifiedLine1": "Notre équipe a été informée et travaillera rapidement à la résolution du problème.",
     "errors.teamNotifiedLine2": "Si vous souhaitez escalader ou simplement nous contacter, veuillez nous envoyer un e-mail à",
