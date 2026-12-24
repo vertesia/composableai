@@ -103,6 +103,13 @@ describe('external images in markdown', () => {
         expect(screen.getByRole('link', { name: 'https://target.example' })).toBeTruthy();
     });
 
+    it('keeps the label of a link whose image has no text', () => {
+        renderMarkdown(
+            <MarkdownRenderer>{'[![](https://icon.example/a.png) Results](https://target.example)'}</MarkdownRenderer>,
+        );
+        expect(screen.getByRole('link', { name: 'Results' })).toBeTruthy();
+    });
+
     it('keeps a same-origin image inside its link', () => {
         const { container } = renderMarkdown(
             <MarkdownRenderer>{'[![Logo](/logo.png)](https://target.example)'}</MarkdownRenderer>,
