@@ -1,3 +1,5 @@
+import http2 from 'node:http2';
+import type { AddressInfo } from 'node:net';
 import { gzipSync } from 'node:zlib';
 import { LazyBody } from '@koa-stack/body';
 import Koa from 'koa';
@@ -69,5 +71,127 @@ describe('Malformed request bodies', () => {
             .expect(200);
 
         expect(res.text).toBe(text);
+    });
+});
+
+describe('Requests the client closed before the body was read', () => {
+    /** Koa app that waits for `ready` before reading the body, and records the status it ends with. */
+    function createRecordingApp(ready: (ctx: Koa.Context) => Promise<void>) {
+        const koa = new Koa();
+        LazyBody.install(koa);
+        const statuses: number[] = [];
+        let settled: () => void = () => undefined;
+        const done = new Promise<void>((resolve) => {
+            settled = resolve;
+        });
+        koa.use(async (ctx, next) => {
+            try {
+                await next();
+                statuses.push(ctx.status);
+            } catch (err: unknown) {
+                statuses.push((err as { status?: number }).status ?? 500);
+                throw err;
+            } finally {
+                settled();
+            }
+        });
+        koa.use(async (ctx) => {
+            await ready(ctx);
+            ctx.body = { data: (await ctx.payload).json };
+        });
+        koa.silent = true;
+        return { callback: koa.callback(), statuses, done };
+    }
+
+    function waitForAbort(ctx: Koa.Context) {
+        return new Promise<void>((resolve) => {
+            const req = ctx.req as { aborted?: boolean } & typeof ctx.req;
+            if (req.aborted) return resolve();
+            req.once('aborted', () => resolve());
+        });
+    }
+
+    const JSON_POST = {
+        ':method': 'POST',
+        ':path': '/',
+        'content-type': 'application/json',
+        'content-length': '7',
+    };
+
+    async function listen(server: http2.Http2Server) {
+        await new Promise<void>((resolve) => server.listen(0, resolve));
+        return `http://localhost:${(server.address() as AddressInfo).port}`;
+    }
+
+    test('an HTTP/2 stream reset by the client answers 499', async () => {
+        const app = createRecordingApp(waitForAbort);
+        const server = http2.createServer(app.callback);
+        const client = http2.connect(await listen(server));
+        try {
+            const stream = client.request(JSON_POST);
+            stream.on('error', () => undefined);
+            stream.end('{"a":1}');
+            setTimeout(() => stream.close(http2.constants.NGHTTP2_CANCEL), 50);
+            await app.done;
+            expect(app.statuses).toEqual([499]);
+        } finally {
+            client.close();
+            server.close();
+        }
+    });
+
+    test('an HTTP/2 request the client completes is read', async () => {
+        const app = createRecordingApp(async () => undefined);
+        const server = http2.createServer(app.callback);
+        const client = http2.connect(await listen(server));
+        try {
+            const stream = client.request(JSON_POST);
+            stream.setEncoding('utf8');
+            let body = '';
+            stream.on('data', (chunk: string) => {
+                body += chunk;
+            });
+            const ended = new Promise<void>((resolve) => stream.on('end', () => resolve()));
+            stream.end('{"a":1}');
+            await ended;
+            expect(JSON.parse(body)).toEqual({ data: { a: 1 } });
+            expect(app.statuses).toEqual([200]);
+        } finally {
+            client.close();
+            server.close();
+        }
+    });
+
+    test('an HTTP/1.1 request destroyed before the body was read answers 499', async () => {
+        const app = createRecordingApp(async (ctx) => {
+            ctx.req.destroy();
+        });
+        await request(app.callback)
+            .post('/')
+            .set('Content-Type', 'application/json')
+            .send('{"a":1}')
+            .catch(() => undefined);
+        await app.done;
+        expect(app.statuses).toEqual([499]);
+    });
+
+    test('an HTTP/2 body over the size limit keeps its 413 when the client also reset the stream', async () => {
+        const app = createRecordingApp(async (ctx) => {
+            ctx.requestBodyLimit = 2;
+            await waitForAbort(ctx);
+        });
+        const server = http2.createServer(app.callback);
+        const client = http2.connect(await listen(server));
+        try {
+            const stream = client.request(JSON_POST);
+            stream.on('error', () => undefined);
+            stream.end('{"a":1}');
+            setTimeout(() => stream.close(http2.constants.NGHTTP2_CANCEL), 50);
+            await app.done;
+            expect(app.statuses).toEqual([413]);
+        } finally {
+            client.close();
+            server.close();
+        }
     });
 });
