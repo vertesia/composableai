@@ -469,6 +469,7 @@
     "login.terminal.upgradeThenRetry": "Relancez ensuite votre commande de connexion. Vous pouvez fermer cette page et arrêter la commande en attente dans votre terminal.",
     "login.terminal.upgradeTitle": "Mettez à jour la CLI Vertesia",
     "login.userMenu": "Menu utilisateur",
+    "markdown.loadExternalImage": "Charger l'image depuis {{host}}",
     "mcpConnections.activateAria": "Activer {{name}} pour cette conversation",
     "mcpConnections.apiKey": "Clé API",
     "mcpConnections.checkingStatus": "Vérification",

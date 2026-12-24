@@ -14,6 +14,7 @@ import { createDefaultCodeBlockHandlers, ExpandCodeBlockHandler, isExpandLanguag
 import { MarkdownFigure } from './MarkdownFigure';
 import { MarkdownImage, type MarkdownImageProps } from './MarkdownImage';
 import { MarkdownLink, type MarkdownLinkProps } from './MarkdownLink';
+import { MarkdownOverflowBoundary } from './MarkdownOverflowBoundary';
 import { normalizeCustomSchemeLinks } from './normalizeCustomSchemeLinks';
 import { normalizeDirectives } from './normalizeDirectives';
 import { maskMathDelimiters, preprocessMathDelimiters } from './preprocessMathDelimiters';
@@ -387,15 +388,17 @@ export function MarkdownRenderer({
             onProposalSubmit={onProposalSubmit}
             MarkdownRenderer={MarkdownRenderer}
         >
-            <Markdown
-                remarkPlugins={remarkPluginsArray}
-                rehypePlugins={rehypePluginsArray}
-                remarkRehypeOptions={remarkRehypeOptions}
-                components={componentsWithOverrides}
-                urlTransform={customUrlTransform}
-            >
-                {normalizedMarkdown}
-            </Markdown>
+            <MarkdownOverflowBoundary source={children}>
+                <Markdown
+                    remarkPlugins={remarkPluginsArray}
+                    rehypePlugins={rehypePluginsArray}
+                    remarkRehypeOptions={remarkRehypeOptions}
+                    components={componentsWithOverrides}
+                    urlTransform={customUrlTransform}
+                >
+                    {normalizedMarkdown}
+                </Markdown>
+            </MarkdownOverflowBoundary>
         </CodeBlockHandlerProvider>
     );
 
