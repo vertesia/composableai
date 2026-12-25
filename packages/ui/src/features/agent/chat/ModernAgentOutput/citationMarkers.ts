@@ -74,6 +74,8 @@ export function citationOfHref(href: string | undefined, citations: AnswerCitati
     return Number.isInteger(index) ? citations?.[index] : undefined;
 }
 
+const EMPTY_CITATIONS: AnswerCitation[] = [];
+
 /**
  * The located citations the server attached to an answer or a completion (`details.citations`). A completion that
  * repeats the answer carries the same finalised text and citations. An answer with none (the citations could not be
@@ -82,5 +84,5 @@ export function citationOfHref(href: string | undefined, citations: AnswerCitati
 export function answerCitationsOf(message: AgentMessage): AnswerCitation[] | undefined {
     if (message.type !== AgentMessageType.ANSWER && message.type !== AgentMessageType.COMPLETE) return undefined;
     const citations = (message.details as { citations?: unknown } | undefined)?.citations;
-    return Array.isArray(citations) ? (citations as AnswerCitation[]) : [];
+    return Array.isArray(citations) ? (citations as AnswerCitation[]) : EMPTY_CITATIONS;
 }
