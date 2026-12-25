@@ -42,6 +42,7 @@
     "agent.backToDocuments": "Back to documents",
     "agent.backToMainAgent": "Back to main agent",
     "agent.batch": "Batch",
+    "agent.blockActions": "Block actions",
     "agent.blockMode": "Block mode",
     "agent.browserPreview": "Browser preview",
     "agent.browserScreenshot": "Browser screenshot",

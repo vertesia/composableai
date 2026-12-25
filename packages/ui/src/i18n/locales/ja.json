@@ -35,6 +35,7 @@
     "agent.backToDocuments": "ドキュメント一覧に戻る",
     "agent.backToMainAgent": "メインエージェントに戻る",
     "agent.batch": "バッチ",
+    "agent.blockActions": "ブロックの操作",
     "agent.browserPreview": "ブラウザプレビュー",
     "agent.browserScreenshot": "ブラウザのスクリーンショット",
     "agent.browserScreenshotPending": "ブラウザのスクリーンショットを待機中",

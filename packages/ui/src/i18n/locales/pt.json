@@ -36,6 +36,7 @@
     "agent.backToDocuments": "Voltar aos documentos",
     "agent.backToMainAgent": "Voltar ao agente principal",
     "agent.batch": "Lote",
+    "agent.blockActions": "Ações do bloco",
     "agent.browserPreview": "Prévia do navegador",
     "agent.browserScreenshot": "Captura de tela do navegador",
     "agent.browserScreenshotPending": "Aguardando captura de tela do navegador",

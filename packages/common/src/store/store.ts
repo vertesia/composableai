@@ -667,6 +667,11 @@ export interface GetRenditionParams {
     generate_if_missing?: boolean;
     sign_url?: boolean;
     block_on_generation?: boolean;
+    /**
+     * For a PDF rendered to an image format, ask for the first page only, as a thumbnail needs. Other content ignores
+     * it. A server that predates it answers with every page, the first page first.
+     */
+    first_page_only?: boolean;
 }
 
 export type GetRenditionResponse = Wire.GetRenditionResponse;

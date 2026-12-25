@@ -1,3 +1,4 @@
+import { ImageRenditionFormat } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ZenoClient } from './client.js';
 
@@ -83,5 +84,22 @@ describe('ObjectsApi.create idempotency keys', () => {
 
         expect(JSON.parse(keyed[0] ?? '{}')).toMatchObject({ idempotency_key: 'key-1' });
         expect(JSON.parse(plain[0] ?? '{}')).not.toHaveProperty('idempotency_key');
+    });
+});
+
+describe('ObjectsApi renditions', () => {
+    it('asks for the first page only when the caller does', async () => {
+        const urls: URL[] = [];
+        const client = new ZenoClient({
+            serverUrl: 'https://api.example.com',
+            fetch: vi.fn(async () => Response.json({ status: 'found', renditions: [] })),
+            onRequest: (request) => urls.push(new URL(request.url)),
+        });
+
+        await client.objects.getRendition('document-id', { format: ImageRenditionFormat.jpeg, first_page_only: true });
+        await client.objects.getRendition('document-id', { format: ImageRenditionFormat.jpeg });
+
+        expect(urls[0].searchParams.get('first_page_only')).toBe('true');
+        expect(urls[1].searchParams.has('first_page_only')).toBe(false);
     });
 });

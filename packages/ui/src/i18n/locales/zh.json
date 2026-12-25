@@ -35,6 +35,7 @@
     "agent.backToDocuments": "返回文档列表",
     "agent.backToMainAgent": "返回主代理",
     "agent.batch": "批次",
+    "agent.blockActions": "区块操作",
     "agent.browserPreview": "浏览器预览",
     "agent.browserScreenshot": "浏览器截图",
     "agent.browserScreenshotPending": "正在等待浏览器截图",

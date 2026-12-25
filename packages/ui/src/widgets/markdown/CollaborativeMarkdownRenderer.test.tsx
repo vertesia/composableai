@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Element } from 'hast';
+import type { HTMLAttributes } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/index.js';
 import {
@@ -28,6 +29,33 @@ function elementAt(start: number, end: number): Element {
             end: { line: 1, column: end + 1, offset: end },
         },
     };
+}
+
+function renderBlocks(markdown: string) {
+    return render(
+        <I18nProvider lng="en">
+            <CollaborativeMarkdownRenderer
+                resource={{ kind: 'store_document', document_id: 'document-1' }}
+                onAction={vi.fn()}
+            >
+                {markdown}
+            </CollaborativeMarkdownRenderer>
+        </I18nProvider>,
+    );
+}
+
+function blockForText(text: string): HTMLElement {
+    const block = screen.getByText(text).closest('[data-collaborative-block]');
+    if (!(block instanceof HTMLElement)) {
+        throw new Error(`Expected "${text}" to be inside a collaborative block`);
+    }
+    return block;
+}
+
+function hoverBlockForText(text: string): HTMLElement {
+    const block = blockForText(text);
+    fireEvent.mouseEnter(block);
+    return block;
 }
 
 describe('collaborative Markdown actions', () => {
@@ -112,8 +140,7 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        const selectedBlock = screen.getByText('Second paragraph.').parentElement;
-        if (!selectedBlock) throw new Error('Expected the paragraph to have a collaborative block parent');
+        const selectedBlock = hoverBlockForText('Second paragraph.');
         fireEvent.click(within(selectedBlock).getByRole('button', { name: 'Comment on selection' }));
         fireEvent.change(within(selectedBlock).getByRole('textbox'), {
             target: { value: 'Make this more specific.' },
@@ -179,8 +206,7 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        const selectedBlock = screen.getByText('Original paragraph.').parentElement;
-        if (!selectedBlock) throw new Error('Expected a collaborative block parent');
+        const selectedBlock = hoverBlockForText('Original paragraph.');
         fireEvent.click(within(selectedBlock).getByRole('button', { name: 'Comment on selection' }));
         fireEvent.change(within(selectedBlock).getByRole('textbox'), {
             target: { value: 'Keep this draft recoverable.' },
@@ -216,8 +242,7 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        const selectedBlock = screen.getByText('Keep this exact.').parentElement;
-        if (!selectedBlock) throw new Error('Expected the paragraph to have a collaborative block parent');
+        const selectedBlock = hoverBlockForText('Keep this exact.');
         fireEvent.click(within(selectedBlock).getByRole('button', { name: 'Comment on selection' }));
         fireEvent.change(within(selectedBlock).getByRole('textbox'), {
             target: { value: 'Add evidence.' },
@@ -253,8 +278,7 @@ describe('collaborative Markdown actions', () => {
         );
 
         expect(container.querySelectorAll('code')).toHaveLength(1);
-        const selectedBlock = screen.getByText(currency).parentElement;
-        if (!selectedBlock) throw new Error('Expected the paragraph to have a collaborative block parent');
+        const selectedBlock = hoverBlockForText(currency);
         fireEvent.click(within(selectedBlock).getByRole('button', { name: 'Comment on selection' }));
         fireEvent.change(within(selectedBlock).getByRole('textbox'), { target: { value: 'Check the sum.' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -303,7 +327,9 @@ describe('collaborative Markdown actions', () => {
         );
 
         expect(screen.queryByRole('button', { name: 'Edit selection' })).toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }));
+        const block = hoverBlockForText('Locked paragraph.');
+        expect(within(block).queryByRole('button', { name: 'Edit selection' })).toBeNull();
+        fireEvent.click(within(block).getByRole('button', { name: 'Comment on selection' }));
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Add supporting evidence.' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -330,7 +356,8 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'Comment on selection' }));
+        const block = hoverBlockForText('Editable paragraph.');
+        fireEvent.click(within(block).getByRole('button', { name: 'Comment on selection' }));
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Keep this draft.' } });
 
         view.rerender(
@@ -367,9 +394,10 @@ describe('collaborative Markdown actions', () => {
         );
 
         // One control set for the whole list, none per bullet.
-        expect(screen.getAllByRole('button', { name: 'Comment on selection' })).toHaveLength(1);
+        const listBlock = hoverBlockForText('First bullet');
+        expect(within(listBlock).getAllByRole('button', { name: 'Comment on selection' })).toHaveLength(1);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Edit selection' }));
+        fireEvent.click(within(listBlock).getByRole('button', { name: 'Edit selection' }));
         fireEvent.change(screen.getByRole('textbox'), {
             target: { value: '- First bullet\n- Second bullet\n- Third bullet' },
         });
@@ -406,7 +434,8 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        fireEvent.click(screen.getByRole('button', { name: 'Edit selection' }));
+        const block = hoverBlockForText('Original paragraph.');
+        fireEvent.click(within(block).getByRole('button', { name: 'Edit selection' }));
         const editor = await screen.findByRole('textbox');
         // Wait for the draft to hydrate, then select the whole paragraph and paste the replacement
         // in one operation — char-by-char typing races ProseMirror in jsdom and drops chars.
@@ -441,7 +470,10 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        await user.click(screen.getByRole('button', { name: 'Insert component after this block' }));
+        const block = hoverBlockForText('Original paragraph.');
+        await user.click(within(block).getByRole('button', { name: 'Insert component after this block' }));
+        // Leaving the block while the portaled dropdown menu is open must keep the menu mounted.
+        fireEvent.mouseLeave(block);
         await user.click(await screen.findByRole('menuitem', { name: 'Paragraph' }));
 
         // The lazy editor first renders a textarea with the same template text. Wait for
@@ -520,5 +552,154 @@ describe('collaborative Markdown actions', () => {
                 anchor: { ...shifted.anchor, prefix: undefined },
             }),
         ).toBeUndefined();
+    });
+
+    it('keeps idle DOM bounded and mounts block actions on hover', () => {
+        const doc = Array.from({ length: 50 }, (_, i) => `Idle paragraph ${i}.`).join('\n\n');
+        const { container } = render(
+            <I18nProvider lng="en">
+                <CollaborativeMarkdownRenderer
+                    resource={{ kind: 'store_document', document_id: 'document-idle' }}
+                    onAction={vi.fn()}
+                >
+                    {doc}
+                </CollaborativeMarkdownRenderer>
+            </I18nProvider>,
+        );
+
+        // Idle blocks do not eagerly mount per-block toolbars, tooltips, or dropdowns: only a named tab stop.
+        expect(screen.getAllByRole('button')).toHaveLength(50);
+        expect(screen.getAllByRole('button', { name: 'Block actions' })).toHaveLength(50);
+        // 1 md-content root + 50 block wrappers + 50 paragraphs + 50 tab stops = 151 DOM elements.
+        expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(160);
+
+        const firstBlock = hoverBlockForText('Idle paragraph 0.');
+        for (const name of ['Comment on selection', 'Edit selection', 'Insert component after this block']) {
+            expect(within(firstBlock).getByRole('button', { name })).toBeDefined();
+        }
+        expect(within(firstBlock).queryByRole('button', { name: 'Block actions' })).toBeNull();
+
+        fireEvent.mouseLeave(firstBlock);
+        expect(screen.getAllByRole('button')).toHaveLength(50);
+    });
+
+    it('gives every tab stop an accessible name and walks the block actions in both directions', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.\n\nSecond paragraph.');
+        const names = ['Comment on selection', 'Edit selection', 'Insert component after this block'];
+        const focusedAction = () => {
+            const focused = document.activeElement as HTMLElement;
+            const block = focused.closest('[data-collaborative-block]');
+            return `${block?.querySelector('p')?.textContent} ${focused.getAttribute('aria-label')}`;
+        };
+        const expected = ['First paragraph.', 'Second paragraph.'].flatMap((text) =>
+            names.map((name) => `${text} ${name}`),
+        );
+
+        const forwards: string[] = [];
+        for (let i = 0; i < expected.length; i++) {
+            await user.tab();
+            forwards.push(focusedAction());
+        }
+        expect(forwards).toEqual(expected);
+        // Focus is past the first block, so its toolbar is unmounted again.
+        await waitFor(() => expect(screen.getAllByRole('button', { name: 'Comment on selection' })).toHaveLength(1));
+
+        const backwards = [focusedAction()];
+        for (let i = 1; i < expected.length; i++) {
+            await user.tab({ shift: true });
+            backwards.push(focusedAction());
+        }
+        expect(backwards).toEqual([...expected].reverse());
+
+        await user.tab({ shift: true });
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('does not make the block itself focusable, so clicking its text does not pin the toolbar', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.\n\nSecond paragraph.');
+        const block = blockForText('First paragraph.');
+        expect(block.hasAttribute('tabindex')).toBe(false);
+
+        await user.click(screen.getByText('First paragraph.'));
+        expect(document.activeElement).toBe(document.body);
+        await user.hover(screen.getByText('Second paragraph.'));
+        expect(within(block).queryByRole('button', { name: 'Comment on selection' })).toBeNull();
+    });
+
+    it('leaves the visibility of the toolbar to the browser hover and focus state', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.');
+        const block = hoverBlockForText('First paragraph.');
+        const toolbar = () =>
+            within(block).getByRole('button', { name: 'Comment on selection' }).parentElement as HTMLElement;
+        const isHiddenWhenIdle = () =>
+            toolbar().classList.contains('opacity-0') && toolbar().classList.contains('pointer-events-none');
+        expect(isHiddenWhenIdle()).toBe(true);
+
+        // Selected: always visible.
+        await user.click(within(block).getByRole('button', { name: 'Comment on selection' }));
+        expect(isHiddenWhenIdle()).toBe(false);
+
+        // Cancel removes the button under the pointer. No leave or blur event follows, and nothing keeps it visible.
+        await user.click(screen.getByRole('button', { name: /cancel/i }));
+        expect(isHiddenWhenIdle()).toBe(true);
+    });
+
+    it('returns focus to the insert button when its menu closes', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.');
+        await user.tab();
+        await user.tab();
+        await user.tab();
+        const insert = screen.getByRole('button', { name: 'Insert component after this block' });
+        expect(document.activeElement).toBe(insert);
+        await user.keyboard('{Enter}');
+        expect(await screen.findByRole('menuitem', { name: 'Paragraph' })).toBeDefined();
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(document.activeElement).toBe(insert));
+    });
+
+    it('isolates activeEditing updates so clicking Edit on 1 of 200 blocks does not re-render untouched blocks', () => {
+        const doc = Array.from({ length: 200 }, (_, i) => `Paragraph number ${i}.`).join('\n\n');
+        const renderCounts = new Map<string, number>();
+
+        function TrackedParagraph({ children, ...rest }: HTMLAttributes<HTMLParagraphElement>) {
+            const key = String(children);
+            renderCounts.set(key, (renderCounts.get(key) ?? 0) + 1);
+            return <p {...rest}>{children}</p>;
+        }
+
+        const components = { p: TrackedParagraph };
+
+        render(
+            <I18nProvider lng="en">
+                <CollaborativeMarkdownRenderer
+                    resource={{ kind: 'store_document', document_id: 'document-200' }}
+                    components={components}
+                    onAction={vi.fn()}
+                >
+                    {doc}
+                </CollaborativeMarkdownRenderer>
+            </I18nProvider>,
+        );
+
+        expect(renderCounts.size).toBe(200);
+        const beforeCounts = new Map(renderCounts);
+
+        const targetBlock = hoverBlockForText('Paragraph number 42.');
+        fireEvent.click(within(targetBlock).getByRole('button', { name: 'Edit selection' }));
+
+        // None of the other 199 paragraphs should have re-rendered when block 42 entered edit mode.
+        let rerenderedUntouched = 0;
+        for (let i = 0; i < 200; i++) {
+            if (i === 42) continue;
+            const key = `Paragraph number ${i}.`;
+            if ((renderCounts.get(key) ?? 0) !== (beforeCounts.get(key) ?? 0)) {
+                rerenderedUntouched++;
+            }
+        }
+        expect(rerenderedUntouched).toBe(0);
     });
 });
