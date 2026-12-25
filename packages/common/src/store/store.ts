@@ -553,6 +553,12 @@ export interface ContentObjectItem<T = JSONObject> extends BaseObject {
     score?: number;
 
     /**
+     * Optional location pointers (page, section, sheet, or timecode) where semantic sequence
+     * search matched, ordered by relevance (bookmarks only — never text snippets).
+     */
+    matched_locations?: SearchMatchLocation[];
+
+    /**
      * Computed per-request: the current user's effective permissions on this object.
      */
     user_permissions?: ContentObjectUserPermissions;
@@ -573,6 +579,10 @@ export function getContentTypeRefId(type: ContentObjectTypeRef): string {
 }
 
 export type ContentObjectTypeRef = Wire.ContentObjectTypeRef;
+
+export type SearchMatchLocationType = Wire.SearchMatchLocationType;
+
+export type SearchMatchLocation = Wire.SearchMatchLocation;
 
 export type ComplexSearchPayload = Wire.ComplexSearchPayload;
 

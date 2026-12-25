@@ -34660,6 +34660,17 @@
         "minimum": 1,
         "maximum": 100,
         "description": "Number of blocks to return, best first. Default 20."
+      },
+      "pages": {
+        "minItems": 1,
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "description": "Optional 1-based page numbers to focus on (for example from search matched_locations). Omit to search all pages."
       }
     },
     "required": [
@@ -39669,6 +39680,60 @@
   "ContentObjectApiTypeRef": {
     "$ref": "#/components/schemas/ContentObjectTypeRef"
   },
+  "SearchMatchLocationType": {
+    "type": "string",
+    "enum": [
+      "page",
+      "section",
+      "sheet",
+      "timecode"
+    ],
+    "description": "Kind of structural unit where a semantic sequence match occurred."
+  },
+  "SearchMatchLocation": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "$ref": "#/components/schemas/SearchMatchLocationType"
+      },
+      "number": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "1-based sequence number within the document (page, section, sheet, or timecode window)."
+      },
+      "label": {
+        "type": "string",
+        "description": "Optional structural label such as a section heading or worksheet name (never body text snippets)."
+      },
+      "line_start": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Optional 1-based inclusive start line in extracted text (for section matches)."
+      },
+      "line_end": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Optional 1-based inclusive end line in extracted text (for section matches)."
+      },
+      "start_sec": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Optional start timestamp in seconds (for audio/video timecode matches)."
+      },
+      "end_sec": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Optional end timestamp in seconds (for audio/video timecode matches)."
+      }
+    },
+    "required": [
+      "type",
+      "number"
+    ]
+  },
   "ContentObjectApiRevision": {
     "type": "object",
     "properties": {
@@ -39786,6 +39851,13 @@
       },
       "score": {
         "type": "number"
+      },
+      "matched_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SearchMatchLocation"
+        },
+        "description": "Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets."
       },
       "user_permissions": {
         "$ref": "#/components/schemas/ContentObjectUserPermissions"
@@ -39975,6 +40047,13 @@
       "score": {
         "type": "number"
       },
+      "matched_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SearchMatchLocation"
+        },
+        "description": "Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets."
+      },
       "user_permissions": {
         "$ref": "#/components/schemas/ContentObjectUserPermissions"
       },
@@ -40156,6 +40235,13 @@
       },
       "score": {
         "type": "number"
+      },
+      "matched_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SearchMatchLocation"
+        },
+        "description": "Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets."
       },
       "user_permissions": {
         "$ref": "#/components/schemas/ContentObjectUserPermissions"

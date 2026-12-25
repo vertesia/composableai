@@ -2044,6 +2044,8 @@ const CONTENT_OBJECT_SCHEMAS = {
     CreateContentObjectPayload: ContentSchemas.CreateContentObjectPayloadSchema,
     UpdateContentObjectPayload: ContentSchemas.UpdateContentObjectPayloadSchema,
     ContentObjectApiTypeRef: ContentSchemas.ContentObjectApiTypeRefSchema,
+    SearchMatchLocationType: ContentSchemas.SearchMatchLocationTypeSchema,
+    SearchMatchLocation: ContentSchemas.SearchMatchLocationSchema,
     ContentObjectApiResponse: ContentSchemas.ContentObjectApiResponseSchema,
     ProjectedContentObjectApiResponse: ContentSchemas.ProjectedContentObjectApiResponseSchema,
     ProjectedContentObjectApiResponseArray: ContentSchemas.ProjectedContentObjectApiResponseArraySchema,
