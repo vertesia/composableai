@@ -516,3 +516,13 @@ describe('agent run internals config', () => {
         );
     });
 });
+
+describe('agent signal API contract', () => {
+    // The body is open on purpose: a server older than a signal field accepts it and passes it on.
+    it('accepts a user message with and without application context', () => {
+        const message = { message: 'Summarize this.', client_message_id: 'msg-1', metadata: { id: 'msg-1' } };
+        const context = [{ description: 'Page', value: '/orders/42' }];
+        expect(validateApiRequest('SignalAgentPayload', message).valid).toBe(true);
+        expect(validateApiRequest('SignalAgentPayload', { ...message, context }).valid).toBe(true);
+    });
+});

@@ -1,7 +1,29 @@
 import type { ReasoningEffort } from '@llumiverse/common';
 
+/**
+ * Largest {@link UserInputSignal.context} a message may carry: the UTF-8 bytes of its JSON. A larger context is
+ * dropped, never truncated, and the message is delivered without it.
+ */
+export const USER_INPUT_CONTEXT_MAX_BYTES = 8 * 1024;
+
+/** One fact about the state of the application a message was sent from, such as the page that is open. */
+export interface UserInputContextItem {
+    /** What the value is, for the model: "Page the user is viewing". */
+    description: string;
+    value: string;
+}
+
 export interface UserInputSignal {
     message: string;
+    /**
+     * State of the application when the message was sent. The model reads it next to the message, marked as
+     * application data and not as the user's words, and the latest one replaces those before it. It never starts a
+     * turn, answers a question or approves a tool call. An empty list says that nothing before it holds anymore.
+     *
+     * The chat does not show it, but it is not secret: it is stored with the conversation and visible in the
+     * internals of the run. Limited to {@link USER_INPUT_CONTEXT_MAX_BYTES}.
+     */
+    context?: UserInputContextItem[];
     /**
      * Client-generated id used to correlate a UserInput signal with the
      * persisted QUESTION message emitted by the workflow.
