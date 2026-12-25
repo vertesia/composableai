@@ -4023,6 +4023,10 @@ interface Checks {
         W.StreamAgentRunQuery,
         z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunQuerySchema>
     >;
+    StreamAgentRunDetailsQuery: Same<
+        W.StreamAgentRunDetailsQuery,
+        z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunDetailsQuerySchema>
+    >;
     AgentRunDetailsQuery: Same<
         W.AgentRunDetailsQuery,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunDetailsQuerySchema>
@@ -10687,6 +10691,10 @@ interface Checks {
         W.ApiComponentTypes['StreamAgentRunQuery'],
         z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunQuerySchema>
     >;
+    'component:StreamAgentRunDetailsQuery': Same<
+        W.ApiComponentTypes['StreamAgentRunDetailsQuery'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunDetailsQuerySchema>
+    >;
     'component:UpdateAgentRunStatusPayload': Same<
         W.ApiComponentTypes['UpdateAgentRunStatusPayload'],
         z.infer<typeof import('./api-schemas/agent-runs.js').UpdateAgentRunStatusPayloadSchema>
@@ -13860,6 +13868,7 @@ const checks: Checks = {
     AgentRunUpdatesResponse: true,
     AgentRunUpdatesQuery: true,
     StreamAgentRunQuery: true,
+    StreamAgentRunDetailsQuery: true,
     AgentRunDetailsQuery: true,
     AgentRunArtifactsQuery: true,
     AgentRunArtifactUploadHeaders: true,
@@ -15590,6 +15599,7 @@ const checks: Checks = {
     'component:AgentRunUpdatesQuery': true,
     'component:SearchAgentRunsQuery': true,
     'component:StreamAgentRunQuery': true,
+    'component:StreamAgentRunDetailsQuery': true,
     'component:UpdateAgentRunStatusPayload': true,
     'component:AgentRunFeedbackRating': true,
     'component:AgentRunFeedbackReasonCode': true,
@@ -16116,6 +16126,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3336);
+        expect(Object.keys(checks)).toHaveLength(3338);
     });
 });
