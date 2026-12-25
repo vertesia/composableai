@@ -1132,6 +1132,50 @@ export const ExportPropertiesPayloadSchema = z
         ),
     });
 
+export const SearchMatchLocationTypeSchema = z.enum(['page', 'section', 'sheet', 'timecode']).meta({
+    id: 'SearchMatchLocationType',
+    description: 'Kind of structural unit where a semantic sequence match occurred.',
+});
+
+export const SearchMatchLocationSchema = z
+    .strictObject({
+        type: SearchMatchLocationTypeSchema,
+        number: z.number().int().positive().meta({
+            description: '1-based sequence number within the document (page, section, sheet, or timecode window).',
+        }),
+        label: z
+            .string()
+            .max(160)
+            .meta({
+                description:
+                    'Optional structural label such as a section heading or worksheet name (never body text snippets).',
+            })
+            .optional(),
+        line_start: z
+            .number()
+            .int()
+            .positive()
+            .meta({ description: 'Optional 1-based inclusive start line in extracted text (for section matches).' })
+            .optional(),
+        line_end: z
+            .number()
+            .int()
+            .positive()
+            .meta({ description: 'Optional 1-based inclusive end line in extracted text (for section matches).' })
+            .optional(),
+        start_sec: z
+            .number()
+            .nonnegative()
+            .meta({ description: 'Optional start timestamp in seconds (for audio/video timecode matches).' })
+            .optional(),
+        end_sec: z
+            .number()
+            .nonnegative()
+            .meta({ description: 'Optional end timestamp in seconds (for audio/video timecode matches).' })
+            .optional(),
+    })
+    .meta({ id: 'SearchMatchLocation' });
+
 export const ContentObjectApiResponseSchema = z
     .strictObject({
         id: z.string().meta({ description: 'Unique identifier for the object' }),
@@ -1161,6 +1205,13 @@ export const ContentObjectApiResponseSchema = z
         is_deleted: z.boolean().optional(),
         is_locked: z.boolean().optional(),
         score: z.number().optional(),
+        matched_locations: z
+            .array(SearchMatchLocationSchema)
+            .meta({
+                description:
+                    'Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets.',
+            })
+            .optional(),
         user_permissions: ContentObjectUserPermissionsSchema.optional(),
         searchTypeResult: z
             .array(
@@ -1258,6 +1309,13 @@ export const ContentObjectItemApiResponseSchema = z
         is_deleted: z.boolean().optional(),
         is_locked: z.boolean().optional(),
         score: z.number().optional(),
+        matched_locations: z
+            .array(SearchMatchLocationSchema)
+            .meta({
+                description:
+                    'Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets.',
+            })
+            .optional(),
         user_permissions: ContentObjectUserPermissionsSchema.optional(),
         searchTypeResult: z
             .array(
