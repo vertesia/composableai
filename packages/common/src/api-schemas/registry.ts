@@ -2922,6 +2922,10 @@ const STS_SCHEMAS = {
     IssueTokenRequest: StsSchemas.IssueTokenRequestSchema,
     IssueTokenResponse: StsSchemas.IssueTokenResponseSchema,
     IssueTokenForbiddenResponse: StsSchemas.IssueTokenForbiddenResponseSchema,
+    ProjectSelectionRequiredResponse: StsSchemas.ProjectSelectionRequiredResponseSchema,
+    ProjectSelection: StsSchemas.ProjectSelectionSchema,
+    SelectableAccount: StsSchemas.SelectableAccountSchema,
+    SelectableProject: StsSchemas.SelectableProjectSchema,
     IssueTokenUnavailableResponse: StsSchemas.IssueTokenUnavailableResponseSchema,
 } as const satisfies Record<string, z.ZodType>;
 
@@ -3248,6 +3252,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'AppSessionTokenResponse',
     'IssueTokenResponse',
     'IssueTokenForbiddenResponse',
+    'ProjectSelectionRequiredResponse',
+    'ProjectSelection',
+    'SelectableAccount',
+    'SelectableProject',
     'IssueTokenUnavailableResponse',
     'ApiKeyListQuery',
     // These payloads previously referenced closed generated utility components. They now own their

@@ -3,6 +3,7 @@ import { type AuthTokenPayload, PrincipalType } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as composable from './auth/composable';
+import * as domainRouting from './auth/domainRouting';
 import {
     clearFederatedSession,
     FederatedSignInRequiredError,
@@ -222,6 +223,95 @@ describe('UserSession token scope', () => {
         await session.rawAuthToken;
         expect(session.authToken?.project?.id).toBe('test-project');
         expect(reload).not.toHaveBeenCalled();
+    });
+});
+
+describe('UserSession with the project picker', () => {
+    const page = `${window.location.origin}/store/objects?tab=all`;
+
+    function pickerSession() {
+        vi.spyOn(Env, 'projectPicker', 'get').mockReturnValue(true);
+        const reload = vi.fn();
+        vi.stubGlobal('location', { href: page, reload });
+        const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
+        return { ...createSession(async () => ({})), reload, replaceState };
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+        ['a request', (session: UserSession) => session.rawAuthToken],
+        ['a forced refresh', (session: UserSession) => session.refreshAuthToken()],
+    ])('reloads as a request for the lost project when %s is refused', async (_name, renew) => {
+        const lost = new composable.RequestedScopeUnavailableError('https://sts.test', 'project');
+        vi.spyOn(composable, 'getComposableToken').mockRejectedValue(lost);
+        const { session, reload, replaceState } = pickerSession();
+
+        await expect(renew(session)).rejects.toBe(lost);
+        expect(String(replaceState.mock.lastCall?.[2])).toBe(`${page}&a=test-account&p=test-project`);
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('does not reload when a renewal fails for another reason', async () => {
+        vi.spyOn(composable, 'getComposableToken').mockRejectedValue(new Error('HTTP 503'));
+        const { session, reload } = pickerSession();
+
+        await expect(session.rawAuthToken).rejects.toThrow('HTTP 503');
+        expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not adopt a project nobody chose in an account-only session', async () => {
+        const rawToken = encodeToken(projectToken);
+        vi.spyOn(composable, 'getComposableToken').mockResolvedValue({ rawToken, token: projectToken, error: false });
+        const { session, reload } = pickerSession();
+        session.authToken = { ...projectToken, project: undefined };
+
+        await expect(session.rawAuthToken).rejects.toThrow(/changed/);
+        expect(reload).toHaveBeenCalledOnce();
+        expect(session.authToken?.project).toBeUndefined();
+    });
+});
+
+describe('UserSession when the user of the page changes', () => {
+    const { origin } = window.location;
+    const page = `${origin}/store/objects?a=test-account&p=test-project&tab=all`;
+
+    function sessionAt(projectPicker: boolean) {
+        vi.spyOn(Env, 'projectPicker', 'get').mockReturnValue(projectPicker);
+        const location = { href: page, reload: vi.fn(), replace: vi.fn() };
+        vi.stubGlobal('location', location);
+        const replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => undefined);
+        return { ...createSession(async () => ({})), location, replaceState };
+    }
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+        ['leaves the project out of the return address', true, `${origin}/store/objects?tab=all`],
+        ['returns to the same address without the project picker', false, page],
+    ])('at a central sign-out, %s', (_name, projectPicker, expected) => {
+        vi.spyOn(domainRouting, 'shouldRedirectToCentralAuth').mockReturnValue(true);
+        vi.spyOn(domainRouting, 'centralAuthUrl').mockReturnValue('https://auth.example.com');
+        const { session, location } = sessionAt(projectPicker);
+
+        session.logout();
+        const target = new URL(location.replace.mock.lastCall?.[0]);
+        expect(target.pathname).toBe('/logout');
+        expect(target.searchParams.get('redirect_uri')).toBe(expected);
+    });
+
+    it("reloads for another user without the previous user's project", async () => {
+        const token = { ...projectToken, sub: 'other-user' };
+        vi.spyOn(composable, 'getComposableToken').mockResolvedValue({
+            rawToken: encodeToken(token),
+            token,
+            error: false,
+        });
+        const { session, location, replaceState } = sessionAt(true);
+
+        await expect(session.rawAuthToken).rejects.toThrow(/changed/);
+        expect(String(replaceState.mock.lastCall?.[2])).toBe(`${origin}/store/objects?tab=all`);
+        expect(location.reload).toHaveBeenCalledOnce();
     });
 });
 

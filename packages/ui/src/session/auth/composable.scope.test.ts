@@ -21,6 +21,84 @@ function unsignedJwt(payload: Record<string, unknown>): string {
     return `${encode(JSON.stringify({ alg: 'none', typ: 'JWT' }))}.${encode(JSON.stringify(payload))}.signature`;
 }
 
+describe('project choice of a sign-in', () => {
+    const selection = {
+        reason: 'several_available',
+        accounts: [
+            { id: 'account-1', name: 'Secret Account', projects: [{ id: 'project-a', name: 'Secret Project' }] },
+        ],
+    };
+    const required = { errorCode: 'project_selection_required', message: '409 - Choose', project_selection: selection };
+
+    function answer(status: number, body: unknown) {
+        return vi
+            .spyOn(globalThis, 'fetch')
+            .mockImplementation(async () => new Response(JSON.stringify(body), { status }));
+    }
+
+    async function signIn(offerProjectSelection?: boolean) {
+        const { getComposableToken } = await import('./composable');
+        return getComposableToken('account-1', undefined, unsignedJwt({ sub: 'u1' }), true, false, {
+            offerProjectSelection,
+        }).then(
+            () => undefined,
+            (error: unknown) => error,
+        );
+    }
+
+    beforeEach(() => {
+        vi.restoreAllMocks();
+        vi.resetModules();
+        for (const log of Object.values(logger)) log.mockClear();
+        localStorage.clear();
+        sessionStorage.clear();
+    });
+
+    it.each([
+        [true, true],
+        [false, undefined],
+        [undefined, undefined],
+    ])('asks for the choices only when the page can show them (%s)', async (offer, sent) => {
+        const fetchMock = answer(409, required);
+        await signIn(offer);
+        const init = fetchMock.mock.calls[0]?.[1];
+        expect(JSON.parse(String(init?.body)).project_selection).toBe(sent);
+    });
+
+    it('reports the choices, and never logs the names they hold', async () => {
+        answer(409, required);
+        const error = await signIn(true);
+
+        expect(error).toMatchObject({
+            name: 'ProjectSelectionRequiredError',
+            projectSelection: selection,
+            accountId: 'account-1',
+        });
+        const logged = JSON.stringify(Object.values(logger).flatMap((log) => log.mock.calls));
+        expect(logged).not.toContain('Secret');
+    });
+
+    it('does not take another 409 for a project choice', async () => {
+        answer(409, { errorCode: 'ambiguous_identifier', message: 'Two accounts use this login' });
+        expect(await signIn(true)).not.toMatchObject({ name: 'ProjectSelectionRequiredError' });
+    });
+
+    it.each([
+        ['with the choices', { ...selection, reason: 'requested_unavailable' }],
+        ['without them, from an older server', undefined],
+    ])('reports an unavailable request %s', async (_name, choices) => {
+        answer(403, {
+            errorCode: 'requested_scope_unavailable',
+            requested_scope: 'account',
+            message: 'Unavailable',
+            project_selection: choices,
+        });
+        const error = await signIn(true);
+        expect(error).toMatchObject({ name: 'RequestedScopeUnavailableError' });
+        expect((error as { projectSelection?: unknown }).projectSelection).toEqual(choices);
+    });
+});
+
 describe('getComposableToken scope cache', () => {
     beforeEach(() => {
         vi.restoreAllMocks();

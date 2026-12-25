@@ -5,6 +5,8 @@ import {
     type AuthTokenPayload,
     INVITE_LINK_REQUIRED_ERROR_CODE,
     NO_ACCESSIBLE_ACCOUNT_ERROR_CODE,
+    PROJECT_SELECTION_REQUIRED_ERROR_CODE,
+    type ProjectSelection,
     REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE,
     RESTRICTED_ENVIRONMENT_ERROR_CODE,
 } from '@vertesia/common';
@@ -162,12 +164,27 @@ function canUseVertesiaTokenDirectly(token: string, accountId?: string, projectI
     return true;
 }
 
+export interface ComposableTokenOptions {
+    /**
+     * Ask STS for the projects the user can open when the one to open is unavailable or not decided. Only for the
+     * sign-in of a page load, which can show the choice: a renewal must never interrupt the user.
+     */
+    offerProjectSelection?: boolean;
+}
+
+/** The choices in an STS answer. An STS that does not know the request field sends none. */
+function readProjectSelection(body: unknown): ProjectSelection | undefined {
+    const selection = (body as { project_selection?: ProjectSelection } | undefined)?.project_selection;
+    return selection?.accounts?.length ? selection : undefined;
+}
+
 export async function fetchComposableToken(
     getIdToken: () => Promise<string | null | undefined>,
     accountId?: string,
     projectId?: string,
     ttl?: number,
     retryCount = 0,
+    options: ComposableTokenOptions = {},
 ): Promise<string> {
     Env.logger.debug('Getting/refreshing composable token', {
         vertesia: {
@@ -200,6 +217,7 @@ export async function fetchComposableToken(
             account_id: accountId,
             project_id: projectId,
             expires_at: ttl ? Math.floor(Date.now() / 1000) + ttl : undefined,
+            project_selection: options.offerProjectSelection || undefined,
         };
 
         const stsRes = await fetch(stsUrl, {
@@ -317,7 +335,7 @@ export async function fetchComposableToken(
                     project_id: projectId,
                 },
             });
-            return fetchComposableToken(getIdToken, accountId, projectId, ttl, retryCount);
+            return fetchComposableToken(getIdToken, accountId, projectId, ttl, retryCount, options);
         }
 
         if (idToken && stsRes?.status === 412) {
@@ -393,6 +411,7 @@ export async function fetchComposableToken(
                     projectId,
                     body?.errorCode ? body.message : undefined,
                     identity,
+                    readProjectSelection(body),
                 );
             }
 
@@ -409,6 +428,25 @@ export async function fetchComposableToken(
                 errorCode: body.errorCode,
                 cause: body,
             });
+        }
+
+        if (stsRes.status === 409) {
+            // Recognized by its code: a 409 also reports an ambiguous login identifier. The body names the user's
+            // accounts and projects, so it is never logged.
+            const body = (await stsRes
+                .clone()
+                .json()
+                .catch(() => undefined)) as { errorCode?: string; message?: string } | undefined;
+            const selection = readProjectSelection(body);
+            if (body?.errorCode === PROJECT_SELECTION_REQUIRED_ERROR_CODE && selection) {
+                throw new ProjectSelectionRequiredError(
+                    stsEndpoint,
+                    selection,
+                    accountId,
+                    body.message,
+                    identityFromAcceptedToken(idToken),
+                );
+            }
         }
 
         if (!stsRes.ok) {
@@ -463,8 +501,13 @@ export async function fetchComposableToken(
  * @param ttl time to live for the token in seconds
  * @returns
  */
-export async function fetchComposableTokenFromFirebaseToken(accountId?: string, projectId?: string, ttl?: number) {
-    return fetchComposableToken(getFirebaseAuthToken, accountId, projectId, ttl);
+export async function fetchComposableTokenFromFirebaseToken(
+    accountId?: string,
+    projectId?: string,
+    ttl?: number,
+    options?: ComposableTokenOptions,
+) {
+    return fetchComposableToken(getFirebaseAuthToken, accountId, projectId, ttl, 0, options);
 }
 
 /**
@@ -503,6 +546,7 @@ export async function getComposableToken(
     initToken?: string,
     forceRefresh = false,
     useInternalAuth = false,
+    options: ComposableTokenOptions = {},
 ): Promise<ComposableTokenResponse> {
     const stored = projectId === undefined ? currentScopeSelection(accountId) : undefined;
     const selectedAccount = accountId ?? stored?.accountId;
@@ -545,7 +589,12 @@ export async function getComposableToken(
         // A page that signs in through an OIDC provider has no Firebase, and must not initialize it.
         if (!devAuthToken && !useInternalAuth && !usesOidcSignIn() && getFirebaseAuth().currentUser) {
             //we have a firebase user, get the token from there
-            AUTH_TOKEN_RAW = await fetchComposableTokenFromFirebaseToken(selectedAccount, selectedProject);
+            AUTH_TOKEN_RAW = await fetchComposableTokenFromFirebaseToken(
+                selectedAccount,
+                selectedProject,
+                undefined,
+                options,
+            );
         } else if (!devAuthToken) {
             // Embedded apps can reacquire a fresh credential from their host after their cached token expires.
             const providerCredential = await Env.authTokenProvider?.();
@@ -570,6 +619,9 @@ export async function getComposableToken(
                     () => Promise.resolve(refreshCredential),
                     selectedAccount,
                     selectedProject,
+                    undefined,
+                    0,
+                    options,
                 );
             } else {
                 AUTH_TOKEN_RAW = undefined;
@@ -695,6 +747,8 @@ export class RequestedScopeUnavailableError extends STSError {
         public readonly projectId?: string,
         responseMessage?: string,
         public readonly identity?: AuthenticatedIdentity,
+        /** What the user can open instead, when the sign-in asked for it and STS supports it. */
+        public readonly projectSelection?: ProjectSelection,
     ) {
         super(responseMessage ?? 'The requested account or project is not available.', stsURL, {
             status: 403,
@@ -721,6 +775,24 @@ export class NoAccessibleAccountError extends STSError {
             errorCode: NO_ACCESSIBLE_ACCOUNT_ERROR_CODE,
         });
         this.name = 'NoAccessibleAccountError';
+    }
+}
+
+/** The sign-in succeeded, and the user must choose which project to open. */
+export class ProjectSelectionRequiredError extends STSError {
+    constructor(
+        stsURL: string,
+        public readonly projectSelection: ProjectSelection,
+        /** The account the sign-in named, when it named one. */
+        public readonly accountId?: string,
+        responseMessage?: string,
+        public readonly identity?: AuthenticatedIdentity,
+    ) {
+        super(responseMessage ?? 'Choose a project to continue.', stsURL, {
+            status: 409,
+            errorCode: PROJECT_SELECTION_REQUIRED_ERROR_CODE,
+        });
+        this.name = 'ProjectSelectionRequiredError';
     }
 }
 

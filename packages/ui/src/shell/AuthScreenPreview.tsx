@@ -1,4 +1,5 @@
 /** Developer-only visual fixtures. Mount outside the authenticated application tree. */
+import type { ProjectSelection } from '@vertesia/common';
 import { I18nProvider, useUITranslation } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 import { type AppBranding, vertesiaBranding } from '../boot/branding.js';
@@ -9,6 +10,7 @@ import {
     BrandedSignInScreen,
 } from './BrandedAuthScreens';
 import { type SignInFlowController, SignInFlowSteps } from './login/SignInFlow';
+import SignInProjectStep from './login/SignInProjectStep';
 import SignInRecoveryStep, { type SignInRecoveryKind } from './login/SignInRecoveryStep';
 import { SignInRestrictedEnvView } from './login/SignInRestrictedEnvStep';
 import SignInTenantBlockedStep from './login/SignInTenantBlockedStep';
@@ -27,6 +29,9 @@ export const AUTH_PREVIEW_SCREENS = [
     'restricted',
     'scope-project',
     'scope-account',
+    'choose-project',
+    'choose-project-many',
+    'choose-project-unavailable',
     'no-account',
     'credentials',
     'service',
@@ -44,6 +49,27 @@ export type AuthPreviewScreen = (typeof AUTH_PREVIEW_SCREENS)[number];
 const noop = () => {};
 const identity = { email: 'alex@example.com', name: 'Alex Example' };
 const signupIdentity = { email: identity.email, displayName: identity.name };
+const project = (name: string) => ({ id: name, name });
+const accountChoices: ProjectSelection['accounts'] = [
+    { id: 'acme', name: 'Acme', projects: ['Contracts', 'Customer Support', 'Invoices'].map(project) },
+    { id: 'globex', name: 'Globex', projects: [] },
+    { id: 'initech', name: 'Initech', projects: ['Research'].map(project) },
+];
+const projectSelections: Partial<Record<AuthPreviewScreen, ProjectSelection>> = {
+    'choose-project': { reason: 'several_available', accounts: accountChoices },
+    'choose-project-many': {
+        reason: 'several_available',
+        accounts: [
+            ...accountChoices,
+            {
+                id: 'umbrella',
+                name: 'Umbrella',
+                projects: Array.from({ length: 30 }, (_, i) => project(`Site ${i + 1}`)),
+            },
+        ],
+    },
+    'choose-project-unavailable': { reason: 'requested_unavailable', accounts: accountChoices },
+};
 const recoveryKinds: Partial<Record<AuthPreviewScreen, SignInRecoveryKind>> = {
     'scope-project': 'scopeProject',
     'scope-account': 'scopeAccount',
@@ -77,15 +103,17 @@ export function AuthScreenPreview({
             selected === 'signup' ||
             selected === 'restricted'
                 ? selected
-                : selected === 'scope-project' || selected === 'scope-account'
-                  ? 'scopeUnavailable'
-                  : selected === 'no-account'
-                    ? 'noAccessibleAccount'
-                    : selected === 'credentials'
-                      ? 'credentialFailure'
-                      : selected === 'service'
-                        ? 'serviceFailure'
-                        : 'email',
+                : projectSelections[selected]
+                  ? 'chooseProject'
+                  : selected === 'scope-project' || selected === 'scope-account'
+                    ? 'scopeUnavailable'
+                    : selected === 'no-account'
+                      ? 'noAccessibleAccount'
+                      : selected === 'credentials'
+                        ? 'credentialFailure'
+                        : selected === 'service'
+                          ? 'serviceFailure'
+                          : 'email',
         email: identity.email,
         tenant: { firebaseTenantId: 'preview', name: branding.name, provider: 'oidc' },
         storedSession: { ...identity, lastProvider: 'oidc', tenantName: branding.name },
@@ -106,6 +134,17 @@ export function AuthScreenPreview({
         content = <SignInTenantBlockedStep email={identity.email} tenantName={branding.name} onBack={noop} />;
     if (selected === 'restricted') content = <SignInRestrictedEnvView onUseDifferentEmail={noop} onRedirect={noop} />;
     if (selected === 'signup') content = <SignupForm identity={signupIdentity} onSignup={noop} goBack={noop} />;
+    const projectSelection = projectSelections[selected];
+    if (projectSelection)
+        content = (
+            <SignInProjectStep
+                selection={projectSelection}
+                requestedScope="project"
+                identity={identity}
+                onChoose={noop}
+                onUseDifferentAccount={noop}
+            />
+        );
     if (recovery)
         content = (
             <SignInRecoveryStep

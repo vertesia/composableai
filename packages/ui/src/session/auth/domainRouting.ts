@@ -145,7 +145,9 @@ export function redirectToCentralAuth(selection: AuthSelection = {}): void {
         Env.endpoints.sts ?? 'https://sts.vertesia.io',
         authReturnUrl(),
         generateAuthState(),
-        selection,
+        // A remembered project belongs to one user, and who signs in is not known yet. It stays in this browser's
+        // storage and is read on the way back; in the address it would count as the next user's own request.
+        Env.projectPicker ? {} : selection,
     );
     markCentralAuthRoundTripStarted();
     location.replace(url.toString());

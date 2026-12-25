@@ -29,6 +29,7 @@ export { claimOidcAutoStart, clearOidcSignOut, recordOidcSignOut } from './auth/
 export * from './auth/useAuthState';
 export * from './auth/useCurrentTenant';
 export * from './DevSessionProvider';
+export { openChosenProject, type ProjectChoice } from './projectChoice';
 export { rememberScopeSelection } from './scopeSelection';
 export * from './UserSession';
 export * from './UserSessionProvider';

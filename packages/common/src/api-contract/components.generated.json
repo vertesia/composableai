@@ -33531,6 +33531,10 @@
       },
       "on_behalf_of": {
         "type": "string"
+      },
+      "project_selection": {
+        "type": "boolean",
+        "description": "Set by a sign-in page that can ask the user to choose a project. When the project to open is unavailable or not decided, the answer lists the projects the user can open instead of choosing one. Applies to a sign-in with an identity provider token, and is ignored on a renewal."
       }
     },
     "required": [
@@ -33819,6 +33823,71 @@
     ],
     "additionalProperties": false
   },
+  "ProjectSelection": {
+    "type": "object",
+    "properties": {
+      "reason": {
+        "type": "string",
+        "enum": [
+          "requested_unavailable",
+          "several_available"
+        ],
+        "description": "Why the user has to choose: the requested account or project is not available, or several projects are and none was requested."
+      },
+      "accounts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SelectableAccount"
+        }
+      }
+    },
+    "required": [
+      "reason",
+      "accounts"
+    ],
+    "additionalProperties": false,
+    "description": "The accounts and projects the signed-in user can open. Request the token again with the chosen `project_id`, or with the `account_id` alone for an account without projects."
+  },
+  "SelectableAccount": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "projects": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SelectableProject"
+        },
+        "description": "The projects of this account the user can open. Empty when the user has none in it."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "projects"
+    ],
+    "additionalProperties": false
+  },
+  "SelectableProject": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "additionalProperties": false
+  },
   "IssueTokenForbiddenResponse": {
     "type": "object",
     "properties": {
@@ -33836,6 +33905,9 @@
           "restricted_environment",
           "token_issuance_forbidden"
         ]
+      },
+      "project_selection": {
+        "$ref": "#/components/schemas/ProjectSelection"
       }
     },
     "required": [
@@ -33845,6 +33917,31 @@
     ],
     "additionalProperties": false,
     "description": "A safe, machine-readable denial response. Requested resources are intentionally not identified or confirmed."
+  },
+  "ProjectSelectionRequiredResponse": {
+    "type": "object",
+    "properties": {
+      "error": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "errorCode": {
+        "type": "string",
+        "const": "project_selection_required"
+      },
+      "project_selection": {
+        "$ref": "#/components/schemas/ProjectSelection"
+      }
+    },
+    "required": [
+      "error",
+      "message",
+      "errorCode",
+      "project_selection"
+    ],
+    "additionalProperties": false
   },
   "IssueTokenUnavailableResponse": {
     "type": "object",

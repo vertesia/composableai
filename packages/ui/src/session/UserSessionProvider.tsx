@@ -1,6 +1,7 @@
 import { REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { onAuthStateChanged } from 'firebase/auth';
+import { jwtDecode } from 'jwt-decode';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { takeAuthReturnHash } from './auth/authState';
 import {
@@ -9,6 +10,7 @@ import {
     getComposableToken,
     InviteRequiredError,
     NoAccessibleAccountError,
+    ProjectSelectionRequiredError,
     RequestedScopeUnavailableError,
     RestrictedEnvironmentError,
     resolveAuthSelection,
@@ -21,6 +23,7 @@ import { usesGatewaySession } from './auth/gateway';
 import { getAppOAuthToken, usesAppOAuth } from './auth/oauth';
 import { completeOidcSignIn, getOidcIdToken, usesOidcSignIn } from './auth/oidc';
 import { useAuthState } from './auth/useAuthState';
+import { claimScopeSelections } from './scopeSelection';
 import { UserSession, UserSessionContext } from './UserSession';
 
 /** Removes the `#token=…&state=…` handoff, putting back the hash of the page that started the round-trip. */
@@ -69,11 +72,29 @@ export function sanitizeRejectedScopeUrl(
     return sanitizedUrl;
 }
 
+/** The user an identity token stands for. */
+function subjectOf(identityToken: string): string | undefined {
+    try {
+        return jwtDecode(identityToken).sub;
+    } catch {
+        return undefined;
+    }
+}
+
 interface UserSessionProviderProps {
     children: ReactNode | ReactNode[];
     loadOnboardingStatus?: boolean;
+    /**
+     * Whether the sign-in may ask the user to choose a project when `Env.projectPicker` is on. Turn it off on a page
+     * that has its own project choice: its session then opens in the default project, which is not remembered.
+     */
+    offerProjectChoice?: boolean;
 }
-export function UserSessionProvider({ children, loadOnboardingStatus = false }: UserSessionProviderProps) {
+export function UserSessionProvider({
+    children,
+    loadOnboardingStatus = false,
+    offerProjectChoice = true,
+}: UserSessionProviderProps) {
     const hashParams = new URLSearchParams(location.hash.substring(1));
     const token = hashParams.get('token');
     const state = hashParams.get('state');
@@ -101,6 +122,7 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
         if (
             !(
                 error instanceof RequestedScopeUnavailableError ||
+                error instanceof ProjectSelectionRequiredError ||
                 error instanceof NoAccessibleAccountError ||
                 error instanceof CredentialError ||
                 error instanceof AuthenticationServiceError ||
@@ -132,7 +154,18 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
 
         Env.logger.debug('Starting auth flow');
         const currentUrl = new URL(window.location.href);
-        const { accountId: selectedAccount, projectId: selectedProject } = resolveAuthSelection(currentUrl);
+        let { accountId: selectedAccount, projectId: selectedProject } = resolveAuthSelection(currentUrl);
+        const tokenOptions = { offerProjectSelection: Env.projectPicker && offerProjectChoice };
+        // The remembered project belongs to a user, so it is read again once the sign-in says who this is.
+        const identifyUser = (userSub: string | undefined) => {
+            if (!Env.projectPicker || !userSub) return;
+            claimScopeSelections(userSub);
+            ({ accountId: selectedAccount, projectId: selectedProject } = resolveAuthSelection(currentUrl));
+        };
+        const loginOptions = () => ({
+            loadOnboardingStatus,
+            rememberScope: !Env.projectPicker || offerProjectChoice || !!selectedProject,
+        });
         Env.logger.debug('Selected account and project', {
             vertesia: {
                 account_id: selectedAccount,
@@ -228,9 +261,17 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
             } else {
                 clearState();
             }
-            getComposableToken(selectedAccount, selectedProject, token, false, shouldRedirectToCentralAuth())
+            identifyUser(subjectOf(token));
+            getComposableToken(
+                selectedAccount,
+                selectedProject,
+                token,
+                false,
+                shouldRedirectToCentralAuth(),
+                tokenOptions,
+            )
                 .then((res) => {
-                    return session.login(res.rawToken, { loadOnboardingStatus }).then(() => {
+                    return session.login(res.rawToken, loginOptions()).then(() => {
                         setSession(session.clone());
                         clearAuthHash();
                     });
@@ -282,8 +323,16 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
                         setSession(session.clone());
                         return;
                     }
-                    const res = await getComposableToken(selectedAccount, selectedProject, idToken, false, false);
-                    await session.login(res.rawToken, { loadOnboardingStatus });
+                    identifyUser(subjectOf(idToken));
+                    const res = await getComposableToken(
+                        selectedAccount,
+                        selectedProject,
+                        idToken,
+                        false,
+                        false,
+                        tokenOptions,
+                    );
+                    await session.login(res.rawToken, loginOptions());
                     if (!cancelled) setSession(session.clone());
                 })
                 .catch((err: unknown) => {
@@ -341,6 +390,7 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
 
             unsubscribe = onAuthStateChanged(getFirebaseAuth(), async (firebaseUser) => {
                 if (firebaseUser) {
+                    identifyUser(firebaseUser.uid);
                     Env.logger.debug('Successful login with firebase', {
                         vertesia: {
                             account_id: selectedAccount,
@@ -354,11 +404,10 @@ export function UserSessionProvider({ children, loadOnboardingStatus = false }: 
                         undefined,
                         false,
                         shouldRedirectToCentralAuth(),
+                        tokenOptions,
                     )
                         .then((res) => {
-                            return session
-                                .login(res.rawToken, { loadOnboardingStatus })
-                                .then(() => setSession(session.clone()));
+                            return session.login(res.rawToken, loginOptions()).then(() => setSession(session.clone()));
                         })
                         .catch((err) => {
                             if (surfaceAuthError(err)) return;
