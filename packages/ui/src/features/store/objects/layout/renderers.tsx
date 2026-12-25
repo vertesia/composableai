@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import dayjs from '../../../../core/utils/dayjs.js';
 import { shortId } from '../../../utils';
 import { ContentSourceIcon, externalSourceSystem } from '../components/ContentSourceIcon';
+import { MatchedLocationsBadges } from '../components/MatchedLocationsBadges';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null;
@@ -191,19 +192,28 @@ const renderers: Record<
             const content = titleText || name || (id ? shortId(id) : '');
             const source = isRecord(value) ? getStringProperty(value.content, 'source') : undefined;
             const hasSourceIcon = !!externalSourceSystem(source);
+            const matchedLocations =
+                isRecord(value) && Array.isArray(value.matched_locations) ? value.matched_locations : undefined;
             return (
                 <td key={index} className="group/field">
-                    <div className={TRUNCATED_CELL_CLASS}>
-                        {hasSourceIcon && <ContentSourceIcon source={source} />}
-                        <span
-                            className="truncate"
-                            title={
-                                typeof content === 'string' || typeof content === 'number' ? String(content) : undefined
-                            }
-                        >
-                            {content}
-                        </span>
-                        {actions}
+                    <div className="flex flex-col gap-1 min-w-0">
+                        <div className={TRUNCATED_CELL_CLASS}>
+                            {hasSourceIcon && <ContentSourceIcon source={source} />}
+                            <span
+                                className="truncate"
+                                title={
+                                    typeof content === 'string' || typeof content === 'number'
+                                        ? String(content)
+                                        : undefined
+                                }
+                            >
+                                {content}
+                            </span>
+                            {actions}
+                        </div>
+                        {matchedLocations && matchedLocations.length > 0 && (
+                            <MatchedLocationsBadges locations={matchedLocations} />
+                        )}
                     </div>
                 </td>
             );
