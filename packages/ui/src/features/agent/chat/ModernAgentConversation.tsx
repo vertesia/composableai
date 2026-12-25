@@ -18,6 +18,7 @@ import {
     Permission,
     type Plan,
     type StopSignal,
+    type UserInputContextItem,
     type UserInputSignal,
 } from '@vertesia/common';
 import { FusionFragmentProvider } from '@vertesia/fusion-ux';
@@ -100,6 +101,7 @@ import {
     isInProgress,
     isPassiveArtifactUpdate,
 } from './ModernAgentOutput/utils';
+import { readModelContext } from './modelContext';
 import {
     type AgentChatPlaybackCursor,
     createPlaybackState,
@@ -760,7 +762,17 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     isUploading?: boolean;
     // Callback to get additional context metadata to include in every message
     // Returns object with context like { fundId, fundName } to include in signal metadata
+    // The model does not see this metadata: use getModelContext for what the agent should know
     getMessageContext?: () => Record<string, unknown> | undefined;
+    /**
+     * Returns the application state the agent should know about, such as the page that is open. Read each time a
+     * message is sent: the model reads it with that message, marked as application data and not as the user's words.
+     *
+     * The chat does not show it, but it is not secret: it is stored with the conversation and visible in the
+     * internals of the run. Above `USER_INPUT_CONTEXT_MAX_BYTES` it is left out and the message is sent without it.
+     * An empty array clears the earlier context; `undefined` leaves it standing.
+     */
+    getModelContext?: () => UserInputContextItem[] | undefined;
 
     // Styling props for Tailwind customization - passed through to MessageInput
     /** Additional className for the MessageInput container */
@@ -908,6 +920,8 @@ function StartWorkflowView({
     onAgentWorkingChange,
     onBudgetRequest,
     renderBudgetRequest,
+    getMessageContext,
+    getModelContext,
 }: ModernAgentConversationProps) {
     const { t } = useUITranslation();
     const isCompactStartView = startViewVariant !== 'default';
@@ -1245,6 +1259,8 @@ function StartWorkflowView({
                     onAgentWorkingChange,
                     onBudgetRequest,
                     renderBudgetRequest,
+                    getMessageContext,
+                    getModelContext,
                 }}
                 agentRunId={startedAgentRunId}
                 title={title}
@@ -1520,6 +1536,7 @@ function ModernAgentConversationInner({
     isUploading = false,
     // Context callback
     getMessageContext,
+    getModelContext,
     // Styling props
     className,
     inputContainerClassName,
@@ -2447,6 +2464,7 @@ function ModernAgentConversationInner({
 
             const attachedDocs = getAttachedDocs?.() || [];
             const contextMetadata = getMessageContext?.() || {};
+            const modelContext = readModelContext(getModelContext);
 
             let messageContent = trimmed;
             if (attachedDocs.length > 0 && !/store:\S+/.test(trimmed)) {
@@ -2505,6 +2523,7 @@ function ModernAgentConversationInner({
                 client.agents.sendSignal(agentRunId, 'UserInput', {
                     message: messageContent,
                     client_message_id: messageId,
+                    ...(modelContext ? { context: modelContext } : {}),
                     metadata,
                 } as UserInputSignal);
 
@@ -2546,6 +2565,7 @@ function ModernAgentConversationInner({
             toast,
             getAttachedDocs,
             getMessageContext,
+            getModelContext,
             onAttachmentsSent,
             clearProcessingFiles,
             signalContinuingRun,

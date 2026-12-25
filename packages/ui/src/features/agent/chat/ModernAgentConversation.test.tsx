@@ -7,6 +7,8 @@ import {
     type ConversationFile,
     FileProcessingStatus,
     Permission,
+    USER_INPUT_CONTEXT_MAX_BYTES,
+    type UserInputContextItem,
 } from '@vertesia/common';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1399,6 +1401,93 @@ describe('ModernAgentConversation send handling', () => {
             });
         });
         expect(screen.queryByText('Switch to full control?')).toBeNull();
+    });
+
+    describe('getModelContext', () => {
+        const page = { path: '/orders' };
+        const sendMessage = async (getModelContext: () => UserInputContextItem[]) => {
+            mockStreamState({
+                messages: [createMessage(AgentMessageType.REQUEST_INPUT, 'What should I do next?')],
+                isCompleted: false,
+                agentRunStatus: 'RUNNING',
+            });
+            renderConversation({
+                hideMessageInput: false,
+                interactive: true,
+                getModelContext,
+                getMessageContext: () => ({ fundId: 'fund-1' }),
+            });
+            // The user navigates after the conversation rendered.
+            page.path = '/orders/42';
+            fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+            await waitFor(() => {
+                expect(mocks.sendSignal).toHaveBeenCalledWith('agent-run-1', 'UserInput', expect.anything());
+            });
+            return mocks.sendSignal.mock.calls.find((call) => call[1] === 'UserInput')?.[2];
+        };
+
+        it('sends the context of the moment, apart from the metadata, and never shows it in the chat', async () => {
+            const signal = await sendMessage(() => [{ description: 'Page', value: page.path }]);
+
+            expect(signal).toMatchObject({
+                message: 'follow up',
+                context: [{ description: 'Page', value: '/orders/42' }],
+                metadata: { fundId: 'fund-1' },
+            });
+            expect(JSON.stringify(signal.metadata)).not.toContain('/orders/42');
+            expect(JSON.stringify(mocks.addOptimisticMessage.mock.calls)).not.toContain('/orders/42');
+        });
+
+        it('sends the context in a conversation that this component started', async () => {
+            mockStreamState({ messages: [], isCompleted: false, agentRunStatus: 'RUNNING' });
+            renderWithProviders(
+                <ModernAgentConversation
+                    startWorkflow={vi.fn().mockResolvedValue({ agent_run_id: 'agent-run-2' })}
+                    hideHeader
+                    interactive
+                    getModelContext={() => [{ description: 'Page', value: '/orders/7' }]}
+                    getMessageContext={() => ({ fundId: 'fund-1' })}
+                />,
+            );
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Start here' } });
+            fireEvent.click(screen.getByRole('button', { name: 'Start Agent' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'composer send' }));
+
+            await waitFor(() => {
+                expect(mocks.sendSignal).toHaveBeenCalledWith(
+                    'agent-run-2',
+                    'UserInput',
+                    expect.objectContaining({
+                        context: [{ description: 'Page', value: '/orders/7' }],
+                        metadata: expect.objectContaining({ fundId: 'fund-1' }),
+                    }),
+                );
+            });
+        });
+
+        it('sends the message without a context when the application fails to give it', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const signal = await sendMessage(() => {
+                throw new Error('No page is open');
+            });
+
+            expect(signal).toMatchObject({ message: 'follow up' });
+            expect(signal).not.toHaveProperty('context');
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('failed'), expect.any(Error));
+            warn.mockRestore();
+        });
+
+        it('sends the message without a context over the size limit', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const signal = await sendMessage(() => [
+                { description: 'Page', value: 'x'.repeat(USER_INPUT_CONTEXT_MAX_BYTES) },
+            ]);
+
+            expect(signal).toMatchObject({ message: 'follow up' });
+            expect(signal).not.toHaveProperty('context');
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('over the size limit'), expect.anything());
+            warn.mockRestore();
+        });
     });
 
     it('orders a follow-up user message after an in-flight approval mode change', async () => {
