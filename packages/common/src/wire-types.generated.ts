@@ -9058,7 +9058,6 @@ export type ApprovalDecidedEvent = {
     type: 'approval.decided';
     request_id: string;
     tool_use_id: string;
-    approval_key: string;
     outcome: ApprovalDecisionOutcome;
     origin: ToolApprovalOriginWire;
     scope?: 'once' | 'run' | undefined;

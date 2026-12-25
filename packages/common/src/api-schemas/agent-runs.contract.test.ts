@@ -534,7 +534,6 @@ describe('agent message events', () => {
         type: 'approval.decided',
         request_id: 'call-1',
         tool_use_id: 'call-1',
-        approval_key: 'execute_shell:ls',
         outcome: 'allowed',
         origin: 'user_allowed',
     };

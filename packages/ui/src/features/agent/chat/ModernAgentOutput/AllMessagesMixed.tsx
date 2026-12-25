@@ -1068,7 +1068,11 @@ function isBlockingApprovalDecision(decision: unknown): boolean {
     return typeof decision === 'string' && decision !== 'auto_approved';
 }
 
-function getApprovalDecisionLabel(decision: unknown, toolLabel: string): string | undefined {
+function getApprovalDecisionLabel(
+    { approval_decision: decision, approval_origin: origin }: Record<string, unknown>,
+    toolLabel: string,
+): string | undefined {
+    if (origin === 'user_interrupted') return `A new message came before the approval of ${toolLabel}.`;
     switch (decision) {
         case 'denied':
         case 'denied_with_feedback':
@@ -1086,7 +1090,11 @@ function getApprovalDecisionLabel(decision: unknown, toolLabel: string): string 
     }
 }
 
-function getApprovalDecisionStatusText(decision: unknown): string | undefined {
+function getApprovalDecisionStatusText({
+    approval_decision: decision,
+    approval_origin: origin,
+}: Record<string, unknown>): string | undefined {
+    if (origin === 'user_interrupted') return 'Interrupted by a new message';
     switch (decision) {
         case 'denied':
         case 'denied_with_feedback':
@@ -1181,7 +1189,9 @@ function buildSyntheticToolApprovalDecisionMessages(
             timestamp: responseMessage.timestamp ?? message.timestamp,
             workflow_run_id: responseMessage.workflow_run_id || message.workflow_run_id,
             type: AgentMessageType.THOUGHT,
-            message: getApprovalDecisionLabel('denied', toolLabel) ?? `User declined to use ${toolLabel}.`,
+            message:
+                getApprovalDecisionLabel({ approval_decision: 'denied' }, toolLabel) ??
+                `User declined to use ${toolLabel}.`,
             workstream_id: workstreamId,
             details: {
                 event_class: 'activity',
@@ -1362,8 +1372,8 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
     const target = getToolTarget(details);
     const command = typeof details.command === 'string' && details.command.trim() ? details.command.trim() : undefined;
     const fallbackTitle = toolNames[0] ? humanizeIdentifier(toolNames[0]) : getReadableToolLabel(message);
-    const approvalDecisionTitle = getApprovalDecisionLabel(details.approval_decision, fallbackTitle);
-    const decisionText = getApprovalDecisionStatusText(details.approval_decision);
+    const approvalDecisionTitle = getApprovalDecisionLabel(details, fallbackTitle);
+    const decisionText = getApprovalDecisionStatusText(details);
     const messageToHuman =
         typeof details.message_to_human === 'string' && details.message_to_human.trim()
             ? details.message_to_human.trim()

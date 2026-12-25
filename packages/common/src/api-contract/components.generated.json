@@ -38414,10 +38414,6 @@
         "type": "string",
         "description": "The tool call the decision is about."
       },
-      "approval_key": {
-        "type": "string",
-        "description": "Identifies the action, for display and grouping. Several prompts can share it."
-      },
       "outcome": {
         "$ref": "#/components/schemas/ApprovalDecisionOutcome"
       },
@@ -38437,7 +38433,7 @@
         "properties": {
           "accepted": {
             "type": "boolean",
-            "description": "False when the edited arguments were refused."
+            "description": "False when the edited arguments were refused before the call. The tool can still refuse them."
           },
           "changed_keys": {
             "type": "array",
@@ -38488,7 +38484,6 @@
       "type",
       "request_id",
       "tool_use_id",
-      "approval_key",
       "outcome",
       "origin"
     ],
@@ -39067,7 +39062,8 @@
         "type": "object",
         "properties": {
           "type": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [

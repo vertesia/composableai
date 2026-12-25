@@ -289,7 +289,7 @@ describe('prompts closed by an event', () => {
         type: AgentMessageType.REQUEST_INPUT,
     });
     const decided = (origin: Parameters<typeof approvalDecidedEvent>[0]['origin']) =>
-        closing(approvalDecidedEvent({ request_id: 'call', tool_use_id: 'call', approval_key: APPROVAL_KEY, origin }));
+        closing(approvalDecidedEvent({ request_id: 'call', tool_use_id: 'call', origin }));
     const failed = update({ tool: 'create_interaction', tool_event: 'failed', tool_use_id: 'call' }, 3);
 
     it('stops asking a question that was answered elsewhere or expired', () => {
@@ -316,6 +316,25 @@ describe('prompts closed by an event', () => {
             expect(getPendingRequestInputMessage([prompt, decided(origin)]), origin).toBeUndefined();
         }
         expect(getPendingRequestInputMessage([prompt, decided('timeout'), later])).toBe(later);
+    });
+
+    it('keeps asking to connect after the call that asks for it was approved under the same id', () => {
+        const approval = makeApprovalRequestForToolUse('q');
+        const allowed = closing(approvalDecidedEvent({ request_id: 'q', tool_use_id: 'q', origin: 'user_allowed' }));
+        const connect = { ...question({ mcp_connect: { name: 'mail' } }), timestamp: 3 };
+        expect(getPendingRequestInputMessage([approval, allowed, connect])).toBe(connect);
+        // The decision does not wait for its post, so it can come after the next prompt.
+        expect(getPendingRequestInputMessage([approval, connect, allowed])).toBe(connect);
+    });
+
+    it('closes one of two open questions when the answer names none and the event says which', () => {
+        const other = { ...question(), details: { request_id: 'other', ux: { options: [] } } };
+        const reply = {
+            ...makeUserAnswer('Blue'),
+            details: { ack: 'ack-1' },
+        };
+        const answered = closing(inputAnsweredEvent({ request_id: 'q', outcome: 'answered', answer_acks: ['ack-1'] }));
+        expect(getPendingRequestInputMessage([question(), other, reply, answered])).toBe(other);
     });
 
     it('gives a closing event a row only while nothing else says it', () => {

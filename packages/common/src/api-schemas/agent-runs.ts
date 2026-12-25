@@ -1394,9 +1394,6 @@ export const ApprovalDecidedEventSchema = z
         type: z.literal('approval.decided'),
         request_id: z.string().meta({ description: 'The prompt this decision closes.' }),
         tool_use_id: z.string().meta({ description: 'The tool call the decision is about.' }),
-        approval_key: z.string().meta({
-            description: 'Identifies the action, for display and grouping. Several prompts can share it.',
-        }),
         outcome: ApprovalDecisionOutcomeSchema,
         origin: ToolApprovalOriginSchema,
         scope: z.enum(['once', 'run']).optional().meta({
@@ -1404,7 +1401,10 @@ export const ApprovalDecidedEventSchema = z
         }),
         edit: z
             .object({
-                accepted: z.boolean().meta({ description: 'False when the edited arguments were refused.' }),
+                accepted: z.boolean().meta({
+                    description:
+                        'False when the edited arguments were refused before the call. The tool can still refuse them.',
+                }),
                 changed_keys: z.array(z.string()).optional(),
                 added_keys: z.array(z.string()).optional(),
                 removed_keys: z.array(z.string()).optional(),
@@ -1626,7 +1626,7 @@ export const AgentMessageDetailsSchema = z
 /** The details a producer posts: the same fields, with any `event.type`. */
 export const PostAgentRunUpdateDetailsSchema = AgentMessageDetailsSchema.extend({
     event: z
-        .looseObject({ type: z.string() })
+        .looseObject({ type: z.string().min(1) })
         .optional()
         .meta({ description: 'What the message means; see `AgentMessageEvent` for the known types.' }),
 }).meta({ id: 'PostAgentRunUpdateDetails', description: 'Details of a message posted to the stream of an agent run.' });

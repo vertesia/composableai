@@ -48,7 +48,7 @@ const hasTexts =
 /** The known types, each with the check of the fields that a reader of this type relies on. */
 const EVENT_CHECKS: Record<AgentMessageEventType, (event: Fields) => boolean> = {
     'approval.requested': hasTexts('request_id', 'tool_use_id', 'tool_name', 'approval_key'),
-    'approval.decided': hasTexts('request_id', 'tool_use_id', 'approval_key', 'outcome', 'origin'),
+    'approval.decided': hasTexts('request_id', 'tool_use_id', 'outcome', 'origin'),
     'input.requested': hasTexts('request_id', 'kind'),
     'input.answered': hasTexts('request_id', 'outcome'),
     'input.closed': hasTexts('request_id', 'reason'),
@@ -132,12 +132,10 @@ function readLegacyRequest(details: Fields): AgentMessageEvent | undefined {
 /** An approval prompt that was closed without the user, before decisions had an event. */
 function readLegacyApprovalRelease(details: Fields): ApprovalDecidedEvent | undefined {
     const request_id = text(details.request_id);
-    const approval_key = text(asFields(details.approval_request)?.approval_key);
-    if (details.approval_decision !== 'auto_approved' || !request_id || !approval_key) return undefined;
+    if (details.approval_decision !== 'auto_approved' || !request_id) return undefined;
     return approvalDecidedEvent({
         request_id,
         tool_use_id: request_id,
-        approval_key,
         origin: details.approval_release_reason === 'reviewer_allowed' ? 'reviewer_allowed' : 'mode_change',
     });
 }

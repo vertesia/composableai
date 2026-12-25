@@ -2159,7 +2159,6 @@ describe('AllMessagesMixed summary view', () => {
                         type: 'approval.decided',
                         request_id: 'call-1',
                         tool_use_id: 'call-1',
-                        approval_key: approval.approval_key,
                         outcome: 'denied',
                         origin: 'user_denied',
                     },
@@ -2193,6 +2192,31 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.queryByText('Declined: Write Artifact.')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
         expect(screen.getAllByText('Declined by user')).toHaveLength(1);
+    });
+
+    it('does not say that the user declined a call whose approval a new message interrupted', () => {
+        renderSummary(
+            [
+                makeMessage({
+                    timestamp: 1_000,
+                    message: 'A new message came before the approval of Write Artifact.',
+                    details: {
+                        event_class: 'activity',
+                        tool: 'write_artifact',
+                        tool_run_id: 'tool-run-1',
+                        tool_use_id: 'call-1',
+                        tool_status: 'error',
+                        tool_event: 'failed',
+                        approval_decision: 'denied',
+                        approval_origin: 'user_interrupted',
+                    },
+                }),
+            ],
+            true,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.queryByText('Declined by user')).toBeNull();
+        expect(screen.getAllByText('Interrupted by a new message')).toHaveLength(1);
     });
 
     it('hides a commented approval denial prompt while keeping the user comment visible', () => {

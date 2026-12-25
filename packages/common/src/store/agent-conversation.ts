@@ -103,6 +103,8 @@ export function nextAgentConversationState(
 
 interface OpenRequest {
     toolUseId?: string;
+    /** An approval and the connection prompt that follows it can share an id: a decision closes the approval only. */
+    approval: boolean;
     /** False for a connection prompt: its tool returns at once, and the prompt stays. */
     blocking: boolean;
 }
@@ -115,6 +117,8 @@ interface OpenRequest {
 export class AgentConversationTracker {
     /** By request id; a prompt without one is kept under the empty id. */
     private readonly open = new Map<string, OpenRequest>();
+    /** Whether the agent stopped to wait for a message after it asked: no call waits for an answer any more. */
+    private idled = false;
 
     constructor(private current: AgentConversationState = 'working') {}
 
@@ -142,15 +146,20 @@ export class AgentConversationTracker {
                 const asked = event?.type === 'input.requested' || event?.type === 'approval.requested';
                 this.open.set(asked ? event.request_id : '', {
                     toolUseId: asked ? event.tool_use_id : undefined,
+                    approval: event?.type === 'approval.requested',
                     blocking: !(event?.type === 'input.requested' && event.kind === 'mcp_connect'),
                 });
+                this.idled = false;
                 return false;
             }
+            case AgentMessageType.IDLE:
+                this.idled = true;
+                return false;
             case AgentMessageType.QUESTION: {
-                const answered = answeredRequestId(message);
+                // A message that names no prompt answers the first call that waits; the others wait on.
+                const answered = answeredRequestId(message) ?? this.firstBlockingRequestId();
                 for (const [id, request] of this.open) {
-                    // A message that names no prompt answers whatever is open.
-                    if (!answered || id === answered || !request.blocking) this.open.delete(id);
+                    if (id === answered || !request.blocking || this.idled) this.open.delete(id);
                 }
                 return true;
             }
@@ -161,7 +170,10 @@ export class AgentConversationTracker {
                 return true;
         }
         const closedId = closedAgentRequestId(message);
-        if (closedId) return this.open.delete(closedId);
+        if (closedId) {
+            const closesApproval = event?.type === 'approval.decided';
+            return this.open.get(closedId)?.approval === closesApproval && this.open.delete(closedId);
+        }
         // Runs recorded before the closing events: the call that asked has ended, so its prompt has too.
         if ((event?.type === 'tool.completed' || event?.type === 'tool.failed') && event.tool_use_id) {
             for (const [id, request] of this.open) {
@@ -170,6 +182,11 @@ export class AgentConversationTracker {
             }
         }
         return false;
+    }
+
+    private firstBlockingRequestId(): string | undefined {
+        for (const [id, request] of this.open) if (request.blocking) return id;
+        return undefined;
     }
 }
 

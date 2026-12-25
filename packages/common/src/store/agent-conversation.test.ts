@@ -83,6 +83,9 @@ describe('readAgentConversationState', () => {
 describe('a prompt that closes', () => {
     const ask = (request_id: string, details: Record<string, unknown> = {}) =>
         message(AgentMessageType.REQUEST_INPUT, 'Which colour?', { details: { request_id, ...details } });
+    const approve = (request_id: string) =>
+        ask(request_id, { tool_approval: { tool_name: 'execute_shell', approval_key: 'k' } });
+    const allowed = approvalDecidedEvent({ request_id: 'a', tool_use_id: 'a', origin: 'user_allowed' });
     const update = (details: Record<string, unknown>) => message(AgentMessageType.UPDATE, 'Update', { details });
     const answer = (request_id?: string) =>
         message(AgentMessageType.QUESTION, 'Blue', {
@@ -95,11 +98,12 @@ describe('a prompt that closes', () => {
         const events = [
             inputClosedEvent({ request_id: 'a', reason: 'timeout' }),
             inputAnsweredEvent({ request_id: 'a', outcome: 'answered' }),
-            approvalDecidedEvent({ request_id: 'a', tool_use_id: 'a', approval_key: 'k', origin: 'user_allowed' }),
+            allowed,
         ];
         for (const event of events) {
-            expect(state(ask('a'), update({ event })), event.type).toBe('working');
-            expect(state(ask('a'), update({ event }), idle), event.type).toBe('waiting_for_message');
+            const prompt = event === allowed ? approve('a') : ask('a');
+            expect(state(prompt, update({ event })), event.type).toBe('working');
+            expect(state(prompt, update({ event }), idle), event.type).toBe('waiting_for_message');
         }
     });
 
@@ -110,7 +114,7 @@ describe('a prompt that closes', () => {
         expect(state(ask('a'), update({ ...ended, tool_use_id: 'other' }))).toBe('waiting_for_answer');
         expect(
             state(
-                ask('a'),
+                approve('a'),
                 update({
                     request_id: 'a',
                     approval_decision: 'auto_approved',
@@ -125,7 +129,11 @@ describe('a prompt that closes', () => {
         expect(state(ask('a'), ask('b'), closed)).toBe('waiting_for_answer');
         expect(state(ask('a'), ask('b'), answer('a'))).toBe('waiting_for_answer');
         expect(state(ask('a'), ask('b'), answer('a'), answer('b'))).toBe('working');
-        expect(state(ask('a'), ask('b'), answer())).toBe('working');
+        // An answer that names no prompt goes to the call that waits first.
+        expect(state(ask('a'), ask('b'), answer())).toBe('waiting_for_answer');
+        expect(state(ask('a'), ask('b'), answer(), answer())).toBe('working');
+        // Once the agent waits for a message, no call waits for an answer: the message starts it again.
+        expect(state(ask('a'), ask('b'), idle, answer())).toBe('working');
     });
 
     it('keeps a connection prompt open after its tool returned', () => {
@@ -134,6 +142,8 @@ describe('a prompt that closes', () => {
         expect(state(connect, returned, idle)).toBe('waiting_for_answer');
         expect(state(connect, returned, idle, answer('a'))).toBe('working');
         expect(state(connect, returned, ask('b'), answer('b'))).toBe('working');
+        // The decision on the call that asked to connect has the same id, and can come after the prompt.
+        expect(state(approve('a'), connect, update({ event: allowed }))).toBe('waiting_for_answer');
     });
 
     it('leaves the state alone when the prompt it closes is not open', () => {

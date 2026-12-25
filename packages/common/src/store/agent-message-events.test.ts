@@ -96,7 +96,6 @@ describe('readAgentMessageEvent', () => {
                 type: 'approval.decided',
                 request_id: 'call-1',
                 tool_use_id: 'call-1',
-                approval_key: 'execute_shell:ls',
                 outcome: 'allowed',
                 origin: 'reviewer_allowed',
             },
@@ -114,7 +113,6 @@ describe('readAgentMessageEvent', () => {
                 type: 'approval.decided',
                 request_id: 'call-1',
                 tool_use_id: 'call-1',
-                approval_key: 'execute_shell:ls',
                 outcome: 'allowed',
                 origin: 'mode_change',
             },
@@ -186,12 +184,11 @@ describe('approvalDecidedEvent', () => {
         ['user_interrupted', 'interrupted', undefined],
         ['timeout', 'expired', undefined],
     ] as const)('reads %s as %s', (origin, outcome, scope) => {
-        const event = approvalDecidedEvent({ request_id: 'r', tool_use_id: 'r', approval_key: 'k', origin });
+        const event = approvalDecidedEvent({ request_id: 'r', tool_use_id: 'r', origin });
         expect(event).toEqual({
             type: 'approval.decided',
             request_id: 'r',
             tool_use_id: 'r',
-            approval_key: 'k',
             origin,
             outcome,
             ...(scope && { scope }),
@@ -202,7 +199,7 @@ describe('approvalDecidedEvent', () => {
 describe('closedAgentRequestId', () => {
     it('names the prompt that a decision, a reply or an expiry closes', () => {
         const events = [
-            approvalDecidedEvent({ request_id: 'r', tool_use_id: 'r', approval_key: 'k', origin: 'timeout' }),
+            approvalDecidedEvent({ request_id: 'r', tool_use_id: 'r', origin: 'timeout' }),
             inputAnsweredEvent({ request_id: 'r', outcome: 'answered' }),
             inputClosedEvent({ request_id: 'r', reason: 'timeout' }),
         ];

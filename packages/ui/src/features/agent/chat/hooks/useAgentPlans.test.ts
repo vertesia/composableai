@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, inputClosedEvent } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useAgentPlans } from './useAgentPlans.js';
 
@@ -48,6 +48,30 @@ describe('useAgentPlans sidebar visibility', () => {
         act(() => result.current.setShowSlidingPanel(true));
         rerender({ messages: [question, { ...question, timestamp: 3, type: AgentMessageType.ANSWER }] });
         expect(result.current.showSlidingPanel).toBe(true);
+    });
+});
+
+describe('the composer of a run that is not interactive', () => {
+    afterEach(cleanup);
+
+    it('stays while another prompt waits, and goes when the last one closes', () => {
+        const ask = (request_id: string): AgentMessage => ({
+            ...question,
+            type: AgentMessageType.REQUEST_INPUT,
+            details: { request_id },
+        });
+        const close = (request_id: string): AgentMessage => ({
+            ...question,
+            type: AgentMessageType.UPDATE,
+            details: { event: inputClosedEvent({ request_id, reason: 'timeout' }) },
+        });
+        const messages = [ask('a'), ask('b'), close('a')];
+        const { result, rerender } = renderHook(({ messages }) => useAgentPlans(messages, false), {
+            initialProps: { messages },
+        });
+        expect(result.current.showInput).toBe(true);
+        rerender({ messages: [...messages, close('b')] });
+        expect(result.current.showInput).toBe(false);
     });
 });
 
