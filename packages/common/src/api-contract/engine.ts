@@ -8,6 +8,7 @@ import {
     normalizeParameters,
     type RawApiParameters,
 } from '../api-schemas/parameters.js';
+import { AJV_SCHEMA_ID, COMPONENT_REF_PREFIX, collectComponentRefs, toAjvComponents } from './ajv-schemas.js';
 
 const addFormats = ajvFormats.default;
 
@@ -48,10 +49,24 @@ export type ValidateApiPayloadResult<T> =
     | { valid: false; errors: string[]; issues: ApiValidationIssue[] };
 
 export type PruneAndValidateResult<T> =
-    { valid: true; data: T } | { valid: false; data: unknown; errors: string[]; issues: ApiValidationIssue[] };
+    | { valid: true; data: T }
+    | { valid: false; data: unknown; errors: string[]; issues: ApiValidationIssue[] };
+
+export type PrecompiledApiValidators = Readonly<Record<string, ValidateFunction>>;
+
+export interface ApiContractOptions {
+    /**
+     * Precompiled AJV standalone validators keyed by component name. Checked before lazily
+     * compiling against the runtime AJV instance.
+     */
+    precompiledValidators?: PrecompiledApiValidators;
+}
 
 /** Bind shared validation policies to an independently owned component registry. */
-export function createApiContract<T extends object>(ApiSchemaComponents: Readonly<Record<string, JsonObject>>) {
+export function createApiContract<T extends object>(
+    ApiSchemaComponents: Readonly<Record<string, JsonObject>>,
+    options: ApiContractOptions = {},
+) {
     type ApiComponentName = Extract<keyof T, string>;
     type ApiComponentType<N extends ApiComponentName> = T[N];
     /**
@@ -92,8 +107,6 @@ export function createApiContract<T extends object>(ApiSchemaComponents: Readonl
         const root = toPlainJsonSchema(components[name]) as JsonObject;
         return seen.size > 0 ? { ...root, $defs: defs } : root;
     }
-
-    const COMPONENT_REF_PREFIX = '#/components/schemas/';
 
     /**
      * Re-roots the component pointers AND drops the discriminator keywords, which are OpenAPI's, not
@@ -138,22 +151,6 @@ export function createApiContract<T extends object>(ApiSchemaComponents: Readonl
         return out;
     }
 
-    function collectComponentRefs(value: unknown, out = new Set<string>()): Set<string> {
-        if (Array.isArray(value)) {
-            for (const item of value) collectComponentRefs(item, out);
-            return out;
-        }
-        if (!value || typeof value !== 'object') return out;
-        for (const [key, item] of Object.entries(value)) {
-            if (key === '$ref' && typeof item === 'string' && item.startsWith(COMPONENT_REF_PREFIX)) {
-                out.add(item.slice(COMPONENT_REF_PREFIX.length));
-            } else {
-                collectComponentRefs(item, out);
-            }
-        }
-        return out;
-    }
-
     function rerootComponentRefs(value: unknown): unknown {
         if (Array.isArray(value)) return value.map(rerootComponentRefs);
         if (!value || typeof value !== 'object') return value;
@@ -177,97 +174,32 @@ export function createApiContract<T extends object>(ApiSchemaComponents: Readonl
      * resolves is the exact pointer the spec publishes. `strictSchema: false` tolerates the
      * `components` wrapper while leaving type and tuple checks active.
      *
-     * Compiled lazily and cached: AJV compilation is the expensive step, and most components are
-     * never validated in a given process.
+     * Precompiled standalone validators (supplied via `options.precompiledValidators` or
+     * {@link registerPrecompiledValidators}) are served directly without instantiating runtime AJV.
+     * Any component without a precompiled validator falls back to lazy runtime compilation.
      */
     const validators = new Map<string, ValidateFunction>();
 
+    function registerPrecompiledValidators(compiled: PrecompiledApiValidators): void {
+        for (const [name, fn] of Object.entries(compiled)) {
+            if (typeof fn === 'function' && Object.hasOwn(ApiSchemaComponents, name)) {
+                validators.set(name, fn);
+            }
+        }
+    }
+
+    if (options.precompiledValidators) {
+        registerPrecompiledValidators(options.precompiledValidators);
+    }
+
     /**
-     * One instance for the process, built on first validation.
+     * One instance for the process, built on first validation that misses precompiled validators.
      *
      * Per-component instances meant re-registering the whole thousand-component envelope for every
      * component ever validated, and AJV walks a schema when it is added. Sharing one instance also lets
      * it reuse the compiled form of a component that two others reference.
      */
     let ajvInstance: Ajv2020 | undefined;
-
-    /**
-     * The published components as AJV can consume them: the same schemas, with the two adjustments
-     * AJV's discriminator support requires and the OpenAPI document must not have.
-     *
-     * `discriminator: true` below is what makes AJV validate a discriminated union through the branch
-     * its tag names, instead of trying every branch and reporting all of their failures at once. The
-     * difference is not cosmetic — a legacy MCP tool collection missing `id` used to report the real
-     * error alongside two impossible ones from the branch it was never meant to match:
-     *
-     *     / must have required property 'id'                        <- the real one
-     *     / must NOT have additional properties: oauth_app          <- vertesia_sdk branch
-     *     /type must be equal to constant                           <- vertesia_sdk branch
-     *     / must match exactly one schema in oneOf
-     *
-     * AJV rejects `mapping` outright ("discriminator: mapping is not supported"), because it derives
-     * the tag-to-branch map from each branch's own `const`/`enum` instead. The OpenAPI document still
-     * needs the mapping — a generated Java or Go client reads it to pick a concrete subtype — so both
-     * fixups here apply to AJV's copy only, and `ApiSchemaComponents` is published exactly as built.
-     *
-     * AJV's remaining requirements — the tag required in every branch, carrying `const` or a
-     * single-valued `enum`, with the union node typed as an object — are what `synthesizeDiscriminator`
-     * in the adapter already checks before it emits a discriminator at all, and what the hand-written
-     * `.meta({ discriminator })` declarations restate. `api-discriminators.test.ts` compiles every
-     * registered component so a union satisfying neither fails the build rather than the request.
-     */
-    function toAjvComponents(): Record<string, JsonObject> {
-        const schemas = structuredClone(ApiSchemaComponents) as Record<string, JsonObject>;
-        const resolve = (value: unknown): JsonObject | undefined => {
-            if (!isPlainObject(value)) return undefined;
-            const ref = value.$ref;
-            if (typeof ref !== 'string' || !ref.startsWith(COMPONENT_REF_PREFIX)) return value;
-            return schemas[ref.slice(COMPONENT_REF_PREFIX.length)];
-        };
-
-        visitSchemaNodes(schemas, (node) => {
-            const discriminator = node.discriminator;
-            if (!isPlainObject(discriminator) || !Array.isArray(node.oneOf)) return;
-            // AJV derives the tag-to-branch map from each branch's own literal, so `mapping` is both
-            // redundant and rejected.
-            delete discriminator.mapping;
-
-            const tag = discriminator.propertyName;
-            if (typeof tag !== 'string') return;
-            for (const member of node.oneOf) {
-                const branch = resolve(member);
-                const properties = branch && isPlainObject(branch.properties) ? branch.properties : undefined;
-                const tagSchema = properties?.[tag];
-                if (!isPlainObject(tagSchema) || tagSchema.const !== undefined || tagSchema.enum !== undefined)
-                    continue;
-                // The tag is a `$ref` to a named literal component — `TaskType_ACTIVITY`,
-                // `SupportedIntegrations_gladia` — because the literal carries its own `.meta({ id })`.
-                // AJV reads `properties/<tag>` looking for `const` or `enum` and does not follow a
-                // `$ref` to find one, so it refuses to compile the union at all. Restating the resolved
-                // literal ALONGSIDE the `$ref` is validation-neutral: `$ref` has no special precedence
-                // in 2020-12, both keywords apply, and they carry the same value by construction.
-                const target = resolve(tagSchema);
-                if (!target) continue;
-                if (target.const !== undefined) tagSchema.const = target.const;
-                else if (Array.isArray(target.enum)) tagSchema.enum = target.enum;
-            }
-        });
-        return schemas;
-    }
-
-    /** Every object node in the component graph, parents before children. */
-    function visitSchemaNodes(value: unknown, visit: (node: JsonObject) => void): void {
-        if (Array.isArray(value)) {
-            for (const item of value) visitSchemaNodes(item, visit);
-            return;
-        }
-        if (!isPlainObject(value)) return;
-        visit(value);
-        for (const item of Object.values(value)) visitSchemaNodes(item, visit);
-    }
-
-    /** The `$id` the whole component envelope is registered under, and the base of every `$ref` to it. */
-    const AJV_SCHEMA_ID = 'vertesia://openapi';
 
     function getAjv(): Ajv2020 {
         if (ajvInstance) return ajvInstance;
@@ -296,7 +228,7 @@ export function createApiContract<T extends object>(ApiSchemaComponents: Readonl
         // Zod's `.startsWith()` emits `format: "starts_with"` next to a `pattern` that already enforces
         // the prefix. Declared as a no-op so AJV stops logging it as an unknown format on every compile.
         ajv.addFormat('starts_with', true);
-        ajv.addSchema({ $id: AJV_SCHEMA_ID, components: { schemas: toAjvComponents() } });
+        ajv.addSchema({ $id: AJV_SCHEMA_ID, components: { schemas: toAjvComponents(ApiSchemaComponents) } });
         ajvInstance = ajv;
         return ajv;
     }
@@ -453,12 +385,14 @@ export function createApiContract<T extends object>(ApiSchemaComponents: Readonl
         for (const member of members) {
             const ref = isPlainObject(member) && typeof member.$ref === 'string' ? member.$ref : undefined;
             if (!ref?.startsWith(COMPONENT_REF_PREFIX)) return undefined;
-            const validateMember = getAjv().getSchema(`${AJV_SCHEMA_ID}${ref}`);
-            if (!validateMember) return undefined;
+            const component = ref.slice(COMPONENT_REF_PREFIX.length);
+            if (!Object.hasOwn(ApiSchemaComponents, component)) return undefined;
+            // Route through `getValidator` rather than `getAjv().getSchema()` so precompiled union
+            // member validators are reused without instantiating runtime AJV on an invalid payload.
+            const validateMember = getValidator(component as ApiComponentName);
             // `verbose: true` puts the value under evaluation on the error, so the candidates are run
             // against exactly what the union saw.
             if (validateMember(error.data)) continue;
-            const component = ref.slice(COMPONENT_REF_PREFIX.length);
             for (const issue of toIssues(validateMember.errors ?? [], false)) {
                 issues.push({ ...issue, path: joinInstancePath(error.instancePath, issue.path), component });
             }
@@ -631,6 +565,7 @@ export function createApiContract<T extends object>(ApiSchemaComponents: Readonl
     return {
         bundleCanonicalComponent,
         apiComponentRef,
+        registerPrecompiledValidators,
         renderApiValidationIssue,
         renderApiValidationIssueHead,
         validateApiRequest,
