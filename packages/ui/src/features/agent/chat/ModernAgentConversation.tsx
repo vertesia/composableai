@@ -116,9 +116,14 @@ import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
 import { ThinkingMessages } from './WaitingMessages';
 import {
+    endsMainRun,
+    getEndedWorkstreamStatus,
+    getStatusAtRunEnd,
     getWorkstreamDisplayName,
+    getWorkstreamKind,
     getWorkstreamLaunchDetails,
     getWorkstreamLifecycleStatus,
+    isActiveWorkstreamStatus,
     isWorkstreamInternalResultMessage,
 } from './workstreams.js';
 
@@ -200,10 +205,6 @@ type DerivedWorkstreamInfo = WorkstreamInfo & {
     order: number;
 };
 
-function isActiveWorkstreamStatus(status: WorkstreamInfo['status']) {
-    return status === 'running' || status === 'canceling';
-}
-
 function isTerminalWorkstreamStatus(status: WorkstreamInfo['status']) {
     return !isActiveWorkstreamStatus(status);
 }
@@ -250,6 +251,7 @@ function mergePreservingTerminalStatus(existing: WorkstreamInfo, next: Workstrea
 
     return {
         ...existing,
+        kind: existing.kind ?? next.kind,
         interaction: existing.interaction ?? next.interaction,
         elapsed_ms: Math.max(existing.elapsed_ms, next.elapsed_ms),
         deadline_ms: Math.max(existing.deadline_ms, next.deadline_ms),
@@ -374,12 +376,21 @@ function ensureWorkstreamRecord(
     return record;
 }
 
-function deriveWorkstreamsFromMessages(messages: AgentMessage[]): WorkstreamInfo[] {
+function deriveWorkstreamsFromMessages(messages: AgentMessage[], agentRunId: string): WorkstreamInfo[] {
     const records = new Map<string, DerivedWorkstreamInfo>();
     const latestKeyByWorkstream = new Map<string, string>();
 
     messages.forEach((message, order) => {
         const timestamp = getTimestampMs(message.timestamp);
+        if (endsMainRun(message, agentRunId)) {
+            for (const record of records.values()) {
+                if (!isActiveWorkstreamStatus(record.status)) continue;
+                record.status = getStatusAtRunEnd(record.status, record.kind);
+                record.elapsed_ms = Math.max(record.elapsed_ms, timestamp - record.started_at);
+            }
+            return;
+        }
+
         const details = getWorkstreamMessageDetails(message);
         const launchDetails = getWorkstreamLaunchDetails(message);
         const workstreamId = launchDetails?.workstreamId ?? details?.workstreamId;
@@ -390,6 +401,7 @@ function deriveWorkstreamsFromMessages(messages: AgentMessage[]): WorkstreamInfo
         if (!launchDetails && !launchId && isInternalResult && !latestKeyByWorkstream.has(workstreamId)) return;
 
         const record = ensureWorkstreamRecord(records, latestKeyByWorkstream, workstreamId, launchId, timestamp, order);
+        record.kind = getWorkstreamKind(message) ?? record.kind;
 
         if (launchDetails) {
             record.interaction = launchDetails.interaction ?? record.interaction;
@@ -410,6 +422,11 @@ function deriveWorkstreamsFromMessages(messages: AgentMessage[]): WorkstreamInfo
                 record.status = 'failed';
             } else if (message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.IDLE) {
                 record.status = 'completed';
+            } else if (message.type === AgentMessageType.REQUEST_INPUT) {
+                // Open again: it can have been idle before.
+                record.status = 'running';
+            } else if (message.type === AgentMessageType.TERMINATED) {
+                record.status = 'terminated';
             }
         }
 
@@ -439,6 +456,7 @@ function activeWorkstreamEntryToInfo(ws: ActiveWorkstreamEntry): WorkstreamInfo 
     return {
         workstream_id: ws.workstream_id,
         launch_id: ws.launch_id,
+        kind: ws.kind,
         interaction: ws.interaction,
         elapsed_ms: ws.elapsed_ms,
         deadline_ms: ws.deadline_ms,
@@ -454,11 +472,12 @@ function completedWorkstreamEntryToInfo(ws: CompletedWorkstreamEntry): Workstrea
     return {
         workstream_id: ws.workstream_id,
         launch_id: ws.launch_id,
+        kind: ws.kind,
         interaction: ws.interaction,
         elapsed_ms: ws.duration_ms ?? 0,
         deadline_ms: 0,
         remaining_ms: 0,
-        status: ws.status,
+        status: getEndedWorkstreamStatus(ws.status),
         phase: ws.last_progress?.phase,
         child_workflow_id: ws.child_workflow_id,
         child_workflow_run_id: ws.child_workflow_run_id,
@@ -1619,6 +1638,18 @@ function ModernAgentConversationInner({
         [messages],
     );
 
+    const [activeWorkstream, setActiveWorkstream] = useState(initialWorkstream || 'all');
+    // The route can move to another workstream while this component stays mounted — e.g. between
+    // two agent nodes of the same process run, which differ only by a path param — so follow the
+    // prop whenever it actually changes. A manual tab click still wins until it changes again.
+    const requestedWorkstreamRef = useRef(initialWorkstream);
+    useEffect(() => {
+        if (initialWorkstream && initialWorkstream !== requestedWorkstreamRef.current) {
+            requestedWorkstreamRef.current = initialWorkstream;
+            setActiveWorkstream(initialWorkstream);
+        }
+    }, [initialWorkstream]);
+
     const {
         plans,
         activePlanIndex,
@@ -1627,7 +1658,7 @@ function ModernAgentConversationInner({
         showInput,
         showSlidingPanel,
         setShowSlidingPanel,
-    } = useAgentPlans(conversationMessages, interactive);
+    } = useAgentPlans(conversationMessages, interactive, activeWorkstream);
 
     const {
         openDocuments,
@@ -1647,12 +1678,11 @@ function ModernAgentConversationInner({
 
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
     const effectiveWorkflowStatus = useMemo(() => {
-        if (lastMainMessage?.type === AgentMessageType.TERMINATED) return 'TERMINATED';
-        if (lastMainMessage?.type === AgentMessageType.COMPLETE && (!agentRunStatus || agentRunStatus === 'RUNNING')) {
-            return 'COMPLETED';
-        }
-        return agentRunStatus;
-    }, [lastMainMessage, agentRunStatus]);
+        // The end of a child process run is also posted on the main workstream.
+        if (!lastMainMessage || !endsMainRun(lastMainMessage, agentRunId)) return agentRunStatus;
+        if (lastMainMessage.type === AgentMessageType.TERMINATED) return 'TERMINATED';
+        return !agentRunStatus || agentRunStatus === 'RUNNING' ? 'COMPLETED' : agentRunStatus;
+    }, [lastMainMessage, agentRunId, agentRunStatus]);
 
     const isWorkflowTerminal = useMemo(
         () => isTerminalWorkflowStatus(effectiveWorkflowStatus),
@@ -1818,17 +1848,6 @@ function ModernAgentConversationInner({
     );
     const [isStopping, setIsStopping] = useState(false);
     const [isDragOver, setIsDragOver] = useState(false);
-    const [activeWorkstream, setActiveWorkstream] = useState(initialWorkstream || 'all');
-    // The route can move to another workstream while this component stays mounted — e.g. between
-    // two agent nodes of the same process run, which differ only by a path param — so follow the
-    // prop whenever it actually changes. A manual tab click still wins until it changes again.
-    const requestedWorkstreamRef = useRef(initialWorkstream);
-    useEffect(() => {
-        if (initialWorkstream && initialWorkstream !== requestedWorkstreamRef.current) {
-            requestedWorkstreamRef.current = initialWorkstream;
-            setActiveWorkstream(initialWorkstream);
-        }
-    }, [initialWorkstream]);
     const [playbackCursor, setPlaybackCursor] = useState<AgentChatPlaybackCursor>('live');
     const [isPlaybackToggleEnabled, setIsPlaybackToggleEnabled] = useState(false);
     const [playbackScrollRequestId, setPlaybackScrollRequestId] = useState(0);
@@ -1878,7 +1897,10 @@ function ModernAgentConversationInner({
         };
     }, [plans, activePlanIndex, workstreamStatusMap]);
 
-    const messageDerivedWorkstreams = useMemo(() => deriveWorkstreamsFromMessages(messages), [messages]);
+    const messageDerivedWorkstreams = useMemo(
+        () => deriveWorkstreamsFromMessages(messages, agentRunId),
+        [messages, agentRunId],
+    );
 
     const panelWorkstreams = useMemo<WorkstreamInfo[]>(() => {
         const merged = [...messageDerivedWorkstreams];
@@ -1889,7 +1911,13 @@ function ModernAgentConversationInner({
             mergeWorkstreamInfo(merged, activeWorkstreamEntryToInfo(ws));
         }
         return merged
-            .map((workstream, index) => ({ workstream, index }))
+            .map((workstream, index) => ({
+                // A run can also end without a message that says so.
+                workstream: isWorkflowTerminal
+                    ? { ...workstream, status: getStatusAtRunEnd(workstream.status, workstream.kind) }
+                    : workstream,
+                index,
+            }))
             .sort((a, b) => {
                 const activeDelta =
                     Number(!isActiveWorkstreamStatus(a.workstream.status)) -
@@ -1897,7 +1925,7 @@ function ModernAgentConversationInner({
                 return activeDelta || a.index - b.index;
             })
             .map(({ workstream }) => workstream);
-    }, [messageDerivedWorkstreams, queriedActiveWorkstreams, queriedCompletedWorkstreams]);
+    }, [isWorkflowTerminal, messageDerivedWorkstreams, queriedActiveWorkstreams, queriedCompletedWorkstreams]);
 
     const composerActiveWorkstreams = useMemo(
         () => panelWorkstreams.filter((ws) => isActiveWorkstreamStatus(ws.status)),
@@ -1968,8 +1996,8 @@ function ModernAgentConversationInner({
     );
     const displayedStreamingMessages = isPlaybackLive ? streamingMessages : EMPTY_STREAMING_MESSAGES;
     const playbackDerivedWorkstreams = useMemo(
-        () => deriveWorkstreamsFromMessages(displayedMessages),
-        [displayedMessages],
+        () => deriveWorkstreamsFromMessages(displayedMessages, agentRunId),
+        [agentRunId, displayedMessages],
     );
     const playbackActiveWorkstreams = useMemo(
         () => playbackDerivedWorkstreams.filter((ws) => isActiveWorkstreamStatus(ws.status)),
@@ -3024,6 +3052,8 @@ function ModernAgentConversationInner({
                         workstreamSourceMessages={renderedWorkstreamSourceMessages}
                         bottomRef={bottomRef as React.RefObject<HTMLDivElement>}
                         isCompleted={displayedIsCompleted}
+                        isRunEnded={isWorkflowTerminal && (isPlaybackLive || isPlaybackAtLatest)}
+                        isHistoryLoading={initialHistoryStatus === 'loading'}
                         plan={getActivePlan.plan}
                         workstreamStatus={getActivePlan.workstreamStatus}
                         showPlanPanel={showRightPanelProp && showSlidingPanel}

@@ -267,6 +267,43 @@ function latestAllMessagesMixedProps() {
         | undefined;
 }
 
+function lifecycle(event: string, workstreamId: string, details: Record<string, unknown> = {}): AgentMessage {
+    return {
+        ...createMessage(AgentMessageType.UPDATE, `Workstream "${workstreamId}" ${event}`),
+        workstream_id: workstreamId,
+        details: {
+            event_class: 'activity',
+            workstream_event: event,
+            workstream_id: workstreamId,
+            launch_id: `launch-${workstreamId}`,
+            kind: 'agent',
+            ...details,
+        },
+    };
+}
+
+function launched(workstreamId: string, details: Record<string, unknown> = {}): AgentMessage {
+    return lifecycle('launched', workstreamId, details);
+}
+
+function panelStatuses(): Array<[workstreamId: string, status: string]> {
+    const props = mocks.rightPanelProps.mock.lastCall?.[0] as {
+        activeWorkstreams?: Array<{ workstream_id: string; status: string }>;
+    };
+    return (props.activeWorkstreams ?? []).map((ws) => [ws.workstream_id, ws.status]);
+}
+
+async function renderPanelStatuses(options: { messages: AgentMessage[]; agentRunStatus?: string }) {
+    mockStreamState({
+        messages: [createMessage(AgentMessageType.QUESTION, 'main request'), ...options.messages],
+        isCompleted: false,
+        agentRunStatus: options.agentRunStatus ?? 'RUNNING',
+    });
+    renderConversation({ hideMessageInput: false, hideWorkstreamTabs: false, showRightPanel: true });
+    await waitFor(() => expect(mocks.rightPanelProps).toHaveBeenCalled());
+    return panelStatuses();
+}
+
 function latestRightPanelProps() {
     const calls = mocks.rightPanelProps.mock.calls;
     return calls[calls.length - 1]?.[0] as
@@ -2182,6 +2219,73 @@ describe('ModernAgentConversation send handling', () => {
         } finally {
             warn.mockRestore();
         }
+    });
+
+    it('shows a terminated workstream as terminated, not completed', async () => {
+        const statuses = await renderPanelStatuses({
+            messages: [launched('research'), lifecycle('completed', 'research', { status: 'terminated' })],
+        });
+        expect(statuses).toEqual([['research', 'terminated']]);
+    });
+
+    it.each([AgentMessageType.COMPLETE, AgentMessageType.TERMINATED])(
+        'closes the workstreams still open at the %s of the main workstream',
+        async (type) => {
+            const statuses = await renderPanelStatuses({
+                messages: [
+                    launched('research'),
+                    launched('invoices', { kind: 'process' }),
+                    launched('done'),
+                    lifecycle('completed', 'done', { status: 'completed' }),
+                    createMessage(type, 'main end'),
+                ],
+            });
+            expect(Object.fromEntries(statuses)).toEqual({
+                research: 'canceled',
+                invoices: 'unconfirmed',
+                done: 'completed',
+            });
+        },
+    );
+
+    it('reopens an idle workstream that asks a question', async () => {
+        const inResearch = (type: AgentMessageType) => ({ ...createMessage(type, 'text'), workstream_id: 'research' });
+        const statuses = await renderPanelStatuses({
+            messages: [
+                launched('research'),
+                inResearch(AgentMessageType.IDLE),
+                inResearch(AgentMessageType.REQUEST_INPUT),
+            ],
+        });
+        expect(statuses).toEqual([['research', 'running']]);
+    });
+
+    it('keeps the end a workstream reports after the main workstream ended', async () => {
+        const statuses = await renderPanelStatuses({
+            messages: [
+                launched('research'),
+                createMessage(AgentMessageType.COMPLETE, 'main end'),
+                lifecycle('completed', 'research', { status: 'completed' }),
+            ],
+        });
+        expect(statuses).toEqual([['research', 'completed']]);
+    });
+
+    it.each([AgentMessageType.COMPLETE, AgentMessageType.TERMINATED])(
+        'does not close workstreams on the %s of a child process run',
+        async (type) => {
+            const end = { ...createMessage(type, 'process end'), details: { process_run_id: 'another-run' } };
+            const statuses = await renderPanelStatuses({
+                messages: [launched('research'), end],
+                agentRunStatus: 'RUNNING',
+            });
+            expect(statuses).toEqual([['research', 'running']]);
+        },
+    );
+
+    it('closes open workstreams when only the run status tells that the run ended', async () => {
+        const statuses = await renderPanelStatuses({ messages: [launched('research')], agentRunStatus: 'FAILED' });
+        expect(statuses).toEqual([['research', 'canceled']]);
     });
 
     it('marks failed pre-launch workstream activities as failed instead of active', async () => {

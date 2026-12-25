@@ -1,5 +1,12 @@
 import { type AgentMessage, AgentMessageType, type Plan } from '@vertesia/common';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getWorkstreamId } from '../ModernAgentOutput/utils.js';
+
+interface WorkstreamPlan {
+    plan: Plan;
+    timestamp: number;
+    workstreamId: string;
+}
 
 export interface UseAgentPlansResult {
     plans: Array<{ plan: Plan; timestamp: number }>;
@@ -12,36 +19,50 @@ export interface UseAgentPlansResult {
     setShowSlidingPanel: (show: boolean | ((prev: boolean) => boolean)) => void;
 }
 
+type PlanTaskStatus = 'pending' | 'in_progress' | 'completed' | 'skipped';
+
+function getTaskStatuses(plan: Plan): Map<string, PlanTaskStatus> {
+    const statuses = new Map<string, PlanTaskStatus>([['main', 'in_progress']]);
+    for (const task of plan.plan) {
+        if (task && typeof task === 'object' && task.id) statuses.set(task.id.toString(), task.status || 'pending');
+    }
+    return statuses;
+}
+
 /**
  * Hook that extracts plan detection and workstream status management from messages.
  *
  * Key improvement: incremental processing. Instead of scanning ALL messages
  * on every change, tracks `lastProcessedIndex` and only scans new messages.
+ *
+ * Every workstream keeps its own plans, so a sub-agent's plan never replaces the main one. The hook returns the plans
+ * of `workstreamId`, or the main ones when that workstream has none. `all`, the combined view, takes the main ones, or
+ * those of the workstream that planned last when main has none.
  */
-export function useAgentPlans(messages: AgentMessage[], interactive: boolean): UseAgentPlansResult {
-    const [plans, setPlans] = useState<Array<{ plan: Plan; timestamp: number }>>([]);
+export function useAgentPlans(
+    messages: AgentMessage[],
+    interactive: boolean,
+    workstreamId = 'main',
+): UseAgentPlansResult {
+    const [allPlans, setAllPlans] = useState<WorkstreamPlan[]>([]);
     const [activePlanIndex, setActivePlanIndex] = useState<number>(0);
-    const [workstreamStatusMap, setWorkstreamStatusMap] = useState<
-        Map<number, Map<string, 'pending' | 'in_progress' | 'completed' | 'skipped'>>
-    >(new Map());
     const [showInput, setShowInput] = useState(interactive);
     const [showSlidingPanel, setShowSlidingPanel] = useState<boolean>(false);
 
     // Incremental processing: track how far we've scanned
     const lastProcessedIndex = useRef<number>(-1);
-    // Track known plan timestamps to avoid re-adding
-    const knownPlanTimestamps = useRef<Set<number>>(new Set());
+    // Track known plans, by workstream and timestamp, to avoid re-adding
+    const knownPlans = useRef<Set<string>>(new Set());
 
     // Reset when messages are cleared (new run)
     useEffect(() => {
         if (messages.length === 0) {
-            setPlans([]);
+            setAllPlans([]);
             setActivePlanIndex(0);
-            setWorkstreamStatusMap(new Map());
             // Open automatically only once a plan is available.
             setShowSlidingPanel(false);
             lastProcessedIndex.current = -1;
-            knownPlanTimestamps.current.clear();
+            knownPlans.current.clear();
         }
     }, [messages.length]);
 
@@ -73,13 +94,7 @@ export function useAgentPlans(messages: AgentMessage[], interactive: boolean): U
             return;
         }
 
-        let plansChanged = false;
-        const newPlansToAdd: Array<{ plan: Plan; timestamp: number }> = [];
-        const newWorkstreamUpdates: Array<{
-            timestamp: number;
-            statusMap: Map<string, 'pending' | 'in_progress' | 'completed' | 'skipped'>;
-        }> = [];
-
+        const newPlansToAdd: WorkstreamPlan[] = [];
         for (let i = startIdx; i < messages.length; i++) {
             const message = messages[i];
 
@@ -99,29 +114,11 @@ export function useAgentPlans(messages: AgentMessage[], interactive: boolean): U
                                 ? message.timestamp
                                 : new Date(message.timestamp).getTime();
 
-                        if (!knownPlanTimestamps.current.has(timestamp)) {
-                            knownPlanTimestamps.current.add(timestamp);
-                            plansChanged = true;
-
-                            newPlansToAdd.push({ plan: newPlanDetails, timestamp });
-
-                            // Initialize workstreams for this plan
-                            const newWorkstreamStatus = new Map<
-                                string,
-                                'pending' | 'in_progress' | 'completed' | 'skipped'
-                            >();
-                            newWorkstreamStatus.set('main', 'in_progress');
-
-                            if (Array.isArray(newPlanDetails.plan)) {
-                                newPlanDetails.plan.forEach((task) => {
-                                    if (task && typeof task === 'object' && task.id) {
-                                        const taskId = task.id.toString();
-                                        newWorkstreamStatus.set(taskId, task.status || 'pending');
-                                    }
-                                });
-                            }
-
-                            newWorkstreamUpdates.push({ timestamp, statusMap: newWorkstreamStatus });
+                        const planWorkstreamId = getWorkstreamId(message);
+                        const planKey = `${planWorkstreamId}:${timestamp}`;
+                        if (!knownPlans.current.has(planKey)) {
+                            knownPlans.current.add(planKey);
+                            newPlansToAdd.push({ plan: newPlanDetails, timestamp, workstreamId: planWorkstreamId });
                         }
                     }
                 } catch (error) {
@@ -132,29 +129,42 @@ export function useAgentPlans(messages: AgentMessage[], interactive: boolean): U
 
         lastProcessedIndex.current = messages.length - 1;
 
-        // Batch state updates
-        if (plansChanged && newPlansToAdd.length > 0) {
-            setPlans((prev) => {
-                // Add newest first
-                const reversed = [...newPlansToAdd].reverse();
-                return [...reversed, ...prev];
-            });
-            setActivePlanIndex(0);
-            setShowSlidingPanel(true);
-
-            if (newWorkstreamUpdates.length > 0) {
-                setWorkstreamStatusMap((prev) => {
-                    const newMap = new Map(prev);
-                    for (const update of newWorkstreamUpdates) {
-                        newMap.set(update.timestamp, update.statusMap);
-                    }
-                    return newMap;
-                });
-            }
+        if (newPlansToAdd.length > 0) {
+            const newestFirst = newPlansToAdd.reverse();
+            setAllPlans((prev) => [...newestFirst, ...prev]);
         }
 
         updateShowInput(messages);
     }, [messages, updateShowInput]);
+
+    // Like `isInProgress`: a conversation without main messages is a single workstream, which then counts as main.
+    const mainMessage = messages.find((message) => getWorkstreamId(message) === 'main') ?? messages[0];
+    const mainWorkstreamId = mainMessage ? getWorkstreamId(mainMessage) : 'main';
+    const plans = useMemo(() => {
+        const plansOf = (id: string | undefined) => allPlans.filter((plan) => plan.workstreamId === id);
+        // `all` is the combined view, not a workstream, even if a sub-agent was given that name.
+        const ownPlans = workstreamId === 'all' ? [] : plansOf(workstreamId);
+        if (ownPlans.length > 0) return ownPlans;
+        const mainPlans = plansOf(mainWorkstreamId);
+        // The combined view of a run whose main workstream never plans shows the newest plan there is.
+        return mainPlans.length > 0 || workstreamId !== 'all' ? mainPlans : plansOf(allPlans[0]?.workstreamId);
+    }, [allPlans, mainWorkstreamId, workstreamId]);
+
+    const workstreamStatusMap = useMemo(
+        () => new Map(plans.map(({ plan, timestamp }) => [timestamp, getTaskStatuses(plan)])),
+        [plans],
+    );
+
+    // Go to the newest plan when one arrives or when another workstream's plans show. The panel opens for the first plan
+    // and for a newer one of the same workstream, not when the plans shown change to those of another workstream.
+    const newestPlan = plans[0];
+    const previousNewestPlan = useRef<WorkstreamPlan | undefined>(undefined);
+    useEffect(() => {
+        const previous = previousNewestPlan.current;
+        previousNewestPlan.current = newestPlan;
+        setActivePlanIndex(0);
+        if (newestPlan && (!previous || previous.workstreamId === newestPlan.workstreamId)) setShowSlidingPanel(true);
+    }, [newestPlan]);
 
     // Auto-show plan panel for the first plan (once only)
     useEffect(() => {
