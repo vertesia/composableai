@@ -192,6 +192,21 @@ describe('external URLs in a chart', () => {
         await waitFor(() => expect(bar()?.getAttribute(channel)).toContain(host));
     });
 
+    it.each([
+        ['an expression', { fill: { expr: "['url(https://list-expr.example/p.svg#a)']" } }, {}, 'list-expr.example'],
+        ['a value', {}, { fill: { value: ['url(https://list-value.example/p.svg#a)'] } }, 'list-value.example'],
+        ['the data', {}, { stroke: { field: 'paint', type: 'nominal', scale: null } }, 'list-data.example'],
+    ])('does not draw a paint that %s gives as a list', async (_name, mark, encoding, host) => {
+        const container = await renderChart({
+            data: { values: [{ a: 'x', b: 1, paint: ['url(https://list-data.example/p.svg?d=', '1#a)'] }] },
+            mark: { type: 'bar', ...mark },
+            encoding: { ...position, ...encoding },
+        });
+        await loadButton(host);
+        const bar = container.querySelector('.mark-rect.role-mark path');
+        expect([bar?.getAttribute('fill'), bar?.getAttribute('stroke')].join()).not.toContain('url(');
+    });
+
     it('does not draw the ready-made image of a mark', async () => {
         const image = { src: 'https://ready-made.example/p.png', width: 10, height: 10, complete: true };
         const container = await renderChart({

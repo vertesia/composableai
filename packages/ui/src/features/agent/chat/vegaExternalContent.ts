@@ -132,7 +132,8 @@ function registerHoldingSvgRenderer(vega: VegaModule): 'svg' {
             }
 
             style(element: SVGElement, item: MarkItem) {
-                const isHeld = (paint: unknown) => typeof paint === 'string' && this.holdCss(paint);
+                // As text, which is what the renderer writes: an array with one URL in it becomes that URL.
+                const isHeld = (paint: unknown) => this.holdCss(String(paint));
                 const held = {
                     ...(isHeld(item?.fill) ? { fill: { value: 'none' } } : {}),
                     ...(isHeld(item?.stroke) ? { stroke: { value: 'none' } } : {}),
