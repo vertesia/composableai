@@ -43,6 +43,7 @@ import {
     getWorkstreamActivityDetails,
     getWorkstreamDisplayName,
     getWorkstreamLaunchDetails,
+    getWorkstreamStatuses,
     type WorkstreamLaunchDetails,
 } from '../workstreams.js';
 import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
@@ -2359,6 +2360,10 @@ interface AllMessagesMixedProps {
     bottomRef: React.RefObject<HTMLDivElement>;
     viewMode?: 'stacked' | 'sliding';
     isCompleted?: boolean;
+    /** The run itself ended, which its status can tell before, or without, a message. */
+    isRunEnded?: boolean;
+    /** The stored messages are still on their way, so a workstream missing from `messages` may still appear. */
+    isHistoryLoading?: boolean;
     plan?: Plan;
     workstreamStatus?: Map<string, 'pending' | 'in_progress' | 'completed'>;
     showPlanPanel?: boolean;
@@ -2431,6 +2436,8 @@ function AllMessagesMixedComponent({
     bottomRef,
     viewMode = 'stacked',
     isCompleted = false,
+    isRunEnded = false,
+    isHistoryLoading = false,
     streamingMessages = new Map(),
     onSendMessage,
     onOpenArtifact,
@@ -2639,10 +2646,10 @@ function AllMessagesMixedComponent({
     }, [setActiveWorkstream]);
 
     useEffect(() => {
-        if (activeWorkstream !== 'all' && !workstreams.has(activeWorkstream)) {
+        if (!isHistoryLoading && activeWorkstream !== 'all' && !workstreams.has(activeWorkstream)) {
             setActiveWorkstream('all');
         }
-    }, [activeWorkstream, workstreams, setActiveWorkstream]);
+    }, [activeWorkstream, isHistoryLoading, workstreams, setActiveWorkstream]);
 
     // Count messages per workstream (from the full source so counts don't shrink to the active tab)
     const workstreamCounts = React.useMemo(() => {
@@ -2972,50 +2979,19 @@ function AllMessagesMixedComponent({
         wasActivityFallbackVisibleRef.current = showActivityFallback;
     }, [activityStartedTimestamp, showActivityFallback]);
 
-    // Determine completion status for each workstream
-    const workstreamCompletionStatus = useMemo(() => {
-        const statusMap = new Map<string, boolean>();
-
-        // Group messages by workstream
-        const workstreamMessages = new Map<string, AgentMessage[]>();
-
-        workstreamSourceSorted.forEach((message) => {
-            const workstreamId = getWorkstreamId(message);
-            if (!workstreamMessages.has(workstreamId)) {
-                workstreamMessages.set(workstreamId, []);
-            }
-            workstreamMessages.get(workstreamId)?.push(message);
-        });
-
-        // Check if each workstream is completed
-        for (const [workstreamId, msgs] of workstreamMessages.entries()) {
-            if (msgs.length > 0) {
-                const isCompleted = msgs.some((m) => {
-                    if (
-                        [
-                            AgentMessageType.COMPLETE,
-                            AgentMessageType.IDLE,
-                            AgentMessageType.REQUEST_INPUT,
-                            AgentMessageType.TERMINATED,
-                        ].includes(m.type)
-                    ) {
-                        return true;
-                    }
-                    // Workstream completion is sent as UPDATE with workstream_event: 'completed' or status: 'completed'/'canceled'
-                    if (m.type === AgentMessageType.UPDATE && m.details) {
-                        const d = m.details as Record<string, unknown>;
-                        return (
-                            d.workstream_event === 'completed' || d.status === 'completed' || d.status === 'canceled'
-                        );
-                    }
-                    return false;
-                });
-                statusMap.set(workstreamId, isCompleted);
-            }
-        }
-
-        return statusMap;
-    }, [workstreamSourceSorted]);
+    // From every message in order of time: the transcript leaves out some that tell a status, such as an end that
+    // repeats the answer before it.
+    const workstreamStatuses = useMemo(
+        () =>
+            getWorkstreamStatuses(
+                [...(workstreamSourceMessages ?? messages)].sort(
+                    (a, b) => getTimestampMs(a.timestamp) - getTimestampMs(b.timestamp),
+                ),
+                // A replayed conversation has no `agentRunId`, which would let the user rate its answers.
+                { runId: agentRunId ?? artifactRunId, isRunEnded },
+            ),
+        [workstreamSourceMessages, messages, agentRunId, artifactRunId, isRunEnded],
+    );
 
     return (
         <div
@@ -3039,7 +3015,7 @@ function AllMessagesMixedComponent({
                         activeWorkstream={activeWorkstream}
                         onSelectWorkstream={handleSelectWorkstream}
                         count={workstreamCounts}
-                        completionStatus={workstreamCompletionStatus}
+                        statuses={workstreamStatuses}
                     />
                 </div>
             )}

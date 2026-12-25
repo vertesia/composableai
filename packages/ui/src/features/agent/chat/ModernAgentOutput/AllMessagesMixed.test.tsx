@@ -921,6 +921,37 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getByText('Main agent response.')).not.toBeNull();
     });
 
+    it('keeps the requested workstream until the stored messages are there', () => {
+        const onActiveWorkstreamChange = vi.fn();
+        const requested = { activeWorkstream: 'research', onActiveWorkstreamChange };
+        const { rerenderSummary } = renderSummary([], false, undefined, { ...requested, isHistoryLoading: true });
+        expect(onActiveWorkstreamChange).not.toHaveBeenCalled();
+
+        const message = makeMessage({
+            type: AgentMessageType.THOUGHT,
+            message: 'Searching',
+            workstream_id: 'research',
+        });
+        rerenderSummary([message], false, undefined, requested);
+        expect(onActiveWorkstreamChange).not.toHaveBeenCalled();
+
+        rerenderSummary([{ ...message, workstream_id: 'main' }], false, undefined, requested);
+        expect(onActiveWorkstreamChange).toHaveBeenCalledWith('all');
+    });
+
+    it('closes the tab of a workstream at an end that repeats the answer', () => {
+        const answer = makeMessage({ timestamp: 3_000, type: AgentMessageType.ANSWER, message: 'All done.' });
+        const { container } = renderStacked([
+            makeMessage({ timestamp: 1_000, type: AgentMessageType.QUESTION, message: 'Hello' }),
+            makeMessage({ timestamp: 2_000, message: 'Searching', workstream_id: 'research' }),
+            answer,
+            // The transcript shows this text once.
+            { ...answer, timestamp: 3_500, type: AgentMessageType.COMPLETE },
+        ]);
+        expect(container.querySelectorAll('.lucide-clock')).toHaveLength(0);
+        expect(container.querySelectorAll('.lucide-circle-x')).toHaveLength(1);
+    });
+
     it('keeps the existing back action visible for an empty selected workstream', () => {
         renderSummary([
             makeMessage({

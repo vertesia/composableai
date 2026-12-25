@@ -1058,7 +1058,7 @@ export interface CompletedWorkstreamEntry {
     launch_id: string;
     workstream_id: string;
     kind?: 'agent' | 'process';
-    status: 'completed' | 'failed' | 'canceled' | 'timeout';
+    status: 'completed' | 'failed' | 'canceled' | 'timeout' | 'terminated';
     summary?: string;
     error?: string;
     duration_ms?: number;

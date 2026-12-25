@@ -1,13 +1,29 @@
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 
+export type WorkstreamKind = 'agent' | 'process';
+
+const REPORTED_WORKSTREAM_STATUSES = [
+    'running',
+    'canceling',
+    'completed',
+    'canceled',
+    'failed',
+    'timeout',
+    'terminated',
+] as const;
+
+/** `unconfirmed` is never reported: the UI shows it for a workstream whose end it cannot tell. */
+export type WorkstreamStatus = (typeof REPORTED_WORKSTREAM_STATUSES)[number] | 'unconfirmed';
+
 export interface WorkstreamInfo {
     workstream_id: string;
     launch_id: string;
+    kind?: WorkstreamKind;
     interaction?: string;
     elapsed_ms: number;
     deadline_ms: number;
     remaining_ms: number;
-    status: 'running' | 'canceling' | 'completed' | 'canceled' | 'failed' | 'timeout';
+    status: WorkstreamStatus;
     phase?: string;
     child_workflow_id?: string;
     child_workflow_run_id?: string;
@@ -112,8 +128,41 @@ export function getWorkstreamStatusClass(status: WorkstreamInfo['status']) {
         case 'canceled':
         case 'failed':
         case 'timeout':
+        case 'terminated':
             return 'bg-destructive';
+        case 'unconfirmed':
+            return 'bg-muted';
     }
+}
+
+export function isActiveWorkstreamStatus(status: WorkstreamStatus): boolean {
+    return status === 'running' || status === 'canceling';
+}
+
+/**
+ * What a workstream still open when its run ends is shown as. The run cancels its agents as it ends, but a managed
+ * process can go on without it, so its outcome is not known.
+ */
+export function getStatusAtRunEnd(status: WorkstreamStatus, kind: WorkstreamKind | undefined): WorkstreamStatus {
+    if (!isActiveWorkstreamStatus(status)) return status;
+    return kind === 'process' ? 'unconfirmed' : 'canceled';
+}
+
+function isEndMessage(message: AgentMessage): boolean {
+    return message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
+}
+
+/** Whether the message ends the run itself, rather than a sub-agent's workstream or a child process run. */
+export function endsMainRun(message: AgentMessage, runId?: string): boolean {
+    if (!isEndMessage(message)) return false;
+    if ((message.workstream_id ?? 'main') !== 'main') return false;
+    const processRunId = message.details?.process_run_id;
+    return typeof processRunId !== 'string' || processRunId === runId;
+}
+
+export function getWorkstreamKind(message: AgentMessage): WorkstreamKind | undefined {
+    const kind = message.details?.kind;
+    return kind === 'agent' || kind === 'process' ? kind : undefined;
 }
 
 export function getWorkstreamLifecycleStatus(message: AgentMessage): WorkstreamInfo['status'] | undefined {
@@ -124,25 +173,77 @@ export function getWorkstreamLifecycleStatus(message: AgentMessage): WorkstreamI
           }
         | undefined;
 
-    const status = details?.status;
-    if (
-        status === 'running' ||
-        status === 'canceling' ||
-        status === 'completed' ||
-        status === 'canceled' ||
-        status === 'failed' ||
-        status === 'timeout'
-    ) {
-        return status;
-    }
+    const status = findReportedStatus(details?.status);
+    if (status) return status;
 
-    if (details?.workstream_event === 'completed') return 'completed';
+    if (details?.workstream_event === 'completed') {
+        return details.status === undefined ? 'completed' : getEndedWorkstreamStatus(details.status);
+    }
     return undefined;
 }
 
-export function isWorkstreamTerminalMessage(message: AgentMessage): boolean {
-    const status = getWorkstreamLifecycleStatus(message);
-    return status === 'completed' || status === 'canceled' || status === 'failed' || status === 'timeout';
+function findReportedStatus(status: unknown) {
+    return REPORTED_WORKSTREAM_STATUSES.find((reported) => reported === status);
+}
+
+/** The status of a workstream that ended. One this version does not know is still an end, but not a success. */
+export function getEndedWorkstreamStatus(status: unknown): WorkstreamStatus {
+    return findReportedStatus(status) ?? 'unconfirmed';
+}
+
+/**
+ * The latest status of every workstream of a transcript, the main one included, keyed by workstream ID.
+ * `isRunEnded` is for a run that ended without a message that says so.
+ */
+export function getWorkstreamStatuses(
+    messages: AgentMessage[],
+    { runId, isRunEnded = false }: { runId?: string; isRunEnded?: boolean } = {},
+): Map<string, WorkstreamStatus> {
+    const statuses = new Map<string, WorkstreamStatus>();
+    const kinds = new Map<string, WorkstreamKind>();
+    const closeOpenWorkstreams = () => {
+        for (const [id, status] of statuses) {
+            if (id !== 'main') statuses.set(id, getStatusAtRunEnd(status, kinds.get(id)));
+        }
+    };
+
+    for (const message of messages) {
+        const workstreamId = message.workstream_id || 'main';
+        const kind = getWorkstreamKind(message);
+        if (kind) kinds.set(workstreamId, kind);
+
+        const isMainEnd = endsMainRun(message, runId);
+        if (isMainEnd) closeOpenWorkstreams();
+
+        // An end on the main workstream that is not the run's own is the end of a child process run.
+        const isChildEnd = !isMainEnd && workstreamId === 'main' && isEndMessage(message);
+        const status = isChildEnd ? undefined : getWorkstreamMessageStatus(message);
+        if (status) statuses.set(workstreamId, status);
+        else if (!statuses.has(workstreamId)) statuses.set(workstreamId, 'running');
+    }
+
+    if (isRunEnded) {
+        closeOpenWorkstreams();
+        // How the run ended is not in its messages.
+        if (statuses.get('main') === 'running') statuses.set('main', 'unconfirmed');
+    }
+    return statuses;
+}
+
+function getWorkstreamMessageStatus(message: AgentMessage): WorkstreamStatus | undefined {
+    switch (message.type) {
+        case AgentMessageType.COMPLETE:
+        case AgentMessageType.IDLE:
+            return 'completed';
+        case AgentMessageType.REQUEST_INPUT:
+            // A sub-agent that waits for an answer is still open.
+            return (message.workstream_id || 'main') === 'main' ? 'completed' : 'running';
+        case AgentMessageType.TERMINATED:
+            return 'terminated';
+        default:
+            if (message.details?.workstream_event === 'launched') return 'running';
+            return getWorkstreamLifecycleStatus(message);
+    }
 }
 
 export function getWorkstreamLaunchDetails(message: AgentMessage): WorkstreamLaunchDetails | null {
