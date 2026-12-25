@@ -2,26 +2,7 @@ import { Button } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ImageIcon } from 'lucide-react';
 import { type MouseEvent, type ReactNode, useState } from 'react';
-
-/** The external image URLs the user chose to load, so that a message rendered again does not ask again. */
-const acceptedUrls = new Set<string>();
-
-/**
- * The host an image would be requested from, or undefined when that is no other host: a relative or same-origin
- * URL, or a `data:` or `blob:` one. The URL is resolved the way the browser resolves it for `<img src>`, so
- * `//host` and `/\\host` count as external.
- */
-export function externalImageHost(src: string | undefined): string | undefined {
-    if (!src) return undefined;
-    try {
-        const url = new URL(src, window.location.href);
-        const isHttp = url.protocol === 'https:' || url.protocol === 'http:';
-        return isHttp && url.origin !== window.location.origin ? url.host : undefined;
-    } catch {
-        // The browser cannot parse it either, so it requests nothing.
-        return undefined;
-    }
-}
+import { acceptUrls, externalHosts, externalImageHost, isHeldUrl } from './externalUrlPolicy';
 
 export interface ExternalImageGateProps {
     src?: string;
@@ -37,25 +18,50 @@ export interface ExternalImageGateProps {
  */
 export function ExternalImageGate({ src, alt, children }: ExternalImageGateProps) {
     const { t } = useUITranslation();
-    const [acceptedUrl, setAcceptedUrl] = useState<string>();
-    const host = externalImageHost(src);
+    const [, setAcceptedUrl] = useState<string>();
 
-    if (!src || !host || acceptedUrl === src || acceptedUrls.has(src)) return children;
+    if (!src || !isHeldUrl(src)) return children;
 
+    const label = t('markdown.loadExternalImage', { host: externalImageHost(src) });
+    const load = () => {
+        acceptUrls([src]);
+        setAcceptedUrl(src);
+    };
+    return <LoadExternalButton alt={alt} label={label} onLoad={load} />;
+}
+
+export interface ExternalContentButtonProps {
+    /** The held URLs of one piece of content, such as a mockup or a chart. */
+    urls: readonly string[];
+    /** Called once the URLs are accepted, to render the content again. */
+    onLoad: () => void;
+}
+
+/** The button under content drawn without its external resources. Renders nothing when none is held. */
+export function ExternalContentButton({ urls, onLoad }: ExternalContentButtonProps) {
+    const { t } = useUITranslation();
+    if (urls.length === 0) return null;
+
+    const label = t('markdown.loadExternalContent', { host: externalHosts(urls).join(', ') });
+    const load = () => {
+        acceptUrls(urls);
+        onLoad();
+    };
+    return <LoadExternalButton label={label} onLoad={load} />;
+}
+
+function LoadExternalButton({ alt, label, onLoad }: { alt?: string; label: string; onLoad: () => void }) {
     const load = (event: MouseEvent) => {
         // The rich text editor can draw the image inside a link, which must not open.
         event.preventDefault();
         event.stopPropagation();
-        acceptedUrls.add(src);
-        setAcceptedUrl(src);
+        onLoad();
     };
-
-    const label = t('markdown.loadExternalImage', { host });
     return (
         <Button
             variant="outline"
             size="sm"
-            className="my-1 h-auto max-w-full whitespace-normal py-1"
+            className="my-1 h-auto max-w-full self-start whitespace-normal py-1"
             aria-label={alt ? `${alt}. ${label}` : label}
             onClick={load}
         >

@@ -6,12 +6,13 @@
 
 import { FusionFragmentHandler, FusionFragmentProvider } from '@vertesia/fusion-ux';
 import DOMPurify from 'dompurify';
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
 import { VegaLiteChart } from '../../features/agent/chat/VegaLiteChart';
 import { useCodeBlockContext } from './CodeBlockContext';
 import { CodeBlockErrorBoundary, CodeBlockPlaceholder } from './CodeBlockPlaceholder';
-import { ExternalImageGate } from './ExternalImageGate';
+import { ExternalContentButton, ExternalImageGate } from './ExternalImageGate';
+import { holdCssUrls, holdCssValueUrls, isHeldUrl } from './externalUrlPolicy';
 
 // Render type mapping
 export type ExpandRenderType =
@@ -182,16 +183,61 @@ function CodeRenderer({ content, path }: { content: unknown; path: string }): Re
     );
 }
 
+const SVG_SANITIZE_OPTIONS = {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    ADD_TAGS: ['use'],
+    FORBID_TAGS: ['foreignObject'],
+};
+
 /**
  * Sanitize SVG markup using DOMPurify.
  * Allows only safe SVG elements; strips scripts, event handlers, and foreignObject.
  */
 export function sanitizeSvg(svg: string): string {
-    return DOMPurify.sanitize(svg, {
-        USE_PROFILES: { svg: true, svgFilters: true },
-        ADD_TAGS: ['use'],
-        FORBID_TAGS: ['foreignObject'],
+    return DOMPurify.sanitize(svg, SVG_SANITIZE_OPTIONS);
+}
+
+/** A sanitized SVG, drawn without the external URLs that wait for the user. */
+export interface HeldSvg {
+    markup: string;
+    /** The URLs taken out of the markup. */
+    heldUrls: string[];
+}
+
+/** DOMPurify hooks are global to an instance, and this one's must not reach the other users of the default one. */
+const externalUrlPurifier = DOMPurify();
+
+/**
+ * {@link sanitizeSvg}, which also takes out every URL that would make the browser request another host as soon as
+ * the SVG is in the page: `href` of images, filters and references, and CSS in attributes and stylesheets. The
+ * `href` of a link stays, because the user follows it.
+ */
+function sanitizeAndHoldSvg(svg: string): HeldSvg {
+    const heldUrls = new Set<string>();
+    const report = (held: ReturnType<typeof holdCssUrls>): string => {
+        for (const url of held.heldUrls) heldUrls.add(url);
+        return held.css;
+    };
+
+    externalUrlPurifier.addHook('uponSanitizeAttribute', (element, attribute) => {
+        const { attrName, attrValue } = attribute;
+        if (attrName === 'href' || attrName === 'xlink:href') {
+            if (element.nodeName.toLowerCase() === 'a' || !isHeldUrl(attrValue)) return;
+            heldUrls.add(attrValue);
+            attribute.keepAttr = false;
+            return;
+        }
+        attribute.attrValue = report(attrName === 'style' ? holdCssUrls(attrValue) : holdCssValueUrls(attrValue));
     });
+    externalUrlPurifier.addHook('uponSanitizeElement', (node) => {
+        if (node.nodeName.toLowerCase() !== 'style') return;
+        node.textContent = report(holdCssUrls(node.textContent ?? ''));
+    });
+    try {
+        return { markup: externalUrlPurifier.sanitize(svg, SVG_SANITIZE_OPTIONS), heldUrls: [...heldUrls] };
+    } finally {
+        externalUrlPurifier.removeAllHooks();
+    }
 }
 
 /**
@@ -201,10 +247,11 @@ export function sanitizeSvg(svg: string): string {
  *   double-quoted attributes, `>` escaped in attribute values. On raw markup a single-quoted `style` or a
  *   literal `>` inside an attribute would make the rewrite drop the responsive styles or the `viewBox`.
  * - Last, because markup rewritten after sanitizing is markup nobody sanitized: a browser that serializes
- *   `<` and `>` unescaped in attribute values would let the rewrite reopen a closed attribute.
+ *   `<` and `>` unescaped in attribute values would let the rewrite reopen a closed attribute. The external
+ *   URLs are held in this pass, so the policy sees exactly what goes into the page.
  */
-export function sanitizeResponsiveSvg(svg: string): string {
-    return sanitizeSvg(makeSvgResponsive(sanitizeSvg(svg)));
+export function sanitizeResponsiveSvg(svg: string): HeldSvg {
+    return sanitizeAndHoldSvg(makeSvgResponsive(sanitizeSvg(svg)));
 }
 
 /**
@@ -238,25 +285,31 @@ export function makeSvgResponsive(svg: string): string {
 }
 
 /**
- * Mockup renderer — renders raw SVG content inline after sanitization.
+ * Mockup renderer — renders raw SVG content inline after sanitization. What the SVG would load from another host
+ * waits for the button below it.
  */
-function MockupRenderer({ content }: { content: unknown }): ReactElement {
-    const processedSvg = useMemo(() => {
+export function MockupRenderer({ content }: { content: unknown }): ReactElement {
+    // Changes when the user accepts the held URLs, to sanitize again with them.
+    const [loads, setLoads] = useState(0);
+    const svg = useMemo(() => {
+        void loads;
         const raw = typeof content === 'string' ? content.trim() : '';
-        if (!raw) return null;
-        return sanitizeResponsiveSvg(raw);
-    }, [content]);
+        return raw ? sanitizeResponsiveSvg(raw) : null;
+    }, [content, loads]);
 
-    if (!processedSvg) {
+    if (!svg?.markup) {
         return <CodeBlockPlaceholder type="expand" error="Empty mockup" />;
     }
 
     return (
-        <div
-            style={{ margin: '16px 0', width: '100%', overflowX: 'auto' }}
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG content is processed/sanitized upstream for inline rendering
-            dangerouslySetInnerHTML={{ __html: processedSvg }}
-        />
+        <>
+            <div
+                style={{ margin: '16px 0', width: '100%', overflowX: 'auto' }}
+                // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG content is processed/sanitized upstream for inline rendering
+                dangerouslySetInnerHTML={{ __html: svg.markup }}
+            />
+            <ExternalContentButton urls={svg.heldUrls} onLoad={() => setLoads((count) => count + 1)} />
+        </>
     );
 }
 

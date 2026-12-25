@@ -9,7 +9,9 @@ function parse(markup: string): HTMLDivElement {
 
 describe('sanitizeResponsiveSvg', () => {
     it('makes the SVG responsive', () => {
-        const svg = parse(sanitizeResponsiveSvg('<svg width="400" height="300"><rect/></svg>')).querySelector('svg');
+        const svg = parse(sanitizeResponsiveSvg('<svg width="400" height="300"><rect/></svg>').markup).querySelector(
+            'svg',
+        );
         expect(svg?.getAttribute('viewBox')).toBe('0 0 400 300');
         expect(svg?.getAttribute('width')).toBeNull();
         expect(svg?.getAttribute('style')).toContain('width:100%');
@@ -18,7 +20,8 @@ describe('sanitizeResponsiveSvg', () => {
 
     it('keeps the responsive rewrite for single-quoted styles and a literal > inside an attribute', () => {
         const quoted = parse(
-            sanitizeResponsiveSvg("<svg width='40' height='30' style='color:red' aria-label='a > b'><rect/></svg>"),
+            sanitizeResponsiveSvg("<svg width='40' height='30' style='color:red' aria-label='a > b'><rect/></svg>")
+                .markup,
         ).querySelector('svg');
         expect(quoted?.getAttribute('viewBox')).toBe('0 0 40 30');
         expect(quoted?.getAttribute('style')).toContain('width:100%');
@@ -31,7 +34,7 @@ describe('sanitizeResponsiveSvg', () => {
         const hostile =
             '<svg aria-label="a><img src=x onerror=alert(1)>" onload="alert(2)"><script>alert(3)</script>' +
             '<foreignObject><iframe src="javascript:alert(4)"></iframe></foreignObject></svg>';
-        const out = parse(sanitizeResponsiveSvg(hostile));
+        const out = parse(sanitizeResponsiveSvg(hostile).markup);
         expect(out.querySelector('img, script, iframe, foreignObject')).toBeNull();
         const handlers = Array.from(out.querySelectorAll('*')).flatMap((element) =>
             element.getAttributeNames().filter((name) => name.toLowerCase().startsWith('on')),

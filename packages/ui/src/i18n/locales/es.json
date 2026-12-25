@@ -469,6 +469,7 @@
     "login.terminal.upgradeThenRetry": "Después, vuelva a ejecutar su comando de inicio de sesión. Puede cerrar esta página y detener el comando que espera en su terminal.",
     "login.terminal.upgradeTitle": "Actualice la CLI de Vertesia",
     "login.userMenu": "Menú de usuario",
+    "markdown.loadExternalContent": "Cargar contenido de {{host}}",
     "markdown.loadExternalImage": "Cargar imagen de {{host}}",
     "mcpConnections.activateAria": "Activar {{name}} para esta conversación",
     "mcpConnections.apiKey": "Clave API",

@@ -4,18 +4,44 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Check, Copy, Download, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { VegaEmbedProps } from 'react-vega';
 import type { View } from 'vega';
 import type { TopLevelSpec as VisualizationSpec } from 'vega-lite';
 import { cn } from '../../../core/components/libs/utils';
+import { ExternalContentButton } from '../../../widgets/markdown/ExternalImageGate';
 import type { VegaLiteChartSpec } from './AgentChart';
 import { getArtifactCacheKey, getFileCacheKey, isProjectFilePath, useArtifactUrlCache } from './useArtifactUrlCache';
+import { heldUrlEmbedOptions, type OnHeldUrl } from './vegaExternalContent';
 import { withoutEmbedUsermeta } from './vegaSpecSafety';
 
 /**
  * Vega and its Vega-Lite compiler are ~1 MB and are only needed once a chart is actually rendered,
  * so they are pulled in on demand instead of at module load.
  */
-const VegaEmbed = lazy(() => import('react-vega').then(({ VegaEmbed: component }) => ({ default: component })));
+const VegaEmbed = lazy(async () => {
+    const [{ VegaEmbed: Embed }, vega] = await Promise.all([import('react-vega'), import('vega')]);
+
+    /** The chart, without what it would load from another host until the user accepts it (vegaExternalContent.ts). */
+    function HeldUrlVegaEmbed({ renderer, loads, onHeldUrl, onNewView, ...props }: HeldUrlVegaEmbedProps) {
+        const options = useMemo(() => {
+            // The chart is embedded again when its options change, which is what draws the accepted URLs.
+            void loads;
+            return { actions: false, ...heldUrlEmbedOptions(vega, renderer, onHeldUrl, onNewView) };
+        }, [renderer, loads, onHeldUrl, onNewView]);
+        return <Embed {...props} options={options} />;
+    }
+    return { default: HeldUrlVegaEmbed };
+});
+
+type HeldUrlVegaEmbedProps = Pick<VegaEmbedProps, 'spec' | 'onEmbed' | 'onError'> & {
+    renderer: 'canvas' | 'svg';
+    /** How many times the user accepted the held URLs. */
+    loads: number;
+    /** Must be stable: a new one embeds the chart again. */
+    onHeldUrl: OnHeldUrl;
+    /** Called before a new view reports its URLs. Must be stable too. */
+    onNewView?: () => void;
+};
 
 type VegaLiteChartProps = {
     spec: VegaLiteChartSpec;
@@ -577,6 +603,20 @@ export const VegaLiteChart = memo(
         const fullscreenViewRef = useRef<View | null>(null);
         const containerRef = useRef<HTMLDivElement>(null);
 
+        // What the chart would load from another host, and has not, because the user has not accepted it yet
+        const [heldUrls, setHeldUrls] = useState<string[]>([]);
+        const [loads, setLoads] = useState(0);
+        const handleHeldUrl = useCallback((url: string) => {
+            setHeldUrls((urls) => (urls.includes(url) ? urls : [...urls, url]));
+        }, []);
+        // Only a new view reports its URLs. A spec that changes without a new view must not remove the button, and neither
+        // must the fullscreen view, which opens next to the inline one.
+        const clearHeldUrls = useCallback(() => setHeldUrls([]), []);
+        const handleLoadHeldUrls = useCallback(() => {
+            setHeldUrls([]);
+            setLoads((count) => count + 1);
+        }, []);
+
         // Artifact resolution state
         const { client } = useUserSession();
         const urlCache = useArtifactUrlCache();
@@ -1106,10 +1146,14 @@ export const VegaLiteChart = memo(
                                     spec={chartSpec}
                                     onEmbed={(result) => handleNewView(result.view)}
                                     onError={handleError}
-                                    options={{ renderer: options?.renderer || 'canvas', actions: false }}
+                                    renderer={options?.renderer || 'canvas'}
+                                    loads={loads}
+                                    onHeldUrl={handleHeldUrl}
+                                    onNewView={clearHeldUrls}
                                 />
                             </Suspense>
                         </div>
+                        <ExternalContentButton urls={heldUrls} onLoad={handleLoadHeldUrls} />
                     </div>
                 </div>
 
@@ -1127,11 +1171,14 @@ export const VegaLiteChart = memo(
                                     spec={fullscreenSpec}
                                     onEmbed={(result) => handleFullscreenNewView(result.view)}
                                     onError={handleError}
-                                    options={{ renderer: options?.renderer || 'canvas', actions: false }}
+                                    renderer={options?.renderer || 'canvas'}
+                                    loads={loads}
+                                    onHeldUrl={handleHeldUrl}
                                 />
                             </Suspense>
                         )}
                     </div>
+                    <ExternalContentButton urls={heldUrls} onLoad={handleLoadHeldUrls} />
                     {/* Floating toolbar in fullscreen */}
                     <div className="absolute bottom-6 inset-e-6">
                         <Toolbar className="bg-card rounded-lg shadow-lg p-2 border border-border" />

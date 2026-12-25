@@ -6,7 +6,7 @@
  */
 import type { Element, ElementContent, Root } from 'hast';
 import { SKIP, visit } from 'unist-util-visit';
-import { externalImageHost } from './ExternalImageGate';
+import { externalImageHost } from './externalUrlPolicy';
 import { textOf } from './rehypeTableCellWrapping';
 
 function takeExternalImages(parent: Element): Element[] {

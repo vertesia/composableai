@@ -467,6 +467,7 @@
     "login.terminal.upgradeThenRetry": "그런 다음 로그인 명령을 다시 실행하세요. 이 페이지를 닫고 터미널에서 대기 중인 명령을 중지해도 됩니다.",
     "login.terminal.upgradeTitle": "Vertesia CLI 업그레이드",
     "login.userMenu": "사용자 메뉴",
+    "markdown.loadExternalContent": "{{host}}에서 콘텐츠 불러오기",
     "markdown.loadExternalImage": "{{host}}에서 이미지 불러오기",
     "mcpConnections.activateAria": "이 대화에 {{name}} 활성화",
     "mcpConnections.apiKey": "API 키",
