@@ -1,4 +1,5 @@
 import * as PopoverPrimitive from '@radix-ui/react-popover';
+import { Slot } from '@radix-ui/react-slot';
 import type { JSX } from 'react';
 import * as React from 'react';
 import { usePortalContainer } from '../../hooks/PortalContainerProvider';
@@ -56,11 +57,33 @@ function handleHover(
     }
 }
 
+interface HoverTriggerProps extends React.HTMLAttributes<HTMLElement> {
+    /** Returns true when it has handled the click, which then does not toggle the popover. */
+    interceptClick: (event: React.MouseEvent<HTMLElement>) => boolean;
+}
+
+/**
+ * Sits between the Radix trigger and the element it renders, to decide which clicks reach the Radix toggle.
+ * Radix can also be told to skip a toggle with preventDefault, but that would break triggers that hold a link.
+ */
+const HoverTrigger = React.forwardRef<HTMLElement, HoverTriggerProps>(({ interceptClick, onClick, ...props }, ref) => (
+    <Slot
+        ref={ref}
+        {...props}
+        onClick={(event) => {
+            if (!interceptClick(event)) onClick?.(event);
+        }}
+    />
+));
+HoverTrigger.displayName = 'HoverTrigger';
+
 const PopoverTrigger = React.forwardRef<
     React.ElementRef<typeof PopoverPrimitive.Trigger>,
     React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Trigger>
 >(({ children, ...props }, ref) => {
     const context = React.useContext(PopoverContext);
+    // True from the moment the pointer enters the trigger until it leaves or clicks.
+    const isFreshHoverRef = React.useRef(false);
 
     if (!context) {
         throw new Error('PopoverTrigger must be used within a Popover');
@@ -68,18 +91,34 @@ const PopoverTrigger = React.forwardRef<
 
     const { setOpen, hover, click } = context;
 
+    // The hover has already opened the popover, so toggling on the click that follows would close it under the
+    // pointer. Later clicks toggle, which lets a second tap close it, and so does the keyboard (detail is 0).
+    const interceptClick = (event: React.MouseEvent<HTMLElement>) => {
+        if (!isFreshHoverRef.current || event.detail === 0) return false;
+        isFreshHoverRef.current = false;
+        props.onClick?.(event as React.MouseEvent<HTMLButtonElement>);
+        if (!event.defaultPrevented) setOpen(true);
+        return true;
+    };
+
     return (
         <PopoverPrimitive.Trigger
             ref={ref}
             asChild
-            onMouseEnter={() => handleHover(hover, setOpen, 'enter')}
-            onMouseLeave={() => handleHover(hover, setOpen, 'leave')}
+            onMouseEnter={() => {
+                isFreshHoverRef.current = hover;
+                handleHover(hover, setOpen, 'enter');
+            }}
+            onMouseLeave={() => {
+                isFreshHoverRef.current = false;
+                handleHover(hover, setOpen, 'leave');
+            }}
             onClick={() => {
                 if (click) setOpen((prev) => !prev);
             }}
             {...props}
         >
-            {children}
+            {hover ? <HoverTrigger interceptClick={interceptClick}>{children}</HoverTrigger> : children}
         </PopoverPrimitive.Trigger>
     );
 });
