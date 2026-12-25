@@ -49,8 +49,7 @@ export type ValidateApiPayloadResult<T> =
     | { valid: false; errors: string[]; issues: ApiValidationIssue[] };
 
 export type PruneAndValidateResult<T> =
-    | { valid: true; data: T }
-    | { valid: false; data: unknown; errors: string[]; issues: ApiValidationIssue[] };
+    { valid: true; data: T } | { valid: false; data: unknown; errors: string[]; issues: ApiValidationIssue[] };
 
 export type PrecompiledApiValidators = Readonly<Record<string, ValidateFunction>>;
 

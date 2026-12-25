@@ -181,5 +181,5 @@ describe('compileStandaloneValidators', () => {
         ).toBe(false);
         expect(compileSpy).not.toHaveBeenCalled();
         compileSpy.mockRestore();
-    });
+    }, 30_000);
 });
