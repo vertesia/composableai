@@ -4725,6 +4725,14 @@ interface Checks {
         W.ContentObjectTypeRef,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').ContentObjectTypeRefSchema>
     >;
+    SearchMatchLocationType: Same<
+        W.SearchMatchLocationType,
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationTypeSchema>
+    >;
+    SearchMatchLocation: Same<
+        W.SearchMatchLocation,
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationSchema>
+    >;
     ComplexSearchPayload: Same<
         W.ComplexSearchPayload,
         z.infer<typeof import('./api-schemas/content.js').ComplexSearchPayloadSchema>
@@ -9619,6 +9627,14 @@ interface Checks {
         W.ApiComponentTypes['ContentObjectApiTypeRef'],
         z.infer<typeof import('./api-schemas/content.js').ContentObjectApiTypeRefSchema>
     >;
+    'component:SearchMatchLocationType': Same<
+        W.ApiComponentTypes['SearchMatchLocationType'],
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationTypeSchema>
+    >;
+    'component:SearchMatchLocation': Same<
+        W.ApiComponentTypes['SearchMatchLocation'],
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationSchema>
+    >;
     'component:ContentObjectApiResponse': Same<
         W.ApiComponentTypes['ContentObjectApiResponse'],
         z.infer<typeof import('./api-schemas/content.js').ContentObjectApiResponseSchema>
@@ -14158,6 +14174,8 @@ const checks: Checks = {
     ContentSource: true,
     RevisionInfo: true,
     ContentObjectTypeRef: true,
+    SearchMatchLocationType: true,
+    SearchMatchLocation: true,
     ComplexSearchPayload: true,
     ColumnLayout: true,
     ContentObjectTypeStatus: true,
@@ -15435,6 +15453,8 @@ const checks: Checks = {
     'component:CreateContentObjectPayload': true,
     'component:UpdateContentObjectPayload': true,
     'component:ContentObjectApiTypeRef': true,
+    'component:SearchMatchLocationType': true,
+    'component:SearchMatchLocation': true,
     'component:ContentObjectApiResponse': true,
     'component:ProjectedContentObjectApiResponse': true,
     'component:ProjectedContentObjectApiResponseArray': true,
@@ -16256,6 +16276,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3364);
+        expect(Object.keys(checks)).toHaveLength(3368);
     });
 });
