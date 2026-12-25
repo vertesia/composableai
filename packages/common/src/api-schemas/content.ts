@@ -1405,6 +1405,14 @@ export const GetObjectRenditionQuerySchema = z
         generate_if_missing: z.boolean().optional(),
         max_hw: z.number().optional(),
         sign_url: z.boolean().optional(),
+        first_page_only: z
+            .boolean()
+            .optional()
+            .meta({
+                description:
+                    'For a PDF rendered to an image format, generate and return the first page only, as a thumbnail ' +
+                    'needs. Other content ignores it. Defaults to false: every page.',
+            }),
     })
     .meta({ id: 'GetObjectRenditionQuery' });
 

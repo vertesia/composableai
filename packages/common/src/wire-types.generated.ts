@@ -10224,6 +10224,7 @@ export type GetObjectRenditionQuery = {
     generate_if_missing?: boolean | undefined;
     max_hw?: number | undefined;
     sign_url?: boolean | undefined;
+    first_page_only?: boolean | undefined;
 };
 export type Embedding = {
     model: string;
