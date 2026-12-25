@@ -1,9 +1,7 @@
-import { autoUpdate, computePosition, flip, offset, type Placement, shift } from '@floating-ui/dom';
 import { Slot } from '@radix-ui/react-slot';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import type { ReactNode } from 'react';
 import * as React from 'react';
-import { createPortal } from 'react-dom';
 import { usePortalContainer } from '../../hooks/PortalContainerProvider';
 import { cn } from '../libs/utils';
 
@@ -12,12 +10,6 @@ const TooltipProvider: typeof TooltipPrimitive.Provider = TooltipPrimitive.Provi
 const Tooltip: typeof TooltipPrimitive.Root = TooltipPrimitive.Root;
 
 const TooltipTrigger: typeof TooltipPrimitive.Trigger = TooltipPrimitive.Trigger;
-
-const TOOLTIP_CONTENT_BASE_CLASS = cn(
-    'max-w-[90vw]',
-    // rtl-ok: Radix data-side values are physical popper sides; slide direction follows the side.
-    'z-50 overflow-hidden rounded-md bg-tooltips border border-border px-3 py-1.5 text-xs animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
-);
 
 type TooltipContentProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content> & {
     side?: 'top' | 'right' | 'bottom' | 'left';
@@ -39,7 +31,12 @@ const TooltipContent: React.ForwardRefExoticComponent<
                 sideOffset={sideOffset}
                 side={side}
                 style={{ zIndex: 100 }}
-                className={cn(TOOLTIP_CONTENT_BASE_CLASS, className)}
+                className={cn(
+                    'max-w-[90vw]',
+                    // rtl-ok: Radix data-side values are physical popper sides; slide direction follows the side.
+                    'z-50 overflow-hidden rounded-md bg-tooltips border border-border px-3 py-1.5 text-xs animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+                    className,
+                )}
                 {...props}
             />
         </TooltipPrimitive.Portal>
@@ -47,72 +44,39 @@ const TooltipContent: React.ForwardRefExoticComponent<
 });
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
-interface ActiveTooltipEntry {
-    close: () => void;
-}
+/** Radix closes every open tooltip on this event, and dispatches it before it opens one. */
+const RADIX_TOOLTIP_OPEN_EVENT = 'tooltip.open';
 
-const activeTooltips = new Set<ActiveTooltipEntry>();
+const openTooltipClosers = new Set<() => void>();
 let isWindowSuppressed = false;
 let suppressRafId: number | null = null;
-let isPointerDown = false;
-let nextTooltipId = 0;
-
-function clearPointerDown() {
-    isPointerDown = false;
-}
-
-function markPointerDown() {
-    isPointerDown = true;
-    if (typeof document !== 'undefined') {
-        document.addEventListener('pointerup', clearPointerDown, { once: true });
-    }
-}
 
 function handleWindowSuppression() {
     isWindowSuppressed = true;
-    for (const entry of activeTooltips) {
-        entry.close();
+    for (const close of openTooltipClosers) {
+        close();
     }
-    if (typeof requestAnimationFrame === 'function') {
-        if (suppressRafId !== null && typeof cancelAnimationFrame === 'function') {
-            cancelAnimationFrame(suppressRafId);
-        }
-        suppressRafId = requestAnimationFrame(() => {
-            isWindowSuppressed = false;
-            suppressRafId = null;
-        });
-    } else {
+    if (suppressRafId !== null) {
+        cancelAnimationFrame(suppressRafId);
+    }
+    suppressRafId = requestAnimationFrame(() => {
         isWindowSuppressed = false;
-    }
+        suppressRafId = null;
+    });
 }
 
-function handleGlobalKeyDown(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-        for (const entry of activeTooltips) {
-            entry.close();
-        }
-    }
-}
-
-function registerOpenTooltip(entry: ActiveTooltipEntry): () => void {
-    // Keep at most one VTooltip open at a time, matching Radix tooltip coordination.
-    for (const other of activeTooltips) {
-        if (other !== entry) {
-            other.close();
-        }
-    }
-    if (activeTooltips.size === 0 && typeof window !== 'undefined' && typeof document !== 'undefined') {
+/** Share one blur and one visibilitychange listener between the open tooltips; none exist while all are closed. */
+function closeOnWindowBlur(close: () => void): () => void {
+    if (openTooltipClosers.size === 0) {
         window.addEventListener('blur', handleWindowSuppression);
         document.addEventListener('visibilitychange', handleWindowSuppression);
-        document.addEventListener('keydown', handleGlobalKeyDown);
     }
-    activeTooltips.add(entry);
+    openTooltipClosers.add(close);
     return () => {
-        activeTooltips.delete(entry);
-        if (activeTooltips.size === 0 && typeof window !== 'undefined' && typeof document !== 'undefined') {
+        openTooltipClosers.delete(close);
+        if (openTooltipClosers.size === 0) {
             window.removeEventListener('blur', handleWindowSuppression);
             document.removeEventListener('visibilitychange', handleWindowSuppression);
-            document.removeEventListener('keydown', handleGlobalKeyDown);
         }
     };
 }
@@ -185,98 +149,72 @@ function UnknownTriggerNameProbe({
     return null;
 }
 
-interface VTooltipPortalProps {
+interface ExistingTriggerProps {
     triggerRef: React.RefObject<HTMLElement | null>;
-    popupRef: React.MutableRefObject<HTMLDivElement | null>;
-    placement: Placement;
-    size: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-    className?: string;
-    contentId: string;
-    description: ReactNode;
-    onClose: () => void;
-    onPointerLeave: (event: React.PointerEvent<HTMLDivElement>) => void;
-    onMouseLeave: (event: React.MouseEvent<HTMLDivElement>) => void;
 }
 
-function VTooltipPortal({
+/**
+ * Stands in for the trigger inside the Radix tree: it renders nothing and hands Radix the trigger element that
+ * is already on the page, so the popup can mount without remounting the trigger.
+ */
+const ExistingTrigger = React.forwardRef<HTMLElement, ExistingTriggerProps>(({ triggerRef }, ref) => {
+    React.useImperativeHandle<HTMLElement | null, HTMLElement | null>(ref, () => triggerRef.current);
+    return null;
+});
+ExistingTrigger.displayName = 'ExistingTrigger';
+
+interface VTooltipPopupProps {
+    triggerRef: React.RefObject<HTMLElement | null>;
+    contentId: string;
+    open: boolean;
+    placement: 'top' | 'right' | 'bottom' | 'left';
+    className: string;
+    description: ReactNode;
+    onClose: () => void;
+    /** Called with the popup element once it is on the page, and with null after its exit animation. */
+    onElementChange: (element: HTMLDivElement | null) => void;
+}
+
+/**
+ * The Radix popup of a VTooltip, mounted from its first opening until its exit animation ends. Radix owns the
+ * positioning, the hoverable content (WCAG 1.4.13), and closing on Escape, scroll, and outside presses.
+ */
+function VTooltipPopup({
     triggerRef,
-    popupRef,
-    placement,
-    size,
-    className,
     contentId,
+    open,
+    placement,
+    className,
     description,
     onClose,
-    onPointerLeave,
-    onMouseLeave,
-}: VTooltipPortalProps) {
-    const container = usePortalContainer();
-    const [floatingEl, setFloatingEl] = React.useState<HTMLDivElement | null>(null);
+    onElementChange,
+}: VTooltipPopupProps) {
     const onCloseRef = React.useRef(onClose);
-    onCloseRef.current = onClose;
-
-    const setRefs = React.useCallback(
-        (node: HTMLDivElement | null) => {
-            popupRef.current = node;
-            setFloatingEl(node);
-        },
-        [popupRef],
-    );
-
-    // Subscribe to the shared window blur / visibilitychange / Escape coordinator only while open.
-    React.useEffect(() => {
-        return registerOpenTooltip({
-            close: () => onCloseRef.current(),
-        });
-    }, []);
-
     React.useLayoutEffect(() => {
-        const triggerEl = triggerRef.current;
-        if (!triggerEl || !floatingEl) return;
-        let cancelled = false;
+        onCloseRef.current = onClose;
+    });
 
-        const update = () => {
-            void computePosition(triggerEl, floatingEl, {
-                strategy: 'fixed',
-                placement,
-                middleware: [offset(4), flip(), shift({ padding: 8 })],
-            }).then(({ x, y, placement: resolvedPlacement }) => {
-                if (cancelled) return;
-                floatingEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-                floatingEl.dataset.side = resolvedPlacement.split('-')[0];
-            });
-        };
+    React.useEffect(() => {
+        if (!open) return;
+        return closeOnWindowBlur(() => onCloseRef.current());
+    }, [open]);
 
-        const cleanupAutoUpdate = autoUpdate(triggerEl, floatingEl, update);
-        return () => {
-            cancelled = true;
-            cleanupAutoUpdate();
-        };
-    }, [triggerRef, floatingEl, placement]);
-
-    if (typeof document === 'undefined') return null;
-    const portalTarget = container ?? document.body;
-
-    return createPortal(
-        <div
-            ref={setRefs}
-            id={contentId}
-            role="tooltip"
-            data-state="instant-open"
-            data-side={placement}
-            onPointerLeave={onPointerLeave}
-            onMouseLeave={onMouseLeave}
-            style={{
-                position: 'fixed',
-                left: 0,
-                top: 0,
-                zIndex: 100,
-            }}
-            className={cn(TOOLTIP_CONTENT_BASE_CLASS, `px-3 py-1.5 max-w-${size} text-${size}`, className)}
-        >
-            {description}
-        </div>,
-        portalTarget,
+    return (
+        <TooltipProvider delayDuration={0}>
+            <Tooltip
+                open={open}
+                onOpenChange={(next) => {
+                    if (!next) onClose();
+                }}
+            >
+                <TooltipTrigger asChild>
+                    <ExistingTrigger triggerRef={triggerRef} />
+                </TooltipTrigger>
+                <TooltipContent ref={onElementChange} id={contentId} side={placement} className={className}>
+                    {description}
+                </TooltipContent>
+            </Tooltip>
+        </TooltipProvider>
     );
 }
 
@@ -303,17 +241,31 @@ export function VTooltip({
     const isControlled = controlledOpen !== undefined;
     const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false);
     const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+    // The last requested state: two events can arrive before React renders the first one.
+    const requestedOpenRef = React.useRef(isOpen);
+    React.useLayoutEffect(() => {
+        requestedOpenRef.current = isOpen;
+    });
     const triggerRef = React.useRef<HTMLElement | null>(null);
     const popupRef = React.useRef<HTMLDivElement | null>(null);
-    const contentIdRef = React.useRef<string | undefined>(undefined);
+    const isPointerDownRef = React.useRef(false);
+    const hasPointerMoveOpenedRef = React.useRef(false);
+    const lostFocusToWindowRef = React.useRef(false);
+    const contentId = React.useId();
 
     const hasDescription = description != null && description !== false && description !== '';
     const hasStringDescription = typeof description === 'string' && description.length > 0;
-    const isPopupVisible = isOpen && hasDescription;
+    const isPopupOpen = isOpen && hasDescription;
 
-    if (isPopupVisible && !contentIdRef.current) {
-        contentIdRef.current = `vtooltip-${++nextTooltipId}`;
+    // Once open, the popup stays mounted until its exit animation ends.
+    const [isPopupMounted, setIsPopupMounted] = React.useState(false);
+    if (isPopupOpen && !isPopupMounted) {
+        setIsPopupMounted(true);
     }
+    const handlePopupElementChange = React.useCallback((element: HTMLDivElement | null) => {
+        popupRef.current = element;
+        if (!element) setIsPopupMounted(false);
+    }, []);
 
     // Without asChild the trigger is a button VTooltip renders itself. When it wraps only an icon, it has no
     // text of its own, so it takes its name from a string description. Classify static JSX trees first so
@@ -324,73 +276,71 @@ export function VTooltip({
     const ownTriggerHasText = staticNameStatus === 'unknown' ? measuredHasName : staticNameStatus === 'named';
 
     const setOpen = (next: boolean) => {
+        if (next === requestedOpenRef.current) return;
+        // A controlled parent may refuse the change, so its state stays the reference.
         if (!isControlled) {
+            requestedOpenRef.current = next;
             setUncontrolledOpen(next);
         }
         onOpenChange?.(next);
     };
 
-    const openIfAllowed = () => {
-        if (hasDescription && !isWindowSuppressed && !isOpen) {
-            setOpen(true);
-        }
-    };
-
-    const handlePointerEnter = (event: React.PointerEvent) => {
-        if (event.pointerType === 'touch') return;
-        openIfAllowed();
-    };
-
-    const handleMouseEnter = () => {
-        openIfAllowed();
-    };
-
-    const handlePointerDown = () => {
-        if (isOpen) {
-            setOpen(false);
-        }
-        markPointerDown();
-    };
-
-    const handleFocus = () => {
-        if (!isPointerDown) {
-            openIfAllowed();
-        }
-    };
-
-    const handleTriggerLeave = isOpen
-        ? (event: React.PointerEvent | React.MouseEvent) => {
-              const related = event.relatedTarget;
-              if (related instanceof Node && popupRef.current?.contains(related)) return;
-              setOpen(false);
-          }
-        : undefined;
-
-    const handlePopupLeave = (event: React.PointerEvent | React.MouseEvent) => {
-        const related = event.relatedTarget;
-        if (related instanceof Node && triggerRef.current?.contains(related)) return;
-        setOpen(false);
+    const handleOpen = () => {
+        if (requestedOpenRef.current || isWindowSuppressed) return;
+        document.dispatchEvent(new CustomEvent(RADIX_TOOLTIP_OPEN_EVENT));
+        setOpen(true);
     };
 
     const handleClose = () => setOpen(false);
 
-    const triggerState = isPopupVisible ? 'instant-open' : 'closed';
+    const releasePointer = React.useCallback(() => {
+        isPointerDownRef.current = false;
+        document.removeEventListener('pointerup', releasePointer);
+        document.removeEventListener('pointercancel', releasePointer);
+    }, []);
+    React.useEffect(() => releasePointer, [releasePointer]);
+
+    // The same trigger events as the Radix trigger. Pointer entry is read from pointermove, never from mouseenter:
+    // browsers also send mouseenter after a tap, which would open the tooltip with nothing to close it.
+    const triggerHandlers = {
+        onPointerMove: (event: React.PointerEvent) => {
+            if (event.pointerType === 'touch' || hasPointerMoveOpenedRef.current) return;
+            // Opens once per visit, so moving after a click does not reopen the tooltip.
+            hasPointerMoveOpenedRef.current = true;
+            handleOpen();
+        },
+        onPointerLeave: () => {
+            hasPointerMoveOpenedRef.current = false;
+            // Once on the page, the popup closes itself, after giving the pointer the chance to reach it.
+            if (!popupRef.current) handleClose();
+        },
+        onPointerDown: () => {
+            handleClose();
+            isPointerDownRef.current = true;
+            document.addEventListener('pointerup', releasePointer);
+            document.addEventListener('pointercancel', releasePointer);
+        },
+        onFocus: () => {
+            const isWindowReturning = lostFocusToWindowRef.current;
+            lostFocusToWindowRef.current = false;
+            if (!isPointerDownRef.current && !isWindowReturning) handleOpen();
+        },
+        onBlur: (event: React.FocusEvent) => {
+            // The focused element stays active when the window loses focus, and is focused again on return.
+            lostFocusToWindowRef.current = document.activeElement === event.target;
+            handleClose();
+        },
+        onClick: handleClose,
+    };
+
+    const triggerState = isPopupOpen ? 'instant-open' : 'closed';
 
     const existingDescribedBy =
-        isPopupVisible && asChild && React.isValidElement<{ 'aria-describedby'?: string }>(children)
+        isPopupOpen && asChild && React.isValidElement<{ 'aria-describedby'?: string }>(children)
             ? children.props['aria-describedby']
             : undefined;
-    const describedByProp = isPopupVisible
-        ? { 'aria-describedby': concatAriaDescribedby(existingDescribedBy, contentIdRef.current) }
-        : undefined;
-
-    const openOnlyHandlers = isOpen
-        ? {
-              onPointerLeave: handleTriggerLeave,
-              onMouseLeave: handleTriggerLeave,
-              onBlur: handleClose,
-              onClick: handleClose,
-          }
+    const describedByProp = isPopupOpen
+        ? { 'aria-describedby': concatAriaDescribedby(existingDescribedBy, contentId) }
         : undefined;
 
     return (
@@ -400,12 +350,7 @@ export function VTooltip({
                     ref={triggerRef}
                     className="cursor-pointer"
                     data-state={triggerState}
-                    onPointerEnter={handlePointerEnter}
-                    onPointerMove={handlePointerEnter}
-                    onMouseEnter={handleMouseEnter}
-                    onPointerDown={handlePointerDown}
-                    onFocus={handleFocus}
-                    {...openOnlyHandlers}
+                    {...triggerHandlers}
                     {...describedByProp}
                 >
                     {children}
@@ -417,12 +362,7 @@ export function VTooltip({
                     className="cursor-pointer"
                     data-state={triggerState}
                     aria-label={!ownTriggerHasText && hasStringDescription ? description : undefined}
-                    onPointerEnter={handlePointerEnter}
-                    onPointerMove={handlePointerEnter}
-                    onMouseEnter={handleMouseEnter}
-                    onPointerDown={handlePointerDown}
-                    onFocus={handleFocus}
-                    {...openOnlyHandlers}
+                    {...triggerHandlers}
                     {...describedByProp}
                 >
                     {children}
@@ -431,18 +371,16 @@ export function VTooltip({
             {staticNameStatus === 'unknown' ? (
                 <UnknownTriggerNameProbe triggerRef={triggerRef} deps={children} onResult={setMeasuredHasName} />
             ) : null}
-            {isPopupVisible && contentIdRef.current ? (
-                <VTooltipPortal
+            {hasDescription && (isPopupOpen || isPopupMounted) ? (
+                <VTooltipPopup
                     triggerRef={triggerRef}
-                    popupRef={popupRef}
+                    contentId={contentId}
+                    open={isPopupOpen}
                     placement={placement}
-                    size={size}
-                    className={className}
-                    contentId={contentIdRef.current}
+                    className={cn(`px-3 py-1.5 max-w-${size} text-${size}`, className)}
                     description={description}
                     onClose={handleClose}
-                    onPointerLeave={handlePopupLeave}
-                    onMouseLeave={handlePopupLeave}
+                    onElementChange={handlePopupElementChange}
                 />
             ) : null}
         </>

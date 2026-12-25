@@ -32,6 +32,7 @@ import React, {
     useCallback,
     useContext,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -472,8 +473,43 @@ function CollaborativeBlockEditor({ anchor, mode, initialDraft }: ActiveEditing)
     );
 }
 
+type ToolbarEnd = 'first' | 'last';
+
+interface CollaborativeBlockTabStopProps {
+    /** Called when the keyboard or a screen reader reaches the block, with the toolbar button to move to. */
+    onReveal: (button: ToolbarEnd) => void;
+}
+
+/**
+ * Holds the place of the toolbar in the tab order while the toolbar is not mounted. It gives way to the toolbar as
+ * soon as it is reached: the first button when tabbing forwards, the last one when tabbing backwards.
+ */
+function CollaborativeBlockTabStop({ onReveal }: CollaborativeBlockTabStopProps) {
+    const { t } = useUITranslation();
+    return (
+        // A plain button, not Button: there is one per idle block and it is never visible.
+        <button
+            type="button"
+            className="sr-only"
+            aria-label={t('agent.blockActions')}
+            onFocus={(event) => {
+                const previous = event.relatedTarget;
+                const isTabbingBackwards =
+                    previous instanceof Node &&
+                    previous.isConnected &&
+                    Boolean(event.currentTarget.compareDocumentPosition(previous) & Node.DOCUMENT_POSITION_FOLLOWING);
+                onReveal(isTabbingBackwards ? 'last' : 'first');
+            }}
+            onClick={() => onReveal('first')}
+        />
+    );
+}
+
 interface CollaborativeBlockToolbarProps {
     anchor: MarkdownBlockAnchor;
+    isSelected: boolean;
+    /** The button to focus when the toolbar replaces the tab stop that had focus. */
+    pendingFocusRef: React.RefObject<ToolbarEnd | null>;
     isEditable: boolean;
     isCommentable: boolean;
     isMenuOpen: boolean;
@@ -482,6 +518,8 @@ interface CollaborativeBlockToolbarProps {
 
 function CollaborativeBlockToolbar({
     anchor,
+    isSelected,
+    pendingFocusRef,
     isEditable,
     isCommentable,
     isMenuOpen,
@@ -489,9 +527,28 @@ function CollaborativeBlockToolbar({
 }: CollaborativeBlockToolbarProps) {
     const { t } = useUITranslation();
     const { beginEditing } = useCollaborativeMarkdownContext();
+    const toolbarRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const pendingFocus = pendingFocusRef.current;
+        pendingFocusRef.current = null;
+        if (!pendingFocus) return;
+        const buttons = toolbarRef.current?.querySelectorAll('button');
+        buttons?.[pendingFocus === 'first' ? 0 : buttons.length - 1]?.focus();
+    }, [pendingFocusRef]);
 
     return (
-        <div className="absolute inset-e-1 top-1 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5 shadow-sm opacity-100">
+        <div
+            ref={toolbarRef}
+            className={cn(
+                'absolute inset-e-1 top-1 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5 shadow-sm',
+                // The browser's own hover and focus state decides what is visible. The state that mounts the toolbar
+                // can outlive them: React sees no leave or blur when the element under the pointer is removed.
+                isSelected
+                    ? 'opacity-100'
+                    : 'pointer-events-none opacity-0 group-hover/collab:pointer-events-auto group-hover/collab:opacity-100 group-focus-within/collab:pointer-events-auto group-focus-within/collab:opacity-100',
+            )}
+        >
             {isCommentable ? (
                 <VTooltip description={t('agent.commentOnSelection')} asChild>
                     <Button
@@ -606,6 +663,9 @@ function createBlockComponent(
         const [isHovered, setIsHovered] = useState(false);
         const [isFocused, setIsFocused] = useState(false);
         const [isMenuOpen, setIsMenuOpen] = useState(false);
+        const pendingFocusRef = useRef<ToolbarEnd | null>(null);
+        const blurTimeoutRef = useRef<number | undefined>(undefined);
+        useEffect(() => () => window.clearTimeout(blurTimeoutRef.current), []);
 
         const anchor = useMemo(
             () => (isNested ? null : createMarkdownBlockLocator(markdown, node, blockType)),
@@ -661,12 +721,13 @@ function createBlockComponent(
                 : isSelected
                   ? 'border-info bg-mixer-info/5'
                   : canInteract
-                    ? 'border-transparent hover:border-mixer-info/30 hover:bg-mixer-muted/10 focus-visible:outline-hidden focus-visible:border-mixer-info/40 focus-visible:bg-mixer-muted/10'
+                    ? 'border-transparent hover:border-mixer-info/30 hover:bg-mixer-muted/10'
                     : 'border-transparent',
             isChanged && 'border-mixer-success/50 bg-mixer-success/15 ring-1 ring-mixer-success/20',
         );
 
-        const showToolbar = canInteract && !isEditingContent && (isHovered || isFocused || isMenuOpen || isSelected);
+        const hasControls = canInteract && !isEditingContent;
+        const isToolbarMounted = isHovered || isFocused || isMenuOpen || isSelected;
 
         const content = CONTAINER_BLOCK_TYPES.has(blockType) ? (
             <NestedMarkdownBlockContext.Provider value={true}>{rendered}</NestedMarkdownBlockContext.Provider>
@@ -676,22 +737,33 @@ function createBlockComponent(
 
         const handleActivateHover = canInteract ? () => setIsHovered(true) : undefined;
         const handleDeactivateHover = canInteract ? () => setIsHovered(false) : undefined;
-        const handleFocus = canInteract ? () => setIsFocused(true) : undefined;
+        const handleFocus = canInteract
+            ? () => {
+                  window.clearTimeout(blurTimeoutRef.current);
+                  setIsFocused(true);
+              }
+            : undefined;
         const handleBlur = canInteract
             ? (event: React.FocusEvent<HTMLDivElement>) => {
                   const related = event.relatedTarget;
                   if (!(related instanceof Node) || !event.currentTarget.contains(related)) {
-                      setIsFocused(false);
+                      // Keep the toolbar until focus has landed: the tab stop that receives it compares its position
+                      // with the button that lost it.
+                      window.clearTimeout(blurTimeoutRef.current);
+                      blurTimeoutRef.current = window.setTimeout(() => setIsFocused(false), 0);
                   }
               }
             : undefined;
+        const handleReveal = (button: ToolbarEnd) => {
+            pendingFocusRef.current = button;
+            setIsFocused(true);
+        };
 
         return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus wrapper reveals lazy block action buttons on pointer or keyboard entry.
+            // biome-ignore lint/a11y/noStaticElementInteractions: the handlers only mount the block's action buttons, which are the controls.
             <div
                 className={containerClassName}
                 data-collaborative-block={anchor.block_id}
-                tabIndex={canInteract && !isEditingContent ? 0 : undefined}
                 onMouseEnter={handleActivateHover}
                 onPointerEnter={handleActivateHover}
                 onMouseLeave={handleDeactivateHover}
@@ -699,9 +771,12 @@ function createBlockComponent(
                 onBlur={handleBlur}
             >
                 {isEditingContent ? null : content}
-                {showToolbar ? (
+                {hasControls && !isToolbarMounted ? <CollaborativeBlockTabStop onReveal={handleReveal} /> : null}
+                {hasControls && isToolbarMounted ? (
                     <CollaborativeBlockToolbar
                         anchor={anchor}
+                        isSelected={isSelected}
+                        pendingFocusRef={pendingFocusRef}
                         isEditable={isEditable}
                         isCommentable={isCommentable}
                         isMenuOpen={isMenuOpen}

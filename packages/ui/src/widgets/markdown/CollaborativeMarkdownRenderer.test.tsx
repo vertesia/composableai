@@ -31,11 +31,29 @@ function elementAt(start: number, end: number): Element {
     };
 }
 
-function hoverBlockForText(text: string): HTMLElement {
+function renderBlocks(markdown: string) {
+    return render(
+        <I18nProvider lng="en">
+            <CollaborativeMarkdownRenderer
+                resource={{ kind: 'store_document', document_id: 'document-1' }}
+                onAction={vi.fn()}
+            >
+                {markdown}
+            </CollaborativeMarkdownRenderer>
+        </I18nProvider>,
+    );
+}
+
+function blockForText(text: string): HTMLElement {
     const block = screen.getByText(text).closest('[data-collaborative-block]');
     if (!(block instanceof HTMLElement)) {
         throw new Error(`Expected "${text}" to be inside a collaborative block`);
     }
+    return block;
+}
+
+function hoverBlockForText(text: string): HTMLElement {
+    const block = blockForText(text);
     fireEvent.mouseEnter(block);
     return block;
 }
@@ -536,7 +554,7 @@ describe('collaborative Markdown actions', () => {
         ).toBeUndefined();
     });
 
-    it('keeps idle DOM bounded and reveals block actions on hover or keyboard focus', () => {
+    it('keeps idle DOM bounded and mounts block actions on hover', () => {
         const doc = Array.from({ length: 50 }, (_, i) => `Idle paragraph ${i}.`).join('\n\n');
         const { container } = render(
             <I18nProvider lng="en">
@@ -549,20 +567,98 @@ describe('collaborative Markdown actions', () => {
             </I18nProvider>,
         );
 
-        // Idle blocks do not eagerly mount per-block toolbars, tooltips, or dropdowns.
-        expect(screen.queryAllByRole('button')).toHaveLength(0);
-        // 1 md-content root + 50 block wrappers + 50 paragraphs = 101 DOM elements.
-        expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(110);
+        // Idle blocks do not eagerly mount per-block toolbars, tooltips, or dropdowns: only a named tab stop.
+        expect(screen.getAllByRole('button')).toHaveLength(50);
+        expect(screen.getAllByRole('button', { name: 'Block actions' })).toHaveLength(50);
+        // 1 md-content root + 50 block wrappers + 50 paragraphs + 50 tab stops = 151 DOM elements.
+        expect(container.querySelectorAll('*').length).toBeLessThanOrEqual(160);
 
-        // Keyboard focus on a block reveals its action controls, and blur cleans them up.
-        const firstBlock = screen.getByText('Idle paragraph 0.').closest('[data-collaborative-block]') as HTMLElement;
-        fireEvent.focus(firstBlock);
-        expect(within(firstBlock).getByRole('button', { name: 'Comment on selection' })).toBeDefined();
-        expect(within(firstBlock).getByRole('button', { name: 'Edit selection' })).toBeDefined();
-        expect(within(firstBlock).getByRole('button', { name: 'Insert component after this block' })).toBeDefined();
+        const firstBlock = hoverBlockForText('Idle paragraph 0.');
+        for (const name of ['Comment on selection', 'Edit selection', 'Insert component after this block']) {
+            expect(within(firstBlock).getByRole('button', { name })).toBeDefined();
+        }
+        expect(within(firstBlock).queryByRole('button', { name: 'Block actions' })).toBeNull();
 
-        fireEvent.blur(firstBlock, { relatedTarget: null });
-        expect(screen.queryAllByRole('button')).toHaveLength(0);
+        fireEvent.mouseLeave(firstBlock);
+        expect(screen.getAllByRole('button')).toHaveLength(50);
+    });
+
+    it('gives every tab stop an accessible name and walks the block actions in both directions', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.\n\nSecond paragraph.');
+        const names = ['Comment on selection', 'Edit selection', 'Insert component after this block'];
+        const focusedAction = () => {
+            const focused = document.activeElement as HTMLElement;
+            const block = focused.closest('[data-collaborative-block]');
+            return `${block?.querySelector('p')?.textContent} ${focused.getAttribute('aria-label')}`;
+        };
+        const expected = ['First paragraph.', 'Second paragraph.'].flatMap((text) =>
+            names.map((name) => `${text} ${name}`),
+        );
+
+        const forwards: string[] = [];
+        for (let i = 0; i < expected.length; i++) {
+            await user.tab();
+            forwards.push(focusedAction());
+        }
+        expect(forwards).toEqual(expected);
+        // Focus is past the first block, so its toolbar is unmounted again.
+        await waitFor(() => expect(screen.getAllByRole('button', { name: 'Comment on selection' })).toHaveLength(1));
+
+        const backwards = [focusedAction()];
+        for (let i = 1; i < expected.length; i++) {
+            await user.tab({ shift: true });
+            backwards.push(focusedAction());
+        }
+        expect(backwards).toEqual([...expected].reverse());
+
+        await user.tab({ shift: true });
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('does not make the block itself focusable, so clicking its text does not pin the toolbar', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.\n\nSecond paragraph.');
+        const block = blockForText('First paragraph.');
+        expect(block.hasAttribute('tabindex')).toBe(false);
+
+        await user.click(screen.getByText('First paragraph.'));
+        expect(document.activeElement).toBe(document.body);
+        await user.hover(screen.getByText('Second paragraph.'));
+        expect(within(block).queryByRole('button', { name: 'Comment on selection' })).toBeNull();
+    });
+
+    it('leaves the visibility of the toolbar to the browser hover and focus state', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.');
+        const block = hoverBlockForText('First paragraph.');
+        const toolbar = () =>
+            within(block).getByRole('button', { name: 'Comment on selection' }).parentElement as HTMLElement;
+        const isHiddenWhenIdle = () =>
+            toolbar().classList.contains('opacity-0') && toolbar().classList.contains('pointer-events-none');
+        expect(isHiddenWhenIdle()).toBe(true);
+
+        // Selected: always visible.
+        await user.click(within(block).getByRole('button', { name: 'Comment on selection' }));
+        expect(isHiddenWhenIdle()).toBe(false);
+
+        // Cancel removes the button under the pointer. No leave or blur event follows, and nothing keeps it visible.
+        await user.click(screen.getByRole('button', { name: /cancel/i }));
+        expect(isHiddenWhenIdle()).toBe(true);
+    });
+
+    it('returns focus to the insert button when its menu closes', async () => {
+        const user = userEvent.setup();
+        renderBlocks('First paragraph.');
+        await user.tab();
+        await user.tab();
+        await user.tab();
+        const insert = screen.getByRole('button', { name: 'Insert component after this block' });
+        expect(document.activeElement).toBe(insert);
+        await user.keyboard('{Enter}');
+        expect(await screen.findByRole('menuitem', { name: 'Paragraph' })).toBeDefined();
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(document.activeElement).toBe(insert));
     });
 
     it('isolates activeEditing updates so clicking Edit on 1 of 200 blocks does not re-render untouched blocks', () => {
