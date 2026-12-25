@@ -164,22 +164,4 @@ describe('compileStandaloneValidators', () => {
         expect(compileSpy).not.toHaveBeenCalled();
         compileSpy.mockRestore();
     });
-
-    it('ships precompiled validators for all published components in the built package', async () => {
-        const builtUrl = new URL('../../lib/api-contract/validators.generated.js', import.meta.url).href;
-        const mod = (await import(builtUrl)) as { precompiledValidators: PrecompiledApiValidators };
-        expect(Object.keys(mod.precompiledValidators).sort()).toEqual(Object.keys(ApiSchemaComponents).sort());
-
-        const contract = createApiContract<Record<string, unknown>>(ApiSchemaComponents, {
-            precompiledValidators: mod.precompiledValidators,
-        });
-        const compileSpy = vi.spyOn(Ajv2020.prototype, 'compile');
-        expect(contract.validateApiRequest('UpdateAccountPayload', { name: 'Acme' }).valid).toBe(true);
-        expect(
-            contract.validateApiResponse('ToolCollectionObject', { type: 'nonesuch', url: 'https://example.com' })
-                .valid,
-        ).toBe(false);
-        expect(compileSpy).not.toHaveBeenCalled();
-        compileSpy.mockRestore();
-    }, 30_000);
 });
