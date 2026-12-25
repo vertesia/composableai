@@ -6,6 +6,7 @@ import { CheckIcon, Eye } from 'lucide-react';
 import { type ChangeEvent, useEffect, useState } from 'react';
 import { retrieveRendition } from '../../../utils';
 import type { DocumentSelection } from '../DocumentSelectionProvider';
+import { MatchedLocationsBadges } from './MatchedLocationsBadges';
 
 interface DocumentIconProps {
     document: ContentObjectItem;
@@ -147,6 +148,9 @@ export function DocumentIcon({
                         <p className="text-xs text-muted">{'\u2002'}</p>
                     )}
                 </div>
+                {document.matched_locations && document.matched_locations.length > 0 && (
+                    <MatchedLocationsBadges locations={document.matched_locations} maxVisible={2} className="mt-1.5" />
+                )}
                 {/* A number check: a score of 0 must not render a stray "0". */}
                 {document.score ? (
                     <div className="text-xs text-muted w-full flex justify-end">

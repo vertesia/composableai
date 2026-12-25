@@ -3821,6 +3821,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'DSLActivityOptions',
     'DSLActivitySpec',
     'DSLActivityStep',
+    'SearchMatchLocation',
     'ContentObjectApiResponse',
     'ProjectedContentObjectApiResponse',
     'ComputeObjectFacetPayload',

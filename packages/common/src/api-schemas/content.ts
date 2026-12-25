@@ -1145,6 +1145,7 @@ export const SearchMatchLocationSchema = z
         }),
         label: z
             .string()
+            .max(160)
             .meta({
                 description:
                     'Optional structural label such as a section heading or worksheet name (never body text snippets).',

@@ -39704,6 +39704,7 @@
       },
       "label": {
         "type": "string",
+        "maxLength": 160,
         "description": "Optional structural label such as a section heading or worksheet name (never body text snippets)."
       },
       "line_start": {
@@ -39732,7 +39733,8 @@
     "required": [
       "type",
       "number"
-    ]
+    ],
+    "additionalProperties": false
   },
   "ContentObjectApiRevision": {
     "type": "object",

@@ -30,8 +30,8 @@ interface VectorSearchWidgetProps {
     searchTypes?: (keyof typeof SearchTypes)[];
 }
 
-const allTypes = Object.values(SearchTypes);
-const embeddingTypes = Object.values(SupportedEmbeddingTypes);
+const embeddingTypes: SupportedEmbeddingTypes[] = [SupportedEmbeddingTypes.text, SupportedEmbeddingTypes.image];
+const allTypes: (keyof typeof SearchTypes)[] = [SearchTypes.full_text, SearchTypes.text, SearchTypes.image];
 
 export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes }: VectorSearchWidgetProps) {
     const { client, project } = useUserSession();
