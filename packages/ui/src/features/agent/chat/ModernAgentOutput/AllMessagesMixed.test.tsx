@@ -2097,6 +2097,104 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getAllByText(/Japan News Headlines/).length).toBeGreaterThan(0);
     });
 
+    // A producer one release ahead sends fields these views do not know.
+    it.each(['sliding', 'stacked'] as const)('lists only the fields it knows on a tool row, in the %s view', (view) => {
+        const messages = [
+            makeMessage({
+                timestamp: 1_000,
+                message: 'Built the app',
+                details: {
+                    event_class: 'activity',
+                    tool: 'build_app',
+                    tool_status: 'completed',
+                    tool_event: 'completed',
+                    tool_run_id: 'tool-1',
+                    file_count: 12,
+                    event: { type: 'tool.completed', tool_name: 'build_app' },
+                    future_field: { secret_shape: 'do not show' },
+                },
+            }),
+        ];
+        if (view === 'sliding') {
+            renderSummary(messages, true);
+            fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+            fireEvent.click(screen.getByRole('button', { name: /Built the app/ }));
+        } else {
+            renderStacked(messages);
+            fireEvent.click(screen.getAllByText(/Built the app/)[0]);
+        }
+
+        const page = document.body.textContent ?? '';
+        expect(page).toContain('12');
+        expect(page).not.toContain('do not show');
+        expect(page).not.toContain('tool.completed');
+        expect(page.toLowerCase()).not.toMatch(/future.field/);
+    });
+
+    it('shows one refused row for a denied approval that has its event', () => {
+        const approval = {
+            approval_key: 'write_artifact:name:a.md',
+            tool_name: 'write_artifact',
+            tool_title: 'Write Artifact',
+            target: 'name:a.md',
+        };
+        const messages = [
+            makeMessage({
+                timestamp: 1_000,
+                type: AgentMessageType.REQUEST_INPUT,
+                message: 'Approve Write Artifact for a.md?',
+                details: {
+                    request_id: 'call-1',
+                    tool_approval: approval,
+                    ux: { options: [{ id: 'deny', label: 'Deny' }] },
+                },
+            }),
+            makeMessage({ timestamp: 2_000, type: AgentMessageType.QUESTION, message: 'deny' }),
+            makeMessage({
+                timestamp: 3_000,
+                type: AgentMessageType.UPDATE,
+                message: 'Declined: Write Artifact.',
+                details: {
+                    event: {
+                        type: 'approval.decided',
+                        request_id: 'call-1',
+                        tool_use_id: 'call-1',
+                        approval_key: approval.approval_key,
+                        outcome: 'denied',
+                        origin: 'user_denied',
+                    },
+                },
+            }),
+        ];
+        const { rerenderSummary } = renderSummary(messages);
+        expect(screen.queryByText('Approve Write Artifact for a.md?')).toBeNull();
+        expect(screen.getAllByText('Declined: Write Artifact.')).toHaveLength(1);
+
+        rerenderSummary(
+            [
+                ...messages,
+                makeMessage({
+                    timestamp: 4_000,
+                    message: 'User declined to use Write Artifact.',
+                    details: {
+                        event_class: 'activity',
+                        tool: 'write_artifact',
+                        tool_run_id: 'tool-run-1',
+                        tool_use_id: 'call-1',
+                        tool_status: 'error',
+                        tool_event: 'failed',
+                        approval_decision: 'denied',
+                        approval_request: approval,
+                    },
+                }),
+            ],
+            true,
+        );
+        expect(screen.queryByText('Declined: Write Artifact.')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.getAllByText('Declined by user')).toHaveLength(1);
+    });
+
     it('hides a commented approval denial prompt while keeping the user comment visible', () => {
         renderSummary(
             [

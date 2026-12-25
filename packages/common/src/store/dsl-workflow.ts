@@ -54,6 +54,7 @@ export interface DSLActivityExecutionPayload<ParamsT extends object> extends Wor
     workflow_name: string;
     debug_mode?: boolean;
     toolRunId?: string;
+    toolUseId?: string;
     activityGroupId?: string;
 }
 

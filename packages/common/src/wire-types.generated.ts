@@ -9015,6 +9015,199 @@ export type PendingToolApprovalResults = {
     message: string;
     created_at: string;
 };
+/**
+ * What an agent message means, read from `details.event`, or from the older `details` fields when the message has no
+ * event. Read every message through {@link readAgentMessageEvent}, so that stored and new messages look the same.
+ *
+ * To add an event type, follow the rules above the event schemas in `api-schemas/agent-runs.ts`. Then here: its type
+ * alias, its entry in {@link EVENT_CHECKS}, and a builder when it is written by more than one producer. A reader
+ * ignores the types it does not know and shows the text of the message instead. The events are for display: the
+ * workflow alone decides whether a tool call is approved or a prompt answered.
+ */
+export type AgentMessageEvent =
+    | ApprovalRequestedEvent
+    | ApprovalDecidedEvent
+    | InputRequestedEvent
+    | InputAnsweredEvent
+    | InputClosedEvent
+    | ToolStartedEvent
+    | ToolProgressEvent
+    | ToolCompletedEvent
+    | ToolFailedEvent
+    | PlanUpdatedEvent
+    | BatchProgressEvent
+    | FilesUpdatedEvent;
+export type ApprovalRequestedEvent = {
+    type: 'approval.requested';
+    request_id: string;
+    tool_use_id: string;
+    tool_name: string;
+    tool_title?: string | undefined;
+    approval_key: string;
+    summary?: string | undefined;
+    target?: string | undefined;
+    input?: Record<string, unknown> | undefined;
+    supports_edit?: boolean | undefined;
+    ux?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
+};
+export type ApprovalDecidedEvent = {
+    type: 'approval.decided';
+    request_id: string;
+    tool_use_id: string;
+    approval_key: string;
+    outcome: ApprovalDecisionOutcome;
+    origin: ToolApprovalOriginWire;
+    scope?: 'once' | 'run' | undefined;
+    edit?:
+        | {
+              accepted: boolean;
+              changed_keys?: string[] | undefined;
+              added_keys?: string[] | undefined;
+              removed_keys?: string[] | undefined;
+          }
+        | undefined;
+    reviewer?:
+        | {
+              outcome: ToolApprovalReviewerOutcomeWire;
+              risk_level: ToolApprovalRiskLevelWire;
+              rationale: string;
+          }
+        | undefined;
+};
+export type ApprovalDecisionOutcome = 'allowed' | 'denied' | 'expired' | 'interrupted';
+export type InputRequestedEvent = {
+    type: 'input.requested';
+    request_id: string;
+    tool_use_id?: string | undefined;
+    kind: 'question' | 'mcp_connect';
+    ux?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
+};
+export type InputAnsweredEvent = {
+    type: 'input.answered';
+    request_id: string;
+    tool_use_id?: string | undefined;
+    outcome: InputAnswerOutcome;
+    answer_acks?: string[] | undefined;
+};
+export type InputAnswerOutcome = 'answered' | 'declined';
+export type InputClosedEvent = {
+    type: 'input.closed';
+    request_id: string;
+    tool_use_id?: string | undefined;
+    reason: 'timeout' | 'run_deadline';
+};
+export type ToolStartedEvent = {
+    type: 'tool.started';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type ToolProgressEvent = {
+    type: 'tool.progress';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type ToolCompletedEvent = {
+    type: 'tool.completed';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type ToolFailedEvent = {
+    type: 'tool.failed';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type PlanUpdatedEvent = {
+    type: 'plan.updated';
+    plan: PlanTask[];
+};
+export type BatchProgressEvent = {
+    type: 'batch.progress';
+    batch_id: string;
+    tool_name: string;
+    total: number;
+    completed: number;
+    succeeded: number;
+    failed: number;
+    items: {
+        id: string;
+        status: 'pending' | 'running' | 'success' | 'error';
+        message?: string | undefined;
+        duration_ms?: number | undefined;
+    }[];
+    started_at: number;
+    completed_at?: number | undefined;
+};
+export type FilesUpdatedEvent = {
+    type: 'files.updated';
+    batch_id: string;
+    files: ConversationFile[];
+    pending_count: number;
+    ready_count: number;
+    error_count: number;
+};
+export type PostAgentRunUpdateDetails = {
+    event?:
+        | {
+              type: string;
+              [k: string]: unknown;
+          }
+        | undefined;
+    ack?: string | undefined;
+    event_class?: string | undefined;
+    tool?: string | undefined;
+    tools?: string[] | undefined;
+    tool_event?: 'started' | 'progress' | 'completed' | 'failed' | undefined;
+    streamed?: boolean | undefined;
+    display_role?: string | undefined;
+    activity_id?: string | undefined;
+    activity_group_id?: string | undefined;
+    batch_id?: string | undefined;
+    tool_run_id?: string | undefined;
+    tool_use_id?: string | undefined;
+    tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    tool_iteration?: number | undefined;
+    message_to_human?: string | undefined;
+    duration_ms?: number | undefined;
+    observation?: unknown | undefined;
+    token_usage?: ExecutionTokenUsage | undefined;
+    checkpoint_at?: number | undefined;
+    checkpoint_threshold?: number | undefined;
+    workflow_run_id?: string | undefined;
+    citations?: AnswerCitation[] | undefined;
+    outputFiles?: string[] | undefined;
+    files?: (ConversationFile | string)[] | undefined;
+    plan?: PlanTask[] | undefined;
+    resources?: AgentResourceReference[] | undefined;
+    streaming_id?: string | undefined;
+    streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    chunk_index?: number | undefined;
+    is_final?: boolean | undefined;
+    is_discarded?: boolean | undefined;
+    _optimistic?: boolean | undefined;
+    _messageId?: string | undefined;
+    _deliveryStatus?: 'sending' | 'received' | 'consumed' | 'failed' | undefined;
+    [k: string]: unknown;
+};
 export type AgentRunStatus = 'created' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type AgentRunArchiveState = 'none' | 'pending' | 'archiving' | 'complete' | 'failed';
 export type AgentRunType = 'api' | 'schedule' | 'event_subscription';
@@ -9223,7 +9416,7 @@ export type PostAgentRunUpdatePayload = {
     workflow_run_id?: string | undefined;
     type?: AgentMessageTypeWire | undefined;
     message?: string | undefined;
-    details?: AgentMessageDetails | undefined;
+    details?: PostAgentRunUpdateDetails | undefined;
     workstream_id?: string | undefined;
 };
 export type PostAgentRunUpdateResponse = {
@@ -11557,6 +11750,7 @@ export type WorkflowInteractionVars = {
 export type WorkflowExecutionStatus =
     (typeof WorkflowExecutionStatusValues)[keyof typeof WorkflowExecutionStatusValues];
 export type AgentMessageDetails = {
+    event?: AgentMessageEvent | undefined;
     ack?: string | undefined;
     event_class?: string | undefined;
     tool?: string | undefined;
@@ -14359,7 +14553,23 @@ export interface ApiComponentTypes {
     UpdateWorkflowDefinitionPayloadWithSteps: UpdateWorkflowDefinitionPayloadWithStepsWire;
     AgentMessageType: AgentMessageTypeWire;
     ConversationFile: ConversationFile;
+    ApprovalDecisionOutcome: ApprovalDecisionOutcome;
+    InputAnswerOutcome: InputAnswerOutcome;
+    ApprovalRequestedEvent: ApprovalRequestedEvent;
+    ApprovalDecidedEvent: ApprovalDecidedEvent;
+    InputRequestedEvent: InputRequestedEvent;
+    InputAnsweredEvent: InputAnsweredEvent;
+    InputClosedEvent: InputClosedEvent;
+    ToolStartedEvent: ToolStartedEvent;
+    ToolProgressEvent: ToolProgressEvent;
+    ToolCompletedEvent: ToolCompletedEvent;
+    ToolFailedEvent: ToolFailedEvent;
+    PlanUpdatedEvent: PlanUpdatedEvent;
+    BatchProgressEvent: BatchProgressEvent;
+    FilesUpdatedEvent: FilesUpdatedEvent;
+    AgentMessageEvent: AgentMessageEvent;
     AgentMessageDetails: AgentMessageDetails;
+    PostAgentRunUpdateDetails: PostAgentRunUpdateDetails;
     CompactMessage: CompactMessage;
     ProcessDefinitionMetadata: ProcessDefinitionMetadata;
     BranchJoinPolicy: BranchJoinPolicy;

@@ -1,4 +1,10 @@
-import { type AgentMessage, AgentMessageType, type AskUserMessageDetails } from '@vertesia/common';
+import {
+    type AgentMessage,
+    AgentMessageType,
+    type AskUserMessageDetails,
+    closedAgentRequestId,
+    readAgentMessageEvent,
+} from '@vertesia/common';
 import { getWorkstreamId } from './utils';
 
 export type RequestInputMessageWithUx = AgentMessage & {
@@ -175,12 +181,26 @@ export function getRequestInputAnswerMessageKey(message: AgentMessage): string {
         .join('|');
 }
 
+/** The call that this message ends. Its prompt is closed too, unless it is a connection prompt, which stays open. */
+export function getEndedToolUseId(message: AgentMessage): string | undefined {
+    const event = readAgentMessageEvent(message);
+    return event?.type === 'tool.completed' || event?.type === 'tool.failed' ? event.tool_use_id : undefined;
+}
+
+function isConnectionPrompt(message: AgentMessage): boolean {
+    const event = readAgentMessageEvent(message);
+    return event?.type === 'input.requested' && event.kind === 'mcp_connect';
+}
+
 export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<string> {
     const answered = new Set<string>();
     const latestResponseIndexByRequestId = new Map<string, number>();
+    const endIndexByToolUseId = new Map<string, number>();
     messages.forEach((message, index) => {
-        const requestId = getRequestInputResponseId(message);
+        const requestId = getRequestInputResponseId(message) ?? closedAgentRequestId(message);
         if (requestId) latestResponseIndexByRequestId.set(requestId, index);
+        const toolUseId = getEndedToolUseId(message);
+        if (toolUseId) endIndexByToolUseId.set(toolUseId, index);
     });
 
     messages.forEach((message, index) => {
@@ -189,6 +209,11 @@ export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<strin
         const requestId = getRequestInputId(message);
         const correlatedResponseIndex = requestId ? latestResponseIndexByRequestId.get(requestId) : undefined;
         if (correlatedResponseIndex !== undefined && correlatedResponseIndex > index) {
+            answered.add(getRequestInputMessageKey(message));
+            return;
+        }
+        const callEndIndex = requestId ? endIndexByToolUseId.get(requestId) : undefined;
+        if (callEndIndex !== undefined && callEndIndex > index && !isConnectionPrompt(message)) {
             answered.add(getRequestInputMessageKey(message));
             return;
         }
@@ -270,7 +295,7 @@ function getToolApprovalResolutionToken(message: AgentMessage): string {
 }
 
 /**
- * The tool-approval prompts the workflow closed without waiting for an answer in the conversation, as
+ * The tool-approval prompts that the workflow says it closed, by a decision event or by the older messages, as
  * resolution tokens (see {@link isRequestInputResolvedByToolApprovalEvent}).
  *
  * Every resolution is scoped to prompts posted before it. A denial names its prompt's tool use id, and
@@ -290,6 +315,10 @@ export function getResolvedToolApprovalKeys(messages: AgentMessage[]): Set<strin
             promptTokensByApprovalKey.set(promptApprovalKey, tokens);
             continue;
         }
+
+        // The decision names its prompt, whatever it was.
+        const closedRequestId = closedAgentRequestId(message);
+        if (closedRequestId) resolved.add(`${RESOLVED_REQUEST_ID_PREFIX}${closedRequestId}`);
 
         const details = getRecord(message.details);
         const approvalRequest = getRecord(details?.approval_request);

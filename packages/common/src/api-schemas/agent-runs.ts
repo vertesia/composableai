@@ -1366,8 +1366,205 @@ export const SearchAgentRunsResponseSchema = z
     })
     .meta({ id: 'SearchAgentRunsResponse', description: 'Response from the agent runs search endpoint.' });
 
+// ----------------------------------------------------------------------------
+// Message events: `details.event`
+// ----------------------------------------------------------------------------
+//
+// `details.event` says what a message means, told apart by `event.type`. To extend it:
+//
+// 1. A new fact is a new `type`, a lowercase `namespace.verb` in a component of its own, added to the union below, to
+//    the registry and to `EVENT_CHECKS` in `store/agent-message-events.ts`. Never a new `AgentMessageType` (servers
+//    reject the ones they do not know) nor another tag beside `event`.
+// 2. A new detail of an existing fact is a new optional field. Never change what a field means, never make an optional
+//    field required, and keep the objects open (`z.object`): readers one release older must keep reading them.
+// 3. One message carries one event, and a non-empty text for the readers that do not know its type.
+// 4. Match events by `request_id` or `tool_use_id`, never by position.
+// 5. The response publishes the union; the request (`PostAgentRunUpdateDetails`) takes any `event.type`, so that a
+//    server one release older than the sender does not reject the message.
+
+export const ApprovalDecisionOutcomeSchema = z.enum(['allowed', 'denied', 'expired', 'interrupted']).meta({
+    id: 'ApprovalDecisionOutcome',
+    description:
+        'How a tool approval prompt was closed: `expired` when nobody answered in time, `interrupted` when a user ' +
+        'message arrived instead of an answer.',
+});
+
+export const ApprovalDecidedEventSchema = z
+    .object({
+        type: z.literal('approval.decided'),
+        request_id: z.string().meta({ description: 'The prompt this decision closes.' }),
+        tool_use_id: z.string().meta({ description: 'The tool call the decision is about.' }),
+        approval_key: z.string().meta({
+            description: 'Identifies the action, for display and grouping. Several prompts can share it.',
+        }),
+        outcome: ApprovalDecisionOutcomeSchema,
+        origin: ToolApprovalOriginSchema,
+        scope: z.enum(['once', 'run']).optional().meta({
+            description: 'What a user allowed: this call only, or this action for the rest of the run.',
+        }),
+        edit: z
+            .object({
+                accepted: z.boolean().meta({ description: 'False when the edited arguments were refused.' }),
+                changed_keys: z.array(z.string()).optional(),
+                added_keys: z.array(z.string()).optional(),
+                removed_keys: z.array(z.string()).optional(),
+            })
+            .optional()
+            .meta({
+                description: 'The user allowed the call with edited arguments. Names of arguments, never values.',
+            }),
+        reviewer: z
+            .object({
+                outcome: ToolApprovalReviewerOutcomeSchema,
+                risk_level: ToolApprovalRiskLevelSchema,
+                rationale: z.string(),
+            })
+            .optional()
+            .meta({ description: "The approval reviewer's verdict, when it was consulted." }),
+    })
+    .meta({
+        id: 'ApprovalDecidedEvent',
+        description: 'A tool approval prompt was closed. The first one for a `request_id` counts.',
+    });
+
+export const InputAnswerOutcomeSchema = z.enum(['answered', 'declined']).meta({
+    id: 'InputAnswerOutcome',
+    description: 'Whether the user answered a question or declined to.',
+});
+
+export const InputAnsweredEventSchema = z
+    .object({
+        type: z.literal('input.answered'),
+        request_id: z.string().meta({ description: 'The prompt that was answered.' }),
+        tool_use_id: z.string().optional(),
+        outcome: InputAnswerOutcomeSchema,
+        answer_acks: z.array(z.string()).optional().meta({
+            description: "The `ack` of the user's messages that hold the answer.",
+        }),
+    })
+    .meta({ id: 'InputAnsweredEvent', description: 'The user replied to a question the agent asked.' });
+
+export const InputClosedEventSchema = z
+    .object({
+        type: z.literal('input.closed'),
+        request_id: z.string().meta({ description: 'The prompt that no longer takes an answer.' }),
+        tool_use_id: z.string().optional(),
+        reason: z.enum(['timeout', 'run_deadline']),
+    })
+    .meta({ id: 'InputClosedEvent', description: 'A question the agent asked expired without an answer.' });
+
+export const ApprovalRequestedEventSchema = z
+    .object({
+        type: z.literal('approval.requested'),
+        request_id: z.string(),
+        tool_use_id: z.string(),
+        tool_name: z.string(),
+        tool_title: z.string().optional(),
+        approval_key: z.string(),
+        summary: z.string().optional(),
+        target: z.string().optional(),
+        input: z.record(z.string(), z.unknown()).optional().meta({
+            description: 'The arguments of the call, with secrets redacted.',
+        }),
+        supports_edit: z.boolean().optional(),
+        ux: z.looseObject({}).optional().meta({ description: 'How to render the prompt.' }),
+    })
+    .meta({ id: 'ApprovalRequestedEvent', description: 'The agent waits for the approval of a tool call.' });
+
+export const InputRequestedEventSchema = z
+    .object({
+        type: z.literal('input.requested'),
+        request_id: z.string(),
+        tool_use_id: z.string().optional(),
+        kind: z.enum(['question', 'mcp_connect']),
+        ux: z.looseObject({}).optional().meta({ description: 'How to render the prompt.' }),
+    })
+    .meta({ id: 'InputRequestedEvent', description: 'The agent asks the user a question, or to connect a server.' });
+
+const toolEventFields = {
+    tool_use_id: z.string().optional().meta({ description: 'The tool call. Older messages do not have it.' }),
+    tool_name: z.string(),
+    tool_run_id: z.string().optional(),
+    iteration: z.number().optional(),
+    duration_ms: z.number().optional(),
+};
+
+export const ToolStartedEventSchema = z
+    .object({ type: z.literal('tool.started'), ...toolEventFields })
+    .meta({ id: 'ToolStartedEvent', description: 'A tool call started.' });
+
+export const ToolProgressEventSchema = z
+    .object({ type: z.literal('tool.progress'), ...toolEventFields })
+    .meta({ id: 'ToolProgressEvent', description: 'A running tool call reported a step.' });
+
+export const ToolCompletedEventSchema = z
+    .object({ type: z.literal('tool.completed'), ...toolEventFields })
+    .meta({ id: 'ToolCompletedEvent', description: 'A tool call returned.' });
+
+export const ToolFailedEventSchema = z
+    .object({ type: z.literal('tool.failed'), ...toolEventFields })
+    .meta({ id: 'ToolFailedEvent', description: 'A tool call failed, or did not run.' });
+
+export const PlanUpdatedEventSchema = z
+    .object({ type: z.literal('plan.updated'), plan: z.array(PlanTaskSchema) })
+    .meta({ id: 'PlanUpdatedEvent', description: 'The whole plan of the agent, as it now stands.' });
+
+export const BatchProgressEventSchema = z
+    .object({
+        type: z.literal('batch.progress'),
+        batch_id: z.string(),
+        tool_name: z.string(),
+        total: z.number(),
+        completed: z.number(),
+        succeeded: z.number(),
+        failed: z.number(),
+        items: z.array(
+            z.object({
+                id: z.string(),
+                status: z.enum(['pending', 'running', 'success', 'error']),
+                message: z.string().optional(),
+                duration_ms: z.number().optional(),
+            }),
+        ),
+        started_at: z.number(),
+        completed_at: z.number().optional(),
+    })
+    .meta({ id: 'BatchProgressEvent', description: 'Where the items of a batch tool call stand.' });
+
+export const FilesUpdatedEventSchema = z
+    .object({
+        type: z.literal('files.updated'),
+        batch_id: z.string(),
+        files: z.array(ConversationFileSchema),
+        pending_count: z.number(),
+        ready_count: z.number(),
+        error_count: z.number(),
+    })
+    .meta({ id: 'FilesUpdatedEvent', description: 'Where the files the user attached stand.' });
+
+export const AgentMessageEventSchema = z
+    .discriminatedUnion('type', [
+        ApprovalRequestedEventSchema,
+        ApprovalDecidedEventSchema,
+        InputRequestedEventSchema,
+        InputAnsweredEventSchema,
+        InputClosedEventSchema,
+        ToolStartedEventSchema,
+        ToolProgressEventSchema,
+        ToolCompletedEventSchema,
+        ToolFailedEventSchema,
+        PlanUpdatedEventSchema,
+        BatchProgressEventSchema,
+        FilesUpdatedEventSchema,
+    ])
+    .meta({
+        id: 'AgentMessageEvent',
+        description: 'What an agent message means. New types are added over time: ignore the ones you do not know.',
+    });
+
 export const AgentMessageDetailsSchema = z
     .looseObject({
+        event: AgentMessageEventSchema.optional(),
         ack: z.string().optional(),
         event_class: z.string().optional(),
         tool: z.string().optional(),
@@ -1426,6 +1623,14 @@ export const AgentMessageDetailsSchema = z
     })
     .meta({ id: 'AgentMessageDetails' });
 
+/** The details a producer posts: the same fields, with any `event.type`. */
+export const PostAgentRunUpdateDetailsSchema = AgentMessageDetailsSchema.extend({
+    event: z
+        .looseObject({ type: z.string() })
+        .optional()
+        .meta({ description: 'What the message means; see `AgentMessageEvent` for the known types.' }),
+}).meta({ id: 'PostAgentRunUpdateDetails', description: 'Details of a message posted to the stream of an agent run.' });
+
 export const CompactMessageSchema = z
     .strictObject({
         t: AgentMessageTypeSchema.meta({ description: 'Message type (integer enum)' }),
@@ -1468,7 +1673,7 @@ export const PostAgentRunUpdatePayloadSchema = z
         workflow_run_id: z.string().optional(),
         type: AgentMessageTypeSchema.optional(),
         message: z.string().optional(),
-        details: AgentMessageDetailsSchema.optional(),
+        details: PostAgentRunUpdateDetailsSchema.optional(),
         workstream_id: z.string().optional(),
     })
     .meta({

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentConversationEntry, lastAgentActivity, readAgentConversationState } from './agent-conversation.js';
+import { approvalDecidedEvent, inputAnsweredEvent, inputClosedEvent } from './agent-message-events.js';
 import { AGENT_BUDGET_STATUS_ALLOCATED, AGENT_BUDGET_STATUS_AWAITING } from './signals.js';
 import { type AgentMessage, AgentMessageType } from './workflow.js';
 
@@ -76,6 +77,68 @@ describe('readAgentConversationState', () => {
         });
         expect(readAgentConversationState([asked, paused, nudge, resumed], 'running')).toBe('working');
         expect(readAgentConversationState([asked, paused], 'completed')).toBe('ended');
+    });
+});
+
+describe('a prompt that closes', () => {
+    const ask = (request_id: string, details: Record<string, unknown> = {}) =>
+        message(AgentMessageType.REQUEST_INPUT, 'Which colour?', { details: { request_id, ...details } });
+    const update = (details: Record<string, unknown>) => message(AgentMessageType.UPDATE, 'Update', { details });
+    const answer = (request_id?: string) =>
+        message(AgentMessageType.QUESTION, 'Blue', {
+            details: request_id ? { request_input_response: { request_id } } : {},
+        });
+    const idle = message(AgentMessageType.IDLE, 'Waiting');
+    const state = (...messages: AgentMessage[]) => readAgentConversationState(messages, 'running');
+
+    it('puts the agent back to work when it expired, was answered or was decided', () => {
+        const events = [
+            inputClosedEvent({ request_id: 'a', reason: 'timeout' }),
+            inputAnsweredEvent({ request_id: 'a', outcome: 'answered' }),
+            approvalDecidedEvent({ request_id: 'a', tool_use_id: 'a', approval_key: 'k', origin: 'user_allowed' }),
+        ];
+        for (const event of events) {
+            expect(state(ask('a'), update({ event })), event.type).toBe('working');
+            expect(state(ask('a'), update({ event }), idle), event.type).toBe('waiting_for_message');
+        }
+    });
+
+    it('puts the agent back to work in a run recorded before the events, when the call that asked ended', () => {
+        const ended = { tool: 'ask_user', tool_event: 'completed' };
+        expect(state(ask('a'), update({ ...ended, tool_use_id: 'a' }))).toBe('working');
+        expect(state(ask('a'), update({ ...ended, tool_event: 'failed', tool_use_id: 'a' }))).toBe('working');
+        expect(state(ask('a'), update({ ...ended, tool_use_id: 'other' }))).toBe('waiting_for_answer');
+        expect(
+            state(
+                ask('a'),
+                update({
+                    request_id: 'a',
+                    approval_decision: 'auto_approved',
+                    approval_request: { approval_key: 'k' },
+                }),
+            ),
+        ).toBe('working');
+    });
+
+    it('keeps waiting while another prompt is open', () => {
+        const closed = update({ event: inputClosedEvent({ request_id: 'a', reason: 'timeout' }) });
+        expect(state(ask('a'), ask('b'), closed)).toBe('waiting_for_answer');
+        expect(state(ask('a'), ask('b'), answer('a'))).toBe('waiting_for_answer');
+        expect(state(ask('a'), ask('b'), answer('a'), answer('b'))).toBe('working');
+        expect(state(ask('a'), ask('b'), answer())).toBe('working');
+    });
+
+    it('keeps a connection prompt open after its tool returned', () => {
+        const connect = ask('a', { ux: { mcp_connect: { name: 'mail' } } });
+        const returned = update({ tool: 'connect', tool_event: 'completed', tool_use_id: 'a' });
+        expect(state(connect, returned, idle)).toBe('waiting_for_answer');
+        expect(state(connect, returned, idle, answer('a'))).toBe('working');
+        expect(state(connect, returned, ask('b'), answer('b'))).toBe('working');
+    });
+
+    it('leaves the state alone when the prompt it closes is not open', () => {
+        const closed = update({ event: inputClosedEvent({ request_id: 'a', reason: 'timeout' }) });
+        expect(state(idle, closed)).toBe('waiting_for_message');
     });
 });
 
