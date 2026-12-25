@@ -61,6 +61,7 @@ import {
     type WorkflowRunWithDetails,
     type WorkflowToolParametersQuery,
 } from '@vertesia/common';
+import { type BrowserWakeReason, listenForBrowserWake } from '../browser-wake.js';
 import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
@@ -547,16 +548,31 @@ export class AgentsApi extends ApiTopic {
         let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
         let pollTimer: ReturnType<typeof setTimeout> | null = null;
         let sseRetryTimer: ReturnType<typeof setTimeout> | null = null;
+        let sseRetryAt = 0;
         let isPolling = false;
         // Numbers each polling session, so a poll that resolves after its session ended (SSE resumed) is discarded:
         // its read began before identities it would return again were forgotten.
         let pollSession = 0;
         let consecutivePollFailures = 0;
         let abortHandler: (() => void) | null = null;
+        let stopListeningForWake: (() => void) | null = null;
 
         const maxReconnectAttempts = 10;
         const baseDelay = 1000;
         const maxDelay = 30000;
+        // A wake (the network is back, or the page is visible again) retries at once instead of waiting out the
+        // backoff. The jitter spreads the clients that one shared outage disconnected. The interval bounds what a
+        // flapping page or network adds while the server is down: one early retry of each kind per longest backoff.
+        const WAKE_JITTER_MS = 500;
+        const WAKE_MIN_INTERVAL_MS = maxDelay;
+        const lastWakeAt: Record<BrowserWakeReason, number> = { online: 0, visible: 0 };
+
+        /** The connection works: the next drop starts a new backoff, and a wake may cut it short at once. */
+        const markConnectionHealthy = () => {
+            reconnectAttempts = 0;
+            lastWakeAt.online = 0;
+            lastWakeAt.visible = 0;
+        };
 
         const calculateBackoffDelay = (attempts: number): number => {
             const exponentialDelay = Math.min(baseDelay * 2 ** attempts, maxDelay);
@@ -594,6 +610,10 @@ export class AgentsApi extends ApiTopic {
             if (isClosed && signal && abortHandler) {
                 signal.removeEventListener('abort', abortHandler);
                 abortHandler = null;
+            }
+            if (isClosed) {
+                stopListeningForWake?.();
+                stopListeningForWake = null;
             }
         };
 
@@ -700,11 +720,11 @@ export class AgentsApi extends ApiTopic {
             }, POLL_INTERVAL_MS);
         };
 
-        const retrySseAfterPolling = () => {
+        const retrySseAfterPolling = (failedAttempts = 0) => {
             sseRetryTimer = null;
             if (isClosed || !isPolling) return;
             stopPolling();
-            reconnectAttempts = 0;
+            reconnectAttempts = failedAttempts;
             console.log(`Agent stream ${id}: retrying the SSE connection after the polling fallback.`);
             void setupStream('resume');
         };
@@ -718,7 +738,9 @@ export class AgentsApi extends ApiTopic {
                 `Agent stream ${id}: SSE unavailable after ${maxReconnectAttempts} attempts; falling back to GET /updates polling every ${Math.round(POLL_INTERVAL_MS / 1000)}s (SSE retried every ${Math.round(SSE_RETRY_INTERVAL_MS / 1000)}s).`,
                 reason instanceof Error ? reason.message : reason,
             );
-            sseRetryTimer = setTimeout(retrySseAfterPolling, SSE_RETRY_INTERVAL_MS);
+            // An early attempt on a wake that failed leaves the scheduled one where it was.
+            if (Date.now() >= sseRetryAt) sseRetryAt = Date.now() + SSE_RETRY_INTERVAL_MS;
+            sseRetryTimer = setTimeout(() => retrySseAfterPolling(), sseRetryAt - Date.now());
             void pollTick();
         };
 
@@ -738,6 +760,34 @@ export class AgentsApi extends ApiTopic {
             }, delay);
         };
 
+        const handleWake = (reason: BrowserWakeReason) => {
+            const isWaiting = reconnectTimer !== null || isPolling;
+            // Without a wait to cut short, `online` still matters: an attempt sent before the network was back, or a
+            // connection the network change is about to drop, fails after it, and must not resume a long backoff.
+            if (isClosed || (!isWaiting && reason === 'visible')) return;
+            const now = Date.now();
+            if (now - lastWakeAt[reason] < WAKE_MIN_INTERVAL_MS) return;
+            lastWakeAt[reason] = now;
+
+            const delay = Math.random() * WAKE_JITTER_MS;
+            if (isPolling) {
+                // One attempt, then back to polling: where SSE is blocked, a new round of backoff would leave the
+                // reader without messages for minutes.
+                if (sseRetryTimer) clearTimeout(sseRetryTimer);
+                sseRetryTimer = setTimeout(() => retrySseAfterPolling(maxReconnectAttempts), delay);
+                return;
+            }
+            // A new network starts a new backoff, as `online` can fire before the network is usable. A page that
+            // became visible says nothing about the network or the server: the backoff continues from where it was.
+            if (reason === 'online') reconnectAttempts = 0;
+            if (!reconnectTimer) return;
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
+                if (!isClosed) void setupStream('resume');
+            }, delay);
+        };
+
         if (signal) {
             if (signal.aborted) {
                 isClosed = true;
@@ -750,6 +800,7 @@ export class AgentsApi extends ApiTopic {
             };
             signal.addEventListener('abort', abortHandler, { once: true });
         }
+        stopListeningForWake = listenForBrowserWake(handleWake);
 
         // 1. Fetch historical messages via GET /updates (gzip-compressed)
         try {
@@ -872,6 +923,9 @@ export class AgentsApi extends ApiTopic {
                         // timestamp (a streaming chunk published live) was never stored, so no read returns it again:
                         // its timestamp is this reader's clock, and two identical chunks are two chunks.
                         if (compactMessage.ts && !isNewDelivery(agentMessage)) return;
+                        // It brought something new, however short it lives. A replay does not count: a server that
+                        // opens, replays and drops must keep backing off.
+                        markConnectionHealthy();
 
                         if (onMessage) onMessage(agentMessage, exit, LIVE);
 
@@ -892,13 +946,13 @@ export class AgentsApi extends ApiTopic {
                     if (isClosed) return;
                     cleanup();
 
-                    // Only reset reconnect attempts if the connection was stable
-                    // for at least 5 seconds. This prevents infinite rapid polling
+                    // A connection that delivered nothing new only resets the reconnect
+                    // attempts if it was stable for at least 5 seconds. This prevents infinite rapid polling
                     // when the connection opens (200) but drops immediately (e.g.
                     // proxy/load-balancer timeout).
                     const connectionDuration = connectionOpenedAt ? Date.now() - connectionOpenedAt : 0;
                     if (connectionDuration > 5000) {
-                        reconnectAttempts = 0;
+                        markConnectionHealthy();
                     }
 
                     scheduleReconnect(
