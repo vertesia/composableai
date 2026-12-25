@@ -1619,6 +1619,7 @@ function ModernAgentConversationInner({
     // ────────────────────────────────────────────
     // Extracted hooks
     // ────────────────────────────────────────────
+    const showChunkFlashIndicator = !hideHeader && headerVariant !== 'compact';
     const {
         messages,
         streamingMessages,
@@ -1631,7 +1632,7 @@ function ModernAgentConversationInner({
         agentRunStatus,
         workflowRunId,
         serverFileUpdates,
-    } = useAgentStream(client, agentRunId, onMessage);
+    } = useAgentStream(client, agentRunId, onMessage, { trackChunkFlash: showChunkFlashIndicator });
 
     const conversationMessages = useMemo(
         () => messages.filter((message) => !isRunBudgetUsageUpdate(message)),

@@ -9,6 +9,8 @@ const RENDITION_OPTIONS = {
     max_hw: env?.VITE_RENDITION_HW || 256,
     format: ImageRenditionFormat.jpeg,
     generate_if_missing: true,
+    // Only the first image is shown, so a PDF must not render its other pages.
+    first_page_only: true,
 };
 
 const RENDITION_ID = 'vertesia.content_store.renditionId';

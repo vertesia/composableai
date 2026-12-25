@@ -35,6 +35,12 @@ type RehypePlugin = RehypePluginList[number];
 // node. Currency is escaped to `\$` by `preprocessMathDelimiters` (or masked by
 // `maskMathDelimiters`), so it does not match.
 const MATH_DELIMITER_REGEX = /(?:^|[^\\])\$/;
+const EMPTY_REMARK_PLUGINS: RemarkPluginList = [];
+const REMARK_REHYPE_OPTIONS = {
+    handlers: {
+        ...defListHastHandlers,
+    },
+};
 const BASE_REHYPE_PLUGINS: RehypePluginList = [
     rehypeLinkedExternalImages,
     rehypeOrderedListMarkerWidth,
@@ -181,10 +187,10 @@ export interface MarkdownRendererProps {
 // Create default handlers once, outside component
 const defaultCodeBlockHandlers = createDefaultCodeBlockHandlers();
 
-export function MarkdownRenderer({
+function MarkdownRendererComponent({
     children,
     components,
-    remarkPlugins = [],
+    remarkPlugins = EMPTY_REMARK_PLUGINS,
     removeComments = true,
     artifactRunId,
     onArtifactOpen,
@@ -231,16 +237,6 @@ export function MarkdownRenderer({
 
     // Rehype plugins (HTML processing, including KaTeX for math)
     const rehypePluginsArray = useRehypePlugins(normalizedMarkdown);
-
-    // Remark-rehype bridge options (custom AST handlers for definition lists)
-    const remarkRehypeOptions = React.useMemo(
-        () => ({
-            handlers: {
-                ...defListHastHandlers,
-            },
-        }),
-        [],
-    );
 
     const componentsWithOverrides = React.useMemo(() => {
         const baseComponents = components || {};
@@ -397,7 +393,7 @@ export function MarkdownRenderer({
                 <Markdown
                     remarkPlugins={remarkPluginsArray}
                     rehypePlugins={rehypePluginsArray}
-                    remarkRehypeOptions={remarkRehypeOptions}
+                    remarkRehypeOptions={REMARK_REHYPE_OPTIONS}
                     components={componentsWithOverrides}
                     urlTransform={customUrlTransform}
                 >
@@ -413,3 +409,5 @@ export function MarkdownRenderer({
 
     return <div className="md-content">{markdownContent}</div>;
 }
+
+export const MarkdownRenderer = React.memo(MarkdownRendererComponent);

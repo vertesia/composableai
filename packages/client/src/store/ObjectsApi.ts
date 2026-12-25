@@ -542,6 +542,7 @@ export class ObjectsApi extends ApiTopic {
             generate_if_missing: options.generate_if_missing,
             sign_url: options.sign_url,
             block_on_generation: options.block_on_generation,
+            first_page_only: options.first_page_only,
         };
 
         return this.get(`/${documentId}/renditions/${options.format}`, {

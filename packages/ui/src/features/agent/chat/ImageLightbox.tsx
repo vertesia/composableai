@@ -1,7 +1,7 @@
 import { Button, onActivateKey } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ExternalLink, X } from 'lucide-react';
-import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 interface ImageLightboxContextValue {
     openImage: (src: string, alt?: string) => void;
@@ -37,10 +37,13 @@ export function ImageLightboxProvider({ children }: ImageLightboxProviderProps) 
         setImage(null);
     }, []);
 
+    // Every message reads this context, so a new object on each render of the parent re-renders all of them.
+    const value = useMemo(() => ({ openImage, closeImage }), [openImage, closeImage]);
+
     const { t } = useUITranslation();
 
     return (
-        <ImageLightboxContext.Provider value={{ openImage, closeImage }}>
+        <ImageLightboxContext.Provider value={value}>
             {children}
             {image && (
                 // biome-ignore lint/a11y/useSemanticElements: backdrop contains nested Button + <a> tags; button-in-button is invalid HTML so role="button" on a div is the pragmatic choice.

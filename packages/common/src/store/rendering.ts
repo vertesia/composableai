@@ -18,6 +18,8 @@ export interface ImageRenditionVars extends BaseRenditionVars {
     format?: ImageRenditionFormat;
     max_hw?: number;
     max_pages?: number;
+    /** Render the first page of a PDF only, and store it apart from the renditions of every page */
+    first_page_only?: boolean;
 }
 
 interface ImageRenditionParams {

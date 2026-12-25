@@ -34660,6 +34660,17 @@
         "minimum": 1,
         "maximum": 100,
         "description": "Number of blocks to return, best first. Default 20."
+      },
+      "pages": {
+        "minItems": 1,
+        "maxItems": 50,
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "description": "Optional 1-based page numbers to focus on (for example from search matched_locations). Omit to search all pages."
       }
     },
     "required": [
@@ -39669,6 +39680,62 @@
   "ContentObjectApiTypeRef": {
     "$ref": "#/components/schemas/ContentObjectTypeRef"
   },
+  "SearchMatchLocationType": {
+    "type": "string",
+    "enum": [
+      "page",
+      "section",
+      "sheet",
+      "timecode"
+    ],
+    "description": "Kind of structural unit where a semantic sequence match occurred."
+  },
+  "SearchMatchLocation": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "$ref": "#/components/schemas/SearchMatchLocationType"
+      },
+      "number": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "1-based sequence number within the document (page, section, sheet, or timecode window)."
+      },
+      "label": {
+        "type": "string",
+        "maxLength": 160,
+        "description": "Optional structural label such as a section heading or worksheet name (never body text snippets)."
+      },
+      "line_start": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Optional 1-based inclusive start line in extracted text (for section matches)."
+      },
+      "line_end": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 9007199254740991,
+        "description": "Optional 1-based inclusive end line in extracted text (for section matches)."
+      },
+      "start_sec": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Optional start timestamp in seconds (for audio/video timecode matches)."
+      },
+      "end_sec": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Optional end timestamp in seconds (for audio/video timecode matches)."
+      }
+    },
+    "required": [
+      "type",
+      "number"
+    ],
+    "additionalProperties": false
+  },
   "ContentObjectApiRevision": {
     "type": "object",
     "properties": {
@@ -39786,6 +39853,13 @@
       },
       "score": {
         "type": "number"
+      },
+      "matched_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SearchMatchLocation"
+        },
+        "description": "Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets."
       },
       "user_permissions": {
         "$ref": "#/components/schemas/ContentObjectUserPermissions"
@@ -39975,6 +40049,13 @@
       "score": {
         "type": "number"
       },
+      "matched_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SearchMatchLocation"
+        },
+        "description": "Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets."
+      },
       "user_permissions": {
         "$ref": "#/components/schemas/ContentObjectUserPermissions"
       },
@@ -40156,6 +40237,13 @@
       },
       "score": {
         "type": "number"
+      },
+      "matched_locations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SearchMatchLocation"
+        },
+        "description": "Optional location pointers (page, section, sheet, or timecode) where semantic sequence search matched, ordered by relevance. Never contains text snippets."
       },
       "user_permissions": {
         "$ref": "#/components/schemas/ContentObjectUserPermissions"
@@ -40985,6 +41073,10 @@
       },
       "sign_url": {
         "type": "boolean"
+      },
+      "first_page_only": {
+        "type": "boolean",
+        "description": "For a PDF rendered to an image format, generate and return the first page only, as a thumbnail needs. Other content ignores it. Defaults to false: every page."
       }
     }
   },
@@ -50947,6 +51039,30 @@
         "minimum": 0,
         "maximum": 9007199254740991,
         "description": "The highest `seq` the client delivered in the `end_after` millisecond. A terminal message of that millisecond with a higher `seq` was stored after what the client read, and ends the stream. Without it, no terminal message of that millisecond ends the stream."
+      }
+    }
+  },
+  "StreamAgentRunDetailsQuery": {
+    "type": "object",
+    "properties": {
+      "skip_history": {
+        "type": "boolean",
+        "description": "Stream only the events recorded after the stream opened, without replaying the history of the run. A client that loaded a snapshot before should load it again once the stream is open: an event recorded between the two is in neither. Defaults to false."
+      },
+      "signals_only": {
+        "type": "boolean",
+        "description": "Send compact change notifications (event id, time and type) without decoded activity inputs and results. Defaults to false."
+      },
+      "mode": {
+        "type": "string",
+        "enum": [
+          "signals"
+        ],
+        "description": "`signals` is the same as `signals_only=true`."
+      },
+      "last_event_id": {
+        "type": "string",
+        "description": "Resume after this server-sent event id (`<runId>:<eventId>`): events up to it are not sent again. For clients that cannot set the standard `Last-Event-ID` header, such as a new browser EventSource; the header takes precedence. An id in another format is ignored."
       }
     }
   },

@@ -1266,4 +1266,54 @@ describe('useAgentStream', () => {
         expect(result.current.serverFileUpdates.size).toBe(1);
         expect(result.current.serverFileUpdates.has('staged-upload')).toBe(true);
     });
+
+    it('suppresses debugChunkFlash state updates when trackChunkFlash is false', async () => {
+        let deliver: StreamCallback | undefined;
+        const streamMessages = vi.fn<
+            (
+                id: string,
+                onMessage?: StreamCallback,
+                since?: number,
+                signal?: AbortSignal,
+                options?: AgentRunStreamMessagesOptions,
+            ) => Promise<unknown>
+        >(() => new Promise(() => {}));
+        streamMessages.mockImplementation((_id, onMessage) => {
+            deliver = onMessage;
+            return new Promise(() => {});
+        });
+        const client = createClient(streamMessages);
+
+        const rafCallbacks: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+            rafCallbacks.push(cb);
+            return rafCallbacks.length;
+        });
+
+        let renderCount = 0;
+        const { result } = renderHook(() => {
+            renderCount += 1;
+            return useAgentStream(client, 'agent-run-1', undefined, { trackChunkFlash: false });
+        });
+
+        await waitFor(() => expect(deliver).toBeDefined());
+        const rendersBeforeChunk = renderCount;
+
+        act(() => {
+            deliver?.({
+                timestamp: 1_000,
+                workflow_run_id: 'run-1',
+                type: AgentMessageType.STREAMING_CHUNK,
+                message: 'hello',
+                workstream_id: 'main',
+                details: { streaming_id: 's-1', is_final: false },
+            });
+            while (rafCallbacks.length > 0) rafCallbacks.shift()?.(performance.now());
+        });
+
+        expect(result.current.streamingMessages.get('s-1')?.text).toBe('hello');
+        expect(result.current.debugChunkFlash).toBe(false);
+        // Only the single streamingMessages state update (no extra debugChunkFlash timeout flip).
+        expect(renderCount - rendersBeforeChunk).toBe(1);
+    });
 });

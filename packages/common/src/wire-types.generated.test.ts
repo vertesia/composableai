@@ -4023,6 +4023,10 @@ interface Checks {
         W.StreamAgentRunQuery,
         z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunQuerySchema>
     >;
+    StreamAgentRunDetailsQuery: Same<
+        W.StreamAgentRunDetailsQuery,
+        z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunDetailsQuerySchema>
+    >;
     AgentRunDetailsQuery: Same<
         W.AgentRunDetailsQuery,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentRunDetailsQuerySchema>
@@ -4660,6 +4664,14 @@ interface Checks {
     ContentObjectTypeRef: Same<
         W.ContentObjectTypeRef,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').ContentObjectTypeRefSchema>
+    >;
+    SearchMatchLocationType: Same<
+        W.SearchMatchLocationType,
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationTypeSchema>
+    >;
+    SearchMatchLocation: Same<
+        W.SearchMatchLocation,
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationSchema>
     >;
     ComplexSearchPayload: Same<
         W.ComplexSearchPayload,
@@ -9491,6 +9503,14 @@ interface Checks {
         W.ApiComponentTypes['ContentObjectApiTypeRef'],
         z.infer<typeof import('./api-schemas/content.js').ContentObjectApiTypeRefSchema>
     >;
+    'component:SearchMatchLocationType': Same<
+        W.ApiComponentTypes['SearchMatchLocationType'],
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationTypeSchema>
+    >;
+    'component:SearchMatchLocation': Same<
+        W.ApiComponentTypes['SearchMatchLocation'],
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationSchema>
+    >;
     'component:ContentObjectApiResponse': Same<
         W.ApiComponentTypes['ContentObjectApiResponse'],
         z.infer<typeof import('./api-schemas/content.js').ContentObjectApiResponseSchema>
@@ -10670,6 +10690,10 @@ interface Checks {
     'component:StreamAgentRunQuery': Same<
         W.ApiComponentTypes['StreamAgentRunQuery'],
         z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunQuerySchema>
+    >;
+    'component:StreamAgentRunDetailsQuery': Same<
+        W.ApiComponentTypes['StreamAgentRunDetailsQuery'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunDetailsQuerySchema>
     >;
     'component:UpdateAgentRunStatusPayload': Same<
         W.ApiComponentTypes['UpdateAgentRunStatusPayload'],
@@ -13844,6 +13868,7 @@ const checks: Checks = {
     AgentRunUpdatesResponse: true,
     AgentRunUpdatesQuery: true,
     StreamAgentRunQuery: true,
+    StreamAgentRunDetailsQuery: true,
     AgentRunDetailsQuery: true,
     AgentRunArtifactsQuery: true,
     AgentRunArtifactUploadHeaders: true,
@@ -14014,6 +14039,8 @@ const checks: Checks = {
     ContentSource: true,
     RevisionInfo: true,
     ContentObjectTypeRef: true,
+    SearchMatchLocationType: true,
+    SearchMatchLocation: true,
     ComplexSearchPayload: true,
     ColumnLayout: true,
     ContentObjectTypeStatus: true,
@@ -15275,6 +15302,8 @@ const checks: Checks = {
     'component:CreateContentObjectPayload': true,
     'component:UpdateContentObjectPayload': true,
     'component:ContentObjectApiTypeRef': true,
+    'component:SearchMatchLocationType': true,
+    'component:SearchMatchLocation': true,
     'component:ContentObjectApiResponse': true,
     'component:ProjectedContentObjectApiResponse': true,
     'component:ProjectedContentObjectApiResponseArray': true,
@@ -15570,6 +15599,7 @@ const checks: Checks = {
     'component:AgentRunUpdatesQuery': true,
     'component:SearchAgentRunsQuery': true,
     'component:StreamAgentRunQuery': true,
+    'component:StreamAgentRunDetailsQuery': true,
     'component:UpdateAgentRunStatusPayload': true,
     'component:AgentRunFeedbackRating': true,
     'component:AgentRunFeedbackReasonCode': true,
@@ -16096,6 +16126,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3332);
+        expect(Object.keys(checks)).toHaveLength(3338);
     });
 });

@@ -5101,6 +5101,7 @@ export type SearchEvidencePayload = {
     query: string;
     object_ids: string[];
     limit?: number | undefined;
+    pages?: number[] | undefined;
 };
 export type EvidencePassage = {
     block_ids: string[];
@@ -9202,6 +9203,12 @@ export type StreamAgentRunQuery = {
     end_after?: number | undefined;
     end_after_seq?: number | undefined;
 };
+export type StreamAgentRunDetailsQuery = {
+    skip_history?: boolean | undefined;
+    signals_only?: boolean | undefined;
+    mode?: 'signals' | undefined;
+    last_event_id?: string | undefined;
+};
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
     include_history?: boolean | undefined;
@@ -10217,6 +10224,7 @@ export type GetObjectRenditionQuery = {
     generate_if_missing?: boolean | undefined;
     max_hw?: number | undefined;
     sign_url?: boolean | undefined;
+    first_page_only?: boolean | undefined;
 };
 export type Embedding = {
     model: string;
@@ -10373,6 +10381,7 @@ export type ContentObjectItemApiResponse = {
     is_deleted?: boolean | undefined;
     is_locked?: boolean | undefined;
     score?: number | undefined;
+    matched_locations?: SearchMatchLocation[] | undefined;
     user_permissions?: ContentObjectUserPermissions | undefined;
     searchTypeResult?:
         | {
@@ -10430,6 +10439,7 @@ export type ContentObjectApiResponse = {
     is_deleted?: boolean | undefined;
     is_locked?: boolean | undefined;
     score?: number | undefined;
+    matched_locations?: SearchMatchLocation[] | undefined;
     user_permissions?: ContentObjectUserPermissions | undefined;
     searchTypeResult?:
         | {
@@ -10489,6 +10499,7 @@ export type ProjectedContentObjectApiResponse = {
     is_deleted?: boolean | undefined | undefined;
     is_locked?: boolean | undefined | undefined;
     score?: number | undefined | undefined;
+    matched_locations?: SearchMatchLocation[] | undefined | undefined;
     user_permissions?: ContentObjectUserPermissions | undefined | undefined;
     searchTypeResult?:
         | {
@@ -10569,6 +10580,16 @@ export type RevisionInfo = {
     label?: string | undefined;
 };
 export type ContentObjectTypeRef = ContentObjectApiTypeRef;
+export type SearchMatchLocationType = 'page' | 'section' | 'sheet' | 'timecode';
+export type SearchMatchLocation = {
+    type: SearchMatchLocationType;
+    number: number;
+    label?: string | undefined;
+    line_start?: number | undefined;
+    line_end?: number | undefined;
+    start_sec?: number | undefined;
+    end_sec?: number | undefined;
+};
 export type ComplexSearchPayload = {
     facets?: FacetSpec[] | undefined;
     limit_facets?: boolean | undefined;
@@ -14417,6 +14438,8 @@ export interface ApiComponentTypes {
     CreateContentObjectPayload: CreateContentObjectPayloadWire;
     UpdateContentObjectPayload: UpdateContentObjectPayloadWire;
     ContentObjectApiTypeRef: ContentObjectApiTypeRef;
+    SearchMatchLocationType: SearchMatchLocationType;
+    SearchMatchLocation: SearchMatchLocation;
     ContentObjectApiResponse: ContentObjectApiResponse;
     ProjectedContentObjectApiResponse: ProjectedContentObjectApiResponse;
     ProjectedContentObjectApiResponseArray: ProjectedContentObjectApiResponseArray;
@@ -14712,6 +14735,7 @@ export interface ApiComponentTypes {
     AgentRunUpdatesQuery: AgentRunUpdatesQuery;
     SearchAgentRunsQuery: SearchAgentRunsQuery;
     StreamAgentRunQuery: StreamAgentRunQuery;
+    StreamAgentRunDetailsQuery: StreamAgentRunDetailsQuery;
     UpdateAgentRunStatusPayload: UpdateAgentRunStatusPayloadWire;
     AgentRunFeedbackRating: AgentRunFeedbackRating;
     AgentRunFeedbackReasonCode: AgentRunFeedbackReasonCode;

@@ -1782,6 +1782,38 @@ export const StreamAgentRunQuerySchema = AgentRunUpdatesQuerySchema.extend({
         .optional(),
 }).meta({ id: 'StreamAgentRunQuery' });
 
+export const StreamAgentRunDetailsQuerySchema = z
+    .object({
+        skip_history: z
+            .boolean()
+            .meta({
+                description:
+                    'Stream only the events recorded after the stream opened, without replaying the history of the ' +
+                    'run. A client that loaded a snapshot before should load it again once the stream is open: an ' +
+                    'event recorded between the two is in neither. Defaults to false.',
+            })
+            .optional(),
+        signals_only: z
+            .boolean()
+            .meta({
+                description:
+                    'Send compact change notifications (event id, time and type) without decoded activity inputs ' +
+                    'and results. Defaults to false.',
+            })
+            .optional(),
+        mode: z.enum(['signals']).meta({ description: '`signals` is the same as `signals_only=true`.' }).optional(),
+        last_event_id: z
+            .string()
+            .meta({
+                description:
+                    'Resume after this server-sent event id (`<runId>:<eventId>`): events up to it are not sent ' +
+                    'again. For clients that cannot set the standard `Last-Event-ID` header, such as a new browser ' +
+                    'EventSource; the header takes precedence. An id in another format is ignored.',
+            })
+            .optional(),
+    })
+    .meta({ id: 'StreamAgentRunDetailsQuery' });
+
 export const RecordAgentRunPayloadSchema = z
     .strictObject({
         workflow_id: z.string(),
