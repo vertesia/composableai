@@ -2,7 +2,8 @@
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { visit } from 'unist-util-visit';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as CodeBlockRendering from './CodeBlockRendering.js';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
 
 afterEach(cleanup);
@@ -127,3 +128,46 @@ describe.each([false, true])(
         });
     },
 );
+
+describe('MarkdownRenderer memoization', () => {
+    it('skips re-rendering when parent re-renders with identical props and re-renders when content or callbacks change', () => {
+        const spy = vi.spyOn(CodeBlockRendering, 'useCodeBlockRendererRegistry');
+        const onProposalSelect = vi.fn();
+
+        const { rerender, container } = render(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={onProposalSelect}>
+                {'Hello **world**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(container.querySelector('strong')?.textContent).toBe('world');
+
+        // Same props (including default remarkPlugins): memo must bail out.
+        rerender(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={onProposalSelect}>
+                {'Hello **world**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(1);
+
+        // Updated markdown content: must re-render and reflect new DOM.
+        rerender(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={onProposalSelect}>
+                {'Updated **content**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(container.querySelector('strong')?.textContent).toBe('content');
+
+        // Updated callback: must re-render so handlers never go stale.
+        const nextProposalSelect = vi.fn();
+        rerender(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={nextProposalSelect}>
+                {'Updated **content**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(3);
+
+        spy.mockRestore();
+    });
+});

@@ -131,14 +131,16 @@ const renderers: Record<
         }
 
         const digits = decimals ? parseInt(decimals, 10) : 2;
+        let formatter: Intl.NumberFormat | undefined;
 
         return (value: unknown, index: number) => {
             const numberValue = Number(value);
-            const v = new Intl.NumberFormat('en-US', {
+            formatter ??= new Intl.NumberFormat('en-US', {
                 style: currency ? 'currency' : 'decimal',
                 currency,
                 maximumFractionDigits: digits,
-            }).format(Number.isFinite(numberValue) ? numberValue : 0);
+            });
+            const v = formatter.format(Number.isFinite(numberValue) ? numberValue : 0);
             return (
                 <td key={index} className="group/field">
                     {v}
