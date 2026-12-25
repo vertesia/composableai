@@ -483,6 +483,7 @@
     "login.terminal.upgradeThenRetry": "Затем снова выполните команду входа. Эту страницу можно закрыть, а ожидающую команду в терминале — остановить.",
     "login.terminal.upgradeTitle": "Обновите Vertesia CLI",
     "login.userMenu": "Меню пользователя",
+    "markdown.loadExternalContent": "Загрузить содержимое с {{host}}",
     "markdown.loadExternalImage": "Загрузить изображение с {{host}}",
     "mcpConnections.activateAria": "Включить {{name}} для этого разговора",
     "mcpConnections.apiKey": "Ключ API",

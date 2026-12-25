@@ -469,6 +469,7 @@
     "login.terminal.upgradeThenRetry": "Ardından oturum açma komutunuzu yeniden çalıştırın. Bu sayfayı kapatabilir ve terminalinizde bekleyen komutu durdurabilirsiniz.",
     "login.terminal.upgradeTitle": "Vertesia CLI'yi yükseltin",
     "login.userMenu": "Kullanıcı menüsü",
+    "markdown.loadExternalContent": "İçeriği {{host}} adresinden yükle",
     "markdown.loadExternalImage": "Görseli {{host}} adresinden yükle",
     "mcpConnections.activateAria": "Bu konuşma için {{name}} öğesini etkinleştir",
     "mcpConnections.apiKey": "API anahtarı",

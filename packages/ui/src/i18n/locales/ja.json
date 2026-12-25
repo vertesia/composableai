@@ -469,6 +469,7 @@
     "login.terminal.upgradeThenRetry": "その後、サインインのコマンドをもう一度実行してください。このページを閉じ、ターミナルで待機中のコマンドを停止してかまいません。",
     "login.terminal.upgradeTitle": "Vertesia CLI をアップグレード",
     "login.userMenu": "ユーザーメニュー",
+    "markdown.loadExternalContent": "{{host}} からコンテンツを読み込む",
     "markdown.loadExternalImage": "{{host}} から画像を読み込む",
     "mcpConnections.activateAria": "この会話で {{name}} を有効にする",
     "mcpConnections.apiKey": "APIキー",

@@ -5,7 +5,7 @@ import { I18nProvider } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ArtifactContentRenderer } from './ArtifactContentRenderer.js';
-import { externalImageHost } from './ExternalImageGate.js';
+import { externalImageHost } from './externalUrlPolicy.js';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
 
 afterEach(cleanup);
