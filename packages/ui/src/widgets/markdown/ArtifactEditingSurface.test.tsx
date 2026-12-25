@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/index.js';
@@ -100,8 +100,10 @@ describe('ArtifactEditingSurface', () => {
         const onAction = vi.fn();
         renderSurface({ onAction });
 
-        await screen.findByText('Original paragraph.');
-        fireEvent.click(screen.getByRole('button', { name: 'Edit selection' }));
+        const para = await screen.findByText('Original paragraph.');
+        const block = para.closest('[data-collaborative-block]') as HTMLElement;
+        fireEvent.mouseEnter(block);
+        fireEvent.click(within(block).getByRole('button', { name: 'Edit selection' }));
         fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Revised paragraph.' } });
         fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -419,9 +421,10 @@ describe('ArtifactEditingSurface', () => {
             .mockResolvedValueOnce({ path: 'drafts/document.md', generation: 'generation-merged' });
         renderSurface({ onAction });
 
-        await screen.findByText('Second paragraph.');
-        const editButtons = screen.getAllByRole('button', { name: 'Edit selection' });
-        fireEvent.click(editButtons[editButtons.length - 1]);
+        const secondPara = await screen.findByText('Second paragraph.');
+        const secondBlock = secondPara.closest('[data-collaborative-block]') as HTMLElement;
+        fireEvent.mouseEnter(secondBlock);
+        fireEvent.click(within(secondBlock).getByRole('button', { name: 'Edit selection' }));
         const editor = await screen.findByRole('textbox');
         await user.click(editor);
         await user.clear(editor);
@@ -458,8 +461,10 @@ describe('ArtifactEditingSurface', () => {
         mocks.updateArtifactContent.mockRejectedValueOnce({ status: 412 });
         renderSurface({ onAction });
 
-        await screen.findByText('Original paragraph.');
-        fireEvent.click(screen.getByRole('button', { name: 'Edit selection' }));
+        const originalPara = await screen.findByText('Original paragraph.');
+        const originalBlock = originalPara.closest('[data-collaborative-block]') as HTMLElement;
+        fireEvent.mouseEnter(originalBlock);
+        fireEvent.click(within(originalBlock).getByRole('button', { name: 'Edit selection' }));
         const editor = await screen.findByRole('textbox');
         await user.click(editor);
         await user.clear(editor);

@@ -35,6 +35,7 @@
     "agent.backToDocuments": "문서 목록으로 돌아가기",
     "agent.backToMainAgent": "기본 에이전트로 돌아가기",
     "agent.batch": "배치",
+    "agent.blockActions": "블록 작업",
     "agent.browserPreview": "브라우저 미리보기",
     "agent.browserScreenshot": "브라우저 스크린샷",
     "agent.browserScreenshotPending": "브라우저 스크린샷 대기 중",

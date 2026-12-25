@@ -35,6 +35,7 @@
     "agent.backToDocuments": "Zurück zu den Dokumenten",
     "agent.backToMainAgent": "Zurück zum Hauptagenten",
     "agent.batch": "Stapel",
+    "agent.blockActions": "Blockaktionen",
     "agent.browserPreview": "Browser-Vorschau",
     "agent.browserScreenshot": "Browser-Screenshot",
     "agent.browserScreenshotPending": "Warten auf Browser-Screenshot",

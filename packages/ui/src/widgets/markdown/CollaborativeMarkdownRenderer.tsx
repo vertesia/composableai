@@ -32,9 +32,11 @@ import React, {
     useCallback,
     useContext,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
 } from 'react';
 import type { Components } from 'react-markdown';
 import { MarkdownRenderer, type MarkdownRendererProps } from './MarkdownRenderer';
@@ -128,12 +130,39 @@ interface OrphanedDraft extends ActiveEditing {
     draft: string;
 }
 
+interface ActiveEditingStore {
+    getSnapshot: () => ActiveEditing | undefined;
+    set: (next: ActiveEditing | undefined) => void;
+    subscribe: (listener: () => void) => () => void;
+}
+
+function createActiveEditingStore(): ActiveEditingStore {
+    let current: ActiveEditing | undefined;
+    const listeners = new Set<() => void>();
+    return {
+        getSnapshot: () => current,
+        set: (next: ActiveEditing | undefined) => {
+            if (Object.is(current, next)) return;
+            current = next;
+            for (const listener of listeners) {
+                listener();
+            }
+        },
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+    };
+}
+
 interface CollaborativeMarkdownContextValue {
     markdown: string;
     artifactRunId?: string;
     readOnly: boolean;
     allowComments: boolean;
-    activeEditing?: ActiveEditing;
+    editingStore: ActiveEditingStore;
     highlightChangesFrom?: string;
     flashChangedBlocks: boolean;
     beginEditing: (anchor: MarkdownBlockAnchor, mode: EditingMode, initialDraft?: string) => void;
@@ -444,39 +473,238 @@ function CollaborativeBlockEditor({ anchor, mode, initialDraft }: ActiveEditing)
     );
 }
 
+type ToolbarEnd = 'first' | 'last';
+
+interface CollaborativeBlockTabStopProps {
+    /** Called when the keyboard or a screen reader reaches the block, with the toolbar button to move to. */
+    onReveal: (button: ToolbarEnd) => void;
+}
+
+/**
+ * Holds the place of the toolbar in the tab order while the toolbar is not mounted. It gives way to the toolbar as
+ * soon as it is reached: the first button when tabbing forwards, the last one when tabbing backwards.
+ */
+function CollaborativeBlockTabStop({ onReveal }: CollaborativeBlockTabStopProps) {
+    const { t } = useUITranslation();
+    return (
+        // A plain button, not Button: there is one per idle block and it is never visible.
+        <button
+            type="button"
+            className="sr-only"
+            aria-label={t('agent.blockActions')}
+            onFocus={(event) => {
+                const previous = event.relatedTarget;
+                const isTabbingBackwards =
+                    previous instanceof Node &&
+                    previous.isConnected &&
+                    Boolean(event.currentTarget.compareDocumentPosition(previous) & Node.DOCUMENT_POSITION_FOLLOWING);
+                onReveal(isTabbingBackwards ? 'last' : 'first');
+            }}
+            onClick={() => onReveal('first')}
+        />
+    );
+}
+
+interface CollaborativeBlockToolbarProps {
+    anchor: MarkdownBlockAnchor;
+    isSelected: boolean;
+    /** The button to focus when the toolbar replaces the tab stop that had focus. */
+    pendingFocusRef: React.RefObject<ToolbarEnd | null>;
+    isEditable: boolean;
+    isCommentable: boolean;
+    isMenuOpen: boolean;
+    onMenuOpenChange: (open: boolean) => void;
+}
+
+function CollaborativeBlockToolbar({
+    anchor,
+    isSelected,
+    pendingFocusRef,
+    isEditable,
+    isCommentable,
+    isMenuOpen,
+    onMenuOpenChange,
+}: CollaborativeBlockToolbarProps) {
+    const { t } = useUITranslation();
+    const { beginEditing } = useCollaborativeMarkdownContext();
+    const toolbarRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const pendingFocus = pendingFocusRef.current;
+        pendingFocusRef.current = null;
+        if (!pendingFocus) return;
+        const buttons = toolbarRef.current?.querySelectorAll('button');
+        buttons?.[pendingFocus === 'first' ? 0 : buttons.length - 1]?.focus();
+    }, [pendingFocusRef]);
+
+    return (
+        <div
+            ref={toolbarRef}
+            className={cn(
+                'absolute inset-e-1 top-1 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5 shadow-sm',
+                // The browser's own hover and focus state decides what is visible. The state that mounts the toolbar
+                // can outlive them: React sees no leave or blur when the element under the pointer is removed.
+                isSelected
+                    ? 'opacity-100'
+                    : 'pointer-events-none opacity-0 group-hover/collab:pointer-events-auto group-hover/collab:opacity-100 group-focus-within/collab:pointer-events-auto group-focus-within/collab:opacity-100',
+            )}
+        >
+            {isCommentable ? (
+                <VTooltip description={t('agent.commentOnSelection')} asChild>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0"
+                        aria-label={t('agent.commentOnSelection')}
+                        onClick={() => beginEditing(anchor, 'comment')}
+                    >
+                        <MessageSquare className="size-4" />
+                    </Button>
+                </VTooltip>
+            ) : null}
+            {isEditable ? (
+                <VTooltip description={t('agent.editSelection')} asChild>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0"
+                        aria-label={t('agent.editSelection')}
+                        onClick={() => beginEditing(anchor, 'edit')}
+                    >
+                        <Pencil className="size-4" />
+                    </Button>
+                </VTooltip>
+            ) : null}
+            {isEditable ? (
+                <DropdownMenu open={isMenuOpen} onOpenChange={onMenuOpenChange}>
+                    <VTooltip description={t('agent.insertComponent')} asChild>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0"
+                                aria-label={t('agent.insertComponent')}
+                            >
+                                <Plus className="size-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                    </VTooltip>
+                    <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuItem onClick={() => beginEditing(anchor, 'insert', t('richText.paragraph'))}>
+                            <Pilcrow />
+                            {t('richText.paragraph')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() => beginEditing(anchor, 'insert', `## ${t('richText.heading2')}`)}
+                        >
+                            <Heading2 />
+                            {t('richText.heading2')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() => beginEditing(anchor, 'insert', `- ${t('richText.bulletList')}`)}
+                        >
+                            <List />
+                            {t('richText.bulletList')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() => beginEditing(anchor, 'insert', `> ${t('richText.blockquote')}`)}
+                        >
+                            <Quote />
+                            {t('richText.blockquote')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => beginEditing(anchor, 'insert', '```\nCode\n```')}>
+                            <Code2 />
+                            {t('richText.codeBlock')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() =>
+                                beginEditing(anchor, 'insert', '| Column | Value |\n| --- | --- |\n| A | 1 |')
+                            }
+                        >
+                            <Table2 />
+                            {t('richText.table')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() =>
+                                beginEditing(anchor, 'insert', `[${t('agent.insertLink')}](https://example.com)`)
+                            }
+                        >
+                            <Link />
+                            {t('agent.insertLink')}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onClick={() =>
+                                beginEditing(
+                                    anchor,
+                                    'insert',
+                                    '```chart\n{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{"values":[{"category":"A","value":1}]},"mark":"bar","encoding":{"x":{"field":"category","type":"nominal"},"y":{"field":"value","type":"quantitative"}}}\n```',
+                                )
+                            }
+                        >
+                            <BarChart3 />
+                            {t('agent.insertChart')}
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            ) : null}
+        </div>
+    );
+}
+
 function createBlockComponent(
     tag: keyof React.JSX.IntrinsicElements,
     blockType: MarkdownBlockType,
     ExistingComponent: React.ElementType | undefined,
 ) {
-    return function CollaborativeBlock({ node, children: blockChildren, ...props }: MarkdownBlockProps) {
-        const { t } = useUITranslation();
-        const {
-            markdown,
-            readOnly,
-            allowComments,
-            activeEditing,
-            highlightChangesFrom,
-            flashChangedBlocks,
-            beginEditing,
-        } = useCollaborativeMarkdownContext();
+    return React.memo(function CollaborativeBlock({ node, children: blockChildren, ...props }: MarkdownBlockProps) {
+        const { markdown, readOnly, allowComments, editingStore, highlightChangesFrom, flashChangedBlocks } =
+            useCollaborativeMarkdownContext();
         const isNested = useContext(NestedMarkdownBlockContext);
+        const [isHovered, setIsHovered] = useState(false);
+        const [isFocused, setIsFocused] = useState(false);
+        const [isMenuOpen, setIsMenuOpen] = useState(false);
+        const pendingFocusRef = useRef<ToolbarEnd | null>(null);
+        const blurTimeoutRef = useRef<number | undefined>(undefined);
+        useEffect(() => () => window.clearTimeout(blurTimeoutRef.current), []);
+
+        const anchor = useMemo(
+            () => (isNested ? null : createMarkdownBlockLocator(markdown, node, blockType)),
+            [isNested, markdown, node],
+        );
+        const blockId = anchor?.block_id;
+        const activeEditing = useSyncExternalStore(
+            editingStore.subscribe,
+            () => {
+                if (!blockId) return undefined;
+                const current = editingStore.getSnapshot();
+                return current?.anchor.block_id === blockId ? current : undefined;
+            },
+            () => undefined,
+        );
+
+        const hasAnchor = Boolean(anchor?.source_range && anchor.exact_text);
+        const isEditable = !isNested && !readOnly && hasAnchor;
+        const isCommentable = !isNested && allowComments && hasAnchor;
+
+        useEffect(() => {
+            if (!isEditable && isMenuOpen) {
+                setIsMenuOpen(false);
+            }
+        }, [isEditable, isMenuOpen]);
+
         const rendered = ExistingComponent
             ? React.createElement(ExistingComponent, { node, ...props }, blockChildren)
             : React.createElement(tag, props, blockChildren);
 
         // Blocks inside a selectable container (a bullet's paragraph, a nested list, a
         // quoted paragraph) are edited through their container, not individually.
-        if (isNested) return rendered;
+        if (isNested || !anchor) return rendered;
 
-        const anchor = createMarkdownBlockLocator(markdown, node, blockType);
-        const hasAnchor = Boolean(anchor.source_range && anchor.exact_text);
-        const isEditable = !readOnly && hasAnchor;
-        const isCommentable = allowComments && hasAnchor;
-        const isSelected = activeEditing?.anchor.block_id === anchor.block_id;
+        const isSelected = activeEditing !== undefined;
         // While editing a block's content, the editor replaces the rendered block. Comment/insert
         // keep the rendered block visible as context.
-        const isEditingContent = isSelected && activeEditing?.mode === 'edit';
+        const isEditingContent = isSelected && activeEditing.mode === 'edit';
+        const canInteract = isEditable || isCommentable;
         const isChanged =
             flashChangedBlocks &&
             Boolean(anchor.exact_text) &&
@@ -492,138 +720,14 @@ function createBlockComponent(
                 ? 'border-transparent'
                 : isSelected
                   ? 'border-info bg-mixer-info/5'
-                  : isEditable || isCommentable
+                  : canInteract
                     ? 'border-transparent hover:border-mixer-info/30 hover:bg-mixer-muted/10'
                     : 'border-transparent',
             isChanged && 'border-mixer-success/50 bg-mixer-success/15 ring-1 ring-mixer-success/20',
         );
-        const showControls = isEditable || isCommentable || isSelected;
-        const controls = showControls ? (
-            <>
-                <div
-                    className={cn(
-                        'absolute inset-e-1 top-1 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5 shadow-sm',
-                        ((!isEditable && !isCommentable) || isEditingContent) && 'hidden',
-                        isSelected
-                            ? 'opacity-100'
-                            : 'pointer-events-none opacity-0 group-hover/collab:pointer-events-auto group-hover/collab:opacity-100 group-focus-within/collab:pointer-events-auto group-focus-within/collab:opacity-100',
-                    )}
-                >
-                    {isCommentable ? (
-                        <VTooltip description={t('agent.commentOnSelection')} asChild>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 w-7 p-0"
-                                aria-label={t('agent.commentOnSelection')}
-                                onClick={() => beginEditing(anchor, 'comment')}
-                            >
-                                <MessageSquare className="size-4" />
-                            </Button>
-                        </VTooltip>
-                    ) : null}
-                    {isEditable ? (
-                        <VTooltip description={t('agent.editSelection')} asChild>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 w-7 p-0"
-                                aria-label={t('agent.editSelection')}
-                                onClick={() => beginEditing(anchor, 'edit')}
-                            >
-                                <Pencil className="size-4" />
-                            </Button>
-                        </VTooltip>
-                    ) : null}
-                    {isEditable ? (
-                        <DropdownMenu>
-                            <VTooltip description={t('agent.insertComponent')} asChild>
-                                <DropdownMenuTrigger asChild>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 w-7 p-0"
-                                        aria-label={t('agent.insertComponent')}
-                                    >
-                                        <Plus className="size-4" />
-                                    </Button>
-                                </DropdownMenuTrigger>
-                            </VTooltip>
-                            <DropdownMenuContent align="end" className="w-52">
-                                <DropdownMenuItem
-                                    onClick={() => beginEditing(anchor, 'insert', t('richText.paragraph'))}
-                                >
-                                    <Pilcrow />
-                                    {t('richText.paragraph')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => beginEditing(anchor, 'insert', `## ${t('richText.heading2')}`)}
-                                >
-                                    <Heading2 />
-                                    {t('richText.heading2')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => beginEditing(anchor, 'insert', `- ${t('richText.bulletList')}`)}
-                                >
-                                    <List />
-                                    {t('richText.bulletList')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() => beginEditing(anchor, 'insert', `> ${t('richText.blockquote')}`)}
-                                >
-                                    <Quote />
-                                    {t('richText.blockquote')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => beginEditing(anchor, 'insert', '```\nCode\n```')}>
-                                    <Code2 />
-                                    {t('richText.codeBlock')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() =>
-                                        beginEditing(anchor, 'insert', '| Column | Value |\n| --- | --- |\n| A | 1 |')
-                                    }
-                                >
-                                    <Table2 />
-                                    {t('richText.table')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() =>
-                                        beginEditing(
-                                            anchor,
-                                            'insert',
-                                            `[${t('agent.insertLink')}](https://example.com)`,
-                                        )
-                                    }
-                                >
-                                    <Link />
-                                    {t('agent.insertLink')}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    onClick={() =>
-                                        beginEditing(
-                                            anchor,
-                                            'insert',
-                                            '```chart\n{"$schema":"https://vega.github.io/schema/vega-lite/v5.json","data":{"values":[{"category":"A","value":1}]},"mark":"bar","encoding":{"x":{"field":"category","type":"nominal"},"y":{"field":"value","type":"quantitative"}}}\n```',
-                                        )
-                                    }
-                                >
-                                    <BarChart3 />
-                                    {t('agent.insertChart')}
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    ) : null}
-                </div>
-                {isSelected && activeEditing ? (
-                    <CollaborativeBlockEditor
-                        key={`${activeEditing.anchor.block_id}:${activeEditing.mode}:${activeEditing.initialDraft ?? ''}`}
-                        anchor={activeEditing.anchor}
-                        mode={activeEditing.mode}
-                        initialDraft={activeEditing.initialDraft}
-                    />
-                ) : null}
-            </>
-        ) : null;
+
+        const hasControls = canInteract && !isEditingContent;
+        const isToolbarMounted = isHovered || isFocused || isMenuOpen || isSelected;
 
         const content = CONTAINER_BLOCK_TYPES.has(blockType) ? (
             <NestedMarkdownBlockContext.Provider value={true}>{rendered}</NestedMarkdownBlockContext.Provider>
@@ -631,13 +735,65 @@ function createBlockComponent(
             rendered
         );
 
+        const handleActivateHover = canInteract ? () => setIsHovered(true) : undefined;
+        const handleDeactivateHover = canInteract ? () => setIsHovered(false) : undefined;
+        const handleFocus = canInteract
+            ? () => {
+                  window.clearTimeout(blurTimeoutRef.current);
+                  setIsFocused(true);
+              }
+            : undefined;
+        const handleBlur = canInteract
+            ? (event: React.FocusEvent<HTMLDivElement>) => {
+                  const related = event.relatedTarget;
+                  if (!(related instanceof Node) || !event.currentTarget.contains(related)) {
+                      // Keep the toolbar until focus has landed: the tab stop that receives it compares its position
+                      // with the button that lost it.
+                      window.clearTimeout(blurTimeoutRef.current);
+                      blurTimeoutRef.current = window.setTimeout(() => setIsFocused(false), 0);
+                  }
+              }
+            : undefined;
+        const handleReveal = (button: ToolbarEnd) => {
+            pendingFocusRef.current = button;
+            setIsFocused(true);
+        };
+
         return (
-            <div className={containerClassName} data-collaborative-block={anchor.block_id}>
+            // biome-ignore lint/a11y/noStaticElementInteractions: the handlers only mount the block's action buttons, which are the controls.
+            <div
+                className={containerClassName}
+                data-collaborative-block={anchor.block_id}
+                onMouseEnter={handleActivateHover}
+                onPointerEnter={handleActivateHover}
+                onMouseLeave={handleDeactivateHover}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
+            >
                 {isEditingContent ? null : content}
-                {controls}
+                {hasControls && !isToolbarMounted ? <CollaborativeBlockTabStop onReveal={handleReveal} /> : null}
+                {hasControls && isToolbarMounted ? (
+                    <CollaborativeBlockToolbar
+                        anchor={anchor}
+                        isSelected={isSelected}
+                        pendingFocusRef={pendingFocusRef}
+                        isEditable={isEditable}
+                        isCommentable={isCommentable}
+                        isMenuOpen={isMenuOpen}
+                        onMenuOpenChange={setIsMenuOpen}
+                    />
+                ) : null}
+                {isSelected ? (
+                    <CollaborativeBlockEditor
+                        key={`${activeEditing.anchor.block_id}:${activeEditing.mode}:${activeEditing.initialDraft ?? ''}`}
+                        anchor={activeEditing.anchor}
+                        mode={activeEditing.mode}
+                        initialDraft={activeEditing.initialDraft}
+                    />
+                ) : null}
             </div>
         );
-    };
+    });
 }
 
 export function CollaborativeMarkdownRenderer({
@@ -655,7 +811,11 @@ export function CollaborativeMarkdownRenderer({
     ...markdownProps
 }: CollaborativeMarkdownRendererProps) {
     const { t } = useUITranslation();
-    const [activeEditing, setActiveEditing] = useState<ActiveEditing>();
+    const editingStoreRef = useRef<ActiveEditingStore | null>(null);
+    if (!editingStoreRef.current) {
+        editingStoreRef.current = createActiveEditingStore();
+    }
+    const editingStore = editingStoreRef.current;
     const [orphanedDraft, setOrphanedDraft] = useState<OrphanedDraft>();
     const [flashChangedBlocks, setFlashChangedBlocks] = useState(false);
     const draftRef = useRef('');
@@ -668,6 +828,7 @@ export function CollaborativeMarkdownRenderer({
     }, [highlightChangesFrom, highlightVersion]);
 
     useEffect(() => {
+        const activeEditing = editingStore.getSnapshot();
         const range = activeEditing?.anchor.source_range;
         if (!activeEditing || !range) return;
         if (markdown.slice(range.start, range.end) === activeEditing.anchor.exact_text) return;
@@ -682,8 +843,8 @@ export function CollaborativeMarkdownRenderer({
         if (draft.trim() && draft !== initialDraft) {
             setOrphanedDraft({ ...activeEditing, draft });
         }
-        setActiveEditing(undefined);
-    }, [activeEditing, markdown]);
+        editingStore.set(undefined);
+    }, [editingStore, markdown]);
 
     const collaborativeComponents = useMemo<Components>(() => {
         return {
@@ -713,15 +874,15 @@ export function CollaborativeMarkdownRenderer({
             if ((mode === 'comment' && !allowComments) || (mode !== 'comment' && readOnly)) return;
             const enrichedAnchor = enrichMarkdownBlockAnchor(markdown, anchor);
             draftRef.current = mode === 'edit' ? enrichedAnchor.exact_text : (initialDraft ?? '');
-            setActiveEditing({ anchor: enrichedAnchor, mode, initialDraft });
+            editingStore.set({ anchor: enrichedAnchor, mode, initialDraft });
         },
-        [allowComments, markdown, readOnly],
+        [allowComments, editingStore, markdown, readOnly],
     );
 
     const cancelEditing = useCallback(() => {
         draftRef.current = '';
-        setActiveEditing(undefined);
-    }, []);
+        editingStore.set(undefined);
+    }, [editingStore]);
 
     const updateDraft = useCallback((draft: string) => {
         draftRef.current = draft;
@@ -742,9 +903,9 @@ export function CollaborativeMarkdownRenderer({
 
             await onAction(action);
             draftRef.current = '';
-            setActiveEditing(undefined);
+            editingStore.set(undefined);
         },
-        [allowComments, baseVersion, onAction, readOnly, resource],
+        [allowComments, baseVersion, editingStore, onAction, readOnly, resource],
     );
 
     const contextValue = useMemo<CollaborativeMarkdownContextValue>(
@@ -753,7 +914,7 @@ export function CollaborativeMarkdownRenderer({
             artifactRunId,
             readOnly,
             allowComments,
-            activeEditing,
+            editingStore,
             highlightChangesFrom,
             flashChangedBlocks,
             beginEditing,
@@ -762,11 +923,11 @@ export function CollaborativeMarkdownRenderer({
             submit,
         }),
         [
-            activeEditing,
             allowComments,
             artifactRunId,
             beginEditing,
             cancelEditing,
+            editingStore,
             flashChangedBlocks,
             highlightChangesFrom,
             markdown,
