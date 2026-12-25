@@ -33918,7 +33918,7 @@
     "additionalProperties": false,
     "description": "A safe, machine-readable denial response. Requested resources are intentionally not identified or confirmed."
   },
-  "ProjectSelectionRequiredResponse": {
+  "IssueTokenConflictResponse": {
     "type": "object",
     "properties": {
       "error": {
@@ -33937,11 +33937,10 @@
     },
     "required": [
       "error",
-      "message",
-      "errorCode",
-      "project_selection"
+      "message"
     ],
-    "additionalProperties": false
+    "additionalProperties": false,
+    "description": "The token cannot be issued without a decision. When the user has to choose a project, `errorCode` and `project_selection` are set. Without them, the login identifier matches several users."
   },
   "IssueTokenUnavailableResponse": {
     "type": "object",

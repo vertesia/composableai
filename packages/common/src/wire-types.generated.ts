@@ -11795,11 +11795,11 @@ export type IssueTokenForbiddenResponse = {
         | 'token_issuance_forbidden';
     project_selection?: ProjectSelection | undefined;
 };
-export type ProjectSelectionRequiredResponse = {
+export type IssueTokenConflictResponse = {
     error: string;
     message: string;
-    errorCode: 'project_selection_required';
-    project_selection: ProjectSelection;
+    errorCode?: 'project_selection_required' | undefined;
+    project_selection?: ProjectSelection | undefined;
 };
 export type ProjectSelection = {
     reason: 'requested_unavailable' | 'several_available';
@@ -15261,7 +15261,7 @@ export interface ApiComponentTypes {
     IssueTokenRequest: IssueTokenRequest;
     IssueTokenResponse: IssueTokenResponse;
     IssueTokenForbiddenResponse: IssueTokenForbiddenResponse;
-    ProjectSelectionRequiredResponse: ProjectSelectionRequiredResponse;
+    IssueTokenConflictResponse: IssueTokenConflictResponse;
     ProjectSelection: ProjectSelection;
     SelectableAccount: SelectableAccount;
     SelectableProject: SelectableProject;

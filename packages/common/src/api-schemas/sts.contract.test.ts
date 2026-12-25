@@ -142,8 +142,11 @@ describe('STS canonical contracts', () => {
 
         expect(validateApiRequest('IssueTokenRequest', { type: 'user', project_selection: true }).valid).toBe(true);
         const complete = { ...required, project_selection };
-        expect(validateApiResponse('ProjectSelectionRequiredResponse', complete).valid).toBe(true);
-        expect(validateApiResponse('ProjectSelectionRequiredResponse', required).valid).toBe(false);
+        expect(validateApiResponse('IssueTokenConflictResponse', complete).valid).toBe(true);
+        // The other 409 of the endpoint, an ambiguous login identifier, offers no choice.
+        expect(validateApiResponse('IssueTokenConflictResponse', { error: 'Conflict', message: 'No' }).valid).toBe(
+            true,
+        );
         expect(
             validateApiResponse('IssueTokenForbiddenResponse', {
                 error: 'Forbidden',

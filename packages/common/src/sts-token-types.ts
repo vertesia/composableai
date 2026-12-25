@@ -60,7 +60,7 @@ export interface TokenResponse {
 
 export type IssueTokenResponse = Wire.IssueTokenResponse;
 export type IssueTokenForbiddenResponse = Wire.IssueTokenForbiddenResponse;
-export type ProjectSelectionRequiredResponse = Wire.ProjectSelectionRequiredResponse;
+export type IssueTokenConflictResponse = Wire.IssueTokenConflictResponse;
 export type ProjectSelection = Wire.ProjectSelection;
 export type SelectableAccount = Wire.SelectableAccount;
 export type SelectableProject = Wire.SelectableProject;

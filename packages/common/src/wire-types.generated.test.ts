@@ -5053,9 +5053,9 @@ interface Checks {
         W.IssueTokenForbiddenResponse,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenForbiddenResponseSchema>
     >;
-    ProjectSelectionRequiredResponse: Same<
-        W.ProjectSelectionRequiredResponse,
-        z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionRequiredResponseSchema>
+    IssueTokenConflictResponse: Same<
+        W.IssueTokenConflictResponse,
+        z.infer<typeof import('./api-schemas/sts.js').IssueTokenConflictResponseSchema>
     >;
     ProjectSelection: Same<W.ProjectSelection, z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionSchema>>;
     SelectableAccount: Same<
@@ -12516,9 +12516,9 @@ interface Checks {
         W.ApiComponentTypes['IssueTokenForbiddenResponse'],
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenForbiddenResponseSchema>
     >;
-    'component:ProjectSelectionRequiredResponse': Same<
-        W.ApiComponentTypes['ProjectSelectionRequiredResponse'],
-        z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionRequiredResponseSchema>
+    'component:IssueTokenConflictResponse': Same<
+        W.ApiComponentTypes['IssueTokenConflictResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').IssueTokenConflictResponseSchema>
     >;
     'component:ProjectSelection': Same<
         W.ApiComponentTypes['ProjectSelection'],
@@ -14165,7 +14165,7 @@ const checks: Checks = {
     TokenUpgradeErrorResponse: true,
     IssueTokenResponse: true,
     IssueTokenForbiddenResponse: true,
-    ProjectSelectionRequiredResponse: true,
+    IssueTokenConflictResponse: true,
     ProjectSelection: true,
     SelectableAccount: true,
     SelectableProject: true,
@@ -16061,7 +16061,7 @@ const checks: Checks = {
     'component:IssueTokenRequest': true,
     'component:IssueTokenResponse': true,
     'component:IssueTokenForbiddenResponse': true,
-    'component:ProjectSelectionRequiredResponse': true,
+    'component:IssueTokenConflictResponse': true,
     'component:ProjectSelection': true,
     'component:SelectableAccount': true,
     'component:SelectableProject': true,

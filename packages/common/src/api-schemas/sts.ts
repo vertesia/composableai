@@ -204,14 +204,19 @@ export const ProjectSelectionSchema = z
             '`project_id`, or with the `account_id` alone for an account without projects.',
     });
 
-export const ProjectSelectionRequiredResponseSchema = z
+export const IssueTokenConflictResponseSchema = z
     .strictObject({
         error: z.string(),
         message: z.string(),
-        errorCode: z.literal(PROJECT_SELECTION_REQUIRED_ERROR_CODE),
-        project_selection: ProjectSelectionSchema,
+        errorCode: z.literal(PROJECT_SELECTION_REQUIRED_ERROR_CODE).optional(),
+        project_selection: ProjectSelectionSchema.optional(),
     })
-    .meta({ id: 'ProjectSelectionRequiredResponse' });
+    .meta({
+        id: 'IssueTokenConflictResponse',
+        description:
+            'The token cannot be issued without a decision. When the user has to choose a project, `errorCode` and ' +
+            '`project_selection` are set. Without them, the login identifier matches several users.',
+    });
 
 export const IssueTokenForbiddenResponseSchema = z
     .strictObject({
