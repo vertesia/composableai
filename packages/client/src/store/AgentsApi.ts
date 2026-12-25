@@ -64,6 +64,7 @@ import {
 import type { VertesiaClient } from '../client.js';
 import { EventSourceProvider } from '../execute.js';
 import { withIdempotencyKey } from '../idempotency-key.js';
+import type { ManagedEventSourceStatus } from '../managed-sse.js';
 import { fetchSignedUrl } from './signed-url.js';
 import { shouldCloseAgentRunStream, shouldCloseCompactRunStream, tellsRunState } from './stream-termination.js';
 
@@ -75,6 +76,26 @@ const DELIVERED_PRUNE_THRESHOLD = 1000;
 
 /** Request options for agent-run reads: extra headers, a caller abort signal, and a timeout. */
 export type AgentRunReadOptions = Pick<IRequestParams, 'headers' | 'signal' | 'timeoutMs'>;
+
+/** Optional tuning and lifecycle callbacks for `AgentsApi.streamRunDetails`. */
+export interface StreamRunDetailsOptions {
+    /** Skip replaying historical Temporal events and stream only new live events from the current tail. */
+    skipHistory?: boolean;
+    /** Request lightweight change-notification payloads without decoded activity inputs/results. */
+    signalsOnly?: boolean;
+    /** Optional initial SSE event cursor (`<runId>:<eventId>`) to resume from. */
+    lastEventId?: string;
+    /** Called when an SSE connection opens (`isReconnect` is true after a transient disconnect). */
+    onOpen?: (context: { isReconnect: boolean }) => void;
+    /** Called on SSE connection lifecycle transitions. */
+    onStatus?: (status: ManagedEventSourceStatus) => void;
+    /** Maximum reconnect attempts after transient connection drops (defaults to 10; 0 disables reconnect). */
+    maxReconnectAttempts?: number;
+    /** Base reconnect backoff delay in milliseconds (defaults to 1000). */
+    baseReconnectDelayMs?: number;
+    /** Maximum reconnect backoff delay in milliseconds (defaults to 30000). */
+    maxReconnectDelayMs?: number;
+}
 
 /**
  * The read methods are also passed as callbacks (`ids.map(agents.retrieve.bind(agents))`), where the
@@ -896,90 +917,210 @@ export class AgentsApi extends ApiTopic {
 
     /**
      * Stream Temporal history events via SSE (handles continueAsNew).
-     * Returns an EventSource that emits 'history' and 'control' events.
+     * Emits 'history', 'control', and 'error' events, automatically reconnecting on transient drops
+     * with `last_event_id` so already-seen events are not replayed.
      */
     async streamRunDetails(
         id: string,
         onEvent?: (event: AgentRunDetailsStreamEvent) => void,
         signal?: AbortSignal,
+        options?: StreamRunDetailsOptions,
     ): Promise<void> {
+        if (signal?.aborted) {
+            options?.onStatus?.('closed');
+            return;
+        }
+
         const EventSourceImpl = await EventSourceProvider();
         const client = this.client as VertesiaClient;
-        const streamUrl = new URL(`${client.agents.baseUrl}/${id}/details/stream`);
+        const maxReconnectAttempts = options?.maxReconnectAttempts ?? 10;
+        const baseReconnectDelayMs = options?.baseReconnectDelayMs ?? 1000;
+        const maxReconnectDelayMs = options?.maxReconnectDelayMs ?? 30_000;
+        let lastEventId = options?.lastEventId;
 
-        const bearerToken = client._auth ? await client._auth() : undefined;
-        if (!bearerToken) {
-            throw new Error('No auth token available');
+        const resolveToken = async (): Promise<string> => {
+            const bearerToken = client._auth ? await client._auth() : undefined;
+            if (!bearerToken) {
+                throw new Error('No auth token available');
+            }
+            return bearerToken.startsWith('Bearer ') ? bearerToken.slice('Bearer '.length) : bearerToken;
+        };
+
+        const initialToken = await resolveToken();
+        if (signal?.aborted) {
+            options?.onStatus?.('closed');
+            return;
         }
-        const token = bearerToken.split(' ')[1];
-        streamUrl.searchParams.set('access_token', token);
+
+        const buildStreamUrl = (token: string): URL => {
+            const streamUrl = new URL(`${client.agents.baseUrl}/${id}/details/stream`);
+            streamUrl.searchParams.set('access_token', token);
+            if (options?.skipHistory) {
+                streamUrl.searchParams.set('skip_history', 'true');
+            }
+            if (options?.signalsOnly) {
+                streamUrl.searchParams.set('signals_only', 'true');
+            }
+            if (lastEventId) {
+                streamUrl.searchParams.set('last_event_id', lastEventId);
+            }
+            return streamUrl;
+        };
 
         return new Promise<void>((resolve, reject) => {
-            const sse = new EventSourceImpl(streamUrl.href);
+            let closed = false;
+            let settled = false;
+            let hasOpened = false;
+            let reconnectAttempts = 0;
+            let connectionOpenedAt = 0;
+            let currentSse: EventSource | null = null;
+            let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
             let abortHandler: (() => void) | null = null;
 
-            const cleanup = () => {
-                sse.close();
+            const cleanupCurrent = () => {
+                if (currentSse) {
+                    currentSse.close();
+                    currentSse = null;
+                }
+                if (reconnectTimer) {
+                    clearTimeout(reconnectTimer);
+                    reconnectTimer = null;
+                }
+            };
+
+            const finish = (error?: Error) => {
+                if (settled) return;
+                settled = true;
+                closed = true;
+                cleanupCurrent();
                 if (signal && abortHandler) {
                     signal.removeEventListener('abort', abortHandler);
                     abortHandler = null;
                 }
+                options?.onStatus?.('closed');
+                if (error) {
+                    reject(error);
+                } else {
+                    resolve();
+                }
+            };
+
+            const scheduleReconnect = () => {
+                if (closed) return;
+                cleanupCurrent();
+                const connectionDuration = connectionOpenedAt ? Date.now() - connectionOpenedAt : 0;
+                connectionOpenedAt = 0;
+                if (connectionDuration > 5000) {
+                    reconnectAttempts = 0;
+                }
+                if (reconnectAttempts >= maxReconnectAttempts) {
+                    finish(new Error('SSE connection failed for details stream'));
+                    return;
+                }
+                const exponentialDelay = Math.min(baseReconnectDelayMs * 2 ** reconnectAttempts, maxReconnectDelayMs);
+                const delay = exponentialDelay + Math.random() * 0.1 * exponentialDelay;
+                reconnectAttempts += 1;
+                options?.onStatus?.('reconnecting');
+                reconnectTimer = setTimeout(() => {
+                    reconnectTimer = null;
+                    void connect(true);
+                }, delay);
+            };
+
+            const connect = async (isReconnect: boolean, preloadedToken?: string) => {
+                if (closed) return;
+                try {
+                    if (!isReconnect) {
+                        options?.onStatus?.('connecting');
+                    }
+                    const token = preloadedToken ?? (await resolveToken());
+                    if (closed) return;
+
+                    const sse = new EventSourceImpl(buildStreamUrl(token).href);
+                    currentSse = sse;
+                    connectionOpenedAt = 0;
+
+                    sse.onopen = () => {
+                        if (closed || currentSse !== sse) return;
+                        connectionOpenedAt = Date.now();
+                        const reconnected = hasOpened || isReconnect;
+                        hasOpened = true;
+                        options?.onStatus?.('open');
+                        options?.onOpen?.({ isReconnect: reconnected });
+                    };
+
+                    sse.addEventListener('history', (ev: MessageEvent) => {
+                        if (closed || currentSse !== sse) return;
+                        try {
+                            const data = JSON.parse(ev.data) as Extract<
+                                AgentRunDetailsStreamEvent,
+                                { type: 'history' }
+                            >['data'];
+                            if (ev.lastEventId) {
+                                lastEventId = ev.lastEventId;
+                            } else if (data.runId && typeof data.event?.event_id === 'number') {
+                                lastEventId = `${data.runId}:${data.event.event_id}`;
+                            }
+                            if (onEvent) onEvent({ type: 'history', data });
+                        } catch (_err) {
+                            /* ignore parse errors */
+                        }
+                    });
+
+                    sse.addEventListener('control', (ev: MessageEvent) => {
+                        if (closed || currentSse !== sse) return;
+                        try {
+                            const data = JSON.parse(ev.data) as Extract<
+                                AgentRunDetailsStreamEvent,
+                                { type: 'control' }
+                            >['data'];
+                            if (ev.lastEventId) {
+                                lastEventId = ev.lastEventId;
+                            } else if ('type' in data && data.type === 'continueAsNew' && data.newRunId) {
+                                lastEventId = `${data.newRunId}:0`;
+                            }
+                            if (onEvent) onEvent({ type: 'control', data });
+                            if ('type' in data && data.type === 'done') {
+                                finish();
+                            }
+                        } catch (_err) {
+                            /* ignore parse errors */
+                        }
+                    });
+
+                    sse.addEventListener('error', (ev: MessageEvent) => {
+                        if (closed || currentSse !== sse || !ev.data) return;
+                        try {
+                            const data = JSON.parse(ev.data) as Extract<
+                                AgentRunDetailsStreamEvent,
+                                { type: 'error' }
+                            >['data'];
+                            if (onEvent) onEvent({ type: 'error', data });
+                        } catch (_err) {
+                            /* ignore parse errors */
+                        }
+                    });
+
+                    sse.onerror = (_err: unknown) => {
+                        if (closed || currentSse !== sse) return;
+                        scheduleReconnect();
+                    };
+                } catch (err: unknown) {
+                    if (closed) return;
+                    if (err instanceof Error && err.message === 'No auth token available') {
+                        finish(err);
+                        return;
+                    }
+                    scheduleReconnect();
+                }
             };
 
             if (signal) {
-                if (signal.aborted) {
-                    cleanup();
-                    resolve();
-                    return;
-                }
-                abortHandler = () => {
-                    cleanup();
-                    resolve();
-                };
+                abortHandler = () => finish();
                 signal.addEventListener('abort', abortHandler, { once: true });
             }
 
-            sse.addEventListener('history', (ev: MessageEvent) => {
-                try {
-                    const data = JSON.parse(ev.data) as Extract<
-                        AgentRunDetailsStreamEvent,
-                        { type: 'history' }
-                    >['data'];
-                    if (onEvent) onEvent({ type: 'history', data });
-                } catch (_err) {
-                    /* ignore parse errors */
-                }
-            });
-
-            sse.addEventListener('control', (ev: MessageEvent) => {
-                try {
-                    const data = JSON.parse(ev.data) as Extract<
-                        AgentRunDetailsStreamEvent,
-                        { type: 'control' }
-                    >['data'];
-                    if (onEvent) onEvent({ type: 'control', data });
-                    if ('type' in data && data.type === 'done') {
-                        cleanup();
-                        resolve();
-                    }
-                } catch (_err) {
-                    /* ignore parse errors */
-                }
-            });
-
-            sse.addEventListener('error', (ev: MessageEvent) => {
-                try {
-                    const data = JSON.parse(ev.data) as Extract<AgentRunDetailsStreamEvent, { type: 'error' }>['data'];
-                    if (onEvent) onEvent({ type: 'error', data });
-                } catch (_err) {
-                    /* ignore parse errors */
-                }
-            });
-
-            sse.onerror = (_err: unknown) => {
-                cleanup();
-                reject(new Error('SSE connection failed for details stream'));
-            };
+            void connect(false, initialToken);
         });
     }
 
