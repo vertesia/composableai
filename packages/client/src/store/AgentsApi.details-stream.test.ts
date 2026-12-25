@@ -62,12 +62,26 @@ class FakeDetailsEventSource {
         }
     }
 
+    /** A dropped connection. EventSource fires error listeners without data, then onerror, and stays CONNECTING. */
     fail() {
-        // Mirror EventSource: connection-level errors fire error listeners without data and onerror.
+        this.readyState = FakeDetailsEventSource.CONNECTING;
+        this.emitError(new Event('error'));
+    }
+
+    /**
+     * A response that is not a stream leaves EventSource CLOSED. The `eventsource` package puts the HTTP status
+     * in `code`; browsers give nothing.
+     */
+    refuse(code?: number) {
+        this.readyState = FakeDetailsEventSource.CLOSED;
+        this.emitError(Object.assign(new Event('error'), code === undefined ? {} : { code }));
+    }
+
+    private emitError(event: Event) {
         for (const listener of this.listeners.get('error') ?? []) {
-            listener(new Event('error'));
+            listener(event);
         }
-        this.onerror?.(new Event('error'));
+        this.onerror?.(event);
     }
 }
 
@@ -78,12 +92,12 @@ async function settle(ms = 0) {
     }
 }
 
-function createClient() {
+function createClient(fetchImpl: typeof fetch = vi.fn<typeof fetch>()) {
     const issuedTokens: string[] = [];
     const client = new VertesiaClient({
         serverUrl: 'https://studio.example.test',
         storeUrl: STORE_URL,
-        fetch: vi.fn() as unknown as typeof fetch,
+        fetch: fetchImpl,
     });
     client.withAuthCallback(async () => {
         const token = `token-${issuedTokens.length + 1}`;
@@ -183,6 +197,7 @@ describe('AgentsApi.streamRunDetails', () => {
         const promise = client.agents.streamRunDetails(AGENT_RUN_ID, (event) => received.push(event), undefined, {
             skipHistory: true,
             signalsOnly: true,
+            maxReconnectAttempts: 10,
             baseReconnectDelayMs: 100,
             maxReconnectDelayMs: 500,
             onOpen: ({ isReconnect }) => opens.push(isReconnect),
@@ -245,6 +260,7 @@ describe('AgentsApi.streamRunDetails', () => {
         const abort = new AbortController();
 
         const promise = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, abort.signal, {
+            maxReconnectAttempts: 10,
             baseReconnectDelayMs: 50,
             maxReconnectDelayMs: 100,
         });
@@ -263,15 +279,135 @@ describe('AgentsApi.streamRunDetails', () => {
         await expect(promise).resolves.toBeUndefined();
     });
 
-    it('rejects after exhausting maxReconnectAttempts and immediately when maxReconnectAttempts is 0', async () => {
+    it.each([
+        ['no options', undefined],
+        ['options without maxReconnectAttempts', { skipHistory: true, signalsOnly: true }],
+    ])('rejects on the first connection error with %s', async (_label, options) => {
+        const { client, issuedTokens } = createClient();
+
+        const promise = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, undefined, options);
+        const rejection = expect(promise).rejects.toThrow('SSE connection failed for details stream');
+        await settle();
+        FakeDetailsEventSource.instances[0].open();
+        FakeDetailsEventSource.instances[0].fail();
+        await rejection;
+
+        await settle(600_000);
+        expect(FakeDetailsEventSource.instances).toHaveLength(1);
+        expect(issuedTokens).toHaveLength(1);
+    });
+
+    it('rejects once the opted-in reconnect attempts are used up', async () => {
         const { client } = createClient();
 
-        const immediate = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, undefined, {
-            maxReconnectAttempts: 0,
+        const promise = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, undefined, {
+            maxReconnectAttempts: 2,
+            baseReconnectDelayMs: 100,
+        });
+        const rejection = expect(promise).rejects.toThrow('SSE connection failed for details stream');
+        for (let attempt = 0; attempt < 3; attempt++) {
+            await settle(1000);
+            expect(FakeDetailsEventSource.instances).toHaveLength(attempt + 1);
+            FakeDetailsEventSource.instances[attempt].fail();
+        }
+        await rejection;
+        await settle(600_000);
+        expect(FakeDetailsEventSource.instances).toHaveLength(3);
+    });
+
+    describe.each([
+        ['reported by the EventSource', true],
+        ['read by a probe when the EventSource hides it', false],
+    ])('HTTP status %s', (_label, exposesStatus) => {
+        /** Refuses the stream with `status`, as Node (status exposed) or a browser (status hidden) reports it. */
+        async function refuseWith(status: number, afterDrop = false) {
+            const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status }));
+            const { client } = createClient(fetchImpl);
+            const abort = new AbortController();
+            const promise = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, abort.signal, {
+                maxReconnectAttempts: 10,
+                baseReconnectDelayMs: 100,
+            });
+            const outcome = promise.then(
+                () => 'resolved' as const,
+                (error: unknown) => error,
+            );
+            await settle();
+            if (afterDrop) {
+                FakeDetailsEventSource.instances[0].open();
+                FakeDetailsEventSource.instances[0].fail();
+                await settle(200);
+            }
+            const connections = FakeDetailsEventSource.instances.length;
+            FakeDetailsEventSource.instances[connections - 1].refuse(exposesStatus ? status : undefined);
+            await settle(1000);
+            return { abort, connections, fetchImpl, outcome };
+        }
+
+        it.each([400, 401, 403, 404, 410])('rejects on %i without a retry', async (status) => {
+            const { connections, fetchImpl, outcome } = await refuseWith(status);
+            await expect(outcome).resolves.toMatchObject({
+                message: `SSE connection failed for details stream (HTTP ${status})`,
+                status,
+            });
+            expect(connections).toBe(1);
+            await settle(600_000);
+            expect(FakeDetailsEventSource.instances).toHaveLength(1);
+            expect(fetchImpl).toHaveBeenCalledTimes(exposesStatus ? 0 : 1);
+        });
+
+        it('rejects on a 403 met while reconnecting', async () => {
+            const { connections, outcome } = await refuseWith(403, true);
+            await expect(outcome).resolves.toMatchObject({ status: 403 });
+            expect(connections).toBe(2);
+            await settle(600_000);
+            expect(FakeDetailsEventSource.instances).toHaveLength(2);
+        });
+
+        it.each([408, 425, 429, 500, 503])('retries on %i', async (status) => {
+            const { abort, outcome } = await refuseWith(status);
+            expect(FakeDetailsEventSource.instances).toHaveLength(2);
+            abort.abort();
+            await expect(outcome).resolves.toBe('resolved');
+        });
+    });
+
+    it('releases the probe and retries when the refused stream is accepted again', async () => {
+        const probes: AbortSignal[] = [];
+        const { client } = createClient(
+            vi.fn<typeof fetch>(async (_input, init) => {
+                if (init?.signal) probes.push(init.signal);
+                return new Response(new ReadableStream(), { status: 200 });
+            }),
+        );
+        const abort = new AbortController();
+        const promise = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, abort.signal, {
+            maxReconnectAttempts: 10,
+            baseReconnectDelayMs: 100,
         });
         await settle();
+        FakeDetailsEventSource.instances[0].refuse();
+        await settle(200);
+        expect(probes.map((probe) => probe.aborted)).toEqual([true]);
+        expect(FakeDetailsEventSource.instances).toHaveLength(2);
+        abort.abort();
+        await expect(promise).resolves.toBeUndefined();
+    });
+
+    it('rejects without a retry when the token refresh is refused while reconnecting', async () => {
+        const { client } = createClient();
+        const promise = client.agents.streamRunDetails(AGENT_RUN_ID, undefined, undefined, {
+            maxReconnectAttempts: 10,
+            baseReconnectDelayMs: 100,
+        });
+        const rejection = expect(promise).rejects.toMatchObject({ status: 401 });
+        await settle();
+        client.withAuthCallback(async () => {
+            throw Object.assign(new Error('Unauthorized'), { status: 401 });
+        });
         FakeDetailsEventSource.instances[0].fail();
-        await expect(immediate).rejects.toThrow('SSE connection failed for details stream');
+        await settle(200);
+        await rejection;
         expect(FakeDetailsEventSource.instances).toHaveLength(1);
     });
 
