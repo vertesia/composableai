@@ -70,7 +70,10 @@ describe('the composer of a run that is not interactive', () => {
             initialProps: { messages },
         });
         expect(result.current.showInput).toBe(true);
-        rerender({ messages: [...messages, close('b')] });
+        const answer: AgentMessage = { ...question, details: { request_input_response: { request_id: 'a' } } };
+        rerender({ messages: [...messages, answer] });
+        expect(result.current.showInput).toBe(true);
+        rerender({ messages: [...messages, answer, close('b')] });
         expect(result.current.showInput).toBe(false);
     });
 });

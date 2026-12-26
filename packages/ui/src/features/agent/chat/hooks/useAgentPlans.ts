@@ -83,9 +83,10 @@ export function useAgentPlans(
             } else if (interactive) {
                 setShowInput(true);
             } else {
-                // One prompt can close while another still waits for its answer.
+                // One prompt can close, or be answered, while another still waits for its answer.
                 const stillAsks =
-                    closedAgentRequestId(lastMessage) !== undefined &&
+                    (lastMessage.type === AgentMessageType.QUESTION ||
+                        closedAgentRequestId(lastMessage) !== undefined) &&
                     trackAgentConversation(msgs).state === 'waiting_for_answer';
                 setShowInput(lastMessage.type === AgentMessageType.REQUEST_INPUT || stillAsks);
             }

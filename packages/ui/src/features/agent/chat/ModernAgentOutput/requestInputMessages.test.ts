@@ -16,6 +16,7 @@ import {
     getRequestInputMessageKey,
     getRequestInputResponseIdFromMetadata,
     getRequestInputResponseMetadata,
+    getRequestInputSessionId,
     getResolvedToolApprovalKeys,
     getToolApprovalEditConfig,
     getToolApprovalEditResponseMetadata,
@@ -325,6 +326,31 @@ describe('prompts closed by an event', () => {
         expect(getPendingRequestInputMessage([approval, allowed, connect])).toBe(connect);
         // The decision does not wait for its post, so it can come after the next prompt.
         expect(getPendingRequestInputMessage([approval, connect, allowed])).toBe(connect);
+    });
+
+    it('still asks to connect in the tab that answered the approval', () => {
+        const approval = makeApprovalRequestForToolUse('q');
+        const connect = { ...question({ mcp_connect: { name: 'mail' } }), timestamp: 3 };
+        const messages = [approval, connect];
+        const pending = () => {
+            const answered = messages.filter((message) => isRequestInputAnsweredForSession('run-connect', message));
+            return getPendingRequestInputMessage(messages, 'main', new Set(answered.map(getRequestInputMessageKey)));
+        };
+        const markAnswered = (message: AgentMessage) =>
+            markRequestInputIdAnsweredForSession('run-connect', getRequestInputSessionId(message) ?? '');
+        markAnswered(approval);
+        expect(pending()).toBe(connect);
+        markAnswered(connect);
+        expect(pending()).toBeUndefined();
+    });
+
+    it('closes one of two open questions when neither the answer nor its event has an ack', () => {
+        const first = question();
+        const second = { ...question(), timestamp: 2, details: { ...question().details, request_id: 'r2' } };
+        const reply = { ...question(), type: AgentMessageType.QUESTION, timestamp: 3, details: {} };
+        const answered = closing(inputAnsweredEvent({ request_id: 'q', outcome: 'answered' }));
+        expect(getPendingRequestInputMessage([first, second, reply, answered])).toBe(second);
+        expect(getPendingRequestInputMessage([first, second, answered, reply])).toBe(second);
     });
 
     it('closes one of two open questions when the answer names none and the event says which', () => {

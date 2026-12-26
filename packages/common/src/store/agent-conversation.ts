@@ -119,6 +119,8 @@ export class AgentConversationTracker {
     private readonly open = new Map<string, OpenRequest>();
     /** Whether the agent stopped to wait for a message after it asked: no call waits for an answer any more. */
     private idled = false;
+    /** Answers whose event came before the copy of the user's message, which must not close another prompt. */
+    private earlyAnswers: { requestId: string; acks: string[] }[] = [];
 
     constructor(private current: AgentConversationState = 'working') {}
 
@@ -157,7 +159,10 @@ export class AgentConversationTracker {
                 return false;
             case AgentMessageType.QUESTION: {
                 // A message that names no prompt answers the first call that waits; the others wait on.
-                const answered = answeredRequestId(message) ?? this.firstBlockingRequestId();
+                const named = answeredRequestId(message);
+                const answered = this.takeEarlyAnswer(message, named)
+                    ? named
+                    : (named ?? this.firstBlockingRequestId());
                 for (const [id, request] of this.open) {
                     if (id === answered || !request.blocking || this.idled) this.open.delete(id);
                 }
@@ -172,7 +177,11 @@ export class AgentConversationTracker {
         const closedId = closedAgentRequestId(message);
         if (closedId) {
             const closesApproval = event?.type === 'approval.decided';
-            return this.open.get(closedId)?.approval === closesApproval && this.open.delete(closedId);
+            if (this.open.get(closedId)?.approval !== closesApproval) return false;
+            if (event?.type === 'input.answered') {
+                this.earlyAnswers.push({ requestId: closedId, acks: [...(event.answer_acks ?? [])] });
+            }
+            return this.open.delete(closedId);
         }
         // Runs recorded before the closing events: the call that asked has ended, so its prompt has too.
         if ((event?.type === 'tool.completed' || event?.type === 'tool.failed') && event.tool_use_id) {
@@ -182,6 +191,21 @@ export class AgentConversationTracker {
             }
         }
         return false;
+    }
+
+    /** Whether the message is an answer that its event has already accounted for. */
+    private takeEarlyAnswer(message: AgentMessage, named: string | undefined): boolean {
+        const ack = typeof message.details?.ack === 'string' ? message.details.ack : undefined;
+        const index = this.earlyAnswers.findIndex(({ requestId, acks }) => {
+            if (named !== undefined) return requestId === named;
+            return ack === undefined ? acks.length === 0 : acks.includes(ack);
+        });
+        if (index < 0) return false;
+        const { acks } = this.earlyAnswers[index];
+        // One event can account for several messages.
+        if (ack !== undefined && acks.includes(ack)) acks.splice(acks.indexOf(ack), 1);
+        if (acks.length === 0) this.earlyAnswers.splice(index, 1);
+        return true;
     }
 
     private firstBlockingRequestId(): string | undefined {

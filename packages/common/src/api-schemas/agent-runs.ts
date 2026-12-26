@@ -1403,7 +1403,8 @@ export const ApprovalDecidedEventSchema = z
             .object({
                 accepted: z.boolean().meta({
                     description:
-                        'False when the edited arguments were refused before the call. The tool can still refuse them.',
+                        'False when the edited arguments were refused with the decision. The call can still be refused ' +
+                        'later, when its arguments are checked against the schema of a remote tool or by the tool.',
                 }),
                 changed_keys: z.array(z.string()).optional(),
                 added_keys: z.array(z.string()).optional(),

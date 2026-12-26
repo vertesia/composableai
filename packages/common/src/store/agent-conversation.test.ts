@@ -136,6 +136,26 @@ describe('a prompt that closes', () => {
         expect(state(ask('a'), ask('b'), idle, answer())).toBe('working');
     });
 
+    it('closes one prompt for an answer whose event comes before its message', () => {
+        const reply = (ack?: string) => message(AgentMessageType.QUESTION, 'Blue', { details: ack ? { ack } : {} });
+        const answered = (request_id: string, ...answer_acks: string[]) =>
+            update({
+                event: inputAnsweredEvent({
+                    request_id,
+                    outcome: 'answered',
+                    ...(answer_acks.length > 0 ? { answer_acks } : {}),
+                }),
+            });
+        const asked = [ask('a'), ask('b')];
+        expect(state(...asked, answered('a', 'x'), reply('x'))).toBe('waiting_for_answer');
+        expect(state(...asked, answered('a', 'x', 'y'), reply('x'), reply('y'))).toBe('waiting_for_answer');
+        expect(state(...asked, answered('a'), reply())).toBe('waiting_for_answer');
+        expect(state(...asked, answered('a'), answer('a'))).toBe('waiting_for_answer');
+        // The next answer is for the other prompt.
+        expect(state(...asked, answered('a', 'x'), reply('x'), reply('z'))).toBe('working');
+        expect(state(...asked, answered('a'), reply(), reply())).toBe('working');
+    });
+
     it('keeps a connection prompt open after its tool returned', () => {
         const connect = ask('a', { ux: { mcp_connect: { name: 'mail' } } });
         const returned = update({ tool: 'connect', tool_event: 'completed', tool_use_id: 'a' });

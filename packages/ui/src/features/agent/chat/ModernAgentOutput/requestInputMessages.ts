@@ -116,6 +116,15 @@ export function getRequestInputResolutionKey(message: AgentMessage): string {
     return getRequestInputId(message) ?? getRequestInputMessageKey(message);
 }
 
+/**
+ * What identifies a prompt among those answered in this browser session. The connection prompt of an approved call has
+ * the id of its approval, so it is told apart.
+ */
+export function getRequestInputSessionId(message: AgentMessage): string | undefined {
+    const requestId = getRequestInputId(message);
+    return requestId && isConnectionPrompt(message) ? `${requestId}:connect` : requestId;
+}
+
 const ANSWERED_REQUEST_INPUT_STORAGE_PREFIX = 'vertesia:answered-request-input:';
 
 function getAnsweredRequestInputStorageKey(agentRunId: string, requestId: string): string {
@@ -145,7 +154,7 @@ export function clearRequestInputIdAnsweredForSession(agentRunId: string, reques
 export function isRequestInputAnsweredForSession(agentRunId: string, message: AgentMessage): boolean {
     if (message.type !== AgentMessageType.REQUEST_INPUT) return false;
 
-    const requestId = getRequestInputId(message);
+    const requestId = getRequestInputSessionId(message);
     if (!requestId || typeof window === 'undefined') return false;
 
     try {
@@ -202,12 +211,14 @@ export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<strin
     const latestResponseIndexByRequestId = new Map<string, number>();
     const endIndexByToolUseId = new Map<string, number>();
     const requestIdByAnswerAck = new Map<string, string>();
+    const answersWithoutAck: { requestId: string; index: number }[] = [];
     messages.forEach((message, index) => {
         const requestId = getRequestInputResponseId(message) ?? getClosedQuestionId(message);
         if (requestId) latestResponseIndexByRequestId.set(requestId, index);
         const event = readAgentMessageEvent(message);
         if (event?.type === 'input.answered') {
             for (const ack of event.answer_acks ?? []) requestIdByAnswerAck.set(ack, event.request_id);
+            if (!event.answer_acks?.length) answersWithoutAck.push({ requestId: event.request_id, index });
         }
         const toolUseId = getEndedToolUseId(message);
         if (toolUseId) endIndexByToolUseId.set(toolUseId, index);
@@ -236,7 +247,10 @@ export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<strin
             if (nextMessage.type === AgentMessageType.REQUEST_INPUT) break;
             if (nextMessage.type === AgentMessageType.QUESTION) {
                 const ack = nextMessage.details?.ack;
-                const answeredRequestId = typeof ack === 'string' ? requestIdByAnswerAck.get(ack) : undefined;
+                const answeredRequestId =
+                    typeof ack === 'string'
+                        ? requestIdByAnswerAck.get(ack)
+                        : answersWithoutAck.find((answer) => answer.index > index)?.requestId;
                 const answersAnother = answeredRequestId !== undefined && answeredRequestId !== requestId;
                 if (!getRequestInputResponseId(nextMessage) && !answersAnother) {
                     answered.add(getRequestInputMessageKey(message));
@@ -753,7 +767,7 @@ export function getPendingRequestInputMessage(
         const message = messages[index];
         if (!hasRequestInputUx(message)) continue;
         if (getWorkstreamId(message) !== workstreamId) continue;
-        if (locallyAnsweredRequestInputKeys?.has(getRequestInputResolutionKey(message))) continue;
+        if (locallyAnsweredRequestInputKeys?.has(getRequestInputMessageKey(message))) continue;
         if (isRequestInputAnswered(message, answeredRequestInputKeys)) continue;
         if (isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys)) continue;
         return message;
