@@ -26,12 +26,20 @@ describe('openChosenProject', () => {
 
     const opened = () => new URL(String(replaceState.mock.lastCall?.[2]));
 
-    it('opens the requested page in the chosen project and remembers the project', () => {
+    it('opens the requested page in the chosen project in this tab', () => {
         openChosenProject({ accountId: 'a1', projectId: 'p1' }, 'several_available');
 
         expect(opened().href).toBe('https://studio.test/store/objects?tab=all&a=a1&p=p1#files');
         expect(reload).toHaveBeenCalledOnce();
         expect(readScopeSelection()).toEqual({ accountId: 'a1', projectId: 'p1' });
+    });
+
+    it('leaves the default for new tabs to the sign-in that identifies the user', () => {
+        rememberScopeSelection('other-account', 'other-project');
+        openChosenProject({ accountId: 'a1', projectId: 'p1' }, 'several_available');
+
+        sessionStorage.clear();
+        expect(readScopeSelection()).toEqual({ accountId: 'other-account', projectId: 'other-project' });
     });
 
     it('opens the home page when the requested project is unavailable', () => {

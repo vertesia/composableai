@@ -32,6 +32,7 @@ export const AUTH_PREVIEW_SCREENS = [
     'choose-project',
     'choose-project-many',
     'choose-project-unavailable',
+    'choose-account',
     'no-account',
     'credentials',
     'service',
@@ -69,6 +70,10 @@ const projectSelections: Partial<Record<AuthPreviewScreen, ProjectSelection>> = 
         ],
     },
     'choose-project-unavailable': { reason: 'requested_unavailable', accounts: accountChoices },
+    'choose-account': {
+        reason: 'several_available',
+        accounts: accountChoices.map((account) => ({ ...account, projects: [] })),
+    },
 };
 const recoveryKinds: Partial<Record<AuthPreviewScreen, SignInRecoveryKind>> = {
     'scope-project': 'scopeProject',

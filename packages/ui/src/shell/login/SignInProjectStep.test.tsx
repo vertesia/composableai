@@ -88,6 +88,16 @@ describe('SignInProjectStep', () => {
         expect(onChoose).toHaveBeenCalledWith({ accountId: 'globex', projectId: undefined });
     });
 
+    it('asks only for the account when none has a project', async () => {
+        const { onChoose } = show({ accounts: accounts.map((account) => ({ ...account, projects: [] })) });
+        expect(screen.getByText('Which account do you want to open?')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Project: / })).toBeNull();
+        expect(proceed().disabled).toBe(true);
+        await select('Account', 'Globex');
+        fireEvent.click(proceed());
+        expect(onChoose).toHaveBeenCalledWith({ accountId: 'globex', projectId: undefined });
+    });
+
     it('selects the requested account, or the only one, but never one project among several', () => {
         show({}, { requestedAccountId: 'acme' });
         expect(dropdown('Account').textContent).toBe('Acme');

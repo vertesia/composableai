@@ -1,5 +1,5 @@
 import type { ProjectSelection, SelectableAccount, SelectableProject } from '@vertesia/common';
-import { SelectBox } from '@vertesia/ui/core';
+import { FormItem, SelectBox } from '@vertesia/ui/core';
 import { Env } from '@vertesia/ui/env';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import type { ProjectChoice } from '@vertesia/ui/session';
@@ -80,9 +80,16 @@ export default function SignInProjectStep({
 
     const unavailable = reason === 'requested_unavailable';
     const accountUnavailable = unavailable && requestedScope === 'account';
+    // No account has a project, so there is only an account to choose.
+    const accountsOnly = projectCount === 0;
+    let eyebrow = t('auth.chooseProject.eyebrow');
     let title = t('auth.chooseProject.title');
     let body = t('auth.chooseProject.body');
-    if (accountUnavailable) {
+    if (accountsOnly && !unavailable) {
+        eyebrow = t('auth.chooseAccount.eyebrow');
+        title = t('auth.chooseAccount.title');
+        body = t('auth.chooseAccount.body');
+    } else if (accountUnavailable) {
         title = t('auth.recovery.scopeAccount.title');
         body = t('auth.chooseProject.accountUnavailable');
     } else if (unavailable) {
@@ -93,7 +100,7 @@ export default function SignInProjectStep({
     return (
         <SignInStepLayout>
             <div role={unavailable ? 'alert' : undefined}>
-                <SignInStepHeader eyebrow={t('auth.chooseProject.eyebrow')} title={title} body={body} />
+                <SignInStepHeader eyebrow={eyebrow} title={title} body={body} />
             </div>
 
             {identity && (
@@ -107,8 +114,7 @@ export default function SignInProjectStep({
             )}
 
             <div ref={fieldsRef} className="flex flex-col gap-4 text-sm">
-                <div>
-                    <div className="mb-2 font-medium text-foreground">{t('auth.chooseProject.account')}</div>
+                <FormItem label={t('auth.chooseProject.account')}>
                     <SelectBox
                         by="id"
                         // The name says the value too, which a screen reader would not read from a label alone.
@@ -120,20 +126,21 @@ export default function SignInProjectStep({
                         value={account}
                         onChange={selectAccount}
                     />
-                </div>
-                <div>
-                    <div className="mb-2 font-medium text-foreground">{t('auth.chooseProject.project')}</div>
-                    <SelectBox
-                        by="id"
-                        aria-label={`${t('auth.chooseProject.project')}: ${project?.name ?? t('auth.chooseProject.selectProject')}`}
-                        disabled={submitting || !account?.projects.length}
-                        options={account?.projects ?? []}
-                        optionLabel={(option) => option.name}
-                        placeholder={t('auth.chooseProject.selectProject')}
-                        value={project}
-                        onChange={setProject}
-                    />
-                </div>
+                </FormItem>
+                {!accountsOnly && (
+                    <FormItem label={t('auth.chooseProject.project')}>
+                        <SelectBox
+                            by="id"
+                            aria-label={`${t('auth.chooseProject.project')}: ${project?.name ?? t('auth.chooseProject.selectProject')}`}
+                            disabled={submitting || !account?.projects.length}
+                            options={account?.projects ?? []}
+                            optionLabel={(option) => option.name}
+                            placeholder={t('auth.chooseProject.selectProject')}
+                            value={project}
+                            onChange={setProject}
+                        />
+                    </FormItem>
+                )}
             </div>
 
             <SignInStepButton disabled={submitting || !account || (!project && !withoutProject)} onClick={submit}>

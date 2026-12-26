@@ -1,7 +1,7 @@
 import type { ProjectSelection } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { mountRootUrl } from './auth/domainRouting';
-import { rememberScopeSelection } from './scopeSelection';
+import { setTabScopeSelection } from './scopeSelection';
 
 /** What the user picked. No project means the account alone, which only an account without projects offers. */
 export interface ProjectChoice {
@@ -17,8 +17,9 @@ export function openChosenProject({ accountId, projectId }: ProjectChoice, reaso
     Env.logger.info('Project picker completed', {
         vertesia: { event: 'project_picker_completed', reason, account_id: accountId, project_id: projectId },
     });
-    // Also clears an older project remembered for an account that is opened alone.
-    rememberScopeSelection(accountId, projectId);
+    // Clears an older project of an account that is opened alone. Only this tab: the sign-in that opens the project also
+    // makes it the default for new tabs, once it says which user this is.
+    setTabScopeSelection(accountId, projectId);
     const url = reason === 'requested_unavailable' ? mountRootUrl() : new URL(window.location.href);
     url.searchParams.set('a', accountId);
     if (projectId) url.searchParams.set('p', projectId);

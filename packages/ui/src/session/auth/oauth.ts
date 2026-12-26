@@ -186,6 +186,8 @@ async function acquireToken(forceRefresh = false): Promise<string> {
     const code = callback ? current.searchParams.get('code') : null;
     const error = callback ? current.searchParams.get('error') : null;
     let refreshCredential: string | undefined;
+    // Whether the stored token is on a default project, granted to a page with its own project choice.
+    let defaultProject: boolean | undefined;
     let transaction: Transaction | undefined;
     if (state || code || error) {
         const raw = sessionStorage.getItem(TRANSACTION_KEY);
@@ -223,10 +225,15 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                 issuer: string;
                 resource?: string;
                 refreshToken?: string;
+                defaultProject?: boolean;
             };
             const claims = jwtDecode<AuthTokenPayload>(cached.token);
+            defaultProject = cached.defaultProject;
+            // Nobody chose that project, so a page that offers the choice signs in again to ask.
+            const mustAsk = defaultProject && Env.projectPicker && offerProjectChoice && !projectId;
             if (
                 config.offlineAccess &&
+                !mustAsk &&
                 sameClient(cached) &&
                 (!projectId || claims.project?.id === projectId) &&
                 (!accountId || claims.account?.id === accountId)
@@ -236,6 +243,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
             if (cached.refreshToken) sessionStorage.removeItem(TOKEN_KEY);
             if (
                 sameClient(cached) &&
+                !mustAsk &&
                 !forceRefresh &&
                 claims.exp > Date.now() / 1000 + (config.offlineAccess ? 300 : 30) &&
                 (!projectId || claims.project?.id === projectId) &&
@@ -330,6 +338,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                         clientId,
                         issuer,
                         resource: configuredResource,
+                        defaultProject,
                     }),
                 );
                 refreshSession = {
@@ -383,8 +392,8 @@ async function acquireToken(forceRefresh = false): Promise<string> {
         ) {
             throw new Error('OAuth grant does not match this application');
         }
+        if (Env.projectPicker) claimScopeSelections(claims.sub);
         if (transaction.projectChoice) {
-            claimScopeSelections(claims.sub);
             const own = resolveAuthSelection(target);
             const sent = transaction.projectChoice;
             if (own.accountId !== sent.accountId || own.projectId !== sent.projectId) {
@@ -402,6 +411,11 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                 clientId,
                 issuer,
                 resource: configuredResource,
+                defaultProject:
+                    Env.projectPicker &&
+                    !transaction.projectChoice &&
+                    !!claims.project &&
+                    resolveAuthSelection(target).projectId !== claims.project.id,
             }),
         );
         refreshSession =

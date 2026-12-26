@@ -192,8 +192,8 @@ export const ProjectSelectionSchema = z
     .strictObject({
         reason: z.enum(['requested_unavailable', 'several_available']).meta({
             description:
-                'Why the user has to choose: the requested account or project is not available, or several projects ' +
-                'are and none was requested.',
+                'Why the user has to choose: the requested account or project is not available, or nothing was ' +
+                'requested and the user can open several projects, or several accounts and no project.',
         }),
         accounts: z.array(SelectableAccountSchema),
     })

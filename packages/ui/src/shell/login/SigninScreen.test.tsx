@@ -127,6 +127,25 @@ describe('custom sign-in presentation', () => {
         },
     );
 
+    it('drops the selection when another user has to choose', async () => {
+        const choiceOf = (name: string) =>
+            new ProjectSelectionRequiredError('https://sts.example.test', {
+                reason: 'several_available',
+                accounts: [{ id: name, name, projects: [{ id: `${name}-project`, name: `${name} project` }] }],
+            });
+        session.authError = choiceOf('First');
+        const view = render(<SigninScreen preservePath />);
+        expect(await screen.findByRole('button', { name: 'Project: First project' })).toBeTruthy();
+
+        session.authError = choiceOf('Second');
+        view.rerender(<SigninScreen preservePath />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+        expect(openChosenProject).toHaveBeenLastCalledWith(
+            { accountId: 'Second', projectId: 'Second-project' },
+            'several_available',
+        );
+    });
+
     it('keeps the recovery page when the server sends no choices', async () => {
         session.authError = new RequestedScopeUnavailableError('https://sts.example.test', 'a1', 'gone');
         render(<SigninScreen preservePath />);

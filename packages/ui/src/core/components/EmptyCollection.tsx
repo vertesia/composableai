@@ -2,9 +2,10 @@ import { Plus } from 'lucide-react';
 import { Button } from './shadcn/button';
 
 interface EmptyInteractionsProps {
-    buttonLabel: string;
+    /** Leave out with `onClick` when the user can do nothing here. */
+    buttonLabel?: string;
     title: string;
-    onClick: () => void;
+    onClick?: () => void;
     children: React.ReactNode | React.ReactNode[];
 }
 export function EmptyCollection({ buttonLabel, title, children, onClick }: EmptyInteractionsProps) {
@@ -28,12 +29,14 @@ export function EmptyCollection({ buttonLabel, title, children, onClick }: Empty
                 </svg>
                 <h3 className="mt-2 text-sm font-semibold">{title}</h3>
                 <p className="mt-1 text-sm text-muted">{children}</p>
-                <div className="mt-6">
-                    <Button onClick={onClick}>
-                        <Plus className="-ms-0.5 me-1.5 size-5" aria-hidden="true" />
-                        {buttonLabel}
-                    </Button>
-                </div>
+                {buttonLabel && (
+                    <div className="mt-6">
+                        <Button onClick={onClick}>
+                            <Plus className="-ms-0.5 me-1.5 size-5" aria-hidden="true" />
+                            {buttonLabel}
+                        </Button>
+                    </div>
+                )}
             </div>
         </div>
     );

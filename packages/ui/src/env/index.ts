@@ -224,6 +224,11 @@ function injectedRuntimeConfig(): VertesiaRuntimeConfig | undefined {
     return runtimeConfig;
 }
 
+function servedProjectPicker(): boolean | undefined {
+    if (typeof window === 'undefined') return undefined;
+    return window.__VERTESIA_RUNTIME_CONFIG__?.projectPicker;
+}
+
 /** The runtime selector takes precedence over the immutable version compiled into an app bundle. */
 export function getRuntimeAppVersionSelector(): string | undefined {
     if (typeof window === 'undefined') return undefined;
@@ -291,8 +296,11 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
         if (this._props && runtimeConfig?.allowLegacyIframeAuth !== undefined) {
             this._props = { ...this._props, allowLegacyIframeAuth: runtimeConfig.allowLegacyIframeAuth };
         }
-        if (this._props && runtimeConfig?.projectPicker !== undefined) {
-            this._props = { ...this._props, projectPicker: runtimeConfig.projectPicker };
+        // Read from the page itself: `runtimeConfig` leaves out a Firebase configuration served without the client
+        // settings, which a host may compile into its bundle instead.
+        const projectPicker = servedProjectPicker();
+        if (this._props && projectPicker !== undefined) {
+            this._props = { ...this._props, projectPicker };
         }
         const tenantId =
             typeof buildEnv?.VITE_FIREBASE_TENANT_ID === 'string' ? buildEnv.VITE_FIREBASE_TENANT_ID.trim() : '';

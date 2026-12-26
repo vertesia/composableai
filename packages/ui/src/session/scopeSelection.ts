@@ -78,10 +78,15 @@ export function ownsStoredDefaults(): boolean {
     return !tabUser || !lastUser || tabUser === lastUser;
 }
 
-/** Make this the tab's scope and the default for new tabs. */
-export function rememberScopeSelection(accountId: string, projectId?: string): void {
+/** Make this the scope of this tab alone. */
+export function setTabScopeSelection(accountId: string, projectId?: string): void {
     sessionSet(TabAccountId_KEY, accountId);
     sessionSet(TabProjectId_KEY, projectId);
+}
+
+/** Make this the tab's scope and the default for new tabs. */
+export function rememberScopeSelection(accountId: string, projectId?: string): void {
+    setTabScopeSelection(accountId, projectId);
     if (!ownsStoredDefaults()) return;
     localStorage.setItem(LastSelectedAccountId_KEY, accountId);
     localStorage.setItem(`${LastSelectedProjectId_KEY}-${accountId}`, projectId ?? '');

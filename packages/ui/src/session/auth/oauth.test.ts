@@ -880,6 +880,41 @@ describe('with the project picker', () => {
     });
 
     it.each([
+        { next: '/app/store', asks: true, because: 'nobody chose its project' },
+        { next: '/app/store?a=a&p=p', asks: false, because: 'the address names its project' },
+    ])('after a page with its own choice, opening $next asks: $asks, because $because', async ({ next, asks }) => {
+        const token = jwt();
+        const { result } = await signIn('/app/consent', { granted: token, offerProjectChoice: false });
+        await result;
+
+        replace.mockClear();
+        browser.location.href = `${origin}${next}`;
+        const opened = (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: true });
+        if (!asks) {
+            expect(await opened).toBe(token);
+            return;
+        }
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        expect(new URL(replace.mock.calls[0][0]).searchParams.get('project_selection')).toBe('true');
+    });
+
+    it('asks after a page with its own choice opened the project another user of this browser left', async () => {
+        local.set('composableai.lastSelectedUser', 'someone-else');
+        local.set('composableai.lastSelectedAccountId', 'a');
+        local.set('composableai.lastSelectedProjectId-a', 'p');
+        const { result } = await signIn('/app/consent', { granted: jwt(), offerProjectChoice: false });
+        await result;
+
+        replace.mockClear();
+        browser.location.href = `${origin}/app/store`;
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: true });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        const authorize = new URL(replace.mock.calls[0][0]);
+        expect(authorize.searchParams.get('project_selection')).toBe('true');
+        expect(authorize.searchParams.has('project_id')).toBe(false);
+    });
+
+    it.each([
         { reason: 'the page has its own choice', offerProjectChoice: false },
         { reason: 'the picker is off', picker: false },
         { reason: 'the server does not say it supports it', supported: false },

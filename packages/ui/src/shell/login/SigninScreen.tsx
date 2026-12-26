@@ -276,6 +276,8 @@ function SigninScreenImpl({
         const { projectSelection } = authError;
         content = (
             <SignInProjectStep
+                // Another user can sign in while it is open: what the first one selected must not stay.
+                key={JSON.stringify(projectSelection)}
                 selection={projectSelection}
                 requestedAccountId={authError.accountId}
                 requestedScope={
