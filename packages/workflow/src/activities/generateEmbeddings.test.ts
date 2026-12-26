@@ -105,10 +105,7 @@ describe('generateEmbeddings', () => {
             status: 'completed',
             len: 3,
         });
-        expect(client.objects.retrieve).toHaveBeenCalledWith(
-            document.id,
-            '+text +parts +embeddings +tokens +properties',
-        );
+        expect(client.objects.retrieve).toHaveBeenCalledWith(document.id, '+text +embeddings +tokens +properties');
         expect(client.environments.embeddings).toHaveBeenCalledWith('test-environment', {
             embedding_type: SupportedEmbeddingTypes.properties,
             inputs: [{ type: 'text', text: JSON.stringify(document.properties) }],
