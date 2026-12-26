@@ -35,6 +35,7 @@ import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from 
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
+import { PendingPromptContext, useIsProposalPaused } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
@@ -73,6 +74,7 @@ import {
     getAnsweredRequestInputKeys,
     getAnsweredToolApprovalRequestInputKeys,
     getHiddenToolApprovalAnswerKeys,
+    getPendingPromptTimestamp,
     getPendingRequestInputMessage,
     getRequestInputDisplayText,
     getRequestInputMessageKey,
@@ -85,6 +87,7 @@ import {
     isToolApprovalRequestInput,
     isToolApprovalRequestInputHidden,
     type RequestInputMessageWithUx,
+    sendProposalResponse,
     sendRequestInputResponse,
 } from './requestInputMessages';
 import {
@@ -525,8 +528,14 @@ const SummaryMessage = React.memo(function SummaryMessage({
     feedbackAgentRunId,
 }: SummaryMessageProps) {
     const { router } = useRouterContext();
-    const handleProposalSelect = useCallback((optionId: string) => onSendMessage?.(optionId), [onSendMessage]);
-    const handleProposalSubmit = useCallback((text: string) => onSendMessage?.(text), [onSendMessage]);
+    const isProposalPaused = useIsProposalPaused(message);
+    const respondToProposal = useMemo(
+        () =>
+            onSendMessage && !isProposalPaused
+                ? (response: string) => sendProposalResponse(onSendMessage, message, response)
+                : undefined,
+        [onSendMessage, isProposalPaused, message],
+    );
     const content =
         message.type === AgentMessageType.REQUEST_INPUT ? getRequestInputDisplayText(message) : getMessageText(message);
     const workstreamLaunchDetails = getWorkstreamLaunchDetails(message) ?? getWorkstreamActivityDetails(message);
@@ -674,8 +683,8 @@ const SummaryMessage = React.memo(function SummaryMessage({
                     <MarkdownRenderer
                         artifactRunId={runId}
                         onArtifactOpen={onOpenArtifact}
-                        onProposalSelect={handleProposalSelect}
-                        onProposalSubmit={handleProposalSubmit}
+                        onProposalSelect={respondToProposal}
+                        onProposalSubmit={respondToProposal}
                         components={markdownComponents}
                     >
                         {displayContent}
@@ -2693,6 +2702,10 @@ function AllMessagesMixedComponent({
         const pendingRequestInput = getPendingRequestInputMessage(workstreamMessages);
         return pendingRequestInput ? getRequestInputMessageKey(pendingRequestInput) : undefined;
     }, [workstreamMessages, renderRequestInputControls]);
+    const pendingPromptTimestamp = React.useMemo(
+        () => getPendingPromptTimestamp(workstreamMessages),
+        [workstreamMessages],
+    );
     const shouldHideRequestInputMessage = React.useCallback(
         (message: AgentMessage) =>
             message.type === AgentMessageType.REQUEST_INPUT &&
@@ -3267,7 +3280,7 @@ function AllMessagesMixedComponent({
         agentRunId,
     ]);
 
-    return (
+    const conversation = (
         <div
             ref={containerRef}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable message log needs to accept keyboard focus for arrow-key navigation
@@ -3446,6 +3459,7 @@ function AllMessagesMixedComponent({
             )}
         </div>
     );
+    return <PendingPromptContext.Provider value={pendingPromptTimestamp}>{conversation}</PendingPromptContext.Provider>;
 }
 
 const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, current: AgentMessage): boolean => {
