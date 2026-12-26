@@ -225,8 +225,12 @@ export function UserSessionProvider({
             session.setSession = setSession;
             const initialize = usesGatewaySession()
                 ? session.loginGatewaySession()
-                : getAppOAuthToken().then((token) =>
-                      session.login(token, { loadOnboardingStatus, authMethod: 'oauth' }),
+                : getAppOAuthToken(false, { offerProjectChoice }).then((token) =>
+                      session.login(token, {
+                          loadOnboardingStatus,
+                          rememberScope: !Env.projectPicker || offerProjectChoice,
+                          authMethod: 'oauth',
+                      }),
                   );
             void initialize
                 .then(() => {

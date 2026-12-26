@@ -6701,6 +6701,7 @@ export type OAuthAuthorizationServerMetadata = {
     authorization_response_iss_parameter_supported?: boolean | undefined;
     device_authorization_endpoint?: string | undefined;
     prompt_values_supported?: string[] | undefined;
+    project_selection_supported?: boolean | undefined;
 };
 export type OAuthClientDisplayMetadata = {
     client_uri?: string | undefined;
@@ -6720,6 +6721,7 @@ export type OAuthAuthorizeQuery = {
     account_id?: string | undefined;
     project_id?: string | undefined;
     prompt?: string | undefined;
+    project_selection?: 'true' | undefined;
 };
 export type CreateOAuthAuthorizationRequestPayload = {
     response_type: OAuthResponseType;
@@ -6733,6 +6735,7 @@ export type CreateOAuthAuthorizationRequestPayload = {
     account_id?: string | undefined;
     project_id?: string | undefined;
     prompt?: string | undefined;
+    project_selection?: 'true' | undefined;
 };
 export type OAuthAuthorizationRequest = {
     request_id: string;

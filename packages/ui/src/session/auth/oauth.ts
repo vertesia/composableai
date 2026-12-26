@@ -1,9 +1,20 @@
-import { type AuthTokenPayload, REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE } from '@vertesia/common';
+import {
+    type AuthTokenPayload,
+    PROJECT_SELECTION_REQUIRED_ERROR_CODE,
+    type ProjectSelection,
+    REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE,
+} from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { jwtDecode } from 'jwt-decode';
-import { forgetRejectedScopeSelection, resolveAuthSelection, type ScopeSelection } from '../scopeSelection';
+import {
+    claimScopeSelections,
+    forgetRejectedScopeSelection,
+    resolveAuthSelection,
+    type ScopeSelection,
+} from '../scopeSelection';
 import { markCentralAuthRoundTripStarted } from './authRoundTrip';
 import { verifyAuthState } from './authState';
+import { ProjectSelectionRequiredError, RequestedScopeUnavailableError } from './errors';
 import { usesGatewaySession } from './gateway';
 import { isStsTokenIssuer } from './tokenIssuer';
 import { isLoopbackHostname } from './vertesiaHosts';
@@ -12,6 +23,11 @@ const TRANSACTION_KEY = 'vertesia.oauth.transaction';
 const TOKEN_KEY = 'vertesia.oauth.access';
 const MAX_TRANSACTION_AGE = 10 * 60_000;
 let pending: Promise<string> | undefined;
+// Whether the page may ask the user to choose a project (`Env.projectPicker`), as its last login request said.
+let offerProjectChoice = true;
+// Set when this page load ended with a project to choose. A new login would end the same way, so none starts until the
+// choice, or a sign-out, loads the page again.
+let projectChoiceError: Error | undefined;
 // Long-lived credentials never enter browser storage. A reload resumes via the broker when access expires.
 let refreshSession:
     | {
@@ -77,12 +93,40 @@ interface Transaction {
     target: string;
     rememberedScope?: ScopeSelection;
     retryScope?: ScopeSelection;
+    /** The account and project sent, when the authorization server was asked to refuse rather than open another. */
+    projectChoice?: ScopeSelection;
     /**
      * What discovery resolved when the login started, so the callback can exchange the code without discovering
      * again. `resource` here is the audience actually requested (the configured one, else the issuer), unlike the
      * top-level `resource`, which is only the configured one. Absent in transactions started by older SDK versions.
      */
     discovered?: { tokenEndpoint: string; revocationEndpoint?: string; resource: string };
+}
+
+/** The refusal of a code whose sign-in opened no project, because the user has to choose one. */
+async function readProjectChoiceError(
+    response: Response,
+    { accountId, projectId }: ScopeSelection,
+): Promise<Error | undefined> {
+    const body: { error?: string; error_description?: string; project_selection?: ProjectSelection } | undefined =
+        await response.json().catch(() => undefined);
+    const selection = body?.project_selection;
+    if (!selection) return undefined;
+    const stsUrl = Env.endpoints.sts;
+    if (body.error === PROJECT_SELECTION_REQUIRED_ERROR_CODE) {
+        return new ProjectSelectionRequiredError(stsUrl, selection, accountId, body.error_description);
+    }
+    if (body.error !== REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE) return undefined;
+    // Refused once: do not request it again from this browser's memory.
+    if (accountId) forgetRejectedScopeSelection(accountId, projectId);
+    return new RequestedScopeUnavailableError(
+        stsUrl,
+        accountId,
+        projectId,
+        body.error_description,
+        undefined,
+        selection,
+    );
 }
 
 interface ClientDocument {
@@ -110,6 +154,7 @@ export function clearAppOAuth(): void {
 
 /** Public-client PKCE for independently hosted apps. No Firebase identity token or client secret. */
 async function acquireToken(forceRefresh = false): Promise<string> {
+    if (projectChoiceError && offerProjectChoice) throw projectChoiceError;
     const config = Env.oauth;
     if (!config) throw new Error('Application OAuth is not configured');
     const clientId = config.clientId.trim();
@@ -214,6 +259,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
     let authorize: URL | undefined;
     let tokenEndpoint: URL;
     let revocationEndpoint: string | undefined;
+    let choosesProject = false;
     let resource: string;
     if (known) {
         tokenEndpoint = validatedEndpointUrl(known.tokenEndpoint);
@@ -235,6 +281,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
             authorization_endpoint: string;
             token_endpoint: string;
             revocation_endpoint?: string;
+            project_selection_supported?: boolean;
         } = await discovery.json();
         if (metadata.issuer.replace(/\/+$/, '') !== issuer) throw new Error('OAuth issuer mismatch');
         authorize = validatedEndpointUrl(metadata.authorization_endpoint);
@@ -243,6 +290,8 @@ async function acquireToken(forceRefresh = false): Promise<string> {
             metadata.revocation_endpoint === undefined
                 ? undefined
                 : validatedEndpointUrl(metadata.revocation_endpoint).toString();
+        // An older server may refuse the parameter, so only ask one that says it knows it.
+        choosesProject = Env.projectPicker && offerProjectChoice && metadata.project_selection_supported === true;
         resource = configuredResource ?? new URL(metadata.issuer).toString();
     }
     if (refreshCredential) {
@@ -312,7 +361,18 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                 code_verifier: transaction.verifier,
             }),
         });
-        if (!response.ok) throw new Error(`OAuth code exchange failed (${response.status})`);
+        const target = new URL(transaction.target);
+        if (target.origin !== window.location.origin) throw new Error('Invalid OAuth return target');
+        if (target.pathname === '/auth/callback') target.pathname = '/';
+        if (!response.ok) {
+            const choice = transaction.projectChoice;
+            projectChoiceError = choice && (await readProjectChoiceError(response, choice));
+            if (!projectChoiceError) throw new Error(`OAuth code exchange failed (${response.status})`);
+            // The page the user asked for goes back in the address, without the used code.
+            clearAppOAuth();
+            window.history.replaceState(window.history.state, '', target);
+            throw projectChoiceError;
+        }
         const grant: { access_token?: string; token_type?: string; refresh_token?: string } = await response.json();
         if (!grant.access_token || grant.token_type?.toLowerCase() !== 'bearer') throw new Error('Invalid OAuth grant');
         const claims = jwtDecode<AuthTokenPayload & { client_id?: string }>(grant.access_token);
@@ -322,6 +382,18 @@ async function acquireToken(forceRefresh = false): Promise<string> {
             claims.exp <= Date.now() / 1000
         ) {
             throw new Error('OAuth grant does not match this application');
+        }
+        if (transaction.projectChoice) {
+            claimScopeSelections(claims.sub);
+            const own = resolveAuthSelection(target);
+            const sent = transaction.projectChoice;
+            if (own.accountId !== sent.accountId || own.projectId !== sent.projectId) {
+                // The project came from what another user left in this browser. That is dropped now, so ask again with
+                // what this user requested.
+                clearAppOAuth();
+                window.history.replaceState(window.history.state, '', target);
+                return acquireToken();
+            }
         }
         sessionStorage.setItem(
             TOKEN_KEY,
@@ -343,13 +415,10 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                       revocationEndpoint,
                   }
                 : undefined;
-        const target = new URL(transaction.target);
-        if (target.origin !== window.location.origin) throw new Error('Invalid OAuth return target');
         if (claims.account?.id) target.searchParams.set('a', claims.account.id);
         else target.searchParams.delete('a');
         if (claims.project?.id) target.searchParams.set('p', claims.project.id);
         else target.searchParams.delete('p');
-        if (target.pathname === '/auth/callback') target.pathname = '/';
         window.history.replaceState(window.history.state, '', target);
         return grant.access_token;
     }
@@ -387,6 +456,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                 ? { accountId, projectId }
                 : undefined,
         retryScope: explicitScope?.accountId ? { accountId: explicitScope.accountId } : undefined,
+        projectChoice: choosesProject ? { accountId, projectId } : undefined,
         created: Date.now(),
         discovered: { tokenEndpoint: tokenEndpoint.toString(), revocationEndpoint, resource },
     };
@@ -409,13 +479,23 @@ async function acquireToken(forceRefresh = false): Promise<string> {
     }
     if (accountId) authorize.searchParams.set('account_id', accountId);
     if (projectId) authorize.searchParams.set('project_id', projectId);
+    if (choosesProject) authorize.searchParams.set('project_selection', 'true');
     sessionStorage.setItem(TRANSACTION_KEY, JSON.stringify(next));
     markCentralAuthRoundTripStarted();
     window.location.replace(authorize.toString());
     return new Promise(() => {});
 }
 
-export function getAppOAuthToken(forceRefresh = false): Promise<string> {
+export interface AppOAuthLoginOptions {
+    /**
+     * Whether a login may ask the user to choose a project when `Env.projectPicker` is on. Off on a page that has its
+     * own project choice. Later calls of the page keep the last value.
+     */
+    offerProjectChoice?: boolean;
+}
+
+export function getAppOAuthToken(forceRefresh = false, options: AppOAuthLoginOptions = {}): Promise<string> {
+    offerProjectChoice = options.offerProjectChoice ?? offerProjectChoice;
     pending ??= acquireToken(forceRefresh).finally(() => {
         pending = undefined;
     });

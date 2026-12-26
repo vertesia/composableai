@@ -9628,6 +9628,10 @@
         "items": {
           "type": "string"
         }
+      },
+      "project_selection_supported": {
+        "type": "boolean",
+        "description": "Whether authorization requests accept `project_selection`. A server that does not say so may refuse the parameter."
       }
     },
     "required": [
@@ -9697,6 +9701,11 @@
       "prompt": {
         "type": "string",
         "description": "OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value."
+      },
+      "project_selection": {
+        "type": "string",
+        "const": "true",
+        "description": "The first-party client can ask the user to choose a project. When the requested account or project is not available, or several projects are and none was requested, the token endpoint then refuses the authorization code with `requested_scope_unavailable` or `project_selection_required`, and returns the choices in `project_selection`, instead of opening another project."
       }
     },
     "required": [
@@ -9745,6 +9754,11 @@
       "prompt": {
         "type": "string",
         "description": "OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value."
+      },
+      "project_selection": {
+        "type": "string",
+        "const": "true",
+        "description": "The first-party client can ask the user to choose a project. When the requested account or project is not available, or several projects are and none was requested, the token endpoint then refuses the authorization code with `requested_scope_unavailable` or `project_selection_required`, and returns the choices in `project_selection`, instead of opening another project."
       }
     },
     "required": [

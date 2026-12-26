@@ -40,7 +40,8 @@ export interface EnvProps {
     allowLegacyIframeAuth?: boolean;
     /**
      * Ask the user to choose a project when the one to open is unavailable or not decided, instead of opening the
-     * newest one. Also remembers the last project per user. Applies to the application's own sign-in page.
+     * newest one. Also remembers the last project per user. Applies to the application's own sign-in page
+     * and to its OAuth sign-in (`oauth`).
      */
     projectPicker?: boolean;
     /** Public OAuth client for independently hosted apps; ignored inside Studio or a gateway session. */
