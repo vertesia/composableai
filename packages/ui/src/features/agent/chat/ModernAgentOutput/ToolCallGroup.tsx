@@ -16,7 +16,7 @@ import { useImageLightbox } from '../ImageLightbox';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
 import { ResourceChipList } from './ResourceChip';
 import { getListedToolDetails } from './toolDetailFields.js';
-import { isToolOutcomeUnknown } from './toolOutcome.js';
+import { getToolNotRunLabel, getToolNotRunReason, isToolOutcomeUnknown, isToolRefused } from './toolOutcome.js';
 import type { ToolExecutionStatus } from './utils';
 
 interface ToolProgressDetail {
@@ -101,9 +101,16 @@ function statusBadgeClass(status?: ToolExecutionStatus): string {
 
 const STATUS_BADGE_CLASS = 'text-[10px] px-1.5 py-0.5 rounded-md border font-medium';
 
-/** Shown on a closed row too: the user may have to check what the call did. */
+/** Shown on a closed row too: the user may have to check what the call did, or see that it did not run. */
 function ToolOutcomeBadge({ details }: { details: Record<string, unknown> | undefined }) {
     const { t } = useUITranslation();
+    const notRunReason = getToolNotRunReason(details);
+    if (notRunReason) {
+        const color = isToolRefused(notRunReason)
+            ? statusBadgeClass('error')
+            : 'bg-muted text-foreground border-border';
+        return <span className={cn(STATUS_BADGE_CLASS, 'shrink-0', color)}>{getToolNotRunLabel(notRunReason, t)}</span>;
+    }
     if (!isToolOutcomeUnknown(details)) return null;
     return (
         <span className={cn(STATUS_BADGE_CLASS, 'shrink-0', statusBadgeClass('warning'))}>
@@ -114,7 +121,7 @@ function ToolOutcomeBadge({ details }: { details: Record<string, unknown> | unde
 
 /** The outcome of a call when it has one to tell, else its status. */
 function ToolStatusBadge({ details }: { details: Record<string, unknown> | undefined }) {
-    if (isToolOutcomeUnknown(details)) return <ToolOutcomeBadge details={details} />;
+    if (isToolOutcomeUnknown(details) || getToolNotRunReason(details)) return <ToolOutcomeBadge details={details} />;
     const status = details?.tool_status as ToolExecutionStatus | undefined;
     if (!status) return null;
     return <span className={cn(STATUS_BADGE_CLASS, statusBadgeClass(status))}>{status}</span>;

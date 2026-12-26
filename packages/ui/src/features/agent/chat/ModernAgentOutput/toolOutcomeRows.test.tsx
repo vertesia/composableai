@@ -28,7 +28,12 @@ function call(timestamp: number, message: string, details: Record<string, unknow
 }
 
 /** Renders one call, then opens its row's surroundings: the sliding view folds the work of a finished run. */
-function renderCall(viewMode: AgentConversationViewMode, final: Record<string, unknown>, started = {}) {
+function renderCall(
+    viewMode: AgentConversationViewMode,
+    final: Record<string, unknown>,
+    started: Record<string, unknown> = {},
+    between: AgentMessage[] = [],
+) {
     const bottomRef = React.createRef<HTMLDivElement>() as React.RefObject<HTMLDivElement>;
     const session = new UserSession({ files: {} } as unknown as VertesiaClient);
     render(
@@ -42,6 +47,7 @@ function renderCall(viewMode: AgentConversationViewMode, final: Record<string, u
                             message_to_human: 'Sending the invoice',
                             ...started,
                         }),
+                        ...between,
                         call(2_000, 'The final message', { tool_status: 'error', tool_event: 'failed', ...final }),
                     ]}
                     bottomRef={bottomRef}
@@ -89,4 +95,49 @@ describe('a call whose reply was lost', () => {
         expect(screen.queryByText('Outcome unknown')).toBeNull();
         expect(screen.queryByText(UNKNOWN_HELP)).toBeNull();
     });
+});
+
+describe('a call that did not run', () => {
+    const REASONS: [label: string, details: Record<string, unknown>][] = [
+        ['Declined by user', { approval_decision: 'denied', approval_origin: 'user_denied' }],
+        ['Declined by user', { approval_decision: 'denied_with_feedback', approval_origin: 'user_denied' }],
+        ['Denied by reviewer', { approval_decision: 'reviewer_denied', approval_origin: 'reviewer_denied' }],
+        ['Approval timed out', { approval_decision: 'timeout', approval_origin: 'timeout' }],
+        ['Interrupted by a new message', { approval_decision: 'denied', approval_origin: 'user_interrupted' }],
+        ['Not allowed in this run', { approval_origin: 'unattended_denied' }],
+        ['Cancelled: another action was not approved', { approval_decision: 'cancelled_after_denial' }],
+    ];
+
+    it.each(REASONS)('says why in the sliding view: %s', (label, details) => {
+        renderCall('sliding', details);
+
+        expect(screen.getByText(label)).not.toBeNull();
+    });
+
+    it.each(REASONS)('says why in the stacked view, open or closed, instead of "error": %s', (label, details) => {
+        renderCall('stacked', details);
+        expect(screen.getByText(label)).not.toBeNull();
+
+        fireEvent.click(screen.getByText('Sending the invoice'));
+
+        expect(screen.getByText(label)).not.toBeNull();
+        expect(screen.queryByText('error')).toBeNull();
+    });
+});
+
+it('does not show an approval that was no longer needed as a refusal', () => {
+    renderCall('sliding', { tool_status: 'completed', tool_event: 'completed' }, {}, [
+        {
+            ...call(1_500, 'Approval is no longer required for Send Invoice.', {}),
+            type: AgentMessageType.UPDATE,
+            details: {
+                request_id: 'call-1',
+                approval_decision: 'auto_approved',
+                approval_release_reason: 'approval_mode_change',
+                approval_request: { tool_name: 'send_invoice', tool_title: 'Send Invoice' },
+            },
+        },
+    ]);
+
+    expect(screen.getByText('Approved without asking').className).not.toContain('destructive');
 });
