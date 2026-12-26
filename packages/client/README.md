@@ -81,7 +81,7 @@ a browser-standard `AbortSignal`, so it behaves the same in the browser and in N
 
 ```typescript
 // A 60s default for every request on this client.
-const client = new VertesiaClient({ site: "api.vertesia.io", apikey: "sk-***", timeout: 60_000 });
+const client = new VertesiaClient({ site: "api.us1.vertesia.io", apikey: "sk-***", timeout: 60_000 });
 
 // Change (or disable) it later.
 client.withTimeout(30_000);
