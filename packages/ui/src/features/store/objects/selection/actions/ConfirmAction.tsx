@@ -1,4 +1,4 @@
-import { ConfirmModal } from '@vertesia/ui/core';
+import { ConfirmModal, MessageBox } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useCallback, useState } from 'react';
 import { type ObjectsActionCallback, useObjectsActionCallback } from '../ObjectsActionHooks';
@@ -7,6 +7,8 @@ import type { ObjectsActionParams, ObjectsActionSpec } from '../ObjectsActionSpe
 interface ObjectsActionComponentProps {
     action: ObjectsActionSpec;
     callback: ObjectsActionCallback;
+    /** Consequence of the action that is easy to miss, shown under the confirmation text. */
+    warning?: string;
     children?: React.ReactNode;
 }
 /**
@@ -15,7 +17,7 @@ interface ObjectsActionComponentProps {
  * @param param0
  * @returns
  */
-export default function ConfirmAction({ action, callback, children }: ObjectsActionComponentProps) {
+export default function ConfirmAction({ action, callback, warning, children }: ObjectsActionComponentProps) {
     const { t } = useUITranslation();
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const confirmationText = action.confirmationText || `Are you sure you want to ${action.name}?`;
@@ -46,7 +48,18 @@ export default function ConfirmAction({ action, callback, children }: ObjectsAct
                 onConfirm={onConfirm}
                 onCancel={() => setShowConfirmModal(false)}
                 title={t('store.actions.areYouSure')}
-                content={confirmationText}
+                content={
+                    warning ? (
+                        <>
+                            <p>{confirmationText}</p>
+                            <MessageBox status="warning" className="not-prose">
+                                {warning}
+                            </MessageBox>
+                        </>
+                    ) : (
+                        confirmationText
+                    )
+                }
                 isOpen={showConfirmModal}
             />
         </>
