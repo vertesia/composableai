@@ -109,7 +109,13 @@ import {
 import { splitStreamingMarkdownBlocks } from './streamingMarkdownBlocks';
 import ToolCallGroup, { type ToolCallGroupClassNames } from './ToolCallGroup';
 import { getListedToolDetails } from './toolDetailFields.js';
-import { isToolOutcomeUnknown } from './toolOutcome.js';
+import {
+    getToolNotRunLabel,
+    getToolNotRunReason,
+    isToolOutcomeUnknown,
+    isToolRefused,
+    type ToolNotRunReason,
+} from './toolOutcome.js';
 import {
     DONE_STATES,
     filterMessagesForActiveWorkstream,
@@ -920,7 +926,9 @@ interface SummaryToolDetailItem {
     startedAt?: number | string;
     finishedAt?: number | string;
     status?: ToolExecutionStatus;
-    decisionText?: string;
+    notRunReason?: ToolNotRunReason;
+    /** The agent stopped waiting for the approval of a call, which then ran. */
+    approvalReleased: boolean;
     outcomeUnknown: boolean;
     resources: AgentResourceReference[];
     workflowRunId?: string;
@@ -1073,59 +1081,6 @@ function getToolTarget(details: Record<string, unknown>): string | undefined {
     return undefined;
 }
 
-/**
- * An approval decision that stopped the tool from running — a denial, a timeout, or a cancellation
- * — as opposed to one that released it. Unknown decisions count as blocking: every decision the
- * agent has ever emitted except `auto_approved` is one, so that is the safer default.
- */
-function isBlockingApprovalDecision(decision: unknown): boolean {
-    return typeof decision === 'string' && decision !== 'auto_approved';
-}
-
-function getApprovalDecisionLabel(
-    { approval_decision: decision, approval_origin: origin }: Record<string, unknown>,
-    toolLabel: string,
-): string | undefined {
-    if (origin === 'user_interrupted') return `A new message came before the approval of ${toolLabel}.`;
-    switch (decision) {
-        case 'denied':
-        case 'denied_with_feedback':
-            return `User declined to use ${toolLabel}.`;
-        case 'timeout':
-            return `Approval timed out for ${toolLabel}.`;
-        case 'reviewer_denied':
-            return `Approval reviewer denied ${toolLabel}.`;
-        case 'cancelled_after_denial':
-            return `Cancelled ${toolLabel} after another tool was denied.`;
-        case 'auto_approved':
-            return `Approval no longer required for ${toolLabel}.`;
-        default:
-            return undefined;
-    }
-}
-
-function getApprovalDecisionStatusText({
-    approval_decision: decision,
-    approval_origin: origin,
-}: Record<string, unknown>): string | undefined {
-    if (origin === 'user_interrupted') return 'Interrupted by a new message';
-    switch (decision) {
-        case 'denied':
-        case 'denied_with_feedback':
-            return 'Declined by user';
-        case 'timeout':
-            return 'Approval timed out';
-        case 'reviewer_denied':
-            return 'Denied by reviewer';
-        case 'cancelled_after_denial':
-            return 'Cancelled after denial';
-        case 'auto_approved':
-            return 'Approved without asking';
-        default:
-            return undefined;
-    }
-}
-
 function getToolApprovalRecord(message: AgentMessage): Record<string, unknown> | undefined {
     const details = getDetailsRecord(message);
     const toolApproval = details.tool_approval;
@@ -1203,9 +1158,7 @@ function buildSyntheticToolApprovalDecisionMessages(
             timestamp: responseMessage.timestamp ?? message.timestamp,
             workflow_run_id: responseMessage.workflow_run_id || message.workflow_run_id,
             type: AgentMessageType.THOUGHT,
-            message:
-                getApprovalDecisionLabel({ approval_decision: 'denied' }, toolLabel) ??
-                `User declined to use ${toolLabel}.`,
+            message: `User declined to use ${toolLabel}.`,
             workstream_id: workstreamId,
             details: {
                 event_class: 'activity',
@@ -1361,7 +1314,7 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
     addSection(
         'Output',
         ['output', 'stdout', 'result', 'results', 'content', 'result_summary', 'observation', 'display_message'],
-        isBlockingApprovalDecision(details.approval_decision) ? 'error' : undefined,
+        getToolNotRunReason(details) ? 'error' : undefined,
     );
     addSection('Files', ['files', 'outputFiles']);
     addSection('Error', ['error', 'stderr'], 'error');
@@ -1386,8 +1339,10 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
     const target = getToolTarget(details);
     const command = typeof details.command === 'string' && details.command.trim() ? details.command.trim() : undefined;
     const fallbackTitle = toolNames[0] ? humanizeIdentifier(toolNames[0]) : getReadableToolLabel(message);
-    const approvalDecisionTitle = getApprovalDecisionLabel(details, fallbackTitle);
-    const decisionText = getApprovalDecisionStatusText(details);
+    const notRunReason = getToolNotRunReason(details);
+    const approvalReleased = details.approval_decision === 'auto_approved';
+    // The badge says it all, except for a call that was not allowed: the text says why.
+    const isTextInBadge = approvalReleased || (notRunReason !== undefined && notRunReason !== 'not_allowed');
     const messageToHuman =
         typeof details.message_to_human === 'string' && details.message_to_human.trim()
             ? details.message_to_human.trim()
@@ -1396,10 +1351,10 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         kind === 'think'
             ? text || fallbackTitle
             : kind === 'command'
-              ? compactInlineText(messageToHuman || (!approvalDecisionTitle ? text : '') || command || fallbackTitle)
-              : compactInlineText(messageToHuman || target || (!approvalDecisionTitle ? text : '') || fallbackTitle);
+              ? compactInlineText(messageToHuman || (!isTextInBadge ? text : '') || command || fallbackTitle)
+              : compactInlineText(messageToHuman || target || (!isTextInBadge ? text : '') || fallbackTitle);
     const normalizedText = text ? (kind === 'think' ? text : compactInlineText(text, 420)) : undefined;
-    const shouldShowText = normalizedText && normalizedText !== title && !approvalDecisionTitle;
+    const shouldShowText = normalizedText && normalizedText !== title && !isTextInBadge;
 
     if (!title && !shouldShowText) return undefined;
 
@@ -1414,8 +1369,9 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         toolName: getUniqueToolName(details),
         startedAt: getTimestampDetail(details[SUMMARY_TOOL_STARTED_AT_DETAIL_KEY]) ?? message.timestamp,
         finishedAt: getTimestampDetail(details[SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY]) ?? message.timestamp,
-        status: approvalDecisionTitle ? 'error' : (details.tool_status as ToolExecutionStatus | undefined),
-        decisionText,
+        status: details.tool_status as ToolExecutionStatus | undefined,
+        notRunReason,
+        approvalReleased,
         outcomeUnknown: isToolOutcomeUnknown(details),
         resources: getResourcesFromMessage(message),
         workflowRunId: message.workflow_run_id,
@@ -1447,36 +1403,26 @@ function getToolIdentity(details: Record<string, unknown>): string | undefined {
     return undefined;
 }
 
+/** The activity groups that hold several calls: each one gets its own row. */
 function getSplitActivityGroups(messages: AgentMessage[]): Set<string> {
-    const startedToolIdentities = new Map<string, Set<string>>();
-    const approvalDecisionToolIdentities = new Map<string, Set<string>>();
-
-    const addIdentity = (
-        groups: Map<string, Set<string>>,
-        activityGroupId: string | undefined,
-        toolIdentity: string | undefined,
-    ) => {
-        if (!activityGroupId || !toolIdentity) return;
-        const identities = groups.get(activityGroupId) ?? new Set<string>();
-        identities.add(toolIdentity);
-        groups.set(activityGroupId, identities);
-    };
+    const toolIdentitiesByGroup = new Map<string, Set<string>>();
 
     for (const message of messages) {
         const details = getDetailsRecord(message);
         const activityGroupId = getActivityGroupIdentity(details);
         const toolIdentity = getToolIdentity(details);
+        if (!activityGroupId || !toolIdentity) continue;
 
-        if (details.tool_event === 'started') {
-            addIdentity(startedToolIdentities, activityGroupId, toolIdentity);
-        }
-        if (typeof details.approval_decision === 'string') {
-            addIdentity(approvalDecisionToolIdentities, activityGroupId, toolIdentity);
+        // A call that was refused, or that sent no progress text, shows no start.
+        if (typeof details.tool_event === 'string' || typeof details.approval_decision === 'string') {
+            const identities = toolIdentitiesByGroup.get(activityGroupId) ?? new Set<string>();
+            identities.add(toolIdentity);
+            toolIdentitiesByGroup.set(activityGroupId, identities);
         }
     }
 
     return new Set(
-        [...startedToolIdentities.entries(), ...approvalDecisionToolIdentities.entries()]
+        [...toolIdentitiesByGroup]
             .filter(([, identities]) => identities.size > 1)
             .map(([activityGroupId]) => activityGroupId),
     );
@@ -1601,7 +1547,7 @@ function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetai
     mergeSummaryToolMessages(messages).forEach((message, index) => {
         const item = buildSummaryToolDetailItem(message, index);
         if (!item) return;
-        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}`;
+        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);
@@ -1868,7 +1814,7 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
 
 function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
     const { t } = useUITranslation();
-    const isDecision = Boolean(item.decisionText);
+    const isDecision = item.notRunReason !== undefined;
     const isAttention = !isDecision && (item.status === 'error' || item.status === 'warning');
     const hasMetadata = getToolDetailMetadata(item).length > 0;
     const hasDetails = Boolean(item.command || item.text || item.sections.length || hasMetadata);
@@ -1896,11 +1842,22 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
         />
     );
 
-    const outcomeBadge = item.outcomeUnknown ? (
-        <Badge variant="attention" className="ms-2 rounded-full">
-            {t('agent.toolOutcome.unknown')}
-        </Badge>
-    ) : null;
+    let outcomeBadge: React.ReactNode = null;
+    if (item.outcomeUnknown) {
+        outcomeBadge = (
+            <Badge variant="attention" className="ms-2 rounded-full">
+                {t('agent.toolOutcome.unknown')}
+            </Badge>
+        );
+    } else if (item.notRunReason) {
+        outcomeBadge = (
+            <Badge variant={isToolRefused(item.notRunReason) ? 'destructive' : 'default'} className="ms-2 rounded-full">
+                {getToolNotRunLabel(item.notRunReason, t)}
+            </Badge>
+        );
+    } else if (item.approvalReleased) {
+        outcomeBadge = <Badge className="ms-2 rounded-full">{t('agent.toolOutcome.approvalReleased')}</Badge>;
+    }
 
     return (
         <div className="min-w-0">
@@ -1938,11 +1895,6 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
                     {icon}
                     <span className="min-w-0 text-sm text-muted">
                         <span className="wrap-break-word">{item.title}</span>
-                        {item.decisionText ? (
-                            <Badge variant="destructive" className="ms-2 rounded-full shadow-sm shadow-destructive/10">
-                                {item.decisionText}
-                            </Badge>
-                        ) : null}
                         {outcomeBadge}
                     </span>
                     {hasDetails ? chevron : null}

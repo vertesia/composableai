@@ -2055,7 +2055,7 @@ describe('AllMessagesMixed summary view', () => {
                 makeMessage({
                     timestamp: 4_000,
                     type: AgentMessageType.THOUGHT,
-                    message: 'Cancelled Create Document after denial.',
+                    message: 'Cancelled Create Document: another action was not approved.',
                     details: {
                         event_class: 'activity',
                         tool: 'create_document',
@@ -2092,8 +2092,8 @@ describe('AllMessagesMixed summary view', () => {
 
         expect(screen.getByText('Declined by user')).not.toBeNull();
         expect(screen.getAllByText(/japan_news_2026_06_21\.md/).length).toBeGreaterThan(0);
-        expect(screen.getByText('Cancelled after denial')).not.toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: /Create Document.*Cancelled after denial/ }));
+        expect(screen.getByText('Cancelled: another action was not approved')).not.toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Create Document.*another action was not approved/ }));
         expect(screen.getAllByText(/Japan News Headlines/).length).toBeGreaterThan(0);
     });
 
