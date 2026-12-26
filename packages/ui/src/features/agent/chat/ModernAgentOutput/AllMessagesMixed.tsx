@@ -35,6 +35,7 @@ import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from 
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
+import { ConversationMessagesProvider, ProposalMessageProvider } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
@@ -85,6 +86,7 @@ import {
     isToolApprovalRequestInput,
     isToolApprovalRequestInputHidden,
     type RequestInputMessageWithUx,
+    sendProposalResponse,
     sendRequestInputResponse,
 } from './requestInputMessages';
 import {
@@ -525,8 +527,11 @@ const SummaryMessage = React.memo(function SummaryMessage({
     feedbackAgentRunId,
 }: SummaryMessageProps) {
     const { router } = useRouterContext();
-    const handleProposalSelect = useCallback((optionId: string) => onSendMessage?.(optionId), [onSendMessage]);
-    const handleProposalSubmit = useCallback((text: string) => onSendMessage?.(text), [onSendMessage]);
+    // For a code block renderer of the host: the built-in one also names its own fence.
+    const respondToProposal = useCallback(
+        (response: string) => sendProposalResponse(onSendMessage, message, '', response),
+        [onSendMessage, message],
+    );
     const content =
         message.type === AgentMessageType.REQUEST_INPUT ? getRequestInputDisplayText(message) : getMessageText(message);
     const workstreamLaunchDetails = getWorkstreamLaunchDetails(message) ?? getWorkstreamActivityDetails(message);
@@ -671,15 +676,17 @@ const SummaryMessage = React.memo(function SummaryMessage({
                     )}
                     style={{ overflowWrap: 'anywhere' }}
                 >
-                    <MarkdownRenderer
-                        artifactRunId={runId}
-                        onArtifactOpen={onOpenArtifact}
-                        onProposalSelect={handleProposalSelect}
-                        onProposalSubmit={handleProposalSubmit}
-                        components={markdownComponents}
-                    >
-                        {displayContent}
-                    </MarkdownRenderer>
+                    <ProposalMessageProvider message={message} onSendMessage={onSendMessage}>
+                        <MarkdownRenderer
+                            artifactRunId={runId}
+                            onArtifactOpen={onOpenArtifact}
+                            onProposalSelect={respondToProposal}
+                            onProposalSubmit={respondToProposal}
+                            components={markdownComponents}
+                        >
+                            {displayContent}
+                        </MarkdownRenderer>
+                    </ProposalMessageProvider>
                 </div>
             )}
             {feedbackAgentRunId && isAgentMessageRatable(message) && (
@@ -3461,6 +3468,12 @@ const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, curren
     return currTs - prevTs < 2000;
 };
 
-const AllMessagesMixed = React.memo(AllMessagesMixedComponent);
+const AllMessagesMixed = React.memo(function AllMessagesMixed(props: AllMessagesMixedProps) {
+    return (
+        <ConversationMessagesProvider value={props.workstreamSourceMessages ?? props.messages}>
+            <AllMessagesMixedComponent {...props} />
+        </ConversationMessagesProvider>
+    );
+});
 
 export default AllMessagesMixed;

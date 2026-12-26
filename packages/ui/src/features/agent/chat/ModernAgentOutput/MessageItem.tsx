@@ -32,6 +32,7 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { useImageLightbox } from '../ImageLightbox';
+import { ProposalMessageProvider } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
@@ -45,6 +46,7 @@ import { processContentForMarkdown } from './processContentForMarkdown';
 import {
     getToolApprovalResponseMetadata,
     isToolApprovalRequestInput,
+    sendProposalResponse,
     sendRequestInputResponse,
 } from './requestInputMessages';
 import { getWorkstreamId } from './utils';
@@ -458,6 +460,8 @@ function MessageItemComponent({
 
         // Handle string content with markdown - content is already processed
         const runId = message.workflow_run_id;
+        // For a code block renderer of the host: the built-in one also names its own fence.
+        const respondToProposal = (response: string) => sendProposalResponse(onSendMessage, message, '', response);
 
         if (!runId && typeof content === 'string' && content.includes('artifact:')) {
             console.warn('[MessageItem] message contains artifact references but workflow_run_id is missing!', {
@@ -475,15 +479,17 @@ function MessageItemComponent({
                 )}
                 style={{ overflowWrap: 'anywhere' }}
             >
-                <MarkdownRenderer
-                    artifactRunId={runId}
-                    onArtifactOpen={onOpenArtifact}
-                    onProposalSelect={(optionId) => onSendMessage?.(optionId)}
-                    onProposalSubmit={(text) => onSendMessage?.(text)}
-                    components={markdownComponents}
-                >
-                    {content as string}
-                </MarkdownRenderer>
+                <ProposalMessageProvider message={message} onSendMessage={onSendMessage}>
+                    <MarkdownRenderer
+                        artifactRunId={runId}
+                        onArtifactOpen={onOpenArtifact}
+                        onProposalSelect={respondToProposal}
+                        onProposalSubmit={respondToProposal}
+                        components={markdownComponents}
+                    >
+                        {content as string}
+                    </MarkdownRenderer>
+                </ProposalMessageProvider>
             </div>
         );
     };

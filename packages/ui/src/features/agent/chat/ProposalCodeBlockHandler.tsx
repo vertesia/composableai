@@ -6,7 +6,8 @@ import {
     useCodeBlockContext,
 } from '@vertesia/ui/widgets';
 import { useMemo } from 'react';
-import { AskUserWidget, type AskUserWidgetProps } from './AskUserWidget';
+import { type AskUserOption, AskUserWidget, type AskUserWidgetProps } from './AskUserWidget';
+import { useProposalState } from './proposalContext';
 
 interface ProposalOption {
     id?: string;
@@ -33,6 +34,10 @@ interface ProposalSpec {
  */
 export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
     const { onProposalSelect, onProposalSubmit } = useCodeBlockContext();
+    const proposal = useProposalState(code);
+    // Outside a conversation, the host of the markdown handles the answer.
+    const onSelect = proposal?.respond ?? onProposalSelect;
+    const onSubmit = proposal?.respond ?? onProposalSubmit;
 
     const incomplete = useMemo(() => isIncompleteJson(code), [code]);
 
@@ -57,10 +62,13 @@ export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
                           description: opt.description,
                       }))
                     : undefined,
-                allowFreeResponse: spec.allowFreeResponse ?? spec.multiple,
+                allowFreeResponse: spec.allowFreeResponse,
+                multiSelect: spec.multiple,
                 variant: spec.variant,
-                onSelect: onProposalSelect,
-                onSubmit: onProposalSubmit,
+                onSelect,
+                // Joined like the selections of an ask_user prompt.
+                onMultiSelect: (optionIds) => onSubmit?.(optionIds.join(', ')),
+                onSubmit,
             };
 
             if (!props.question || !props.options?.length) {
@@ -71,7 +79,7 @@ export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
         } catch {
             return null;
         }
-    }, [code, onProposalSelect, onProposalSubmit, incomplete]);
+    }, [code, onSelect, onSubmit, incomplete]);
 
     if (incomplete) {
         return <CodeBlockPlaceholder type="proposal" message="Loading options..." />;
@@ -83,7 +91,30 @@ export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
 
     return (
         <CodeBlockErrorBoundary type="proposal" fallbackCode={code}>
-            <AskUserWidget {...widgetProps} />
+            {proposal?.closed ? (
+                <AskUserWidget
+                    question={widgetProps.question}
+                    description={widgetProps.description}
+                    variant={widgetProps.variant}
+                    body={<ClosedOptions options={widgetProps.options ?? []} />}
+                />
+            ) : (
+                <AskUserWidget {...widgetProps} />
+            )}
         </CodeBlockErrorBoundary>
+    );
+}
+
+/** The options of a question that takes no answer any more, to read the conversation back. */
+function ClosedOptions({ options }: { options: AskUserOption[] }) {
+    return (
+        <ul className="not-prose list-disc space-y-1 ps-5 text-sm text-foreground">
+            {options.map((option) => (
+                <li key={option.id}>
+                    {option.label}
+                    {option.description && <span className="block text-muted">{option.description}</span>}
+                </li>
+            ))}
+        </ul>
     );
 }

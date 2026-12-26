@@ -115,7 +115,7 @@ export function isUserStoppedMessage(message: AgentMessage): boolean {
 export const formatRelative = (ts: number | string) =>
     typeof ts === 'number' ? dayjs(ts).fromNow() : dayjs(new Date(ts)).fromNow();
 
-function getTimestampMs(timestamp: number | string): number {
+export function getTimestampMs(timestamp: number | string): number {
     return typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
 }
 
