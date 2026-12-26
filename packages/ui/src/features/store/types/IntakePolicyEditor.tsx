@@ -80,77 +80,42 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
         },
     },
     {
-        key: 'extraction_only',
+        key: 'grounded',
         value: {
-            text_conversion: {
-                enabled: false,
+            opton: {
+                tier: 'auto',
             },
             extraction: {
                 enabled: true,
-                source: 'vision',
-                instructions:
-                    'Extract required fields only. Ignore cover pages, appendices, legal boilerplate, and marketing content.',
-            },
-            rendering_template: '# {{properties.title}}\n\n{{properties.summary}}',
-            embeddings: {
-                text: true,
-                properties: true,
+                grounding: {
+                    enabled: true,
+                    confidence_threshold: 0.8,
+                },
             },
             default_view: 'pdf',
         },
     },
     {
-        key: 'grounded',
+        key: 'extraction_only',
         value: {
+            opton: {
+                tier: 'standard',
+            },
+            text_conversion: {
+                enabled: false,
+            },
             extraction: {
                 enabled: true,
+                instructions:
+                    'Extract required fields only. Ignore cover pages, appendices, legal boilerplate, and marketing content.',
                 grounding: {
                     enabled: true,
-                    use_vision: true,
-                    // Easy tier: Gemini Flash for clean digital / light scans.
-                    config: {
-                        model: 'publishers/google/models/gemini-3.5-flash',
-                        model_options: {
-                            _option_id: 'vertexai-gemini',
-                            max_tokens: 32000,
-                            thinking_level: 'LOW',
-                            temperature: 0,
-                        } as unknown as NonNullable<
-                            import('@vertesia/common').InteractionExecutionConfiguration['model_options']
-                        >,
-                    },
-                    // Hard tier: Gemini Pro when hardness escalates (handwriting, degraded OCR).
-                    hard_config: {
-                        model: 'publishers/google/models/gemini-3.1-pro-preview',
-                        model_options: {
-                            _option_id: 'vertexai-gemini',
-                            max_tokens: 32000,
-                            thinking_level: 'LOW',
-                            temperature: 0,
-                        } as unknown as NonNullable<
-                            import('@vertesia/common').InteractionExecutionConfiguration['model_options']
-                        >,
-                    },
-                    hardness_threshold: 0.5,
-                    min_citation_density: 0.3,
-                    window_pages: 3,
-                    review: {
-                        enabled: true,
-                        // Flash + MEDIUM thinking: strong review quality at flash cost.
-                        config: {
-                            model: 'publishers/google/models/gemini-3.5-flash',
-                            model_options: {
-                                _option_id: 'vertexai-gemini',
-                                thinking_level: 'MEDIUM',
-                                max_tokens: 32000,
-                                temperature: 0,
-                            } as unknown as NonNullable<
-                                import('@vertesia/common').InteractionExecutionConfiguration['model_options']
-                            >,
-                        },
-                        coverage_threshold: 0.2,
-                    },
+                    confidence_threshold: 0.8,
                 },
+            },
+            rendering_template: '# {{properties.title}}\n\n{{properties.summary}}',
+            embeddings: {
+                text: true,
             },
             default_view: 'pdf',
         },
@@ -158,6 +123,9 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
     {
         key: 'visual_first',
         value: {
+            opton: {
+                tier: 'plus',
+            },
             identification: {
                 guidance: 'Presentation decks or visual reports with slides, charts, diagrams, tables, or callouts.',
             },
@@ -167,9 +135,12 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
             },
             extraction: {
                 enabled: true,
-                source: 'auto',
                 instructions:
                     'Use visual evidence when layout, charts, diagrams, or slide structure contain material information.',
+                grounding: {
+                    enabled: true,
+                    confidence_threshold: 0.8,
+                },
             },
             default_view: 'pdf',
         },
@@ -179,12 +150,11 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
         value: {
             text_conversion: {
                 enabled: true,
-                method: 'auto',
+                method: 'basic',
                 instructions: 'Preserve sheet names, headers, row labels, totals, and period columns.',
             },
             extraction: {
                 enabled: true,
-                source: 'text',
                 instructions: 'Extract values from worksheet text. Do not infer values from charts.',
             },
             default_view: 'properties',
@@ -198,7 +168,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
             },
             extraction: {
                 enabled: true,
-                source: 'auto',
                 instructions: 'Analyze available metadata and source evidence without creating a transcript.',
             },
             default_view: 'properties',
@@ -208,6 +177,10 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
         key: 'full_reference',
         value: {
             mode: 'programmatic',
+            opton: {
+                tier: 'auto',
+                sovereign: false,
+            },
             identification: {
                 guidance:
                     'Supplier invoices: billing documents with an invoice number, line items, ' +
@@ -221,55 +194,16 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                 enabled: true,
                 method: 'auto',
                 instructions: 'Keep the commercial terms and totals. Drop boilerplate and legal footers.',
-                output_format: 'markdown',
-                custom: {
-                    interaction: 'my-project:ConvertSpecialDocument',
-                    agent: 'my-project:DocumentConversionAgent',
-                },
             },
             extraction: {
                 enabled: true,
-                source: 'auto',
                 instructions:
                     'Extract totals from the summary block, not from line items. ' +
                     'Amounts include currency. Dates use ISO 8601.',
-                interaction: 'sys:ExtractInformation',
-                verification: {
-                    enabled: false,
-                    model: 'publishers/anthropic/models/claude-sonnet',
-                    environment: 'default',
-                    materiality:
-                        'Amounts, dates, identifiers, and party names are material. Typos in free text are not.',
-                    threshold: 0.85,
-                    max_retries: 1,
-                    on_fail: 'flag',
-                },
                 grounding: {
                     enabled: true,
-                    interaction: 'sys:ExtractInformationGrounded',
-                    max_pages: 20,
-                    force_ocr: false,
-                    use_vision: true,
-                    omit_block_boxes: false,
-                    // Easy / hard extraction models
-                    config: {
-                        model: 'publishers/google/models/gemini-3.5-flash',
-                    },
-                    hard_config: {
-                        model: 'publishers/google/models/gemini-3.1-pro-preview',
-                    },
-                    hardness_threshold: 0.5,
-                    window_pages: 3,
+                    confidence_threshold: 0.8,
                     update_properties: true,
-                    min_citation_density: 0.3,
-                    refresh_ocr: false,
-                    review: {
-                        enabled: true,
-                        config: {
-                            model: 'publishers/google/models/gemini-3.5-flash',
-                        },
-                        coverage_threshold: 0.2,
-                    },
                 },
             },
             rendering_template:
@@ -280,10 +214,9 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
             embeddings: {
                 text: true,
                 image: false,
-                properties: true,
             },
             generate_toc: false,
-            default_view: 'auto',
+            default_view: 'pdf',
         },
     },
 ];
@@ -636,10 +569,7 @@ function createEditorTabs(
 
     return [
         formTab('classification', t('intakePolicy.tab.classification')),
-        formTab('conversion', t('intakePolicy.tab.conversion')),
-        formTab('extraction', t('intakePolicy.tab.extraction')),
-        formTab('grounding', t('intakePolicy.tab.grounding')),
-        formTab('media', t('intakePolicy.tab.media')),
+        formTab('processing', t('intakePolicy.tab.processing')),
         formTab('output', t('intakePolicy.tab.output')),
         {
             name: 'json',
@@ -681,13 +611,21 @@ function createEditorTabs(
 function IntakeSummary({ policy }: { policy: ContentTypeIntakePolicy }) {
     const { t } = useUITranslation();
     const grounding = policy.extraction?.grounding;
+    const optonLabel = policy.opton?.tier
+        ? `${optionLabel(t, policy.opton.tier)}${policy.opton.sovereign ? ` (${t('intakePolicy.field.sovereign')})` : ''}`
+        : policy.opton?.sovereign
+          ? t('intakePolicy.field.sovereign')
+          : t('intakePolicy.option.inherit');
+    const groundingLabel =
+        grounding?.enabled === true && grounding.confidence_threshold !== undefined
+            ? `${enabledLabel(t, true)} (≥${Math.round(grounding.confidence_threshold * 100)}%)`
+            : enabledLabel(t, grounding?.enabled);
     const values = [
+        [t('intakePolicy.summary.opton'), optonLabel],
         [t('intakePolicy.summary.mode'), optionLabel(t, policy.mode)],
         [t('intakePolicy.summary.conversion'), enabledLabel(t, policy.text_conversion?.enabled)],
-        [t('intakePolicy.summary.method'), optionLabel(t, policy.text_conversion?.method)],
-        [t('intakePolicy.summary.source'), optionLabel(t, policy.extraction?.source)],
         [t('intakePolicy.summary.extraction'), enabledLabel(t, policy.extraction?.enabled)],
-        [t('intakePolicy.summary.grounding'), enabledLabel(t, grounding?.enabled)],
+        [t('intakePolicy.summary.grounding'), groundingLabel],
         [t('intakePolicy.summary.defaultView'), optionLabel(t, policy.default_view)],
         [t('intakePolicy.summary.toc'), enabledLabel(t, policy.generate_toc)],
         [
@@ -714,11 +652,10 @@ function IntakeHelp() {
         <aside className="hidden w-80 shrink-0 overflow-y-auto rounded-sm border bg-mixer-muted/20 p-3 text-sm @3xl:block">
             <div className="mb-3 font-semibold">{t('intakePolicy.help.title')}</div>
             <div className="space-y-3 text-muted">
+                <HelpItem label="opton" text={t('intakePolicy.help.section.opton')} />
                 <HelpItem label="identification" text={t('intakePolicy.help.identification')} />
                 <HelpItem label="text_conversion" text={t('intakePolicy.help.textConversion')} />
-                <HelpItem label="extraction.source" text={t('intakePolicy.help.extractionSource')} />
                 <HelpItem label="extraction.grounding" text={t('intakePolicy.help.grounding')} />
-                <HelpItem label="extraction.grounding.review" text={t('intakePolicy.help.review')} />
                 <HelpItem label="rendering_template" text={t('intakePolicy.help.renderingTemplate')} />
                 <HelpItem label="embeddings" text={t('intakePolicy.help.embeddings')} />
                 <HelpItem label="default_view" text={t('intakePolicy.help.defaultView')} />

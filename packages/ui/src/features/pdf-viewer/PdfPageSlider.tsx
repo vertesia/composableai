@@ -384,20 +384,28 @@ export function PdfPageSlider({
                             key={pageNumber}
                             className={clsx('hover:bg-muted rounded-md w-full', compact ? 'p-1' : 'p-2')}
                         >
-                            <Button
-                                variant="unstyled"
-                                size="none"
-                                aria-pressed={isSelected}
-                                aria-label={`Page ${pageNumber}`}
+                            <div
                                 className={clsx(
-                                    'relative border-[2px] cursor-pointer overflow-hidden',
+                                    'relative inline-block border-[2px] overflow-hidden',
                                     isSelected ? 'border-primary' : 'border-border',
                                 )}
-                                onClick={onSelect}
                             >
-                                {pageElement}
-                                {thumbnailWidth !== undefined && renderPageOverlay?.(pageNumber, thumbnailWidth)}
-                            </Button>
+                                <Button
+                                    variant="unstyled"
+                                    size="none"
+                                    aria-pressed={isSelected}
+                                    aria-label={`Page ${pageNumber}`}
+                                    className="block cursor-pointer"
+                                    onClick={onSelect}
+                                >
+                                    {pageElement}
+                                </Button>
+                                {thumbnailWidth !== undefined && (
+                                    <div className="pointer-events-none absolute inset-0">
+                                        {renderPageOverlay?.(pageNumber, thumbnailWidth)}
+                                    </div>
+                                )}
+                            </div>
                             <Center
                                 className={clsx(
                                     'text-muted font-semibold',

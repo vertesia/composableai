@@ -4293,13 +4293,21 @@ interface Checks {
         W.GroundedExtractionVerdict,
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
     >;
+    GroundedFieldProvenance: Same<
+        W.GroundedFieldProvenance,
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldProvenanceSchema>
+    >;
+    GroundedFieldEvidence: Same<
+        W.GroundedFieldEvidence,
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldEvidenceSchema>
+    >;
+    GroundedExtractionField: Same<
+        W.GroundedExtractionField,
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionFieldSchema>
+    >;
     GroundedExtractionRequest: Same<
         W.GroundedExtractionRequest,
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionRequestSchema>
-    >;
-    GroundedAssistantResponse: Same<
-        W.GroundedAssistantResponse,
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedAssistantResponseSchema>
     >;
     GroundedVerificationBreakdown: Same<
         W.GroundedVerificationBreakdown,
@@ -9064,10 +9072,6 @@ interface Checks {
         W.ApiComponentTypes['BulkOperationResponse'],
         z.infer<typeof import('./api-schemas/bulk-operation.js').BulkOperationResponseSchema>
     >;
-    'component:GroundedAssistantResponse': Same<
-        W.ApiComponentTypes['GroundedAssistantResponse'],
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedAssistantResponseSchema>
-    >;
     'component:GroundedExtractionRequest': Same<
         W.ApiComponentTypes['GroundedExtractionRequest'],
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionRequestSchema>
@@ -9079,6 +9083,18 @@ interface Checks {
     'component:GroundedExtractionVerdict': Same<
         W.ApiComponentTypes['GroundedExtractionVerdict'],
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
+    >;
+    'component:GroundedFieldProvenance': Same<
+        W.ApiComponentTypes['GroundedFieldProvenance'],
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldProvenanceSchema>
+    >;
+    'component:GroundedFieldEvidence': Same<
+        W.ApiComponentTypes['GroundedFieldEvidence'],
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldEvidenceSchema>
+    >;
+    'component:GroundedExtractionField': Same<
+        W.ApiComponentTypes['GroundedExtractionField'],
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionFieldSchema>
     >;
     'component:DocProcessorOutputFormat': Same<
         W.ApiComponentTypes['DocProcessorOutputFormat'],
@@ -14097,8 +14113,10 @@ const checks: Checks = {
     ActivityFetchSpec: true,
     WorkflowDefinitionRef: true,
     GroundedExtractionVerdict: true,
+    GroundedFieldProvenance: true,
+    GroundedFieldEvidence: true,
+    GroundedExtractionField: true,
     GroundedExtractionRequest: true,
-    GroundedAssistantResponse: true,
     GroundedVerificationBreakdown: true,
     GroundedExtractionResultResponse: true,
     JsonLogicRule: true,
@@ -15350,10 +15368,12 @@ const checks: Checks = {
     'component:BulkOperationResult': true,
     'component:BulkOperationPayload': true,
     'component:BulkOperationResponse': true,
-    'component:GroundedAssistantResponse': true,
     'component:GroundedExtractionRequest': true,
     'component:GroundedVerificationBreakdown': true,
     'component:GroundedExtractionVerdict': true,
+    'component:GroundedFieldProvenance': true,
+    'component:GroundedFieldEvidence': true,
+    'component:GroundedExtractionField': true,
     'component:DocProcessorOutputFormat': true,
     'component:DocAnalyzerProgressStatus': true,
     'component:DocumentProcessingPhase': true,
@@ -16323,6 +16343,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3378);
+        expect(Object.keys(checks)).toHaveLength(3382);
     });
 });

@@ -465,6 +465,10 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
     const toast = useToast();
     const navigate = useNavigate();
     const { downloadFromContentSource } = useDownloadFile({ client: store, toast });
+    const [focusedSelection, setFocusedSelection] = useState<
+        { objectId: string; location: NonNullable<ContentObjectItem['matched_locations']>[number] } | undefined
+    >(undefined);
+    const focusedLocation = object && focusedSelection?.objectId === object.id ? focusedSelection.location : undefined;
 
     const contentSource = object?.content?.source;
     const title = typeof object?.properties?.title === 'string' ? object.properties.title : object?.name;
@@ -488,11 +492,20 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
             <Divider className="my-2" />
             {object.matched_locations && object.matched_locations.length > 0 && (
                 <div className="pb-2">
-                    <MatchedLocationsBadges locations={object.matched_locations} maxVisible={5} />
+                    <MatchedLocationsBadges
+                        locations={object.matched_locations}
+                        maxVisible={5}
+                        onSelectLocation={(loc) => setFocusedSelection({ objectId: object.id, location: { ...loc } })}
+                    />
                 </div>
             )}
             <div className="pt-2">
-                <ContentOverview key={object.id} object={object as ContentObject} loadText />
+                <ContentOverview
+                    key={object.id}
+                    object={object as ContentObject}
+                    loadText
+                    focusedLocation={focusedLocation}
+                />
             </div>
         </SidePanel>
     ) : null;

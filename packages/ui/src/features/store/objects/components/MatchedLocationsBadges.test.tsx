@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { formatMatchLocationTooltip, formatShortMatchLocation, MatchedLocationsBadges } from './MatchedLocationsBadges';
 
 afterEach(() => {
@@ -51,5 +51,14 @@ describe('MatchedLocationsBadges', () => {
         expect(screen.getByText('p. 36')).toBeTruthy();
         expect(screen.getByText('+2')).toBeTruthy();
         expect(screen.queryByText('p. 30')).toBeNull();
+    });
+
+    it('renders interactive buttons and invokes onSelectLocation when clicked', () => {
+        const onSelectLocation = vi.fn();
+        const loc = { type: 'page' as const, number: 7, label: 'Totals' };
+        render(<MatchedLocationsBadges locations={[loc]} onSelectLocation={onSelectLocation} />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Page 7 — Totals' }));
+        expect(onSelectLocation).toHaveBeenCalledWith(loc);
     });
 });

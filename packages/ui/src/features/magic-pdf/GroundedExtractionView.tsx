@@ -1,7 +1,7 @@
+import type { ContentObject } from '@vertesia/common';
 import {
     Badge,
     Button,
-    cn,
     Dropdown,
     ErrorBox,
     errorMessage,
@@ -16,112 +16,47 @@ import {
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
-import { computeTitleFromName } from '@vertesia/ui/widgets';
-import {
-    CheckCircle2,
-    ChevronLeft,
-    ChevronRight,
-    Download,
-    Eye,
-    FileDown,
-    FileJson2,
-    FileText,
-    Grid3X3,
-    Image as ImageIcon,
-    Info,
-    Sparkles,
-    X,
-} from 'lucide-react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
+import { AlertCircle, CheckCircle2, ChevronRight, Download, FileJson2, FileText, Filter, Info, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDownloadFile } from '../store/objects/components/useDownloadFile.js';
-
-const ADVANCED_PROCESSING_PREFIX = 'magic-pdf';
-
-interface GroundedBox {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-}
-
-/**
- * Citation paths sometimes carry a leading "data." or "$." (the extraction
- * schema nests the object under "data", and some models echo it). The server
- * strips it for value resolution; the UI must match on the same normalized form
- * so per-field scores, checkmarks and click-to-locate work for both variants.
- */
-function normalizeCitationPath(path: string): string {
-    return path.replace(/^\$\.?/, '').replace(/^data\./, '');
-}
-
-interface GroundedCitation {
-    path: string;
-    page: number;
-    block_ids: number[];
-    cells?: { start: string; end: string };
-    verified: boolean;
-    source_text?: string;
-    value?: string;
-    boxes: GroundedBox[];
-    misaligned?: boolean;
-    snapped?: boolean;
-    reviewed?: boolean;
-    confidence?: number;
-}
-
-interface GroundedExtractionFile {
-    version: number;
-    object_id: string;
-    run_id: string;
-    model?: string;
-    generated_at: string;
-    pages: Record<string, { width: number; height: number; rotation?: number }>;
-    data: Record<string, unknown>;
-    citations: GroundedCitation[];
-    /** Mean provenance confidence in [0,1]; 1.0 = verified against a digital text layer */
-    confidence?: number;
-    /** Content hardness: 0 = clean digital text, 1 = unreadable */
-    hardness?: { score: number; escalated?: boolean };
-    conflicts?: { path: string; kept: unknown; dropped: unknown }[];
-    /** Doc-level trust verdict: whether the content can be used without a human check */
-    verdict?: 'good_to_go' | 'needs_review';
-    /** One-sentence rationale for `verdict` */
-    verdict_reason?: string;
-    /** Post-extraction review result, when a review ran */
-    review?: {
-        assessment: 'complete' | 'issues_found';
-        summary?: string;
-        corrections_applied?: number;
-        verdict?: 'good_to_go' | 'needs_review';
-        verdict_reason?: string;
-    };
-}
+import { resolveTypeCached } from '../store/types/typeCatalogCache.js';
+import { type EvidenceTarget, type FieldSelection, GroundedDocumentPane } from './GroundedDocumentPane.js';
+import { confidenceColor, GroundedFieldTree } from './GroundedFieldTree.js';
+import {
+    buildGroundedViewModel,
+    type FieldDecision,
+    formatConfidencePercent,
+    type GroundedBreakdown,
+    type GroundedExtractionFile,
+    type NormalizedFieldEvidence,
+} from './grounded-extraction-model.js';
+import {
+    hasGroundedExtraction,
+    loadGroundedExtraction,
+    processingArtifactPath,
+    saveFieldDecision,
+} from './grounded-extraction-storage.js';
 
 interface GroundedExtractionViewProps {
     objectId: string;
     onClose?: () => void;
+    /** Whether the fields can be corrected and accepted. Default: true, and the server refuses who may not. */
+    canEdit?: boolean;
+    /** Called after an attempt to save a field, which may have changed the properties of the document. */
+    onPropertiesUpdated?: () => void;
 }
 
-type PageImageMode = 'original' | 'grid';
-
 /** True when a grounded extraction result exists for the object */
-export function useGroundedExtractionAvailable(objectId: string): boolean {
+export function useGroundedExtractionAvailable(objectId: string, enabled = true): boolean {
     const { client } = useUserSession();
     const [available, setAvailable] = useState(false);
     useEffect(() => {
         let cancelled = false;
         setAvailable(false);
-        client.files
-            .getDownloadUrl(`${ADVANCED_PROCESSING_PREFIX}/${objectId}/grounded-extraction.json`)
-            .then(async (r) => {
-                if (!r.authentication_required) return fetch(r.url, { method: 'HEAD' });
-                const response = await client.files.fetchDownloadUrl(r.url);
-                await response.body?.cancel();
-                return response;
-            })
-            .then((res) => {
-                if (!cancelled) setAvailable(res.ok);
+        if (!enabled) return;
+        hasGroundedExtraction(client, objectId)
+            .then((exists) => {
+                if (!cancelled) setAvailable(exists);
             })
             .catch(() => {
                 // no grounded extraction for this object
@@ -129,55 +64,16 @@ export function useGroundedExtractionAvailable(objectId: string): boolean {
         return () => {
             cancelled = true;
         };
-    }, [client, objectId]);
+    }, [client, objectId, enabled]);
     return available;
 }
 
-export interface GroundedSummary {
-    confidence?: number;
-    verified: number;
-    total: number;
-    verdict?: 'good_to_go' | 'needs_review';
-    verdict_reason?: string;
-}
-
-/** Lightweight summary of the object's grounded extraction, or null when none exists */
-export function useGroundedSummary(objectId: string): GroundedSummary | null {
-    const { client } = useUserSession();
-    const [summary, setSummary] = useState<GroundedSummary | null>(null);
-    useEffect(() => {
-        let cancelled = false;
-        setSummary(null);
-        client.files
-            .getDownloadUrl(`${ADVANCED_PROCESSING_PREFIX}/${objectId}/grounded-extraction.json`)
-            .then((r) => (r.authentication_required ? client.files.fetchDownloadUrl(r.url) : fetch(r.url)))
-            .then((res) => (res.ok ? res.json() : null))
-            .then((file: GroundedExtractionFile | null) => {
-                if (cancelled || !file?.citations) return;
-                setSummary({
-                    confidence: file.confidence,
-                    verified: file.citations.filter((c) => c.verified).length,
-                    total: file.citations.length,
-                    verdict: file.verdict,
-                    verdict_reason: file.verdict_reason,
-                });
-            })
-            .catch(() => {
-                // no grounded extraction for this object
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [client, objectId]);
-    return summary;
-}
-
 /**
- * Embeddable grounded-extraction review panel (fills its container): extracted
- * properties on one side, source pages with citation boxes on the other.
- * Clicking a property highlights where in the document it was read.
+ * Review of a grounded extraction (fills its container): the source document with a box at each place a value was read
+ * from, next to the extracted values, which a person can correct or accept.
  */
-export function GroundedExtractionPanel({ objectId, onClose }: GroundedExtractionViewProps) {
+export function GroundedExtractionPanel(props: GroundedExtractionViewProps) {
+    const { objectId, onClose } = props;
     const { t } = useUITranslation();
     const { client } = useUserSession();
 
@@ -186,17 +82,10 @@ export function GroundedExtractionPanel({ objectId, onClose }: GroundedExtractio
         error,
         isLoading,
     } = useFetch<GroundedExtractionFile>(async () => {
-        const response = await client.files.getDownloadUrl(
-            `${ADVANCED_PROCESSING_PREFIX}/${objectId}/grounded-extraction.json`,
-        );
-        const result = response.authentication_required
-            ? await client.files.fetchDownloadUrl(response.url)
-            : await fetch(response.url);
-        if (!result.ok) {
-            throw new Error(t('grounded.notFound'));
-        }
-        return result.json();
-    }, [objectId]);
+        const file = await loadGroundedExtraction(client, objectId);
+        if (!file) throw new Error(t('grounded.notFound'));
+        return file;
+    }, [client, objectId]);
 
     if (error) {
         return (
@@ -223,7 +112,7 @@ export function GroundedExtractionPanel({ objectId, onClose }: GroundedExtractio
 
     return (
         <div className="relative h-full">
-            <GroundedExtractionViewImpl extraction={extraction} objectId={objectId} onClose={onClose} />
+            <GroundedExtractionReview {...props} key={objectId} initialExtraction={extraction} />
         </div>
     );
 }
@@ -231,209 +120,154 @@ export function GroundedExtractionPanel({ objectId, onClose }: GroundedExtractio
 /**
  * Full-screen route wrapper around GroundedExtractionPanel.
  */
-export function GroundedExtractionView({ objectId, onClose }: GroundedExtractionViewProps) {
+export function GroundedExtractionView(props: GroundedExtractionViewProps) {
     return (
         <div className="fixed inset-0 bg-background z-50">
-            <GroundedExtractionPanel objectId={objectId} onClose={onClose} />
+            <GroundedExtractionPanel {...props} />
         </div>
     );
 }
 
-function GroundedExtractionViewImpl({
-    extraction,
+function GroundedExtractionReview({
+    initialExtraction,
     objectId,
     onClose,
-}: {
-    extraction: GroundedExtractionFile;
-    objectId: string;
-    onClose?: () => void;
-}) {
+    canEdit = true,
+    onPropertiesUpdated,
+}: GroundedExtractionViewProps & { initialExtraction: GroundedExtractionFile }) {
     const { t } = useUITranslation();
     const { client } = useUserSession();
-    const pageNumbers = useMemo(
-        () =>
-            Object.keys(extraction.pages)
-                .map((p) => parseInt(p, 10))
-                .sort((a, b) => a - b),
-        [extraction.pages],
+    const toast = useToast();
+    const [extraction, setExtraction] = useState(initialExtraction);
+    const [selection, setSelection] = useState<FieldSelection>();
+    const [target, setTarget] = useState<EvidenceTarget>();
+    const [showDetails, setShowDetails] = useState(false);
+    const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+    const [editingPointer, setEditingPointer] = useState<string>();
+    const [isSaving, setIsSaving] = useState(false);
+    const fieldsContainer = useRef<HTMLDivElement>(null);
+
+    const model = useMemo(() => buildGroundedViewModel(extraction), [extraction]);
+    const { breakdown, fields } = model;
+    const reviewCount = breakdown.reviewFields.length;
+
+    // The document to draw, and the schema that gives the type of a field with no value.
+    const { data: object, isLoading: isLoadingObject } = useFetch<ContentObject | undefined>(
+        () => client.objects.retrieve(objectId).catch(() => undefined),
+        [client, objectId],
+    );
+    const typeId = object?.type?.id;
+    const { data: type } = useFetch(
+        () => (typeId ? resolveTypeCached(client, typeId) : Promise.resolve(undefined)),
+        [client, typeId],
     );
 
-    const { downloadFromContentSource } = useDownloadFile({ client, toast: useToast() });
-    const downloadArtifact = (path: string) =>
-        void downloadFromContentSource(`${ADVANCED_PROCESSING_PREFIX}/${objectId}/${path}`, path.split('/').pop());
-    const [page, setPage] = useState(pageNumbers[0] ?? 1);
-    const [selectedPath, setSelectedPath] = useState<string | undefined>(undefined);
-    const [showDetails, setShowDetails] = useState(false);
-    const [pageImageMode, setPageImageMode] = useState<PageImageMode>('original');
+    /** Select a field and show where its value is in the document. Selecting it again goes to its next place. */
+    const selectField = useCallback(
+        (pointer: string) => {
+            const evidence = fields.get(pointer)?.evidence ?? [];
+            const evidenceIndex =
+                selection?.pointer === pointer && evidence.length > 0
+                    ? (selection.evidenceIndex + 1) % evidence.length
+                    : 0;
+            setSelection({ pointer, evidenceIndex });
+            const place = evidence[evidenceIndex];
+            if (place?.page) setTarget({ page: place.page, hasBox: place.boxes.length > 0 });
+        },
+        [fields, selection],
+    );
 
-    const breakdown = useMemo(() => {
-        const groups = { digital: 0, ocr: 0, reviewerConfirmed: 0, snapped: 0, imageRead: 0 };
-        const unverified: GroundedCitation[] = [];
-        for (const c of extraction.citations) {
-            if (c.verified) {
-                // Programmatic verification: the value matched the extracted text
-                // (digital text layer verbatim, or the OCR text).
-                if (c.snapped) groups.snapped++;
-                else if ((c.confidence ?? 0) >= 1) groups.digital++;
-                else groups.ocr++;
-            } else if (c.reviewed) {
-                // Model verification: the reviewer read the page image and confirmed
-                // the value. This is a strong signal — and the ONLY one available for
-                // scanned/handwritten content, where there is no text layer to match.
-                groups.reviewerConfirmed++;
-            } else {
-                // Read from the image but neither text-matched nor reviewer-confirmed.
-                groups.imageRead++;
-                unverified.push(c);
+    /** Select the field a box in the document belongs to. The document stays where it is. */
+    const selectEvidence = useCallback(
+        (evidence: NormalizedFieldEvidence) =>
+            setSelection({ pointer: evidence.pointer, evidenceIndex: evidence.index }),
+        [],
+    );
+
+    useEffect(() => {
+        if (!selection) return;
+        const rows = fieldsContainer.current?.querySelectorAll<HTMLElement>('[data-grounded-field]') ?? [];
+        Array.from(rows)
+            .find((row) => row.dataset.groundedField === selection.pointer)
+            ?.scrollIntoView({ block: 'nearest' });
+    }, [selection]);
+
+    const selectNextReviewField = () => {
+        const current = breakdown.reviewFields.findIndex((field) => field.pointer === selection?.pointer);
+        const next = breakdown.reviewFields[(current + 1) % reviewCount];
+        if (next) selectField(next.pointer);
+    };
+
+    const saveDecision = async (decision: FieldDecision) => {
+        if (isSaving) return;
+        setIsSaving(true);
+        try {
+            const result = await saveFieldDecision(client, objectId, extraction, decision);
+            if (result.status === 'conflict') {
+                toast({ status: 'error', title: t('grounded.valueChangedElsewhere'), duration: 6000 });
+                return;
             }
-        }
-        // Two kinds of verification, both trustworthy:
-        //  - digitally verified: matched the document's text (digital layer or OCR)
-        //  - model verified: the reviewer confirmed it against the page image
-        const digitallyVerified = groups.digital + groups.ocr + groups.snapped;
-        const modelVerified = groups.reviewerConfirmed;
-        return {
-            groups,
-            unverified,
-            digitallyVerified,
-            modelVerified,
-            totalVerified: digitallyVerified + modelVerified,
-        };
-    }, [extraction.citations]);
-
-    const citationsByPath = useMemo(() => {
-        const map = new Map<string, GroundedCitation[]>();
-        for (const citation of extraction.citations) {
-            const key = normalizeCitationPath(citation.path);
-            const list = map.get(key) ?? [];
-            list.push(citation);
-            map.set(key, list);
-        }
-        return map;
-    }, [extraction.citations]);
-
-    const totalCitations = extraction.citations.length;
-    const allVerified = breakdown.totalVerified === totalCitations;
-
-    const selectPath = (path: string) => {
-        setSelectedPath(path);
-        const citation = citationsByPath.get(normalizeCitationPath(path))?.[0];
-        if (citation) {
-            setPage(citation.page);
+            if (result.extraction) setExtraction(result.extraction);
+            setEditingPointer(undefined);
+            if (result.status === 'replaced') {
+                setSelection(undefined);
+                toast({ status: 'warning', title: t('grounded.extractionReplaced'), duration: 6000 });
+            } else {
+                toast({ status: 'success', title: t('grounded.fieldSaved'), duration: 2000 });
+            }
+        } catch (err: unknown) {
+            toast({
+                status: 'error',
+                title: t('grounded.fieldSaveFailed'),
+                description: errorMessage(err),
+                duration: 6000,
+            });
+        } finally {
+            setIsSaving(false);
+            onPropertiesUpdated?.();
         }
     };
 
-    const pageIndex = pageNumbers.indexOf(page);
-    const selectedCitation = selectedPath
-        ? citationsByPath.get(normalizeCitationPath(selectedPath))?.find((citation) => citation.page === page)
-        : undefined;
-    const selectedCellRange = selectedCitation?.cells
-        ? selectedCitation.cells.start === selectedCitation.cells.end
-            ? selectedCitation.cells.start
-            : `${selectedCitation.cells.start}:${selectedCitation.cells.end}`
-        : undefined;
+    const { downloadFromContentSource } = useDownloadFile({ client, toast });
+    const download = (path: string) => void downloadFromContentSource(path, path.split('/').pop());
+
+    const verdict = extraction.verdict ?? (reviewCount === 0 ? 'good_to_go' : 'needs_review');
+    const isGoodToGo = verdict === 'good_to_go';
 
     return (
         <ResizablePanelGroup direction="horizontal" className="absolute inset-0">
             <ResizablePanel defaultSize={55} minSize={25} className="flex flex-col bg-muted">
-                {/* Page navigation */}
-                <div className="relative flex h-9 shrink-0 items-center justify-center bg-sidebar px-2 border-b border-sidebar-border">
-                    {selectedCellRange && (
-                        <Badge
-                            variant="secondary"
-                            className="absolute inset-s-2 max-w-32 truncate font-mono text-[11px]"
-                            title={selectedCellRange}
-                        >
-                            {selectedCellRange}
-                        </Badge>
-                    )}
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            aria-label={t('grounded.previousPage')}
-                            disabled={pageIndex <= 0}
-                            onClick={() => setPage(pageNumbers[pageIndex - 1])}
-                        >
-                            <ChevronLeft className="size-4" />
-                        </Button>
-                        <span className="text-xs text-muted">
-                            {t('pdf.pageOf', { pageNumber: page, totalPages: pageNumbers.length })}
-                        </span>
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            aria-label={t('grounded.nextPage')}
-                            disabled={pageIndex >= pageNumbers.length - 1}
-                            onClick={() => setPage(pageNumbers[pageIndex + 1])}
-                        >
-                            <ChevronRight className="size-4" />
-                        </Button>
-                    </div>
-                    <fieldset className="absolute inset-e-2 flex items-center gap-0.5 rounded border-0 bg-muted p-0.5">
-                        <legend className="sr-only">{t('grounded.checkerboard')}</legend>
-                        <VTooltip description={t('pdf.originalImages')} placement="bottom" size="xs" asChild>
-                            <Button
-                                variant={pageImageMode === 'original' ? 'outline' : 'ghost'}
-                                size="xs"
-                                aria-label={t('pdf.originalImages')}
-                                aria-pressed={pageImageMode === 'original'}
-                                className="h-6 gap-1 px-1.5"
-                                onClick={() => setPageImageMode('original')}
-                            >
-                                <ImageIcon className="size-3.5" />
-                                <span className="hidden sm:inline">{t('pdf.page')}</span>
-                            </Button>
-                        </VTooltip>
-                        <VTooltip description={t('grounded.checkerboard')} placement="bottom" size="xs" asChild>
-                            <Button
-                                variant={pageImageMode === 'grid' ? 'outline' : 'ghost'}
-                                size="xs"
-                                aria-label={t('grounded.checkerboard')}
-                                aria-pressed={pageImageMode === 'grid'}
-                                className="h-6 gap-1 px-1.5"
-                                onClick={() => setPageImageMode('grid')}
-                            >
-                                <Grid3X3 className="size-3.5" />
-                                <span className="hidden sm:inline">{t('grounded.checkerboard')}</span>
-                            </Button>
-                        </VTooltip>
-                    </fieldset>
-                </div>
-                <div className="flex-1 overflow-auto p-2">
-                    <PageWithOverlay
-                        objectId={objectId}
-                        page={page}
-                        dims={extraction.pages[String(page)]}
-                        citations={extraction.citations.filter((c) => c.page === page)}
-                        selectedPath={selectedPath}
-                        onSelectPath={setSelectedPath}
-                        imageMode={pageImageMode}
-                    />
-                </div>
+                <GroundedDocumentPane
+                    object={object}
+                    isLoading={isLoadingObject}
+                    evidenceByPage={model.evidenceByPage}
+                    selection={selection}
+                    target={target}
+                    onSelectEvidence={selectEvidence}
+                />
             </ResizablePanel>
             <ResizableHandle className="w-[4px] bg-border cursor-ew-resize" />
             <ResizablePanel defaultSize={45} minSize={20} className="flex flex-col">
-                {/* Header */}
                 <div className="flex h-9 items-center justify-between shrink-0 bg-sidebar px-2 border-b border-sidebar-border">
-                    <span className="text-sm font-medium">{t('grounded.title')}</span>
-                    <div className="flex items-center gap-2">
-                        {totalCitations > 0 && (
-                            <VTooltip description={t('grounded.confidenceHint')} placement="bottom" size="xs" asChild>
-                                <Badge
-                                    variant={allVerified ? 'success' : 'attention'}
-                                    className="gap-1 text-nowrap cursor-pointer"
-                                    onClick={() => setShowDetails((v) => !v)}
-                                    aria-expanded={showDetails}
-                                >
-                                    {allVerified ? <CheckCircle2 className="size-3.5" /> : <Eye className="size-3.5" />}
-                                    {t('grounded.verifiedOf', {
-                                        verified: breakdown.totalVerified,
-                                        total: totalCitations,
-                                    })}
-                                </Badge>
-                            </VTooltip>
+                    <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm font-medium truncate">{t('grounded.title')}</span>
+                        {extraction.tier && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+                                Opton {extraction.tier}
+                            </Badge>
                         )}
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <VTooltip description={t('grounded.verdictHint')} placement="bottom" size="xs" asChild>
+                            <Badge
+                                variant={isGoodToGo ? 'success' : 'attention'}
+                                className="gap-1 text-nowrap cursor-pointer"
+                                onClick={() => setShowDetails((shown) => !shown)}
+                                aria-expanded={showDetails}
+                            >
+                                <VerdictLabel verdict={verdict} reviewCount={reviewCount} />
+                            </Badge>
+                        </VTooltip>
                         <Dropdown
                             align="right"
                             trigger={
@@ -447,18 +281,22 @@ function GroundedExtractionViewImpl({
                                 </Button>
                             }
                         >
-                            <MenuItem className="text-xs" onClick={() => downloadArtifact('grounded-extraction.json')}>
+                            <MenuItem
+                                className="text-xs"
+                                onClick={() => download(processingArtifactPath(objectId, 'grounded-extraction.json'))}
+                            >
                                 <FileJson2 className="size-4" />
                                 {t('grounded.downloadCitations')}
                             </MenuItem>
-                            <MenuItem className="text-xs" onClick={() => downloadArtifact(`pages/page-${page}.json`)}>
-                                <FileText className="size-4" />
-                                {t('grounded.downloadBlocks')}
-                            </MenuItem>
-                            <MenuItem className="text-xs" onClick={() => downloadArtifact('grounded-annotated.pdf')}>
-                                <FileDown className="size-4" />
-                                {t('grounded.downloadAnnotated')}
-                            </MenuItem>
+                            {extraction.layout_path && (
+                                <MenuItem
+                                    className="text-xs"
+                                    onClick={() => download(extraction.layout_path as string)}
+                                >
+                                    <FileText className="size-4" />
+                                    {t('grounded.downloadLayout')}
+                                </MenuItem>
+                            )}
                         </Dropdown>
                         {!!onClose && (
                             <Button variant="ghost" size="xs" onClick={onClose} aria-label={t('pdf.close')}>
@@ -467,106 +305,51 @@ function GroundedExtractionViewImpl({
                         )}
                     </div>
                 </div>
-                {showDetails && (
-                    <div className="shrink-0 border-b border-border bg-background px-3 py-2 text-sm max-h-72 overflow-auto">
-                        <div className="mb-1 flex items-center gap-1">
-                            <span className="font-medium">{t('grounded.breakdownTitle')}</span>
-                            <VTooltip description={t('grounded.breakdownVerificationHelp')} size="xs">
-                                <Info className="size-3 text-muted" />
-                            </VTooltip>
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-4 text-xs">
-                            <span className="col-span-2 mt-1 font-medium text-success">
-                                {t('grounded.digitalVerifiedOf', {
-                                    count: breakdown.digitallyVerified,
-                                    total: totalCitations,
-                                })}
-                            </span>
-                            <span className="ps-2 text-muted">{t('grounded.breakdownDigital')}</span>
-                            <span className="text-end text-success">{breakdown.groups.digital}</span>
-                            <span className="ps-2 text-muted">{t('grounded.breakdownOcr')}</span>
-                            <span className="text-end text-success">{breakdown.groups.ocr}</span>
-                            <span className="ps-2 text-muted">{t('grounded.breakdownSnapped')}</span>
-                            <span className="text-end text-success">{breakdown.groups.snapped}</span>
-                            <span className="col-span-2 mt-2 font-medium text-success">
-                                {t('grounded.modelVerifiedOf', {
-                                    count: breakdown.modelVerified,
-                                    total: totalCitations,
-                                })}
-                            </span>
-                            <span className="ps-2 text-muted">{t('grounded.breakdownReviewer')}</span>
-                            <span className="text-end text-success">{breakdown.groups.reviewerConfirmed}</span>
-                            {breakdown.groups.imageRead > 0 && (
-                                <>
-                                    <span className="col-span-2 mt-2 font-medium text-attention">
-                                        {t('grounded.unverifiedCount', { count: breakdown.groups.imageRead })}
-                                    </span>
-                                    <span className="ps-2 text-muted">{t('grounded.breakdownImageRead')}</span>
-                                    <span className="text-end text-attention">{breakdown.groups.imageRead}</span>
-                                </>
-                            )}
-                        </div>
-                        {typeof extraction.hardness?.score === 'number' && (
-                            <p className="mt-2 text-xs text-muted" title={t('grounded.hardnessHint')}>
-                                {t('grounded.hardness', {
-                                    percent: Math.round(extraction.hardness.score * 100),
-                                })}
-                                {extraction.hardness.escalated ? ' ↑' : ''}
-                            </p>
-                        )}
-                        {(extraction.verdict_reason ?? extraction.review?.verdict_reason) && (
-                            <p className="mt-2 text-xs">
-                                {extraction.verdict_reason ?? extraction.review?.verdict_reason}
-                            </p>
-                        )}
-                        {extraction.review?.summary && (
-                            <p className="mt-2 text-xs text-muted">
-                                <span className="font-medium text-foreground">{t('grounded.reviewSummary')}: </span>
-                                {extraction.review.summary}
-                            </p>
-                        )}
-                        {typeof extraction.review?.corrections_applied === 'number' &&
-                            extraction.review.corrections_applied > 0 && (
-                                <p className="mt-1 text-xs text-info">
-                                    {t('grounded.reviewCorrections', {
-                                        count: extraction.review.corrections_applied,
-                                    })}
-                                </p>
-                            )}
-                        {breakdown.unverified.length > 0 && (
-                            <div className="mt-2">
-                                <div className="text-xs font-medium text-muted mb-1">
-                                    {t('grounded.breakdownUnverifiedList')}
-                                </div>
-                                <ul className="space-y-0.5">
-                                    {breakdown.unverified.map((c) => (
-                                        <li key={c.path}>
-                                            <button
-                                                type="button"
-                                                className="w-full text-start text-xs rounded px-1 py-0.5 hover:bg-muted cursor-pointer"
-                                                onClick={() => {
-                                                    selectPath(c.path);
-                                                    setShowDetails(false);
-                                                }}
-                                            >
-                                                <span className="text-muted">{c.path}</span>{' '}
-                                                <span>{String(c.value ?? '')}</span>
-                                            </button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        )}
+
+                {reviewCount > 0 && (
+                    <div className="flex items-center justify-between gap-2 shrink-0 border-b border-border px-3 py-1.5 text-xs">
+                        <Button
+                            variant={onlyNeedsReview ? 'outline' : 'ghost'}
+                            size="xs"
+                            onClick={() => setOnlyNeedsReview((only) => !only)}
+                            aria-pressed={onlyNeedsReview}
+                        >
+                            <Filter className="size-3" />
+                            {t('grounded.needsReviewFilter', { count: reviewCount })}
+                        </Button>
+                        <Button variant="outline" size="xs" onClick={selectNextReviewField}>
+                            {t('grounded.nextReviewField')}
+                            <ChevronRight className="size-3 cn-rtl-flip" />
+                        </Button>
                     </div>
                 )}
-                {/* Extracted data */}
-                <div className="flex-1 overflow-auto p-3">
-                    <DataNode
-                        value={extraction.data}
-                        path=""
-                        citationsByPath={citationsByPath}
-                        selectedPath={selectedPath}
-                        onSelect={selectPath}
+
+                {showDetails && (
+                    <VerdictDetails
+                        extraction={extraction}
+                        breakdown={breakdown}
+                        onSelect={(pointer) => {
+                            selectField(pointer);
+                            setShowDetails(false);
+                        }}
+                    />
+                )}
+
+                <div ref={fieldsContainer} className="flex-1 overflow-auto p-3">
+                    <GroundedFieldTree
+                        model={model}
+                        schema={type?.object_schema}
+                        selection={selection}
+                        // The filter ends with the queue: its button is gone, and it would hide every field.
+                        onlyNeedsReview={onlyNeedsReview && reviewCount > 0}
+                        canEdit={canEdit}
+                        editingPointer={editingPointer}
+                        isSaving={isSaving}
+                        onSelect={selectField}
+                        onStartEdit={setEditingPointer}
+                        onCancelEdit={() => setEditingPointer(undefined)}
+                        onSave={(pointer, value) => void saveDecision({ pointer, value })}
+                        onAccept={(pointer) => void saveDecision({ pointer, accept: true })}
                     />
                     {extraction.conflicts && extraction.conflicts.length > 0 && (
                         <div className="mt-4 text-xs text-attention">
@@ -579,404 +362,134 @@ function GroundedExtractionViewImpl({
     );
 }
 
-function PageWithOverlay({
-    objectId,
-    page,
-    dims,
-    citations,
-    selectedPath,
-    onSelectPath,
-    imageMode,
+/** "Good to go", or "Needs review" with the number of fields to check when it is known. */
+export function VerdictLabel({
+    verdict,
+    reviewCount = 0,
 }: {
-    objectId: string;
-    page: number;
-    dims?: { width: number; height: number; rotation?: number };
-    citations: GroundedCitation[];
-    selectedPath?: string;
-    onSelectPath: (path: string) => void;
-    imageMode: PageImageMode;
+    verdict: 'good_to_go' | 'needs_review';
+    reviewCount?: number;
 }) {
     const { t } = useUITranslation();
-    const { client } = useUserSession();
-    const browserUrl = useBrowserFileUrl(client.files, `${objectId}/${page}/${imageMode}`);
-    const [imageUrl, setImageUrl] = useState<string | undefined>(undefined);
-
-    useEffect(() => {
-        let cancelled = false;
-        setImageUrl(undefined);
-        client.files
-            .getDownloadUrl(`${ADVANCED_PROCESSING_PREFIX}/${objectId}/pages/page-${page}.${imageMode}.jpg`)
-            .then(browserUrl)
-            .then((url) => {
-                if (!cancelled) setImageUrl(url);
-            })
-            .catch((err: unknown) => console.warn('Failed to load page image', err));
-        return () => {
-            cancelled = true;
-        };
-    }, [browserUrl, client, imageMode, objectId, page]);
-
-    if (!imageUrl || !dims) {
+    if (verdict === 'good_to_go') {
         return (
-            <div className="flex items-center justify-center h-64">
-                <Spinner />
-            </div>
+            <>
+                <CheckCircle2 className="size-3.5" />
+                {t('grounded.verdictGoodToGo')}
+            </>
         );
     }
+    return (
+        <>
+            <AlertCircle className="size-3.5" />
+            {reviewCount > 0
+                ? t('grounded.verdictNeedsReviewCount', { count: reviewCount })
+                : t('grounded.verdictNeedsReview')}
+        </>
+    );
+}
 
-    // Citation boxes live in the page's (possibly OCR-rotated) coordinate space,
-    // which `dims` describes. They overlay directly on a container that is that
-    // same space — so when the page is rotated we rotate the image to fill that
-    // space rather than transforming every box.
-    const boxOverlays = citations.flatMap((citation) =>
-        citation.boxes.map((box, i) => {
-            const isSelected =
-                selectedPath !== undefined &&
-                normalizeCitationPath(selectedPath) === normalizeCitationPath(citation.path);
-            const cellRange = citation.cells
-                ? citation.cells.start === citation.cells.end
-                    ? citation.cells.start
-                    : `${citation.cells.start}:${citation.cells.end}`
-                : undefined;
-            return (
-                <VTooltip
-                    key={`${citation.path}-${i}`}
-                    description={
-                        <span className="flex flex-col gap-0.5">
-                            <span className="flex items-center gap-1 font-medium">
-                                {citationPathLabels(citation.path).map((label, index) => (
-                                    <Fragment key={`${index}:${label}`}>
-                                        {index > 0 && <ChevronRight className="size-3 shrink-0 cn-rtl-flip" />}
-                                        {label}
-                                    </Fragment>
-                                ))}
-                            </span>
-                            {cellRange && <span className="font-mono">{cellRange}</span>}
-                            {citation.source_text && <span>{citation.source_text}</span>}
-                        </span>
-                    }
-                    size="xs"
-                    asChild
-                >
-                    <button
-                        type="button"
-                        aria-label={citation.path}
-                        onClick={() => onSelectPath(normalizeCitationPath(citation.path))}
-                        className={cn(
-                            'absolute cursor-pointer border rounded-[1px] transition-colors',
-                            citation.misaligned && 'border-dashed',
-                            isSelected
-                                ? 'border-2 border-info bg-info/20 z-10'
-                                : citation.verified
-                                  ? 'border-success/70 hover:bg-success/20'
-                                  : citation.reviewed
-                                    ? 'border-info/70 hover:bg-info/20'
-                                    : 'border-attention/80 hover:bg-attention/20',
-                        )}
-                        style={{
-                            // inline position: the app's button base styles override the
-                            // `absolute` utility class with position: relative
-                            position: 'absolute',
-                            left: `${(box.x / dims.width) * 100}%`,
-                            top: `${(box.y / dims.height) * 100}%`,
-                            width: `${(box.w / dims.width) * 100}%`,
-                            height: `${(box.h / dims.height) * 100}%`,
-                        }}
-                    />
+function VerdictDetails({
+    extraction,
+    breakdown,
+    onSelect,
+}: {
+    extraction: GroundedExtractionFile;
+    breakdown: GroundedBreakdown;
+    onSelect: (pointer: string) => void;
+}) {
+    const { t } = useUITranslation();
+    const { groups, totalTracked } = breakdown;
+    const unverified = totalTracked - breakdown.totalVerified;
+    const verdictReason = extraction.verdict_reason ?? extraction.review?.verdict_reason;
+    const corrections = extraction.review?.corrections_applied ?? 0;
+    return (
+        <div className="shrink-0 border-b border-border bg-background px-3 py-2 text-sm max-h-72 overflow-auto">
+            {verdictReason && <p className="mb-2 text-xs">{verdictReason}</p>}
+            <div className="mb-1 flex items-center gap-1">
+                <span className="font-medium">{t('grounded.breakdownTitle')}</span>
+                <VTooltip description={t('grounded.breakdownVerificationHelp')} size="xs">
+                    <Info className="size-3 text-muted" />
                 </VTooltip>
-            );
-        }),
-    );
-
-    // The stored page image is in the source orientation; the OCR pass may have
-    // rotated the page to upright to read it, so `rotation` (CW degrees) is how
-    // much the image must turn to match the citation coordinates. A 90/270 turn
-    // also transposes the image box, so it is sized to the container's transpose.
-    const rot = (((dims.rotation ?? 0) % 360) + 360) % 360;
-    if (rot !== 0) {
-        const transpose = rot === 90 || rot === 270;
-        return (
-            <div className="relative w-full" style={{ aspectRatio: `${dims.width} / ${dims.height}` }}>
-                <img
-                    src={imageUrl}
-                    alt={t('grounded.pageAlt', { page })}
-                    className="absolute select-none"
-                    style={{
-                        left: '50%',
-                        top: '50%',
-                        width: `${(transpose ? dims.height / dims.width : 1) * 100}%`,
-                        height: `${(transpose ? dims.width / dims.height : 1) * 100}%`,
-                        maxWidth: 'none',
-                        transform: `translate(-50%, -50%) rotate(${rot}deg)`,
-                        transformOrigin: 'center center',
-                    }}
-                />
-                {boxOverlays}
             </div>
-        );
-    }
-
-    return (
-        <div className="relative w-full">
-            <img src={imageUrl} alt={t('grounded.pageAlt', { page })} className="w-full select-none" />
-            {boxOverlays}
-        </div>
-    );
-}
-
-function DataNode({
-    value,
-    path,
-    citationsByPath,
-    selectedPath,
-    onSelect,
-}: {
-    value: unknown;
-    path: string;
-    citationsByPath: Map<string, GroundedCitation[]>;
-    selectedPath?: string;
-    onSelect: (path: string) => void;
-}) {
-    if (Array.isArray(value)) {
-        if (value.length > 0 && value.every((item) => item !== null && typeof item === 'object')) {
-            return (
-                <ArrayTable
-                    items={value as Record<string, unknown>[]}
-                    path={path}
-                    citationsByPath={citationsByPath}
-                    selectedPath={selectedPath}
-                    onSelect={onSelect}
-                />
-            );
-        }
-        return (
-            <div className="space-y-1">
-                {value.map((item, i) => (
-                    <DataNode
-                        key={`${path}[${i}]`}
-                        value={item}
-                        path={`${path}[${i}]`}
-                        citationsByPath={citationsByPath}
-                        selectedPath={selectedPath}
-                        onSelect={onSelect}
-                    />
-                ))}
-            </div>
-        );
-    }
-    if (value !== null && typeof value === 'object') {
-        return (
-            <div className={path ? 'ps-3 border-s border-border space-y-0.5' : 'space-y-0.5'}>
-                {Object.entries(value as Record<string, unknown>).map(([key, child]) => {
-                    const childPath = path ? `${path}.${key}` : key;
-                    const isLeaf = child === null || typeof child !== 'object';
-                    if (isLeaf) {
-                        return (
-                            <LeafRow
-                                key={childPath}
-                                label={key}
-                                value={child}
-                                path={childPath}
-                                citationsByPath={citationsByPath}
-                                selectedPath={selectedPath}
-                                onSelect={onSelect}
-                            />
-                        );
-                    }
-                    // Arrays of objects render as a table with its own labeled header
-                    const rendersOwnLabel =
-                        Array.isArray(child) &&
-                        child.length > 0 &&
-                        child.every((item) => item !== null && typeof item === 'object');
-                    return (
-                        <div key={childPath} className="pt-1">
-                            {!rendersOwnLabel && <div className="text-sm font-semibold">{propertyTitle(key)}</div>}
-                            <DataNode
-                                value={child}
-                                path={childPath}
-                                citationsByPath={citationsByPath}
-                                selectedPath={selectedPath}
-                                onSelect={onSelect}
-                            />
-                        </div>
-                    );
-                })}
-            </div>
-        );
-    }
-    return null;
-}
-
-function ArrayTable({
-    items,
-    path,
-    citationsByPath,
-    selectedPath,
-    onSelect,
-}: {
-    items: Record<string, unknown>[];
-    path: string;
-    citationsByPath: Map<string, GroundedCitation[]>;
-    selectedPath?: string;
-    onSelect: (path: string) => void;
-}) {
-    const { t } = useUITranslation();
-    const columns = useMemo(() => {
-        const keys = new Set<string>();
-        for (const item of items) {
-            for (const key of Object.keys(item)) keys.add(key);
-        }
-        return Array.from(keys);
-    }, [items]);
-
-    return (
-        <div className="pt-1">
-            <div className="text-sm font-semibold">
-                {propertyTitle(path.split('.').pop())} ({items.length})
-            </div>
-            <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                    <thead>
-                        <tr className="text-start text-muted">
-                            {columns.map((col) => (
-                                <th key={col} scope="col" className="py-1 pe-2 font-medium">
-                                    {propertyTitle(col)}
-                                </th>
-                            ))}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {items.map((item, i) => (
-                            <tr key={`${path}[${i}]`} className="border-t border-border/50">
-                                {columns.map((col) => {
-                                    const cellPath = `${path}[${i}].${col}`;
-                                    const citation = citationsByPath.get(cellPath)?.[0];
-                                    const isSelected = selectedPath === cellPath;
-                                    return (
-                                        <td key={col} className="py-0.5 pe-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => onSelect(cellPath)}
-                                                className={cn(
-                                                    'text-start rounded px-1 w-full',
-                                                    isSelected
-                                                        ? 'bg-info/15 ring-1 ring-primary'
-                                                        : citation
-                                                          ? 'hover:bg-muted cursor-pointer'
-                                                          : 'text-muted cursor-default',
-                                                )}
-                                            >
-                                                {formatValue(item[col])}
-                                                {citation && typeof citation.confidence === 'number' && (
-                                                    <span
-                                                        className={cn(
-                                                            'ms-1 text-[10px]',
-                                                            scoreColor(citation.confidence),
-                                                        )}
-                                                        title={t('grounded.scoreHint')}
-                                                    >
-                                                        {formatScore(citation.confidence)}
-                                                    </span>
-                                                )}
-                                            </button>
-                                        </td>
-                                    );
-                                })}
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-}
-
-function LeafRow({
-    label,
-    value,
-    path,
-    citationsByPath,
-    selectedPath,
-    onSelect,
-}: {
-    label: string;
-    value: unknown;
-    path: string;
-    citationsByPath: Map<string, GroundedCitation[]>;
-    selectedPath?: string;
-    onSelect: (path: string) => void;
-}) {
-    const { t } = useUITranslation();
-    const citation = citationsByPath.get(path)?.[0];
-    const isSelected = selectedPath === path;
-
-    return (
-        <button
-            type="button"
-            onClick={() => citation && onSelect(path)}
-            className={cn(
-                'flex items-center gap-2 w-full text-start text-sm rounded px-1.5 py-0.5',
-                isSelected ? 'bg-info/15 ring-1 ring-primary' : citation ? 'hover:bg-muted' : '',
-                !citation && 'cursor-default',
-            )}
-        >
-            <span className="min-w-28 shrink-0 font-semibold">{propertyTitle(label)}:</span>
-            <span className="flex-1 wrap-break-word">{formatValue(value)}</span>
-            {citation && typeof citation.confidence === 'number' && (
-                <span
-                    className={cn('text-xs shrink-0', scoreColor(citation.confidence))}
-                    title={t('grounded.scoreHint')}
-                >
-                    {formatScore(citation.confidence)}
+            <div className="grid grid-cols-2 gap-x-4 text-xs">
+                <span className="col-span-2 mt-1 font-medium text-success">
+                    {t('grounded.digitalVerifiedOf', { count: breakdown.digitallyVerified, total: totalTracked })}
                 </span>
+                <BreakdownRow label={t('grounded.breakdownDigital')} count={groups.exactText} color="text-success" />
+                <BreakdownRow label={t('grounded.breakdownOcr')} count={groups.ocr} color="text-success" />
+                <BreakdownRow label={t('grounded.breakdownSnapped')} count={groups.snapped} color="text-success" />
+                <BreakdownRow
+                    label={t('grounded.breakdownHumanEdited')}
+                    count={groups.humanEdited}
+                    color="text-success"
+                />
+                <span className="col-span-2 mt-2 font-medium text-info">
+                    {t('grounded.modelVerifiedOf', { count: breakdown.modelVerified, total: totalTracked })}
+                </span>
+                {unverified > 0 && (
+                    <span className="col-span-2 mt-2 font-medium text-attention">
+                        {t('grounded.unverifiedCount', { count: unverified })}
+                    </span>
+                )}
+                <BreakdownRow
+                    label={t('grounded.breakdownImageRead')}
+                    count={groups.imageRead}
+                    color="text-attention"
+                />
+                <BreakdownRow label={t('grounded.breakdownPageOnly')} count={groups.pageOnly} color="text-attention" />
+                <BreakdownRow label={t('grounded.breakdownInferred')} count={groups.inferred} color="text-attention" />
+            </div>
+            {typeof extraction.hardness?.score === 'number' && (
+                <p className="mt-2 text-xs text-muted" title={t('grounded.hardnessHint')}>
+                    {t('grounded.hardness', { percent: Math.round(extraction.hardness.score * 100) })}
+                    {extraction.hardness.escalated ? ' ↑' : ''}
+                </p>
             )}
-            {citation &&
-                (citation.verified ? (
-                    <CheckCircle2 aria-label={t('grounded.verified')} className="size-3.5 shrink-0 text-success" />
-                ) : citation.reviewed ? (
-                    <Sparkles aria-label={t('grounded.aiVerified')} className="size-3.5 shrink-0 text-info" />
-                ) : (
-                    <Eye aria-label={t('grounded.readFromImage')} className="size-3.5 shrink-0 text-attention" />
-                ))}
-        </button>
+            {extraction.review?.summary && (
+                <p className="mt-2 text-xs text-muted">
+                    <span className="font-medium text-foreground">{t('grounded.reviewSummary')}: </span>
+                    {extraction.review.summary}
+                </p>
+            )}
+            {corrections > 0 && (
+                <p className="mt-1 text-xs text-info">{t('grounded.reviewCorrections', { count: corrections })}</p>
+            )}
+            {breakdown.reviewFields.length > 0 && (
+                <div className="mt-2">
+                    <div className="mb-1 text-xs font-medium text-muted">{t('grounded.breakdownUnverifiedList')}</div>
+                    <ul className="space-y-0.5">
+                        {breakdown.reviewFields.map((field) => (
+                            <li key={field.pointer}>
+                                <Button
+                                    variant="unstyled"
+                                    size="none"
+                                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded px-1 py-0.5 text-start text-xs hover:bg-muted"
+                                    onClick={() => onSelect(field.pointer)}
+                                >
+                                    <span className="truncate text-muted">{field.path}</span>
+                                    {field.confidence !== undefined && (
+                                        <span className={confidenceColor(field.confidenceTier)}>
+                                            {formatConfidencePercent(field.confidence)}
+                                        </span>
+                                    )}
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+        </div>
     );
 }
 
-/**
- * Friendly trail for a citation path, matching the labels in the data panel:
- * "line_items[1].unit_price" -> ["Line items", "Unit price"]. The array index is
- * dropped — the highlighted box already says which row it is.
- */
-function citationPathLabels(path: string): string[] {
-    return normalizeCitationPath(path)
-        .split('.')
-        .map((segment) => propertyTitle(segment.replace(/\[\d+\]/g, '')))
-        .filter(Boolean);
-}
-
-/** Friendly label for a property key, matching the standard properties view. */
-function propertyTitle(name: string | undefined): string {
-    return name ? computeTitleFromName(name) : '';
-}
-
-/**
- * Tier scores (1.0, 0.99, 0.5...) are policy values and display as integers;
- * OCR-measured scores carry real decimals from tesseract and keep two.
- */
-function formatScore(confidence: number): string {
-    const pct = confidence * 100;
-    return Number.isInteger(pct) ? `${pct}%` : `${(Math.floor(pct * 100) / 100).toFixed(2)}%`;
-}
-
-function scoreColor(confidence: number): string {
-    if (confidence >= 0.95) return 'text-success';
-    if (confidence >= 0.7) return 'text-attention';
-    return 'text-destructive';
-}
-
-function formatValue(value: unknown): string {
-    if (value === null || value === undefined || value === '') return '—';
-    if (typeof value === 'boolean') return value ? 'true' : 'false';
-    if (typeof value === 'object') return JSON.stringify(value);
-    return String(value);
+/** One way a value can be verified, when some values were. */
+function BreakdownRow({ label, count, color }: { label: string; count: number; color: string }) {
+    if (count === 0) return null;
+    return (
+        <>
+            <span className="ps-2 text-muted">{label}</span>
+            <span className={`text-end ${color}`}>{count}</span>
+        </>
+    );
 }

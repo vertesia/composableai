@@ -3,23 +3,12 @@ import type {
     ContentTypeIntakePolicy,
     InferenceProfileRecord,
     IntakePageRanges,
-    IntakeVisionDetail,
     InteractionExecutionConfiguration,
 } from '@vertesia/common';
-import {
-    Button,
-    FormItem,
-    InfoTip,
-    Input,
-    NumberInput,
-    SelectBox,
-    TagsInput,
-    Textarea,
-    VTooltip,
-} from '@vertesia/ui/core';
+import { Button, FormItem, InfoTip, NumberInput, SelectBox, TagsInput, Textarea, VTooltip } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { Plus, Trash2 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { SelectEnvironment, SelectModel } from '../../environment/SelectEnvironment.js';
 import { IntakeModelOptions } from './IntakeModelOptions.js';
 import {
@@ -31,7 +20,7 @@ import {
     updateIntakePolicy,
 } from './intake-policy-editor.logic.js';
 
-export type IntakePolicyFormSection = 'classification' | 'conversion' | 'extraction' | 'grounding' | 'media' | 'output';
+export type IntakePolicyFormSection = 'classification' | 'processing' | 'output';
 
 export interface IntakeProfileChoices {
     items: InferenceProfileRecord[];
@@ -59,6 +48,24 @@ interface SelectOption<T extends string | number> {
     label: string;
 }
 
+function hasAdvancedProcessingOverrides(policy: ContentTypeIntakePolicy): boolean {
+    const conv = policy.text_conversion;
+    const ext = policy.extraction;
+    const grounding = ext?.grounding;
+    return Boolean(
+        conv?.config ||
+            conv?.page_ranges?.length ||
+            conv?.method === 'custom' ||
+            conv?.custom?.interaction ||
+            ext?.config ||
+            ext?.interaction ||
+            ext?.max_pages !== undefined ||
+            ext?.page_ranges?.length ||
+            grounding?.max_pages !== undefined ||
+            grounding?.update_properties !== undefined,
+    );
+}
+
 export function IntakePolicyForm({
     policy,
     section,
@@ -68,44 +75,8 @@ export function IntakePolicyForm({
     interactionOptions = { items: [] },
 }: IntakePolicyFormProps) {
     const { t } = useUITranslation();
+    const [advancedOpen, setAdvancedOpen] = useState(() => hasAdvancedProcessingOverrides(policy));
     const setValue = (path: IntakePolicyPath, value: unknown) => onChange(updateIntakePolicy(policy, path, value));
-
-    if (section === 'media') {
-        const media = [
-            { kind: 'image', title: t('intakePolicy.field.imageAnalysis'), fallback: 'sys:ExtractInformation' },
-            { kind: 'audio', title: t('intakePolicy.field.audioAnalysis'), fallback: 'sys:AnalyzeAudio' },
-            { kind: 'video', title: t('intakePolicy.field.videoAnalysis'), fallback: 'sys:AnalyzeVideo' },
-        ] as const;
-        return (
-            <FormSurface>
-                {media.map(({ kind, title, fallback }, index) => (
-                    <FormSection
-                        key={kind}
-                        title={title}
-                        description={index === 0 ? t('intakePolicy.help.section.media') : undefined}
-                        last={index === media.length - 1}
-                    >
-                        <InteractionField
-                            title={title}
-                            fallback={fallback}
-                            value={policy.media_analysis?.[kind]?.interaction}
-                            onChange={(value) => setValue(['media_analysis', kind, 'interaction'], value)}
-                            choices={interactionOptions}
-                            readonly={readonly}
-                        />
-                        <ModelConfigFields
-                            title={title}
-                            hideTitle
-                            config={policy.media_analysis?.[kind]?.config}
-                            onChange={(value) => setValue(['media_analysis', kind, 'config'], value)}
-                            readonly={readonly}
-                            profileOptions={profileOptions}
-                        />
-                    </FormSection>
-                ))}
-            </FormSurface>
-        );
-    }
 
     if (section === 'classification') {
         return (
@@ -113,6 +84,7 @@ export function IntakePolicyForm({
                 <FormSection
                     title={t('intakePolicy.section.classification')}
                     description={t('intakePolicy.help.section.classification')}
+                    last
                 >
                     <div className="grid gap-4 md:grid-cols-2">
                         <SelectField
@@ -126,7 +98,7 @@ export function IntakePolicyForm({
                         <SelectField
                             label={t('intakePolicy.field.defaultView')}
                             value={policy.default_view}
-                            options={options(t, ['auto', 'text', 'pdf', 'image', 'properties'])}
+                            options={options(t, ['auto', 'pdf', 'text', 'image', 'properties'])}
                             onChange={(value) => setValue(['default_view'], value)}
                             readonly={readonly}
                         />
@@ -161,55 +133,46 @@ export function IntakePolicyForm({
                         />
                     </FormItem>
                 </FormSection>
-
-                <FormSection
-                    title={t('intakePolicy.section.locate')}
-                    description={t('intakePolicy.help.section.locate')}
-                    last
-                >
-                    <TextAreaField
-                        label={t('intakePolicy.field.locateInstructions')}
-                        description={t('intakePolicy.help.locateInstructions')}
-                        value={policy.locate?.instructions}
-                        onChange={(value) =>
-                            setValue(['locate'], value ? { ...policy.locate, instructions: value } : undefined)
-                        }
-                        readonly={readonly}
-                    />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
-                            label={t('intakePolicy.field.contactSheetDetail')}
-                            description={t('intakePolicy.help.contactSheetDetail')}
-                            value={policy.locate?.detail}
-                            options={[
-                                { value: 8, label: t('intakePolicy.option.pagesPerSheet', { count: 8 }) },
-                                { value: 16, label: t('intakePolicy.option.pagesPerSheet', { count: 16 }) },
-                            ]}
-                            onChange={(value) => setValue(['locate', 'detail'], value)}
-                            readonly={readonly || !policy.locate}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.locateMinPages')}
-                            description={t('intakePolicy.help.locateMinPages')}
-                            value={policy.locate?.min_pages}
-                            min={0}
-                            onChange={(value) => setValue(['locate', 'min_pages'], value)}
-                            readonly={readonly || !policy.locate}
-                        />
-                    </div>
-                </FormSection>
             </FormSurface>
         );
     }
 
-    if (section === 'conversion') {
+    if (section === 'processing') {
+        const grounding = policy.extraction?.grounding;
+        const conversionMethods: readonly ('auto' | 'basic' | 'llm' | 'custom')[] =
+            policy.text_conversion?.method === 'llm' ? ['auto', 'basic', 'llm', 'custom'] : ['auto', 'basic', 'custom'];
+        const optonTiers: readonly ('auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small')[] =
+            policy.opton?.tier === 'mini' || policy.opton?.tier === 'small'
+                ? ['auto', 'eco', 'standard', 'plus', policy.opton.tier]
+                : ['auto', 'eco', 'standard', 'plus'];
+
         return (
             <FormSurface>
+                <FormSection title={t('intakePolicy.section.opton')} description={t('intakePolicy.help.section.opton')}>
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <SelectField
+                            label={t('intakePolicy.field.optonTier')}
+                            description={t('intakePolicy.help.optonTier')}
+                            value={policy.opton?.tier}
+                            options={options(t, optonTiers)}
+                            onChange={(value) => setValue(['opton', 'tier'], value)}
+                            readonly={readonly}
+                        />
+                        <TriStateField
+                            label={t('intakePolicy.field.sovereign')}
+                            description={t('intakePolicy.help.sovereign')}
+                            value={policy.opton?.sovereign}
+                            onChange={(value) => setValue(['opton', 'sovereign'], value)}
+                            readonly={readonly}
+                        />
+                    </div>
+                </FormSection>
+
                 <FormSection
                     title={t('intakePolicy.section.conversion')}
                     description={t('intakePolicy.help.section.conversion')}
                 >
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-2">
                         <TriStateField
                             label={t('intakePolicy.field.enabled')}
                             value={policy.text_conversion?.enabled}
@@ -220,31 +183,8 @@ export function IntakePolicyForm({
                             label={t('intakePolicy.field.method')}
                             description={t('intakePolicy.help.method')}
                             value={policy.text_conversion?.method}
-                            options={options(t, ['auto', 'basic', 'llm', 'custom'])}
+                            options={options(t, conversionMethods)}
                             onChange={(value) => setValue(['text_conversion', 'method'], value)}
-                            readonly={readonly}
-                        />
-                        <SelectField
-                            label={t('intakePolicy.field.outputFormat')}
-                            value={policy.text_conversion?.output_format}
-                            options={options(t, ['markdown', 'text'])}
-                            onChange={(value) => setValue(['text_conversion', 'output_format'], value)}
-                            readonly={readonly}
-                        />
-                        <SelectField
-                            label={t('intakePolicy.field.pageScope')}
-                            description={t('intakePolicy.help.pageScope')}
-                            value={policy.text_conversion?.scope}
-                            options={options(t, ['all', 'located'])}
-                            onChange={(value) => setValue(['text_conversion', 'scope'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.renderDpi')}
-                            description={t('intakePolicy.help.renderDpi')}
-                            value={policy.text_conversion?.render_dpi}
-                            min={72}
-                            onChange={(value) => setValue(['text_conversion', 'render_dpi'], value)}
                             readonly={readonly}
                         />
                     </div>
@@ -257,434 +197,184 @@ export function IntakePolicyForm({
                 </FormSection>
 
                 <FormSection
-                    title={t('intakePolicy.section.conversionModel')}
-                    description={t('intakePolicy.help.section.conversionModel')}
-                >
-                    <ModelConfigFields
-                        profileOptions={profileOptions}
-                        title={t('intakePolicy.field.model')}
-                        config={policy.text_conversion?.config}
-                        onChange={(value) => setValue(['text_conversion', 'config'], value)}
-                        readonly={readonly}
-                    />
-                </FormSection>
-
-                {policy.text_conversion?.method === 'custom' && (
-                    <FormSection
-                        title={t('intakePolicy.section.customConversion')}
-                        description={t('intakePolicy.help.section.customConversion')}
-                    >
-                        <div className="grid gap-4 md:grid-cols-2">
-                            <InteractionField
-                                title={t('intakePolicy.section.customConversion')}
-                                choices={interactionOptions}
-                                value={policy.text_conversion.custom?.interaction}
-                                onChange={(value) => setValue(['text_conversion', 'custom', 'interaction'], value)}
-                                readonly={readonly}
-                            />
-                            <InputField
-                                label={t('intakePolicy.field.agent')}
-                                value={policy.text_conversion.custom?.agent}
-                                onChange={(value) => setValue(['text_conversion', 'custom', 'agent'], value)}
-                                readonly={readonly}
-                            />
-                        </div>
-                    </FormSection>
-                )}
-
-                <FormSection
-                    title={t('intakePolicy.section.pageRanges')}
-                    description={t('intakePolicy.help.section.pageRanges')}
-                    last
-                >
-                    <PageRangesField
-                        value={policy.text_conversion?.page_ranges}
-                        onChange={(value) => setValue(['text_conversion', 'page_ranges'], value)}
-                        readonly={readonly}
-                    />
-                </FormSection>
-            </FormSurface>
-        );
-    }
-
-    if (section === 'extraction') {
-        return (
-            <FormSurface>
-                <FormSection
                     title={t('intakePolicy.section.extraction')}
                     description={t('intakePolicy.help.section.extraction')}
                 >
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-3">
                         <TriStateField
                             label={t('intakePolicy.field.enabled')}
                             value={policy.extraction?.enabled}
                             onChange={(value) => setValue(['extraction', 'enabled'], value)}
                             readonly={readonly}
                         />
-                        <SelectField
-                            label={t('intakePolicy.field.source')}
-                            description={t('intakePolicy.help.extractionSource')}
-                            value={policy.extraction?.source}
-                            options={options(t, ['auto', 'text', 'vision', 'mixed'])}
-                            onChange={(value) => setValue(['extraction', 'source'], value)}
-                            readonly={readonly}
-                        />
-                        <SelectField
-                            label={t('intakePolicy.field.pageScope')}
-                            description={t('intakePolicy.help.pageScope')}
-                            value={policy.extraction?.scope}
-                            options={options(t, ['all', 'located'])}
-                            onChange={(value) => setValue(['extraction', 'scope'], value)}
+                        <TriStateField
+                            label={t('intakePolicy.field.groundingEnabled')}
+                            description={t('intakePolicy.help.grounding')}
+                            value={grounding?.enabled}
+                            onChange={(value) => setValue(['extraction', 'grounding', 'enabled'], value)}
                             readonly={readonly}
                         />
                         <NumberField
-                            label={t('intakePolicy.field.maxPages')}
-                            description={t('intakePolicy.help.extractionMaxPages')}
-                            value={policy.extraction?.max_pages}
-                            min={1}
-                            onChange={(value) => setValue(['extraction', 'max_pages'], value)}
+                            label={t('intakePolicy.field.confidenceThreshold')}
+                            description={t('intakePolicy.help.confidenceThreshold')}
+                            value={grounding?.confidence_threshold}
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            onChange={(value) => setValue(['extraction', 'grounding', 'confidence_threshold'], value)}
                             readonly={readonly}
                         />
                     </div>
-                    <InteractionField
-                        title={t('intakePolicy.tab.extraction')}
-                        choices={interactionOptions}
-                        description={t('intakePolicy.help.extractionInteraction')}
-                        value={policy.extraction?.interaction}
-                        onChange={(value) => setValue(['extraction', 'interaction'], value)}
-                        readonly={readonly}
-                    />
                     <TextAreaField
                         label={t('intakePolicy.field.instructions')}
                         value={policy.extraction?.instructions}
                         onChange={(value) => setValue(['extraction', 'instructions'], value)}
                         readonly={readonly}
                     />
-                    <PageRangesField
-                        value={policy.extraction?.page_ranges}
-                        onChange={(value) => setValue(['extraction', 'page_ranges'], value)}
-                        readonly={readonly}
-                    />
                 </FormSection>
 
-                <FormSection
-                    title={t('intakePolicy.section.extractionModel')}
-                    description={t('intakePolicy.help.section.extractionModel')}
-                >
-                    <ModelConfigFields
-                        profileOptions={profileOptions}
-                        title={t('intakePolicy.field.model')}
-                        config={policy.extraction?.config}
-                        onChange={(value) => setValue(['extraction', 'config'], value)}
-                        readonly={readonly}
-                    />
-                </FormSection>
-
-                <FormSection
-                    title={t('intakePolicy.section.visionBudget')}
-                    description={t('intakePolicy.help.section.visionBudget')}
-                    // `last` only because Verification below is hidden; drop it when that is restored.
-                    last
-                >
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <SelectField
-                            label={t('intakePolicy.field.defaultDetail')}
-                            description={t('intakePolicy.help.visionDetail')}
-                            value={policy.extraction?.vision?.default_detail}
-                            options={options(t, ['low', 'standard', 'high'])}
-                            onChange={(value) => setValue(['extraction', 'vision', 'default_detail'], value)}
-                            readonly={readonly}
-                        />
-                        <VisionDetailsField
-                            description={t('intakePolicy.help.visionDetail')}
-                            value={policy.extraction?.vision?.allowed_details}
-                            onChange={(value) => setValue(['extraction', 'vision', 'allowed_details'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.maxImageTokens')}
-                            description={t('intakePolicy.help.maxImageTokens')}
-                            value={policy.extraction?.vision?.max_image_tokens}
-                            min={1}
-                            onChange={(value) => setValue(['extraction', 'vision', 'max_image_tokens'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.maxPayloadMb')}
-                            description={t('intakePolicy.help.maxPayloadMb')}
-                            value={policy.extraction?.vision?.max_payload_mb}
-                            min={1}
-                            onChange={(value) => setValue(['extraction', 'vision', 'max_payload_mb'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.maxPagesPerCall')}
-                            value={policy.extraction?.vision?.max_pages_per_call}
-                            min={1}
-                            onChange={(value) => setValue(['extraction', 'vision', 'max_pages_per_call'], value)}
-                            readonly={readonly}
-                        />
+                <section className="pb-3">
+                    <div className="mb-3 flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => setAdvancedOpen((open) => !open)}
+                            aria-expanded={advancedOpen}
+                            className="flex items-center gap-2 text-start text-sm font-semibold text-foreground hover:opacity-80"
+                        >
+                            {advancedOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+                            <span>{t('intakePolicy.section.advanced')}</span>
+                        </button>
+                        <InfoTip description={t('intakePolicy.help.section.advanced')} />
                     </div>
-                </FormSection>
 
-                {/* Verification is hidden until the feature is wired up. The policy schema, the
-                    API contract and this form all still carry it; nothing here consumes the values
-                    at processing time yet. Uncomment as-is to bring the section back, and remove
-                    the `last` prop added to the Vision evidence budget section above.
+                    {advancedOpen && (
+                        <div className="space-y-6 rounded-sm border bg-mixer-muted/15 p-4">
+                            <div className="space-y-4">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-muted">
+                                    {t('intakePolicy.section.pageScopeLimits')}
+                                </div>
+                                <div className="grid gap-4 md:grid-cols-2">
+                                    <TriStateField
+                                        label={t('intakePolicy.field.updateProperties')}
+                                        description={t('intakePolicy.help.updateProperties')}
+                                        value={grounding?.update_properties}
+                                        onChange={(value) =>
+                                            setValue(['extraction', 'grounding', 'update_properties'], value)
+                                        }
+                                        readonly={readonly}
+                                    />
+                                    <NumberField
+                                        label={t('intakePolicy.field.maxPages')}
+                                        description={t('intakePolicy.help.extractionMaxPages')}
+                                        // A stored limit of the grounding block wins over the extraction's: show
+                                        // the one that applies, and keep a single limit once it is edited.
+                                        value={grounding?.max_pages ?? policy.extraction?.max_pages}
+                                        min={1}
+                                        onChange={(value) =>
+                                            onChange(
+                                                updateIntakePolicy(
+                                                    updateIntakePolicy(
+                                                        policy,
+                                                        ['extraction', 'grounding', 'max_pages'],
+                                                        undefined,
+                                                    ),
+                                                    ['extraction', 'max_pages'],
+                                                    value,
+                                                ),
+                                            )
+                                        }
+                                        readonly={readonly}
+                                    />
+                                </div>
+                                <PageRangesField
+                                    label={t('intakePolicy.field.extractionPageRanges')}
+                                    value={policy.extraction?.page_ranges}
+                                    onChange={(value) => setValue(['extraction', 'page_ranges'], value)}
+                                    readonly={readonly}
+                                />
+                                <PageRangesField
+                                    label={t('intakePolicy.field.conversionPageRanges')}
+                                    value={policy.text_conversion?.page_ranges}
+                                    onChange={(value) => setValue(['text_conversion', 'page_ranges'], value)}
+                                    readonly={readonly}
+                                />
+                            </div>
 
-                <FormSection title={t('intakePolicy.section.verification')} last>
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <TriStateField
-                            label={t('intakePolicy.field.enabled')}
-                            value={policy.extraction?.verification?.enabled}
-                            onChange={(value) => setValue(['extraction', 'verification', 'enabled'], value)}
-                            readonly={readonly}
-                        />
-                        <InputField
-                            label={t('intakePolicy.field.model')}
-                            value={policy.extraction?.verification?.model}
-                            onChange={(value) => setValue(['extraction', 'verification', 'model'], value)}
-                            readonly={readonly}
-                        />
-                        <InputField
-                            label={t('intakePolicy.field.environment')}
-                            value={policy.extraction?.verification?.environment}
-                            onChange={(value) => setValue(['extraction', 'verification', 'environment'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.threshold')}
-                            value={policy.extraction?.verification?.threshold}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            onChange={(value) => setValue(['extraction', 'verification', 'threshold'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.maxRetries')}
-                            value={policy.extraction?.verification?.max_retries}
-                            min={0}
-                            onChange={(value) => setValue(['extraction', 'verification', 'max_retries'], value)}
-                            readonly={readonly}
-                        />
-                        <SelectField
-                            label={t('intakePolicy.field.onFailure')}
-                            value={policy.extraction?.verification?.on_fail}
-                            options={options(t, ['flag', 'block'])}
-                            onChange={(value) => setValue(['extraction', 'verification', 'on_fail'], value)}
-                            readonly={readonly}
-                        />
-                    </div>
-                    <TextAreaField
-                        label={t('intakePolicy.field.materiality')}
-                        value={policy.extraction?.verification?.materiality}
-                        onChange={(value) => setValue(['extraction', 'verification', 'materiality'], value)}
-                        readonly={readonly}
-                    />
-                </FormSection>
-                */}
+                            <div className="space-y-4 border-t pt-4">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-muted">
+                                    {t('intakePolicy.section.conversionModel')}
+                                </div>
+                                {policy.text_conversion?.method === 'custom' && (
+                                    <InteractionField
+                                        title={t('intakePolicy.section.customConversion')}
+                                        choices={interactionOptions}
+                                        value={policy.text_conversion.custom?.interaction}
+                                        onChange={(value) =>
+                                            setValue(['text_conversion', 'custom', 'interaction'], value)
+                                        }
+                                        readonly={readonly}
+                                    />
+                                )}
+                                <ModelConfigFields
+                                    profileOptions={profileOptions}
+                                    title={t('intakePolicy.section.conversionModel')}
+                                    hideTitle
+                                    config={policy.text_conversion?.config}
+                                    onChange={(value) => setValue(['text_conversion', 'config'], value)}
+                                    readonly={readonly}
+                                />
+                            </div>
+
+                            <div className="space-y-4 border-t pt-4">
+                                <div className="text-xs font-semibold uppercase tracking-wide text-muted">
+                                    {t('intakePolicy.section.extractionModel')}
+                                </div>
+                                <InteractionField
+                                    title={t('intakePolicy.tab.extraction')}
+                                    choices={interactionOptions}
+                                    description={t('intakePolicy.help.extractionInteraction')}
+                                    value={policy.extraction?.interaction}
+                                    onChange={(value) => setValue(['extraction', 'interaction'], value)}
+                                    readonly={readonly}
+                                />
+                                <ModelConfigFields
+                                    profileOptions={profileOptions}
+                                    title={t('intakePolicy.section.extractionModel')}
+                                    hideTitle
+                                    config={policy.extraction?.config}
+                                    onChange={(value) => setValue(['extraction', 'config'], value)}
+                                    readonly={readonly}
+                                />
+                            </div>
+                        </div>
+                    )}
+                </section>
             </FormSurface>
         );
     }
 
-    if (section === 'grounding') {
-        const grounding = policy.extraction?.grounding;
-        const review = grounding?.review;
-        return (
-            <FormSurface>
-                <FormSection
-                    title={t('intakePolicy.section.grounding')}
-                    description={t('intakePolicy.help.section.grounding')}
-                >
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                        <TriStateField
-                            label={t('intakePolicy.field.enabled')}
-                            value={grounding?.enabled}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'enabled'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.maxPages')}
-                            value={grounding?.max_pages}
-                            min={1}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'max_pages'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.windowPages')}
-                            description={t('intakePolicy.help.windowPages')}
-                            value={grounding?.window_pages}
-                            min={1}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'window_pages'], value)}
-                            readonly={readonly}
-                        />
-                        <InteractionField
-                            title={t('intakePolicy.tab.grounding')}
-                            choices={interactionOptions}
-                            value={grounding?.interaction}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'interaction'], value)}
-                            readonly={readonly}
-                        />
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        <TriStateField
-                            label={t('intakePolicy.field.useVision')}
-                            description={t('intakePolicy.help.useVision')}
-                            value={grounding?.use_vision}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'use_vision'], value)}
-                            readonly={readonly}
-                        />
-                        <TriStateField
-                            label={t('intakePolicy.field.forceOcr')}
-                            description={t('intakePolicy.help.forceOcr')}
-                            value={grounding?.force_ocr}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'force_ocr'], value)}
-                            readonly={readonly}
-                        />
-                        <TriStateField
-                            label={t('intakePolicy.field.refreshOcr')}
-                            description={t('intakePolicy.help.refreshOcr')}
-                            value={grounding?.refresh_ocr}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'refresh_ocr'], value)}
-                            readonly={readonly}
-                        />
-                        <TriStateField
-                            label={t('intakePolicy.field.omitBlockBoxes')}
-                            description={t('intakePolicy.help.omitBlockBoxes')}
-                            value={grounding?.omit_block_boxes}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'omit_block_boxes'], value)}
-                            readonly={readonly}
-                        />
-                        <TriStateField
-                            label={t('intakePolicy.field.updateProperties')}
-                            description={t('intakePolicy.help.updateProperties')}
-                            value={grounding?.update_properties}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'update_properties'], value)}
-                            readonly={readonly}
-                        />
-                    </div>
-                </FormSection>
-
-                <FormSection
-                    title={t('intakePolicy.section.models')}
-                    description={t('intakePolicy.help.section.models')}
-                >
-                    <ModelConfigFields
-                        profileOptions={profileOptions}
-                        title={t('intakePolicy.field.primaryModel')}
-                        config={grounding?.config}
-                        onChange={(value) => setValue(['extraction', 'grounding', 'config'], value)}
-                        readonly={readonly}
-                    />
-                    <ModelConfigFields
-                        profileOptions={profileOptions}
-                        title={t('intakePolicy.field.hardModel')}
-                        config={grounding?.hard_config}
-                        onChange={(value) => setValue(['extraction', 'grounding', 'hard_config'], value)}
-                        readonly={readonly}
-                    />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <NumberField
-                            label={t('intakePolicy.field.hardnessThreshold')}
-                            description={t('intakePolicy.help.hardnessThreshold')}
-                            value={grounding?.hardness_threshold}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'hardness_threshold'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.minCitationDensity')}
-                            description={t('intakePolicy.help.minCitationDensity')}
-                            value={grounding?.min_citation_density}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'min_citation_density'], value)}
-                            readonly={readonly}
-                        />
-                    </div>
-                </FormSection>
-
-                <FormSection
-                    title={t('intakePolicy.section.review')}
-                    description={t('intakePolicy.help.section.review')}
-                    last
-                >
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                        <TriStateField
-                            label={t('intakePolicy.field.enabled')}
-                            value={review?.enabled}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'review', 'enabled'], value)}
-                            readonly={readonly}
-                        />
-                        <TriStateField
-                            label={t('intakePolicy.field.forceReview')}
-                            description={t('intakePolicy.help.forceReview')}
-                            value={review?.force}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'review', 'force'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.reviewThreshold')}
-                            value={review?.threshold}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            onChange={(value) => setValue(['extraction', 'grounding', 'review', 'threshold'], value)}
-                            readonly={readonly}
-                        />
-                        <NumberField
-                            label={t('intakePolicy.field.coverageThreshold')}
-                            description={t('intakePolicy.help.coverageThreshold')}
-                            value={review?.coverage_threshold}
-                            min={0}
-                            max={1}
-                            step={0.05}
-                            onChange={(value) =>
-                                setValue(['extraction', 'grounding', 'review', 'coverage_threshold'], value)
-                            }
-                            readonly={readonly}
-                        />
-                    </div>
-                    <ModelConfigFields
-                        profileOptions={profileOptions}
-                        title={t('intakePolicy.field.reviewModel')}
-                        config={review?.config}
-                        onChange={(value) => setValue(['extraction', 'grounding', 'review', 'config'], value)}
-                        readonly={readonly}
-                    />
-                </FormSection>
-            </FormSurface>
-        );
-    }
+    const mediaKinds: readonly { kind: 'audio' | 'video' | 'image'; title: string; fallback: string }[] = policy
+        .media_analysis?.image
+        ? [
+              { kind: 'audio', title: t('intakePolicy.field.audioAnalysis'), fallback: 'sys:AnalyzeAudio' },
+              { kind: 'video', title: t('intakePolicy.field.videoAnalysis'), fallback: 'sys:AnalyzeVideo' },
+              { kind: 'image', title: t('intakePolicy.field.imageAnalysis'), fallback: 'sys:ExtractInformation' },
+          ]
+        : [
+              { kind: 'audio', title: t('intakePolicy.field.audioAnalysis'), fallback: 'sys:AnalyzeAudio' },
+              { kind: 'video', title: t('intakePolicy.field.videoAnalysis'), fallback: 'sys:AnalyzeVideo' },
+          ];
 
     return (
         <FormSurface>
             <FormSection
-                title={t('intakePolicy.section.rendering')}
-                description={t('intakePolicy.help.section.rendering')}
-            >
-                <TextAreaField
-                    label={t('intakePolicy.field.renderingTemplate')}
-                    description={t('intakePolicy.help.renderingTemplate')}
-                    value={policy.rendering_template}
-                    onChange={(value) => setValue(['rendering_template'], value)}
-                    readonly={readonly}
-                    monospace
-                    minLines={8}
-                />
-            </FormSection>
-            <FormSection
                 title={t('intakePolicy.section.embeddings')}
                 description={t('intakePolicy.help.section.embeddings')}
-                last
             >
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-3">
                     <TriStateField
                         label={t('intakePolicy.field.textEmbedding')}
+                        description={t('intakePolicy.help.textEmbedding')}
                         value={policy.embeddings?.text}
                         onChange={(value) => setValue(['embeddings', 'text'], value)}
                         readonly={readonly}
@@ -696,17 +386,52 @@ export function IntakePolicyForm({
                         readonly={readonly}
                     />
                     <TriStateField
-                        label={t('intakePolicy.field.propertiesEmbedding')}
-                        value={policy.embeddings?.properties}
-                        onChange={(value) => setValue(['embeddings', 'properties'], value)}
-                        readonly={readonly}
-                    />
-                    <TriStateField
                         label={t('intakePolicy.field.generateToc')}
                         value={policy.generate_toc}
                         onChange={(value) => setValue(['generate_toc'], value)}
                         readonly={readonly}
                     />
+                </div>
+            </FormSection>
+
+            <FormSection
+                title={t('intakePolicy.section.rendering')}
+                description={t('intakePolicy.help.section.rendering')}
+            >
+                <TextAreaField
+                    label={t('intakePolicy.field.renderingTemplate')}
+                    description={t('intakePolicy.help.renderingTemplate')}
+                    value={policy.rendering_template}
+                    onChange={(value) => setValue(['rendering_template'], value)}
+                    readonly={readonly}
+                    monospace
+                    minLines={6}
+                />
+            </FormSection>
+
+            <FormSection title={t('intakePolicy.tab.media')} description={t('intakePolicy.help.section.media')} last>
+                <div className="space-y-6">
+                    {mediaKinds.map(({ kind, title, fallback }, index) => (
+                        <div key={kind} className={index > 0 ? 'space-y-4 border-t pt-4' : 'space-y-4'}>
+                            <div className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</div>
+                            <InteractionField
+                                title={title}
+                                fallback={fallback}
+                                value={policy.media_analysis?.[kind]?.interaction}
+                                onChange={(value) => setValue(['media_analysis', kind, 'interaction'], value)}
+                                choices={interactionOptions}
+                                readonly={readonly}
+                            />
+                            <ModelConfigFields
+                                title={title}
+                                hideTitle
+                                config={policy.media_analysis?.[kind]?.config}
+                                onChange={(value) => setValue(['media_analysis', kind, 'config'], value)}
+                                readonly={readonly}
+                                profileOptions={profileOptions}
+                            />
+                        </div>
+                    ))}
                 </div>
             </FormSection>
         </FormSurface>
@@ -737,26 +462,6 @@ function FormSection({
             </div>
             <div className="space-y-4">{children}</div>
         </section>
-    );
-}
-
-function InputField({
-    label,
-    value,
-    onChange,
-    readonly,
-    description,
-}: {
-    label: string;
-    value?: string;
-    onChange: (value: string | undefined) => void;
-    readonly: boolean;
-    description?: string;
-}) {
-    return (
-        <FormItem label={label} description={description}>
-            <Input value={value ?? ''} onChange={(value) => onChange(value || undefined)} disabled={readonly} />
-        </FormItem>
     );
 }
 
@@ -849,6 +554,7 @@ function SelectField<T extends string | number>({
     return (
         <FormItem label={label} description={description}>
             <SelectBox
+                aria-label={label}
                 options={choices}
                 value={selected}
                 by="value"
@@ -883,6 +589,7 @@ function TriStateField({
     return (
         <FormItem label={label} description={description}>
             <SelectBox
+                aria-label={label}
                 options={[...choices]}
                 value={choices.find((option) => option.value === selectedValue)}
                 by="value"
@@ -894,39 +601,13 @@ function TriStateField({
     );
 }
 
-function VisionDetailsField({
-    description,
-    value,
-    onChange,
-    readonly,
-}: {
-    description?: string;
-    value?: IntakeVisionDetail[];
-    onChange: (value: IntakeVisionDetail[] | undefined) => void;
-    readonly: boolean;
-}) {
-    const { t } = useUITranslation();
-    const choices = options(t, ['low', 'standard', 'high'] as const);
-    return (
-        <FormItem label={t('intakePolicy.field.allowedDetails')} description={description}>
-            <SelectBox<SelectOption<IntakeVisionDetail>>
-                multiple
-                options={choices}
-                value={choices.filter((option) => value?.includes(option.value))}
-                by="value"
-                optionLabel={(option) => option.label}
-                onChange={(selected) => onChange(selected.length ? selected.map((option) => option.value) : undefined)}
-                disabled={readonly}
-            />
-        </FormItem>
-    );
-}
-
 function PageRangesField({
+    label,
     value,
     onChange,
     readonly,
 }: {
+    label?: string;
     value?: IntakePageRanges;
     onChange: (value: IntakePageRanges | undefined) => void;
     readonly: boolean;
@@ -937,7 +618,7 @@ function PageRangesField({
         onChange(next?.length ? next : undefined);
     };
     return (
-        <FormItem label={t('intakePolicy.field.pageRanges')} description={t('intakePolicy.help.pageRanges')}>
+        <FormItem label={label ?? t('intakePolicy.field.pageRanges')} description={t('intakePolicy.help.pageRanges')}>
             <div className="space-y-2">
                 {value?.map((range, index) => (
                     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] gap-2" key={`${index}`}>
