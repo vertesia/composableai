@@ -199,7 +199,6 @@ describe('generateOrAssignContentType', () => {
         const { update } = await mockSetup([
             typeItem('Invoice', 'active'),
             typeItem('DraftInvoice', 'draft'),
-            typeItem('DocumentPart', 'active'),
             typeItem('GenericDocument', 'active'),
             typeItem('Rendition', 'active'),
         ]);
