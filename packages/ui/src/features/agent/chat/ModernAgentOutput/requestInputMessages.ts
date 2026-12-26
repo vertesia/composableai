@@ -5,7 +5,7 @@ import {
     closedAgentRequestId,
     readAgentMessageEvent,
 } from '@vertesia/common';
-import { getTimestampMs, getWorkstreamId } from './utils';
+import { getWorkstreamId } from './utils';
 
 export type RequestInputMessageWithUx = AgentMessage & {
     details: AskUserMessageDetails & { ux: NonNullable<AskUserMessageDetails['ux']> };
@@ -292,66 +292,23 @@ export function sendRequestInputResponse(
     }
 }
 
-const PROPOSAL_REQUEST_ID_PREFIX = 'proposal:';
-
-/** The start of the request ids of a message's `askuser` and `proposal` fences. */
-function getProposalRequestIdPrefix(message: AgentMessage): string {
-    return `${PROPOSAL_REQUEST_ID_PREFIX}${getTimestampMs(message.timestamp)}:`;
-}
-
 /**
- * A request id for a question the agent wrote in its text, as an `askuser` or `proposal` fence. No prompt of the
- * run is behind it, and an answer without an id is taken for the answer of whichever prompt is waiting. With this
- * one the run delivers the answer as an ordinary message, and the conversation shows which fence it answers.
+ * Sends the answer to a question the agent wrote in its text, as an `askuser` or `proposal` code block.
  *
- * The id only depends on what is stored, so that it is the same when the conversation is loaded again.
+ * An answer without a request id is taken for the answer of whichever prompt is waiting. The text of a prompt answers
+ * that prompt; no prompt is behind any other text, so its answer names the message instead, and the run delivers it
+ * as an ordinary message.
  */
-export function getProposalRequestId(message: AgentMessage, code: string): string {
-    // FNV-1a: tells the fences of one message apart.
-    let hash = 0x811c9dc5;
-    for (const char of code.trim()) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 0x01000193);
-    return `${getProposalRequestIdPrefix(message)}${(hash >>> 0).toString(36)}`;
-}
-
-/** Sends the answer to a question the agent wrote in its text. See {@link getProposalRequestId}. */
 export function sendProposalResponse(
     onSendMessage: ((message: string, metadata?: Record<string, unknown>) => void) | undefined,
     message: AgentMessage,
-    code: string,
     response: string,
 ): void {
-    onSendMessage?.(response, { request_input_response: { request_id: getProposalRequestId(message, code) } });
-}
-
-/**
- * Whether the conversation has moved past an `askuser` or `proposal` fence of `message`: the user answered it, wrote
- * something else since, or was asked another question. The prompts of a tool call (its approval, then its connection)
- * and their answers leave it open, and so does the answer to another fence of the same message.
- *
- * Read from the messages: the closing events of the run name its prompts, and a fence is not one of them.
- */
-export function isProposalClosed(message: AgentMessage, code: string, messages: readonly AgentMessage[]): boolean {
-    const requestId = getProposalRequestId(message, code);
-    const siblingPrefix = getProposalRequestIdPrefix(message);
-    const postedAt = getTimestampMs(message.timestamp);
-    const workstreamId = getWorkstreamId(message);
-
-    return messages.some((other) => {
-        // A message that was not delivered answers nothing, and the user can try again.
-        if (getRecord(other.details)?._deliveryStatus === 'failed') return false;
-        const responseId = getRequestInputResponseId(other);
-        if (responseId === requestId) return true;
-
-        if (getTimestampMs(other.timestamp) <= postedAt || getWorkstreamId(other) !== workstreamId) return false;
-        if (other.type === AgentMessageType.REQUEST_INPUT) {
-            return !isToolApprovalRequestInput(other) && !isConnectionPrompt(other);
-        }
-        if (other.type !== AgentMessageType.QUESTION || isToolApprovalResponse(other)) return false;
-        // The answer to a prompt says nothing more than the prompt itself, which is handled above.
-        return (
-            !responseId || (responseId.startsWith(PROPOSAL_REQUEST_ID_PREFIX) && !responseId.startsWith(siblingPrefix))
-        );
-    });
+    if (message.type === AgentMessageType.REQUEST_INPUT) {
+        sendRequestInputResponse(onSendMessage, message, response);
+        return;
+    }
+    onSendMessage?.(response, { request_input_response: { request_id: `proposal:${message.timestamp}` } });
 }
 
 export function getRequestInputResponseIdFromMetadata(metadata?: Record<string, unknown>): string | undefined {

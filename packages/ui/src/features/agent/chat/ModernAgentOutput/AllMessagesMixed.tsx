@@ -29,13 +29,13 @@ import {
     Terminal,
     Wrench,
 } from 'lucide-react';
-import React, { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowledgement.js';
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
-import { ConversationMessagesProvider, ProposalMessageProvider } from '../proposalContext';
+import { PromptWaitingContext } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
@@ -527,10 +527,13 @@ const SummaryMessage = React.memo(function SummaryMessage({
     feedbackAgentRunId,
 }: SummaryMessageProps) {
     const { router } = useRouterContext();
-    // For a code block renderer of the host: the built-in one also names its own fence.
-    const respondToProposal = useCallback(
-        (response: string) => sendProposalResponse(onSendMessage, message, '', response),
-        [onSendMessage, message],
+    const promptWaiting = useContext(PromptWaitingContext);
+    const respondToProposal = useMemo(
+        () =>
+            onSendMessage && !promptWaiting
+                ? (response: string) => sendProposalResponse(onSendMessage, message, response)
+                : undefined,
+        [onSendMessage, promptWaiting, message],
     );
     const content =
         message.type === AgentMessageType.REQUEST_INPUT ? getRequestInputDisplayText(message) : getMessageText(message);
@@ -676,17 +679,15 @@ const SummaryMessage = React.memo(function SummaryMessage({
                     )}
                     style={{ overflowWrap: 'anywhere' }}
                 >
-                    <ProposalMessageProvider message={message} onSendMessage={onSendMessage}>
-                        <MarkdownRenderer
-                            artifactRunId={runId}
-                            onArtifactOpen={onOpenArtifact}
-                            onProposalSelect={respondToProposal}
-                            onProposalSubmit={respondToProposal}
-                            components={markdownComponents}
-                        >
-                            {displayContent}
-                        </MarkdownRenderer>
-                    </ProposalMessageProvider>
+                    <MarkdownRenderer
+                        artifactRunId={runId}
+                        onArtifactOpen={onOpenArtifact}
+                        onProposalSelect={respondToProposal}
+                        onProposalSubmit={respondToProposal}
+                        components={markdownComponents}
+                    >
+                        {displayContent}
+                    </MarkdownRenderer>
                 </div>
             )}
             {feedbackAgentRunId && isAgentMessageRatable(message) && (
@@ -2695,11 +2696,12 @@ function AllMessagesMixedComponent({
         () => getHiddenToolApprovalAnswerKeys(displayMessages),
         [displayMessages],
     );
-    const externallyRenderedRequestInputKey = React.useMemo(() => {
-        if (renderRequestInputControls) return undefined;
-        const pendingRequestInput = getPendingRequestInputMessage(workstreamMessages);
-        return pendingRequestInput ? getRequestInputMessageKey(pendingRequestInput) : undefined;
-    }, [workstreamMessages, renderRequestInputControls]);
+    const pendingRequestInput = React.useMemo(
+        () => getPendingRequestInputMessage(workstreamMessages),
+        [workstreamMessages],
+    );
+    const externallyRenderedRequestInputKey =
+        pendingRequestInput && !renderRequestInputControls ? getRequestInputMessageKey(pendingRequestInput) : undefined;
     const shouldHideRequestInputMessage = React.useCallback(
         (message: AgentMessage) =>
             message.type === AgentMessageType.REQUEST_INPUT &&
@@ -3274,7 +3276,7 @@ function AllMessagesMixedComponent({
         agentRunId,
     ]);
 
-    return (
+    const conversation = (
         <div
             ref={containerRef}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable message log needs to accept keyboard focus for arrow-key navigation
@@ -3453,6 +3455,7 @@ function AllMessagesMixedComponent({
             )}
         </div>
     );
+    return <PromptWaitingContext.Provider value={!!pendingRequestInput}>{conversation}</PromptWaitingContext.Provider>;
 }
 
 const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, current: AgentMessage): boolean => {
@@ -3468,12 +3471,6 @@ const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, curren
     return currTs - prevTs < 2000;
 };
 
-const AllMessagesMixed = React.memo(function AllMessagesMixed(props: AllMessagesMixedProps) {
-    return (
-        <ConversationMessagesProvider value={props.workstreamSourceMessages ?? props.messages}>
-            <AllMessagesMixedComponent {...props} />
-        </ConversationMessagesProvider>
-    );
-});
+const AllMessagesMixed = React.memo(AllMessagesMixedComponent);
 
 export default AllMessagesMixed;

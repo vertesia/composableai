@@ -10,7 +10,6 @@ import { ReactRouterContext, type RouterContext } from '../../../router/index.js
 import { UserSession, UserSessionContext } from '../../../session/index.js';
 import { CodeBlockHandlerProvider } from '../../../widgets/markdown/CodeBlockContext';
 import AllMessagesMixed from './ModernAgentOutput/AllMessagesMixed';
-import { getProposalRequestId } from './ModernAgentOutput/requestInputMessages';
 import { ProposalCodeBlockHandler } from './ProposalCodeBlockHandler';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 
@@ -65,71 +64,43 @@ function conversation(
     );
 }
 
-const option = (name: string) => screen.queryByRole('button', { name: new RegExp(`^${name}`) });
+const option = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: new RegExp(`^${name}`) });
+const approval = message(2000, AgentMessageType.REQUEST_INPUT, 'Allow?', {
+    request_id: 'call-1',
+    tool_approval: { approval_key: 'write:a' },
+    ux: { options: [{ id: 'deny', label: 'Deny' }] },
+});
 
 describe.each(['sliding', 'stacked'] as const)('a question in the text of the agent (%s view)', (viewMode) => {
     const show = (messages: AgentMessage[], onSendMessage: SendMessage | undefined = vi.fn()) =>
         render(conversation(messages, onSendMessage, viewMode));
 
-    it('names the question it answers, so that a waiting prompt does not take the answer', () => {
+    it('names its message in the answer, so that a waiting prompt does not take it', () => {
         const onSendMessage = vi.fn();
         show([asked], onSendMessage);
-        fireEvent.click(option('Red') as HTMLElement);
-
-        expect(onSendMessage).toHaveBeenCalledExactlyOnceWith(
-            'red',
-            answerTo(getProposalRequestId(asked, JSON.stringify(color))),
-        );
+        fireEvent.click(option('Red'));
+        expect(onSendMessage).toHaveBeenCalledExactlyOnceWith('red', answerTo('proposal:1000'));
     });
 
-    it('closes the answered question only, and keeps it readable', () => {
-        const sent = answerTo(getProposalRequestId(asked, JSON.stringify(color)));
-        show([asked, message(2000, AgentMessageType.QUESTION, 'red', sent)]);
-
-        expect(option('Red')).toBeNull();
-        expect(screen.getByText('Which color?')).toBeTruthy();
-        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['RedWarm', 'Blue']);
-        expect(option('Small')).not.toBeNull();
+    it('answers the prompt whose text it is in', () => {
+        const onSendMessage = vi.fn();
+        show([message(1000, AgentMessageType.REQUEST_INPUT, fence(color), { request_id: 'ask-1' })], onSendMessage);
+        fireEvent.click(option('Red'));
+        expect(onSendMessage).toHaveBeenCalledExactlyOnceWith('red', answerTo('ask-1'));
     });
 
-    it.each([
-        ['another message of the user', message(2000, AgentMessageType.QUESTION, 'Do something else')],
-        ['a new prompt', message(2000, AgentMessageType.REQUEST_INPUT, 'Ready?', { request_id: 'ask-1' })],
-        ['the answer to a later question', message(3000, AgentMessageType.QUESTION, 'x', answerTo('proposal:2000:a'))],
-    ])('closes after %s', (_name, later) => {
-        show([asked, later]);
-        expect(option('Red')).toBeNull();
-        expect(option('Small')).toBeNull();
-        expect(screen.getByText('Which color?')).toBeTruthy();
-    });
+    it('takes no answer while a prompt is waiting, and takes one again after it', () => {
+        const { rerender } = show([asked, approval]);
+        expect(option('Red').disabled).toBe(true);
 
-    it.each([
-        ['an earlier message', message(500, AgentMessageType.QUESTION, 'Paint it')],
-        [
-            'an answer that was not delivered',
-            message(2000, AgentMessageType.QUESTION, 'red', { _deliveryStatus: 'failed' }),
-        ],
-        [
-            'a tool approval',
-            message(2000, AgentMessageType.REQUEST_INPUT, 'Allow?', { tool_approval: { approval_key: 'write:a' } }),
-        ],
-        ['the answer to a tool approval', message(2000, AgentMessageType.QUESTION, 'allow_once', answerTo('call-1'))],
-        [
-            'the connection prompt of an approved call',
-            message(2000, AgentMessageType.REQUEST_INPUT, 'Please connect', {
-                request_id: 'call-1',
-                ux: { mcp_connect: { app_install_id: 'app', collection_id: 'demo', name: 'Demo' } },
-            }),
-        ],
-    ])('stays open after %s', (_name, other) => {
-        show([other, asked].sort((a, b) => Number(a.timestamp) - Number(b.timestamp)));
-        expect(option('Red')).not.toBeNull();
+        const allowed = message(3000, AgentMessageType.QUESTION, 'allow_once', answerTo('call-1'));
+        rerender(conversation([asked, approval, allowed], vi.fn(), viewMode));
+        expect(option('Red').disabled).toBe(false);
     });
 
     it('takes no answer in a conversation that cannot send one', () => {
         render(conversation([asked], undefined, viewMode));
-        expect(option('Red')).toBeNull();
-        expect(screen.getByText('Which color?')).toBeTruthy();
+        expect(option('Red').disabled).toBe(true);
     });
 });
 
@@ -146,17 +117,17 @@ describe('ProposalCodeBlockHandler outside a conversation', () => {
     it('gives the answer to the host', () => {
         const onProposalSelect = vi.fn();
         show(color, { onProposalSelect });
-        fireEvent.click(option('Blue') as HTMLElement);
+        fireEvent.click(option('Blue'));
         expect(onProposalSelect).toHaveBeenCalledExactlyOnceWith('blue');
     });
 
-    it('lets the user choose several options with "multiple"', () => {
-        const onProposalSubmit = vi.fn();
-        show({ ...color, multiple: true }, { onProposalSubmit });
+    it.each(['onProposalSubmit', 'onProposalSelect'])('sends several options with "multiple" to %s', (callback) => {
+        const respond = vi.fn();
+        show({ ...color, multiple: true }, { [callback]: respond });
         expect(screen.queryByRole('textbox')).toBeNull();
         for (const checkbox of screen.getAllByRole('checkbox')) fireEvent.click(checkbox);
         fireEvent.click(screen.getByRole('button'));
-        expect(onProposalSubmit).toHaveBeenCalledExactlyOnceWith('red, blue');
+        expect(respond).toHaveBeenCalledExactlyOnceWith('red, blue');
     });
 
     it('takes a free answer when the question allows one', () => {

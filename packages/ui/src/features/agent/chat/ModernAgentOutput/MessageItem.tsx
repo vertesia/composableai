@@ -24,7 +24,7 @@ import {
     User,
 } from 'lucide-react';
 import type React from 'react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dayjs from '../../../../core/utils/dayjs.js';
 import { useDownloadFile } from '../../../store/objects/components/useDownloadFile.js';
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
@@ -32,7 +32,7 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { useImageLightbox } from '../ImageLightbox';
-import { ProposalMessageProvider } from '../proposalContext';
+import { PromptWaitingContext } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
@@ -253,6 +253,7 @@ function MessageItemComponent({
 }: MessageItemProps) {
     const [showDetails, setShowDetails] = useState(false);
     const { t } = useUITranslation();
+    const promptWaiting = useContext(PromptWaitingContext);
     const { client } = useUserSession();
     const toast = useToast();
     const urlCache = useArtifactUrlCache();
@@ -460,8 +461,10 @@ function MessageItemComponent({
 
         // Handle string content with markdown - content is already processed
         const runId = message.workflow_run_id;
-        // For a code block renderer of the host: the built-in one also names its own fence.
-        const respondToProposal = (response: string) => sendProposalResponse(onSendMessage, message, '', response);
+        const respondToProposal =
+            onSendMessage && !promptWaiting
+                ? (response: string) => sendProposalResponse(onSendMessage, message, response)
+                : undefined;
 
         if (!runId && typeof content === 'string' && content.includes('artifact:')) {
             console.warn('[MessageItem] message contains artifact references but workflow_run_id is missing!', {
@@ -479,17 +482,15 @@ function MessageItemComponent({
                 )}
                 style={{ overflowWrap: 'anywhere' }}
             >
-                <ProposalMessageProvider message={message} onSendMessage={onSendMessage}>
-                    <MarkdownRenderer
-                        artifactRunId={runId}
-                        onArtifactOpen={onOpenArtifact}
-                        onProposalSelect={respondToProposal}
-                        onProposalSubmit={respondToProposal}
-                        components={markdownComponents}
-                    >
-                        {content as string}
-                    </MarkdownRenderer>
-                </ProposalMessageProvider>
+                <MarkdownRenderer
+                    artifactRunId={runId}
+                    onArtifactOpen={onOpenArtifact}
+                    onProposalSelect={respondToProposal}
+                    onProposalSubmit={respondToProposal}
+                    components={markdownComponents}
+                >
+                    {content as string}
+                </MarkdownRenderer>
             </div>
         );
     };
