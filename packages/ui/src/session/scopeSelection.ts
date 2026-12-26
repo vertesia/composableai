@@ -11,6 +11,9 @@ import { LastSelectedAccountId_KEY, LastSelectedProjectId_KEY } from './constant
 
 const TabAccountId_KEY = 'composableai.tabAccountId';
 const TabProjectId_KEY = 'composableai.tabProjectId';
+// The user each store belongs to: the `sub` of their identity token, never an address.
+const TabUser_KEY = 'composableai.tabUser';
+const LastSelectedUser_KEY = 'composableai.lastSelectedUser';
 
 export interface ScopeSelection {
     accountId?: string;
@@ -65,10 +68,26 @@ export function resolveAuthSelection(currentUrl: URL): { accountId?: string; pro
     return { accountId: urlAccount ?? stored?.accountId, projectId: urlProject ?? stored?.projectId };
 }
 
-/** Make this the tab's scope and the default for new tabs. */
-export function rememberScopeSelection(accountId: string, projectId?: string): void {
+/**
+ * Whether the defaults for new tabs belong to this tab's user. They do not in a tab left open while another user
+ * signed in elsewhere. Users are recorded only with the project picker, so without it every tab may write them.
+ */
+export function ownsStoredDefaults(): boolean {
+    const tabUser = sessionGet(TabUser_KEY);
+    const lastUser = localStorage.getItem(LastSelectedUser_KEY);
+    return !tabUser || !lastUser || tabUser === lastUser;
+}
+
+/** Make this the scope of this tab alone. */
+export function setTabScopeSelection(accountId: string, projectId?: string): void {
     sessionSet(TabAccountId_KEY, accountId);
     sessionSet(TabProjectId_KEY, projectId);
+}
+
+/** Make this the tab's scope and the default for new tabs. */
+export function rememberScopeSelection(accountId: string, projectId?: string): void {
+    setTabScopeSelection(accountId, projectId);
+    if (!ownsStoredDefaults()) return;
     localStorage.setItem(LastSelectedAccountId_KEY, accountId);
     localStorage.setItem(`${LastSelectedProjectId_KEY}-${accountId}`, projectId ?? '');
 }
@@ -102,4 +121,25 @@ export function forgetRejectedScopeSelection(accountId: string, projectId?: stri
         localStorage.removeItem(LastSelectedAccountId_KEY);
         localStorage.removeItem(projectKey);
     }
+}
+
+/**
+ * Tie the stored selections to the user who signed in. What another user left in this browser is dropped, so it never
+ * decides which project this one opens. A selection stored before users were recorded is kept, and becomes theirs.
+ */
+export function claimScopeSelections(userSub: string): void {
+    const tabUser = sessionGet(TabUser_KEY);
+    if (tabUser && tabUser !== userSub) forgetTabScopeSelection();
+    sessionSet(TabUser_KEY, userSub);
+
+    const lastUser = localStorage.getItem(LastSelectedUser_KEY);
+    if (lastUser && lastUser !== userSub) {
+        const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index) ?? '');
+        for (const key of keys) {
+            if (key === LastSelectedAccountId_KEY || key.startsWith(`${LastSelectedProjectId_KEY}-`)) {
+                localStorage.removeItem(key);
+            }
+        }
+    }
+    localStorage.setItem(LastSelectedUser_KEY, userSub);
 }

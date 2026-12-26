@@ -1,7 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Button } from '@vertesia/ui/core';
 import { Env } from '@vertesia/ui/env';
-import { CredentialError, FederatedSignInRequiredError, FederatedSignOutIncompleteError } from '@vertesia/ui/session';
+import {
+    CredentialError,
+    FederatedSignInRequiredError,
+    FederatedSignOutIncompleteError,
+    openChosenProject,
+    ProjectSelectionRequiredError,
+    RequestedScopeUnavailableError,
+} from '@vertesia/ui/session';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type SignInScreenViewProps, SigninScreen } from './SigninScreen';
 
@@ -20,6 +27,7 @@ vi.mock('@vertesia/ui/session', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@vertesia/ui/session')>()),
     useUserSession: () => session,
     useUXTracking: () => ({ trackEvent: vi.fn() }),
+    openChosenProject: vi.fn(),
 }));
 vi.mock('./signInUtils', async (importOriginal) => ({
     ...(await importOriginal<typeof import('./signInUtils')>()),
@@ -99,6 +107,50 @@ describe('custom sign-in presentation', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Change identity' }));
         await waitFor(() => expect(session.signOut).toHaveBeenCalledOnce());
         expect(screen.getByText('Mode: email')).toBeTruthy();
+    });
+
+    it.each(['several_available', 'requested_unavailable'] as const)(
+        'lets the user choose a project (%s)',
+        async (reason) => {
+            const selection = {
+                reason,
+                accounts: [{ id: 'a1', name: 'Acme', projects: [{ id: 'p1', name: 'Contracts' }] }],
+            };
+            const sts = 'https://sts.example.test';
+            session.authError =
+                reason === 'several_available'
+                    ? new ProjectSelectionRequiredError(sts, selection)
+                    : new RequestedScopeUnavailableError(sts, 'a1', 'gone', undefined, undefined, selection);
+            render(<SigninScreen preservePath />);
+            fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+            expect(openChosenProject).toHaveBeenLastCalledWith({ accountId: 'a1', projectId: 'p1' }, reason);
+        },
+    );
+
+    it('drops the selection when another user has to choose', async () => {
+        const choiceOf = (name: string) =>
+            new ProjectSelectionRequiredError('https://sts.example.test', {
+                reason: 'several_available',
+                accounts: [{ id: name, name, projects: [{ id: `${name}-project`, name: `${name} project` }] }],
+            });
+        session.authError = choiceOf('First');
+        const view = render(<SigninScreen preservePath />);
+        expect(await screen.findByRole('button', { name: 'Project: First project' })).toBeTruthy();
+
+        session.authError = choiceOf('Second');
+        view.rerender(<SigninScreen preservePath />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+        expect(openChosenProject).toHaveBeenLastCalledWith(
+            { accountId: 'Second', projectId: 'Second-project' },
+            'several_available',
+        );
+    });
+
+    it('keeps the recovery page when the server sends no choices', async () => {
+        session.authError = new RequestedScopeUnavailableError('https://sts.example.test', 'a1', 'gone');
+        render(<SigninScreen preservePath />);
+        expect(await screen.findByRole('alert')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Project: / })).toBeNull();
     });
 
     it('continues to render the default page when no override is supplied', () => {

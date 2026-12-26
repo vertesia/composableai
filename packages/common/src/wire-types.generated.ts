@@ -6701,6 +6701,7 @@ export type OAuthAuthorizationServerMetadata = {
     authorization_response_iss_parameter_supported?: boolean | undefined;
     device_authorization_endpoint?: string | undefined;
     prompt_values_supported?: string[] | undefined;
+    project_selection_supported?: boolean | undefined;
 };
 export type OAuthClientDisplayMetadata = {
     client_uri?: string | undefined;
@@ -6720,6 +6721,7 @@ export type OAuthAuthorizeQuery = {
     account_id?: string | undefined;
     project_id?: string | undefined;
     prompt?: string | undefined;
+    project_selection?: 'true' | undefined;
 };
 export type CreateOAuthAuthorizationRequestPayload = {
     response_type: OAuthResponseType;
@@ -6733,6 +6735,7 @@ export type CreateOAuthAuthorizationRequestPayload = {
     account_id?: string | undefined;
     project_id?: string | undefined;
     prompt?: string | undefined;
+    project_selection?: 'true' | undefined;
 };
 export type OAuthAuthorizationRequest = {
     request_id: string;
@@ -11864,6 +11867,7 @@ export type UserTokenRequest = {
     project_id?: string | undefined;
     expires_at?: number | undefined;
     on_behalf_of?: string | undefined;
+    project_selection?: boolean | undefined;
 };
 export type ProjectTokenRequest = {
     type: 'project';
@@ -11959,6 +11963,26 @@ export type IssueTokenForbiddenResponse = {
         | 'no_accessible_account'
         | 'restricted_environment'
         | 'token_issuance_forbidden';
+    project_selection?: ProjectSelection | undefined;
+};
+export type IssueTokenConflictResponse = {
+    error: string;
+    message: string;
+    errorCode?: 'project_selection_required' | undefined;
+    project_selection?: ProjectSelection | undefined;
+};
+export type ProjectSelection = {
+    reason: 'requested_unavailable' | 'several_available';
+    accounts: SelectableAccount[];
+};
+export type SelectableAccount = {
+    id: string;
+    name: string;
+    projects: SelectableProject[];
+};
+export type SelectableProject = {
+    id: string;
+    name: string;
 };
 export type IssueTokenUnavailableResponse = {
     error: string;
@@ -15403,6 +15427,10 @@ export interface ApiComponentTypes {
     IssueTokenRequest: IssueTokenRequest;
     IssueTokenResponse: IssueTokenResponse;
     IssueTokenForbiddenResponse: IssueTokenForbiddenResponse;
+    IssueTokenConflictResponse: IssueTokenConflictResponse;
+    ProjectSelection: ProjectSelection;
+    SelectableAccount: SelectableAccount;
+    SelectableProject: SelectableProject;
     IssueTokenUnavailableResponse: IssueTokenUnavailableResponse;
     EmailRouteData: EmailRouteData;
     SendEmailRequest: SendEmailRequest;

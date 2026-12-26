@@ -129,4 +129,31 @@ describe('STS canonical contracts', () => {
             }).valid,
         ).toBe(false);
     });
+
+    it('publishes the project choice of a sign-in page', () => {
+        const project_selection = {
+            reason: 'several_available',
+            accounts: [
+                { id: 'acc_1', name: 'One', projects: [{ id: 'proj_1', name: 'First' }] },
+                { id: 'acc_2', name: 'Two', projects: [] },
+            ],
+        };
+        const required = { error: 'Conflict', message: 'Choose', errorCode: 'project_selection_required' };
+
+        expect(validateApiRequest('IssueTokenRequest', { type: 'user', project_selection: true }).valid).toBe(true);
+        const complete = { ...required, project_selection };
+        expect(validateApiResponse('IssueTokenConflictResponse', complete).valid).toBe(true);
+        // The other 409 of the endpoint, an ambiguous login identifier, offers no choice.
+        expect(validateApiResponse('IssueTokenConflictResponse', { error: 'Conflict', message: 'No' }).valid).toBe(
+            true,
+        );
+        expect(
+            validateApiResponse('IssueTokenForbiddenResponse', {
+                error: 'Forbidden',
+                message: 'No',
+                errorCode: 'requested_scope_unavailable',
+                project_selection: { ...project_selection, reason: 'requested_unavailable' },
+            }).valid,
+        ).toBe(true);
+    });
 });

@@ -6,7 +6,7 @@ import type { ComponentType, ReactNode } from 'react';
 import type { AppBranding } from '../boot/branding.js';
 import { IframeAppContextSync } from './apps/IframeAppContextSync.js';
 import { AppBrandingProvider, BrandedAuthLoadingScreen, brandedAuthScreens } from './BrandedAuthScreens';
-import { type SignInScreenViewProps, SigninScreen } from './login/SigninScreen';
+import { matchesPathPrefix, type SignInScreenViewProps, SigninScreen } from './login/SigninScreen';
 import { type AuthLoadingScreenProps, SplashScreen } from './SplashScreen';
 
 /** Optional full-page presentations. Session and permission gating remain owned by the shell. */
@@ -25,6 +25,8 @@ export interface VertesiaShellProps {
     loadingIcon?: ReactNode;
     loadOnboardingStatus?: boolean;
     preserveSignInPath?: boolean;
+    /** Pages with their own project choice: their sign-in never shows the project picker (`Env.projectPicker`). */
+    ownProjectChoicePrefixes?: string | string[];
     suppressSignInErrorPrefixes?: string | string[];
     /** Use an already-issued Vertesia token instead of starting the normal sign-in flow. */
     authToken?: string;
@@ -43,6 +45,7 @@ export function VertesiaShell({
     loadingIcon,
     loadOnboardingStatus,
     preserveSignInPath,
+    ownProjectChoicePrefixes,
     suppressSignInErrorPrefixes,
     authToken,
     defaultLanguage,
@@ -90,7 +93,12 @@ export function VertesiaShell({
             {authToken ? (
                 <DevSessionProvider token={authToken}>{brandedContent}</DevSessionProvider>
             ) : (
-                <UserSessionProvider loadOnboardingStatus={loadOnboardingStatus}>{brandedContent}</UserSessionProvider>
+                <UserSessionProvider
+                    loadOnboardingStatus={loadOnboardingStatus}
+                    offerProjectChoice={!matchesPathPrefix(window.location.pathname, ownProjectChoicePrefixes)}
+                >
+                    {brandedContent}
+                </UserSessionProvider>
             )}
         </ToastProvider>
     );

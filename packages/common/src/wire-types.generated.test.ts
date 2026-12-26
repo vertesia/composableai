@@ -5129,6 +5129,19 @@ interface Checks {
         W.IssueTokenForbiddenResponse,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenForbiddenResponseSchema>
     >;
+    IssueTokenConflictResponse: Same<
+        W.IssueTokenConflictResponse,
+        z.infer<typeof import('./api-schemas/sts.js').IssueTokenConflictResponseSchema>
+    >;
+    ProjectSelection: Same<W.ProjectSelection, z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionSchema>>;
+    SelectableAccount: Same<
+        W.SelectableAccount,
+        z.infer<typeof import('./api-schemas/sts.js').SelectableAccountSchema>
+    >;
+    SelectableProject: Same<
+        W.SelectableProject,
+        z.infer<typeof import('./api-schemas/sts.js').SelectableProjectSchema>
+    >;
     IssueTokenUnavailableResponse: Same<
         W.IssueTokenUnavailableResponse,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenUnavailableResponseSchema>
@@ -12655,6 +12668,22 @@ interface Checks {
         W.ApiComponentTypes['IssueTokenForbiddenResponse'],
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenForbiddenResponseSchema>
     >;
+    'component:IssueTokenConflictResponse': Same<
+        W.ApiComponentTypes['IssueTokenConflictResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').IssueTokenConflictResponseSchema>
+    >;
+    'component:ProjectSelection': Same<
+        W.ApiComponentTypes['ProjectSelection'],
+        z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionSchema>
+    >;
+    'component:SelectableAccount': Same<
+        W.ApiComponentTypes['SelectableAccount'],
+        z.infer<typeof import('./api-schemas/sts.js').SelectableAccountSchema>
+    >;
+    'component:SelectableProject': Same<
+        W.ApiComponentTypes['SelectableProject'],
+        z.infer<typeof import('./api-schemas/sts.js').SelectableProjectSchema>
+    >;
     'component:IssueTokenUnavailableResponse': Same<
         W.ApiComponentTypes['IssueTokenUnavailableResponse'],
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenUnavailableResponseSchema>
@@ -14307,6 +14336,10 @@ const checks: Checks = {
     TokenUpgradeErrorResponse: true,
     IssueTokenResponse: true,
     IssueTokenForbiddenResponse: true,
+    IssueTokenConflictResponse: true,
+    ProjectSelection: true,
+    SelectableAccount: true,
+    SelectableProject: true,
     IssueTokenUnavailableResponse: true,
     AppSessionTokenRequest: true,
     AppSessionTokenResponse: true,
@@ -16218,6 +16251,10 @@ const checks: Checks = {
     'component:IssueTokenRequest': true,
     'component:IssueTokenResponse': true,
     'component:IssueTokenForbiddenResponse': true,
+    'component:IssueTokenConflictResponse': true,
+    'component:ProjectSelection': true,
+    'component:SelectableAccount': true,
+    'component:SelectableProject': true,
     'component:IssueTokenUnavailableResponse': true,
     'component:EmailRouteData': true,
     'component:SendEmailRequest': true,
@@ -16286,6 +16323,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3370);
+        expect(Object.keys(checks)).toHaveLength(3378);
     });
 });

@@ -38,6 +38,12 @@ export interface EnvProps {
     };
     /** Explicitly allow legacy Firebase/central sign-in in an iframe when host authentication is unavailable. */
     allowLegacyIframeAuth?: boolean;
+    /**
+     * Ask the user to choose a project when the one to open is unavailable or not decided, instead of opening the
+     * newest one. Also remembers the last project per user. Applies to the application's own sign-in page
+     * and to its OAuth sign-in (`oauth`).
+     */
+    projectPicker?: boolean;
     /** Public OAuth client for independently hosted apps; ignored inside Studio or a gateway session. */
     oauth?: {
         clientId: string;
@@ -160,6 +166,7 @@ export type VertesiaRuntimeConfig = (
     | {
           authMode: 'firebase';
           allowLegacyIframeAuth?: boolean;
+          projectPicker?: boolean;
           firebase: {
               apiKey: string;
               authDomain: string;
@@ -171,11 +178,13 @@ export type VertesiaRuntimeConfig = (
           /** Sign in on the application's own page through the environment's OIDC provider. */
           authMode: 'oidc';
           allowLegacyIframeAuth?: boolean;
+          projectPicker?: boolean;
           oidc: NonNullable<EnvProps['oidc']>;
       }
     | {
           authMode: 'central';
           allowLegacyIframeAuth?: boolean;
+          projectPicker?: boolean;
           oauth?: EnvProps['oauth'];
           /** Deployment-injected API endpoints for dev branch path-served apps. */
           endpoints?: Pick<EnvProps['endpoints'], 'studio' | 'zeno' | 'sts'>;
@@ -213,6 +222,11 @@ function injectedRuntimeConfig(): VertesiaRuntimeConfig | undefined {
     const firebase = runtimeConfig.firebase;
     if (!firebase?.apiKey || !firebase.authDomain || !firebase.projectId || !firebase.appId) return undefined;
     return runtimeConfig;
+}
+
+function servedProjectPicker(): boolean | undefined {
+    if (typeof window === 'undefined') return undefined;
+    return window.__VERTESIA_RUNTIME_CONFIG__?.projectPicker;
 }
 
 /** The runtime selector takes precedence over the immutable version compiled into an app bundle. */
@@ -281,6 +295,12 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
         }
         if (this._props && runtimeConfig?.allowLegacyIframeAuth !== undefined) {
             this._props = { ...this._props, allowLegacyIframeAuth: runtimeConfig.allowLegacyIframeAuth };
+        }
+        // Read from the page itself: `runtimeConfig` leaves out a Firebase configuration served without the client
+        // settings, which a host may compile into its bundle instead.
+        const projectPicker = servedProjectPicker();
+        if (this._props && projectPicker !== undefined) {
+            this._props = { ...this._props, projectPicker };
         }
         const tenantId =
             typeof buildEnv?.VITE_FIREBASE_TENANT_ID === 'string' ? buildEnv.VITE_FIREBASE_TENANT_ID.trim() : '';
@@ -390,6 +410,10 @@ export class VertesiaEnvironment implements Readonly<EnvProps> {
 
     get allowLegacyIframeAuth() {
         return this._props?.allowLegacyIframeAuth ?? false;
+    }
+
+    get projectPicker() {
+        return this._props?.projectPicker ?? false;
     }
 
     get oauth() {

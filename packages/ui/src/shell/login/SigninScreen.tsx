@@ -6,6 +6,8 @@ import {
     CredentialError,
     InviteRequiredError,
     NoAccessibleAccountError,
+    openChosenProject,
+    ProjectSelectionRequiredError,
     RequestedScopeUnavailableError,
     RestrictedEnvironmentError,
     UserNotFoundError,
@@ -19,6 +21,7 @@ import { FederatedSignInStep } from './FederatedSignInStep';
 import { OidcSignInStep } from './OidcSignInStep';
 import { type SignInFlowController, SignInFlowSteps, useSignInFlow } from './SignInFlow';
 import { SignInPageShell } from './SignInPageShell';
+import SignInProjectStep from './SignInProjectStep';
 import SignInRecoveryStep, { type SignInRecoveryKind } from './SignInRecoveryStep';
 import SignInRestrictedEnvStep from './SignInRestrictedEnvStep';
 import SignInTenantBlockedStep from './SignInTenantBlockedStep';
@@ -81,7 +84,7 @@ export function SigninScreen({
     );
 }
 
-function matchesPathPrefix(pathname: string, prefix?: string | string[]) {
+export function matchesPathPrefix(pathname: string, prefix?: string | string[]) {
     const prefixes = Array.isArray(prefix) ? prefix : prefix ? [prefix] : [];
     return prefixes.some((candidate) => {
         if (pathname === candidate) {
@@ -100,6 +103,7 @@ export type SignInRecoveryMode =
     | 'signup'
     | 'restricted'
     | 'scopeUnavailable'
+    | 'chooseProject'
     | 'noAccessibleAccount'
     | 'credentialFailure'
     | 'serviceFailure';
@@ -109,6 +113,7 @@ function isDedicatedAuthError(error: Error): boolean {
         error instanceof UserNotFoundError ||
         error instanceof RestrictedEnvironmentError ||
         error instanceof RequestedScopeUnavailableError ||
+        error instanceof ProjectSelectionRequiredError ||
         error instanceof NoAccessibleAccountError ||
         error instanceof CredentialError ||
         error instanceof AuthenticationServiceError
@@ -134,7 +139,9 @@ function SigninScreenImpl({
     const { mode, setMode, email, setEmail, tenant, setTenant, storedSession, setStoredSession } = flow;
 
     const recoveryIdentity =
-        authError instanceof RequestedScopeUnavailableError || authError instanceof NoAccessibleAccountError
+        authError instanceof RequestedScopeUnavailableError ||
+        authError instanceof ProjectSelectionRequiredError ||
+        authError instanceof NoAccessibleAccountError
             ? authError.identity
             : undefined;
     const matchingStoredIdentity =
@@ -173,6 +180,8 @@ function SigninScreenImpl({
             setMode('restricted');
         } else if (authError instanceof RequestedScopeUnavailableError) {
             setMode('scopeUnavailable');
+        } else if (authError instanceof ProjectSelectionRequiredError) {
+            setMode('chooseProject');
         } else if (authError instanceof NoAccessibleAccountError) {
             setMode('noAccessibleAccount');
         } else if (authError instanceof CredentialError) {
@@ -259,6 +268,26 @@ function SigninScreenImpl({
         );
     } else if (mode === 'restricted') {
         content = <SignInRestrictedEnvStep onUseDifferentEmail={startOver} />;
+    } else if (
+        (mode === 'scopeUnavailable' || mode === 'chooseProject') &&
+        (authError instanceof RequestedScopeUnavailableError || authError instanceof ProjectSelectionRequiredError) &&
+        authError.projectSelection
+    ) {
+        const { projectSelection } = authError;
+        content = (
+            <SignInProjectStep
+                // Another user can sign in while it is open: what the first one selected must not stay.
+                key={JSON.stringify(projectSelection)}
+                selection={projectSelection}
+                requestedAccountId={authError.accountId}
+                requestedScope={
+                    authError instanceof RequestedScopeUnavailableError ? authError.requestedScope : undefined
+                }
+                identity={displayedRecoveryIdentity}
+                onChoose={(choice) => openChosenProject(choice, projectSelection.reason)}
+                onUseDifferentAccount={useDifferentAccount}
+            />
+        );
     } else if (mode === 'scopeUnavailable' && authError instanceof RequestedScopeUnavailableError) {
         const kind: SignInRecoveryKind = authError.requestedScope === 'project' ? 'scopeProject' : 'scopeAccount';
         content = (

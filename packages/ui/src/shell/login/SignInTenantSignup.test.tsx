@@ -29,6 +29,8 @@ vi.mock('@vertesia/ui/session', () => ({
     CredentialError: session.OtherAuthError,
     InviteRequiredError: session.OtherAuthError,
     NoAccessibleAccountError: session.OtherAuthError,
+    openChosenProject: vi.fn(),
+    ProjectSelectionRequiredError: session.OtherAuthError,
     RequestedScopeUnavailableError: session.OtherAuthError,
     RestrictedEnvironmentError: session.OtherAuthError,
     usesOidcSignIn: () => false,

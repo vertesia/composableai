@@ -70,6 +70,10 @@ export const OAuthAuthorizationServerMetadataSchema = z
         authorization_response_iss_parameter_supported: z.boolean().optional(),
         device_authorization_endpoint: z.string().optional(),
         prompt_values_supported: z.array(z.string()).optional(),
+        project_selection_supported: z.boolean().optional().meta({
+            description:
+                'Whether authorization requests accept `project_selection`. A server that does not say so may refuse the parameter.',
+        }),
     })
     .meta({ id: 'OAuthAuthorizationServerMetadata' });
 
@@ -96,6 +100,10 @@ const oauthAuthorizeQueryFields = {
     prompt: z.string().optional().meta({
         description:
             'OpenID Connect prompt: a space-separated list of none, login, consent and select_account. none cannot be combined with another value.',
+    }),
+    project_selection: z.literal('true').optional().meta({
+        description:
+            'The first-party client can ask the user to choose a project. When the requested account or project is not available, or several projects are and none was requested, the token endpoint then refuses the authorization code with `requested_scope_unavailable` or `project_selection_required`, and returns the choices in `project_selection`, instead of opening another project.',
     }),
 };
 
