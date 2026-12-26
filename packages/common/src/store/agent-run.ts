@@ -155,9 +155,7 @@ export type ProgrammaticRunResponse = ProcessRun & { run_type: 'programmatic' };
  * @discriminator run_type
  */
 export type AgentRunResponse<TData = Record<string, unknown>, TProperties = Record<string, unknown>> =
-    | AutonomousRunResponse<TData, TProperties>
-    | SupervisedRunResponse
-    | ProgrammaticRunResponse;
+    AutonomousRunResponse<TData, TProperties> | SupervisedRunResponse | ProgrammaticRunResponse;
 
 type CreateAgentRunWire = Wire.CreateAgentRunPayloadWire;
 export type CreateAgentRunPayload<TData = Record<string, unknown>, TProperties = Record<string, unknown>> = Omit<
@@ -234,8 +232,7 @@ export interface RecordProcessRunPayload<TData = Record<string, unknown>, TSourc
 }
 
 export type RecordRunPayload<TData = Record<string, unknown>, TSource = RunSource> =
-    | RecordAgentRunPayload<TData>
-    | RecordProcessRunPayload<TData, TSource>;
+    RecordAgentRunPayload<TData> | RecordProcessRunPayload<TData, TSource>;
 
 /**
  * @internal Attaches the first Temporal run id after a pre-created run record
