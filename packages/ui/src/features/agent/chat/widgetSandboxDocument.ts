@@ -1,3 +1,4 @@
+import { CHART_FRAME_BOOTSTRAP } from './chartFrameDocument.js';
 import { WIDGET_BRIDGE_PROTOCOL_VERSION } from './widgetSandboxBridge.js';
 
 /*
@@ -7,7 +8,7 @@ import { WIDGET_BRIDGE_PROTOCOL_VERSION } from './widgetSandboxBridge.js';
  * compute from the page it renders, {@link widgetSandboxInlineScripts}. Nothing about one widget is written
  * into them: the widget URL travels in a JSON data block, which the browser does not run.
  *
- * This module imports nothing but the bridge constants, so a server can bundle it (`@vertesia/ui/widget-sandbox`).
+ * This module imports nothing but constants, so a server can bundle it (`@vertesia/ui/widget-sandbox`).
  */
 
 /**
@@ -116,12 +117,13 @@ export function parseImportMap(text: string | undefined): Record<string, string>
 }
 
 /**
- * The executable inline scripts of every widget document on a page with this import map: its import map and
- * its bootstrap, as their exact text. A host whose Content-Security-Policy allows inline scripts by hash adds
- * the hash of each; without them a sandboxed widget never starts, and shows its code block instead.
+ * The executable inline scripts of the sandboxed frames on a page with this import map, as their exact text: the
+ * import map and the bootstrap of every widget document, and the bootstrap of every chart. A host whose
+ * Content-Security-Policy allows inline scripts by hash adds the hash of each; without them a sandboxed widget
+ * never starts and shows its code block instead, and a chart shows an error.
  */
 export function widgetSandboxInlineScripts(hostImportMap: Record<string, string>): string[] {
-    return [importMapText(hostImportMap), WIDGET_SANDBOX_BOOTSTRAP];
+    return [importMapText(hostImportMap), WIDGET_SANDBOX_BOOTSTRAP, CHART_FRAME_BOOTSTRAP];
 }
 
 /** The id of the JSON data block that tells the bootstrap which widget to load. */

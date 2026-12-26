@@ -4,8 +4,14 @@ import { holdCssUrls, isHeldUrl } from '../../../widgets/markdown/externalUrlPol
 
 type VegaModule = typeof import('vega');
 
-/** Reports a URL the chart asked for and did not get, because it waits for the user. */
-export type OnHeldUrl = (url: string) => void;
+export interface ChartUrlHandlers {
+    /** Reports a URL the chart asked for and did not get, because it waits for the user. */
+    onHeldUrl: (url: string) => void;
+    /** Called before a new view of the chart reports its URLs. */
+    onNewView: () => void;
+    /** Opens the link of a mark the user clicked, which the frame of the chart cannot do. */
+    onLink: (url: string) => void;
+}
 
 /**
  * The vega-embed options that apply the external URL policy to a chart. Vega reads a URL from another host in
@@ -18,15 +24,14 @@ export type OnHeldUrl = (url: string) => void;
  * - the `fill` and `stroke` of a mark, which the SVG renderer writes as attributes, so `url()` loads there;
  * - the attributes of a parameter bound to an input, such as `src` with `"input": "image"`.
  *
- * `onNewView` is called before a new view of the chart reports its URLs.
+ * The view also keeps the inputs of the chart from replacing its other elements (withoutElementBindings()).
  *
  * All of them can come from data or from an expression, so they are checked when Vega uses them, not in the spec.
  */
 export function heldUrlEmbedOptions(
     vega: VegaModule,
     renderer: 'canvas' | 'svg',
-    onHeldUrl: OnHeldUrl,
-    onNewView?: () => void,
+    { onHeldUrl, onNewView, onLink }: ChartUrlHandlers,
 ): Pick<EmbedOptions, 'renderer' | 'loader' | 'viewClass'> {
     const hold = (url: string): boolean => {
         if (!isHeldUrl(url)) return false;
@@ -46,9 +51,12 @@ export function heldUrlEmbedOptions(
         holdCss,
         sanitize: async (uri, options) => {
             const result = await base.sanitize(uri, options);
-            // A link is followed by the user, so it does not wait.
-            const isLink = (options as { context?: string } | undefined)?.context === 'href';
-            if (!isLink && hold(result.href)) throw new Error(`Waiting for the user to load ${result.href}`);
+            // Vega asks for a link when the user clicks its mark, so it does not wait.
+            if ((options as { context?: string } | undefined)?.context === 'href') {
+                onLink(new URL(result.href, document.baseURI).href);
+                throw new Error('The page opens the link');
+            }
+            if (hold(result.href)) throw new Error(`Waiting for the user to load ${result.href}`);
             return result;
         },
     };
@@ -56,8 +64,8 @@ export function heldUrlEmbedOptions(
     class HeldUrlView extends vega.View {
         constructor(...[runtime, options]: ConstructorParameters<typeof View>) {
             // Before the bindings, which are the first to report a URL.
-            onNewView?.();
-            super(withoutHeldBindings(runtime, hold, holdCss), options);
+            onNewView();
+            super(withoutHeldBindings(withoutElementBindings(runtime), hold, holdCss), options);
         }
 
         initialize(...[container, bindings]: Parameters<View['initialize']>) {
@@ -165,6 +173,22 @@ function holdCursor(style: CSSStyleDeclaration, holdCss: (css: string) => boolea
 }
 
 type Binding = Record<string, unknown>;
+
+/**
+ * The compiled spec with its inputs below the chart. A binding can name an `element` of the document by selector:
+ * with an `input`, Vega empties that element to put the input there, and `body` would remove the chart itself;
+ * without one, it reads the element's value.
+ */
+function withoutElementBindings<T>(runtime: T): T {
+    const { bindings } = runtime as { bindings?: Binding[] };
+    if (!bindings) return runtime;
+    return {
+        ...runtime,
+        bindings: bindings
+            .filter(({ element, input }) => !element || input != null)
+            .map(({ element: _element, ...binding }) => binding),
+    };
+}
 
 /** The compiled spec without the input attributes that would request a held URL. */
 function withoutHeldBindings<T>(runtime: T, hold: (url: string) => boolean, holdCss: (css: string) => boolean): T {

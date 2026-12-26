@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => ({ client: {} }) }));
+vi.mock('@vertesia/ui/chart-frame', () => ({ CHART_FRAME_SOURCE: '' }));
 
+import { runChartFramesInPage } from './chartFrameTestUtils';
 import { VegaLiteChart } from './VegaLiteChart';
 
 type Spec = Record<string, unknown>;
@@ -15,6 +17,7 @@ type Spec = Record<string, unknown>;
 let requested: string[];
 
 beforeEach(() => {
+    runChartFramesInPage();
     requested = [];
     vi.stubGlobal(
         'fetch',
@@ -272,7 +275,7 @@ describe('external URLs in a chart', () => {
 });
 
 describe('what a chart draws without asking', () => {
-    it('loads same-origin data and inline images, and keeps a link', async () => {
+    it('does not hold same-origin data, inline images and links', async () => {
         // Under Node, Vega reads a relative URL from the disk.
         const dataUrl = `${window.location.origin}/data.json`;
         const container = await renderChart({
@@ -297,5 +300,69 @@ describe('what a chart draws without asking', () => {
 
         expect(container.querySelector('input[type=range]')?.getAttribute('max')).toBe('10');
         await waitFor(() => expect(container.innerHTML).toContain('cursor: pointer'));
+    });
+});
+
+describe('an input bound to an element of the document', () => {
+    let field: HTMLInputElement;
+
+    beforeEach(() => {
+        field = document.createElement('input');
+        field.id = 'page-field';
+        field.value = 'typed by the user';
+        const section = document.createElement('section');
+        section.id = 'page-section';
+        section.append(field);
+        document.body.append(section);
+    });
+
+    afterEach(() => document.querySelector('#page-section')?.remove());
+
+    const boundChart = (bind: Spec): Spec => ({
+        data: { values },
+        params: [{ name: 'p', value: 'initial', bind }],
+        mark: 'text',
+        encoding: { ...position, text: { value: { expr: 'p' } } },
+    });
+    const drawnText = (container: Element) => container.querySelector('.mark-text.role-mark text')?.textContent;
+
+    it('stays below the chart, and leaves the element as it is', async () => {
+        const container = await renderChart(boundChart({ input: 'text', element: '#page-section' }));
+        expect(document.querySelector('#page-section')?.firstChild).toBe(field);
+
+        const input = container.querySelector('.vega-embed input') as HTMLInputElement;
+        expect(input.value).toBe('initial');
+        fireEvent.input(input, { target: { value: 'changed' } });
+        await waitFor(() => expect(drawnText(container)).toBe('changed'));
+    });
+
+    it('does not read the element when the binding has no input of its own', async () => {
+        const container = await renderChart(boundChart({ element: '#page-field' }));
+        fireEvent.input(field, { target: { value: 'typed later' } });
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(drawnText(container)).toBe('initial');
+        expect(field.value).toBe('typed later');
+        expect(container.querySelector('.vega-embed input')).toBeNull();
+    });
+
+    it('does the same for the signals of a Vega spec', async () => {
+        const container = await renderChart({
+            $schema: 'https://vega.github.io/schema/vega/v6.json',
+            signals: [
+                { name: 'p', value: 'initial', bind: { input: 'text', element: '#page-section' } },
+                { name: 'q', value: 'own', bind: { element: '#page-field' } },
+            ],
+            marks: [{ type: 'text', encode: { update: { text: { signal: "p + ' ' + q" } } } }],
+        });
+        expect(document.querySelector('#page-section')?.firstChild).toBe(field);
+        expect(drawnText(container)).toBe('initial own');
+    });
+
+    it('keeps a select of the chart working', async () => {
+        const container = await renderChart(boundChart({ input: 'select', options: ['initial', 'other'] }));
+        const select = container.querySelector('.vega-embed select') as HTMLSelectElement;
+        fireEvent.change(select, { target: { value: 'other' } });
+        await waitFor(() => expect(drawnText(container)).toBe('other'));
     });
 });

@@ -3,45 +3,14 @@ import { Button } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Check, Copy, Download, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { VegaEmbedProps } from 'react-vega';
-import type { View } from 'vega';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TopLevelSpec as VisualizationSpec } from 'vega-lite';
 import { cn } from '../../../core/components/libs/utils';
 import { ExternalContentButton } from '../../../widgets/markdown/ExternalImageGate';
 import type { VegaLiteChartSpec } from './AgentChart';
+import { ChartFrame, type ChartFrameHandle } from './ChartFrame';
 import { getArtifactCacheKey, getFileCacheKey, isProjectFilePath, useArtifactUrlCache } from './useArtifactUrlCache';
-import { heldUrlEmbedOptions, type OnHeldUrl } from './vegaExternalContent';
 import { withoutEmbedUsermeta } from './vegaSpecSafety';
-
-/**
- * Vega and its Vega-Lite compiler are ~1 MB and are only needed once a chart is actually rendered,
- * so they are pulled in on demand instead of at module load.
- */
-const VegaEmbed = lazy(async () => {
-    const [{ VegaEmbed: Embed }, vega] = await Promise.all([import('react-vega'), import('vega')]);
-
-    /** The chart, without what it would load from another host until the user accepts it (vegaExternalContent.ts). */
-    function HeldUrlVegaEmbed({ renderer, loads, onHeldUrl, onNewView, ...props }: HeldUrlVegaEmbedProps) {
-        const options = useMemo(() => {
-            // The chart is embedded again when its options change, which is what draws the accepted URLs.
-            void loads;
-            return { actions: false, ...heldUrlEmbedOptions(vega, renderer, onHeldUrl, onNewView) };
-        }, [renderer, loads, onHeldUrl, onNewView]);
-        return <Embed {...props} options={options} />;
-    }
-    return { default: HeldUrlVegaEmbed };
-});
-
-type HeldUrlVegaEmbedProps = Pick<VegaEmbedProps, 'spec' | 'onEmbed' | 'onError'> & {
-    renderer: 'canvas' | 'svg';
-    /** How many times the user accepted the held URLs. */
-    loads: number;
-    /** Must be stable: a new one embeds the chart again. */
-    onHeldUrl: OnHeldUrl;
-    /** Called before a new view reports its URLs. Must be stable too. */
-    onNewView?: () => void;
-};
 
 type VegaLiteChartProps = {
     spec: VegaLiteChartSpec;
@@ -64,15 +33,6 @@ function VegaErrorDisplay({ error, chartTitle }: { error: string; chartTitle?: s
                 <p className="text-xs text-destructive mt-1 max-w-xs truncate">{error}</p>
             </div>
         </div>
-    );
-}
-
-// Shown while the Vega runtime is being fetched on first chart render
-function VegaLoadingPlaceholder() {
-    return (
-        <output className="flex items-center justify-center w-full h-full">
-            <Loader2 className="w-5 h-5 animate-spin text-muted" />
-        </output>
     );
 }
 
@@ -599,8 +559,8 @@ export const VegaLiteChart = memo(
         const [isCopied, setIsCopied] = useState(false);
         const [error, setError] = useState<string | null>(null);
         const [isFullscreen, setIsFullscreen] = useState(false);
-        const viewRef = useRef<View | null>(null);
-        const fullscreenViewRef = useRef<View | null>(null);
+        const frameRef = useRef<ChartFrameHandle>(null);
+        const fullscreenFrameRef = useRef<ChartFrameHandle>(null);
         const containerRef = useRef<HTMLDivElement>(null);
 
         // What the chart would load from another host, and has not, because the user has not accepted it yet
@@ -943,34 +903,30 @@ export const VegaLiteChart = memo(
         );
 
         const handleCopy = useCallback(async () => {
-            const view = isFullscreen ? fullscreenViewRef.current : viewRef.current;
-            if (!view || isCopied) return;
+            const frame = isFullscreen ? fullscreenFrameRef.current : frameRef.current;
+            if (!frame || isCopied) return;
 
             try {
-                const canvas = await view.toCanvas(2);
-                canvas.toBlob(async (blob: Blob | null) => {
-                    if (blob) {
-                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-                        setIsCopied(true);
-                        setTimeout(() => setIsCopied(false), 2000);
-                    }
-                }, 'image/png');
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': await frame.toPng() })]);
+                setIsCopied(true);
+                setTimeout(() => setIsCopied(false), 2000);
             } catch (err) {
                 console.error('Failed to copy chart:', err);
             }
         }, [isCopied, isFullscreen]);
 
         const handleExport = useCallback(async () => {
-            const view = isFullscreen ? fullscreenViewRef.current : viewRef.current;
-            if (!view || isExporting) return;
+            const frame = isFullscreen ? fullscreenFrameRef.current : frameRef.current;
+            if (!frame || isExporting) return;
 
             setIsExporting(true);
             try {
-                const url = await view.toImageURL('png', 2);
+                const url = URL.createObjectURL(await frame.toPng());
                 const link = document.createElement('a');
                 link.download = `${title || 'chart'}.png`;
                 link.href = url;
                 link.click();
+                URL.revokeObjectURL(url);
             } catch (err) {
                 console.error('Failed to export chart:', err);
             } finally {
@@ -978,18 +934,9 @@ export const VegaLiteChart = memo(
             }
         }, [title, isExporting, isFullscreen]);
 
-        const handleNewView = useCallback((view: View) => {
-            viewRef.current = view;
-            setError(null);
-        }, []);
-
-        const handleFullscreenNewView = useCallback((view: View) => {
-            fullscreenViewRef.current = view;
-        }, []);
-
-        const handleError = useCallback((err: unknown) => {
-            console.error('Vega-Lite rendering error:', err);
-            setError(err instanceof Error ? err.message : 'Unknown error');
+        const handleError = useCallback((message: string) => {
+            console.error('Vega-Lite rendering error:', message);
+            setError(message);
         }, []);
 
         const toggleFullscreen = useCallback(() => {
@@ -1138,20 +1085,21 @@ export const VegaLiteChart = memo(
                         {description && <span className="text-xs text-muted">{description}</span>}
                         <div
                             ref={containerRef}
-                            className="bg-card text-card-foreground rounded overflow-hidden"
-                            style={{ width: '100%', height: baseHeight, minWidth: 0 }}
+                            className="relative bg-card text-card-foreground rounded overflow-hidden"
+                            // The inputs of a chart come below it, and need more than its height.
+                            style={{ width: '100%', minHeight: baseHeight, minWidth: 0 }}
                         >
-                            <Suspense fallback={<VegaLoadingPlaceholder />}>
-                                <VegaEmbed
-                                    spec={chartSpec}
-                                    onEmbed={(result) => handleNewView(result.view)}
-                                    onError={handleError}
-                                    renderer={options?.renderer || 'canvas'}
-                                    loads={loads}
-                                    onHeldUrl={handleHeldUrl}
-                                    onNewView={clearHeldUrls}
-                                />
-                            </Suspense>
+                            <ChartFrame
+                                key={loads}
+                                ref={frameRef}
+                                spec={chartSpec}
+                                title={title || 'Chart'}
+                                renderer={options?.renderer || 'canvas'}
+                                isDarkMode={isDarkMode}
+                                onError={handleError}
+                                onHeldUrl={handleHeldUrl}
+                                onNewView={clearHeldUrls}
+                            />
                         </div>
                         <ExternalContentButton urls={heldUrls} onLoad={handleLoadHeldUrls} />
                     </div>
@@ -1164,18 +1112,19 @@ export const VegaLiteChart = memo(
                     title={title || (isDashboard ? 'Dashboard' : 'Chart')}
                     description={description}
                 >
-                    <div className="w-full h-full min-h-[calc(100vh-200px)]">
+                    <div className="relative w-full h-full min-h-[calc(100vh-200px)]">
                         {fullscreenSpec && (
-                            <Suspense fallback={<VegaLoadingPlaceholder />}>
-                                <VegaEmbed
-                                    spec={fullscreenSpec}
-                                    onEmbed={(result) => handleFullscreenNewView(result.view)}
-                                    onError={handleError}
-                                    renderer={options?.renderer || 'canvas'}
-                                    loads={loads}
-                                    onHeldUrl={handleHeldUrl}
-                                />
-                            </Suspense>
+                            <ChartFrame
+                                key={loads}
+                                ref={fullscreenFrameRef}
+                                spec={fullscreenSpec}
+                                title={title || 'Chart'}
+                                renderer={options?.renderer || 'canvas'}
+                                isDarkMode={isDarkMode}
+                                onError={handleError}
+                                onHeldUrl={handleHeldUrl}
+                                onEscape={() => setIsFullscreen(false)}
+                            />
                         )}
                     </div>
                     <ExternalContentButton urls={heldUrls} onLoad={handleLoadHeldUrls} />
