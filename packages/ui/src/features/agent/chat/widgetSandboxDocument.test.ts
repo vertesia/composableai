@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { buildChartFrameDocument } from './chartFrameDocument';
 import {
     buildWidgetSandboxDocument,
     isPlainOrigin,
@@ -181,7 +182,16 @@ describe('widgetSandboxInlineScripts', () => {
     it("gives the exact text of a widget document's executable scripts, the same for every widget", () => {
         for (const widgetUrl of ['https://a.example.test/w.js', 'https://b.example.test/x.js']) {
             const page = buildWidgetSandboxDocument({ widgetUrl, importMap: hostImportMap, baseUrl, styles: '' }) ?? '';
-            expect(executable(page)).toEqual(widgetSandboxInlineScripts(hostImportMap));
+            expect(executable(page)).toEqual(widgetSandboxInlineScripts(hostImportMap).slice(0, 2));
+        }
+    });
+
+    it("gives the exact text of a chart frame's script", () => {
+        for (const allowsRequests of [false, true]) {
+            const frame = parse(buildChartFrameDocument('Sales', allowsRequests)).querySelector('iframe');
+            const [script] = executable(frame?.getAttribute('srcdoc') ?? '');
+            expect(script).toBeTruthy();
+            expect(widgetSandboxInlineScripts({})).toContain(script);
         }
     });
 

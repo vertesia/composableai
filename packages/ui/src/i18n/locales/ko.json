@@ -54,6 +54,7 @@
     "agent.canceled": "취소됨",
     "agent.canceling": "취소 중",
     "agent.cancelWorkflow": "워크플로 취소",
+    "agent.chartDidNotStart": "차트가 시작되지 않았습니다",
     "agent.clickToCompactNow": "지금 압축하려면 클릭하세요.",
     "agent.clickToEnlarge": "클릭하여 확대",
     "agent.cloneConversation": "대화 복제",
