@@ -25,9 +25,9 @@ const MAX_TRANSACTION_AGE = 10 * 60_000;
 let pending: Promise<string> | undefined;
 // Whether the page may ask the user to choose a project (`Env.projectPicker`), as its last login request said.
 let offerProjectChoice = true;
-// Set when this page load ended with a project to choose. A new login would end the same way, so none starts until the
-// choice, or a sign-out, loads the page again.
-let projectChoiceError: Error | undefined;
+// Set when this page load ended with a refused project, or with one to choose. A new login would end the same way, so
+// none starts until the user's next step, or a sign-out, loads the page again.
+let refusedProjectError: Error | undefined;
 // Long-lived credentials never enter browser storage. A reload resumes via the broker when access expires.
 let refreshSession:
     | {
@@ -154,7 +154,7 @@ export function clearAppOAuth(): void {
 
 /** Public-client PKCE for independently hosted apps. No Firebase identity token or client secret. */
 async function acquireToken(forceRefresh = false): Promise<string> {
-    if (projectChoiceError && offerProjectChoice) throw projectChoiceError;
+    if (refusedProjectError) throw refusedProjectError;
     const config = Env.oauth;
     if (!config) throw new Error('Application OAuth is not configured');
     const clientId = config.clientId.trim();
@@ -189,6 +189,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
     // Whether the stored token is on a default project, granted to a page with its own project choice.
     let defaultProject: boolean | undefined;
     let transaction: Transaction | undefined;
+    let mustChooseProject = false;
     if (state || code || error) {
         const raw = sessionStorage.getItem(TRANSACTION_KEY);
         sessionStorage.removeItem(TRANSACTION_KEY);
@@ -203,15 +204,33 @@ async function acquireToken(forceRefresh = false): Promise<string> {
         ) {
             throw new Error('Invalid or expired OAuth login state');
         }
-        if (error === REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE && transaction.rememberedScope?.accountId) {
+        const unavailable = error === REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE;
+        // A page with its own project choice asked for no other, and the server does not pick a project for it.
+        mustChooseProject =
+            error === PROJECT_SELECTION_REQUIRED_ERROR_CODE && Env.projectPicker && !transaction.projectChoice;
+        if (unavailable || mustChooseProject) {
+            // The page the user asked for goes back in the address, without the callback parameters.
             const target = new URL(transaction.target);
             if (target.origin !== window.location.origin) throw new Error('Invalid OAuth return target');
-            forgetRejectedScopeSelection(transaction.rememberedScope.accountId, transaction.rememberedScope.projectId);
             clearAppOAuth();
             current = target;
             window.history.replaceState(window.history.state, '', current);
+        }
+        if (unavailable && transaction.rememberedScope?.accountId) {
+            forgetRejectedScopeSelection(transaction.rememberedScope.accountId, transaction.rememberedScope.projectId);
             accountId = transaction.retryScope?.accountId;
             projectId = undefined;
+            transaction = undefined;
+        } else if (unavailable) {
+            const requested = resolveAuthSelection(current);
+            refusedProjectError = new RequestedScopeUnavailableError(
+                Env.endpoints.sts,
+                requested.accountId,
+                requested.projectId,
+            );
+            throw refusedProjectError;
+        } else if (mustChooseProject) {
+            ({ accountId, projectId } = resolveAuthSelection(current));
             transaction = undefined;
         } else if (error || !code) {
             throw new Error(`Application sign-in was not completed (${error || 'missing code'})`);
@@ -299,7 +318,17 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                 ? undefined
                 : validatedEndpointUrl(metadata.revocation_endpoint).toString();
         // An older server may refuse the parameter, so only ask one that says it knows it.
-        choosesProject = Env.projectPicker && offerProjectChoice && metadata.project_selection_supported === true;
+        choosesProject =
+            Env.projectPicker &&
+            (offerProjectChoice || mustChooseProject) &&
+            metadata.project_selection_supported === true;
+        // The same request again would get the same refusal, without end.
+        if (mustChooseProject && !choosesProject) {
+            refusedProjectError = new Error(
+                `Application sign-in was not completed (${PROJECT_SELECTION_REQUIRED_ERROR_CODE})`,
+            );
+            throw refusedProjectError;
+        }
         resource = configuredResource ?? new URL(metadata.issuer).toString();
     }
     if (refreshCredential) {
@@ -375,12 +404,12 @@ async function acquireToken(forceRefresh = false): Promise<string> {
         if (target.pathname === '/auth/callback') target.pathname = '/';
         if (!response.ok) {
             const choice = transaction.projectChoice;
-            projectChoiceError = choice && (await readProjectChoiceError(response, choice));
-            if (!projectChoiceError) throw new Error(`OAuth code exchange failed (${response.status})`);
+            refusedProjectError = choice && (await readProjectChoiceError(response, choice));
+            if (!refusedProjectError) throw new Error(`OAuth code exchange failed (${response.status})`);
             // The page the user asked for goes back in the address, without the used code.
             clearAppOAuth();
             window.history.replaceState(window.history.state, '', target);
-            throw projectChoiceError;
+            throw refusedProjectError;
         }
         const grant: { access_token?: string; token_type?: string; refresh_token?: string } = await response.json();
         if (!grant.access_token || grant.token_type?.toLowerCase() !== 'bearer') throw new Error('Invalid OAuth grant');
