@@ -109,6 +109,7 @@ import {
 import { splitStreamingMarkdownBlocks } from './streamingMarkdownBlocks';
 import ToolCallGroup, { type ToolCallGroupClassNames } from './ToolCallGroup';
 import { getListedToolDetails } from './toolDetailFields.js';
+import { isToolOutcomeUnknown } from './toolOutcome.js';
 import {
     DONE_STATES,
     filterMessagesForActiveWorkstream,
@@ -920,6 +921,7 @@ interface SummaryToolDetailItem {
     finishedAt?: number | string;
     status?: ToolExecutionStatus;
     decisionText?: string;
+    outcomeUnknown: boolean;
     resources: AgentResourceReference[];
     workflowRunId?: string;
     sections: SummaryToolDetailSection[];
@@ -1414,6 +1416,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         finishedAt: getTimestampDetail(details[SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY]) ?? message.timestamp,
         status: approvalDecisionTitle ? 'error' : (details.tool_status as ToolExecutionStatus | undefined),
         decisionText,
+        outcomeUnknown: isToolOutcomeUnknown(details),
         resources: getResourcesFromMessage(message),
         workflowRunId: message.workflow_run_id,
         sections: getToolDetailSections(message),
@@ -1893,6 +1896,12 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
         />
     );
 
+    const outcomeBadge = item.outcomeUnknown ? (
+        <Badge variant="attention" className="ms-2 rounded-full">
+            {t('agent.toolOutcome.unknown')}
+        </Badge>
+    ) : null;
+
     return (
         <div className="min-w-0">
             {hasResources ? (
@@ -1934,10 +1943,14 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
                                 {item.decisionText}
                             </Badge>
                         ) : null}
+                        {outcomeBadge}
                     </span>
                     {hasDetails ? chevron : null}
                 </button>
             )}
+            {item.outcomeUnknown ? (
+                <div className="ms-8 mt-1 text-xs text-attention">{t('agent.toolOutcome.unknownHelp')}</div>
+            ) : null}
             {hasDetails && isExpanded ? (
                 <div className="mt-1">
                     <SummaryToolDetailPanel item={item} />

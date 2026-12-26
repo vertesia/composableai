@@ -288,6 +288,8 @@
     "agent.toolApprovalEdit.response": "请使用我编辑后的参数执行此操作。",
     "agent.toolApprovalEdit.submit": "运行编辑后的调用",
     "agent.toolApprovalEdit.title": "编辑参数，然后运行",
+    "agent.toolOutcome.unknown": "结果未知",
+    "agent.toolOutcome.unknownHelp": "此操作可能已生效。再次运行前请先检查。",
     "agent.typeDifferentResponse": "或输入其他回复...",
     "agent.typeYourMessage": "输入消息...",
     "agent.typeYourResponse": "或输入其他回复...",

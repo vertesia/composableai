@@ -10,6 +10,7 @@ import {
 } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isToolOutcomeUnknown } from '../ModernAgentOutput/toolOutcome';
 import {
     debugAgentChat,
     insertMessageInTimeline,
@@ -114,6 +115,9 @@ function shouldStoreTimelineMessage(message: AgentMessage): boolean {
         const details = message.details as FileProcessingDetails | undefined;
         if (details?.system_type === 'file_processing' && details.files) return false;
     }
+
+    // The end of a call has no text. The user has to see that this one may have taken effect.
+    if (isToolOutcomeUnknown(message.details)) return true;
 
     return Boolean(message.message) || isTimelineStateMessage(message) || getResourcesFromMessage(message).length > 0;
 }
