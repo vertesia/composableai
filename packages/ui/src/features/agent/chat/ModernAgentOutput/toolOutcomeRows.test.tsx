@@ -48,7 +48,7 @@ function renderCall(
                             ...started,
                         }),
                         ...between,
-                        call(2_000, 'The final message', { tool_status: 'error', tool_event: 'failed', ...final }),
+                        call(2_000, '', { tool_status: 'error', tool_event: 'failed', ...final }),
                     ]}
                     bottomRef={bottomRef}
                     viewMode={viewMode}
@@ -68,18 +68,17 @@ beforeEach(() => {
 });
 
 describe('a call whose reply was lost', () => {
-    it.each([
-        ['stated by the message', { tool_outcome: 'unknown' }],
-        ['stored before the field existed', { observation: 'tool_outcome_unknown: The call was sent.' }],
-    ])('may have taken effect, in the sliding view: %s', (_, final) => {
-        renderCall('sliding', final);
+    const lost = { observation: 'tool_outcome_unknown: The send_invoice call was sent, but no reply came back.' };
+
+    it('may have taken effect, in the sliding view', () => {
+        renderCall('sliding', lost);
 
         expect(screen.getByRole('button', { name: /Outcome unknown/ })).not.toBeNull();
         expect(screen.getByText(UNKNOWN_HELP)).not.toBeNull();
     });
 
     it('may have taken effect, in the stacked view, instead of "error"', () => {
-        renderCall('stacked', { tool_outcome: 'unknown' });
+        renderCall('stacked', lost);
         expect(screen.getByText('Outcome unknown')).not.toBeNull();
 
         fireEvent.click(screen.getByText('Sending the invoice'));
@@ -140,4 +139,19 @@ it('does not show an approval that was no longer needed as a refusal', () => {
     ]);
 
     expect(screen.getByText('Approved without asking').className).not.toContain('destructive');
+});
+
+it('keeps a call that ran apart from a call of the same turn that was not allowed', () => {
+    const refused = { tool: 'delete_invoice', tool_run_id: 'call-2', tool_use_id: 'call-2' };
+    renderCall('sliding', { tool_status: 'completed', tool_event: 'completed' }, {}, [
+        call(1_500, 'Delete Invoice needs an approval.', {
+            ...refused,
+            tool_status: 'error',
+            tool_event: 'failed',
+            approval_origin: 'unattended_denied',
+        }),
+    ]);
+
+    expect(screen.getByRole('button', { name: /Not allowed in this run/ }).textContent).not.toContain('Sending');
+    expect(screen.getByText('Sending the invoice')).not.toBeNull();
 });

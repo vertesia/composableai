@@ -296,6 +296,25 @@ describe('useAgentStream', () => {
         });
     });
 
+    it.each(['history', 'live'] as const)('retains the end of a call whose outcome is unknown (%s)', async (source) => {
+        const callEnd = (observation: string, timestamp: number): AgentMessage => ({
+            ...createMessage(AgentMessageType.THOUGHT, timestamp, ''),
+            details: { event_class: 'activity', tool: 'send_email', tool_status: 'error', observation },
+        });
+        const unknown = callEnd('tool_outcome_unknown: The send_email call was sent, but no reply came back.', 1_000);
+        const messages = [unknown, callEnd('HTTP 422', 2_000)];
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage, _since, _signal, options) => {
+            if (source === 'history') options?.onHistoryLoaded?.(messages);
+            else for (const message of messages) onMessage?.(message);
+            return null;
+        });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+
+        await waitFor(() => expect(result.current.messages).toEqual([unknown]));
+    });
+
     it('continues to discard empty housekeeping messages without resources', async () => {
         const emptyThought = createMessage(AgentMessageType.THOUGHT, 1_000, '');
         const streamMessages = vi.fn<

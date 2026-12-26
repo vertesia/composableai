@@ -100,6 +100,8 @@ function statusBadgeClass(status?: ToolExecutionStatus): string {
 }
 
 const STATUS_BADGE_CLASS = 'text-[10px] px-1.5 py-0.5 rounded-md border font-medium';
+/** A long label wraps, to leave room for the text of the row. */
+const OUTCOME_BADGE_CLASS = 'shrink-0 max-w-40';
 
 /** Shown on a closed row too: the user may have to check what the call did, or see that it did not run. */
 function ToolOutcomeBadge({ details }: { details: Record<string, unknown> | undefined }) {
@@ -109,11 +111,15 @@ function ToolOutcomeBadge({ details }: { details: Record<string, unknown> | unde
         const color = isToolRefused(notRunReason)
             ? statusBadgeClass('error')
             : 'bg-muted text-foreground border-border';
-        return <span className={cn(STATUS_BADGE_CLASS, 'shrink-0', color)}>{getToolNotRunLabel(notRunReason, t)}</span>;
+        return (
+            <span className={cn(STATUS_BADGE_CLASS, OUTCOME_BADGE_CLASS, color)}>
+                {getToolNotRunLabel(notRunReason, t)}
+            </span>
+        );
     }
     if (!isToolOutcomeUnknown(details)) return null;
     return (
-        <span className={cn(STATUS_BADGE_CLASS, 'shrink-0', statusBadgeClass('warning'))}>
+        <span className={cn(STATUS_BADGE_CLASS, OUTCOME_BADGE_CLASS, statusBadgeClass('warning'))}>
             {t('agent.toolOutcome.unknown')}
         </span>
     );

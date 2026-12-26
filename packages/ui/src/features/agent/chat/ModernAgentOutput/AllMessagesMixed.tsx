@@ -1394,36 +1394,30 @@ function getToolIdentity(details: Record<string, unknown>): string | undefined {
     return undefined;
 }
 
+/** The activity groups that hold several calls: each one gets its own row. */
 function getSplitActivityGroups(messages: AgentMessage[]): Set<string> {
-    const startedToolIdentities = new Map<string, Set<string>>();
-    const approvalDecisionToolIdentities = new Map<string, Set<string>>();
-
-    const addIdentity = (
-        groups: Map<string, Set<string>>,
-        activityGroupId: string | undefined,
-        toolIdentity: string | undefined,
-    ) => {
-        if (!activityGroupId || !toolIdentity) return;
-        const identities = groups.get(activityGroupId) ?? new Set<string>();
-        identities.add(toolIdentity);
-        groups.set(activityGroupId, identities);
-    };
+    const toolIdentitiesByGroup = new Map<string, Set<string>>();
 
     for (const message of messages) {
         const details = getDetailsRecord(message);
         const activityGroupId = getActivityGroupIdentity(details);
         const toolIdentity = getToolIdentity(details);
+        if (!activityGroupId || !toolIdentity) continue;
 
-        if (details.tool_event === 'started') {
-            addIdentity(startedToolIdentities, activityGroupId, toolIdentity);
-        }
-        if (typeof details.approval_decision === 'string') {
-            addIdentity(approvalDecisionToolIdentities, activityGroupId, toolIdentity);
+        // A call that was refused may have no start.
+        if (
+            details.tool_event === 'started' ||
+            typeof details.approval_decision === 'string' ||
+            getToolNotRunReason(details)
+        ) {
+            const identities = toolIdentitiesByGroup.get(activityGroupId) ?? new Set<string>();
+            identities.add(toolIdentity);
+            toolIdentitiesByGroup.set(activityGroupId, identities);
         }
     }
 
     return new Set(
-        [...startedToolIdentities.entries(), ...approvalDecisionToolIdentities.entries()]
+        [...toolIdentitiesByGroup]
             .filter(([, identities]) => identities.size > 1)
             .map(([activityGroupId]) => activityGroupId),
     );

@@ -2,13 +2,16 @@ import type { useUITranslation } from '@vertesia/ui/i18n';
 
 type Translate = ReturnType<typeof useUITranslation>['t'];
 
-/** Starts the observation of a call whose reply was lost, on messages stored before `tool_outcome` existed. */
+/** The agent runtime starts the error of a call with this when the call was sent but its reply was lost. */
 const UNKNOWN_OUTCOME_PREFIX = 'tool_outcome_unknown:';
 
-/** True for a call that was sent but whose reply was lost: it may have taken effect. */
+/** True for a failed call that was sent but whose reply was lost: it may have taken effect. */
 export function isToolOutcomeUnknown(details: Record<string, unknown> | undefined): boolean {
-    if (details?.tool_outcome === 'unknown') return true;
-    return typeof details?.observation === 'string' && details.observation.startsWith(UNKNOWN_OUTCOME_PREFIX);
+    return (
+        details?.tool_status === 'error' &&
+        typeof details.observation === 'string' &&
+        details.observation.startsWith(UNKNOWN_OUTCOME_PREFIX)
+    );
 }
 
 /** Why a call did not run, read from the approval fields of its message. */
