@@ -5865,11 +5865,34 @@
     "properties": {
       "enabled": {
         "type": "boolean",
-        "description": "Enable PDF block-level citation grounding for property extraction."
+        "description": "Enable Opton IDP citation grounding and per-field confidence for property extraction."
+      },
+      "tier": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "eco",
+          "standard",
+          "plus",
+          "mini",
+          "small"
+        ],
+        "description": "Opton tier override for grounded IDP extraction (inherits top-level policy opton.tier when omitted)."
+      },
+      "sovereign": {
+        "type": "boolean",
+        "description": "Require sovereign in-region execution for Opton IDP extraction (inherits top-level policy opton.sovereign when omitted)."
+      },
+      "confidence_threshold": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Per-field calibrated confidence floor (0..1, default 0.8). Any required or non-null field below this threshold sets the document verdict to needs_review."
       },
       "interaction": {
+        "deprecated": true,
         "type": "string",
-        "description": "Grounded extraction interaction. Defaults to the system grounded extractor."
+        "description": "Deprecated. Legacy grounded extraction interaction (ignored by Opton IDP)."
       },
       "max_pages": {
         "type": "integer",
@@ -5878,67 +5901,79 @@
         "description": "Maximum pages to process."
       },
       "force_ocr": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Run OCR on every page even when a text layer exists."
+        "description": "Deprecated. Legacy OCR override (Opton auto-detects digital vs scanned pages)."
       },
       "use_vision": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Attach instrumented page images to the grounded extraction prompt."
+        "description": "Deprecated. Legacy vision prompt flag (Opton is vision-first by default)."
       },
       "raster_mode": {
+        "deprecated": true,
         "type": "string",
         "enum": [
           "vision",
           "ocr"
         ],
-        "description": "How to read pages with no digital text layer (scans / image-only pages). 'vision' (default): read them off the page image and skip OCR. 'ocr': legacy path — OCR those pages and block-ground on the (lossy) OCR text."
+        "description": "Deprecated. Legacy scan handling mode (Opton grounds scans natively)."
       },
       "grid_cell_pt": {
+        "deprecated": true,
         "type": "number",
         "minimum": 1,
-        "description": "A1 locate-grid cell size in PDF points for vision pages. Smaller = finer grid (more cells, tighter boxes) but can trip weaker models into over-reading; tune per the model in `config`. Default 15."
+        "description": "Deprecated. Legacy A1 locate-grid cell size in PDF points."
       },
       "omit_block_boxes": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Drop block bounding boxes from the extraction prompt. Only sound with use_vision (layout comes from the image)."
+        "description": "Deprecated. Legacy block-box prompt flag."
       },
       "window_pages": {
+        "deprecated": true,
         "type": "integer",
         "minimum": 1,
         "maximum": 2147483647,
-        "description": "Maximum pages per grounded extraction call before windowing."
+        "description": "Deprecated. Legacy windowed extraction size."
       },
       "update_properties": {
         "type": "boolean",
         "description": "Update object properties with grounded extraction data. Default true."
       },
       "config": {
+        "deprecated": true,
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
-        "description": "Model execution configuration for the main grounded extraction interaction."
+        "description": "Deprecated for Opton IDP. Model execution configuration for legacy grounded extraction."
       },
       "hard_config": {
+        "deprecated": true,
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
-        "description": "Model execution configuration used for hard-to-read content."
+        "description": "Deprecated for Opton IDP. Legacy escalation model configuration for hard-to-read content."
       },
       "hardness_threshold": {
+        "deprecated": true,
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Hardness score at or above which hard_config is used. Default 0.5."
+        "description": "Deprecated for Opton IDP. Legacy hardness threshold for hard_config escalation."
       },
       "min_citation_density": {
+        "deprecated": true,
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Minimum citations-per-leaf-value ratio; completions below it retry with escalation. Default 0.3."
+        "description": "Deprecated. Legacy citation density floor (unused by Opton IDP)."
       },
       "refresh_ocr": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Re-run OCR instead of restoring durable OCR artifacts (stale pipeline output)."
+        "description": "Deprecated. Legacy OCR cache bypass flag."
       },
       "review": {
+        "deprecated": true,
         "$ref": "#/components/schemas/ContentTypeExtractionGroundingReviewPolicy",
-        "description": "Optional post-extraction review pass."
+        "description": "Deprecated. Legacy post-extraction review pass (ignored by Opton IDP)."
       }
     },
     "additionalProperties": false
@@ -5947,28 +5982,33 @@
     "type": "object",
     "properties": {
       "enabled": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Set false to disable an inherited grounding review pass for this type."
+        "description": "Deprecated. Legacy review switch (ignored by Opton IDP, which verifies on its own)."
       },
       "config": {
+        "deprecated": true,
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
-        "description": "Model execution configuration for the review interaction."
+        "description": "Deprecated. Legacy review model configuration (ignored by Opton IDP)."
       },
       "threshold": {
+        "deprecated": true,
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Hardness score at or above which review runs. Defaults to hardness_threshold."
+        "description": "Deprecated. Legacy hardness threshold (ignored by Opton IDP; use grounding.confidence_threshold)."
       },
       "coverage_threshold": {
+        "deprecated": true,
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Review also runs when any page's citation coverage falls below this floor (evidence of missed content). Default 0.2."
+        "description": "Deprecated. Legacy page citation coverage floor (ignored by Opton IDP; use grounding.confidence_threshold)."
       },
       "force": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Run review regardless of hardness."
+        "description": "Deprecated. Run legacy review regardless of hardness."
       }
     },
     "additionalProperties": false
@@ -5985,8 +6025,9 @@
         "description": "Generate image embeddings when applicable. False disables this step; true still requires image embeddings to be enabled in the project."
       },
       "properties": {
+        "deprecated": true,
         "type": "boolean",
-        "description": "Generate embeddings from extracted properties. False disables this step; true still requires property embeddings to be enabled in the project."
+        "description": "Deprecated. Separate property embeddings are retired; non-null properties are embedded inside the Document Identity text vector."
       }
     },
     "additionalProperties": false
@@ -5994,6 +6035,29 @@
   "ContentTypeIntakePolicy": {
     "type": "object",
     "properties": {
+      "opton": {
+        "type": "object",
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "eco",
+              "standard",
+              "plus",
+              "mini",
+              "small"
+            ],
+            "description": "Opton processing tier governing document transcription and grounded IDP extraction (auto, eco, standard, plus). Omit to inherit the next policy layer or deployment default."
+          },
+          "sovereign": {
+            "type": "boolean",
+            "description": "Require sovereign in-region execution for Opton transcription and IDP extraction, with no fallback outside the region."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Opton engine settings shared by document transcription and grounded IDP extraction."
+      },
       "media_analysis": {
         "$ref": "#/components/schemas/IntakeMediaAnalysisOverrides",
         "description": "Media analysis defaults. Subscription settings override the content type, which overrides project defaults."
@@ -6081,8 +6145,9 @@
                 "description": "Interaction ID or qualified name to use when method is custom."
               },
               "agent": {
+                "deprecated": true,
                 "type": "string",
-                "description": "Reserved custom-agent conversion target. Standard Intake currently supports custom.interaction only."
+                "description": "Deprecated. Reserved custom-agent conversion target (not implemented; use custom.interaction)."
               }
             },
             "additionalProperties": false,
@@ -6212,6 +6277,7 @@
             "description": "Vision evidence budget for visual extraction. Detail names reference platform profiles; the type never defines dpi/quality/resolution."
           },
           "verification": {
+            "deprecated": true,
             "type": "object",
             "properties": {
               "enabled": {
@@ -6252,11 +6318,11 @@
               }
             },
             "additionalProperties": false,
-            "description": "Reserved verification configuration. Standard Intake currently implements grounding.review instead of this pass."
+            "description": "Deprecated. Reserved verification configuration (not executed by Standard Intake; use Opton IDP grounding.confidence_threshold)."
           },
           "grounding": {
             "$ref": "#/components/schemas/ContentTypeExtractionGroundingPolicy",
-            "description": "Controls PDF block-level citation grounding with annotated proof output."
+            "description": "Extracts with Opton IDP: every value gets its place in the document and a confidence, and the document a verdict."
           }
         },
         "additionalProperties": false,
@@ -60956,30 +61022,6 @@
       "operation"
     ]
   },
-  "GroundedAssistantResponse": {
-    "type": "object",
-    "properties": {
-      "agent_run_id": {
-        "type": "string",
-        "description": "The AgentRun id to stream/render the conversation."
-      },
-      "workflow_id": {
-        "type": "string",
-        "description": "The conversation workflow id backing the run."
-      },
-      "object_id": {
-        "type": "string",
-        "description": "The object the assistant is scoped to."
-      }
-    },
-    "required": [
-      "agent_run_id",
-      "workflow_id",
-      "object_id"
-    ],
-    "additionalProperties": false,
-    "description": "Response from starting the interactive grounded extraction assistant. The agent run + conversation workflow are launched server-side (recordRun -> stage the document into the agent space -> launch the interactive conversation); the client renders the conversation with `agent_run_id`."
-  },
   "GroundedExtractionRequest": {
     "type": "object",
     "properties": {
@@ -60994,7 +61036,8 @@
       },
       "interaction_name": {
         "type": "string",
-        "description": "Interaction to use. Defaults to sys:ExtractInformationGrounded."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP does not run an interaction."
       },
       "max_pages": {
         "type": "number",
@@ -61002,19 +61045,23 @@
       },
       "force_ocr": {
         "type": "boolean",
-        "description": "Run OCR on every page even when a text layer exists."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP detects the pages that need OCR."
       },
       "refresh_ocr": {
         "type": "boolean",
-        "description": "Re-run OCR on pages that need it instead of restoring the stored OCR result."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP reads the document again on each run."
       },
       "use_vision": {
         "type": "boolean",
-        "description": "Attach clean page images for layout/semantic context; direct-vision pages also receive checkerboards."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP always reads the page images."
       },
       "grid_cell_pt": {
         "type": "number",
-        "description": "A1 locate-grid cell size in PDF points for vision pages (drives both the drawn grid and cell→box resolution). Smaller = finer grid / more cells. Default: 14."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP locates values without a grid."
       },
       "raster_mode": {
         "type": "string",
@@ -61022,59 +61069,93 @@
           "vision",
           "ocr"
         ],
-        "description": "How to read pages that have no digital text layer (scans / image-only pages). 'vision' (default): read them off the page image with the extraction model, skipping OCR entirely. 'ocr': legacy path — OCR those pages and block-ground on the (lossy) OCR text. Set to 'ocr' to revert to the pre-vision behavior."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP reads scans from the page image."
       },
       "window_pages": {
         "type": "number",
-        "description": "Maximum pages per extraction call; larger documents are split into sequential windows."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP splits long documents on its own."
       },
       "agentic_extraction": {
         "type": "boolean",
-        "description": "Extract with an autonomous agent (views the whole document at once) instead of the deterministic windowed pipeline. Sidesteps window-boundary splits on long documents. The workflow stages the artifacts into an agent space, runs a conversation agent that writes the extraction, then folds it back."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP reads long documents without an agent."
       },
       "extract_agent": {
         "type": "string",
-        "description": "Agent interaction for agentic_extraction. Defaults to sys:GeneralAgent."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP does not run an agent."
       },
       "update_properties": {
         "type": "boolean",
         "description": "Update the object's properties with the extracted data. Default: true."
       },
       "config": {
+        "deprecated": true,
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
-        "description": "LLM execution configuration (model, environment, ...) for the main pass."
+        "description": "Deprecated and ignored: use opton_tier to choose the model."
       },
       "hard_config": {
+        "deprecated": true,
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
-        "description": "Execution configuration used instead of `config` on hard content (scans, handwriting)."
+        "description": "Deprecated and ignored: use opton_tier to choose the model."
       },
       "hardness_threshold": {
         "type": "number",
-        "description": "Hardness score (0..1) at or above which `hard_config` is used. Default: 0.5."
+        "deprecated": true,
+        "description": "Deprecated and ignored: use confidence_threshold."
       },
       "review_config": {
+        "deprecated": true,
         "$ref": "#/components/schemas/InteractionExecutionConfiguration",
-        "description": "Execution configuration for the post-extraction review pass. No review runs when absent."
+        "description": "Deprecated and ignored: Opton IDP verifies its own output."
       },
       "review_threshold": {
         "type": "number",
-        "description": "Hardness score (0..1) at or above which the review runs. Defaults to hardness_threshold."
+        "deprecated": true,
+        "description": "Deprecated and ignored: use confidence_threshold."
       },
       "coverage_review_threshold": {
         "type": "number",
-        "description": "Review triggers when any page's citation coverage falls below this floor. Default: 0.2."
+        "deprecated": true,
+        "description": "Deprecated and ignored: use confidence_threshold."
       },
       "force_review": {
         "type": "boolean",
-        "description": "Run the model review even when every citation was digitally verified. Requires review_config."
+        "deprecated": true,
+        "description": "Deprecated and ignored: Opton IDP verifies its own output."
       },
       "operator_instructions": {
         "type": "string",
-        "description": "Free-text operator guidance folded into the extraction prompt to steer a (re-)extraction, e.g. \"part numbers are in the third column; some line items wrap onto the next row\"."
+        "description": "Free-text guidance that steers the extraction, e.g. \"part numbers are in the third column; some line items wrap onto the next row\"."
       },
       "user_prompt": {
         "type": "string",
-        "description": "Interactive assistant only: the operator's opening message for the assistant conversation."
+        "deprecated": true,
+        "description": "Deprecated and ignored: the interactive assistant was removed."
+      },
+      "opton_tier": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "eco",
+          "standard",
+          "plus",
+          "mini",
+          "small"
+        ],
+        "description": "Opton tier that reads the document. Default: standard."
+      },
+      "sovereign": {
+        "type": "boolean",
+        "description": "Require sovereign in-region execution, with no fallback outside the region."
+      },
+      "confidence_threshold": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1,
+        "description": "Per-field calibrated confidence floor (0..1, default 0.8) below which the document verdict becomes needs_review."
       }
     },
     "additionalProperties": false,
@@ -61085,19 +61166,19 @@
     "properties": {
       "total": {
         "type": "number",
-        "description": "Total number of cited values."
+        "description": "Number of extracted values. Fields left empty do not count."
       },
       "digitally_verified": {
         "type": "number",
-        "description": "Values matched verbatim against the document's text (digital layer or OCR)."
+        "description": "Values matched against the document's text (digital layer or OCR), or set by a person in the review."
       },
       "ai_verified": {
         "type": "number",
-        "description": "Values the reviewer model confirmed against the page image."
+        "description": "Values a second model confirmed against the page image."
       },
       "unverified": {
         "type": "number",
-        "description": "Values read from the image but neither text-matched nor reviewer-confirmed."
+        "description": "Values read from the document but neither text-matched nor confirmed."
       }
     },
     "required": [
@@ -61107,7 +61188,7 @@
       "unverified"
     ],
     "additionalProperties": false,
-    "description": "How each extracted value was verified. Two kinds, both trustworthy: digitally verified (matched the document's text — digital layer or OCR) and AI verified (the reviewer confirmed it against the page image — the primary signal for scanned or handwritten content, which has no text layer to match)."
+    "description": "How each extracted value was verified. Two kinds, both trustworthy: digitally verified (matched the document's text — digital layer or OCR) and AI verified (a second model confirmed it against the page image — the primary signal for scanned or handwritten content, which has no text layer to match)."
   },
   "GroundedExtractionVerdict": {
     "type": "string",
@@ -61115,7 +61196,88 @@
       "good_to_go",
       "needs_review"
     ],
-    "description": "Document-level trust verdict for a grounded extraction. `good_to_go` means the extracted content (after any review corrections) can be used without a human check; `needs_review` means a human should verify it. This reflects content correctness, not how many citation boxes rendered."
+    "description": "Document-level trust verdict for a grounded extraction. `good_to_go` means the extracted content can be used without a human check; `needs_review` means a human should verify it, for example because one field is below the confidence threshold. One uncertain field is enough: the verdict is not an average."
+  },
+  "GroundedFieldProvenance": {
+    "type": "string",
+    "enum": [
+      "exact_text",
+      "ocr",
+      "image_read",
+      "page_only",
+      "verifier_patched",
+      "inferred",
+      "human_edited"
+    ],
+    "description": "Where an extracted value comes from: the text of the document (`exact_text`), its OCR (`ocr`), the page image (`image_read`), a page without an exact place (`page_only`), a correction of the verifier (`verifier_patched`), no source in the document (`inferred`) or a person (`human_edited`)."
+  },
+  "GroundedFieldEvidence": {
+    "type": "object",
+    "properties": {
+      "page": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647,
+        "description": "Page the value is on, from 1."
+      },
+      "bb_norm": {
+        "minItems": 4,
+        "maxItems": 4,
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "description": "Place of the value on the page: [x, y, width, height] from its top left corner, as fractions of its width and height."
+      },
+      "excerpt": {
+        "type": "string",
+        "description": "Text of the document at this place."
+      }
+    },
+    "additionalProperties": false,
+    "description": "A place in the document that supports an extracted value."
+  },
+  "GroundedExtractionField": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Readable path of the field, e.g. line_items[2].unit_price."
+      },
+      "confidence": {
+        "type": "number",
+        "description": "Calibrated confidence in [0,1]."
+      },
+      "provenance": {
+        "$ref": "#/components/schemas/GroundedFieldProvenance"
+      },
+      "needs_review": {
+        "type": "boolean",
+        "description": "True when a person should check this field."
+      },
+      "disputed": {
+        "type": "boolean",
+        "description": "True when two readings of the field disagreed."
+      },
+      "reviewed": {
+        "type": "boolean",
+        "description": "True when a second model or a person confirmed or corrected the value."
+      },
+      "evidence": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/GroundedFieldEvidence"
+        }
+      }
+    },
+    "required": [
+      "path",
+      "confidence",
+      "provenance",
+      "evidence"
+    ],
+    "additionalProperties": false,
+    "description": "What is known about one extracted value: its confidence, its origin and its places."
   },
   "DocProcessorOutputFormat": {
     "type": "string",
@@ -61280,7 +61442,34 @@
       },
       "confidence": {
         "type": "number",
-        "description": "Mean citation confidence in [0,1]."
+        "description": "Mean confidence of the fields in [0,1]."
+      },
+      "confidence_threshold": {
+        "type": "number",
+        "description": "Confidence below which a field needs a review."
+      },
+      "tier": {
+        "type": "string",
+        "description": "Opton tier that read the document."
+      },
+      "generated_at": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the document was extracted."
+      },
+      "review_fields": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "JSON pointers (RFC 6901) of the fields to review, including required fields the document did not give."
+      },
+      "fields": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/components/schemas/GroundedExtractionField"
+        },
+        "description": "Confidence, origin and places of every extracted field, by JSON pointer (RFC 6901) into data. Absent for a document extracted before Opton IDP."
       },
       "verification": {
         "$ref": "#/components/schemas/GroundedVerificationBreakdown",
@@ -61307,7 +61496,8 @@
           "assessment"
         ],
         "additionalProperties": false,
-        "description": "Review outcome, when a review pass ran."
+        "deprecated": true,
+        "description": "Deprecated. Outcome of the legacy review pass. Only documents extracted before Opton IDP have it."
       },
       "result_url": {
         "type": [
@@ -61323,7 +61513,7 @@
       "verification"
     ],
     "additionalProperties": false,
-    "description": "Completed grounded extraction result: the extracted data with its trust verdict and verification breakdown, plus a download URL for the full citations artifact."
+    "description": "Completed grounded extraction result: the extracted data with its trust verdict, the confidence and places of each field, and a download URL for the full artifact."
   },
   "DocAnalyzerProgress": {
     "type": "object",
