@@ -228,9 +228,13 @@ describe('resolveFieldValueType', () => {
 describe('parseEditedValue', () => {
     it('keeps the type of the field, and refuses text that has another one', () => {
         expect(parseEditedValue(' 42.5 ', { kind: 'number' }, 10)).toEqual({ ok: true, value: 42.5 });
+        expect(parseEditedValue('.5', { kind: 'number' }, 10)).toEqual({ ok: true, value: 0.5 });
+        expect(parseEditedValue('42.', { kind: 'number' }, 10)).toEqual({ ok: true, value: 42 });
+        expect(parseEditedValue('1.5e-2', { kind: 'number' }, 10)).toEqual({ ok: true, value: 0.015 });
         expect(parseEditedValue('-3', { kind: 'integer' }, 10)).toEqual({ ok: true, value: -3 });
         expect(parseEditedValue('1,250', { kind: 'number' }, 10)).toEqual({ ok: false });
         expect(parseEditedValue('0x1F', { kind: 'number' }, 10)).toEqual({ ok: false });
+        expect(parseEditedValue(`${'0'.repeat(10000)}x`, { kind: 'number' }, 10)).toEqual({ ok: false });
         expect(parseEditedValue('2.5', { kind: 'integer' }, 10)).toEqual({ ok: false });
         expect(parseEditedValue('False', { kind: 'boolean' }, true)).toEqual({ ok: true, value: false });
         expect(parseEditedValue('no', { kind: 'boolean' }, true)).toEqual({ ok: false });

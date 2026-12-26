@@ -573,7 +573,7 @@ export function parseEditedValue(
     }
     if (type.kind === 'number' || type.kind === 'integer') {
         // `Number` also reads `0x1F` and `Infinity`, which nobody means by it in a document.
-        if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(trimmed)) return { ok: false };
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)) return { ok: false };
         const value = Number(trimmed);
         const valid = Number.isFinite(value) && (type.kind === 'number' || Number.isInteger(value));
         return valid ? { ok: true, value } : { ok: false };
