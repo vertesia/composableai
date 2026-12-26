@@ -25,6 +25,29 @@ const client = new VertesiaClient({
 });
 ```
 
+### First Calls
+
+Search the documents of the project behind your API key:
+
+```typescript
+const { total, hits } = await client.store.query.execute({
+  dsl: { query: { match: { text: "termination" } }, size: 10 },
+});
+console.log(total, hits);
+```
+
+Start an agent run and print its messages until it finishes. `sys:GeneralAgent` exists in every project:
+
+```typescript
+const run = await client.store.agents.start({
+  interaction: "sys:GeneralAgent",
+  data: { user_prompt: "List the documents in this project." },
+});
+await client.store.agents.streamMessages(run.id, ({ type, message }) => {
+  console.log(type, message);
+});
+```
+
 ### Configuration Options
 
 ```typescript
@@ -58,7 +81,7 @@ a browser-standard `AbortSignal`, so it behaves the same in the browser and in N
 
 ```typescript
 // A 60s default for every request on this client.
-const client = new VertesiaClient({ apikey: "sk-***", timeout: 60_000 });
+const client = new VertesiaClient({ site: "api.us1.vertesia.io", apikey: "sk-***", timeout: 60_000 });
 
 // Change (or disable) it later.
 client.withTimeout(30_000);
@@ -88,13 +111,12 @@ const interaction = await client.interactions.retrieve("interaction-id");
 const prompts = await client.prompts.list();
 
 // Runs
-const runs = await client.runs.list();
+const runs = await client.runs.list({ limit: 10 });
 
-// Store (Objects, Files, Types, Workflows)
+// Store (Objects, Files, Types)
 const objects = await client.objects.list();
-const files = await client.files.list();
+const files = await client.files.list("reports/"); // path prefix
 const types = await client.types.list();
-const workflows = await client.workflows.list();
 
 // And more: accounts, apikeys, analytics, training, users, iam, refs, commands, apps
 ```
