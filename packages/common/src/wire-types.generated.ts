@@ -9395,6 +9395,12 @@ export type StreamAgentRunQuery = {
     end_after?: number | undefined;
     end_after_seq?: number | undefined;
 };
+export type StreamAgentRunDetailsQuery = {
+    skip_history?: boolean | undefined;
+    signals_only?: boolean | undefined;
+    mode?: 'signals' | undefined;
+    last_event_id?: string | undefined;
+};
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
     include_history?: boolean | undefined;
@@ -10410,6 +10416,7 @@ export type GetObjectRenditionQuery = {
     generate_if_missing?: boolean | undefined;
     max_hw?: number | undefined;
     sign_url?: boolean | undefined;
+    first_page_only?: boolean | undefined;
 };
 export type Embedding = {
     model: string;
@@ -14937,6 +14944,7 @@ export interface ApiComponentTypes {
     AgentRunUpdatesQuery: AgentRunUpdatesQuery;
     SearchAgentRunsQuery: SearchAgentRunsQuery;
     StreamAgentRunQuery: StreamAgentRunQuery;
+    StreamAgentRunDetailsQuery: StreamAgentRunDetailsQuery;
     UpdateAgentRunStatusPayload: UpdateAgentRunStatusPayloadWire;
     AgentRunFeedbackRating: AgentRunFeedbackRating;
     AgentRunFeedbackReasonCode: AgentRunFeedbackReasonCode;

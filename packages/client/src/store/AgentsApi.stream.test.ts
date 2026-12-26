@@ -161,6 +161,38 @@ function streamWithSignal(client: VertesiaClient, kind: 'agent' | 'workflow', si
         : client.workflows.streamMessages('workflow-1', AGENT_RUN_ID, undefined, undefined, signal);
 }
 
+/** Stands in for the browser's `window` and `document`, and records the listeners left on them. */
+function stubBrowserPage() {
+    const listeners = new Set<unknown>();
+    const track = <T extends EventTarget>(target: T): T => {
+        const { addEventListener, removeEventListener } = target;
+        target.addEventListener = (type: string, listener: EventListener) => {
+            listeners.add(listener);
+            addEventListener.call(target, type, listener);
+        };
+        target.removeEventListener = (type: string, listener: EventListener) => {
+            listeners.delete(listener);
+            removeEventListener.call(target, type, listener);
+        };
+        return target;
+    };
+    const page = track(Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+    const network = track(new EventTarget());
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('window', network);
+    return {
+        listeners,
+        goOnline: () => network.dispatchEvent(new Event('online')),
+        setVisibility: (state: 'visible' | 'hidden') => {
+            page.visibilityState = state;
+            page.dispatchEvent(new Event('visibilitychange'));
+        },
+    };
+}
+
+/** The most a retry waits after the network or the page came back. */
+const WAKE_JITTER_CEILING_MS = 500;
+
 describe('AgentsApi.streamMessages reconnection', () => {
     let logs: string[];
     let warnings: string[];
@@ -1241,5 +1273,254 @@ describe('AgentsApi.streamMessages reconnection', () => {
         await expect(done).resolves.toBeNull();
         expect(received).toEqual(['history', 'answer', 'complete']);
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    describe('when the network or the page comes back', () => {
+        const connections = () => FakeEventSource.instances.length;
+        const failLatest = () => FakeEventSource.instances[connections() - 1].fail();
+
+        async function start(client: VertesiaClient, onMessage?: (message: AgentMessage) => void) {
+            const abort = new AbortController();
+            const done = client.agents.streamMessages(AGENT_RUN_ID, onMessage, undefined, abort.signal);
+            await settle();
+            return { abort, done };
+        }
+
+        /** Fails `count` connections in a row, waiting out every backoff but the last, which is left pending. */
+        async function failInARow(count: number) {
+            for (let i = 1; i < count; i++) await failCurrentConnection();
+            failLatest();
+            await settle();
+        }
+
+        it.each(['online', 'visible'] as const)('reconnects once, at once, on %s', async (reason) => {
+            const browser = stubBrowserPage();
+            const { abort } = await start(createHarness().client);
+            await failInARow(6);
+            const before = connections();
+
+            if (reason === 'online') browser.goOnline();
+            else browser.setVisibility('visible');
+            await settle(WAKE_JITTER_CEILING_MS);
+            expect(connections()).toBe(before + 1);
+
+            // The wait it cut short never fires a second connection.
+            await settle(BACKOFF_CEILING_MS);
+            expect(connections()).toBe(before + 1);
+            abort.abort();
+        });
+
+        it('does not reconnect when the page is hidden, or while a connection is open or being set up', async () => {
+            const browser = stubBrowserPage();
+            const harness = createHarness();
+            const { abort } = await start(harness.client);
+            browser.goOnline();
+            browser.setVisibility('visible');
+            await settle(BACKOFF_CEILING_MS);
+            expect(connections()).toBe(1);
+
+            const credential = Promise.withResolvers<string>();
+            harness.client.withAuthCallback(() => credential.promise);
+            failLatest();
+            await settle(1);
+            browser.setVisibility('hidden');
+            await settle(WAKE_JITTER_CEILING_MS);
+            expect(connections()).toBe(1);
+
+            // The backoff elapsed and the attempt waits for its credential: the events must not start another.
+            await settle(2000);
+            browser.goOnline();
+            browser.setVisibility('visible');
+            await settle(WAKE_JITTER_CEILING_MS);
+            credential.resolve('Bearer refreshed-token');
+            await settle(BACKOFF_CEILING_MS);
+            expect(connections()).toBe(2);
+            abort.abort();
+        });
+
+        it('starts a new backoff when online fires before the network is usable', async () => {
+            const browser = stubBrowserPage();
+            const { abort } = await start(createHarness().client);
+            await failInARow(8);
+            browser.goOnline();
+            await settle(WAKE_JITTER_CEILING_MS);
+            const before = connections();
+
+            failLatest();
+            await settle(900);
+            expect(connections()).toBe(before);
+            await settle(300);
+            expect(connections()).toBe(before + 1);
+
+            // The whole budget is available again: 9 more failures do not reach the polling fallback.
+            await failInARow(9);
+            expect(warnings.some((line) => line.includes('falling back to GET /updates polling'))).toBe(false);
+            abort.abort();
+        });
+
+        it('starts a new backoff when the attempt in flight as the network returns fails', async () => {
+            const browser = stubBrowserPage();
+            const { abort } = await start(createHarness().client);
+            for (let i = 0; i < 7; i++) await failCurrentConnection();
+            const before = connections();
+
+            browser.goOnline();
+            failLatest();
+            await settle(1200);
+            expect(connections()).toBe(before + 1);
+            abort.abort();
+        });
+
+        it('continues the backoff after an early attempt on visible fails', async () => {
+            const browser = stubBrowserPage();
+            const { abort } = await start(createHarness().client);
+            await failInARow(8);
+            browser.setVisibility('visible');
+            await settle(WAKE_JITTER_CEILING_MS);
+            const before = connections();
+
+            failLatest();
+            await settle(29_000);
+            expect(connections()).toBe(before);
+            await settle(5000);
+            expect(connections()).toBe(before + 1);
+            abort.abort();
+        });
+
+        it('bounds what flapping events add while the server is down', async () => {
+            const run = async (flap: () => void) => {
+                FakeEventSource.instances = [];
+                const { abort } = await start(createHarness().client);
+                for (let elapsed = 0; elapsed < 120_000; elapsed += 100) {
+                    const latest = FakeEventSource.instances[connections() - 1];
+                    if (latest.readyState !== FakeEventSource.CLOSED) latest.fail();
+                    flap();
+                    await settle(100);
+                }
+                abort.abort();
+                return connections();
+            };
+            vi.spyOn(Math, 'random').mockReturnValue(0);
+            const browser = stubBrowserPage();
+            const quiet = await run(() => {});
+            const visible = await run(() => browser.setVisibility('visible'));
+            const online = await run(() => browser.goOnline());
+
+            // 1,200 events of each kind in 2 minutes, one honoured per 30 s.
+            expect(quiet).toBe(8);
+            expect(visible).toBeLessThanOrEqual(quiet + 4);
+            // Each online restarts the backoff: the attempt at once, then 1, 2, 4, 8 and 16 s apart.
+            expect(online).toBeLessThanOrEqual(quiet + 4 * 5);
+        });
+
+        it.each(['online', 'visible'] as const)('retries SSE once from the polling fallback on %s', async (reason) => {
+            const browser = stubBrowserPage();
+            const harness = createHarness();
+            const { abort } = await start(harness.client);
+            await failInARow(11);
+            const before = connections();
+            const polls = harness.pollSince.length;
+            expect(polls).toBe(1);
+
+            if (reason === 'online') browser.goOnline();
+            else browser.setVisibility('visible');
+            await settle(WAKE_JITTER_CEILING_MS);
+            expect(connections()).toBe(before + 1);
+
+            // Still blocked: polling resumes at once rather than after another round of backoff.
+            failLatest();
+            await settle();
+            expect(harness.pollSince.length).toBe(polls + 1);
+            await settle(BACKOFF_CEILING_MS);
+            expect(connections()).toBe(before + 1);
+            // The scheduled retry still comes 60 s after the fallback began.
+            await settle(20_000);
+            expect(connections()).toBe(before + 2);
+            abort.abort();
+        });
+
+        it('starts a new backoff after a connection that delivered something new, however short', async () => {
+            const harness = createHarness();
+            harness.setHistory([{ t: AgentMessageType.UPDATE, m: 'history', ts: 1000 }]);
+            const received: string[] = [];
+            const { abort } = await start(harness.client, (message) => received.push(message.message));
+
+            for (let i = 1; i <= 12; i++) {
+                const connection = FakeEventSource.instances[connections() - 1];
+                connection.onopen?.(new Event('open'));
+                connection.emit({ t: AgentMessageType.UPDATE, m: `new-${i}`, ts: 1000 + i });
+                connection.fail();
+                await settle(1200);
+                expect(connections()).toBe(i + 1);
+            }
+            expect(received).toHaveLength(13);
+            abort.abort();
+        });
+
+        it('keeps backing off when a connection only replays messages', async () => {
+            const harness = createHarness();
+            const replayed: CompactMessage = { t: AgentMessageType.UPDATE, m: 'history', ts: 1000 };
+            harness.setHistory([replayed]);
+            const { abort } = await start(harness.client);
+
+            for (let elapsed = 0; elapsed < 60_000; elapsed += 100) {
+                const connection = FakeEventSource.instances[connections() - 1];
+                if (connection.readyState !== FakeEventSource.CLOSED) {
+                    connection.onopen?.(new Event('open'));
+                    connection.emit(replayed);
+                    connection.fail();
+                }
+                await settle(100);
+            }
+            // At 0, 1, 3, 7, 15 and 31 s, before jitter.
+            expect(connections()).toBe(6);
+            abort.abort();
+        });
+
+        it.each(['abort', 'exit', 'terminal', 'no credential', 'aborted before', 'history end'] as const)(
+            'leaves no listener behind: %s',
+            async (kind) => {
+                const browser = stubBrowserPage();
+                const harness = createHarness();
+                const end: CompactMessage = { t: AgentMessageType.COMPLETE, m: 'done', w: 'main', ts: 2000 };
+                if (kind === 'history end') harness.setHistory([end]);
+                if (kind === 'no credential') harness.client.withAuthCallback(async () => '');
+                const abort = new AbortController();
+                if (kind === 'aborted before') abort.abort();
+                const done = harness.client.agents.streamMessages(
+                    AGENT_RUN_ID,
+                    (_message, exit) => {
+                        if (kind === 'exit') exit?.(null);
+                    },
+                    undefined,
+                    abort.signal,
+                );
+                const settled = done.catch(() => 'rejected');
+                await settle();
+                if (kind === 'abort' || kind === 'exit' || kind === 'terminal') {
+                    expect(browser.listeners.size).toBe(2);
+                    failLatest();
+                    await settle(1200);
+                }
+                if (kind === 'abort') abort.abort();
+                if (kind === 'exit') {
+                    FakeEventSource.instances[1].emit({ t: AgentMessageType.UPDATE, m: 'live', ts: Date.now() + 1 });
+                }
+                if (kind === 'terminal') FakeEventSource.instances[1].emit({ ...end, ts: Date.now() + 1 });
+
+                expect(await settled).toBe(kind === 'no credential' ? 'rejected' : null);
+                expect(browser.listeners.size).toBe(0);
+                expect(vi.getTimerCount()).toBe(0);
+            },
+        );
+
+        it('streams where window and document exist without events, as in React Native', async () => {
+            vi.stubGlobal('window', {});
+            vi.stubGlobal('document', undefined);
+            const { abort, done } = await start(createHarness().client);
+            expect(connections()).toBe(1);
+            abort.abort();
+            await expect(done).resolves.toBeNull();
+        });
     });
 });

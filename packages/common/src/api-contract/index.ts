@@ -10,7 +10,13 @@ export type {
     NormalizedApiParameters,
     RawApiParameters,
 } from '../api-schemas/parameters.js';
-export type { ApiValidationIssue, PruneAndValidateResult, ValidateApiPayloadResult } from './engine.js';
+export type {
+    ApiContractOptions,
+    ApiValidationIssue,
+    PrecompiledApiValidators,
+    PruneAndValidateResult,
+    ValidateApiPayloadResult,
+} from './engine.js';
 export { createApiContract } from './engine.js';
 export type { ApiComponentName, ApiComponentType } from './types.js';
 
@@ -21,6 +27,8 @@ type RuntimeContract = ReturnType<typeof createApiContract<ComponentTypes>>;
 const contract = createApiContract<ComponentTypes>(ApiSchemaComponents);
 export const bundleCanonicalComponent: RuntimeContract['bundleCanonicalComponent'] = contract.bundleCanonicalComponent;
 export const apiComponentRef: RuntimeContract['apiComponentRef'] = contract.apiComponentRef;
+export const registerPrecompiledValidators: RuntimeContract['registerPrecompiledValidators'] =
+    contract.registerPrecompiledValidators;
 export const renderApiValidationIssue: RuntimeContract['renderApiValidationIssue'] = contract.renderApiValidationIssue;
 export const renderApiValidationIssueHead: RuntimeContract['renderApiValidationIssueHead'] =
     contract.renderApiValidationIssueHead;

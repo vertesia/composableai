@@ -37,6 +37,7 @@
     "agent.backToDocuments": "Назад к документам",
     "agent.backToMainAgent": "Вернуться к основному агенту",
     "agent.batch": "Пакет",
+    "agent.blockActions": "Действия с блоком",
     "agent.browserPreview": "Предпросмотр браузера",
     "agent.browserScreenshot": "Снимок экрана браузера",
     "agent.browserScreenshotPending": "Ожидание снимка экрана браузера",

@@ -2387,6 +2387,7 @@ const AGENT_RUN_SCHEMAS = {
     AgentRunUpdatesQuery: AgentRunSchemas.AgentRunUpdatesQuerySchema,
     SearchAgentRunsQuery: AgentRunSchemas.SearchAgentRunsQuerySchema,
     StreamAgentRunQuery: AgentRunSchemas.StreamAgentRunQuerySchema,
+    StreamAgentRunDetailsQuery: AgentRunSchemas.StreamAgentRunDetailsQuerySchema,
     UpdateAgentRunStatusPayload: AgentRunSchemas.UpdateAgentRunStatusPayloadSchema,
     AgentRunFeedbackRating: AgentRunSchemas.AgentRunFeedbackRatingSchema,
     AgentRunFeedbackReasonCode: AgentRunSchemas.AgentRunFeedbackReasonCodeSchema,

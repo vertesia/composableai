@@ -244,10 +244,20 @@ function getStreamingReplacementKeys(message: AgentMessage): string[] {
  * File-processing SYSTEM messages are passed through to the messages array
  * (Option A from the plan) so downstream hooks can react to them.
  */
+export interface UseAgentStreamOptions {
+    /**
+     * Whether to track the transient `debugChunkFlash` indicator state on each chunk flush.
+     * Disable when no header/indicator displays it to avoid extra re-renders during streaming.
+     * Defaults to `true`.
+     */
+    trackChunkFlash?: boolean;
+}
+
 export function useAgentStream(
     client: VertesiaClient,
     agentRunId: string,
     onMessage?: (message: AgentMessage) => void,
+    options?: UseAgentStreamOptions,
 ): UseAgentStreamResult {
     const [messages, setMessages] = useState<AgentMessage[]>([]);
     const [isCompleted, setIsCompleted] = useState(false);
@@ -283,9 +293,22 @@ export function useAgentStream(
     const pendingStreamingChunks = useRef<Map<string, StreamingData>>(new Map());
     const streamingFlushScheduled = useRef<{ mode: 'raf' | 'timeout'; id: number } | null>(null);
 
-    // Debug: visual flash indicator for incoming chunks
+    // Debug: visual flash indicator for incoming chunks (skipped when no UI renders it)
+    const trackChunkFlash = options?.trackChunkFlash ?? true;
+    const trackChunkFlashRef = useRef(trackChunkFlash);
+    trackChunkFlashRef.current = trackChunkFlash;
     const [debugChunkFlash, setDebugChunkFlash] = useState(false);
     const debugFlashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (!trackChunkFlash) {
+            if (debugFlashTimeout.current) {
+                clearTimeout(debugFlashTimeout.current);
+                debugFlashTimeout.current = null;
+            }
+            setDebugChunkFlash(false);
+        }
+    }, [trackChunkFlash]);
 
     const cancelScheduledStreamingFlush = useCallback(() => {
         const scheduled = streamingFlushScheduled.current;
@@ -302,9 +325,11 @@ export function useAgentStream(
     const flushStreamingChunks = useCallback(() => {
         if (pendingStreamingChunks.current.size > 0) {
             setStreamingMessages(new Map(pendingStreamingChunks.current));
-            setDebugChunkFlash(true);
-            if (debugFlashTimeout.current) clearTimeout(debugFlashTimeout.current);
-            debugFlashTimeout.current = setTimeout(() => setDebugChunkFlash(false), 50);
+            if (trackChunkFlashRef.current) {
+                setDebugChunkFlash(true);
+                if (debugFlashTimeout.current) clearTimeout(debugFlashTimeout.current);
+                debugFlashTimeout.current = setTimeout(() => setDebugChunkFlash(false), 50);
+            }
         }
         streamingFlushScheduled.current = null;
     }, []);

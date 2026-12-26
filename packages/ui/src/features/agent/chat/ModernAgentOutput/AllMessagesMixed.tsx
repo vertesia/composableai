@@ -103,6 +103,7 @@ import {
     isTransientWorkStatusMessage,
     shouldShowSummaryActivityFallback,
 } from './SummaryConversation';
+import { splitStreamingMarkdownBlocks } from './streamingMarkdownBlocks';
 import ToolCallGroup, { type ToolCallGroupClassNames } from './ToolCallGroup';
 import { getListedToolDetails } from './toolDetailFields.js';
 import {
@@ -513,7 +514,7 @@ function SummaryUserBubble({
     );
 }
 
-function SummaryMessage({
+const SummaryMessage = React.memo(function SummaryMessage({
     message,
     onSendMessage,
     onOpenArtifact,
@@ -524,6 +525,8 @@ function SummaryMessage({
     feedbackAgentRunId,
 }: SummaryMessageProps) {
     const { router } = useRouterContext();
+    const handleProposalSelect = useCallback((optionId: string) => onSendMessage?.(optionId), [onSendMessage]);
+    const handleProposalSubmit = useCallback((text: string) => onSendMessage?.(text), [onSendMessage]);
     const content =
         message.type === AgentMessageType.REQUEST_INPUT ? getRequestInputDisplayText(message) : getMessageText(message);
     const workstreamLaunchDetails = getWorkstreamLaunchDetails(message) ?? getWorkstreamActivityDetails(message);
@@ -671,8 +674,8 @@ function SummaryMessage({
                     <MarkdownRenderer
                         artifactRunId={runId}
                         onArtifactOpen={onOpenArtifact}
-                        onProposalSelect={(optionId) => onSendMessage?.(optionId)}
-                        onProposalSubmit={(text) => onSendMessage?.(text)}
+                        onProposalSelect={handleProposalSelect}
+                        onProposalSubmit={handleProposalSubmit}
                         components={markdownComponents}
                     >
                         {displayContent}
@@ -689,7 +692,7 @@ function SummaryMessage({
             )}
         </div>
     );
-}
+});
 
 function isRecordValue(value: unknown): value is Record<string, unknown> {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -2017,7 +2020,11 @@ function SummaryToolTimeline({
     );
 }
 
-function SummaryStreamingMessage({
+const EMPTY_AGENT_MESSAGES: AgentMessage[] = [];
+const EMPTY_STRING_SET = new Set<string>();
+const EMPTY_STREAMING_MAP = new Map<string, StreamingData>();
+
+const SummaryStreamingMessage = React.memo(function SummaryStreamingMessage({
     text,
     artifactRunId,
     workstreamId,
@@ -2026,16 +2033,21 @@ function SummaryStreamingMessage({
     artifactRunId?: string;
     workstreamId?: string;
 }) {
+    const blocks = useMemo(() => splitStreamingMarkdownBlocks(text), [text]);
     return (
         <div className="mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
             <div className={SUMMARY_PROSE_CLASS} style={{ overflowWrap: 'anywhere' }}>
-                <MarkdownRenderer artifactRunId={artifactRunId}>{text}</MarkdownRenderer>
+                {blocks.map((block, index) => (
+                    <MarkdownRenderer key={index} artifactRunId={artifactRunId}>
+                        {block}
+                    </MarkdownRenderer>
+                ))}
             </div>
         </div>
     );
-}
+});
 
-function SummaryStoppedMessage({
+const SummaryStoppedMessage = React.memo(function SummaryStoppedMessage({
     message,
     startTimestamp,
     endTimestamp,
@@ -2060,9 +2072,9 @@ function SummaryStoppedMessage({
             <div className="mt-5 border-b border-border/70" />
         </div>
     );
-}
+});
 
-function SummaryActivityRow({
+const SummaryActivityRow = React.memo(function SummaryActivityRow({
     label,
     timestamp,
     durationSeconds,
@@ -2097,16 +2109,16 @@ function SummaryActivityRow({
     const liveElapsed = useLiveElapsedSeconds(timestamp, isLiveElapsed);
     const elapsed = durationSeconds ?? liveElapsed;
     const shouldShowElapsed = showElapsed && timestamp !== undefined;
-    const detailItems = useMemo(() => buildSummaryToolDetailItems(details ?? []), [details]);
+    const detailItems = useMemo(() => buildSummaryToolDetailItems(details ?? EMPTY_AGENT_MESSAGES), [details]);
     const requestInputMessages = useMemo(
         () =>
-            (details ?? []).filter(
+            (details ?? EMPTY_AGENT_MESSAGES).filter(
                 (message): message is RequestInputMessageWithUx =>
                     hasRequestInputUx(message) &&
                     !isToolApprovalRequestInputHidden(
                         message,
-                        answeredToolApprovalRequestInputKeys ?? new Set<string>(),
-                        resolvedToolApprovalKeys ?? new Set<string>(),
+                        answeredToolApprovalRequestInputKeys ?? EMPTY_STRING_SET,
+                        resolvedToolApprovalKeys ?? EMPTY_STRING_SET,
                     ),
             ),
         [answeredToolApprovalRequestInputKeys, details, resolvedToolApprovalKeys],
@@ -2221,7 +2233,7 @@ function SummaryActivityRow({
             </div>
         </div>
     );
-}
+});
 
 /** Observes requests and answers for notification acknowledgement; other messages render unwrapped. */
 function MaybeAcknowledge({
@@ -2416,7 +2428,7 @@ function AllMessagesMixedComponent({
     isCompleted = false,
     isRunEnded = false,
     isHistoryLoading = false,
-    streamingMessages = new Map(),
+    streamingMessages = EMPTY_STREAMING_MAP,
     onSendMessage,
     onOpenArtifact,
     messageItemClassNames,
@@ -2785,11 +2797,15 @@ function AllMessagesMixedComponent({
     // - actively incomplete ones render at the end
     // This keeps live streaming performant while preventing old incomplete streams
     // from being pinned forever at the bottom.
+    // Reuse the previous completeStreaming Map reference (or EMPTY_STREAMING_MAP) whenever its
+    // entries are unchanged so downstream memos and memoized history rows do not recompute on
+    // every streaming chunk flush.
+    const prevCompleteStreamingRef = useRef<Map<string, StreamingData>>(EMPTY_STREAMING_MAP);
     const { completeStreaming, incompleteStreaming } = React.useMemo(() => {
-        const complete = new Map<string, StreamingData>();
+        let complete: Map<string, StreamingData> | null = null;
         const incomplete: Array<{ id: string; data: StreamingData }> = [];
-        streamingMessages.forEach((data, id) => {
-            if (!isStreamingDataVisibleInWorkstream(data, activeWorkstream)) return;
+        for (const [id, data] of streamingMessages) {
+            if (!isStreamingDataVisibleInWorkstream(data, activeWorkstream)) continue;
 
             // If a newer persisted message exists, this stream is stale and should be
             // treated as complete for ordering purposes.
@@ -2797,15 +2813,34 @@ function AllMessagesMixedComponent({
             if (isStale) {
                 // Only interleave chronologically when a newer persisted message
                 // already exists — the streaming message is truly historical.
+                complete ??= new Map<string, StreamingData>();
                 complete.set(id, data);
             } else if (data.text) {
                 // Keep at the bottom (including isComplete streams) until
                 // the persisted ANSWER/THOUGHT arrives and replaces it.
                 incomplete.push({ id, data });
             }
-        });
+        }
 
-        return { completeStreaming: complete, incompleteStreaming: incomplete };
+        let stableComplete: Map<string, StreamingData>;
+        if (!complete) {
+            stableComplete = EMPTY_STREAMING_MAP;
+        } else {
+            const prev = prevCompleteStreamingRef.current;
+            let same = prev.size === complete.size;
+            if (same) {
+                for (const [key, value] of complete) {
+                    if (prev.get(key) !== value) {
+                        same = false;
+                        break;
+                    }
+                }
+            }
+            stableComplete = same ? prev : complete;
+        }
+        prevCompleteStreamingRef.current = stableComplete;
+
+        return { completeStreaming: stableComplete, incompleteStreaming: incomplete };
     }, [streamingMessages, activeWorkstream, latestNonTransientDisplayMessageTimestamp]);
 
     const summaryDisplayMessages = React.useMemo(
@@ -2975,6 +3010,263 @@ function AllMessagesMixedComponent({
         [workstreamSourceMessages, messages, agentRunId, artifactRunId, isRunEnded],
     );
 
+    // Memoize rendered historical timeline items separately from incompleteStreaming so live
+    // streaming chunk flushes skip iterating, key-building, and reconciling historical rows.
+    const stackedHistoryNodes = useMemo(() => {
+        if (viewMode !== 'stacked') return null;
+        return stackedRenderItems.map((group, groupIndex) => {
+            const isLastGroup = groupIndex === stackedRenderItems.length - 1;
+
+            if (group.type === 'resource_summary') {
+                return (
+                    <ResourceChangeSummary
+                        key={group.key}
+                        resources={group.resources}
+                        workflowRunId={artifactRunId}
+                        className="my-2"
+                    />
+                );
+            }
+
+            if (group.type === 'tool_group') {
+                // Render grouped tool calls
+                const lastMessage = group.messages[group.messages.length - 1];
+                const isTerminalToolStatus =
+                    group.toolStatus === 'completed' || group.toolStatus === 'error' || group.toolStatus === 'warning';
+                const isLatest =
+                    !isCompleted && isLastGroup && !DONE_STATES.includes(lastMessage.type) && !isTerminalToolStatus;
+
+                if (hideToolCallsInViewMode?.includes(viewMode)) return null;
+                return (
+                    <TimelineEntry key={getRenderableGroupKey(group)} status={group.toolStatus}>
+                        <MessageErrorBoundary>
+                            <ToolCallGroup
+                                {...toolCallGroupClassNames}
+                                messages={group.messages}
+                                showPulsatingCircle={isLatest}
+                                toolRunId={group.toolRunId}
+                                toolStatus={group.toolStatus}
+                                preambleText={group.preambleText}
+                                preambleMessage={group.preambleMessage}
+                                rootClassName={cn(
+                                    'rounded-lg border border-border bg-background/60 shadow-none',
+                                    toolCallGroupClassNames?.rootClassName,
+                                )}
+                                headerClassName={cn('px-3 py-2', toolCallGroupClassNames?.headerClassName)}
+                                itemHeaderClassName={cn(
+                                    'hover:bg-mixer-muted/20',
+                                    toolCallGroupClassNames?.itemHeaderClassName,
+                                )}
+                            />
+                        </MessageErrorBoundary>
+                    </TimelineEntry>
+                );
+            }
+            if (group.type === 'streaming') {
+                // Render streaming message - no error boundary to avoid interrupting streaming
+                return (
+                    <TimelineEntry key={getRenderableGroupKey(group)}>
+                        <StreamingMessage
+                            {...streamingMessageClassNames}
+                            text={group.text}
+                            workstreamId={group.workstreamId}
+                            isComplete={group.isComplete}
+                            timestamp={group.startTimestamp}
+                            artifactRunId={artifactRunId}
+                            cardClassName={cn(
+                                'rounded-lg border border-border bg-background/60 shadow-none',
+                                streamingMessageClassNames?.cardClassName,
+                            )}
+                        />
+                    </TimelineEntry>
+                );
+            }
+            // Render single message
+            const message = group.message;
+            if (shouldHideRequestInputMessage(message)) return null;
+            if (shouldHideToolApprovalAnswerMessage(message)) return null;
+            if (isUserStoppedMessage(message)) {
+                return (
+                    <TimelineEntry key={getAgentMessageRenderKey(message, 'stopped')}>
+                        <SummaryStoppedMessage
+                            message={message}
+                            startTimestamp={
+                                getPreviousRenderableGroupTimestamp(stackedRenderItems, groupIndex) ?? message.timestamp
+                            }
+                            endTimestamp={message.timestamp}
+                        />
+                    </TimelineEntry>
+                );
+            }
+            const isLatestMessage = !isCompleted && isLastGroup && !DONE_STATES.includes(message.type);
+
+            // Special handling for batch progress messages
+            if (isBatchProgressMessage(message)) {
+                return (
+                    <MessageErrorBoundary key={getAgentMessageRenderKey(message, 'batch-progress')}>
+                        <BatchProgressPanel
+                            message={message}
+                            batchData={message.details}
+                            isRunning={!message.details.completed_at}
+                            {...batchProgressPanelClassNames}
+                        />
+                    </MessageErrorBoundary>
+                );
+            }
+
+            return (
+                <TimelineEntry key={getAgentMessageRenderKey(message)} status="message">
+                    <MessageErrorBoundary>
+                        <MaybeAcknowledge message={message} getAcknowledgement={getAcknowledgement}>
+                            <MessageItem
+                                {...messageItemClassNames}
+                                message={message}
+                                showPulsatingCircle={isLatestMessage}
+                                onSendMessage={onSendMessage}
+                                onOpenArtifact={onOpenArtifact}
+                                requestInputAnswered={isRequestInputAnswered(message, answeredRequestInputKeys)}
+                                cardClassName={cn(
+                                    'rounded-lg border border-border bg-background/60 shadow-none',
+                                    messageItemClassNames?.cardClassName,
+                                )}
+                                headerClassName={cn('px-3 py-2', messageItemClassNames?.headerClassName)}
+                                contentClassName={cn('bg-transparent', messageItemClassNames?.contentClassName)}
+                                messageStyleOverrides={messageStyleOverrides}
+                                StoreLinkComponent={StoreLinkComponent}
+                                CollectionLinkComponent={CollectionLinkComponent}
+                                feedbackAgentRunId={agentRunId}
+                            />
+                        </MaybeAcknowledge>
+                    </MessageErrorBoundary>
+                </TimelineEntry>
+            );
+        });
+    }, [
+        viewMode,
+        stackedRenderItems,
+        artifactRunId,
+        isCompleted,
+        hideToolCallsInViewMode,
+        toolCallGroupClassNames,
+        streamingMessageClassNames,
+        shouldHideRequestInputMessage,
+        shouldHideToolApprovalAnswerMessage,
+        batchProgressPanelClassNames,
+        getAcknowledgement,
+        messageItemClassNames,
+        onSendMessage,
+        onOpenArtifact,
+        answeredRequestInputKeys,
+        messageStyleOverrides,
+        StoreLinkComponent,
+        CollectionLinkComponent,
+        agentRunId,
+    ]);
+
+    const summaryHistoryNodes = useMemo(() => {
+        if (viewMode === 'stacked') return null;
+        return slidingRenderItems.map((item) => {
+            if (item.type === 'resource_summary') {
+                return (
+                    <ResourceChangeSummary
+                        key={item.key}
+                        resources={item.resources}
+                        workflowRunId={artifactRunId}
+                        className="my-2"
+                    />
+                );
+            }
+
+            if (item.type === 'work') {
+                if (hideToolCallsInViewMode?.includes(viewMode)) return null;
+                const isThinkingOnlyWork = isTransientThinkingWork(item.messages);
+
+                return (
+                    <SummaryActivityRow
+                        key={`work-${item.id}-${item.isActive ? 'active' : 'done'}-${item.status}`}
+                        label={getSummaryActivityLabel(item.isActive)}
+                        status={item.status}
+                        timestamp={item.startTimestamp}
+                        durationSeconds={
+                            item.isActive ? undefined : getDurationSeconds(item.startTimestamp, item.endTimestamp)
+                        }
+                        showElapsed
+                        details={isThinkingOnlyWork ? undefined : item.messages}
+                        defaultExpanded={item.isActive && !isThinkingOnlyWork}
+                        disablePreambleCollapse={item.isActive}
+                        className={workingIndicatorClassName}
+                        onSendMessage={onSendMessage}
+                        answeredToolApprovalRequestInputKeys={answeredToolApprovalRequestInputKeys}
+                        resolvedToolApprovalKeys={resolvedToolApprovalKeys}
+                    />
+                );
+            }
+
+            if (item.type === 'stopped') {
+                return (
+                    <SummaryStoppedMessage
+                        key={getAgentMessageRenderKey(item.message, 'stopped-summary')}
+                        message={item.message}
+                        startTimestamp={item.startTimestamp}
+                        endTimestamp={item.endTimestamp}
+                    />
+                );
+            }
+
+            const message = item.message;
+            if (shouldHideRequestInputMessage(message)) return null;
+            if (shouldHideToolApprovalAnswerMessage(message)) return null;
+            if (isBatchProgressMessage(message)) {
+                return (
+                    <MessageErrorBoundary key={getAgentMessageRenderKey(message, 'batch')}>
+                        <BatchProgressPanel
+                            message={message}
+                            batchData={message.details}
+                            isRunning={!message.details.completed_at}
+                            {...batchProgressPanelClassNames}
+                        />
+                    </MessageErrorBoundary>
+                );
+            }
+
+            return (
+                <MessageErrorBoundary key={getAgentMessageRenderKey(message, 'summary')}>
+                    <MaybeAcknowledge message={message} getAcknowledgement={getAcknowledgement}>
+                        <SummaryMessage
+                            message={message}
+                            onSendMessage={onSendMessage}
+                            onOpenArtifact={onOpenArtifact}
+                            onSelectWorkstream={handleSelectWorkstream}
+                            requestInputAnswered={isRequestInputAnswered(message, answeredRequestInputKeys)}
+                            StoreLinkComponent={StoreLinkComponent}
+                            CollectionLinkComponent={CollectionLinkComponent}
+                            feedbackAgentRunId={agentRunId}
+                        />
+                    </MaybeAcknowledge>
+                </MessageErrorBoundary>
+            );
+        });
+    }, [
+        viewMode,
+        slidingRenderItems,
+        artifactRunId,
+        hideToolCallsInViewMode,
+        workingIndicatorClassName,
+        onSendMessage,
+        answeredToolApprovalRequestInputKeys,
+        resolvedToolApprovalKeys,
+        shouldHideRequestInputMessage,
+        shouldHideToolApprovalAnswerMessage,
+        batchProgressPanelClassNames,
+        getAcknowledgement,
+        onOpenArtifact,
+        handleSelectWorkstream,
+        answeredRequestInputKeys,
+        StoreLinkComponent,
+        CollectionLinkComponent,
+        agentRunId,
+    ]);
+
     return (
         <div
             ref={containerRef}
@@ -3080,159 +3372,7 @@ function AllMessagesMixedComponent({
                     {viewMode === 'stacked' ? (
                         // Details view - show ALL messages with streaming interleaved
                         <>
-                            {stackedRenderItems.map((group, groupIndex) => {
-                                const isLastGroup = groupIndex === stackedRenderItems.length - 1;
-
-                                if (group.type === 'resource_summary') {
-                                    return (
-                                        <ResourceChangeSummary
-                                            key={group.key}
-                                            resources={group.resources}
-                                            workflowRunId={artifactRunId}
-                                            className="my-2"
-                                        />
-                                    );
-                                }
-
-                                if (group.type === 'tool_group') {
-                                    // Render grouped tool calls
-                                    const lastMessage = group.messages[group.messages.length - 1];
-                                    const isTerminalToolStatus =
-                                        group.toolStatus === 'completed' ||
-                                        group.toolStatus === 'error' ||
-                                        group.toolStatus === 'warning';
-                                    const isLatest =
-                                        !isCompleted &&
-                                        isLastGroup &&
-                                        !DONE_STATES.includes(lastMessage.type) &&
-                                        !isTerminalToolStatus;
-
-                                    if (hideToolCallsInViewMode?.includes(viewMode)) return null;
-                                    return (
-                                        <TimelineEntry key={getRenderableGroupKey(group)} status={group.toolStatus}>
-                                            <MessageErrorBoundary>
-                                                <ToolCallGroup
-                                                    {...toolCallGroupClassNames}
-                                                    messages={group.messages}
-                                                    showPulsatingCircle={isLatest}
-                                                    toolRunId={group.toolRunId}
-                                                    toolStatus={group.toolStatus}
-                                                    preambleText={group.preambleText}
-                                                    preambleMessage={group.preambleMessage}
-                                                    rootClassName={cn(
-                                                        'rounded-lg border border-border bg-background/60 shadow-none',
-                                                        toolCallGroupClassNames?.rootClassName,
-                                                    )}
-                                                    headerClassName={cn(
-                                                        'px-3 py-2',
-                                                        toolCallGroupClassNames?.headerClassName,
-                                                    )}
-                                                    itemHeaderClassName={cn(
-                                                        'hover:bg-mixer-muted/20',
-                                                        toolCallGroupClassNames?.itemHeaderClassName,
-                                                    )}
-                                                />
-                                            </MessageErrorBoundary>
-                                        </TimelineEntry>
-                                    );
-                                } else if (group.type === 'streaming') {
-                                    // Render streaming message - no error boundary to avoid interrupting streaming
-                                    return (
-                                        <TimelineEntry key={getRenderableGroupKey(group)}>
-                                            <StreamingMessage
-                                                {...streamingMessageClassNames}
-                                                text={group.text}
-                                                workstreamId={group.workstreamId}
-                                                isComplete={group.isComplete}
-                                                timestamp={group.startTimestamp}
-                                                artifactRunId={artifactRunId}
-                                                cardClassName={cn(
-                                                    'rounded-lg border border-border bg-background/60 shadow-none',
-                                                    streamingMessageClassNames?.cardClassName,
-                                                )}
-                                            />
-                                        </TimelineEntry>
-                                    );
-                                } else {
-                                    // Render single message
-                                    const message = group.message;
-                                    if (shouldHideRequestInputMessage(message)) return null;
-                                    if (shouldHideToolApprovalAnswerMessage(message)) return null;
-                                    if (isUserStoppedMessage(message)) {
-                                        return (
-                                            <TimelineEntry key={getAgentMessageRenderKey(message, 'stopped')}>
-                                                <SummaryStoppedMessage
-                                                    message={message}
-                                                    startTimestamp={
-                                                        getPreviousRenderableGroupTimestamp(
-                                                            stackedRenderItems,
-                                                            groupIndex,
-                                                        ) ?? message.timestamp
-                                                    }
-                                                    endTimestamp={message.timestamp}
-                                                />
-                                            </TimelineEntry>
-                                        );
-                                    }
-                                    const isLatestMessage =
-                                        !isCompleted && isLastGroup && !DONE_STATES.includes(message.type);
-
-                                    // Special handling for batch progress messages
-                                    if (isBatchProgressMessage(message)) {
-                                        return (
-                                            <MessageErrorBoundary
-                                                key={getAgentMessageRenderKey(message, 'batch-progress')}
-                                            >
-                                                <BatchProgressPanel
-                                                    message={message}
-                                                    batchData={message.details}
-                                                    isRunning={!message.details.completed_at}
-                                                    {...batchProgressPanelClassNames}
-                                                />
-                                            </MessageErrorBoundary>
-                                        );
-                                    }
-
-                                    return (
-                                        <TimelineEntry key={getAgentMessageRenderKey(message)} status="message">
-                                            <MessageErrorBoundary>
-                                                <MaybeAcknowledge
-                                                    message={message}
-                                                    getAcknowledgement={getAcknowledgement}
-                                                >
-                                                    <MessageItem
-                                                        {...messageItemClassNames}
-                                                        message={message}
-                                                        showPulsatingCircle={isLatestMessage}
-                                                        onSendMessage={onSendMessage}
-                                                        onOpenArtifact={onOpenArtifact}
-                                                        requestInputAnswered={isRequestInputAnswered(
-                                                            message,
-                                                            answeredRequestInputKeys,
-                                                        )}
-                                                        cardClassName={cn(
-                                                            'rounded-lg border border-border bg-background/60 shadow-none',
-                                                            messageItemClassNames?.cardClassName,
-                                                        )}
-                                                        headerClassName={cn(
-                                                            'px-3 py-2',
-                                                            messageItemClassNames?.headerClassName,
-                                                        )}
-                                                        contentClassName={cn(
-                                                            'bg-transparent',
-                                                            messageItemClassNames?.contentClassName,
-                                                        )}
-                                                        messageStyleOverrides={messageStyleOverrides}
-                                                        StoreLinkComponent={StoreLinkComponent}
-                                                        CollectionLinkComponent={CollectionLinkComponent}
-                                                        feedbackAgentRunId={agentRunId}
-                                                    />
-                                                </MaybeAcknowledge>
-                                            </MessageErrorBoundary>
-                                        </TimelineEntry>
-                                    );
-                                }
-                            })}
+                            {stackedHistoryNodes}
                             {/* Incomplete streaming - no error boundary to avoid interrupting streaming */}
                             {incompleteStreaming.map(({ id, data }) => (
                                 <TimelineEntry key={`streaming-incomplete-${id}`}>
@@ -3268,92 +3408,7 @@ function AllMessagesMixedComponent({
                     ) : (
                         // Summary view - conversation turns with per-turn work disclosure
                         <>
-                            {slidingRenderItems.map((item) => {
-                                if (item.type === 'resource_summary') {
-                                    return (
-                                        <ResourceChangeSummary
-                                            key={item.key}
-                                            resources={item.resources}
-                                            workflowRunId={artifactRunId}
-                                            className="my-2"
-                                        />
-                                    );
-                                }
-
-                                if (item.type === 'work') {
-                                    if (hideToolCallsInViewMode?.includes(viewMode)) return null;
-                                    const isThinkingOnlyWork = isTransientThinkingWork(item.messages);
-
-                                    return (
-                                        <SummaryActivityRow
-                                            key={`work-${item.id}-${item.isActive ? 'active' : 'done'}-${item.status}`}
-                                            label={getSummaryActivityLabel(item.isActive)}
-                                            status={item.status}
-                                            timestamp={item.startTimestamp}
-                                            durationSeconds={
-                                                item.isActive
-                                                    ? undefined
-                                                    : getDurationSeconds(item.startTimestamp, item.endTimestamp)
-                                            }
-                                            showElapsed
-                                            details={isThinkingOnlyWork ? undefined : item.messages}
-                                            defaultExpanded={item.isActive && !isThinkingOnlyWork}
-                                            disablePreambleCollapse={item.isActive}
-                                            className={workingIndicatorClassName}
-                                            onSendMessage={onSendMessage}
-                                            answeredToolApprovalRequestInputKeys={answeredToolApprovalRequestInputKeys}
-                                            resolvedToolApprovalKeys={resolvedToolApprovalKeys}
-                                        />
-                                    );
-                                }
-
-                                if (item.type === 'stopped') {
-                                    return (
-                                        <SummaryStoppedMessage
-                                            key={getAgentMessageRenderKey(item.message, 'stopped-summary')}
-                                            message={item.message}
-                                            startTimestamp={item.startTimestamp}
-                                            endTimestamp={item.endTimestamp}
-                                        />
-                                    );
-                                }
-
-                                const message = item.message;
-                                if (shouldHideRequestInputMessage(message)) return null;
-                                if (shouldHideToolApprovalAnswerMessage(message)) return null;
-                                if (isBatchProgressMessage(message)) {
-                                    return (
-                                        <MessageErrorBoundary key={getAgentMessageRenderKey(message, 'batch')}>
-                                            <BatchProgressPanel
-                                                message={message}
-                                                batchData={message.details}
-                                                isRunning={!message.details.completed_at}
-                                                {...batchProgressPanelClassNames}
-                                            />
-                                        </MessageErrorBoundary>
-                                    );
-                                }
-
-                                return (
-                                    <MessageErrorBoundary key={getAgentMessageRenderKey(message, 'summary')}>
-                                        <MaybeAcknowledge message={message} getAcknowledgement={getAcknowledgement}>
-                                            <SummaryMessage
-                                                message={message}
-                                                onSendMessage={onSendMessage}
-                                                onOpenArtifact={onOpenArtifact}
-                                                onSelectWorkstream={handleSelectWorkstream}
-                                                requestInputAnswered={isRequestInputAnswered(
-                                                    message,
-                                                    answeredRequestInputKeys,
-                                                )}
-                                                StoreLinkComponent={StoreLinkComponent}
-                                                CollectionLinkComponent={CollectionLinkComponent}
-                                                feedbackAgentRunId={agentRunId}
-                                            />
-                                        </MaybeAcknowledge>
-                                    </MessageErrorBoundary>
-                                );
-                            })}
+                            {summaryHistoryNodes}
                             {/* Incomplete streaming - no error boundary to avoid interrupting streaming */}
                             {incompleteStreaming.map(({ id, data }) => (
                                 <SummaryStreamingMessage
