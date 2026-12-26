@@ -1404,12 +1404,8 @@ function getSplitActivityGroups(messages: AgentMessage[]): Set<string> {
         const toolIdentity = getToolIdentity(details);
         if (!activityGroupId || !toolIdentity) continue;
 
-        // A call that was refused may have no start.
-        if (
-            details.tool_event === 'started' ||
-            typeof details.approval_decision === 'string' ||
-            getToolNotRunReason(details)
-        ) {
+        // A call that was refused, or that sent no progress text, shows no start.
+        if (typeof details.tool_event === 'string' || typeof details.approval_decision === 'string') {
             const identities = toolIdentitiesByGroup.get(activityGroupId) ?? new Set<string>();
             identities.add(toolIdentity);
             toolIdentitiesByGroup.set(activityGroupId, identities);
@@ -1542,7 +1538,7 @@ function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetai
     mergeSummaryToolMessages(messages).forEach((message, index) => {
         const item = buildSummaryToolDetailItem(message, index);
         if (!item) return;
-        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}`;
+        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);

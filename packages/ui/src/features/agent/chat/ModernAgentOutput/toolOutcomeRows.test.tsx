@@ -27,6 +27,24 @@ function call(timestamp: number, message: string, details: Record<string, unknow
     };
 }
 
+/** Renders a finished run in the sliding view, with its work open. */
+function renderSliding(messages: AgentMessage[]) {
+    render(
+        <I18nProvider lng="en">
+            <UserSessionContext.Provider value={new UserSession({ files: {} } as unknown as VertesiaClient)}>
+                <AllMessagesMixed
+                    messages={messages}
+                    bottomRef={React.createRef<HTMLDivElement>() as React.RefObject<HTMLDivElement>}
+                    viewMode="sliding"
+                    isCompleted
+                    artifactRunId="run-1"
+                />
+            </UserSessionContext.Provider>
+        </I18nProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^(Worked|Work needs attention)/ }));
+}
+
 /** Renders one call, then opens its row's surroundings: the sliding view folds the work of a finished run. */
 function renderCall(
     viewMode: AgentConversationViewMode,
@@ -154,4 +172,42 @@ it('keeps a call that ran apart from a call of the same turn that was not allowe
 
     expect(screen.getByRole('button', { name: /Not allowed in this run/ }).textContent).not.toContain('Sending');
     expect(screen.getByText('Sending the invoice')).not.toBeNull();
+});
+
+// A call without a progress text shows no start: its text is empty.
+describe('calls of one turn without a progress text', () => {
+    it('keeps an unknown outcome apart from a call that ran', () => {
+        const created = { tool: 'create_document', tool_run_id: 'call-2', tool_use_id: 'call-2' };
+        renderSliding([
+            call(1_000, '', {
+                tool_status: 'error',
+                tool_event: 'failed',
+                observation: 'tool_outcome_unknown: The send_invoice call was sent, but no reply came back.',
+            }),
+            call(1_100, '', {
+                ...created,
+                tool_status: 'completed',
+                tool_event: 'completed',
+                resources: [{ type: 'document', id: 'doc-1', label: 'Report', action: 'created' }],
+            }),
+        ]);
+
+        expect(screen.getByText('Outcome unknown')).not.toBeNull();
+    });
+
+    it('keeps two calls of the same tool apart when they did not run for different reasons', () => {
+        const refused = { tool_status: 'error', tool_event: 'failed' };
+        renderSliding([
+            call(1_000, 'User declined to use Send Invoice.', { ...refused, approval_decision: 'denied' }),
+            call(1_100, 'Cancelled Send Invoice: another action was not approved.', {
+                ...refused,
+                approval_decision: 'cancelled_after_denial',
+                tool_run_id: 'call-2',
+                tool_use_id: 'call-2',
+            }),
+        ]);
+
+        expect(screen.getByText('Declined by user')).not.toBeNull();
+        expect(screen.getByText('Cancelled: another action was not approved')).not.toBeNull();
+    });
 });
