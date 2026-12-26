@@ -292,6 +292,25 @@ export function sendRequestInputResponse(
     }
 }
 
+/**
+ * Sends the answer to a question the agent wrote in its text, as an `askuser` or `proposal` code block.
+ *
+ * An answer without a request id is taken for the answer of whichever prompt is waiting. The text of a prompt answers
+ * that prompt; no prompt is behind any other text, so its answer names the message instead, and the run delivers it
+ * as an ordinary message.
+ */
+export function sendProposalResponse(
+    onSendMessage: ((message: string, metadata?: Record<string, unknown>) => void) | undefined,
+    message: AgentMessage,
+    response: string,
+): void {
+    if (message.type === AgentMessageType.REQUEST_INPUT) {
+        sendRequestInputResponse(onSendMessage, message, response);
+        return;
+    }
+    onSendMessage?.(response, { request_input_response: { request_id: `proposal:${message.timestamp}` } });
+}
+
 export function getRequestInputResponseIdFromMetadata(metadata?: Record<string, unknown>): string | undefined {
     const response = getRecord(metadata?.request_input_response);
     const requestId = response?.request_id;
@@ -755,23 +774,39 @@ export function isRequestInputAnswered(message: AgentMessage, answeredRequestInp
     );
 }
 
+/** The last prompt that waits for an answer, with choices to show or without. */
+function findPendingRequestInput(
+    messages: AgentMessage[],
+    workstreamId: string,
+    isCandidate: (message: AgentMessage) => boolean,
+): AgentMessage | undefined {
+    const answeredRequestInputKeys = getAnsweredRequestInputKeys(messages);
+    const resolvedToolApprovalKeys = getResolvedToolApprovalKeys(messages);
+
+    return messages.findLast(
+        (message) =>
+            message.type === AgentMessageType.REQUEST_INPUT &&
+            isCandidate(message) &&
+            getWorkstreamId(message) === workstreamId &&
+            !isRequestInputAnswered(message, answeredRequestInputKeys) &&
+            !isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys),
+    );
+}
+
 export function getPendingRequestInputMessage(
     messages: AgentMessage[],
     workstreamId = 'main',
     locallyAnsweredRequestInputKeys?: ReadonlySet<string>,
 ): RequestInputMessageWithUx | undefined {
-    const answeredRequestInputKeys = getAnsweredRequestInputKeys(messages);
-    const resolvedToolApprovalKeys = getResolvedToolApprovalKeys(messages);
+    return findPendingRequestInput(
+        messages,
+        workstreamId,
+        (message) =>
+            hasRequestInputUx(message) && !locallyAnsweredRequestInputKeys?.has(getRequestInputMessageKey(message)),
+    ) as RequestInputMessageWithUx | undefined;
+}
 
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-        const message = messages[index];
-        if (!hasRequestInputUx(message)) continue;
-        if (getWorkstreamId(message) !== workstreamId) continue;
-        if (locallyAnsweredRequestInputKeys?.has(getRequestInputMessageKey(message))) continue;
-        if (isRequestInputAnswered(message, answeredRequestInputKeys)) continue;
-        if (isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys)) continue;
-        return message;
-    }
-
-    return undefined;
+/** When the prompt that waits for an answer was posted, if one does. */
+export function getPendingPromptTimestamp(messages: AgentMessage[]): AgentMessage['timestamp'] | undefined {
+    return findPendingRequestInput(messages, 'main', () => true)?.timestamp;
 }

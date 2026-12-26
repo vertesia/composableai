@@ -153,6 +153,27 @@ describe('custom sign-in presentation', () => {
         expect(screen.queryByRole('button', { name: /^Project: / })).toBeNull();
     });
 
+    it('loads the page again when the user continues without the refused project, also with a hash', async () => {
+        const recoveryUrl = `${window.location.origin}/app/deep-link#details`;
+        history.replaceState({}, '', '/app/deep-link?a=a1&p=gone#details');
+        const error = new RequestedScopeUnavailableError('https://sts.example.test', 'a1', 'gone');
+        error.selectorSource = 'url';
+        error.recoveryUrl = recoveryUrl;
+        session.authError = error;
+        const replaceState = vi.spyOn(window.history, 'replaceState');
+        const reload = vi.fn();
+        vi.stubGlobal('location', Object.assign(new URL(window.location.href), { reload }));
+        try {
+            render(<SigninScreen preservePath />);
+            fireEvent.click(await screen.findByRole('button', { name: /^Continue/ }));
+            expect(replaceState).toHaveBeenLastCalledWith(expect.anything(), '', recoveryUrl);
+            expect(reload).toHaveBeenCalledOnce();
+        } finally {
+            vi.unstubAllGlobals();
+            replaceState.mockRestore();
+        }
+    });
+
     it('continues to render the default page when no override is supplied', () => {
         render(<SigninScreen preservePath />);
         expect(screen.queryByText('My application login')).toBeNull();

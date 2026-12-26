@@ -225,7 +225,9 @@ function SigninScreenImpl({
                 recovery_action: 'continue_sanitized',
             },
         });
-        window.location.replace(authError.recoveryUrl ?? window.location.href);
+        // A hash alone does not make `replace` load the page, so put the address first and reload.
+        window.history.replaceState(window.history.state, '', authError.recoveryUrl ?? window.location.href);
+        window.location.reload();
     }, [authError]);
 
     const retryAuthentication = useCallback(() => {
