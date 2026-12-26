@@ -1,9 +1,11 @@
+import type { CollectionItem } from '@vertesia/common';
 import {
     Button,
     ConfirmModal,
     EmptyCollection,
     ErrorBox,
     errorMessage,
+    MessageBox,
     Table,
     TBody,
     TR,
@@ -23,7 +25,7 @@ export function CollectionsTable() {
     const { client } = useUserSession();
     const toast = useToast();
     const { t } = useUITranslation();
-    const [collectionToDelete, setCollectionToDelete] = useState<string | undefined>();
+    const [collectionToDelete, setCollectionToDelete] = useState<CollectionItem | undefined>();
     const [isLoading, setIsLoading] = useState(true);
     const [isOpen, setOpen] = useState(false);
 
@@ -44,7 +46,7 @@ export function CollectionsTable() {
         if (!collectionToDelete) return;
 
         try {
-            await client.store.collections.delete(collectionToDelete);
+            await client.store.collections.delete(collectionToDelete.id);
             toast({
                 title: t('store.collectionDeleted'),
                 status: 'success',
@@ -93,7 +95,7 @@ export function CollectionsTable() {
                                             <Button
                                                 variant="destructive"
                                                 size="sm"
-                                                onClick={() => setCollectionToDelete(c.id)}
+                                                onClick={() => setCollectionToDelete(c)}
                                             >
                                                 <Trash2 className="size-4" />
                                             </Button>
@@ -115,13 +117,25 @@ export function CollectionsTable() {
 
             <CreateCollectionModal isOpen={isOpen} onClose={() => setOpen(false)} />
 
-            <ConfirmModal
-                isOpen={!!collectionToDelete}
-                title={t('store.deleteCollection')}
-                content={t('store.areYouSureDeleteCollection')}
-                onConfirm={deleteCollection}
-                onCancel={() => setCollectionToDelete(undefined)}
-            />
+            {collectionToDelete && (
+                <ConfirmModal
+                    isOpen
+                    title={t('store.deleteCollection')}
+                    content={
+                        <>
+                            <p>{t('store.areYouSureDeleteCollection')}</p>
+                            {/* Only a static collection gives its members permissions: a dynamic one is a saved query. */}
+                            {!collectionToDelete.dynamic && (
+                                <MessageBox status="warning" className="not-prose">
+                                    {t('store.deleteCollectionAccessWarning')}
+                                </MessageBox>
+                            )}
+                        </>
+                    }
+                    onConfirm={deleteCollection}
+                    onCancel={() => setCollectionToDelete(undefined)}
+                />
+            )}
         </>
     );
 }

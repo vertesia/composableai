@@ -72,7 +72,11 @@ export function RemoveFromCollectionActionComponent({ action, objectIds, collect
     ]);
 
     return (
-        <ConfirmAction action={action} callback={callback}>
+        <ConfirmAction
+            action={action}
+            callback={callback}
+            warning={t('store.actions.removeFromCollectionAccessWarning')}
+        >
             {/* Action component content if needed */}
         </ConfirmAction>
     );
