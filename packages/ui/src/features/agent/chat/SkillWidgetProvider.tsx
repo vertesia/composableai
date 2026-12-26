@@ -150,6 +150,9 @@ async function fetchSkillWidgets(client: VertesiaClient): Promise<Record<string,
     return Object.assign({}, ...allWidgets);
 }
 
+/** One object, so that a policy that arrives when there is no remote widget re-renders nothing. */
+const NO_RENDERERS: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
+
 /**
  * The renderer for each widget, under the given isolation policy. Derived on every render from the current
  * policy, so a host that switches to `sandbox` never keeps an in-page renderer built under an older policy.
@@ -159,7 +162,7 @@ function widgetRenderers(
     widgets: Record<string, SkillWidget>,
     policy: HostSkillWidgetIsolation,
 ): Record<string, React.FunctionComponent<CodeBlockRendererProps>> {
-    if (policy === 'pending') return {};
+    if (policy === 'pending' || Object.keys(widgets).length === 0) return NO_RENDERERS;
     const renderers: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
     for (const [name, widget] of Object.entries(widgets)) {
         renderers[name] = isSandboxedWidget(widget, policy)
@@ -195,10 +198,8 @@ export function SkillWidgetProvider({ children, widgetIsolation }: SkillWidgetPr
             current = false;
         };
     }, [client]);
-    const components = useMemo(
-        () => ({ ...defaultComponents, ...widgetRenderers(widgets, policy) }),
-        [widgets, policy],
-    );
+    const remoteRenderers = useMemo(() => widgetRenderers(widgets, policy), [widgets, policy]);
+    const components = useMemo(() => ({ ...defaultComponents, ...remoteRenderers }), [remoteRenderers]);
 
     return <CodeBlockRendererProvider components={components}>{children}</CodeBlockRendererProvider>;
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const captured: { components?: Record<string, (props: { code: string }) => ReactNode> } = {};
@@ -39,7 +40,7 @@ vi.mock('./skillWidgetSources', async (importOriginal) => ({
 }));
 
 import { SkillWidgetProvider } from './SkillWidgetProvider';
-import { SkillWidgetIsolationProvider } from './skillWidgetIsolation';
+import { SkillWidgetIsolationContext, SkillWidgetIsolationProvider } from './skillWidgetIsolation';
 
 function renderWidget(name: string) {
     const Widget = captured.components?.[name];
@@ -107,6 +108,61 @@ describe('SkillWidgetProvider', () => {
             render(
                 <SkillWidgetIsolationProvider value="descriptor">
                     <SkillWidgetProvider widgetIsolation="sandbox">x</SkillWidgetProvider>
+                </SkillWidgetIsolationProvider>,
+            );
+            await waitFor(() => expect(captured.components?.map).toBeDefined());
+            expect(renderWidget('map').queryByTestId('sandboxed')).not.toBeNull();
+        });
+
+        it('sandboxes the widgets of a chat that asks for it while the policy is pending', async () => {
+            stubMapWidget();
+            render(
+                <SkillWidgetIsolationProvider value="pending">
+                    <SkillWidgetProvider widgetIsolation="sandbox">x</SkillWidgetProvider>
+                </SkillWidgetIsolationProvider>,
+            );
+            await waitFor(() => expect(captured.components?.map).toBeDefined());
+            expect(renderWidget('map').queryByTestId('sandboxed')).not.toBeNull();
+        });
+
+        // New components remount every code block, and a reply being typed in a built-in one is lost.
+        it('keeps the same components when the policy arrives and there is no remote widget', async () => {
+            const fetchWidgets = vi.fn(async () => Response.json({ widgets: {} }));
+            vi.stubGlobal('fetch', fetchWidgets);
+            const chat = (value: 'pending' | 'descriptor') => (
+                <SkillWidgetIsolationProvider value={value}>
+                    <SkillWidgetProvider>x</SkillWidgetProvider>
+                </SkillWidgetIsolationProvider>
+            );
+            const { rerender } = render(chat('pending'));
+            await waitFor(() => expect(fetchWidgets).toHaveBeenCalled());
+            await act(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+            });
+            const before = captured.components;
+            rerender(chat('descriptor'));
+            expect(captured.components).toBe(before);
+        });
+
+        it('reaches a chat in another React root through the exported context', async () => {
+            stubMapWidget();
+            function OtherRoot() {
+                const policy = useContext(SkillWidgetIsolationContext);
+                const [host] = useState(() => document.createElement('div'));
+                useEffect(() => {
+                    const root = createRoot(host);
+                    root.render(
+                        <SkillWidgetIsolationContext.Provider value={policy}>
+                            <SkillWidgetProvider>x</SkillWidgetProvider>
+                        </SkillWidgetIsolationContext.Provider>,
+                    );
+                    return () => root.unmount();
+                }, [host, policy]);
+                return null;
+            }
+            render(
+                <SkillWidgetIsolationProvider value="sandbox">
+                    <OtherRoot />
                 </SkillWidgetIsolationProvider>,
             );
             await waitFor(() => expect(captured.components?.map).toBeDefined());
