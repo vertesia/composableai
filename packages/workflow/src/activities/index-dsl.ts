@@ -4,7 +4,6 @@ export { addObjectRendition } from './addObjectRendition.js';
 export { createDocumentTypeFromInteractionRun } from './advanced/createDocumentTypeFromInteractionRun.js';
 export { createOrUpdateDocumentFromInteractionRun } from './advanced/createOrUpdateDocumentFromInteractionRun.js';
 export { updateDocumentFromInteractionRun } from './advanced/updateDocumentFromInteractionRun.js';
-export { chunkDocument } from './chunkDocument.js';
 export { createPdfDocumentFromSource } from './createDocumentFromOther.js';
 export { detectDocumentLanguage } from './detectDocumentLanguage.js';
 export {
