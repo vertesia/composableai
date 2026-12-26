@@ -866,7 +866,8 @@ export interface ModernAgentConversationProps extends AgentBudgetRequestOverride
     showPlaybackToggle?: boolean;
     /**
      * How remote skill widgets from installed tool apps run: `descriptor` (default) sandboxes only the widgets
-     * whose descriptor opts in, `sandbox` runs every remote widget in a sandboxed iframe.
+     * whose descriptor opts in, `sandbox` runs every remote widget in a sandboxed iframe. To set it for a whole
+     * application, use `SkillWidgetIsolationProvider`; a chat cannot opt out of the sandbox it requires.
      */
     widgetIsolation?: SkillWidgetIsolationPolicy;
 }
