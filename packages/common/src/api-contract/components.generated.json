@@ -39077,10 +39077,6 @@
           "warning"
         ]
       },
-      "tool_outcome": {
-        "type": "string",
-        "description": "Set when `tool_status` does not say how the call ended. `unknown`: the call was sent and no reply came back, so it may have taken effect. Ignore values you do not know."
-      },
       "tool_iteration": {
         "type": "number"
       },
@@ -39250,10 +39246,6 @@
           "error",
           "warning"
         ]
-      },
-      "tool_outcome": {
-        "type": "string",
-        "description": "Set when `tool_status` does not say how the call ended. `unknown`: the call was sent and no reply came back, so it may have taken effect. Ignore values you do not know."
       },
       "tool_iteration": {
         "type": "number"
