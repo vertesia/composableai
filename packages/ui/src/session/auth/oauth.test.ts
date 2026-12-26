@@ -931,6 +931,22 @@ describe('with the project picker', () => {
         expect(browser.location.href).toBe(`${origin}/app/consent`);
     });
 
+    it('stops when the server requires a choice that it cannot offer', async () => {
+        const { result } = await signIn('/app/consent', { offerProjectChoice: false, supported: false });
+        await result;
+        replace.mockClear();
+        browser.location.href = `${origin}/app/consent`;
+        storage.clear();
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        const refused = new URL(replace.mock.calls[0][0]).searchParams.get('state');
+        browser.location.href = `${origin}/app?error=project_selection_required&state=${refused}`;
+        await expect(
+            (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false }),
+        ).rejects.toThrow('project_selection_required');
+        expect(replace).toHaveBeenCalledOnce();
+    });
+
     it('asks after a page with its own choice opened the project another user of this browser left', async () => {
         local.set('composableai.lastSelectedUser', 'someone-else');
         local.set('composableai.lastSelectedAccountId', 'a');
