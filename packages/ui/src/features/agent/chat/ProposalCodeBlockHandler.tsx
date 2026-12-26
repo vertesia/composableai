@@ -57,10 +57,15 @@ export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
                           description: opt.description,
                       }))
                     : undefined,
-                allowFreeResponse: spec.allowFreeResponse ?? spec.multiple,
+                allowFreeResponse: spec.allowFreeResponse,
+                multiSelect: spec.multiple,
                 variant: spec.variant,
                 onSelect: onProposalSelect,
+                // Joined like the selections of an ask_user prompt.
+                onMultiSelect: (optionIds) => (onProposalSubmit ?? onProposalSelect)?.(optionIds.join(', ')),
                 onSubmit: onProposalSubmit,
+                // Without a callback nothing takes the answer: a read-only view, or another prompt is waiting.
+                isLoading: !onProposalSelect && !onProposalSubmit,
             };
 
             if (!props.question || !props.options?.length) {

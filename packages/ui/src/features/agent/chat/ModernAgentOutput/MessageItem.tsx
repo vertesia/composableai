@@ -32,6 +32,7 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { useImageLightbox } from '../ImageLightbox';
+import { useIsProposalPaused } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
@@ -45,6 +46,7 @@ import { processContentForMarkdown } from './processContentForMarkdown';
 import {
     getToolApprovalResponseMetadata,
     isToolApprovalRequestInput,
+    sendProposalResponse,
     sendRequestInputResponse,
 } from './requestInputMessages';
 import { getWorkstreamId } from './utils';
@@ -251,6 +253,7 @@ function MessageItemComponent({
 }: MessageItemProps) {
     const [showDetails, setShowDetails] = useState(false);
     const { t } = useUITranslation();
+    const isProposalPaused = useIsProposalPaused(message);
     const { client } = useUserSession();
     const toast = useToast();
     const urlCache = useArtifactUrlCache();
@@ -458,6 +461,10 @@ function MessageItemComponent({
 
         // Handle string content with markdown - content is already processed
         const runId = message.workflow_run_id;
+        const respondToProposal =
+            onSendMessage && !isProposalPaused
+                ? (response: string) => sendProposalResponse(onSendMessage, message, response)
+                : undefined;
 
         if (!runId && typeof content === 'string' && content.includes('artifact:')) {
             console.warn('[MessageItem] message contains artifact references but workflow_run_id is missing!', {
@@ -478,8 +485,8 @@ function MessageItemComponent({
                 <MarkdownRenderer
                     artifactRunId={runId}
                     onArtifactOpen={onOpenArtifact}
-                    onProposalSelect={(optionId) => onSendMessage?.(optionId)}
-                    onProposalSubmit={(text) => onSendMessage?.(text)}
+                    onProposalSelect={respondToProposal}
+                    onProposalSubmit={respondToProposal}
                     components={markdownComponents}
                 >
                     {content as string}
