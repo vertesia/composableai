@@ -941,9 +941,12 @@ describe('with the project picker', () => {
         await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
         const refused = new URL(replace.mock.calls[0][0]).searchParams.get('state');
         browser.location.href = `${origin}/app?error=project_selection_required&state=${refused}`;
-        await expect(
-            (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false }),
-        ).rejects.toThrow('project_selection_required');
+        const { getAppOAuthToken } = await setup(false, {}, true);
+        await expect(getAppOAuthToken(false, { offerProjectChoice: false })).rejects.toThrow(
+            'project_selection_required',
+        );
+        // The application asks again once it has rendered.
+        await expect(getAppOAuthToken()).rejects.toThrow('project_selection_required');
         expect(replace).toHaveBeenCalledOnce();
     });
 

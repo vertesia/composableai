@@ -324,7 +324,10 @@ async function acquireToken(forceRefresh = false): Promise<string> {
             metadata.project_selection_supported === true;
         // The same request again would get the same refusal, without end.
         if (mustChooseProject && !choosesProject) {
-            throw new Error(`Application sign-in was not completed (${PROJECT_SELECTION_REQUIRED_ERROR_CODE})`);
+            refusedProjectError = new Error(
+                `Application sign-in was not completed (${PROJECT_SELECTION_REQUIRED_ERROR_CODE})`,
+            );
+            throw refusedProjectError;
         }
         resource = configuredResource ?? new URL(metadata.issuer).toString();
     }
