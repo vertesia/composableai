@@ -67,13 +67,20 @@ interface MatchedLocationsBadgesProps {
     locations?: readonly SearchMatchLocation[];
     maxVisible?: number;
     className?: string;
+    /** When provided, badges become interactive jump buttons that open or focus the matched location. */
+    onSelectLocation?: (location: SearchMatchLocation) => void;
 }
 
 /**
  * Compact, bookmark-only badges showing where a semantic sequence search matched inside a document
  * (pages, sections, worksheet tabs, or audio/video timecodes). Never renders text snippets.
  */
-export function MatchedLocationsBadges({ locations, maxVisible = 3, className }: MatchedLocationsBadgesProps) {
+export function MatchedLocationsBadges({
+    locations,
+    maxVisible = 3,
+    className,
+    onSelectLocation,
+}: MatchedLocationsBadgesProps) {
     if (!locations || locations.length === 0) return null;
 
     const visible = locations.slice(0, maxVisible);
@@ -81,17 +88,41 @@ export function MatchedLocationsBadges({ locations, maxVisible = 3, className }:
 
     return (
         <div className={`flex flex-wrap items-center gap-1 ${className ?? ''}`}>
-            {visible.map((loc) => (
-                <VTooltip key={`${loc.type}:${loc.number}`} description={formatMatchLocationTooltip(loc)} size="xs">
-                    <Badge
-                        variant="default"
-                        className="inline-flex items-center gap-1 px-1.5 py-0 text-[11px] font-normal max-w-[140px]"
+            {visible.map((loc) => {
+                const label = formatShortMatchLocation(loc);
+                const tooltip = formatMatchLocationTooltip(loc);
+                return (
+                    <VTooltip
+                        key={`${loc.type}:${loc.number}`}
+                        description={tooltip}
+                        size="xs"
+                        asChild={!!onSelectLocation}
                     >
-                        <LocationIcon type={loc.type} />
-                        <span className="truncate">{formatShortMatchLocation(loc)}</span>
-                    </Badge>
-                </VTooltip>
-            ))}
+                        {onSelectLocation ? (
+                            <button
+                                type="button"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onSelectLocation(loc);
+                                }}
+                                aria-label={tooltip}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-muted/60 px-1.5 py-0 text-[11px] font-normal text-foreground max-w-[140px] transition-colors hover:bg-muted hover:border-primary/50"
+                            >
+                                <LocationIcon type={loc.type} />
+                                <span className="truncate">{label}</span>
+                            </button>
+                        ) : (
+                            <Badge
+                                variant="default"
+                                className="inline-flex items-center gap-1 px-1.5 py-0 text-[11px] font-normal max-w-[140px]"
+                            >
+                                <LocationIcon type={loc.type} />
+                                <span className="truncate">{label}</span>
+                            </Badge>
+                        )}
+                    </VTooltip>
+                );
+            })}
             {overflow.length > 0 && (
                 <VTooltip description={overflow.map((loc) => formatMatchLocationTooltip(loc)).join(' · ')} size="xs">
                     <Badge variant="default" className="px-1.5 py-0 text-[11px] font-normal">

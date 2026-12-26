@@ -8,9 +8,11 @@ import {
     MarkdownRenditionFormat,
     PDF_RENDITION_NAME,
     Permission,
+    type SearchMatchLocation,
     WorkflowExecutionStatus,
 } from '@vertesia/common';
 import {
+    Badge,
     Button,
     Dropdown,
     MenuItem,
@@ -21,6 +23,7 @@ import {
     Spinner,
     useFetch,
     useToast,
+    VTooltip,
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { NavLink, useNavigate } from '@vertesia/ui/router';
@@ -35,8 +38,14 @@ import {
     UniversalDocumentViewer,
 } from '../../../document-viewer/UniversalDocumentViewer.js';
 import { MagicPdfView } from '../../../magic-pdf';
-import { GroundedExtractionView, useGroundedExtractionAvailable } from '../../../magic-pdf/GroundedExtractionView.js';
+import {
+    GroundedExtractionView,
+    useGroundedExtractionAvailable,
+    VerdictLabel,
+} from '../../../magic-pdf/GroundedExtractionView.js';
+import { groundedSummaryOf } from '../../../magic-pdf/grounded-extraction-model.js';
 import { AudioPanel, ImagePanel, VideoPanel } from '../../../media-viewer';
+import { SimplePdfViewer } from '../../../pdf-viewer/SimplePdfViewer.js';
 import { SecureButton } from '../../../permissions/SecureButton.js';
 import { getWorkflowStatusColor, getWorkflowStatusName, isPreviewableAsPdf } from '../../../utils/index.js';
 import { resolveTypeCached } from '../../types/typeCatalogCache.js';
@@ -95,6 +104,8 @@ interface OfficePdfPreviewPanelProps {
     converters: UniversalDocumentConverter[];
     officePdfConverting: boolean;
     officePdfError?: string;
+    /** Shows this page. */
+    goTo?: { page: number };
 }
 
 interface OfficePdfActionsProps {
@@ -218,6 +229,8 @@ interface ContentOverviewProps {
      * action that saves the result as a new version or in place.
      */
     svgEditor?: SvgEditorComponent;
+    /** Optional matched search location to jump to (e.g. clicking a `p. 3` badge in search results). */
+    focusedLocation?: SearchMatchLocation;
 }
 export function ContentOverview({
     object,
@@ -230,6 +243,7 @@ export function ContentOverview({
     resolveUrl,
     onEditingChange,
     svgEditor,
+    focusedLocation,
 }: ContentOverviewProps) {
     const toast = useToast();
     const { t } = useUITranslation();
@@ -360,11 +374,13 @@ export function ContentOverview({
                         handleCopyContent={handleCopyContent}
                         refetch={refetch}
                         canCollaborate={effectiveCanCollaborate}
+                        canEditProperties={effectiveCanEditProperties}
                         isCollaborating={isCollaborating}
                         onToggleCollaborate={toggleCollaboration}
                         access={access}
                         onContentEditingChange={setIsEditingContent}
                         svgEditor={svgEditor}
+                        focusedLocation={focusedLocation}
                     />
                 </ResizablePanel>
                 <ResizableHandle withHandle />
@@ -375,6 +391,7 @@ export function ContentOverview({
                         handleCopyContent={handleCopyContent}
                         canEditProperties={effectiveCanEditProperties}
                         onEditingChange={setIsEditingProperties}
+                        crossProject={crossProject}
                     />
                 </ResizablePanel>
             </ResizablePanelGroup>
@@ -399,16 +416,21 @@ function PropertiesPanel({
     handleCopyContent,
     canEditProperties,
     onEditingChange,
+    crossProject = false,
 }: {
     object: ContentObject;
     refetch: () => Promise<unknown>;
     handleCopyContent: (content: string, type: 'text' | 'properties') => Promise<void>;
     canEditProperties: boolean;
     onEditingChange: (editing: boolean) => void;
+    crossProject?: boolean;
 }) {
     const { t } = useUITranslation();
     const [viewCode, setViewCode] = useState(false);
     const [isPropertiesModalOpen, setPropertiesModalOpen] = useState(false);
+    const [isGroundedOpen, setGroundedOpen] = useState(false);
+    // Extractions are read by id from the current project, so external content shows none.
+    const groundedSummary = crossProject ? undefined : groundedSummaryOf(object.metadata);
 
     const handleOpenPropertiesModal = () => {
         setPropertiesModalOpen(true);
@@ -443,6 +465,25 @@ function PropertiesPanel({
                         </Button>
                     </div>
                     <div className="flex items-center gap-2">
+                        {groundedSummary && (
+                            <VTooltip
+                                description={groundedSummary.verdictReason ?? t('grounded.title')}
+                                placement="bottom"
+                                size="xs"
+                                asChild
+                            >
+                                <Badge
+                                    variant={groundedSummary.verdict === 'needs_review' ? 'attention' : 'success'}
+                                    className="cursor-pointer gap-1 text-nowrap"
+                                    onClick={() => setGroundedOpen(true)}
+                                >
+                                    <VerdictLabel
+                                        verdict={groundedSummary.verdict}
+                                        reviewCount={groundedSummary.reviewCount}
+                                    />
+                                </Badge>
+                            </VTooltip>
+                        )}
                         {object.properties && (
                             <Button
                                 variant="ghost"
@@ -486,6 +527,14 @@ function PropertiesPanel({
                 object={object}
                 refetch={refetch}
             />
+            {isGroundedOpen && (
+                <GroundedReview
+                    objectId={object.id}
+                    canEdit={canEditProperties}
+                    refetch={refetch}
+                    onClose={() => setGroundedOpen(false)}
+                />
+            )}
         </>
     );
 }
@@ -499,12 +548,14 @@ interface DataPanelProps {
     handleCopyContent: (content: string, type: 'text' | 'properties') => Promise<void>;
     refetch?: () => Promise<unknown>;
     canCollaborate: boolean;
+    canEditProperties: boolean;
     isCollaborating: boolean;
     onToggleCollaborate: () => void;
     access: CrossProjectAccess;
     /** Called when the user starts or stops editing the content: its text, or an SVG image. */
     onContentEditingChange: (editing: boolean) => void;
     svgEditor?: SvgEditorComponent;
+    focusedLocation?: SearchMatchLocation;
 }
 
 /**
@@ -548,7 +599,9 @@ function DataPanelContent({
     onToggleCollaborate,
     access,
     onContentEditingChange,
+    canEditProperties,
     svgEditor,
+    focusedLocation,
 }: DataPanelProps & { defaultView?: IntakeDefaultView }) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
@@ -590,7 +643,7 @@ function DataPanelContent({
         return PanelView.Text;
     };
 
-    const groundedAvailable = useGroundedExtractionAvailable(object.id);
+    const groundedAvailable = useGroundedExtractionAvailable(object.id, !crossProject);
     const [currentPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
     const [hasVisitedPdfPanel, setHasVisitedPdfPanel] = useState(currentPanel === PanelView.Pdf);
 
@@ -599,6 +652,26 @@ function DataPanelContent({
             setHasVisitedPdfPanel(true);
         }
     }, [currentPanel]);
+
+    // Jump to the right panel & page when a search `_locations` badge is clicked.
+    const focusedPdfPage = useMemo(
+        () =>
+            focusedLocation?.type === 'page' && focusedLocation.number >= 1
+                ? { page: focusedLocation.number }
+                : undefined,
+        [focusedLocation],
+    );
+    useEffect(() => {
+        if (!focusedLocation) return;
+        if (focusedLocation.type === 'page' && (isPdf || isPreviewableAsPdfDoc || pdfRendition)) {
+            setCurrentPanel(PanelView.Pdf);
+            setHasVisitedPdfPanel(true);
+        } else if (focusedLocation.type === 'timecode' && hasTranscript) {
+            setCurrentPanel(PanelView.Transcript);
+        } else {
+            setCurrentPanel(PanelView.Text);
+        }
+    }, [focusedLocation, hasTranscript, isPdf, isPreviewableAsPdfDoc, pdfRendition]);
 
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
@@ -789,7 +862,12 @@ function DataPanelContent({
                     {!crossProject && (
                         <div className="flex items-center gap-1">
                             <PdfActions object={object} />
-                            <GroundedActions objectId={object.id} available={groundedAvailable} />
+                            <GroundedActions
+                                objectId={object.id}
+                                available={groundedAvailable}
+                                canEdit={canEditProperties}
+                                refetch={refetch}
+                            />
                         </div>
                     )}
                 </div>
@@ -852,7 +930,7 @@ function DataPanelContent({
             )}
             {isPdf && keepPdfPreviewMounted && (
                 <div className={getPanelVisibility(showPdfPreviewPanel)}>
-                    <PdfPreviewPanel object={object} resolveUrl={resolveUrl} />
+                    <PdfPreviewPanel object={object} resolveUrl={resolveUrl} goTo={focusedPdfPage} />
                 </div>
             )}
             {isPreviewableAsPdfDoc && !crossProject && keepPdfPreviewMounted && (
@@ -864,6 +942,7 @@ function DataPanelContent({
                         converters={officePdfConverters}
                         officePdfConverting={officePdfConverting}
                         officePdfError={officePdfError}
+                        goTo={focusedPdfPage}
                     />
                 </div>
             )}
@@ -1225,7 +1304,37 @@ function PdfActions({ object }: { object: ContentObject }) {
     );
 }
 
-function GroundedActions({ objectId, available }: { objectId: string; available: boolean }) {
+interface GroundedReviewProps {
+    objectId: string;
+    canEdit: boolean;
+    refetch?: () => Promise<unknown>;
+    onClose: () => void;
+}
+
+/**
+ * The review of the document's grounded extraction, over the page. The document is read again when the review closes and
+ * not at each saved field: the page shows a spinner while it reads the document, which would close the review.
+ */
+function GroundedReview({ objectId, canEdit, refetch, onClose }: GroundedReviewProps) {
+    const hasSaved = useRef(false);
+    return (
+        <Portal>
+            <GroundedExtractionView
+                objectId={objectId}
+                canEdit={canEdit}
+                onPropertiesUpdated={() => {
+                    hasSaved.current = true;
+                }}
+                onClose={() => {
+                    onClose();
+                    if (hasSaved.current) void refetch?.();
+                }}
+            />
+        </Portal>
+    );
+}
+
+function GroundedActions({ available, ...review }: Omit<GroundedReviewProps, 'onClose'> & { available: boolean }) {
     const { t } = useUITranslation();
     const [isGroundedOpen, setGroundedOpen] = useState(false);
 
@@ -1242,11 +1351,7 @@ function GroundedActions({ objectId, available }: { objectId: string; available:
             >
                 <ScanSearch className="size-4" />
             </Button>
-            {isGroundedOpen && (
-                <Portal>
-                    <GroundedExtractionView objectId={objectId} onClose={() => setGroundedOpen(false)} />
-                </Portal>
-            )}
+            {isGroundedOpen && <GroundedReview {...review} onClose={() => setGroundedOpen(false)} />}
         </>
     );
 }
@@ -1277,10 +1382,20 @@ function OfficePdfActions({ object, pdfRendition, officePdfUrl }: OfficePdfActio
 function PdfPreviewPanel({
     object,
     resolveUrl,
+    goTo,
 }: {
     object: ContentObject;
     resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
+    goTo?: { page: number };
 }) {
+    if (goTo && !resolveUrl) {
+        return (
+            <div className="h-full">
+                <SimplePdfViewer object={object} className="h-full" goTo={goTo} />
+            </div>
+        );
+    }
+
     const source: UniversalDocumentSource = {
         id: object.id,
         title: object.name,
@@ -1308,6 +1423,7 @@ function OfficePdfPreviewPanel({
     converters,
     officePdfConverting,
     officePdfError,
+    goTo,
 }: OfficePdfPreviewPanelProps) {
     const { t } = useUITranslation();
     if (officePdfConverting) {
@@ -1324,6 +1440,19 @@ function OfficePdfPreviewPanel({
             <div className="flex flex-col justify-center items-center flex-1 gap-2 text-destructive">
                 <AlertTriangle className="size-8" />
                 <span>{officePdfError}</span>
+            </div>
+        );
+    }
+
+    if (goTo && (pdfRendition?.content?.source || officePdfUrl)) {
+        return (
+            <div className="h-full">
+                <SimplePdfViewer
+                    source={pdfRendition?.content?.source}
+                    url={pdfRendition?.content?.source ? undefined : officePdfUrl}
+                    className="h-full"
+                    goTo={goTo}
+                />
             </div>
         );
     }
@@ -1396,26 +1525,22 @@ function PdfProcessingPanel({
         <div className="px-4 py-4">
             {progress && (
                 <div className="space-y-2">
-                    <div className="flex flex-col gap-1">
-                        <ProgressLine
-                            name={isGroundedExtraction ? 'Prepare Evidence' : 'Analyze Page'}
-                            progress={progress.pages}
-                        />
-                        {isGroundedExtraction && (
-                            <>
-                                <ProgressLine name="Run OCR" progress={progress.images} />
-                                <ProgressLine name="Extract Grounded Data" progress={progress.tables} />
-                                <ProgressLine name="Review and Annotate" progress={progress.visuals} />
-                            </>
-                        )}
-                    </div>
+                    <ProgressLine
+                        name={isGroundedExtraction ? t('store.pagesExtracted') : t('store.pagesTranscribed')}
+                        progress={progress.pages}
+                    />
                     <div className="pt-2 text-sm text-muted">
-                        Progress: {percent}%<span className="px-2">&bull;</span>
+                        {t('store.progressPercent', { percent })}
+                        <span className="px-2">&bull;</span>
                         <span className={statusColor}>{statusName}</span>
                         {progress.started_at && (
                             <>
                                 <span className="px-2">&bull;</span>
-                                <span>{((Date.now() - progress.started_at) / 1000).toFixed(0)} sec. elapsed</span>
+                                <span>
+                                    {t('store.secondsElapsed', {
+                                        seconds: ((Date.now() - progress.started_at) / 1000).toFixed(0),
+                                    })}
+                                </span>
                             </>
                         )}
                     </div>
@@ -1433,12 +1558,11 @@ function PdfProcessingPanel({
 }
 
 function ProgressLine({ name, progress }: { name: string; progress: { total: number; processed: number } }) {
+    const { t } = useUITranslation();
     return (
         <div className="flex gap-2 text-sm">
-            <span className="text-muted min-w-36">{name}:</span>
-            <span>
-                {progress.processed} of {progress.total}
-            </span>
+            <span className="text-muted min-w-36">{name}</span>
+            <span>{t('store.progressCount', { processed: progress.processed, total: progress.total })}</span>
         </div>
     );
 }

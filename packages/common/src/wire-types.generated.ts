@@ -9849,11 +9849,29 @@ export type WorkflowDefinitionRef = {
 };
 /**
  * Document-level trust verdict for a grounded extraction. `good_to_go` means the
- * extracted content (after any review corrections) can be used without a human
- * check; `needs_review` means a human should verify it. This reflects content
- * correctness, not how many citation boxes rendered.
+ * extracted content can be used without a human check; `needs_review` means a human
+ * should verify it. One uncertain field is enough: the verdict is not an average.
  */
 export type GroundedExtractionVerdict = 'good_to_go' | 'needs_review';
+/** Where an extracted value comes from. */
+export type GroundedFieldProvenance =
+    'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited';
+/** A place in the document that supports an extracted value. */
+export type GroundedFieldEvidence = {
+    page?: number | undefined;
+    bb_norm?: number[] | undefined;
+    excerpt?: string | undefined;
+};
+/** What is known about one extracted value: its confidence, its origin and its places. */
+export type GroundedExtractionField = {
+    path: string;
+    confidence: number;
+    provenance: GroundedFieldProvenance;
+    needs_review?: boolean | undefined;
+    disputed?: boolean | undefined;
+    reviewed?: boolean | undefined;
+    evidence: GroundedFieldEvidence[];
+};
 /**
  * Request body to start a grounded extraction on a content object. All fields are
  * optional: with none set, the object's own content-type schema drives the
@@ -9886,22 +9904,14 @@ export type GroundedExtractionRequest = {
     force_review?: boolean | undefined;
     operator_instructions?: string | undefined;
     user_prompt?: string | undefined;
-};
-/**
- * Response from starting the interactive grounded extraction assistant. The agent
- * run + conversation workflow are launched server-side (recordRun -> stage the
- * document into the agent space -> launch the interactive conversation); the
- * client renders the conversation with `agent_run_id`.
- */
-export type GroundedAssistantResponse = {
-    agent_run_id: string;
-    workflow_id: string;
-    object_id: string;
+    opton_tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
+    sovereign?: boolean | undefined;
+    confidence_threshold?: number | undefined;
 };
 /**
  * How each extracted value was verified. Two kinds, both trustworthy:
  * digitally verified (matched the document's text — digital layer or OCR) and
- * AI verified (the reviewer confirmed it against the page image — the primary
+ * AI verified (a second model confirmed it against the page image — the primary
  * signal for scanned or handwritten content, which has no text layer to match).
  */
 export type GroundedVerificationBreakdown = {
@@ -9911,8 +9921,8 @@ export type GroundedVerificationBreakdown = {
     unverified: number;
 };
 /**
- * Completed grounded extraction result: the extracted data with its trust verdict
- * and verification breakdown, plus a download URL for the full citations artifact.
+ * Completed grounded extraction result: the extracted data with its trust verdict, the
+ * confidence and places of each field, and a download URL for the full artifact.
  */
 export type GroundedExtractionResultResponse = {
     object_id: string;
@@ -9922,6 +9932,11 @@ export type GroundedExtractionResultResponse = {
     verdict?: GroundedExtractionVerdict | undefined;
     verdict_reason?: string | undefined;
     confidence?: number | undefined;
+    confidence_threshold?: number | undefined;
+    tier?: string | undefined;
+    generated_at?: string | undefined;
+    review_fields?: string[] | undefined;
+    fields?: Record<string, GroundedExtractionField> | undefined;
     verification: GroundedVerificationBreakdown;
     review?:
         | {
@@ -10829,6 +10844,9 @@ export type ContentTypeExtractionGroundingReviewPolicy = {
 };
 export type ContentTypeExtractionGroundingPolicy = {
     enabled?: boolean | undefined;
+    tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
+    sovereign?: boolean | undefined;
+    confidence_threshold?: number | undefined;
     interaction?: string | undefined;
     max_pages?: number | undefined;
     force_ocr?: boolean | undefined;
@@ -10846,6 +10864,12 @@ export type ContentTypeExtractionGroundingPolicy = {
     review?: ContentTypeExtractionGroundingReviewPolicy | undefined;
 };
 export type ContentTypeIntakePolicy = {
+    opton?:
+        | {
+              tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
+              sovereign?: boolean | undefined;
+          }
+        | undefined;
     media_analysis?: IntakeMediaAnalysisOverrides | undefined;
     mode?: 'programmatic' | 'agentic' | undefined;
     identification?:
@@ -14526,10 +14550,12 @@ export interface ApiComponentTypes {
     BulkOperationResult: BulkOperationResult;
     BulkOperationPayload: BulkOperationPayload;
     BulkOperationResponse: BulkOperationResponse;
-    GroundedAssistantResponse: GroundedAssistantResponse;
     GroundedExtractionRequest: GroundedExtractionRequest;
     GroundedVerificationBreakdown: GroundedVerificationBreakdown;
     GroundedExtractionVerdict: GroundedExtractionVerdict;
+    GroundedFieldProvenance: GroundedFieldProvenance;
+    GroundedFieldEvidence: GroundedFieldEvidence;
+    GroundedExtractionField: GroundedExtractionField;
     DocProcessorOutputFormat: DocProcessorOutputFormat;
     DocAnalyzerProgressStatus: DocAnalyzerProgressStatus;
     DocumentProcessingPhase: DocumentProcessingPhase;

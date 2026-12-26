@@ -467,10 +467,12 @@ import {
     DocProcessorOutputFormatSchema,
     DocumentPrepOptionsSchema,
     DocumentProcessingPhaseSchema,
-    GroundedAssistantResponseSchema,
+    GroundedExtractionFieldSchema,
     GroundedExtractionRequestSchema,
     GroundedExtractionResultResponseSchema,
     GroundedExtractionVerdictSchema,
+    GroundedFieldEvidenceSchema,
+    GroundedFieldProvenanceSchema,
     GroundedVerificationBreakdownSchema,
     MarkdownRenditionFormatSchema,
     PdfRenderingMetadataSchema,
@@ -1891,10 +1893,12 @@ const BULK_CONTENT_OPERATION_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const DOCUMENT_PROCESSING_SCHEMAS = {
-    GroundedAssistantResponse: GroundedAssistantResponseSchema,
     GroundedExtractionRequest: GroundedExtractionRequestSchema,
     GroundedVerificationBreakdown: GroundedVerificationBreakdownSchema,
     GroundedExtractionVerdict: GroundedExtractionVerdictSchema,
+    GroundedFieldProvenance: GroundedFieldProvenanceSchema,
+    GroundedFieldEvidence: GroundedFieldEvidenceSchema,
+    GroundedExtractionField: GroundedExtractionFieldSchema,
     DocProcessorOutputFormat: DocProcessorOutputFormatSchema,
     DocAnalyzerProgressStatus: DocAnalyzerProgressStatusSchema,
     DocumentProcessingPhase: DocumentProcessingPhaseSchema,
@@ -3617,9 +3621,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // Rendering and document analysis. Request/response objects reproduce the closed
     // published components; DocumentPrepOptions stays open by design, and the query follows the
     // shared query policy of validating declared fields without rejecting unrelated parameters.
-    'GroundedAssistantResponse',
     'GroundedExtractionRequest',
     'GroundedVerificationBreakdown',
+    'GroundedFieldEvidence',
+    'GroundedExtractionField',
     'DocAnalyzerProgressStatus',
     'RenderMarkdownStartResponse',
     'PdfRenderingMetadata',

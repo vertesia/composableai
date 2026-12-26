@@ -66,6 +66,29 @@ describe('rendering and document-processing API contracts', () => {
         );
     });
 
+    it('serves the result of Opton IDP with its fields, and the result of the former pipeline without them', () => {
+        const base = {
+            object_id: 'object-1',
+            data: { total: 1250.5 },
+            verdict: 'good_to_go',
+            verification: { total: 1, digitally_verified: 1, ai_verified: 0, unverified: 0 },
+        };
+        const field = {
+            path: 'total',
+            confidence: 0.97,
+            provenance: 'exact_text',
+            evidence: [{ page: 1, bb_norm: [0.1, 0.2, 0.3, 0.05], excerpt: '1,250.50' }],
+        };
+        const isValid = (value: unknown) => validateApiResponse('GroundedExtractionResultResponse', value).valid;
+
+        expect(isValid({ ...base, review: { assessment: 'complete' } })).toBe(true);
+        expect(isValid({ ...base, confidence_threshold: 0.8, review_fields: [], fields: { '/total': field } })).toBe(
+            true,
+        );
+        expect(isValid({ ...base, fields: { '/total': { ...field, provenance: 'guessed' } } })).toBe(false);
+        expect(isValid({ ...base, fields: { '/total': { ...field, evidence: [{ page: 0 }] } } })).toBe(false);
+    });
+
     it('accepts unrelated query parameters on the render status query without publishing it as open', () => {
         const query = { workflow_id: 'wf', workflow_run_id: 'run', cache_bust: '1' };
         expect(validateApiRequest('RenderMarkdownStatusQuery', query).valid).toBe(true);
