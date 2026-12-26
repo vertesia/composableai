@@ -292,7 +292,7 @@ it('clears a rejected remembered selection and retries once without scope hints'
     expect(browser.location.href).toBe(`${origin}/app/report#chart`);
     browser.location.href = `${origin}/app?error=requested_scope_unavailable&state=${retry.searchParams.get('state')}`;
     const failedRetry = await setup();
-    await expect(failedRetry.getAppOAuthToken()).rejects.toThrow('requested_scope_unavailable');
+    await expect(failedRetry.getAppOAuthToken()).rejects.toMatchObject({ name: 'RequestedScopeUnavailableError' });
     expect(replace).toHaveBeenCalledTimes(2);
 });
 
@@ -316,6 +316,21 @@ it.each(['url', 'configured', 'denied', 'forged'])(
         expect(local.get('composableai.lastSelectedProjectId-saved-account')).toBe('saved-project');
     },
 );
+
+it('reports a refused project named in the address once, on the page the user asked for', async () => {
+    browser.location.href = `${origin}/app/report?a=a&p=gone#chart`;
+    void (await setup()).getAppOAuthToken();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    const state = new URL(replace.mock.calls[0][0]).searchParams.get('state');
+    browser.location.href = `${origin}/app?error=requested_scope_unavailable&state=${state}`;
+    const oauth = await setup();
+    const error = await oauth.getAppOAuthToken().catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ name: 'RequestedScopeUnavailableError', accountId: 'a', projectId: 'gone' });
+    expect(browser.location.href).toBe(`${origin}/app/report?a=a&p=gone#chart`);
+    // The page mounts after the failed login and asks for the token again.
+    await expect(oauth.getAppOAuthToken()).rejects.toBe(error);
+    expect(replace).toHaveBeenCalledTimes(1);
+});
 
 it('rejects a forged callback before contacting the token endpoint', async () => {
     browser.location.href = `${origin}/app?code=forged&state=wrong`;
@@ -726,7 +741,7 @@ it.each(['url', 'configured'])('preserves a %s account when its remembered proje
     expect(local.has('composableai.lastSelectedProjectId-saved-account')).toBe(false);
     browser.location.href = `${origin}/app?error=requested_scope_unavailable&state=${retry.searchParams.get('state')}`;
     const failedRetry = await setup(false, defaults);
-    await expect(failedRetry.getAppOAuthToken()).rejects.toThrow('requested_scope_unavailable');
+    await expect(failedRetry.getAppOAuthToken()).rejects.toMatchObject({ name: 'RequestedScopeUnavailableError' });
     expect(replace).toHaveBeenCalledTimes(2);
 });
 
@@ -896,6 +911,24 @@ describe('with the project picker', () => {
         }
         await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
         expect(new URL(replace.mock.calls[0][0]).searchParams.get('project_selection')).toBe('true');
+    });
+
+    it('asks for the choices when the server opens no default project for a page with its own choice', async () => {
+        const { authorize, result } = await signIn('/app/consent', { offerProjectChoice: false });
+        await result;
+        expect(authorize.searchParams.has('project_selection')).toBe(false);
+        // A later sign-in of the same page, with nothing stored.
+        replace.mockClear();
+        browser.location.href = `${origin}/app/consent`;
+        storage.clear();
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        const refused = new URL(replace.mock.calls[0][0]).searchParams.get('state');
+        browser.location.href = `${origin}/app?error=project_selection_required&state=${refused}`;
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
+        expect(new URL(replace.mock.calls[1][0]).searchParams.get('project_selection')).toBe('true');
+        expect(browser.location.href).toBe(`${origin}/app/consent`);
     });
 
     it('asks after a page with its own choice opened the project another user of this browser left', async () => {
