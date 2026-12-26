@@ -206,15 +206,51 @@ jobs:
       - name: Build CLI workspace dependencies
         run: pnpm exec turbo run build --filter=@vertesia/cli...
 
+      # Only a release line signs with the Developer ID: a dispatch on main or a release branch, of a source commit
+      # already on main or a release branch. Any other run, such as a snapshot of a feature branch, signs ad hoc
+      # (codesign --sign -) and never loads the signing identity. npm installs carry no quarantine attribute, so
+      # macOS runs an ad-hoc signed snapshot as it is. The service account that reads the identity also trusts only
+      # main and release branches, so a branch that edits this check still cannot load it.
+      - name: Choose the signing identity
+        id: signing
+        shell: bash
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          SOURCE_SHA: ${{ inputs.source_sha || github.sha }}
+        run: |
+          developer_id=false
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" &&
+              ( "${GITHUB_REF}" == "refs/heads/main" || "${GITHUB_REF}" =~ ^refs/heads/release/[0-9]+[.][0-9]+$ ) ]]; then
+              git fetch --quiet --no-tags origin \
+                  '+refs/heads/main:refs/remotes/origin/main' \
+                  '+refs/heads/release/*:refs/remotes/origin/release/*'
+              while read -r branch; do
+                  if [[ "${branch}" == refs/remotes/origin/main || "${branch}" =~ ^refs/remotes/origin/release/[0-9]+[.][0-9]+$ ]] &&
+                      git merge-base --is-ancestor "${SOURCE_SHA}" "${branch}"; then
+                      developer_id=true
+                      break
+                  fi
+              done < <(git for-each-ref --format='%(refname)' refs/remotes/origin/main 'refs/remotes/origin/release/')
+          fi
+          if [[ "${developer_id}" != true && "${RELEASE_TYPE}" == release ]]; then
+              echo "::error::A release is signed with the Developer ID: dispatch it on main or a release branch, of a commit on one of them."
+              exit 1
+          fi
+          echo "Developer ID signing: ${developer_id}"
+          echo "developer_id=${developer_id}" >> "${GITHUB_OUTPUT}"
+
       - name: Authenticate to Google Cloud
+        if: steps.signing.outputs.developer_id == 'true'
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: projects/265888598630/locations/global/workloadIdentityPools/composable-cloud/providers/github
           service_account: cli-release-publisher@dengenlabs.iam.gserviceaccount.com
       - name: Install Google Cloud CLI
+        if: steps.signing.outputs.developer_id == 'true'
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
 
       - name: Load Apple signing identity
+        if: steps.signing.outputs.developer_id == 'true'
         shell: bash
         run: |
           gcloud secrets versions access latest \
@@ -259,9 +295,17 @@ jobs:
         shell: bash
         env:
           CLI_VERSION: ${{ needs.prepare-release.outputs.version }}
+          DEVELOPER_ID: ${{ steps.signing.outputs.developer_id }}
         run: |
           pnpm run build:native:macos
-          signing_identity='Developer ID Application: Vertesia, Inc. (658WNHC6ZU)'
+          if [ "${DEVELOPER_ID}" = "true" ]; then
+              signing_identity='Developer ID Application: Vertesia, Inc. (658WNHC6ZU)'
+              timestamp='--timestamp'
+          else
+              # Ad hoc: no certificate, and no secure timestamp, which Apple gives only to a Developer ID.
+              signing_identity='-'
+              timestamp='--timestamp=none'
+          fi
           sign_binary() {
               local binary="$1"
               local attempt
@@ -270,7 +314,7 @@ jobs:
                       --force \
                       --identifier com.vertesia.cli \
                       --options runtime \
-                      --timestamp \
+                      "${timestamp}" \
                       --entitlements macos-entitlements.plist \
                       --sign "${signing_identity}" \
                       "${binary}"; then
