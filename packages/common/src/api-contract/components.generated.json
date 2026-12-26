@@ -38304,9 +38304,615 @@
     "additionalProperties": false,
     "description": "Represents a file being processed in a conversation workflow."
   },
+  "ApprovalDecisionOutcome": {
+    "type": "string",
+    "enum": [
+      "allowed",
+      "denied",
+      "expired",
+      "interrupted"
+    ],
+    "description": "How a tool approval prompt was closed: `expired` when nobody answered in time, `interrupted` when a user message arrived instead of an answer."
+  },
+  "InputAnswerOutcome": {
+    "type": "string",
+    "enum": [
+      "answered",
+      "declined"
+    ],
+    "description": "Whether the user answered a question or declined to."
+  },
+  "ApprovalRequestedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "approval.requested"
+      },
+      "request_id": {
+        "type": "string"
+      },
+      "tool_use_id": {
+        "type": "string"
+      },
+      "tool_name": {
+        "type": "string"
+      },
+      "tool_title": {
+        "type": "string"
+      },
+      "approval_key": {
+        "type": "string"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "target": {
+        "type": "string"
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The arguments of the call, with secrets redacted."
+      },
+      "supports_edit": {
+        "type": "boolean"
+      },
+      "ux": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "How to render the prompt."
+      }
+    },
+    "required": [
+      "type",
+      "request_id",
+      "tool_use_id",
+      "tool_name",
+      "approval_key"
+    ],
+    "description": "The agent waits for the approval of a tool call."
+  },
+  "ToolApprovalOrigin": {
+    "type": "string",
+    "enum": [
+      "not_required",
+      "unattended",
+      "run_grant",
+      "reviewer_allowed",
+      "reviewer_denied",
+      "user_allowed",
+      "user_allowed_for_run",
+      "user_denied",
+      "user_denied_with_feedback",
+      "user_interrupted",
+      "mode_change",
+      "timeout",
+      "unattended_denied"
+    ],
+    "description": "How a tool call came to run, or not to run, under the tool approval policy."
+  },
+  "ToolApprovalReviewerOutcome": {
+    "type": "string",
+    "enum": [
+      "allow",
+      "ask_user",
+      "deny"
+    ],
+    "description": "The approval reviewer's verdict on a tool call."
+  },
+  "ToolApprovalRiskLevel": {
+    "type": "string",
+    "enum": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "description": "The risk level the approval reviewer gave a tool call."
+  },
+  "ApprovalDecidedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "approval.decided"
+      },
+      "request_id": {
+        "type": "string",
+        "description": "The prompt this decision closes."
+      },
+      "tool_use_id": {
+        "type": "string",
+        "description": "The tool call the decision is about."
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/ApprovalDecisionOutcome"
+      },
+      "origin": {
+        "$ref": "#/components/schemas/ToolApprovalOrigin"
+      },
+      "scope": {
+        "type": "string",
+        "enum": [
+          "once",
+          "run"
+        ],
+        "description": "What a user allowed: this call only, or this action for the rest of the run."
+      },
+      "edit": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "False when the edited arguments were refused with the decision. The call can still be refused later, when its arguments are checked against the schema of a remote tool or by the tool."
+          },
+          "changed_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "added_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "removed_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "description": "The user allowed the call with edited arguments. Names of arguments, never values."
+      },
+      "reviewer": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/ToolApprovalReviewerOutcome"
+          },
+          "risk_level": {
+            "$ref": "#/components/schemas/ToolApprovalRiskLevel"
+          },
+          "rationale": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "risk_level",
+          "rationale"
+        ],
+        "description": "The approval reviewer's verdict, when it was consulted."
+      }
+    },
+    "required": [
+      "type",
+      "request_id",
+      "tool_use_id",
+      "outcome",
+      "origin"
+    ],
+    "description": "A tool approval prompt was closed. The first one for a `request_id` counts."
+  },
+  "InputRequestedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "input.requested"
+      },
+      "request_id": {
+        "type": "string"
+      },
+      "tool_use_id": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "question",
+          "mcp_connect"
+        ]
+      },
+      "ux": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "How to render the prompt."
+      }
+    },
+    "required": [
+      "type",
+      "request_id",
+      "kind"
+    ],
+    "description": "The agent asks the user a question, or to connect a server."
+  },
+  "InputAnsweredEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "input.answered"
+      },
+      "request_id": {
+        "type": "string",
+        "description": "The prompt that was answered."
+      },
+      "tool_use_id": {
+        "type": "string"
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/InputAnswerOutcome"
+      },
+      "answer_acks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The `ack` of the user's messages that hold the answer."
+      }
+    },
+    "required": [
+      "type",
+      "request_id",
+      "outcome"
+    ],
+    "description": "The user replied to a question the agent asked."
+  },
+  "InputClosedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "input.closed"
+      },
+      "request_id": {
+        "type": "string",
+        "description": "The prompt that no longer takes an answer."
+      },
+      "tool_use_id": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "timeout",
+          "run_deadline"
+        ]
+      }
+    },
+    "required": [
+      "type",
+      "request_id",
+      "reason"
+    ],
+    "description": "A question the agent asked expired without an answer."
+  },
+  "ToolStartedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "tool.started"
+      },
+      "tool_use_id": {
+        "type": "string",
+        "description": "The tool call. Older messages do not have it."
+      },
+      "tool_name": {
+        "type": "string"
+      },
+      "tool_run_id": {
+        "type": "string"
+      },
+      "iteration": {
+        "type": "number"
+      },
+      "duration_ms": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "type",
+      "tool_name"
+    ],
+    "description": "A tool call started."
+  },
+  "ToolProgressEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "tool.progress"
+      },
+      "tool_use_id": {
+        "type": "string",
+        "description": "The tool call. Older messages do not have it."
+      },
+      "tool_name": {
+        "type": "string"
+      },
+      "tool_run_id": {
+        "type": "string"
+      },
+      "iteration": {
+        "type": "number"
+      },
+      "duration_ms": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "type",
+      "tool_name"
+    ],
+    "description": "A running tool call reported a step."
+  },
+  "ToolCompletedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "tool.completed"
+      },
+      "tool_use_id": {
+        "type": "string",
+        "description": "The tool call. Older messages do not have it."
+      },
+      "tool_name": {
+        "type": "string"
+      },
+      "tool_run_id": {
+        "type": "string"
+      },
+      "iteration": {
+        "type": "number"
+      },
+      "duration_ms": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "type",
+      "tool_name"
+    ],
+    "description": "A tool call returned."
+  },
+  "ToolFailedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "tool.failed"
+      },
+      "tool_use_id": {
+        "type": "string",
+        "description": "The tool call. Older messages do not have it."
+      },
+      "tool_name": {
+        "type": "string"
+      },
+      "tool_run_id": {
+        "type": "string"
+      },
+      "iteration": {
+        "type": "number"
+      },
+      "duration_ms": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "type",
+      "tool_name"
+    ],
+    "description": "A tool call failed, or did not run."
+  },
+  "PlanUpdatedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "plan.updated"
+      },
+      "plan": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PlanTask"
+        }
+      }
+    },
+    "required": [
+      "type",
+      "plan"
+    ],
+    "description": "The whole plan of the agent, as it now stands."
+  },
+  "BatchProgressEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "batch.progress"
+      },
+      "batch_id": {
+        "type": "string"
+      },
+      "tool_name": {
+        "type": "string"
+      },
+      "total": {
+        "type": "number"
+      },
+      "completed": {
+        "type": "number"
+      },
+      "succeeded": {
+        "type": "number"
+      },
+      "failed": {
+        "type": "number"
+      },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "running",
+                "success",
+                "error"
+              ]
+            },
+            "message": {
+              "type": "string"
+            },
+            "duration_ms": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "id",
+            "status"
+          ]
+        }
+      },
+      "started_at": {
+        "type": "number"
+      },
+      "completed_at": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "type",
+      "batch_id",
+      "tool_name",
+      "total",
+      "completed",
+      "succeeded",
+      "failed",
+      "items",
+      "started_at"
+    ],
+    "description": "Where the items of a batch tool call stand."
+  },
+  "FilesUpdatedEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "files.updated"
+      },
+      "batch_id": {
+        "type": "string"
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ConversationFile"
+        }
+      },
+      "pending_count": {
+        "type": "number"
+      },
+      "ready_count": {
+        "type": "number"
+      },
+      "error_count": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "type",
+      "batch_id",
+      "files",
+      "pending_count",
+      "ready_count",
+      "error_count"
+    ],
+    "description": "Where the files the user attached stand."
+  },
+  "AgentMessageEvent": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/ApprovalRequestedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/ApprovalDecidedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/InputRequestedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/InputAnsweredEvent"
+      },
+      {
+        "$ref": "#/components/schemas/InputClosedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/ToolStartedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/ToolProgressEvent"
+      },
+      {
+        "$ref": "#/components/schemas/ToolCompletedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/ToolFailedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/PlanUpdatedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/BatchProgressEvent"
+      },
+      {
+        "$ref": "#/components/schemas/FilesUpdatedEvent"
+      }
+    ],
+    "discriminator": {
+      "propertyName": "type",
+      "mapping": {
+        "approval.requested": "#/components/schemas/ApprovalRequestedEvent",
+        "approval.decided": "#/components/schemas/ApprovalDecidedEvent",
+        "input.requested": "#/components/schemas/InputRequestedEvent",
+        "input.answered": "#/components/schemas/InputAnsweredEvent",
+        "input.closed": "#/components/schemas/InputClosedEvent",
+        "tool.started": "#/components/schemas/ToolStartedEvent",
+        "tool.progress": "#/components/schemas/ToolProgressEvent",
+        "tool.completed": "#/components/schemas/ToolCompletedEvent",
+        "tool.failed": "#/components/schemas/ToolFailedEvent",
+        "plan.updated": "#/components/schemas/PlanUpdatedEvent",
+        "batch.progress": "#/components/schemas/BatchProgressEvent",
+        "files.updated": "#/components/schemas/FilesUpdatedEvent"
+      }
+    },
+    "type": "object",
+    "required": [
+      "type"
+    ],
+    "description": "What an agent message means. New types are added over time: ignore the ones you do not know."
+  },
   "AgentMessageDetails": {
     "type": "object",
     "properties": {
+      "event": {
+        "$ref": "#/components/schemas/AgentMessageEvent"
+      },
       "ack": {
         "type": "string"
       },
@@ -38459,6 +39065,177 @@
       }
     },
     "additionalProperties": true
+  },
+  "PostAgentRunUpdateDetails": {
+    "type": "object",
+    "properties": {
+      "event": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": true,
+        "description": "What the message means; see `AgentMessageEvent` for the known types."
+      },
+      "ack": {
+        "type": "string"
+      },
+      "event_class": {
+        "type": "string"
+      },
+      "tool": {
+        "type": "string"
+      },
+      "tools": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "tool_event": {
+        "type": "string",
+        "enum": [
+          "started",
+          "progress",
+          "completed",
+          "failed"
+        ]
+      },
+      "streamed": {
+        "type": "boolean"
+      },
+      "display_role": {
+        "type": "string"
+      },
+      "activity_id": {
+        "type": "string"
+      },
+      "activity_group_id": {
+        "type": "string"
+      },
+      "batch_id": {
+        "type": "string"
+      },
+      "tool_run_id": {
+        "type": "string"
+      },
+      "tool_use_id": {
+        "type": "string"
+      },
+      "tool_status": {
+        "type": "string",
+        "enum": [
+          "running",
+          "completed",
+          "error",
+          "warning"
+        ]
+      },
+      "tool_iteration": {
+        "type": "number"
+      },
+      "message_to_human": {
+        "type": "string"
+      },
+      "duration_ms": {
+        "type": "number"
+      },
+      "observation": {},
+      "token_usage": {
+        "$ref": "#/components/schemas/ExecutionTokenUsage"
+      },
+      "checkpoint_at": {
+        "type": "number"
+      },
+      "checkpoint_threshold": {
+        "type": "number"
+      },
+      "workflow_run_id": {
+        "type": "string"
+      },
+      "citations": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AnswerCitation"
+        },
+        "description": "On an answer: its `[cite:…]` citations, located on their pages, in the order they appear."
+      },
+      "outputFiles": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "files": {
+        "type": "array",
+        "items": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/ConversationFile"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "plan": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/PlanTask"
+        }
+      },
+      "resources": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AgentResourceReference"
+        },
+        "description": "Deep-linkable references to resources a tool created/updated/deleted (see AgentResourceReference)."
+      },
+      "streaming_id": {
+        "type": "string"
+      },
+      "streaming_id_scope": {
+        "type": "string",
+        "enum": [
+          "workflow_run",
+          "workstream"
+        ]
+      },
+      "chunk_index": {
+        "type": "number"
+      },
+      "is_final": {
+        "type": "boolean"
+      },
+      "is_discarded": {
+        "type": "boolean",
+        "description": "True on the last chunk of an attempt that failed: drop every chunk received with this streaming_id."
+      },
+      "_optimistic": {
+        "type": "boolean"
+      },
+      "_messageId": {
+        "type": "string"
+      },
+      "_deliveryStatus": {
+        "type": "string",
+        "enum": [
+          "sending",
+          "received",
+          "consumed",
+          "failed"
+        ]
+      }
+    },
+    "additionalProperties": true,
+    "description": "Details of a message posted to the stream of an agent run."
   },
   "CompactMessage": {
     "type": "object",
@@ -50265,7 +51042,7 @@
         "type": "string"
       },
       "details": {
-        "$ref": "#/components/schemas/AgentMessageDetails"
+        "$ref": "#/components/schemas/PostAgentRunUpdateDetails"
       },
       "workstream_id": {
         "type": "string"
@@ -51215,43 +51992,6 @@
       "other"
     ],
     "description": "Coarse class of a tool error, derived from the error text. `unknown_tool` is a call to a tool that does not exist; `schema` is a call to a real tool with arguments that failed validation. `unknown_outcome` is a side-effecting call whose request was sent but whose reply was lost, so the action may or may not have taken effect."
-  },
-  "ToolApprovalOrigin": {
-    "type": "string",
-    "enum": [
-      "not_required",
-      "unattended",
-      "run_grant",
-      "reviewer_allowed",
-      "reviewer_denied",
-      "user_allowed",
-      "user_allowed_for_run",
-      "user_denied",
-      "user_denied_with_feedback",
-      "user_interrupted",
-      "mode_change",
-      "timeout",
-      "unattended_denied"
-    ],
-    "description": "How a tool call came to run, or not to run, under the tool approval policy."
-  },
-  "ToolApprovalReviewerOutcome": {
-    "type": "string",
-    "enum": [
-      "allow",
-      "ask_user",
-      "deny"
-    ],
-    "description": "The approval reviewer's verdict on a tool call."
-  },
-  "ToolApprovalRiskLevel": {
-    "type": "string",
-    "enum": [
-      "low",
-      "medium",
-      "high"
-    ],
-    "description": "The risk level the approval reviewer gave a tool call."
   },
   "AgentEvent": {
     "oneOf": [

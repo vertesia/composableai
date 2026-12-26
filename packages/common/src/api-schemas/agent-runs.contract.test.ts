@@ -526,3 +526,31 @@ describe('agent signal API contract', () => {
         expect(validateApiRequest('SignalAgentPayload', { ...message, context }).valid).toBe(true);
     });
 });
+
+describe('agent message events', () => {
+    const post = (event: unknown) =>
+        validateApiRequest('PostAgentRunUpdatePayload', { type: 3, message: 'Answered', details: { event } });
+    const decided = {
+        type: 'approval.decided',
+        request_id: 'call-1',
+        tool_use_id: 'call-1',
+        outcome: 'allowed',
+        origin: 'user_allowed',
+    };
+
+    it('accepts any event type on a posted message, so that an older server takes a newer event', () => {
+        expect(post(decided).valid).toBe(true);
+        expect(post({ type: 'future.thing', anything: 1 }).valid).toBe(true);
+        expect(post({ anything: 1 }).valid).toBe(false);
+    });
+
+    it('publishes the known events on the messages it returns, open to new fields', () => {
+        const returned = (event: unknown) =>
+            validateApiResponse('AgentRunUpdatesResponse', {
+                messages: [{ t: 3, m: 'Answered', ts: 1, d: { event } }],
+            });
+        expect(returned(decided).valid).toBe(true);
+        expect(returned({ ...decided, later: 1 }).valid).toBe(true);
+        expect(returned({ ...decided, request_id: undefined }).valid).toBe(false);
+    });
+});

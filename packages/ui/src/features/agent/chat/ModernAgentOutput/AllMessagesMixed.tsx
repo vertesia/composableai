@@ -58,6 +58,7 @@ import {
     AGENT_COLLAPSE_THRESHOLD as SUMMARY_THOUGHT_COLLAPSE_THRESHOLD,
 } from './CollapsibleAgentMarkdown.js';
 import { answerCitationsOf, linkCitationMarkers } from './citationMarkers';
+import { withoutRepeatedClosingEvents } from './closingEventRows.js';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
 import {
@@ -104,6 +105,7 @@ import {
 } from './SummaryConversation';
 import { splitStreamingMarkdownBlocks } from './streamingMarkdownBlocks';
 import ToolCallGroup, { type ToolCallGroupClassNames } from './ToolCallGroup';
+import { getListedToolDetails } from './toolDetailFields.js';
 import {
     DONE_STATES,
     filterMessagesForActiveWorkstream,
@@ -918,43 +920,13 @@ const SUMMARY_TOOL_STARTED_AT_DETAIL_KEY = '_summary_started_at';
 const SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY = '_summary_finished_at';
 const SYNTHETIC_TOOL_APPROVAL_EVENT_SOURCE = 'synthetic_tool_approval_decision';
 
-const TOOL_DETAIL_SYSTEM_KEYS = new Set([
-    'account_id',
-    'activity_group_id',
-    'activity_id',
-    'channel_id',
+/** Listed in the stacked view, but not in the details of the summary view, which shows them in its own way. */
+const SUMMARY_UNLISTED_DETAIL_KEYS = new Set([
+    'approval_decision',
+    'cancellation_reason',
     'collection_id',
     'document_id',
-    'display_role',
-    'duration_ms',
-    'event_class',
-    'id',
     'object_id',
-    'project_id',
-    'run_id',
-    'streamed',
-    'tenant_id',
-    'thread_id',
-    'tool',
-    'tool_event',
-    'tool_iteration',
-    'tool_run_id',
-    'tool_use_id',
-    'tool_status',
-    'tools',
-    'message_to_human',
-    'progress_messages',
-    'resources',
-    'source',
-    'token_usage',
-    'checkpoint_at',
-    'checkpoint_threshold',
-    'approval_decision',
-    'approval_request',
-    'cancellation_reason',
-    SUMMARY_TOOL_STARTED_AT_DETAIL_KEY,
-    SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY,
-    'workflow_run_id',
 ]);
 
 function getDetailsRecord(message: AgentMessage): Record<string, unknown> {
@@ -1099,7 +1071,11 @@ function isBlockingApprovalDecision(decision: unknown): boolean {
     return typeof decision === 'string' && decision !== 'auto_approved';
 }
 
-function getApprovalDecisionLabel(decision: unknown, toolLabel: string): string | undefined {
+function getApprovalDecisionLabel(
+    { approval_decision: decision, approval_origin: origin }: Record<string, unknown>,
+    toolLabel: string,
+): string | undefined {
+    if (origin === 'user_interrupted') return `A new message came before the approval of ${toolLabel}.`;
     switch (decision) {
         case 'denied':
         case 'denied_with_feedback':
@@ -1117,7 +1093,11 @@ function getApprovalDecisionLabel(decision: unknown, toolLabel: string): string 
     }
 }
 
-function getApprovalDecisionStatusText(decision: unknown): string | undefined {
+function getApprovalDecisionStatusText({
+    approval_decision: decision,
+    approval_origin: origin,
+}: Record<string, unknown>): string | undefined {
+    if (origin === 'user_interrupted') return 'Interrupted by a new message';
     switch (decision) {
         case 'denied':
         case 'denied_with_feedback':
@@ -1212,7 +1192,9 @@ function buildSyntheticToolApprovalDecisionMessages(
             timestamp: responseMessage.timestamp ?? message.timestamp,
             workflow_run_id: responseMessage.workflow_run_id || message.workflow_run_id,
             type: AgentMessageType.THOUGHT,
-            message: getApprovalDecisionLabel('denied', toolLabel) ?? `User declined to use ${toolLabel}.`,
+            message:
+                getApprovalDecisionLabel({ approval_decision: 'denied' }, toolLabel) ??
+                `User declined to use ${toolLabel}.`,
             workstream_id: workstreamId,
             details: {
                 event_class: 'activity',
@@ -1340,14 +1322,10 @@ function getRemainingDetailFields(
     details: Record<string, unknown>,
     consumedKeys: Set<string>,
 ): Record<string, unknown> | undefined {
-    const remaining = Object.entries(details).reduce<Record<string, unknown>>((acc, [key, value]) => {
-        if (TOOL_DETAIL_SYSTEM_KEYS.has(key) || consumedKeys.has(key)) return acc;
-        if (value === null || value === undefined || value === '') return acc;
-        acc[key] = value;
-        return acc;
-    }, {});
-
-    return Object.keys(remaining).length > 0 ? remaining : undefined;
+    const remaining = getListedToolDetails(details).filter(
+        ([key]) => !SUMMARY_UNLISTED_DETAIL_KEYS.has(key) && !consumedKeys.has(key),
+    );
+    return remaining.length > 0 ? Object.fromEntries(remaining) : undefined;
 }
 
 function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[] {
@@ -1397,8 +1375,8 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
     const target = getToolTarget(details);
     const command = typeof details.command === 'string' && details.command.trim() ? details.command.trim() : undefined;
     const fallbackTitle = toolNames[0] ? humanizeIdentifier(toolNames[0]) : getReadableToolLabel(message);
-    const approvalDecisionTitle = getApprovalDecisionLabel(details.approval_decision, fallbackTitle);
-    const decisionText = getApprovalDecisionStatusText(details.approval_decision);
+    const approvalDecisionTitle = getApprovalDecisionLabel(details, fallbackTitle);
+    const decisionText = getApprovalDecisionStatusText(details);
     const messageToHuman =
         typeof details.message_to_human === 'string' && details.message_to_human.trim()
             ? details.message_to_human.trim()
@@ -2684,19 +2662,23 @@ function AllMessagesMixedComponent({
     }, [workstreamSourceSorted]);
 
     // Filter messages based on active workstream
-    const displayMessages = React.useMemo(() => {
-        return attachWriteArtifactCompletionMessages(
-            filterMessagesForActiveWorkstream(sortedMessages, activeWorkstream),
-        );
-    }, [sortedMessages, activeWorkstream]);
+    const workstreamMessages = React.useMemo(
+        () => filterMessagesForActiveWorkstream(sortedMessages, activeWorkstream),
+        [sortedMessages, activeWorkstream],
+    );
+    const displayMessages = React.useMemo(
+        () => attachWriteArtifactCompletionMessages(withoutRepeatedClosingEvents(workstreamMessages)),
+        [workstreamMessages],
+    );
 
+    // From every message: the event that closes a prompt may have no row of its own.
     const answeredRequestInputKeys = React.useMemo(
-        () => getAnsweredRequestInputKeys(displayMessages),
-        [displayMessages],
+        () => getAnsweredRequestInputKeys(workstreamMessages),
+        [workstreamMessages],
     );
     const resolvedToolApprovalKeys = React.useMemo(
-        () => getResolvedToolApprovalKeys(displayMessages),
-        [displayMessages],
+        () => getResolvedToolApprovalKeys(workstreamMessages),
+        [workstreamMessages],
     );
     const answeredToolApprovalRequestInputKeys = React.useMemo(
         () => getAnsweredToolApprovalRequestInputKeys(displayMessages),
@@ -2708,9 +2690,9 @@ function AllMessagesMixedComponent({
     );
     const externallyRenderedRequestInputKey = React.useMemo(() => {
         if (renderRequestInputControls) return undefined;
-        const pendingRequestInput = getPendingRequestInputMessage(displayMessages);
+        const pendingRequestInput = getPendingRequestInputMessage(workstreamMessages);
         return pendingRequestInput ? getRequestInputMessageKey(pendingRequestInput) : undefined;
-    }, [displayMessages, renderRequestInputControls]);
+    }, [workstreamMessages, renderRequestInputControls]);
     const shouldHideRequestInputMessage = React.useCallback(
         (message: AgentMessage) =>
             message.type === AgentMessageType.REQUEST_INPUT &&

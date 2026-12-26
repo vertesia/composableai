@@ -1977,7 +1977,23 @@ const PROCESS_DSL_SCHEMAS = {
 const AGENT_MESSAGE_SCHEMAS = {
     AgentMessageType: AgentRunSchemas.AgentMessageTypeSchema,
     ConversationFile: AgentRunSchemas.ConversationFileSchema,
+    ApprovalDecisionOutcome: AgentRunSchemas.ApprovalDecisionOutcomeSchema,
+    InputAnswerOutcome: AgentRunSchemas.InputAnswerOutcomeSchema,
+    ApprovalRequestedEvent: AgentRunSchemas.ApprovalRequestedEventSchema,
+    ApprovalDecidedEvent: AgentRunSchemas.ApprovalDecidedEventSchema,
+    InputRequestedEvent: AgentRunSchemas.InputRequestedEventSchema,
+    InputAnsweredEvent: AgentRunSchemas.InputAnsweredEventSchema,
+    InputClosedEvent: AgentRunSchemas.InputClosedEventSchema,
+    ToolStartedEvent: AgentRunSchemas.ToolStartedEventSchema,
+    ToolProgressEvent: AgentRunSchemas.ToolProgressEventSchema,
+    ToolCompletedEvent: AgentRunSchemas.ToolCompletedEventSchema,
+    ToolFailedEvent: AgentRunSchemas.ToolFailedEventSchema,
+    PlanUpdatedEvent: AgentRunSchemas.PlanUpdatedEventSchema,
+    BatchProgressEvent: AgentRunSchemas.BatchProgressEventSchema,
+    FilesUpdatedEvent: AgentRunSchemas.FilesUpdatedEventSchema,
+    AgentMessageEvent: AgentRunSchemas.AgentMessageEventSchema,
     AgentMessageDetails: AgentRunSchemas.AgentMessageDetailsSchema,
+    PostAgentRunUpdateDetails: AgentRunSchemas.PostAgentRunUpdateDetailsSchema,
     CompactMessage: AgentRunSchemas.CompactMessageSchema,
 } as const satisfies Record<string, z.ZodType>;
 

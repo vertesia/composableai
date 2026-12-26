@@ -1,4 +1,10 @@
-import { type AgentMessage, AgentMessageType, type AskUserMessageDetails } from '@vertesia/common';
+import {
+    type AgentMessage,
+    AgentMessageType,
+    type AskUserMessageDetails,
+    closedAgentRequestId,
+    readAgentMessageEvent,
+} from '@vertesia/common';
 import { getWorkstreamId } from './utils';
 
 export type RequestInputMessageWithUx = AgentMessage & {
@@ -110,6 +116,15 @@ export function getRequestInputResolutionKey(message: AgentMessage): string {
     return getRequestInputId(message) ?? getRequestInputMessageKey(message);
 }
 
+/**
+ * What identifies a prompt among those answered in this browser session. The connection prompt of an approved call has
+ * the id of its approval, so it is told apart.
+ */
+export function getRequestInputSessionId(message: AgentMessage): string | undefined {
+    const requestId = getRequestInputId(message);
+    return requestId && isConnectionPrompt(message) ? `${requestId}:connect` : requestId;
+}
+
 const ANSWERED_REQUEST_INPUT_STORAGE_PREFIX = 'vertesia:answered-request-input:';
 
 function getAnsweredRequestInputStorageKey(agentRunId: string, requestId: string): string {
@@ -139,7 +154,7 @@ export function clearRequestInputIdAnsweredForSession(agentRunId: string, reques
 export function isRequestInputAnsweredForSession(agentRunId: string, message: AgentMessage): boolean {
     if (message.type !== AgentMessageType.REQUEST_INPUT) return false;
 
-    const requestId = getRequestInputId(message);
+    const requestId = getRequestInputSessionId(message);
     if (!requestId || typeof window === 'undefined') return false;
 
     try {
@@ -175,12 +190,38 @@ export function getRequestInputAnswerMessageKey(message: AgentMessage): string {
         .join('|');
 }
 
+/** The call that this message ends. Its prompt is closed too, unless it is a connection prompt, which stays open. */
+export function getEndedToolUseId(message: AgentMessage): string | undefined {
+    const event = readAgentMessageEvent(message);
+    return event?.type === 'tool.completed' || event?.type === 'tool.failed' ? event.tool_use_id : undefined;
+}
+
+/** The question or connection prompt that this message closes. A decision closes an approval, which can share its id. */
+function getClosedQuestionId(message: AgentMessage): string | undefined {
+    return readAgentMessageEvent(message)?.type === 'approval.decided' ? undefined : closedAgentRequestId(message);
+}
+
+function isConnectionPrompt(message: AgentMessage): boolean {
+    const event = readAgentMessageEvent(message);
+    return event?.type === 'input.requested' && event.kind === 'mcp_connect';
+}
+
 export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<string> {
     const answered = new Set<string>();
     const latestResponseIndexByRequestId = new Map<string, number>();
+    const endIndexByToolUseId = new Map<string, number>();
+    const requestIdByAnswerAck = new Map<string, string>();
+    const answersWithoutAck: { requestId: string; index: number }[] = [];
     messages.forEach((message, index) => {
-        const requestId = getRequestInputResponseId(message);
+        const requestId = getRequestInputResponseId(message) ?? getClosedQuestionId(message);
         if (requestId) latestResponseIndexByRequestId.set(requestId, index);
+        const event = readAgentMessageEvent(message);
+        if (event?.type === 'input.answered') {
+            for (const ack of event.answer_acks ?? []) requestIdByAnswerAck.set(ack, event.request_id);
+            if (!event.answer_acks?.length) answersWithoutAck.push({ requestId: event.request_id, index });
+        }
+        const toolUseId = getEndedToolUseId(message);
+        if (toolUseId) endIndexByToolUseId.set(toolUseId, index);
     });
 
     messages.forEach((message, index) => {
@@ -192,6 +233,11 @@ export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<strin
             answered.add(getRequestInputMessageKey(message));
             return;
         }
+        const callEndIndex = requestId ? endIndexByToolUseId.get(requestId) : undefined;
+        if (callEndIndex !== undefined && callEndIndex > index && !isConnectionPrompt(message)) {
+            answered.add(getRequestInputMessageKey(message));
+            return;
+        }
 
         const workstreamId = getWorkstreamId(message);
         for (let nextIndex = index + 1; nextIndex < messages.length; nextIndex += 1) {
@@ -200,7 +246,13 @@ export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<strin
 
             if (nextMessage.type === AgentMessageType.REQUEST_INPUT) break;
             if (nextMessage.type === AgentMessageType.QUESTION) {
-                if (!getRequestInputResponseId(nextMessage)) {
+                const ack = nextMessage.details?.ack;
+                const answeredRequestId =
+                    typeof ack === 'string'
+                        ? requestIdByAnswerAck.get(ack)
+                        : answersWithoutAck.find((answer) => answer.index > index)?.requestId;
+                const answersAnother = answeredRequestId !== undefined && answeredRequestId !== requestId;
+                if (!getRequestInputResponseId(nextMessage) && !answersAnother) {
                     answered.add(getRequestInputMessageKey(message));
                 }
                 break;
@@ -246,14 +298,6 @@ export function getRequestInputResponseIdFromMetadata(metadata?: Record<string, 
     return typeof requestId === 'string' && requestId ? requestId : undefined;
 }
 
-/**
- * Prefix marking a resolution that belongs to ONE request rather than to every prompt sharing an
- * approval key. Approval keys are `tool_name:target`, so the same action repeats across turns.
- */
-const RESOLVED_REQUEST_ID_PREFIX = 'request:';
-/** Same, for a prompt posted without a request id (older workers): it is named by its message key. */
-const RESOLVED_MESSAGE_KEY_PREFIX = 'message:';
-
 const TOOL_APPROVAL_DENIAL_DECISIONS = new Set([
     'denied',
     'denied_with_feedback',
@@ -262,51 +306,44 @@ const TOOL_APPROVAL_DENIAL_DECISIONS = new Set([
     'cancelled_after_denial',
 ]);
 
-function getToolApprovalResolutionToken(message: AgentMessage): string {
-    const requestId = getRequestInputId(message);
-    return requestId
-        ? `${RESOLVED_REQUEST_ID_PREFIX}${requestId}`
-        : `${RESOLVED_MESSAGE_KEY_PREFIX}${getRequestInputMessageKey(message)}`;
-}
-
 /**
- * The tool-approval prompts the workflow closed without waiting for an answer in the conversation, as
- * resolution tokens (see {@link isRequestInputResolvedByToolApprovalEvent}).
+ * The message keys of the tool-approval prompts that the workflow says it closed, by a decision event or by the older
+ * messages (see {@link isRequestInputResolvedByToolApprovalEvent}).
  *
- * Every resolution is scoped to prompts posted before it. A denial names its prompt's tool use id, and
- * also closes the earlier prompts for the same approval key, but never a later one: after a denial
- * (with feedback in particular) the agent often retries the same action, and that new prompt must still
- * be shown, or the run waits for an answer with nothing on screen.
+ * Every resolution closes prompts posted before it, never a later one: after a denial (with feedback in particular)
+ * the agent often retries the same action, and the connection prompt of an approved call takes the id of its
+ * approval. That new prompt must still be shown, or the run waits for an answer with nothing on screen. A denial also
+ * closes the earlier prompts for the same approval key.
  */
 export function getResolvedToolApprovalKeys(messages: AgentMessage[]): Set<string> {
     const resolved = new Set<string>();
-    const promptTokensByApprovalKey = new Map<string, string[]>();
+    const promptKeysByRequestId = new Map<string, string[]>();
+    const promptKeysByApprovalKey = new Map<string, string[]>();
+    const add = (map: Map<string, string[]>, id: string, key: string) => map.set(id, [...(map.get(id) ?? []), key]);
+    const resolve = (keys: string[] | undefined) => {
+        for (const key of keys ?? []) resolved.add(key);
+    };
 
     for (const message of messages) {
         const promptApprovalKey = getToolApprovalKey(message);
         if (message.type === AgentMessageType.REQUEST_INPUT && promptApprovalKey !== undefined) {
-            const tokens = promptTokensByApprovalKey.get(promptApprovalKey) ?? [];
-            tokens.push(getToolApprovalResolutionToken(message));
-            promptTokensByApprovalKey.set(promptApprovalKey, tokens);
+            const key = getRequestInputMessageKey(message);
+            const requestId = getRequestInputId(message);
+            if (requestId) add(promptKeysByRequestId, requestId, key);
+            add(promptKeysByApprovalKey, promptApprovalKey, key);
+            continue;
+        }
+
+        // The decision names its prompt, whatever it was: an answer, an expiry, or a release without the user.
+        const closedRequestId = closedAgentRequestId(message);
+        if (closedRequestId) {
+            resolve(promptKeysByRequestId.get(closedRequestId));
             continue;
         }
 
         const details = getRecord(message.details);
-        const approvalRequest = getRecord(details?.approval_request);
-        const approvalKey = approvalRequest?.approval_key;
+        const approvalKey = getRecord(details?.approval_request)?.approval_key;
         const decision = details?.approval_decision;
-
-        // Released without a user answer (approval mode change, or the reviewer allowed it after the
-        // run switched to auto_review). Scoped to the released request: a later prompt for the same
-        // action still has to be answered, or the run would wait with nothing on screen.
-        if (decision === 'auto_approved') {
-            const requestId = details?.request_id;
-            if (typeof requestId === 'string' && requestId) {
-                resolved.add(`${RESOLVED_REQUEST_ID_PREFIX}${requestId}`);
-            }
-            continue;
-        }
-
         if (
             typeof approvalKey === 'string' &&
             typeof decision === 'string' &&
@@ -314,12 +351,8 @@ export function getResolvedToolApprovalKeys(messages: AgentMessage[]): Set<strin
         ) {
             // The denial's tool lifecycle event carries the denied call's id, which is the prompt's request id.
             const toolUseId = details?.tool_use_id ?? details?.request_id;
-            if (typeof toolUseId === 'string' && toolUseId) {
-                resolved.add(`${RESOLVED_REQUEST_ID_PREFIX}${toolUseId}`);
-            }
-            for (const token of promptTokensByApprovalKey.get(approvalKey) ?? []) {
-                resolved.add(token);
-            }
+            if (typeof toolUseId === 'string') resolve(promptKeysByRequestId.get(toolUseId));
+            resolve(promptKeysByApprovalKey.get(approvalKey));
         }
     }
 
@@ -639,7 +672,7 @@ export function isRequestInputResolvedByToolApprovalEvent(
     resolvedToolApprovalKeys: Set<string>,
 ): boolean {
     if (message.type !== AgentMessageType.REQUEST_INPUT) return false;
-    return resolvedToolApprovalKeys.has(getToolApprovalResolutionToken(message));
+    return resolvedToolApprovalKeys.has(getRequestInputMessageKey(message));
 }
 
 export function getAnsweredToolApprovalRequestInputKeys(messages: AgentMessage[]): Set<string> {
@@ -734,7 +767,7 @@ export function getPendingRequestInputMessage(
         const message = messages[index];
         if (!hasRequestInputUx(message)) continue;
         if (getWorkstreamId(message) !== workstreamId) continue;
-        if (locallyAnsweredRequestInputKeys?.has(getRequestInputResolutionKey(message))) continue;
+        if (locallyAnsweredRequestInputKeys?.has(getRequestInputMessageKey(message))) continue;
         if (isRequestInputAnswered(message, answeredRequestInputKeys)) continue;
         if (isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys)) continue;
         return message;

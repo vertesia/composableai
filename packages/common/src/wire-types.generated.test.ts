@@ -3923,6 +3923,70 @@ interface Checks {
         W.PendingToolApprovalResults,
         z.infer<typeof import('./api-schemas/interaction.js').PendingToolApprovalResultsSchema>
     >;
+    AgentMessageEvent: Same<
+        W.AgentMessageEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageEventSchema>
+    >;
+    ApprovalRequestedEvent: Same<
+        W.ApprovalRequestedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalRequestedEventSchema>
+    >;
+    ApprovalDecidedEvent: Same<
+        W.ApprovalDecidedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecidedEventSchema>
+    >;
+    ApprovalDecisionOutcome: Same<
+        W.ApprovalDecisionOutcome,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecisionOutcomeSchema>
+    >;
+    InputRequestedEvent: Same<
+        W.InputRequestedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputRequestedEventSchema>
+    >;
+    InputAnsweredEvent: Same<
+        W.InputAnsweredEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnsweredEventSchema>
+    >;
+    InputAnswerOutcome: Same<
+        W.InputAnswerOutcome,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnswerOutcomeSchema>
+    >;
+    InputClosedEvent: Same<
+        W.InputClosedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputClosedEventSchema>
+    >;
+    ToolStartedEvent: Same<
+        W.ToolStartedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolStartedEventSchema>
+    >;
+    ToolProgressEvent: Same<
+        W.ToolProgressEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolProgressEventSchema>
+    >;
+    ToolCompletedEvent: Same<
+        W.ToolCompletedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolCompletedEventSchema>
+    >;
+    ToolFailedEvent: Same<
+        W.ToolFailedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolFailedEventSchema>
+    >;
+    PlanUpdatedEvent: Same<
+        W.PlanUpdatedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').PlanUpdatedEventSchema>
+    >;
+    BatchProgressEvent: Same<
+        W.BatchProgressEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').BatchProgressEventSchema>
+    >;
+    FilesUpdatedEvent: Same<
+        W.FilesUpdatedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').FilesUpdatedEventSchema>
+    >;
+    PostAgentRunUpdateDetails: Same<
+        W.PostAgentRunUpdateDetails,
+        z.infer<typeof import('./api-schemas/agent-runs.js').PostAgentRunUpdateDetailsSchema>
+    >;
     AgentRunStatus: Same<
         W.AgentRunStatus,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AgentRunStatusSchema>
@@ -9271,9 +9335,73 @@ interface Checks {
         W.ApiComponentTypes['ConversationFile'],
         z.infer<typeof import('./api-schemas/agent-runs.js').ConversationFileSchema>
     >;
+    'component:ApprovalDecisionOutcome': Same<
+        W.ApiComponentTypes['ApprovalDecisionOutcome'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecisionOutcomeSchema>
+    >;
+    'component:InputAnswerOutcome': Same<
+        W.ApiComponentTypes['InputAnswerOutcome'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnswerOutcomeSchema>
+    >;
+    'component:ApprovalRequestedEvent': Same<
+        W.ApiComponentTypes['ApprovalRequestedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalRequestedEventSchema>
+    >;
+    'component:ApprovalDecidedEvent': Same<
+        W.ApiComponentTypes['ApprovalDecidedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecidedEventSchema>
+    >;
+    'component:InputRequestedEvent': Same<
+        W.ApiComponentTypes['InputRequestedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputRequestedEventSchema>
+    >;
+    'component:InputAnsweredEvent': Same<
+        W.ApiComponentTypes['InputAnsweredEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnsweredEventSchema>
+    >;
+    'component:InputClosedEvent': Same<
+        W.ApiComponentTypes['InputClosedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputClosedEventSchema>
+    >;
+    'component:ToolStartedEvent': Same<
+        W.ApiComponentTypes['ToolStartedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolStartedEventSchema>
+    >;
+    'component:ToolProgressEvent': Same<
+        W.ApiComponentTypes['ToolProgressEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolProgressEventSchema>
+    >;
+    'component:ToolCompletedEvent': Same<
+        W.ApiComponentTypes['ToolCompletedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolCompletedEventSchema>
+    >;
+    'component:ToolFailedEvent': Same<
+        W.ApiComponentTypes['ToolFailedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolFailedEventSchema>
+    >;
+    'component:PlanUpdatedEvent': Same<
+        W.ApiComponentTypes['PlanUpdatedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').PlanUpdatedEventSchema>
+    >;
+    'component:BatchProgressEvent': Same<
+        W.ApiComponentTypes['BatchProgressEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').BatchProgressEventSchema>
+    >;
+    'component:FilesUpdatedEvent': Same<
+        W.ApiComponentTypes['FilesUpdatedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').FilesUpdatedEventSchema>
+    >;
+    'component:AgentMessageEvent': Same<
+        W.ApiComponentTypes['AgentMessageEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageEventSchema>
+    >;
     'component:AgentMessageDetails': Same<
         W.ApiComponentTypes['AgentMessageDetails'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageDetailsSchema>
+    >;
+    'component:PostAgentRunUpdateDetails': Same<
+        W.ApiComponentTypes['PostAgentRunUpdateDetails'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').PostAgentRunUpdateDetailsSchema>
     >;
     'component:CompactMessage': Same<
         W.ApiComponentTypes['CompactMessage'],
@@ -13840,6 +13968,22 @@ const checks: Checks = {
     AgentToolApprovalMode: true,
     ToolApprovalGrant: true,
     PendingToolApprovalResults: true,
+    AgentMessageEvent: true,
+    ApprovalRequestedEvent: true,
+    ApprovalDecidedEvent: true,
+    ApprovalDecisionOutcome: true,
+    InputRequestedEvent: true,
+    InputAnsweredEvent: true,
+    InputAnswerOutcome: true,
+    InputClosedEvent: true,
+    ToolStartedEvent: true,
+    ToolProgressEvent: true,
+    ToolCompletedEvent: true,
+    ToolFailedEvent: true,
+    PlanUpdatedEvent: true,
+    BatchProgressEvent: true,
+    FilesUpdatedEvent: true,
+    PostAgentRunUpdateDetails: true,
     AgentRunStatus: true,
     AgentRunArchiveState: true,
     AgentRunType: true,
@@ -15244,7 +15388,23 @@ const checks: Checks = {
     'component:UpdateWorkflowDefinitionPayloadWithSteps': true,
     'component:AgentMessageType': true,
     'component:ConversationFile': true,
+    'component:ApprovalDecisionOutcome': true,
+    'component:InputAnswerOutcome': true,
+    'component:ApprovalRequestedEvent': true,
+    'component:ApprovalDecidedEvent': true,
+    'component:InputRequestedEvent': true,
+    'component:InputAnsweredEvent': true,
+    'component:InputClosedEvent': true,
+    'component:ToolStartedEvent': true,
+    'component:ToolProgressEvent': true,
+    'component:ToolCompletedEvent': true,
+    'component:ToolFailedEvent': true,
+    'component:PlanUpdatedEvent': true,
+    'component:BatchProgressEvent': true,
+    'component:FilesUpdatedEvent': true,
+    'component:AgentMessageEvent': true,
     'component:AgentMessageDetails': true,
+    'component:PostAgentRunUpdateDetails': true,
     'component:CompactMessage': true,
     'component:ProcessDefinitionMetadata': true,
     'component:BranchJoinPolicy': true,
@@ -16126,6 +16286,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3338);
+        expect(Object.keys(checks)).toHaveLength(3370);
     });
 });

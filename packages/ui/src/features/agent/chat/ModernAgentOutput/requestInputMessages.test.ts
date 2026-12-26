@@ -1,5 +1,13 @@
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import {
+    type AgentMessage,
+    type AgentMessageEvent,
+    AgentMessageType,
+    approvalDecidedEvent,
+    inputAnsweredEvent,
+    inputClosedEvent,
+} from '@vertesia/common';
 import { describe, expect, it } from 'vitest';
+import { withoutRepeatedClosingEvents } from './closingEventRows';
 import {
     clearRequestInputIdAnsweredForSession,
     getAnsweredRequestInputKeys,
@@ -8,6 +16,7 @@ import {
     getRequestInputMessageKey,
     getRequestInputResponseIdFromMetadata,
     getRequestInputResponseMetadata,
+    getRequestInputSessionId,
     getResolvedToolApprovalKeys,
     getToolApprovalEditConfig,
     getToolApprovalEditResponseMetadata,
@@ -263,6 +272,107 @@ describe('request input correlation', () => {
             }),
         ).toBe('request-1');
         expect(getRequestInputResponseIdFromMetadata({ request_input_response: {} })).toBeUndefined();
+    });
+});
+
+describe('prompts closed by an event', () => {
+    const update = (details: Record<string, unknown>, timestamp = 2): AgentMessage => ({
+        timestamp,
+        workflow_run_id: 'run',
+        type: AgentMessageType.UPDATE,
+        message: 'text',
+        workstream_id: 'main',
+        details,
+    });
+    const closing = (event: AgentMessageEvent) => update({ event });
+    const question = (ux: Record<string, unknown> = { options: [] }): AgentMessage => ({
+        ...update({ request_id: 'q', ux }, 1),
+        type: AgentMessageType.REQUEST_INPUT,
+    });
+    const decided = (origin: Parameters<typeof approvalDecidedEvent>[0]['origin']) =>
+        closing(approvalDecidedEvent({ request_id: 'call', tool_use_id: 'call', origin }));
+    const failed = update({ tool: 'create_interaction', tool_event: 'failed', tool_use_id: 'call' }, 3);
+
+    it('stops asking a question that was answered elsewhere or expired', () => {
+        expect(getPendingRequestInputMessage([question()])).toBeDefined();
+        const answered = closing(inputAnsweredEvent({ request_id: 'q', outcome: 'answered' }));
+        const expired = closing(inputClosedEvent({ request_id: 'q', reason: 'timeout' }));
+        const other = closing(inputClosedEvent({ request_id: 'other', reason: 'timeout' }));
+        expect(getPendingRequestInputMessage([question(), answered])).toBeUndefined();
+        expect(getPendingRequestInputMessage([question(), expired])).toBeUndefined();
+        expect(getPendingRequestInputMessage([question(), other])).toBeDefined();
+    });
+
+    it('stops asking a question of an older run whose call ended, but not a connection prompt', () => {
+        const ended = update({ tool: 'ask_user', tool_event: 'completed', tool_use_id: 'q' });
+        const connect = question({ mcp_connect: { name: 'mail' } });
+        expect(getPendingRequestInputMessage([question(), ended])).toBeUndefined();
+        expect(getPendingRequestInputMessage([connect, ended])).toBeDefined();
+    });
+
+    it('stops asking for a decided approval, and still asks for a later one of the same action', () => {
+        const prompt = makeApprovalRequestForToolUse('call');
+        const later = makeApprovalRequestForToolUse('call-2');
+        for (const origin of ['user_allowed', 'timeout', 'user_interrupted'] as const) {
+            expect(getPendingRequestInputMessage([prompt, decided(origin)]), origin).toBeUndefined();
+        }
+        expect(getPendingRequestInputMessage([prompt, decided('timeout'), later])).toBe(later);
+    });
+
+    it('keeps asking to connect after the call that asks for it was approved under the same id', () => {
+        const approval = makeApprovalRequestForToolUse('q');
+        const allowed = closing(approvalDecidedEvent({ request_id: 'q', tool_use_id: 'q', origin: 'user_allowed' }));
+        const connect = { ...question({ mcp_connect: { name: 'mail' } }), timestamp: 3 };
+        expect(getPendingRequestInputMessage([approval, allowed, connect])).toBe(connect);
+        // The decision does not wait for its post, so it can come after the next prompt.
+        expect(getPendingRequestInputMessage([approval, connect, allowed])).toBe(connect);
+    });
+
+    it('still asks to connect in the tab that answered the approval', () => {
+        const approval = makeApprovalRequestForToolUse('q');
+        const connect = { ...question({ mcp_connect: { name: 'mail' } }), timestamp: 3 };
+        const messages = [approval, connect];
+        const pending = () => {
+            const answered = messages.filter((message) => isRequestInputAnsweredForSession('run-connect', message));
+            return getPendingRequestInputMessage(messages, 'main', new Set(answered.map(getRequestInputMessageKey)));
+        };
+        const markAnswered = (message: AgentMessage) =>
+            markRequestInputIdAnsweredForSession('run-connect', getRequestInputSessionId(message) ?? '');
+        markAnswered(approval);
+        expect(pending()).toBe(connect);
+        markAnswered(connect);
+        expect(pending()).toBeUndefined();
+    });
+
+    it('closes one of two open questions when neither the answer nor its event has an ack', () => {
+        const first = question();
+        const second = { ...question(), timestamp: 2, details: { ...question().details, request_id: 'r2' } };
+        const reply = { ...question(), type: AgentMessageType.QUESTION, timestamp: 3, details: {} };
+        const answered = closing(inputAnsweredEvent({ request_id: 'q', outcome: 'answered' }));
+        expect(getPendingRequestInputMessage([first, second, reply, answered])).toBe(second);
+        expect(getPendingRequestInputMessage([first, second, answered, reply])).toBe(second);
+    });
+
+    it('closes one of two open questions when the answer names none and the event says which', () => {
+        const other = { ...question(), details: { request_id: 'other', ux: { options: [] } } };
+        const reply = {
+            ...makeUserAnswer('Blue'),
+            details: { ack: 'ack-1' },
+        };
+        const answered = closing(inputAnsweredEvent({ request_id: 'q', outcome: 'answered', answer_acks: ['ack-1'] }));
+        expect(getPendingRequestInputMessage([question(), other, reply, answered])).toBe(other);
+    });
+
+    it('gives a closing event a row only while nothing else says it', () => {
+        const rows = (...messages: AgentMessage[]) => withoutRepeatedClosingEvents(messages).length;
+        expect(rows(closing(inputAnsweredEvent({ request_id: 'q', outcome: 'answered' })))).toBe(0);
+        expect(rows(closing(inputClosedEvent({ request_id: 'q', reason: 'timeout' })))).toBe(1);
+        expect(rows(decided('user_allowed'))).toBe(0);
+        expect(rows(decided('user_interrupted'))).toBe(0);
+        expect(rows(decided('mode_change'), failed)).toBe(2);
+        expect(rows(decided('user_denied'))).toBe(1);
+        expect(rows(decided('user_denied'), failed)).toBe(1);
+        expect(rows(decided('timeout'), failed)).toBe(1);
     });
 });
 

@@ -15,44 +15,13 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { useImageLightbox } from '../ImageLightbox';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
 import { ResourceChipList } from './ResourceChip';
+import { getListedToolDetails } from './toolDetailFields.js';
 import type { ToolExecutionStatus } from './utils';
-
-/** Keys that are internal metadata and not interesting to display */
-const META_KEYS = new Set([
-    'tool',
-    'tool_event',
-    'tool_run_id',
-    'tool_use_id',
-    'activity_group_id',
-    'event_class',
-    'tool_iteration',
-    'tool_status',
-    'message_to_human',
-    'tools',
-    'streamed',
-    'files',
-    'outputFiles',
-    'display_role',
-    'duration_ms',
-    'observation',
-    'progress_messages',
-    'resources',
-    'browseruse',
-    'browser_use',
-]);
 
 interface ToolProgressDetail {
     message: string;
     status?: ToolExecutionStatus;
     timestamp?: number | string;
-}
-
-/** Filter out internal metadata keys, return user-facing detail entries */
-function extractInterestingDetails(details: Record<string, unknown> | undefined): Array<[string, unknown]> {
-    if (!details) return [];
-    return Object.entries(details).filter(
-        ([key, value]) => !META_KEYS.has(key) && value !== undefined && value !== null && value !== '',
-    );
 }
 
 /** Convert snake_case or camelCase key to a readable label */
@@ -512,9 +481,7 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
                     const toolStatusValue = (details as Record<string, unknown> | undefined)?.tool_status as
                         | ToolExecutionStatus
                         | undefined;
-                    const interestingDetails = extractInterestingDetails(
-                        details as Record<string, unknown> | undefined,
-                    );
+                    const interestingDetails = getListedToolDetails(details as Record<string, unknown> | undefined);
                     const progressDetails = getProgressDetails(details as Record<string, unknown> | undefined);
                     return (
                         <div className={cn('px-4 py-2 bg-muted/40', classNames.itemContentClassName)}>
@@ -1057,7 +1024,7 @@ function ToolCallGroupComponent({
                                     (() => {
                                         const toolStatusValue = (details as Record<string, unknown> | undefined)
                                             ?.tool_status as ToolExecutionStatus | undefined;
-                                        const interestingDetails = extractInterestingDetails(
+                                        const interestingDetails = getListedToolDetails(
                                             details as Record<string, unknown> | undefined,
                                         );
                                         const progressDetails = getProgressDetails(
