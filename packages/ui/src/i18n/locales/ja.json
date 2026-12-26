@@ -54,6 +54,7 @@
     "agent.canceled": "キャンセル済み",
     "agent.canceling": "キャンセル中",
     "agent.cancelWorkflow": "ワークフローをキャンセル",
+    "agent.chartDidNotStart": "グラフを開始できませんでした",
     "agent.clickToCompactNow": "クリックして今すぐ圧縮。",
     "agent.clickToEnlarge": "クリックして拡大",
     "agent.cloneConversation": "会話を複製",

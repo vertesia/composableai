@@ -188,7 +188,9 @@ describe('widgetSandboxInlineScripts', () => {
 
     it("gives the exact text of a chart frame's script", () => {
         for (const allowsRequests of [false, true]) {
-            const [script] = executable(buildChartFrameDocument(allowsRequests));
+            const frame = parse(buildChartFrameDocument('Sales', allowsRequests)).querySelector('iframe');
+            const [script] = executable(frame?.getAttribute('srcdoc') ?? '');
+            expect(script).toBeTruthy();
             expect(widgetSandboxInlineScripts({})).toContain(script);
         }
     });

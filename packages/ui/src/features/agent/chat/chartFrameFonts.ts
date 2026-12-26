@@ -3,6 +3,9 @@ import type { ChartFrameFont } from './chartFrameProtocol';
 /** The weights of the text of a chart: labels, the title, and the titles of its axes. */
 const CHART_FONT_WEIGHTS = ['400', '600', '700'];
 
+/** How long a chart waits for its fonts. After that it is drawn with the next ones of the list. */
+const FONTS_TIMEOUT_MS = 5_000;
+
 const unquoted = (family: string) => family.trim().replace(/^(['"])(.*)\1$/, '$2');
 
 /** The parts of a font face that tell it apart from the others of its family. */
@@ -43,6 +46,18 @@ function fontFaceUrls(): Map<string, string> {
  * chart uses the next font of the list.
  */
 export async function readLoadedFonts(fontFamily: string): Promise<ChartFrameFont[]> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<ChartFrameFont[]>((resolve) => {
+        timer = setTimeout(() => resolve([]), FONTS_TIMEOUT_MS);
+    });
+    try {
+        return await Promise.race([readFonts(fontFamily), timeout]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function readFonts(fontFamily: string): Promise<ChartFrameFont[]> {
     if (!document.fonts) return [];
     // The page only loads the weights that its own text uses.
     await Promise.allSettled(CHART_FONT_WEIGHTS.map((weight) => document.fonts.load(`${weight} 12px ${fontFamily}`)));

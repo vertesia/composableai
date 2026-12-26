@@ -68,6 +68,15 @@ describe('readLoadedFonts', () => {
         expect(requested).toEqual([]);
     });
 
+    it('does not wait for a font that takes too long', async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})));
+        const fonts = readLoadedFonts('Inter');
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(await fonts).toEqual([]);
+        vi.useRealTimers();
+    });
+
     it('leaves out a font that does not load', async () => {
         vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
         expect(await readLoadedFonts('Inter')).toEqual([]);

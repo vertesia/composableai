@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@vertesia/ui/session', () => ({ useUserSession: () => ({ client: {} }) }));
 vi.mock('@vertesia/ui/chart-frame', () => ({ CHART_FRAME_SOURCE: '' }));
 
-import { runChartFramesInPage } from './chartFrameTestUtils';
+import { runChartFramesInPage } from '../../../__tests__/chart-frames';
 import { VegaLiteChart } from './VegaLiteChart';
 
 type Spec = Record<string, unknown>;

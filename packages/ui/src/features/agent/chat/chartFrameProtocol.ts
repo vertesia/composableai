@@ -12,6 +12,12 @@ export interface ChartFrameStyle {
     fontFamily: string;
 }
 
+/** The language of the page and its direction, which the inputs of the chart follow. */
+export interface ChartFrameLocale {
+    lang: string;
+    dir: string;
+}
+
 /** One face of a web font of the page. */
 export interface ChartFrameFont {
     family: string;
@@ -32,6 +38,7 @@ export type ChartFrameRequest =
           spec: VisualizationSpec;
           renderer: 'canvas' | 'svg';
           style: ChartFrameStyle;
+          locale: ChartFrameLocale;
           /** The external URLs the user accepted. The others are held. */
           acceptedUrls: string[];
       }
@@ -46,10 +53,50 @@ export type ChartFrameEvent =
     | { type: 'held'; url: string }
     | { type: 'drawn'; id: number }
     | { type: 'error'; id: number; message: string }
-    /** The size of the chart with its inputs. */
+    /** The width the chart was drawn with, and its height with its inputs. */
     | { type: 'size'; width: number; height: number }
     | { type: 'png'; id: number; data?: ArrayBuffer }
     /** The user clicked a mark with a link. */
     | { type: 'link'; url: string }
     /** The user pressed Escape in the frame, where the page does not see it. */
     | { type: 'escape' };
+
+/** No chart needs more, and a page this long still scrolls. */
+const MAX_FRAME_SIZE = 10_000;
+
+/**
+ * A message of the frame, or undefined for one that its code does not send. The frame is there to contain a chart
+ * that gets to run its own code, which can also use the port.
+ */
+export function readChartFrameEvent(data: unknown): ChartFrameEvent | undefined {
+    if (!data || typeof data !== 'object') return undefined;
+    const { type, id, url, message, width, height, data: png } = data as Record<string, unknown>;
+    switch (type) {
+        case 'ready':
+        case 'view':
+        case 'escape':
+            return { type };
+        case 'held':
+        case 'link':
+            return typeof url === 'string' ? { type, url } : undefined;
+        case 'drawn':
+            return typeof id === 'number' ? { type, id } : undefined;
+        case 'error':
+            return typeof id === 'number' && typeof message === 'string' ? { type, id, message } : undefined;
+        case 'size':
+            return isSize(width) && isSize(height)
+                ? { type, width: Math.min(width, MAX_FRAME_SIZE), height: Math.min(height, MAX_FRAME_SIZE) }
+                : undefined;
+        case 'png':
+            if (typeof id !== 'number') return undefined;
+            return { type, id, data: isArrayBuffer(png) ? png : undefined };
+        default:
+            return undefined;
+    }
+}
+
+const isSize = (value: unknown): value is number => typeof value === 'number' && value >= 0;
+
+/** By its tag, because `instanceof` fails for a buffer that another realm made. */
+const isArrayBuffer = (value: unknown): value is ArrayBuffer =>
+    Object.prototype.toString.call(value) === '[object ArrayBuffer]';

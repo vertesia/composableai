@@ -11,6 +11,10 @@ export interface ChartUrlHandlers {
     onNewView: () => void;
     /** Opens the link of a mark the user clicked, which the frame of the chart cannot do. */
     onLink: (url: string) => void;
+    /** Called when a tooltip was shown, moved or hidden. */
+    onTooltip: () => void;
+    /** Aborted when another chart replaces this one. */
+    signal: AbortSignal;
 }
 
 /**
@@ -31,7 +35,7 @@ export interface ChartUrlHandlers {
 export function heldUrlEmbedOptions(
     vega: VegaModule,
     renderer: 'canvas' | 'svg',
-    { onHeldUrl, onNewView, onLink }: ChartUrlHandlers,
+    { onHeldUrl, onNewView, onLink, onTooltip, signal }: ChartUrlHandlers,
 ): Pick<EmbedOptions, 'renderer' | 'loader' | 'viewClass'> {
     const hold = (url: string): boolean => {
         if (!isHeldUrl(url)) return false;
@@ -49,6 +53,7 @@ export function heldUrlEmbedOptions(
         ...base,
         hold,
         holdCss,
+        http: (url, options) => base.http(url, { ...options, signal }),
         sanitize: async (uri, options) => {
             const result = await base.sanitize(uri, options);
             // Vega asks for a link when the user clicks its mark, so it does not wait.
@@ -82,9 +87,10 @@ export function heldUrlEmbedOptions(
             const [handler] = args;
             // Without an argument it returns the current handler; vega-view tells the two apart by count.
             if (!handler) return super.tooltip(...args);
-            return super.tooltip((view, event, item, value) =>
-                handler(view, event, item, withoutHeldImage(value, hold)),
-            );
+            return super.tooltip((view, event, item, value) => {
+                handler(view, event, item, withoutHeldImage(value, hold));
+                onTooltip();
+            });
         }
     }
 

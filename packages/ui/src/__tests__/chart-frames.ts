@@ -1,6 +1,6 @@
 import { fireEvent } from '@testing-library/react';
 import { onTestFinished, vi } from 'vitest';
-import { runChartFrame } from './chartFrameRuntime';
+import { runChartFrame } from '../features/agent/chat/chartFrameRuntime';
 
 /**
  * Runs the real code of each chart frame in the test's own document, below its iframe element: jsdom does not run
@@ -16,7 +16,8 @@ export function runChartFramesInPage(): void {
             this.append(root);
             runChartFrame(port, root);
         };
-        return { postMessage } as unknown as Window;
+        // The frame draws the chart in a second one inside it.
+        return [{ postMessage }] as unknown as Window;
     });
     loadFrames();
 }
@@ -24,11 +25,13 @@ export function runChartFramesInPage(): void {
 /** Fires the `load` event of each iframe added during the test. jsdom does not for one that React adds. */
 export function loadFrames(): void {
     const observer = new MutationObserver((records) => {
+        // Once each: a batch can have a record for the frame and one for an element around it.
+        const added = new Set<HTMLIFrameElement>();
         for (const node of records.flatMap((record) => [...record.addedNodes])) {
-            if (!(node instanceof Element)) continue;
-            const frames = node instanceof HTMLIFrameElement ? [node] : node.querySelectorAll('iframe');
-            for (const frame of frames) fireEvent.load(frame);
+            if (node instanceof HTMLIFrameElement) added.add(node);
+            else if (node instanceof Element) for (const frame of node.querySelectorAll('iframe')) added.add(frame);
         }
+        for (const frame of added) fireEvent.load(frame);
     });
     observer.observe(document.body, { childList: true, subtree: true });
     onTestFinished(() => observer.disconnect());

@@ -1,16 +1,27 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { isEqual } from 'lodash-es';
 import { Loader2 } from 'lucide-react';
-import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { VisualizationSpec } from 'vega-embed';
 import { cn } from '../../../core/components/libs/utils';
 import { listAcceptedUrls } from '../../../widgets/markdown/externalUrlPolicy';
-import { buildChartFrameDocument, CHART_FRAME_SANDBOX_FLAGS, type ChartFrameStart } from './chartFrameDocument';
+import {
+    buildChartFrameDocument,
+    CHART_FRAME_SANDBOX_FLAGS,
+    type ChartFrameStart,
+    chartWindow,
+} from './chartFrameDocument';
 import { readLoadedFonts } from './chartFrameFonts';
-import type { ChartFrameEvent, ChartFrameFont, ChartFrameRequest } from './chartFrameProtocol';
+import {
+    type ChartFrameEvent,
+    type ChartFrameFont,
+    type ChartFrameRequest,
+    readChartFrameEvent,
+} from './chartFrameProtocol';
 import { safeLinkUrl } from './widgetSandboxBridge';
 
 /**
- * How long the frame has to start once its document has loaded. A page whose Content-Security-Policy does not
+ * How long the frame has to start once it was sent its code. A page whose Content-Security-Policy does not
  * allow the script of the frame gets no other sign that it never will.
  */
 export const CHART_FRAME_START_TIMEOUT_MS = 15_000;
@@ -26,6 +37,8 @@ export interface ChartFrameProps {
     /** The accessible name of the frame. */
     title: string;
     isDarkMode: boolean;
+    /** Makes the frame as wide as a chart that is wider than its container, which then has to scroll. */
+    fitsChartWidth?: boolean;
     onError: (message: string) => void;
     /** Reports a URL that waits for the user. Once the user accepted it, a new frame (`key`) loads it. */
     onHeldUrl: (url: string) => void;
@@ -60,12 +73,13 @@ class ChartFrameConnection {
     constructor(frame: Window, source: string, fonts: ChartFrameFont[], onEvent: (event: ChartFrameEvent) => void) {
         const { port1, port2 } = new MessageChannel();
         this.port = port1;
-        port1.onmessage = ({ data }: MessageEvent<ChartFrameEvent>) => {
-            if (data.type === 'png') {
-                this.pngs.get(data.id)?.(data.data);
-                this.pngs.delete(data.id);
-            } else if (!('id' in data) || data.id === this.lastId) {
-                onEvent(data);
+        port1.onmessage = ({ data }: MessageEvent<unknown>) => {
+            const event = readChartFrameEvent(data);
+            if (event?.type === 'png') {
+                this.pngs.get(event.id)?.(event.data);
+                this.pngs.delete(event.id);
+            } else if (event && (!('id' in event) || event.id === this.lastId)) {
+                onEvent(event);
             }
         };
         const start: ChartFrameStart = { source };
@@ -112,17 +126,22 @@ function useStable<T>(value: T): T {
  * document it is drawn in: bindings and event sources with a selector, and expressions that read DOM objects. In
  * the frame, that document holds only the chart.
  */
-export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers }: ChartFrameProps) {
+export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, ref, ...handlers }: ChartFrameProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const handlersRef = useRef(handlers);
-    handlersRef.current = handlers;
-    const [isLoaded, setIsLoaded] = useState(false);
+    const { t } = useUITranslation();
+    const handlersRef = useRef({ ...handlers, t });
+    handlersRef.current = { ...handlers, t };
+    // The browser loads the document again when the element moves in the page.
+    const [loadCount, setLoadCount] = useState(0);
     const [connection, setConnection] = useState<ChartFrameConnection>();
     const [isDrawn, setIsDrawn] = useState(false);
     const [size, setSize] = useState<{ width: number; height: number }>();
     // An equal spec in a new object must not draw the chart again, which would reset what the user did in it.
     const stableSpec = useStable(spec);
-    const srcDoc = useMemo(() => buildChartFrameDocument(listAcceptedUrls().length > 0), []);
+    // The policy of the document is fixed, so a URL accepted later, in another chart, is still held in this one.
+    const [acceptedUrls] = useState(listAcceptedUrls);
+    // Another title would load the document again.
+    const [srcDoc] = useState(() => buildChartFrameDocument(title, acceptedUrls.length > 0));
 
     useImperativeHandle(
         ref,
@@ -136,11 +155,11 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
     );
 
     useEffect(() => {
-        if (!isLoaded) return;
+        if (loadCount === 0) return;
         const fail = (message: string) => handlersRef.current.onError(message);
         let current: ChartFrameConnection | undefined;
         let isClosed = false;
-        const timer = setTimeout(() => fail('The chart did not start'), CHART_FRAME_START_TIMEOUT_MS);
+        let timer: ReturnType<typeof setTimeout> | undefined;
 
         const handleEvent = (event: ChartFrameEvent) => {
             switch (event.type) {
@@ -163,7 +182,10 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
                     setSize({ width: event.width, height: event.height });
                     break;
                 case 'link': {
-                    // The browser only opens it while it handles a click, which counts for the page too.
+                    // The browser only opens it after a click, but one anywhere in the page counts. One in the frame
+                    // focuses it.
+                    const root = iframeRef.current?.getRootNode() as Document | ShadowRoot | undefined;
+                    if (!root || root.activeElement !== iframeRef.current) break;
                     const url = safeLinkUrl(event.url);
                     if (url) window.open(url, '_blank', 'noopener,noreferrer');
                     break;
@@ -174,17 +196,21 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
             }
         };
 
+        // The window of this load: the one of a later load waits for its own connection.
+        const frame = chartWindow(iframeRef.current);
         const { fontFamily } = getComputedStyle(iframeRef.current as HTMLIFrameElement);
         Promise.all([loadFrameSource(), readLoadedFonts(fontFamily)]).then(
             ([source, fonts]) => {
-                const frame = iframeRef.current?.contentWindow;
                 if (isClosed || !frame) return;
+                timer = setTimeout(
+                    () => fail(handlersRef.current.t('agent.chartDidNotStart')),
+                    CHART_FRAME_START_TIMEOUT_MS,
+                );
                 current = new ChartFrameConnection(frame, source, fonts, handleEvent);
                 setConnection(current);
             },
             (err: unknown) => {
                 if (isClosed) return;
-                clearTimeout(timer);
                 fail(err instanceof Error ? err.message : String(err));
             },
         );
@@ -194,18 +220,19 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
             current?.close();
             setConnection(undefined);
         };
-    }, [isLoaded]);
+    }, [loadCount]);
 
     useEffect(() => {
         if (!connection || !iframeRef.current) return;
-        const { color, fontFamily } = getComputedStyle(iframeRef.current);
+        const { color, fontFamily, direction } = getComputedStyle(iframeRef.current);
         connection.draw({
             spec: stableSpec,
             renderer,
             style: { colorScheme: isDarkMode ? 'dark' : 'light', color, fontFamily },
-            acceptedUrls: listAcceptedUrls(),
+            locale: { lang: document.documentElement.lang, dir: direction },
+            acceptedUrls,
         });
-    }, [connection, stableSpec, renderer, isDarkMode]);
+    }, [connection, stableSpec, renderer, isDarkMode, acceptedUrls]);
 
     return (
         <>
@@ -219,15 +246,15 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
                 title={title}
                 sandbox={CHART_FRAME_SANDBOX_FLAGS}
                 srcDoc={srcDoc}
-                onLoad={() => setIsLoaded(true)}
+                onLoad={() => setLoadCount((count) => count + 1)}
                 referrerPolicy="no-referrer"
                 allow=""
                 className={cn('block w-full border-0', !isDrawn && 'invisible')}
                 style={{
                     height: size?.height,
-                    minWidth: size?.width,
+                    minWidth: fitsChartWidth ? size?.width : undefined,
                     // A frame is only transparent when its color scheme is the one of its document.
-                    colorScheme: isDarkMode ? 'dark' : 'light',
+                    colorScheme: 'light',
                 }}
             />
         </>
