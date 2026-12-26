@@ -774,23 +774,39 @@ export function isRequestInputAnswered(message: AgentMessage, answeredRequestInp
     );
 }
 
+/** The last prompt that waits for an answer, with choices to show or without. */
+function findPendingRequestInput(
+    messages: AgentMessage[],
+    workstreamId: string,
+    isCandidate: (message: AgentMessage) => boolean,
+): AgentMessage | undefined {
+    const answeredRequestInputKeys = getAnsweredRequestInputKeys(messages);
+    const resolvedToolApprovalKeys = getResolvedToolApprovalKeys(messages);
+
+    return messages.findLast(
+        (message) =>
+            message.type === AgentMessageType.REQUEST_INPUT &&
+            isCandidate(message) &&
+            getWorkstreamId(message) === workstreamId &&
+            !isRequestInputAnswered(message, answeredRequestInputKeys) &&
+            !isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys),
+    );
+}
+
 export function getPendingRequestInputMessage(
     messages: AgentMessage[],
     workstreamId = 'main',
     locallyAnsweredRequestInputKeys?: ReadonlySet<string>,
 ): RequestInputMessageWithUx | undefined {
-    const answeredRequestInputKeys = getAnsweredRequestInputKeys(messages);
-    const resolvedToolApprovalKeys = getResolvedToolApprovalKeys(messages);
+    return findPendingRequestInput(
+        messages,
+        workstreamId,
+        (message) =>
+            hasRequestInputUx(message) && !locallyAnsweredRequestInputKeys?.has(getRequestInputMessageKey(message)),
+    ) as RequestInputMessageWithUx | undefined;
+}
 
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-        const message = messages[index];
-        if (!hasRequestInputUx(message)) continue;
-        if (getWorkstreamId(message) !== workstreamId) continue;
-        if (locallyAnsweredRequestInputKeys?.has(getRequestInputMessageKey(message))) continue;
-        if (isRequestInputAnswered(message, answeredRequestInputKeys)) continue;
-        if (isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys)) continue;
-        return message;
-    }
-
-    return undefined;
+/** When the prompt that waits for an answer was posted, if one does. */
+export function getPendingPromptTimestamp(messages: AgentMessage[]): AgentMessage['timestamp'] | undefined {
+    return findPendingRequestInput(messages, 'main', () => true)?.timestamp;
 }

@@ -29,13 +29,13 @@ import {
     Terminal,
     Wrench,
 } from 'lucide-react';
-import React, { Component, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Component, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AcknowledgeOnRender } from '../../../notifications/NotificationAcknowledgement.js';
 import { AgentRunFeedback, agentMessageFeedbackId, isAgentMessageRatable } from '../AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
-import { PromptWaitingContext } from '../proposalContext';
+import { PendingPromptContext, useIsProposalPaused } from '../proposalContext';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
@@ -74,6 +74,7 @@ import {
     getAnsweredRequestInputKeys,
     getAnsweredToolApprovalRequestInputKeys,
     getHiddenToolApprovalAnswerKeys,
+    getPendingPromptTimestamp,
     getPendingRequestInputMessage,
     getRequestInputDisplayText,
     getRequestInputMessageKey,
@@ -527,13 +528,13 @@ const SummaryMessage = React.memo(function SummaryMessage({
     feedbackAgentRunId,
 }: SummaryMessageProps) {
     const { router } = useRouterContext();
-    const promptWaiting = useContext(PromptWaitingContext);
+    const isProposalPaused = useIsProposalPaused(message);
     const respondToProposal = useMemo(
         () =>
-            onSendMessage && !promptWaiting
+            onSendMessage && !isProposalPaused
                 ? (response: string) => sendProposalResponse(onSendMessage, message, response)
                 : undefined,
-        [onSendMessage, promptWaiting, message],
+        [onSendMessage, isProposalPaused, message],
     );
     const content =
         message.type === AgentMessageType.REQUEST_INPUT ? getRequestInputDisplayText(message) : getMessageText(message);
@@ -2696,12 +2697,15 @@ function AllMessagesMixedComponent({
         () => getHiddenToolApprovalAnswerKeys(displayMessages),
         [displayMessages],
     );
-    const pendingRequestInput = React.useMemo(
-        () => getPendingRequestInputMessage(workstreamMessages),
+    const externallyRenderedRequestInputKey = React.useMemo(() => {
+        if (renderRequestInputControls) return undefined;
+        const pendingRequestInput = getPendingRequestInputMessage(workstreamMessages);
+        return pendingRequestInput ? getRequestInputMessageKey(pendingRequestInput) : undefined;
+    }, [workstreamMessages, renderRequestInputControls]);
+    const pendingPromptTimestamp = React.useMemo(
+        () => getPendingPromptTimestamp(workstreamMessages),
         [workstreamMessages],
     );
-    const externallyRenderedRequestInputKey =
-        pendingRequestInput && !renderRequestInputControls ? getRequestInputMessageKey(pendingRequestInput) : undefined;
     const shouldHideRequestInputMessage = React.useCallback(
         (message: AgentMessage) =>
             message.type === AgentMessageType.REQUEST_INPUT &&
@@ -3455,7 +3459,7 @@ function AllMessagesMixedComponent({
             )}
         </div>
     );
-    return <PromptWaitingContext.Provider value={!!pendingRequestInput}>{conversation}</PromptWaitingContext.Provider>;
+    return <PendingPromptContext.Provider value={pendingPromptTimestamp}>{conversation}</PendingPromptContext.Provider>;
 }
 
 const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, current: AgentMessage): boolean => {

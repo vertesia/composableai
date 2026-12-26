@@ -89,12 +89,23 @@ describe.each(['sliding', 'stacked'] as const)('a question in the text of the ag
         expect(onSendMessage).toHaveBeenCalledExactlyOnceWith('red', answerTo('ask-1'));
     });
 
-    it('takes no answer while a prompt is waiting, and takes one again after it', () => {
-        const { rerender } = show([asked, approval]);
+    it.each([
+        ['an approval', approval],
+        [
+            'a question without choices',
+            message(2000, AgentMessageType.REQUEST_INPUT, 'Name?', { request_id: 'call-1' }),
+        ],
+    ])('takes no answer while %s is waiting, and takes one again after it', (_name, prompt) => {
+        const { rerender } = show([asked, prompt]);
         expect(option('Red').disabled).toBe(true);
 
-        const allowed = message(3000, AgentMessageType.QUESTION, 'allow_once', answerTo('call-1'));
-        rerender(conversation([asked, approval, allowed], vi.fn(), viewMode));
+        const answer = message(3000, AgentMessageType.QUESTION, 'allow_once', answerTo('call-1'));
+        rerender(conversation([asked, prompt, answer], vi.fn(), viewMode));
+        expect(option('Red').disabled).toBe(false);
+    });
+
+    it('takes an answer when it was asked after a prompt that nobody answered', () => {
+        show([approval, { ...asked, timestamp: 3000 }]);
         expect(option('Red').disabled).toBe(false);
     });
 
