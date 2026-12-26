@@ -302,6 +302,8 @@
     "agent.toolApprovalEdit.response": "Выполни это действие с моими изменёнными аргументами.",
     "agent.toolApprovalEdit.submit": "Выполнить изменённый вызов",
     "agent.toolApprovalEdit.title": "Измените аргументы и выполните",
+    "agent.toolOutcome.unknown": "Результат неизвестен",
+    "agent.toolOutcome.unknownHelp": "Возможно, это действие было выполнено. Проверьте, прежде чем запускать его снова.",
     "agent.typeDifferentResponse": "Или введите другой ответ...",
     "agent.typeYourMessage": "Введите сообщение...",
     "agent.typeYourResponse": "Или введите другой ответ...",

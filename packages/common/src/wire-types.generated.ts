@@ -9188,6 +9188,7 @@ export type PostAgentRunUpdateDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    tool_outcome?: string | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;
@@ -11787,6 +11788,7 @@ export type AgentMessageDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    tool_outcome?: string | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;

@@ -288,6 +288,8 @@
     "agent.toolApprovalEdit.response": "請使用我編輯後的參數執行此操作。",
     "agent.toolApprovalEdit.submit": "執行編輯後的呼叫",
     "agent.toolApprovalEdit.title": "編輯參數，然後執行",
+    "agent.toolOutcome.unknown": "結果不明",
+    "agent.toolOutcome.unknownHelp": "此動作可能已生效。再次執行前請先檢查。",
     "agent.typeDifferentResponse": "或輸入其他回覆...",
     "agent.typeYourMessage": "輸入訊息...",
     "agent.typeYourResponse": "或輸入其他回覆...",

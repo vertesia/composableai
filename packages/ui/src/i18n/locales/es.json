@@ -290,6 +290,8 @@
     "agent.toolApprovalEdit.response": "Ejecuta esta acción con los argumentos que he editado.",
     "agent.toolApprovalEdit.submit": "Ejecutar la llamada editada",
     "agent.toolApprovalEdit.title": "Editar los argumentos y ejecutar",
+    "agent.toolOutcome.unknown": "Resultado desconocido",
+    "agent.toolOutcome.unknownHelp": "Es posible que esta acción se haya realizado. Compruébalo antes de volver a ejecutarla.",
     "agent.typeDifferentResponse": "O escribe una respuesta diferente...",
     "agent.typeYourMessage": "Escribe tu mensaje...",
     "agent.typeYourResponse": "O escribe una respuesta diferente...",

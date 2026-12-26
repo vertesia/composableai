@@ -288,6 +288,8 @@
     "agent.toolApprovalEdit.response": "Führe diese Aktion mit meinen bearbeiteten Argumenten aus.",
     "agent.toolApprovalEdit.submit": "Bearbeiteten Aufruf ausführen",
     "agent.toolApprovalEdit.title": "Argumente bearbeiten, dann ausführen",
+    "agent.toolOutcome.unknown": "Ergebnis unbekannt",
+    "agent.toolOutcome.unknownHelp": "Diese Aktion wurde möglicherweise ausgeführt. Prüfen Sie dies, bevor Sie sie erneut ausführen.",
     "agent.typeDifferentResponse": "Oder geben Sie eine andere Antwort ein...",
     "agent.typeYourMessage": "Geben Sie Ihre Nachricht ein...",
     "agent.typeYourResponse": "Oder geben Sie eine andere Antwort ein...",

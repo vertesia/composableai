@@ -290,6 +290,8 @@
     "agent.toolApprovalEdit.response": "Esegui questa azione con gli argomenti che ho modificato.",
     "agent.toolApprovalEdit.submit": "Esegui la chiamata modificata",
     "agent.toolApprovalEdit.title": "Modifica gli argomenti, poi esegui",
+    "agent.toolOutcome.unknown": "Esito sconosciuto",
+    "agent.toolOutcome.unknownHelp": "Questa azione potrebbe essere stata eseguita. Verifica prima di eseguirla di nuovo.",
     "agent.typeDifferentResponse": "Oppure scrivi una risposta diversa...",
     "agent.typeYourMessage": "Scrivi il tuo messaggio...",
     "agent.typeYourResponse": "Oppure scrivi una risposta diversa...",

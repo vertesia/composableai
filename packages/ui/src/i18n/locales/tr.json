@@ -288,6 +288,8 @@
     "agent.toolApprovalEdit.response": "Bu işlemi düzenlediğim argümanlarla çalıştır.",
     "agent.toolApprovalEdit.submit": "Düzenlenen çağrıyı çalıştır",
     "agent.toolApprovalEdit.title": "Argümanları düzenleyin, ardından çalıştırın",
+    "agent.toolOutcome.unknown": "Sonuç bilinmiyor",
+    "agent.toolOutcome.unknownHelp": "Bu işlem gerçekleşmiş olabilir. Yeniden çalıştırmadan önce kontrol edin.",
     "agent.typeDifferentResponse": "Ya da farklı bir yanıt yazın...",
     "agent.typeYourMessage": "Mesajınızı yazın...",
     "agent.typeYourResponse": "Ya da farklı bir yanıt yazın...",

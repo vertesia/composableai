@@ -1579,6 +1579,14 @@ export const AgentMessageDetailsSchema = z
         tool_run_id: z.string().optional(),
         tool_use_id: z.string().optional(),
         tool_status: z.enum(['running', 'completed', 'error', 'warning']).optional(),
+        tool_outcome: z
+            .string()
+            .meta({
+                description:
+                    'Set when `tool_status` does not say how the call ended. `unknown`: the call was sent and no reply ' +
+                    'came back, so it may have taken effect. Ignore values you do not know.',
+            })
+            .optional(),
         tool_iteration: z.number().optional(),
         message_to_human: z.string().optional(),
         duration_ms: z.number().optional(),

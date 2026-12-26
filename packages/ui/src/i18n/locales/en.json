@@ -361,6 +361,8 @@
     "agent.toolApprovalEdit.response": "Run this action with my edited arguments.",
     "agent.toolApprovalEdit.submit": "Run edited call",
     "agent.toolApprovalEdit.title": "Edit the arguments, then run",
+    "agent.toolOutcome.unknown": "Outcome unknown",
+    "agent.toolOutcome.unknownHelp": "This action may have taken effect. Check before running it again.",
     "agent.typeDifferentResponse": "Or type a different response...",
     "agent.typeYourMessage": "Type your message...",
     "agent.typeYourResponse": "Or type a different response...",

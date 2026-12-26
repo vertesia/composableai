@@ -288,6 +288,8 @@
     "agent.toolApprovalEdit.response": "編集した引数でこの操作を実行してください。",
     "agent.toolApprovalEdit.submit": "編集した呼び出しを実行",
     "agent.toolApprovalEdit.title": "引数を編集して実行",
+    "agent.toolOutcome.unknown": "結果不明",
+    "agent.toolOutcome.unknownHelp": "この操作は実行された可能性があります。再実行する前に確認してください。",
     "agent.typeDifferentResponse": "または別の回答を入力...",
     "agent.typeYourMessage": "メッセージを入力...",
     "agent.typeYourResponse": "または別の回答を入力...",

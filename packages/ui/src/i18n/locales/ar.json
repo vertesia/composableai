@@ -316,6 +316,8 @@
     "agent.toolApprovalEdit.response": "نفّذ هذا الإجراء بالوسائط التي عدّلتها.",
     "agent.toolApprovalEdit.submit": "تشغيل الاستدعاء المعدّل",
     "agent.toolApprovalEdit.title": "عدّل الوسائط، ثم شغّل",
+    "agent.toolOutcome.unknown": "النتيجة غير معروفة",
+    "agent.toolOutcome.unknownHelp": "ربما تم تنفيذ هذا الإجراء. تحقق قبل تشغيله مرة أخرى.",
     "agent.typeDifferentResponse": "أو اكتب ردًا مختلفًا...",
     "agent.typeYourMessage": "اكتب رسالتك...",
     "agent.typeYourResponse": "أو اكتب ردًا مختلفًا...",
