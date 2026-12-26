@@ -51,10 +51,12 @@ export type ChartFrameEvent =
     /** A new view replaces the last one. The held URLs that follow are its own. */
     | { type: 'view' }
     | { type: 'held'; url: string }
+    /** The turn of this draw has come: the ones before it are done. */
+    | { type: 'drawing'; id: number }
     | { type: 'drawn'; id: number }
     | { type: 'error'; id: number; message: string }
-    /** The width the chart was drawn with, and its height with its inputs. */
-    | { type: 'size'; width: number; height: number }
+    /** The height of the chart with its inputs. */
+    | { type: 'size'; height: number }
     | { type: 'png'; id: number; data?: ArrayBuffer }
     /** The user clicked a mark with a link. */
     | { type: 'link'; url: string }
@@ -62,7 +64,7 @@ export type ChartFrameEvent =
     | { type: 'escape' };
 
 /** No chart needs more, and a page this long still scrolls. */
-const MAX_FRAME_SIZE = 10_000;
+const MAX_FRAME_HEIGHT = 10_000;
 
 /**
  * A message of the frame, or undefined for one that its code does not send. The frame is there to contain a chart
@@ -70,7 +72,7 @@ const MAX_FRAME_SIZE = 10_000;
  */
 export function readChartFrameEvent(data: unknown): ChartFrameEvent | undefined {
     if (!data || typeof data !== 'object') return undefined;
-    const { type, id, url, message, width, height, data: png } = data as Record<string, unknown>;
+    const { type, id, url, message, height, data: png } = data as Record<string, unknown>;
     switch (type) {
         case 'ready':
         case 'view':
@@ -79,13 +81,14 @@ export function readChartFrameEvent(data: unknown): ChartFrameEvent | undefined 
         case 'held':
         case 'link':
             return typeof url === 'string' ? { type, url } : undefined;
+        case 'drawing':
         case 'drawn':
             return typeof id === 'number' ? { type, id } : undefined;
         case 'error':
             return typeof id === 'number' && typeof message === 'string' ? { type, id, message } : undefined;
         case 'size':
-            return isSize(width) && isSize(height)
-                ? { type, width: Math.min(width, MAX_FRAME_SIZE), height: Math.min(height, MAX_FRAME_SIZE) }
+            return typeof height === 'number' && height >= 0
+                ? { type, height: Math.min(height, MAX_FRAME_HEIGHT) }
                 : undefined;
         case 'png':
             if (typeof id !== 'number') return undefined;
@@ -94,8 +97,6 @@ export function readChartFrameEvent(data: unknown): ChartFrameEvent | undefined 
             return undefined;
     }
 }
-
-const isSize = (value: unknown): value is number => typeof value === 'number' && value >= 0;
 
 /** By its tag, because `instanceof` fails for a buffer that another realm made. */
 const isArrayBuffer = (value: unknown): value is ArrayBuffer =>

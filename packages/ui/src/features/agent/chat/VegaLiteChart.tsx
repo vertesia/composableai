@@ -1123,7 +1123,6 @@ export const VegaLiteChart = memo(
                                 isDarkMode={isDarkMode}
                                 onError={handleError}
                                 onHeldUrl={handleHeldUrl}
-                                fitsChartWidth
                                 onEscape={() => setIsFullscreen(false)}
                             />
                         )}

@@ -26,6 +26,12 @@ import { safeLinkUrl } from './widgetSandboxBridge';
  */
 export const CHART_FRAME_START_TIMEOUT_MS = 15_000;
 
+/**
+ * How long a chart waits for the one it replaces, or for its export, which can wait for data or an image. After that
+ * it gets a new frame: Vega cannot stop a view that is loading, and the old document takes all of it along.
+ */
+export const CHART_FRAME_STUCK_TIMEOUT_MS = 2_000;
+
 export interface ChartFrameHandle {
     /** The chart as a PNG image. */
     toPng(): Promise<Blob>;
@@ -37,8 +43,6 @@ export interface ChartFrameProps {
     /** The accessible name of the frame. */
     title: string;
     isDarkMode: boolean;
-    /** Makes the frame as wide as a chart that is wider than its container, which then has to scroll. */
-    fitsChartWidth?: boolean;
     onError: (message: string) => void;
     /** Reports a URL that waits for the user. Once the user accepted it, a new frame (`key`) loads it. */
     onHeldUrl: (url: string) => void;
@@ -68,6 +72,8 @@ function loadFrameSource(): Promise<string> {
 class ChartFrameConnection {
     private readonly port: MessagePort;
     private lastId = 0;
+    private startedId = 0;
+    private answeredId = 0;
     private readonly pngs = new Map<number, (data: ArrayBuffer | undefined) => void>();
 
     constructor(frame: Window, source: string, fonts: ChartFrameFont[], onEvent: (event: ChartFrameEvent) => void) {
@@ -79,6 +85,8 @@ class ChartFrameConnection {
                 this.pngs.get(event.id)?.(event.data);
                 this.pngs.delete(event.id);
             } else if (event && (!('id' in event) || event.id === this.lastId)) {
+                if (event.type === 'drawing') this.startedId = event.id;
+                else if ('id' in event) this.answeredId = event.id;
                 onEvent(event);
             }
         };
@@ -91,6 +99,20 @@ class ChartFrameConnection {
     draw(request: Omit<Extract<ChartFrameRequest, { type: 'draw' }>, 'type' | 'id'>) {
         this.lastId += 1;
         this.post({ ...request, type: 'draw', id: this.lastId });
+    }
+
+    /** Whether the frame has not answered the last draw. */
+    get isDrawing() {
+        return this.answeredId !== this.lastId;
+    }
+
+    /** Whether the last draw still waits for its turn. */
+    get isWaiting() {
+        return this.startedId !== this.lastId;
+    }
+
+    get isExporting() {
+        return this.pngs.size > 0;
     }
 
     async toPng(): Promise<Blob> {
@@ -126,16 +148,17 @@ function useStable<T>(value: T): T {
  * document it is drawn in: bindings and event sources with a selector, and expressions that read DOM objects. In
  * the frame, that document holds only the chart.
  */
-export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, ref, ...handlers }: ChartFrameProps) {
+export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers }: ChartFrameProps) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
     const { t } = useUITranslation();
     const handlersRef = useRef({ ...handlers, t });
     handlersRef.current = { ...handlers, t };
     // The browser loads the document again when the element moves in the page.
     const [loadCount, setLoadCount] = useState(0);
+    const [frameKey, setFrameKey] = useState(0);
     const [connection, setConnection] = useState<ChartFrameConnection>();
     const [isDrawn, setIsDrawn] = useState(false);
-    const [size, setSize] = useState<{ width: number; height: number }>();
+    const [height, setHeight] = useState<number>();
     // An equal spec in a new object must not draw the chart again, which would reset what the user did in it.
     const stableSpec = useStable(spec);
     // The policy of the document is fixed, so a URL accepted later, in another chart, is still held in this one.
@@ -179,7 +202,7 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, 
                     fail(event.message);
                     break;
                 case 'size':
-                    setSize({ width: event.width, height: event.height });
+                    setHeight(event.height);
                     break;
                 case 'link': {
                     // The browser only opens it after a click, but one anywhere in the page counts. One in the frame
@@ -224,6 +247,7 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, 
 
     useEffect(() => {
         if (!connection || !iframeRef.current) return;
+        const mustWait = connection.isDrawing || connection.isExporting;
         const { color, fontFamily, direction } = getComputedStyle(iframeRef.current);
         connection.draw({
             spec: stableSpec,
@@ -232,6 +256,11 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, 
             locale: { lang: document.documentElement.lang, dir: direction },
             acceptedUrls,
         });
+        if (!mustWait) return;
+        const timer = setTimeout(() => {
+            if (connection.isWaiting) setFrameKey((key) => key + 1);
+        }, CHART_FRAME_STUCK_TIMEOUT_MS);
+        return () => clearTimeout(timer);
     }, [connection, stableSpec, renderer, isDarkMode, acceptedUrls]);
 
     return (
@@ -242,6 +271,7 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, 
                 </output>
             )}
             <iframe
+                key={frameKey}
                 ref={iframeRef}
                 title={title}
                 sandbox={CHART_FRAME_SANDBOX_FLAGS}
@@ -251,8 +281,7 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, fitsChartWidth, 
                 allow=""
                 className={cn('block w-full border-0', !isDrawn && 'invisible')}
                 style={{
-                    height: size?.height,
-                    minWidth: fitsChartWidth ? size?.width : undefined,
+                    height,
                     // A frame is only transparent when its color scheme is the one of its document.
                     colorScheme: 'light',
                 }}

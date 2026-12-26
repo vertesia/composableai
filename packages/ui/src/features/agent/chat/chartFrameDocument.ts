@@ -38,13 +38,13 @@ export function chartWindow(frame: HTMLIFrameElement | null): Window | undefined
 }
 
 /**
- * The HTML of the frame, which `title` names: a document with nothing but a second frame, which draws the chart. A policy does not stop
- * its own document from navigating, and a URL can carry data away. It does decide where the frames in it go: here,
- * nowhere. The inner document inherits the policy.
+ * The HTML of the frame, which `title` names: a document with nothing but a second frame, which draws the chart.
+ * A policy does not stop its own document from navigating, and a URL can carry data away. It does decide where the
+ * frames in it go: here, nowhere. The inner document inherits the policy.
  *
- * Until the user accepts an external URL, its policy allows no request at all. After that
- * it allows any, because an accepted URL can redirect to another host: which URLs load is then up to the checks
- * of vegaExternalContent.ts, which run in the frame.
+ * Until the user accepts an external URL, its policy allows no request at all. After that it allows any, because an
+ * accepted URL can redirect to another host: which URLs load is then up to the checks of vegaExternalContent.ts,
+ * which run in the frame.
  */
 export function buildChartFrameDocument(title: string, allowsRequests: boolean): string {
     const hosts = allowsRequests ? ' https: http:' : '';
@@ -62,7 +62,7 @@ export function buildChartFrameDocument(title: string, allowsRequests: boolean):
         '<!DOCTYPE html>',
         '<html><head><meta charset="utf-8">',
         '<meta name="referrer" content="no-referrer">',
-        '<style>html,body{margin:0;overflow:hidden;background:transparent}canvas,svg{display:block;direction:ltr}</style>',
+        '<style>html{overflow:auto hidden}body{margin:0}canvas,svg{display:block;direction:ltr}</style>',
         `</head><body><div id="root"></div><script>${CHART_FRAME_BOOTSTRAP}</script></body></html>`,
     ].join('\n');
     return [

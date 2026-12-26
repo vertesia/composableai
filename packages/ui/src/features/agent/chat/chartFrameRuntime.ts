@@ -18,13 +18,14 @@ export function runChartFrame(port: MessagePort, root: HTMLElement): void {
     const post = (event: ChartFrameEvent) => port.postMessage(event);
     let result: Result | undefined;
     let latestId = 0;
+    let drawnId = 0;
     let queue = Promise.resolve();
-    /** Aborted when another chart replaces the one that is drawn. */
-    let loading = new AbortController();
 
     const draw = async ({ id, spec, renderer, style, locale, acceptedUrls }: DrawRequest) => {
         // A newer chart is already waiting.
         if (id !== latestId) return;
+        drawnId = id;
+        post({ type: 'drawing', id });
         result?.finalize();
         result = undefined;
         const { colorScheme, ...textStyle } = style;
@@ -32,40 +33,22 @@ export function runChartFrame(port: MessagePort, root: HTMLElement): void {
         Object.assign(doc.documentElement, locale);
         // Not on the document: a frame is only transparent when its color scheme is the one of its document.
         root.style.colorScheme = colorScheme;
-        const { signal } = loading;
-        // Of its own, so that a chart that was replaced while it loaded cannot touch the next one.
-        const container = doc.createElement('div');
-        root.replaceChildren(container);
         acceptUrls(acceptedUrls);
         try {
-            const embedding = embed(container, spec, {
+            result = await embed(root, spec, {
                 actions: false,
                 // The images of a tooltip resolve against the location of the document, here `about:srcdoc`.
                 tooltip: { baseURL: doc.baseURI },
                 ...heldUrlEmbedOptions(vega, renderer, {
                     onHeldUrl: (url) => {
-                        if (!signal.aborted) post({ type: 'held', url });
+                        // Vega can still load data for a chart after the page sent another one.
+                        if (id === latestId) post({ type: 'held', url });
                     },
-                    onNewView: () => {
-                        if (!signal.aborted) post({ type: 'view' });
-                    },
+                    onNewView: () => post({ type: 'view' }),
                     onLink: (url) => post({ type: 'link', url }),
                     onTooltip: () => fitTooltip(doc),
-                    signal,
                 }),
             });
-            // Aborting its requests is not enough: Vega also waits for images.
-            const replaced = new Promise<undefined>((resolve) => {
-                signal.addEventListener('abort', () => resolve(undefined));
-            });
-            result = await Promise.race([embedding, replaced]);
-            if (!result) {
-                embedding.then(
-                    (late) => late.finalize(),
-                    () => {},
-                );
-                return;
-            }
             post({ type: 'drawn', id });
             observeSize();
         } catch (err: unknown) {
@@ -85,10 +68,11 @@ export function runChartFrame(port: MessagePort, root: HTMLElement): void {
         );
     };
 
-    const exportPng = async (id: number) => {
+    const exportPng = async (id: number, chartId: number) => {
         let data: ArrayBuffer | undefined;
         try {
-            const canvas = await result?.view.toCanvas(PNG_SCALE);
+            // The chart the page asked for is skipped when another one came before its turn.
+            const canvas = chartId === drawnId && (await result?.view.toCanvas(PNG_SCALE));
             const blob = await new Promise<Blob | null>((resolve) => {
                 if (canvas) canvas.toBlob(resolve, 'image/png');
                 else resolve(null);
@@ -101,13 +85,9 @@ export function runChartFrame(port: MessagePort, root: HTMLElement): void {
     };
 
     port.onmessage = ({ data }: MessageEvent<ChartFrameRequest>) => {
-        if (data.type === 'draw') {
-            latestId = data.id;
-            // Or the new chart would wait for the data of the one it replaces.
-            loading.abort();
-            loading = new AbortController();
-        }
-        // One at a time: vega-embed draws into the same element.
+        if (data.type === 'draw') latestId = data.id;
+        const chartId = latestId;
+        // One at a time: vega-embed draws into the same element. The page replaces a frame that is stuck.
         queue = queue.then(() => {
             switch (data.type) {
                 case 'fonts':
@@ -115,21 +95,22 @@ export function runChartFrame(port: MessagePort, root: HTMLElement): void {
                 case 'draw':
                     return draw(data);
                 case 'png':
-                    return exportPng(data.id);
+                    return exportPng(data.id, chartId);
             }
         });
     };
 
-    let chartWidth = 0;
     const resizeObserver = new ResizeObserver(() => {
-        post({ type: 'size', width: chartWidth, height: Math.ceil(root.getBoundingClientRect().height) });
+        // The frame scrolls sideways when the chart is wider.
+        const scrollbar = window.innerHeight - doc.documentElement.clientHeight;
+        post({ type: 'size', height: Math.ceil(root.getBoundingClientRect().height + scrollbar) });
     });
     const observeSize = () => {
-        // The root is as wide as the frame, whatever the chart needs, so this is the width of the drawing. Only the
-        // first one: a chart that follows the width of the frame would make it wider without end.
-        chartWidth = Math.ceil(root.querySelector('.marks')?.getBoundingClientRect().width ?? 0);
         resizeObserver.disconnect();
-        resizeObserver.observe(root);
+        // The root can keep its size when the frame gets narrower, or the drawing wider, and a scrollbar appears.
+        for (const element of [doc.documentElement, root, root.querySelector('.marks')]) {
+            if (element) resizeObserver.observe(element);
+        }
     };
 
     doc.addEventListener('keydown', ({ key }) => {

@@ -10,7 +10,13 @@ vi.mock('@vertesia/ui/chart-frame', () => ({ CHART_FRAME_SOURCE: 'the code of th
 
 import { loadFrames, runChartFramesInPage } from '../../../__tests__/chart-frames';
 import { acceptUrls } from '../../../widgets/markdown/externalUrlPolicy';
-import { CHART_FRAME_START_TIMEOUT_MS, ChartFrame, type ChartFrameHandle, type ChartFrameProps } from './ChartFrame';
+import {
+    CHART_FRAME_START_TIMEOUT_MS,
+    CHART_FRAME_STUCK_TIMEOUT_MS,
+    ChartFrame,
+    type ChartFrameHandle,
+    type ChartFrameProps,
+} from './ChartFrame';
 import { buildChartFrameDocument } from './chartFrameDocument';
 import * as chartFrameFonts from './chartFrameFonts';
 import { type ChartFrameEvent, type ChartFrameRequest, readChartFrameEvent } from './chartFrameProtocol';
@@ -65,20 +71,16 @@ describe('a message of a chart frame', () => {
             { type: 'error', message: 'without id' },
             { type: 'held', url: ['https://a.example'] },
             { type: 'link' },
-            { type: 'size', width: '5', height: 5 },
-            { type: 'size', width: Number.NaN, height: 5 },
-            { type: 'size', width: 5, height: -1 },
+            { type: 'size', height: '5' },
+            { type: 'size', height: Number.NaN },
+            { type: 'size', height: -1 },
         ];
         expect(malformed.map(readChartFrameEvent)).toEqual(malformed.map(() => undefined));
         expect(readChartFrameEvent({ type: 'png', id: 1, data: 'text' })).toEqual({ type: 'png', id: 1 });
     });
 
     it('cannot make the page endless', () => {
-        expect(readChartFrameEvent({ type: 'size', width: 5, height: 5e6 })).toEqual({
-            type: 'size',
-            width: 5,
-            height: 10_000,
-        });
+        expect(readChartFrameEvent({ type: 'size', height: 5e6 })).toEqual({ type: 'size', height: 10_000 });
     });
 });
 
@@ -141,6 +143,46 @@ describe('ChartFrame', () => {
         expect(requests[1]).toMatchObject({ type: 'draw', spec: spec(2) });
     });
 
+    it('replaces the frame only when it is stuck with an earlier request', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const ref = createRef<ChartFrameHandle>();
+        const wait = () => act(() => vi.advanceTimersByTimeAsync(CHART_FRAME_STUCK_TIMEOUT_MS));
+        const { rerender } = await renderFrame(props({ ref }));
+        const frame = screen.getByTitle('Sales');
+        const draw = async (value: number, id: number) => {
+            rerender(<ChartFrame {...props({ ref, spec: spec(value) })} />);
+            await waitFor(() => expect(requests.at(-1)).toMatchObject({ type: 'draw', id }));
+        };
+
+        // Its own data can take as long as it needs.
+        await wait();
+        expect(screen.getByTitle('Sales')).toBe(frame);
+
+        // An earlier draw that ends in time.
+        await draw(2, 2);
+        await send({ type: 'drawing', id: 2 });
+        await send({ type: 'drawn', id: 2 });
+        await wait();
+        expect(screen.getByTitle('Sales')).toBe(frame);
+
+        // Its own data again, once the earlier draw is out of the way.
+        await draw(3, 3);
+        await draw(4, 4);
+        await send({ type: 'drawing', id: 4 });
+        await wait();
+        expect(screen.getByTitle('Sales')).toBe(frame);
+        await send({ type: 'drawn', id: 4 });
+
+        // An export that does not end.
+        const png = ref.current?.toPng();
+        const failure = expect(png).rejects.toThrow('could not be exported');
+        await draw(5, 5);
+        await wait();
+        expect(screen.getByTitle('Sales')).not.toBe(frame);
+        await failure;
+        await waitFor(() => expect(requests.at(-1)).toMatchObject({ type: 'draw', id: 1, spec: spec(5) }));
+    });
+
     it('ignores an error about a spec that was replaced', async () => {
         const onError = vi.fn();
         const { rerender } = await renderFrame(props({ onError }));
@@ -153,14 +195,10 @@ describe('ChartFrame', () => {
         expect(onError.mock.calls).toEqual([['new']]);
     });
 
-    it('takes the height of its chart, and its width only where the container scrolls', async () => {
-        const { rerender } = await renderFrame(props());
-        await send({ type: 'size', width: 640, height: 480 });
-        const { style } = screen.getByTitle('Sales');
-        await waitFor(() => expect(style.height).toBe('480px'));
-        expect(style.minWidth).toBe('');
-        rerender(<ChartFrame {...props({ fitsChartWidth: true })} />);
-        expect(style.minWidth).toBe('640px');
+    it('takes the height of its chart', async () => {
+        await renderFrame(props());
+        await send({ type: 'size', height: 480 });
+        await waitFor(() => expect(screen.getByTitle('Sales').style.height).toBe('480px'));
     });
 
     it('opens a link in a new tab, and only a web link', async () => {
@@ -307,10 +345,9 @@ describe('VegaLiteChart in its frame', () => {
         </I18nProvider>
     );
 
-    it('does not wait for the data of a chart that was replaced', async () => {
-        vi.spyOn(console, 'warn').mockImplementation(() => {});
-        // Never answers, not even when it is aborted, like the image of a mark.
-        const fetch = vi.fn((_url: string, _init: RequestInit) => new Promise(() => {}));
+    it('gives a new frame to a chart whose predecessor is stuck', async () => {
+        // Never answers, like a server that is down.
+        const fetch = vi.fn(() => new Promise(() => {}));
         vi.stubGlobal('fetch', fetch);
         onTestFinished(() => {
             vi.unstubAllGlobals();
@@ -319,9 +356,12 @@ describe('VegaLiteChart in its frame', () => {
             chart({ data: { url: `${window.location.origin}/slow.json` }, mark: 'point' }),
         );
         await waitFor(() => expect(fetch).toHaveBeenCalled(), { timeout: 10_000 });
+        const stuck = screen.getByTitle('Sales');
         rerender(chart({ data: { values: [{ a: 1 }] }, mark: 'bar', encoding: { x: { field: 'a' } } }));
-        await waitFor(() => expect(container.querySelector('.mark-rect.role-mark path')).not.toBeNull());
-        expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true);
+        await waitFor(() => expect(container.querySelector('.mark-rect.role-mark path')).not.toBeNull(), {
+            timeout: 2 * CHART_FRAME_STUCK_TIMEOUT_MS,
+        });
+        expect(screen.getByTitle('Sales')).not.toBe(stuck);
     });
 
     it('shows the error of a spec that Vega cannot draw', async () => {
