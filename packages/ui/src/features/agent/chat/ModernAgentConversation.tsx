@@ -86,8 +86,10 @@ import type { MessageItemClassNames } from './ModernAgentOutput/MessageItem';
 import {
     clearRequestInputIdAnsweredForSession,
     getPendingRequestInputMessage,
-    getRequestInputResolutionKey,
+    getRequestInputId,
+    getRequestInputMessageKey,
     getRequestInputResponseIdFromMetadata,
+    getRequestInputSessionId,
     isRequestInputAnsweredForSession,
     markRequestInputIdAnsweredForSession,
 } from './ModernAgentOutput/requestInputMessages';
@@ -2036,7 +2038,7 @@ function ModernAgentConversationInner({
         const answeredRequestInputKeys = new Set<string>();
         for (const message of displayedMessages) {
             if (isRequestInputAnsweredForSession(agentRunId, message)) {
-                answeredRequestInputKeys.add(getRequestInputResolutionKey(message));
+                answeredRequestInputKeys.add(getRequestInputMessageKey(message));
             }
         }
         return getPendingRequestInputMessage(displayedMessages, 'main', answeredRequestInputKeys);
@@ -2562,8 +2564,12 @@ function ModernAgentConversationInner({
                 clearProcessingFiles();
             };
 
-            if (requestInputId) {
-                markRequestInputIdAnsweredForSession(agentRunId, requestInputId);
+            const answeredSessionId =
+                pendingRequestInputMessage && getRequestInputId(pendingRequestInputMessage) === requestInputId
+                    ? getRequestInputSessionId(pendingRequestInputMessage)
+                    : requestInputId;
+            if (answeredSessionId) {
+                markRequestInputIdAnsweredForSession(agentRunId, answeredSessionId);
             }
             const deliver = (async () => {
                 await waitForPendingToolApprovalModeChange();
@@ -2573,8 +2579,8 @@ function ModernAgentConversationInner({
 
             deliver
                 .catch((err) => {
-                    if (requestInputId) {
-                        clearRequestInputIdAnsweredForSession(agentRunId, requestInputId);
+                    if (answeredSessionId) {
+                        clearRequestInputIdAnsweredForSession(agentRunId, answeredSessionId);
                     }
                     updateOptimisticMessageStatus(messageId, 'failed');
                     toast({
@@ -2598,6 +2604,7 @@ function ModernAgentConversationInner({
             onAttachmentsSent,
             clearProcessingFiles,
             signalContinuingRun,
+            pendingRequestInputMessage,
             addOptimisticMessage,
             updateOptimisticMessageStatus,
             t,

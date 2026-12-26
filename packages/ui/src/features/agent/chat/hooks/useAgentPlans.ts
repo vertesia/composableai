@@ -1,4 +1,10 @@
-import { type AgentMessage, AgentMessageType, type Plan } from '@vertesia/common';
+import {
+    type AgentMessage,
+    AgentMessageType,
+    closedAgentRequestId,
+    type Plan,
+    trackAgentConversation,
+} from '@vertesia/common';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getWorkstreamId } from '../ModernAgentOutput/utils.js';
 
@@ -77,7 +83,12 @@ export function useAgentPlans(
             } else if (interactive) {
                 setShowInput(true);
             } else {
-                setShowInput(lastMessage.type === AgentMessageType.REQUEST_INPUT);
+                // One prompt can close, or be answered, while another still waits for its answer.
+                const stillAsks =
+                    (lastMessage.type === AgentMessageType.QUESTION ||
+                        closedAgentRequestId(lastMessage) !== undefined) &&
+                    trackAgentConversation(msgs).state === 'waiting_for_answer';
+                setShowInput(lastMessage.type === AgentMessageType.REQUEST_INPUT || stillAsks);
             }
         },
         [interactive],

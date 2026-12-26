@@ -1,4 +1,4 @@
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { AgentConversationTracker, type AgentMessage, AgentMessageType } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import { conversationStateLine, followConversation, readConversationMessages } from './conversation.js';
 
@@ -41,7 +41,7 @@ describe('followConversation', () => {
         const said: string[] = [];
         const result = await followConversation(agents, RUN, {
             since: 4000,
-            state: 'working',
+            conversation: new AgentConversationTracker('working'),
             deadline: Date.now() + 10_000,
             pollIntervalMs: 0,
             onEntry: (entry) => said.push(entry.text),
@@ -59,7 +59,7 @@ describe('followConversation', () => {
         const agents = feed([[echo]]);
         const result = await followConversation(agents, RUN, {
             since: 6000,
-            state: 'waiting_for_budget',
+            conversation: new AgentConversationTracker('waiting_for_budget'),
             sent: { clientMessageId: 'client-1', text: 'Please continue.' },
             deadline: Date.now() + 10_000,
             pollIntervalMs: 0,
@@ -83,7 +83,7 @@ describe('followConversation', () => {
         } as AgentMessage;
         const result = await followConversation(feed([[paused, echo]]), RUN, {
             since: 6000,
-            state: 'working',
+            conversation: new AgentConversationTracker('working'),
             sent: { clientMessageId: 'client-1', text: 'Please continue.' },
             deadline: Date.now() + 10_000,
             pollIntervalMs: 0,
@@ -99,7 +99,7 @@ describe('followConversation', () => {
         const said: string[] = [];
         await followConversation(agents, RUN, {
             since: 4000,
-            state: 'working',
+            conversation: new AgentConversationTracker('working'),
             deadline: Date.now() + 10_000,
             pollIntervalMs: 0,
             onEntry: (entry) => said.push(entry.text),
@@ -120,7 +120,7 @@ describe('followConversation', () => {
         };
         const result = await followConversation(agents, RUN, {
             since: 4000,
-            state: 'working',
+            conversation: new AgentConversationTracker('working'),
             deadline: Date.now() - 1,
             onEntry: () => undefined,
         });
