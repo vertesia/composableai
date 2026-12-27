@@ -54,6 +54,7 @@
     "agent.canceled": "İptal edildi",
     "agent.canceling": "İptal ediliyor",
     "agent.cancelWorkflow": "İş akışını iptal et",
+    "agent.chartDidNotStart": "Grafik başlatılamadı",
     "agent.clickToCompactNow": "Şimdi sıkıştırmak için tıkla.",
     "agent.clickToEnlarge": "Büyütmek için tıklayın",
     "agent.cloneConversation": "Konuşmayı klonla",

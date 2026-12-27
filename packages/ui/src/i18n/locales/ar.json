@@ -58,6 +58,7 @@
     "agent.canceled": "تم الإلغاء",
     "agent.canceling": "جار الإلغاء",
     "agent.cancelWorkflow": "إلغاء سير العمل",
+    "agent.chartDidNotStart": "لم يبدأ المخطط",
     "agent.clickToCompactNow": "انقر للضغط الآن.",
     "agent.clickToEnlarge": "انقر للتكبير",
     "agent.cloneConversation": "استنساخ المحادثة",

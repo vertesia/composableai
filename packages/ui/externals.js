@@ -64,7 +64,6 @@ export const EXTERNALS = [
     '@floating-ui/react',
     'json-schema',
     'react-resizable-panels',
-    'react-vega',
     'vega',
     'vega-embed',
     'vega-lite',

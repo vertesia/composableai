@@ -54,6 +54,7 @@
     "agent.canceled": "已取消",
     "agent.canceling": "正在取消",
     "agent.cancelWorkflow": "取消工作流程",
+    "agent.chartDidNotStart": "圖表未能啟動",
     "agent.clickToCompactNow": "點擊立即壓縮。",
     "agent.clickToEnlarge": "點擊放大",
     "agent.cloneConversation": "複製對話",

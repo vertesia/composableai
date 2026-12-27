@@ -55,6 +55,7 @@
     "agent.canceled": "Cancelado",
     "agent.canceling": "Cancelando",
     "agent.cancelWorkflow": "Cancelar flujo de trabajo",
+    "agent.chartDidNotStart": "El gráfico no se inició",
     "agent.clickToCompactNow": "Haz clic para compactar ahora.",
     "agent.clickToEnlarge": "Clic para ampliar",
     "agent.cloneConversation": "Clonar conversación",

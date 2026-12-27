@@ -54,6 +54,7 @@
     "agent.canceled": "Abgebrochen",
     "agent.canceling": "Wird abgebrochen",
     "agent.cancelWorkflow": "Workflow abbrechen",
+    "agent.chartDidNotStart": "Das Diagramm wurde nicht gestartet",
     "agent.clickToCompactNow": "Jetzt komprimieren.",
     "agent.clickToEnlarge": "Zum Vergrößern klicken",
     "agent.cloneConversation": "Konversation klonen",

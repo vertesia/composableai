@@ -65,6 +65,7 @@
     "agent.changeRuler": "Change ruler",
     "agent.changedRegion": "Change near line {{line}}",
     "agent.changesSentToAgent": "Changes sent to agent",
+    "agent.chartDidNotStart": "The chart did not start",
     "agent.clickToCompactNow": "Click to compact now.",
     "agent.clickToEnlarge": "Click to enlarge",
     "agent.cloneConversation": "Clone Conversation",
