@@ -19,6 +19,8 @@ export interface FusionFragmentProviderProps {
     ChartComponent?: React.ComponentType<ChartComponentProps>;
     /** Artifact run ID for resolving artifact references */
     artifactRunId?: string;
+    /** Language numbers and dates are written in, as a BCP 47 tag (default: "en-US") */
+    locale?: string;
     /** Children components */
     children: ReactNode;
 }
@@ -45,11 +47,12 @@ export function FusionFragmentProvider({
     sendMessage,
     ChartComponent,
     artifactRunId,
+    locale,
     children,
 }: FusionFragmentProviderProps): ReactElement {
     const value = useMemo<FusionFragmentContextValue>(
-        () => ({ data, onUpdate, sendMessage, ChartComponent, artifactRunId }),
-        [data, onUpdate, sendMessage, ChartComponent, artifactRunId],
+        () => ({ data, onUpdate, sendMessage, ChartComponent, artifactRunId, locale }),
+        [data, onUpdate, sendMessage, ChartComponent, artifactRunId, locale],
     );
 
     return <FusionFragmentContext.Provider value={value}>{children}</FusionFragmentContext.Provider>;

@@ -84,6 +84,7 @@ interface FieldTemplate {
   highlight?: 'success' | 'warning' | 'error' | 'info';
   tooltip?: string;
   decimals?: number;       // For number/currency/percent
+  percentScale?: 'fraction' | 'percent'; // What 0.5 means with the percent format: 50% or 0.5%
   currency?: string;       // For currency format
 }
 ```
