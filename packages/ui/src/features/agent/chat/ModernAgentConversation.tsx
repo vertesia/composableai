@@ -1416,13 +1416,20 @@ function ModernAgentConversationInner({
         updateDocumentTitle,
     } = useDocumentPanel(messages);
 
-    const lastMainMessage = useMemo(() => {
-        return conversationMessages.findLast((message) => {
-            if (getWorkstreamId(message) !== 'main' || isUnsentMessage(message)) return false;
+    const { lastMainMessage, lastRunMessage } = useMemo(() => {
+        const mainMessages = conversationMessages.filter((message) => {
+            if (getWorkstreamId(message) !== 'main') return false;
             // The end of a child process run is also posted on the main workstream.
             const isEnd = message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
             return !isEnd || endsAgentRun(message, agentRunId);
         });
+        return {
+            lastMainMessage: mainMessages.at(-1),
+            // Neither a message that could not be sent nor the reader's own edit of an artifact changes how the run ended.
+            lastRunMessage: mainMessages.findLast(
+                (message) => !isUnsentMessage(message) && !isPassiveArtifactUpdate(message),
+            ),
+        };
     }, [conversationMessages, agentRunId]);
 
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
@@ -1456,12 +1463,13 @@ function ModernAgentConversationInner({
         [effectiveWorkflowStatus, agentRunStatus],
     );
     // A run that stopped short of its goal, at its step limit for example, posts a COMPLETE message that says so, and
-    // its status is COMPLETED. It is shown as failed, but it is no dead end: the next message continues it.
+    // its status is COMPLETED. It is shown as failed, but it is no dead end: the next message continues it. When that
+    // message restarted the run but could not be sent, the run is no longer the one that failed.
     const isCompletedInFailure =
         !isFailed &&
-        lastMainMessage?.type === AgentMessageType.COMPLETE &&
-        endsAgentRun(lastMainMessage, agentRunId) &&
-        getMessageOutcome(lastMainMessage) === 'failed';
+        isWorkflowTerminal &&
+        lastRunMessage?.type === AgentMessageType.COMPLETE &&
+        getMessageOutcome(lastRunMessage) === 'failed';
     // Answering a pending question or tool approval, or restarting the run, needs workflow_run on the
     // server. A read-only viewer (auditor, support) still sees the question, but not the controls it
     // could never use. Hosts without a permissions provider keep the controls: the server remains the

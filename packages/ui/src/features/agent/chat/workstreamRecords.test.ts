@@ -216,10 +216,13 @@ describe('mergeWorkstreamQuery', () => {
             message({ type: AgentMessageType.COMPLETE, workstream_id: 'research', details: { outcome: 'failed' } }),
         );
         const merge = (answer: ReturnType<typeof finished>) =>
-            statuses(mergeWorkstreamQuery(failed, { running: [], completed: [answer], known: [] }));
+            mergeWorkstreamQuery(failed, { running: [], completed: [answer], known: [] })[0];
 
-        expect(merge(finished())).toEqual([['launch-research', 'failed']]);
-        expect(merge(finished({ resume_count: 1 }))).toEqual([['launch-research', 'completed']]);
+        expect(merge(finished())).toMatchObject({ status: 'failed', completed_in_failure: true });
+        expect(merge(finished({ resume_count: 1 }))).toMatchObject({
+            status: 'completed',
+            completed_in_failure: false,
+        });
     });
 
     it('does not let an older answer change what later messages told', () => {

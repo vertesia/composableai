@@ -792,6 +792,13 @@ describe('ModernAgentConversation send handling', () => {
                 },
             },
             {
+                later: 'an edit of an artifact by the reader',
+                message: {
+                    ...createMessage(AgentMessageType.UPDATE, 'Artifact updated'),
+                    details: { event_class: 'artifact_updated' },
+                },
+            },
+            {
                 later: 'the end of a child process run',
                 message: {
                     ...createMessage(AgentMessageType.COMPLETE, 'process end'),
@@ -805,6 +812,20 @@ describe('ModernAgentConversation send handling', () => {
 
             // Inside the composer, which covers what is around it on narrow screens.
             expect(within(screen.getByTestId('composer-notice')).getByText(reason)).not.toBeNull();
+        });
+
+        it('no longer says so when a message that could not be sent has restarted the run', () => {
+            mockFailedCompletion('RUNNING', {
+                ...createMessage(AgentMessageType.QUESTION, 'go on'),
+                details: { _optimistic: true, _deliveryStatus: 'failed' },
+            });
+
+            renderConversation({ hideMessageInput: false, onRestart: vi.fn() });
+
+            expect(screen.getByTestId('composer-notice').textContent).toBe('');
+            // The next message goes to the running run instead of restarting it again.
+            fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+            expect(mocks.restart).not.toHaveBeenCalled();
         });
 
         it('shows no composer when the stored status is FAILED', () => {
