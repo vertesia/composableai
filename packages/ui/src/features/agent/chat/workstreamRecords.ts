@@ -124,7 +124,16 @@ class WorkstreamFold {
  */
 function applyLifecycleMessage(record: WorkstreamRecord, message: AgentMessage, timestamp: number): boolean {
     const details = message.details ?? {};
-    const resumeCount = getNumber(details.resume_count) ?? 0;
+    let resumeCount = getNumber(details.resume_count);
+    if (resumeCount === undefined && details.workstream_event === 'completed') {
+        // An older worker does not count resumes, but names the run that ended.
+        const runId = getString(details.child_workflow_run_id);
+        if (runId && record.child_workflow_run_id) {
+            if (runId !== record.child_workflow_run_id) return false;
+            resumeCount = record.resume_count;
+        }
+    }
+    resumeCount ??= 0;
     if (resumeCount < record.resume_count) return false;
 
     const isLaunch = details.workstream_event === 'launched';
@@ -268,12 +277,14 @@ export function mergeWorkstreamQuery(
 ): WorkstreamInfo[] {
     const merged = [...workstreams];
     for (const entry of completed) {
-        const info = completedEntryToInfo(entry);
-        // An older worker does not tell which run of a resumed workstream ended: it is the one known when it was asked.
-        info.child_workflow_run_id ??= known.find((ws) => ws.launch_id === entry.launch_id)?.child_workflow_run_id;
-        mergeWorkstreamInfo(merged, info);
+        // An older worker does not tell which run ended: it is the one known when it was asked.
+        const runId =
+            entry.child_workflow_run_id ?? known.find((ws) => ws.launch_id === entry.launch_id)?.child_workflow_run_id;
+        mergeWorkstreamInfo(merged, completedEntryToInfo(entry), runId);
     }
-    for (const entry of running) mergeWorkstreamInfo(merged, activeEntryToInfo(entry));
+    for (const entry of running) {
+        mergeWorkstreamInfo(merged, activeEntryToInfo(entry), entry.child_workflow_run_id);
+    }
     return merged;
 }
 
@@ -320,7 +331,7 @@ function completedEntryToInfo(ws: CompletedWorkstreamEntry): WorkstreamInfo {
     };
 }
 
-function mergeWorkstreamInfo(workstreams: WorkstreamInfo[], next: WorkstreamInfo): void {
+function mergeWorkstreamInfo(workstreams: WorkstreamInfo[], next: WorkstreamInfo, runId: string | undefined): void {
     let index = workstreams.findIndex((ws) => ws.launch_id === next.launch_id);
     if (index < 0) {
         index = workstreams.findIndex(
@@ -328,26 +339,33 @@ function mergeWorkstreamInfo(workstreams: WorkstreamInfo[], next: WorkstreamInfo
         );
     }
     if (index < 0) workstreams.push(next);
-    else workstreams[index] = mergeEntry(workstreams[index], next);
+    else workstreams[index] = mergeEntry(workstreams[index], next, runId);
 }
 
 /**
- * Whether the answer tells the end of another run than the one the messages show open. Only for a launch of an older
- * worker, which does not count resumes: it stays open, so the run is asked again.
+ * How many resumes the answer is ahead of the messages, or undefined when it is about another run than theirs. `runId`
+ * can be inferred, so it is only compared, never shown.
  */
-function endsAnotherRun(existing: WorkstreamInfo, next: WorkstreamInfo): boolean {
-    return (
+function getResumeDelta(existing: WorkstreamInfo, next: WorkstreamInfo, runId: string | undefined): number | undefined {
+    const existingCount = existing.resume_count ?? 0;
+    if (next.resume_count !== undefined) return next.resume_count - existingCount;
+    // Without a count, only the run ID tells a resumed run from the one before it.
+    if (existing.child_workflow_run_id && runId) return existing.child_workflow_run_id === runId ? 0 : undefined;
+    // An end of an unknown run does not close a launch that is polled: the next answer tells.
+    if (
+        existing.child_workflow_run_id &&
         existing.end_reporting === 'late' &&
-        existing.child_workflow_run_id !== undefined &&
-        existing.child_workflow_run_id !== next.child_workflow_run_id &&
         isActiveWorkstreamStatus(existing.status) &&
         !isActiveWorkstreamStatus(next.status)
-    );
+    ) {
+        return undefined;
+    }
+    return -existingCount;
 }
 
-function mergeEntry(existing: WorkstreamInfo, next: WorkstreamInfo): WorkstreamInfo {
-    const resumeDelta = (next.resume_count ?? 0) - (existing.resume_count ?? 0);
-    if (resumeDelta < 0 || (resumeDelta === 0 && endsAnotherRun(existing, next))) return existing;
+function mergeEntry(existing: WorkstreamInfo, next: WorkstreamInfo, runId: string | undefined): WorkstreamInfo {
+    const resumeDelta = getResumeDelta(existing, next, runId);
+    if (resumeDelta === undefined || resumeDelta < 0) return existing;
 
     const known = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
     const merged: WorkstreamInfo = { ...existing, ...known };

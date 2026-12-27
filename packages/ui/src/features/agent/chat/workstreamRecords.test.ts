@@ -114,6 +114,24 @@ describe('deriveWorkstreamsFromMessages', () => {
         expect(statuses(relaunched)).toEqual([['launch-research', 'running']]);
     });
 
+    it('takes the end of a resumed run from an older worker, which names the run but does not count resumes', () => {
+        const messages = [
+            event('launched', { child_workflow_run_id: 'child-run-1' }),
+            event('launched', { child_workflow_run_id: 'child-run-2', resume_count: 1 }),
+        ];
+        const end = (details: Record<string, unknown>) => event('completed', { status: 'failed', ...details });
+        expect(statuses(derive(...messages, end({ child_workflow_run_id: 'child-run-2' })))).toEqual([
+            ['launch-research', 'failed'],
+        ]);
+        for (const stale of [
+            { child_workflow_run_id: 'child-run-1' },
+            { child_workflow_run_id: 'child-run-1', resume_count: 0 },
+            {},
+        ]) {
+            expect(statuses(derive(...messages, end(stale)))).toEqual([['launch-research', 'running']]);
+        }
+    });
+
     it('keeps a failed launch apart from a running workstream with the same ID', () => {
         const workstreams = derive(
             event('launched'),
@@ -187,6 +205,57 @@ describe('mergeWorkstreamQuery', () => {
         expect(statuses(mergeWorkstreamQuery(resumed, { running: [], completed: [finished()], known: [] }))).toEqual([
             ['launch-research', 'running'],
         ]);
+    });
+
+    describe('when the workstream was resumed', () => {
+        const first = event('launched', { child_workflow_run_id: 'child-run-1' });
+        const resume = (details: Record<string, unknown> = {}) =>
+            event('launched', { child_workflow_run_id: 'child-run-2', resume_count: 1, ...details });
+        const end = event('completed', {
+            status: 'completed',
+            child_workflow_run_id: 'child-run-2',
+            resume_count: 1,
+        });
+
+        it('never shows the run that was known when the run was asked as the one that ended', () => {
+            const answer = { running: [], completed: [finished({ resume_count: 1 })], known: derive(first) };
+            for (const messages of [
+                [first, resume()],
+                [first, resume(), end],
+            ]) {
+                expect(mergeWorkstreamQuery(derive(...messages), answer)).toMatchObject([
+                    { status: 'completed', child_workflow_run_id: 'child-run-2', resume_count: 1 },
+                ]);
+            }
+        });
+
+        it('keeps the end the messages told over a late answer about the run before it', () => {
+            const legacy = { reports_end: undefined, resume_count: undefined };
+            const legacyFirst = event('launched', { ...legacy, child_workflow_run_id: 'child-run-1' });
+            const legacyEnd = event('completed', { status: 'completed', child_workflow_run_id: 'child-run-2' });
+            const answer = {
+                running: [],
+                completed: [{ ...finished(), status: 'failed' as const }],
+                known: derive(legacyFirst),
+            };
+            expect(mergeWorkstreamQuery(derive(legacyFirst, resume(legacy), legacyEnd), answer)).toMatchObject([
+                { status: 'completed', child_workflow_run_id: 'child-run-2' },
+            ]);
+        });
+
+        it.each([true, undefined])(
+            'takes its end from an older worker (launch with reports_end: %s)',
+            (reports_end) => {
+                const resumed = derive(first, resume({ reports_end }));
+                const answer = { running: [], completed: [finished()] };
+                const ended = mergeWorkstreamQuery(resumed, { ...answer, known: resumed });
+                expect(statuses(ended)).toEqual([['launch-research', 'completed']]);
+                expect(needsWorkstreamPolling(ended)).toBe(false);
+
+                const stale = mergeWorkstreamQuery(resumed, { ...answer, known: derive(first) });
+                expect(statuses(stale)).toEqual([['launch-research', 'running']]);
+            },
+        );
     });
 
     it('takes a resume the messages have not told yet', () => {
