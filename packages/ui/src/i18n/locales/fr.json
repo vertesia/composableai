@@ -183,6 +183,7 @@
     "agent.onlySystemArtifacts": "Cette exécution ne contient que des fichiers système. Activez « Fichiers système » pour les afficher.",
     "agent.openDocument": "Ouvrir le document",
     "agent.openInNewTab": "Ouvrir dans un nouvel onglet",
+    "agent.openWorkstream": "Ouvrir {{workstream}}",
     "agent.panelRenderError": "{{name}} n'a pas pu être affiché",
     "agent.panelRenderErrorDescription": "Le reste de la vue de l'agent reste disponible.",
     "agent.parallelWorkDescription": "Des tâches parallèles s’exécutent en même temps que cette conversation.",
