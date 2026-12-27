@@ -1700,12 +1700,16 @@ export const AgentMessageDetailsSchema = z
     })
     .meta({ id: 'AgentMessageDetails' });
 
-/** The details a producer posts: the same fields, with any `event.type`. */
+/** The details a producer posts: the same fields, with any `event.type` and any `outcome`. */
 export const PostAgentRunUpdateDetailsSchema = AgentMessageDetailsSchema.extend({
     event: z
         .looseObject({ type: z.string().min(1) })
         .optional()
         .meta({ description: 'What the message means; see `AgentMessageEvent` for the known types.' }),
+    outcome: z
+        .string()
+        .optional()
+        .meta({ description: 'How the turn or the run ended; see `AgentMessageOutcome` for the known values.' }),
 }).meta({ id: 'PostAgentRunUpdateDetails', description: 'Details of a message posted to the stream of an agent run.' });
 
 export const CompactMessageSchema = z

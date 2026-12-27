@@ -544,6 +544,19 @@ describe('agent message events', () => {
         expect(post({ anything: 1 }).valid).toBe(false);
     });
 
+    it('accepts any outcome on a posted message, and publishes the known ones on those it returns', () => {
+        const posted = (outcome: unknown) =>
+            validateApiRequest('PostAgentRunUpdatePayload', { type: 2, message: 'Done', details: { outcome } });
+        expect(posted('failed').valid).toBe(true);
+        expect(posted('future_outcome').valid).toBe(true);
+        expect(posted(1).valid).toBe(false);
+
+        const returned = (outcome: string) =>
+            validateApiResponse('AgentRunUpdatesResponse', { messages: [{ t: 2, m: 'Done', ts: 1, d: { outcome } }] });
+        expect(returned('failed').valid).toBe(true);
+        expect(returned('future_outcome').valid).toBe(false);
+    });
+
     it('publishes the known events on the messages it returns, open to new fields', () => {
         const returned = (event: unknown) =>
             validateApiResponse('AgentRunUpdatesResponse', {

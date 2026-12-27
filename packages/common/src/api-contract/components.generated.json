@@ -39477,8 +39477,8 @@
         "description": "Why the run posted this status, such as `user_stopped` or `awaiting_budget`."
       },
       "outcome": {
-        "$ref": "#/components/schemas/AgentMessageOutcome",
-        "description": "How it ended. On IDLE and REQUEST_INPUT it describes the turn; on COMPLETE and TERMINATED, the run. Absent means unknown, not success."
+        "type": "string",
+        "description": "How the turn or the run ended; see `AgentMessageOutcome` for the known values."
       },
       "error_code": {
         "type": "string",

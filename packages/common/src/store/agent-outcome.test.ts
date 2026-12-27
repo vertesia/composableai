@@ -56,6 +56,8 @@ describe('getMessageOutcome', () => {
         const details = { outcome: 'paused' } as unknown as AgentMessageDetails;
         expect(outcome(AgentMessageType.IDLE, details)).toBeUndefined();
         expect(outcome(AgentMessageType.REQUEST_INPUT, details)).toBe('interrupted');
+        expect(outcome(AgentMessageType.TERMINATED, details)).toBeUndefined();
+        expect(outcome(AgentMessageType.COMPLETE, { ...details, end_conversation_status: 'failure' })).toBe('failed');
     });
 });
 
