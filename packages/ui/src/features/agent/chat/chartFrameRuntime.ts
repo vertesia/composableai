@@ -33,6 +33,8 @@ export function runChartFrame(port: MessagePort, root: HTMLElement): void {
         Object.assign(doc.documentElement, locale);
         // Not on the document: a frame is only transparent when its color scheme is the one of its document.
         root.style.colorScheme = colorScheme;
+        // The alignment places the chart, not the text of its inputs.
+        root.style.textAlign = 'start';
         acceptUrls(acceptedUrls);
         try {
             result = await embed(root, spec, {

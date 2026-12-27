@@ -10,6 +10,8 @@ export interface ChartFrameStyle {
     colorScheme: 'light' | 'dark';
     color: string;
     fontFamily: string;
+    /** Places a chart that is narrower than the frame. */
+    textAlign: string;
 }
 
 /** The language of the page and its direction, which the inputs of the chart follow. */

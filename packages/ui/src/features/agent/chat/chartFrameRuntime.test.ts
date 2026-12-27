@@ -29,7 +29,7 @@ function startFrame() {
             id,
             spec,
             renderer: 'svg',
-            style: { colorScheme: 'light', color: 'black', fontFamily: 'serif' },
+            style: { colorScheme: 'light', color: 'black', fontFamily: 'serif', textAlign: 'start' },
             locale: { lang: 'en', dir: 'ltr' },
             acceptedUrls: [],
         });
