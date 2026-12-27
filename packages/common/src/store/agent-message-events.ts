@@ -27,6 +27,7 @@ export type ToolFailedEvent = Wire.ToolFailedEvent;
 export type PlanUpdatedEvent = Wire.PlanUpdatedEvent;
 export type BatchProgressEvent = Wire.BatchProgressEvent;
 export type FilesUpdatedEvent = Wire.FilesUpdatedEvent;
+export type WorkstreamCancelingEvent = Wire.WorkstreamCancelingEvent;
 export type PostAgentRunUpdateDetails = Wire.PostAgentRunUpdateDetails;
 
 type EventMessage = Pick<AgentMessage, 'type' | 'details'>;
@@ -59,6 +60,7 @@ const EVENT_CHECKS: Record<AgentMessageEventType, (event: Fields) => boolean> = 
     'plan.updated': (event) => Array.isArray(event.plan),
     'batch.progress': (event) => hasTexts('batch_id', 'tool_name')(event) && Array.isArray(event.items),
     'files.updated': (event) => hasTexts('batch_id')(event) && Array.isArray(event.files),
+    'workstream.canceling': hasTexts('launch_id', 'workstream_id'),
 };
 
 /** What the message means, or undefined when it carries only text or an event type this version does not know. */
