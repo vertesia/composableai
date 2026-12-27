@@ -260,6 +260,338 @@
       "classes"
     ]
   },
+  "OntologyMode": {
+    "type": "string",
+    "enum": [
+      "onboarding",
+      "ongoing",
+      "paused"
+    ],
+    "description": "onboarding applies safe discoveries on its own, ongoing only queues proposals, paused does neither. Nothing runs in any mode while curation is disabled."
+  },
+  "SensitivityLevelDefinition": {
+    "type": "object",
+    "properties": {
+      "level": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "key": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+      },
+      "label": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 1000
+      }
+    },
+    "required": [
+      "level",
+      "key",
+      "label",
+      "description"
+    ],
+    "additionalProperties": false
+  },
+  "CompartmentDefinition": {
+    "type": "object",
+    "properties": {
+      "slug": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
+      },
+      "label": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 1000
+      },
+      "aliases": {
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      }
+    },
+    "required": [
+      "slug",
+      "label",
+      "description"
+    ],
+    "additionalProperties": false
+  },
+  "OntologyKnownValue": {
+    "type": "object",
+    "properties": {
+      "value": {
+        "type": "string"
+      },
+      "count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      }
+    },
+    "required": [
+      "value",
+      "count"
+    ],
+    "additionalProperties": false
+  },
+  "OntologyFieldKnownValues": {
+    "type": "object",
+    "properties": {
+      "field": {
+        "type": "string"
+      },
+      "cardinality": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "values": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologyKnownValue"
+        }
+      }
+    },
+    "required": [
+      "field",
+      "cardinality",
+      "values"
+    ],
+    "additionalProperties": false
+  },
+  "OntologyKnownValuesQuery": {
+    "type": "object",
+    "properties": {
+      "type_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "Content type to read the field values of. Omit it to read the project compartments only."
+      },
+      "max_sensitivity": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100,
+        "description": "Read values from documents classified at this sensitivity level or below. Documents not yet classified are left out, unless include_unclassified is true."
+      },
+      "include_unclassified": {
+        "type": "boolean",
+        "description": "With max_sensitivity, also read values from documents not yet classified."
+      },
+      "compartments": {
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": "Read values only from documents without compartments, or whose compartments include all of these: the ones every reader of a document with these compartments may read too. Passing an empty array through @vertesia/client maps to exclude_compartments=true so compartmented documents are excluded."
+      },
+      "exclude_compartments": {
+        "type": "boolean",
+        "description": "Leave out every document that has a compartment."
+      }
+    },
+    "additionalProperties": false
+  },
+  "OntologyKnownValuesResponse": {
+    "type": "object",
+    "properties": {
+      "type_id": {
+        "type": "string"
+      },
+      "type_name": {
+        "type": "string"
+      },
+      "max_sensitivity": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+      },
+      "document_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "fields": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologyFieldKnownValues"
+        }
+      },
+      "compartments": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologyKnownValue"
+        }
+      },
+      "generated_at": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "document_count",
+      "fields",
+      "compartments",
+      "generated_at"
+    ],
+    "additionalProperties": false
+  },
+  "OntologyDocumentCounts": {
+    "type": "object",
+    "properties": {
+      "total": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "untyped": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "by_sensitivity": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Omitted for unclassified documents."
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "count"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "compartments": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologyKnownValue"
+        }
+      }
+    },
+    "required": [
+      "total",
+      "untyped",
+      "by_sensitivity",
+      "compartments"
+    ],
+    "additionalProperties": false
+  },
+  "OntologySummaryType": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "document_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "known_values": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologyFieldKnownValues"
+        }
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "document_count",
+      "known_values"
+    ],
+    "additionalProperties": false
+  },
+  "OntologySummaryClassification": {
+    "type": "object",
+    "properties": {
+      "sensitivity_levels": {
+        "minItems": 1,
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SensitivityLevelDefinition"
+        }
+      },
+      "compartments": {
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CompartmentDefinition"
+        },
+        "description": "Compartments visible to the caller. Restricted callers see only compartments present in documents they may read."
+      }
+    },
+    "required": [
+      "sensitivity_levels",
+      "compartments"
+    ],
+    "additionalProperties": false
+  },
+  "OntologySummaryResponse": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "$ref": "#/components/schemas/OntologyMode"
+      },
+      "documents": {
+        "$ref": "#/components/schemas/OntologyDocumentCounts"
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologySummaryType"
+        }
+      },
+      "classification": {
+        "$ref": "#/components/schemas/OntologySummaryClassification"
+      }
+    },
+    "required": [
+      "mode",
+      "documents",
+      "types",
+      "classification"
+    ],
+    "additionalProperties": false
+  },
   "RunBudgetCapability": {
     "type": "object",
     "properties": {

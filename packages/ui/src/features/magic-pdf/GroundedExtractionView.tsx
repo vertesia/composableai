@@ -42,6 +42,8 @@ interface GroundedExtractionViewProps {
     onClose?: () => void;
     /** Whether the fields can be corrected and accepted. Default: true, and the server refuses who may not. */
     canEdit?: boolean;
+    /** Start with the "Needs review" filter active when flagged fields exist. */
+    initialOnlyNeedsReview?: boolean;
     /** Called after an attempt to save a field, which may have changed the properties of the document. */
     onPropertiesUpdated?: () => void;
 }
@@ -133,6 +135,7 @@ function GroundedExtractionReview({
     objectId,
     onClose,
     canEdit = true,
+    initialOnlyNeedsReview = false,
     onPropertiesUpdated,
 }: GroundedExtractionViewProps & { initialExtraction: GroundedExtractionFile }) {
     const { t } = useUITranslation();
@@ -142,7 +145,7 @@ function GroundedExtractionReview({
     const [selection, setSelection] = useState<FieldSelection>();
     const [target, setTarget] = useState<EvidenceTarget>();
     const [showDetails, setShowDetails] = useState(false);
-    const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
+    const [onlyNeedsReview, setOnlyNeedsReview] = useState(initialOnlyNeedsReview);
     const [editingPointer, setEditingPointer] = useState<string>();
     const [isSaving, setIsSaving] = useState(false);
     const fieldsContainer = useRef<HTMLDivElement>(null);
@@ -259,14 +262,16 @@ function GroundedExtractionReview({
                     </div>
                     <div className="flex items-center gap-1.5">
                         <VTooltip description={t('grounded.verdictHint')} placement="bottom" size="xs" asChild>
-                            <Badge
-                                variant={isGoodToGo ? 'success' : 'attention'}
-                                className="gap-1 text-nowrap cursor-pointer"
+                            <button
+                                type="button"
+                                className="inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                 onClick={() => setShowDetails((shown) => !shown)}
                                 aria-expanded={showDetails}
                             >
-                                <VerdictLabel verdict={verdict} reviewCount={reviewCount} />
-                            </Badge>
+                                <Badge variant={isGoodToGo ? 'success' : 'attention'} className="gap-1 text-nowrap">
+                                    <VerdictLabel verdict={verdict} reviewCount={reviewCount} />
+                                </Badge>
+                            </button>
                         </VTooltip>
                         <Dropdown
                             align="right"

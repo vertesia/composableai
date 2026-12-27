@@ -99,6 +99,8 @@ export * from './notifications.js';
 export * from './oauth.js';
 export * from './oauth-scopes.js';
 export * from './oauth-server.js';
+export * from './ontology.js';
+export * from './opton.js';
 export * from './payload.js';
 export * from './pending-asks.js';
 export * from './platform-event.js';

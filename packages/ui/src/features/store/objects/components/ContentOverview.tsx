@@ -472,16 +472,21 @@ function PropertiesPanel({
                                 size="xs"
                                 asChild
                             >
-                                <Badge
-                                    variant={groundedSummary.verdict === 'needs_review' ? 'attention' : 'success'}
-                                    className="cursor-pointer gap-1 text-nowrap"
+                                <button
+                                    type="button"
+                                    className="inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                     onClick={() => setGroundedOpen(true)}
                                 >
-                                    <VerdictLabel
-                                        verdict={groundedSummary.verdict}
-                                        reviewCount={groundedSummary.reviewCount}
-                                    />
-                                </Badge>
+                                    <Badge
+                                        variant={groundedSummary.verdict === 'needs_review' ? 'attention' : 'success'}
+                                        className="gap-1 text-nowrap"
+                                    >
+                                        <VerdictLabel
+                                            verdict={groundedSummary.verdict}
+                                            reviewCount={groundedSummary.reviewCount}
+                                        />
+                                    </Badge>
+                                </button>
                             </VTooltip>
                         )}
                         {object.properties && (
@@ -531,6 +536,9 @@ function PropertiesPanel({
                 <GroundedReview
                     objectId={object.id}
                     canEdit={canEditProperties}
+                    initialOnlyNeedsReview={
+                        groundedSummary?.verdict === 'needs_review' && (groundedSummary.reviewCount ?? 0) > 0
+                    }
                     refetch={refetch}
                     onClose={() => setGroundedOpen(false)}
                 />
@@ -1307,6 +1315,7 @@ function PdfActions({ object }: { object: ContentObject }) {
 interface GroundedReviewProps {
     objectId: string;
     canEdit: boolean;
+    initialOnlyNeedsReview?: boolean;
     refetch?: () => Promise<unknown>;
     onClose: () => void;
 }
@@ -1315,13 +1324,14 @@ interface GroundedReviewProps {
  * The review of the document's grounded extraction, over the page. The document is read again when the review closes and
  * not at each saved field: the page shows a spinner while it reads the document, which would close the review.
  */
-function GroundedReview({ objectId, canEdit, refetch, onClose }: GroundedReviewProps) {
+function GroundedReview({ objectId, canEdit, initialOnlyNeedsReview, refetch, onClose }: GroundedReviewProps) {
     const hasSaved = useRef(false);
     return (
         <Portal>
             <GroundedExtractionView
                 objectId={objectId}
                 canEdit={canEdit}
+                initialOnlyNeedsReview={initialOnlyNeedsReview}
                 onPropertiesUpdated={() => {
                     hasSaved.current = true;
                 }}
