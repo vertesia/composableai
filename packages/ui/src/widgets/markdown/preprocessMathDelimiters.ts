@@ -32,9 +32,11 @@ const RE_TRAILING_SPACE = /\s$/; // space before closing $
 const RE_TRAILING_OPERATOR = /[+*/-]$/; // ends with bare operator
 const RE_ION_NOTATION = /\^[+-]$/; // except ^+ or ^- (ion notation)
 // A span that opens on an amount ($10, $49,137,431.65, $500K) and then reads as prose:
-// the amount is closed off by punctuation before a word ($10) vs ($20), **$10,710** in lost ... **$),
-const RE_AMOUNT_THEN_PROSE = /^\d[\d,]*(?:\.\d+)?[kKmMbB]?[)\]*_,;:.!?]+\s+[a-zA-Z]{2,}(?!\w)/;
+// either closed off by punctuation before a word ($10) vs ($20), **$10,710** in lost ... **$),
+// or separated by whitespace/newline before a multi-letter word ($19,706.00\nTax (0%): $0.00).
+const RE_AMOUNT_THEN_PROSE = /^\d[\d,]*(?:\.\d+)?[kKmMbB]?[)\]*_,;:.!?]*\s+[a-zA-Z]{2,}(?!\w)/;
 const RE_LEADING_AMOUNT = /^\d/;
+const RE_PARAGRAPH_BREAK = /\n[ \t]*\n/;
 
 /**
  * Returns true if content between `$...$` contains LaTeX structural patterns.
@@ -102,11 +104,13 @@ function findSingleDollarPositions(text: string): number[] {
 
 /**
  * Extract content between two $ positions. Returns null if the span is
- * empty or crosses a line boundary (invalid for inline math).
+ * empty or crosses a paragraph break (blank line). Single newlines are
+ * soft line breaks inside one Markdown paragraph, so remark-math DOES pair
+ * single `$` across them and currency spans across lines must be classified.
  */
 function inlineMathContent(text: string, openPos: number, closePos: number): string | null {
     const content = text.slice(openPos + 1, closePos);
-    if (content.length === 0 || content.includes('\n')) return null;
+    if (content.length === 0 || RE_PARAGRAPH_BREAK.test(content)) return null;
     return content;
 }
 
@@ -141,7 +145,13 @@ function processTextSegment(text: string, replacements: DollarReplacements): str
     for (let i = 0; i < positions.length - 1; i++) {
         if (committed.has(i)) continue;
         const content = adjacentContent[i];
-        if (content !== null && hasLatexPattern(content) && !hasAmountShape(content)) {
+        if (
+            content !== null &&
+            !RE_LEADING_SPACE.test(content) &&
+            !RE_TRAILING_SPACE.test(content) &&
+            hasLatexPattern(content) &&
+            !hasAmountShape(content)
+        ) {
             committed.add(i);
             committed.add(i + 1);
             latexSpans.push([positions[i], positions[i + 1]]);
@@ -172,7 +182,7 @@ function processTextSegment(text: string, replacements: DollarReplacements): str
         // next === idx + 1, so we can reuse the pre-computed content
         const content = adjacentContent[idx];
         if (content === null) {
-            // Cross-line pair: remark-math processes per-paragraph, so these
+            // Cross-paragraph pair: remark-math processes per-paragraph, so these
             // can't actually pair. Don't consume either position.
             idx++;
             continue;

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { defineConfig } from 'rolldown';
+import { build, defineConfig } from 'rolldown';
 // Imported from source: @vertesia/build-tools depends on this workspace's packages, so a package
 // dependency on it would be a build cycle.
 import { thirdPartyLicenses } from '../build-tools/src/licenses/index.ts';
@@ -27,6 +27,22 @@ const entries = fs.readdirSync(outputDir).filter((name) => {
 // that copies the entry file must copy the chunks verbatim (they are referenced by relative
 // import and already content-hashed).
 const CHUNKED_ENTRIES = new Set(['i18n']);
+
+/**
+ * The script that draws a chart in its sandboxed frame, which can import nothing: one file with all it needs.
+ * Its text becomes the content of the `chart-frame` entry, whose notices then have to list these modules.
+ */
+async function buildChartFrame() {
+    const { output } = await build({
+        input: path.join(outputDir, 'chart-frame', 'entry.js'),
+        write: false,
+        platform: 'browser',
+        transform: { define: { 'process.env.NODE_ENV': JSON.stringify('production') } },
+        output: { format: 'iife', minify: true, codeSplitting: false },
+    });
+    return { source: output[0].code, modules: Object.keys(output[0].modules) };
+}
+const chartFrame = await buildChartFrame();
 
 const jsEntries = entries.map((name) => ({
     input: path.join(outputDir, name, 'index.js'),
@@ -55,14 +71,18 @@ const jsEntries = entries.map((name) => ({
             title: `vertesia-ui-${name}.js`,
             noticesFileName: `vertesia-ui-${name}.THIRD-PARTY-NOTICES.txt`,
             jsonFileName: `vertesia-ui-${name}.third-party-licenses.json`,
+            modules: name === 'chart-frame' ? chartFrame.modules : [],
         }),
     ],
     external: EXTERNALS,
     // Substitute `process.env.NODE_ENV` at build time so the published bundle never
     // references the Node-only `process` global (browser consumers would otherwise
     // crash). Pinning to "production" also lets minification drop dev-only branches.
-    define: {
-        'process.env.NODE_ENV': JSON.stringify('production'),
+    transform: {
+        define: {
+            'process.env.NODE_ENV': JSON.stringify('production'),
+            ...(name === 'chart-frame' ? { __CHART_FRAME_SOURCE__: JSON.stringify(chartFrame.source) } : {}),
+        },
     },
     resolve: {
         mainFields: ['browser', 'module', 'main'],

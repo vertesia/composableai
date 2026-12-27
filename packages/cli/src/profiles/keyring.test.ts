@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     deleteAuthBundle,
     isKeyringAvailable,
+    isOpaqueApiKey,
     readAuthBundle,
+    selectUsableProfileToken,
     writeAuthBundle,
     writeRefreshedAuthBundle,
 } from './keyring.js';
@@ -77,5 +79,15 @@ describe('Bun native keyring', () => {
         expect(isKeyringAvailable()).toBe(true);
         await expect(deleteAuthBundle('missing')).resolves.toBeUndefined();
         expect(remove).toHaveBeenCalledWith({ service: 'vertesia', name: 'missing' });
+    });
+
+    it('treats opaque sk- API keys stored in the keyring without expiry as usable', async () => {
+        const apiKey = 'sk-0123456789abcdef0123456789abcdef';
+        expect(isOpaqueApiKey(apiKey)).toBe(true);
+        await writeAuthBundle('apikey-profile', { accessToken: apiKey });
+        const bundle = await readAuthBundle('apikey-profile');
+        expect(selectUsableProfileToken({}, bundle, 30)).toBe(apiKey);
+        // Non-API-key opaque strings without expiry or refresh metadata still do not bypass expiry checks.
+        expect(selectUsableProfileToken({}, { version: 1, accessToken: 'not-a-jwt' }, 30)).toBeUndefined();
     });
 });

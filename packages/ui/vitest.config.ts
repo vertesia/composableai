@@ -15,6 +15,7 @@ const SUBPATH_INDEX_FILES: Record<string, string> = {
     layout: 'src/layout/index.ts',
     'rich-text': 'src/rich-text/index.ts',
     env: 'src/env/index.ts',
+    'chart-frame': 'src/chart-frame/index.ts',
     widgets: 'src/widgets/index.ts',
 };
 

@@ -247,7 +247,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
                 defaultProject?: boolean;
             };
             const claims = jwtDecode<AuthTokenPayload>(cached.token);
-            defaultProject = cached.defaultProject;
+            defaultProject = cached.defaultProject === true;
             // Nobody chose that project, so a page that offers the choice signs in again to ask.
             const mustAsk = defaultProject && Env.projectPicker && offerProjectChoice && !projectId;
             if (

@@ -9,7 +9,7 @@ const acceptedUrls = new Set<string>();
 
 function resolveUrl(url: string): URL | undefined {
     try {
-        return new URL(url, window.location.href);
+        return new URL(url, document.baseURI);
     } catch {
         // An image element requests nothing either. A stylesheet can: see replaceHeldUrls.
         return undefined;
@@ -24,7 +24,7 @@ function resolveUrl(url: string): URL | undefined {
 export function externalImageHost(src: string | undefined): string | undefined {
     const url = src ? resolveUrl(src) : undefined;
     const isHttp = url?.protocol === 'https:' || url?.protocol === 'http:';
-    return url && isHttp && url.origin !== window.location.origin ? url.host : undefined;
+    return url && isHttp && url.origin !== new URL(document.baseURI).origin ? url.host : undefined;
 }
 
 /** Whether a URL must wait for the user: it names another host, and the user has not accepted it. */
@@ -37,6 +37,11 @@ export function acceptUrls(urls: Iterable<string>): void {
         const resolved = resolveUrl(url);
         if (resolved) acceptedUrls.add(resolved.href);
     }
+}
+
+/** The external URLs the user accepted, for the frame of a chart, which has its own copy of this module. */
+export function listAcceptedUrls(): string[] {
+    return [...acceptedUrls];
 }
 
 /** The distinct hosts of the given URLs, for the text of the button that loads them. */

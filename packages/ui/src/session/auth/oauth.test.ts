@@ -618,6 +618,18 @@ it('keeps refresh credentials only in memory and revokes the latest one on logou
     expect(body.get('token')).toBe('refresh-credential');
     expect(storage.has('vertesia.oauth.access')).toBe(false);
 });
+it.each([
+    { stored: true, kept: true },
+    { stored: undefined, kept: false },
+    { stored: 'unexpected', kept: false },
+])('keeps only a boolean default-project flag across a refresh: $stored', async ({ stored, kept }) => {
+    const oauth = await loginOffline();
+    const session = JSON.parse(storage.get('vertesia.oauth.access') ?? '');
+    storage.set('vertesia.oauth.access', JSON.stringify({ ...session, defaultProject: stored }));
+    await oauth.getAppOAuthToken(true);
+    expect(requests.some(({ url }) => url === tokenEndpoint)).toBe(true);
+    expect(JSON.parse(storage.get('vertesia.oauth.access') ?? '').defaultProject).toBe(kept);
+});
 it('starts a fresh authorization when the refresh endpoint is unreachable', async () => {
     const oauth = await loginOffline();
     const original = fetch;

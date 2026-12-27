@@ -247,7 +247,10 @@ function LeafRow({ label, value, pointer }: { label?: string; value: unknown; po
             {info && !compact && <ProvenanceIcon provenance={info.provenance} />}
         </>
     );
-    const contentStyle = cn('flex min-w-0 flex-1 items-center text-start', compact ? 'flex-wrap gap-1' : 'gap-2');
+    const contentStyle = cn(
+        'flex min-w-0 flex-1 items-center justify-start text-start',
+        compact ? 'flex-wrap gap-1' : 'gap-2',
+    );
     return (
         <div
             data-grounded-field={pointer}

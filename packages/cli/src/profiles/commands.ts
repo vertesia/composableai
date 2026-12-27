@@ -377,7 +377,8 @@ export async function createProfile(name?: string, options: CreateProfileOptions
 
     if (options.apikey) {
         const serverUrls = getServerUrls(target, region);
-        const tokenRefs = await resolveCredentialRefs(options.apikey, serverUrls);
+        const tokenRefs =
+            options.account && options.project ? {} : await resolveCredentialRefs(options.apikey, serverUrls);
         const account = options.account || tokenRefs.account;
         const project = options.project || tokenRefs.project;
         if (!account || !project) {

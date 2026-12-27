@@ -97,6 +97,17 @@ describe('preprocessMathDelimiters', () => {
         );
     });
 
+    it('escapes multi-line invoice currency pairs inside a single markdown paragraph', () => {
+        const invoice = 'Subtotal: $19,706.00\nTax (0% - Resale Exempt): $0.00\nTotal Amount Due: $19,706.00';
+        expect(preprocessMathDelimiters(invoice)).toBe(
+            'Subtotal: \\$19,706.00\nTax (0% - Resale Exempt): \\$0.00\nTotal Amount Due: $19,706.00',
+        );
+        const singleLine = 'Subtotal: $19,706.00 Tax (0% - Resale Exempt): $0.00 Total Amount Due: $19,706.00';
+        expect(preprocessMathDelimiters(singleLine)).toBe(
+            'Subtotal: \\$19,706.00 Tax (0% - Resale Exempt): \\$0.00 Total Amount Due: $19,706.00',
+        );
+    });
+
     it('handles mixed currency, LaTeX, and \\$ in a financial report line', () => {
         const input =
             'Where $F = \\$567,800$ (fixed costs), $P = \\$89.99$ (price), and $V = \\$0.42$ (variable). This yields $Q_{\\text{BE}} = 6,338$ units.';

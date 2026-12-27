@@ -9,7 +9,14 @@
  */
 
 export type GroundedFieldProvenance =
-    'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited' | 'snapped';
+    | 'exact_text'
+    | 'ocr'
+    | 'image_read'
+    | 'page_only'
+    | 'verifier_patched'
+    | 'inferred'
+    | 'human_edited'
+    | 'snapped';
 
 export type NormalizedBox = [number, number, number, number];
 
@@ -277,8 +284,11 @@ function hasReviewQueue(extraction: GroundedExtractionFile): boolean {
 
 export function getConfidenceTier(confidence: number | undefined, threshold = 0.8): ConfidenceTier {
     if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return 'unknown';
-    if (confidence >= Math.max(0.9, threshold)) return 'high';
-    if (confidence >= threshold) return 'check';
+    const displayedPercent = Math.round(confidence * 100);
+    const highFloorPercent = Math.round(Math.max(0.9, threshold) * 100);
+    const thresholdPercent = Math.round(threshold * 100);
+    if (displayedPercent >= highFloorPercent) return 'high';
+    if (displayedPercent >= thresholdPercent) return 'check';
     return 'low';
 }
 
