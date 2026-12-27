@@ -51,6 +51,7 @@ export {
 } from './fusion-fragment/index.js';
 // Render utilities (text preview only - image rendering is in apps/tools)
 export {
+    formatPercentage,
     generateCompactPreview,
     generateSampleData,
     generateTextPreview,
