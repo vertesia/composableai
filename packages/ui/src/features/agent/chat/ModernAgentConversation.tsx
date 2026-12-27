@@ -112,7 +112,7 @@ import {
     isAgentChatPlaybackEnabled,
 } from './playback';
 import { RunFailureText } from './RunFailureText';
-import { findRunFailure, hideErrorCauses } from './runFailure';
+import { findRunFailure, hideErrorCauses, isUnsentMessage } from './runFailure';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 import { retrieveAgentRunShared } from './sharedReads';
 import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
@@ -1417,13 +1417,16 @@ function ModernAgentConversationInner({
     } = useDocumentPanel(messages);
 
     const lastMainMessage = useMemo(() => {
-        const mainMessages = conversationMessages.filter((m) => getWorkstreamId(m) === 'main');
-        return mainMessages[mainMessages.length - 1];
-    }, [conversationMessages]);
+        return conversationMessages.findLast((message) => {
+            if (getWorkstreamId(message) !== 'main' || isUnsentMessage(message)) return false;
+            // The end of a child process run is also posted on the main workstream.
+            const isEnd = message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
+            return !isEnd || endsAgentRun(message, agentRunId);
+        });
+    }, [conversationMessages, agentRunId]);
 
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
     const effectiveWorkflowStatus = useMemo(() => {
-        // The end of a child process run is also posted on the main workstream.
         if (!lastMainMessage || !endsAgentRun(lastMainMessage, agentRunId)) return agentRunStatus;
         if (lastMainMessage.type === AgentMessageType.TERMINATED) return 'TERMINATED';
         return !agentRunStatus || agentRunStatus === 'RUNNING' ? 'COMPLETED' : agentRunStatus;
@@ -2878,7 +2881,6 @@ function ModernAgentConversationInner({
             ) : (
                 shouldRenderLiveMessageInputArea && (
                     <div className="shrink-0 pb-safe-area">
-                        {isCompletedInFailure && runFailureBox}
                         {isFailed ? (
                             // FAILED takes priority over every other branch so the composer can
                             // never render for a failed run. Use the caller's action when provided,
@@ -2888,8 +2890,9 @@ function ModernAgentConversationInner({
                         ) : effectiveWorkflowStatus &&
                           effectiveWorkflowStatus !== 'RUNNING' &&
                           !canContinueConversation ? (
-                            isCompletedInFailure ? null : viewMode === 'sliding' &&
-                              effectiveWorkflowStatus === 'COMPLETED' ? (
+                            isCompletedInFailure ? (
+                                runFailureBox
+                            ) : viewMode === 'sliding' && effectiveWorkflowStatus === 'COMPLETED' ? (
                                 <div className="mx-auto w-full max-w-3xl px-4 py-3 text-sm text-muted">
                                     <div className="flex items-center gap-2 border-t border-success/25 pt-3 text-success">
                                         <CheckCircle className="size-4" />
@@ -2910,6 +2913,7 @@ function ModernAgentConversationInner({
                                 <>
                                     {composerContext}
                                     <MessageInput
+                                        notice={isCompletedInFailure ? runFailureBox : undefined}
                                         onSend={handleSendMessage}
                                         value={composerValue}
                                         onValueChange={setComposerValue}

@@ -16,6 +16,11 @@ export interface RunFailure {
     cause?: string;
 }
 
+/** A follow-up that could not be sent changes nothing: the run still ended as it did. */
+export function isUnsentMessage(message: AgentMessage): boolean {
+    return message.details?._deliveryStatus === 'failed';
+}
+
 /**
  * Why a failed run failed, from the last messages of its main workstream. It reads back no further than the start of
  * the last turn or attempt: an error before that is not why this one failed.
@@ -25,7 +30,7 @@ export function findRunFailure(messages: readonly AgentMessage[], runId?: string
     let isEndRead = false;
     for (let index = messages.length - 1; index >= 0; index--) {
         const message = messages[index];
-        if (getWorkstreamId(message) !== 'main') continue;
+        if (getWorkstreamId(message) !== 'main' || isUnsentMessage(message)) continue;
         if (message.type === AgentMessageType.QUESTION || message.type === AgentMessageType.RESTARTING) break;
         const isEnd = endsAgentRun(message, runId);
         if (!isEnd && message.type !== AgentMessageType.ERROR) continue;

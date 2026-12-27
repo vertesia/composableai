@@ -33,6 +33,8 @@ export interface WorkstreamInfo {
     resume_count?: number;
     /** Whether its end is streamed when it happens (`live`), or only once the agent reads it (`late`). */
     end_reporting?: 'live' | 'late';
+    /** Its own COMPLETE message said that it failed. An end that is only reported as completed does not contradict it. */
+    completed_in_failure?: boolean;
 }
 
 export interface WorkstreamLaunchDetails {
@@ -213,6 +215,8 @@ export function getWorkstreamStatuses(
     const statuses = new Map<string, WorkstreamStatus>();
     const kinds = new Map<string, WorkstreamKind>();
     const launched = new Set<string>();
+    /** The workstreams whose own COMPLETE message said that they failed. */
+    const completedInFailure = new Set<string>();
     const closeOpenWorkstreams = () => {
         for (const [id, status] of statuses) {
             if (id !== 'main') statuses.set(id, getStatusAtRunEnd(status, kinds.get(id)));
@@ -232,7 +236,19 @@ export function getWorkstreamStatuses(
         if (message.details?.workstream_event === 'launched') launched.add(workstreamId);
         // A launch that failed says nothing about a running workstream that has the same ID.
         const isFailedLaunch = !launched.has(workstreamId) && isWorkstreamLaunchFailure(message);
-        const status = isChildEnd ? undefined : isFailedLaunch ? 'failed' : getWorkstreamMessageStatus(message);
+        let status = isChildEnd ? undefined : isFailedLaunch ? 'failed' : getWorkstreamMessageStatus(message);
+        if (status === 'running') completedInFailure.delete(workstreamId);
+        else if (status && message.type === AgentMessageType.COMPLETE) {
+            if (status === 'failed') completedInFailure.add(workstreamId);
+            else completedInFailure.delete(workstreamId);
+        } else if (
+            status === 'completed' &&
+            message.details?.workstream_event === 'completed' &&
+            completedInFailure.has(workstreamId)
+        ) {
+            // An end that only says the workstream is over does not contradict that.
+            status = 'failed';
+        }
         if (status) statuses.set(workstreamId, status);
         else if (!statuses.has(workstreamId)) statuses.set(workstreamId, 'running');
     }

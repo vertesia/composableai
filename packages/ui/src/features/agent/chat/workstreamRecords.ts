@@ -18,6 +18,7 @@ import {
     isWorkstreamActivityFailureMessage,
     isWorkstreamInternalResultMessage,
     type WorkstreamInfo,
+    type WorkstreamStatus,
 } from './workstreams.js';
 
 /** The workstreams of a run, folded from its messages and completed with the run's own list of them. */
@@ -144,6 +145,7 @@ function applyLifecycleMessage(record: WorkstreamRecord, message: AgentMessage, 
     if (isNewRun) {
         record.resume_count = resumeCount;
         record.ended = false;
+        record.completed_in_failure = false;
         record.status = 'running';
         record.phase = undefined;
         record.started_at = timestamp;
@@ -155,7 +157,7 @@ function applyLifecycleMessage(record: WorkstreamRecord, message: AgentMessage, 
 
     if (details.workstream_event === 'completed') {
         record.ended = true;
-        record.status = getWorkstreamLifecycleStatus(message) ?? 'completed';
+        record.status = keepFailure(getWorkstreamLifecycleStatus(message) ?? 'completed', record);
         record.elapsed_ms =
             getNumber(details.duration_ms) ?? Math.max(record.elapsed_ms, timestamp - record.started_at);
     } else if (!record.ended) {
@@ -165,14 +167,21 @@ function applyLifecycleMessage(record: WorkstreamRecord, message: AgentMessage, 
     return true;
 }
 
+/** An end that only says the workstream is over does not contradict the failure its own COMPLETE message told of. */
+function keepFailure(status: WorkstreamStatus, { completed_in_failure }: WorkstreamInfo): WorkstreamStatus {
+    return completed_in_failure && status === 'completed' ? 'failed' : status;
+}
+
 /** What a message of the workstream itself tells about it. */
 function applyWorkstreamMessage(record: WorkstreamRecord, message: AgentMessage): void {
     if (record.ended) return;
     const status = getWorkstreamLifecycleStatus(message);
     if (status) record.status = status;
     else if (isWorkstreamActivityFailureMessage(message)) record.status = 'failed';
-    else if (message.type === AgentMessageType.COMPLETE) record.status = getCompletionStatus(message);
-    else if (message.type === AgentMessageType.IDLE) record.status = 'completed';
+    else if (message.type === AgentMessageType.COMPLETE) {
+        record.status = getCompletionStatus(message);
+        record.completed_in_failure = record.status === 'failed';
+    } else if (message.type === AgentMessageType.IDLE) record.status = 'completed';
     else if (message.type === AgentMessageType.REQUEST_INPUT) {
         // Open again: it can have been idle before.
         record.status = 'running';
@@ -370,7 +379,8 @@ function mergeEntry(existing: WorkstreamInfo, next: WorkstreamInfo, runId: strin
 
     const known = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
     const merged: WorkstreamInfo = { ...existing, ...known };
-    if (resumeDelta > 0) return merged;
+    if (resumeDelta > 0) return { ...merged, completed_in_failure: false };
+    merged.status = keepFailure(next.status, existing);
     // The messages keep telling what changes after the answer.
     merged.phase = existing.phase ?? next.phase;
     if (existing.status === 'canceling' && next.status === 'running') merged.status = 'canceling';

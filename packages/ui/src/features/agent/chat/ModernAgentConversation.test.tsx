@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     type AgentMessage,
@@ -85,6 +85,7 @@ vi.mock('./ModernAgentOutput/Header', () => ({
 
 vi.mock('./ModernAgentOutput/MessageInput', () => ({
     default: (props: {
+        notice?: React.ReactNode;
         onSend: (message: string) => void;
         value?: string;
         onValueChange?: (value: string) => void;
@@ -107,6 +108,7 @@ vi.mock('./ModernAgentOutput/MessageInput', () => ({
         mocks.messageInputProps(props);
         return (
             <div>
+                <div data-testid="composer-notice">{props.notice}</div>
                 {props.approvalModeSlot}
                 <textarea
                     aria-label="composer draft"
@@ -735,13 +737,14 @@ describe('ModernAgentConversation send handling', () => {
         const reason = 'The agent reached its maximum number of steps.';
         const failedAction = <div>Start a new session</div>;
 
-        function mockFailedCompletion(agentRunStatus: string | undefined) {
+        function mockFailedCompletion(agentRunStatus: string | undefined, ...later: AgentMessage[]) {
             mockStreamState({
                 messages: [
                     {
                         ...createMessage(AgentMessageType.COMPLETE, 'Two of three files are done.'),
                         details: { outcome: 'failed', ...agentErrorDetails('max_iterations') },
                     },
+                    ...later,
                 ],
                 isCompleted: true,
                 agentRunStatus,
@@ -779,6 +782,30 @@ describe('ModernAgentConversation send handling', () => {
                 expect(mocks.restart).toHaveBeenCalledWith('agent-run-1');
             },
         );
+
+        it.each<{ later: string; message: AgentMessage }>([
+            {
+                later: 'a message that could not be sent',
+                message: {
+                    ...createMessage(AgentMessageType.QUESTION, 'go on'),
+                    details: { _optimistic: true, _deliveryStatus: 'failed' },
+                },
+            },
+            {
+                later: 'the end of a child process run',
+                message: {
+                    ...createMessage(AgentMessageType.COMPLETE, 'process end'),
+                    details: { process_run_id: 'another-run' },
+                },
+            },
+        ])('still says why after $later', ({ message }) => {
+            mockFailedCompletion('COMPLETED', message);
+
+            renderConversation({ hideMessageInput: false, onRestart: vi.fn() });
+
+            // Inside the composer, which covers what is around it on narrow screens.
+            expect(within(screen.getByTestId('composer-notice')).getByText(reason)).not.toBeNull();
+        });
 
         it('shows no composer when the stored status is FAILED', () => {
             mockFailedCompletion('FAILED');
