@@ -89,8 +89,12 @@ export class OptonOutputParseError extends Error {
  * custom host or environment path prefix.
  */
 export function resolveOpenAIBaseUrl(serverBaseUrl: string): string {
-    const trimmed = serverBaseUrl.replace(/\/+$/, '');
-    const root = trimmed.replace(/\/api\/v1$/i, '');
+    let end = serverBaseUrl.length;
+    while (end > 0 && serverBaseUrl.charCodeAt(end - 1) === 47) {
+        end -= 1;
+    }
+    const trimmed = serverBaseUrl.slice(0, end);
+    const root = trimmed.toLowerCase().endsWith('/api/v1') ? trimmed.slice(0, -'/api/v1'.length) : trimmed;
     return `${root}/openai/v1`;
 }
 
@@ -201,10 +205,16 @@ function deriveFallbackSchemaName(title: string | undefined): string {
     if (VALID_SCHEMA_NAME_RE.test(trimmed)) {
         return trimmed;
     }
-    const sanitized = trimmed
-        .replace(/[^a-zA-Z0-9_-]+/g, '_')
-        .replace(/^_+|_+$/g, '')
-        .slice(0, 64);
+    const replaced = trimmed.replace(/[^a-zA-Z0-9_-]+/g, '_');
+    let start = 0;
+    let end = replaced.length;
+    while (start < end && replaced.charCodeAt(start) === 95) {
+        start += 1;
+    }
+    while (end > start && replaced.charCodeAt(end - 1) === 95) {
+        end -= 1;
+    }
+    const sanitized = replaced.slice(start, end).slice(0, 64);
     return sanitized && VALID_SCHEMA_NAME_RE.test(sanitized) ? sanitized : DEFAULT_SCHEMA_NAME;
 }
 
