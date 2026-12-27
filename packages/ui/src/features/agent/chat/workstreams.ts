@@ -1,4 +1,4 @@
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, endsAgentRun, getMessageOutcome } from '@vertesia/common';
 
 export type WorkstreamKind = 'agent' | 'process';
 
@@ -152,14 +152,6 @@ function isEndMessage(message: AgentMessage): boolean {
     return message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
 }
 
-/** Whether the message ends the run itself, rather than a sub-agent's workstream or a child process run. */
-export function endsMainRun(message: AgentMessage, runId?: string): boolean {
-    if (!isEndMessage(message)) return false;
-    if ((message.workstream_id ?? 'main') !== 'main') return false;
-    const processRunId = message.details?.process_run_id;
-    return typeof processRunId !== 'string' || processRunId === runId;
-}
-
 export function getWorkstreamKind(message: AgentMessage): WorkstreamKind | undefined {
     const kind = message.details?.kind;
     return kind === 'agent' || kind === 'process' ? kind : undefined;
@@ -212,7 +204,7 @@ export function getWorkstreamStatuses(
         const kind = getWorkstreamKind(message);
         if (kind) kinds.set(workstreamId, kind);
 
-        const isMainEnd = endsMainRun(message, runId);
+        const isMainEnd = endsAgentRun(message, runId);
         if (isMainEnd) closeOpenWorkstreams();
 
         // An end on the main workstream that is not the run's own is the end of a child process run.
@@ -230,9 +222,15 @@ export function getWorkstreamStatuses(
     return statuses;
 }
 
+/** The status of a workstream that ended with a COMPLETE message, which a failed one can post too. */
+export function getCompletionStatus(message: AgentMessage): WorkstreamStatus {
+    return getMessageOutcome(message) === 'failed' ? 'failed' : 'completed';
+}
+
 function getWorkstreamMessageStatus(message: AgentMessage): WorkstreamStatus | undefined {
     switch (message.type) {
         case AgentMessageType.COMPLETE:
+            return getCompletionStatus(message);
         case AgentMessageType.IDLE:
             return 'completed';
         case AgentMessageType.REQUEST_INPUT:

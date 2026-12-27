@@ -122,6 +122,20 @@ function legacyOutcome(
     return details?.process_event === 'cancelled' ? 'cancelled' : 'failed';
 }
 
+/**
+ * Whether the message ends the run `runId` itself. The end of a child process run is posted on the main workstream of
+ * its parent too, and names the run it ends. Without a `runId`, no process run is taken for the run itself.
+ */
+export function endsAgentRun(
+    message: Pick<AgentMessage, 'type' | 'details' | 'workstream_id'>,
+    runId: string | undefined,
+): boolean {
+    if (message.type !== AgentMessageType.COMPLETE && message.type !== AgentMessageType.TERMINATED) return false;
+    if ((message.workstream_id || 'main') !== 'main') return false;
+    const processRunId = message.details?.process_run_id;
+    return typeof processRunId !== 'string' || processRunId === runId;
+}
+
 /** The failure a message reports, or undefined when it reports none or gives no reason that is safe to show. */
 export function getMessageError(message: OutcomeMessage): AgentErrorDetails | undefined {
     const details = message.details;

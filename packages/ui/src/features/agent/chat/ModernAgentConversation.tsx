@@ -11,7 +11,9 @@ import {
     type ConversationFile,
     type ConversationFileBatchRef,
     type ConversationFileRef,
+    endsAgentRun,
     FileProcessingStatus,
+    getMessageOutcome,
     isRunBudgetUsageUpdate,
     type McpConnectUxConfig,
     normalizeAgentToolApprovalMode,
@@ -112,7 +114,7 @@ import {
     isAgentChatPlaybackEnabled,
 } from './playback';
 import { RunFailureText } from './RunFailureText';
-import { findRunFailure, hideErrorCause } from './runFailure';
+import { findRunFailure, hideErrorCauses } from './runFailure';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 import { retrieveAgentRunShared } from './sharedReads';
 import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
@@ -120,7 +122,7 @@ import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
 import { ThinkingMessages } from './WaitingMessages';
 import {
-    endsMainRun,
+    getCompletionStatus,
     getEndedWorkstreamStatus,
     getStatusAtRunEnd,
     getWorkstreamDisplayName,
@@ -386,7 +388,7 @@ function deriveWorkstreamsFromMessages(messages: AgentMessage[], agentRunId: str
 
     messages.forEach((message, order) => {
         const timestamp = getTimestampMs(message.timestamp);
-        if (endsMainRun(message, agentRunId)) {
+        if (endsAgentRun(message, agentRunId)) {
             for (const record of records.values()) {
                 if (!isActiveWorkstreamStatus(record.status)) continue;
                 record.status = getStatusAtRunEnd(record.status, record.kind);
@@ -424,7 +426,9 @@ function deriveWorkstreamsFromMessages(messages: AgentMessage[], agentRunId: str
         } else if (!isInternalResult) {
             if (isWorkstreamActivityFailureMessage(message)) {
                 record.status = 'failed';
-            } else if (message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.IDLE) {
+            } else if (message.type === AgentMessageType.COMPLETE) {
+                record.status = getCompletionStatus(message);
+            } else if (message.type === AgentMessageType.IDLE) {
                 record.status = 'completed';
             } else if (message.type === AgentMessageType.REQUEST_INPUT) {
                 // Open again: it can have been idle before.
@@ -1640,12 +1644,13 @@ function ModernAgentConversationInner({
     } = useAgentStream(client, agentRunId, onMessage, { trackChunkFlash: showChunkFlashIndicator });
 
     const userPermissions = useContext(UserPermissionsContext);
-    // The raw cause helps whoever builds the agent. Someone who only uses it, inside an app, gets the safe text.
-    const canSeeFailureCause = !userPermissions || userPermissions.hasPermission(Permission.studio_access);
+    // The raw cause helps whoever builds the agent. Someone who only uses it, inside an app, gets the safe text, and so
+    // does a reader whose permissions are not known.
+    const canSeeFailureCause = !!userPermissions?.hasPermission(Permission.studio_access);
 
     const conversationMessages = useMemo(() => {
         const shown = messages.filter((message) => !isRunBudgetUsageUpdate(message));
-        return canSeeFailureCause ? shown : shown.map((message) => hideErrorCause(message, t));
+        return canSeeFailureCause ? shown : hideErrorCauses(shown, t);
     }, [messages, canSeeFailureCause, t]);
 
     const [activeWorkstream, setActiveWorkstream] = useState(initialWorkstream || 'all');
@@ -1689,8 +1694,10 @@ function ModernAgentConversationInner({
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
     const effectiveWorkflowStatus = useMemo(() => {
         // The end of a child process run is also posted on the main workstream.
-        if (!lastMainMessage || !endsMainRun(lastMainMessage, agentRunId)) return agentRunStatus;
+        if (!lastMainMessage || !endsAgentRun(lastMainMessage, agentRunId)) return agentRunStatus;
         if (lastMainMessage.type === AgentMessageType.TERMINATED) return 'TERMINATED';
+        // The status of the run says that it ended, not that it did what was asked.
+        if (getMessageOutcome(lastMainMessage) === 'failed') return 'FAILED';
         return !agentRunStatus || agentRunStatus === 'RUNNING' ? 'COMPLETED' : agentRunStatus;
     }, [lastMainMessage, agentRunId, agentRunStatus]);
 
@@ -1726,7 +1733,10 @@ function ModernAgentConversationInner({
     // the host hides normal input, as the composer does for a restart-capable ended run.
     const canRestartFailedRun = isFailed && !!onRestart && canSignalRun && failedAction == null;
     const shouldRenderMessageInputArea = !hideMessageInput || canContinueConversation || canRestartFailedRun;
-    const runFailure = useMemo(() => (isFailed ? findRunFailure(messages) : undefined), [isFailed, messages]);
+    const runFailure = useMemo(
+        () => (isFailed ? findRunFailure(messages, agentRunId) : undefined),
+        [isFailed, messages, agentRunId],
+    );
 
     // Read inside handleSendMessage (a stable callback) without widening its deps.
     const isWorkflowTerminalRef = useRef(isWorkflowTerminal);

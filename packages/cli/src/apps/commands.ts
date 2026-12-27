@@ -603,7 +603,7 @@ export async function startDevelopmentTask(
             if (message.message && DEVELOPMENT_TASK_PROGRESS_TYPES.has(message.type)) {
                 console.log(`[${AgentMessageType[message.type] ?? message.type}] ${message.message}`);
             }
-            const endLine = runEndLine(message);
+            const endLine = runEndLine(message, run.id);
             if (endLine) console.error(endLine);
             if (message.type === AgentMessageType.REQUEST_INPUT) {
                 inputRequired = true;

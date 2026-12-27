@@ -1,15 +1,11 @@
-import {
-    type AgentMessage,
-    AgentMessageType,
-    getMessageError,
-    getMessageOutcome,
-    isMainAgentWorkstream,
-} from '@vertesia/common';
+import { type AgentMessage, endsAgentRun, getMessageError, getMessageOutcome } from '@vertesia/common';
 
-/** Says that a run failed or was cancelled, for the message that ended it. Undefined for any other message. */
-export function runEndLine(message: AgentMessage): string | undefined {
-    if (message.type !== AgentMessageType.COMPLETE && message.type !== AgentMessageType.TERMINATED) return undefined;
-    if (!isMainAgentWorkstream(message)) return undefined;
+/**
+ * Says that the run `runId` failed or was cancelled, for the message that ended it. Undefined for any other message,
+ * the end of one of its child process runs included.
+ */
+export function runEndLine(message: AgentMessage, runId: string | undefined): string | undefined {
+    if (!endsAgentRun(message, runId)) return undefined;
     const outcome = getMessageOutcome(message);
     if (outcome === 'cancelled') return 'The run was cancelled.';
     if (outcome !== 'failed') return undefined;

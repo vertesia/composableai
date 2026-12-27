@@ -217,7 +217,7 @@ export async function streamRun(workflowId: string, runId: string, program: Comm
             const content = formatMessageContent(message.message);
 
             // Special message formatting based on type
-            const endLine = runEndLine(message);
+            const endLine = runEndLine(message, workflowId.replace(/^AgentRun:/, ''));
             if (
                 endLine ||
                 messageType === AgentMessageType.ERROR ||

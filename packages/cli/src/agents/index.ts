@@ -439,7 +439,7 @@ async function streamAgentRun(program: Command, runId: string, options: StreamOp
     try {
         await client.agents.streamMessages(
             runId,
-            (message) => printAgentMessage(message),
+            (message) => printAgentMessage(message, runId),
             since,
             abortController.signal,
         );
@@ -696,7 +696,7 @@ async function inspectAgentRun(program: Command, runId: string, options: Inspect
         printTasks(result.tasks);
     }
     if (Array.isArray(result.messages)) {
-        printStoredMessages(result.messages);
+        printStoredMessages(result.messages, runId);
     }
     if (isProcessRun(run)) {
         const state = run.process_state;
@@ -716,14 +716,14 @@ async function inspectAgentRun(program: Command, runId: string, options: Inspect
     }
 }
 
-function printStoredMessages(messages: AgentMessage[]) {
+function printStoredMessages(messages: AgentMessage[], runId: string) {
     if (!messages.length) {
         console.log('No stored messages');
         return;
     }
     console.log(chalk.bold('Messages'));
     for (const message of messages) {
-        printAgentMessage(message);
+        printAgentMessage(message, runId);
     }
 }
 
@@ -997,7 +997,7 @@ function printRunSummary(run: AgentRunResponse<Record<string, unknown>, Record<s
     }
 }
 
-function printAgentMessage(message: AgentMessage) {
+function printAgentMessage(message: AgentMessage, runId: string) {
     const timestamp = message.timestamp ? new Date(message.timestamp).toISOString() : new Date().toISOString();
     const type = message.type != null ? (AgentMessageType[message.type] ?? String(message.type)) : 'MESSAGE';
     const body = typeof message.message === 'string' ? message.message : JSON.stringify(message.message, null, 2);
@@ -1005,7 +1005,7 @@ function printAgentMessage(message: AgentMessage) {
     if (message.details) {
         console.log(chalk.gray(JSON.stringify(message.details, null, 2)));
     }
-    const endLine = runEndLine(message);
+    const endLine = runEndLine(message, runId);
     if (endLine) console.log(chalk.red(endLine));
 }
 

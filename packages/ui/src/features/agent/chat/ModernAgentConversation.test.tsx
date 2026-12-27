@@ -627,18 +627,48 @@ describe('ModernAgentConversation send handling', () => {
         await waitFor(() => expect(onAgentWorkingChange).toHaveBeenLastCalledWith(false));
     });
 
-    it('shows the latest main-workstream error in the failed workflow box', () => {
+    it('does not show the raw cause in the failed box to a reader whose permissions are not known', () => {
+        const cause = 'connect ECONNREFUSED 10.0.0.1:443';
         mockStreamState({
-            messages: [createMessage(AgentMessageType.ERROR, 'Workflow failed: provider request timed out')],
+            messages: [
+                {
+                    ...createMessage(AgentMessageType.ERROR, cause),
+                    details: { ...agentErrorDetails('provider_unavailable'), root_cause: cause },
+                },
+            ],
             agentRunStatus: 'FAILED',
         });
 
         renderConversation({ hideMessageInput: false });
 
         expect(screen.getByText('Failed')).not.toBeNull();
-        expect(screen.getByText('Workflow failed: provider request timed out')).not.toBeNull();
+        expect(screen.getByText('The model provider is not available right now.')).not.toBeNull();
         expect(screen.queryByText('This Workflow is FAILED')).toBeNull();
+        const [transcript] = mocks.allMessagesMixedProps.mock.lastCall ?? [];
+        expect(JSON.stringify(transcript.messages)).not.toContain('ECONNREFUSED');
     });
+
+    it.each(['RUNNING', 'COMPLETED'])(
+        'shows a run that failed with a COMPLETE message as failed when its status is %s',
+        (agentRunStatus) => {
+            mockStreamState({
+                messages: [
+                    {
+                        ...createMessage(AgentMessageType.COMPLETE, 'Two of three files are done.'),
+                        details: { outcome: 'failed', ...agentErrorDetails('max_iterations') },
+                    },
+                ],
+                isCompleted: true,
+                agentRunStatus,
+            });
+
+            renderConversation({ hideMessageInput: false, viewMode: 'sliding' });
+
+            expect(screen.queryByText('Workflow completed')).toBeNull();
+            expect(screen.getByText('Failed')).not.toBeNull();
+            expect(screen.getByText('The agent reached its maximum number of steps.')).not.toBeNull();
+        },
+    );
 
     it.each([
         { reader: 'someone who only uses the agent', permissions: [], seesCause: false },
@@ -709,7 +739,7 @@ describe('ModernAgentConversation send handling', () => {
 
                 renderConversation({ hideMessageInput, onRestart });
 
-                expect(screen.getByText('Workflow failed: provider request timed out')).not.toBeNull();
+                expect(screen.getByText('Something went wrong.')).not.toBeNull();
                 expect(screen.queryByRole('button', { name: 'composer send' })).toBeNull();
 
                 const restartButton = screen.getByRole('button', { name: 'Restart' });
