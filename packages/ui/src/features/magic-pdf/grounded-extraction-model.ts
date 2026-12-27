@@ -9,14 +9,7 @@
  */
 
 export type GroundedFieldProvenance =
-    | 'exact_text'
-    | 'ocr'
-    | 'image_read'
-    | 'page_only'
-    | 'verifier_patched'
-    | 'inferred'
-    | 'human_edited'
-    | 'snapped';
+    'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited' | 'snapped';
 
 export type NormalizedBox = [number, number, number, number];
 
