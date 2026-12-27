@@ -255,17 +255,24 @@ export function deriveWorkstreamsFromMessages(messages: AgentMessage[], agentRun
 export interface WorkstreamQuerySnapshot {
     running: ActiveWorkstreamEntry[];
     completed: CompletedWorkstreamEntry[];
+    /** The workstreams the messages told of when the run was asked. */
+    known: WorkstreamInfo[];
 }
 
-export const EMPTY_WORKSTREAM_QUERY: WorkstreamQuerySnapshot = { running: [], completed: [] };
+export const EMPTY_WORKSTREAM_QUERY: WorkstreamQuerySnapshot = { running: [], completed: [], known: [] };
 
 /** Complete the workstreams of the messages with the run's answer, which can be older than the latest messages. */
 export function mergeWorkstreamQuery(
     workstreams: WorkstreamInfo[],
-    { running, completed }: WorkstreamQuerySnapshot,
+    { running, completed, known }: WorkstreamQuerySnapshot,
 ): WorkstreamInfo[] {
     const merged = [...workstreams];
-    for (const entry of completed) mergeWorkstreamInfo(merged, completedEntryToInfo(entry));
+    for (const entry of completed) {
+        const info = completedEntryToInfo(entry);
+        // An older worker does not tell which run of a resumed workstream ended: it is the one known when it was asked.
+        info.child_workflow_run_id ??= known.find((ws) => ws.launch_id === entry.launch_id)?.child_workflow_run_id;
+        mergeWorkstreamInfo(merged, info);
+    }
     for (const entry of running) mergeWorkstreamInfo(merged, activeEntryToInfo(entry));
     return merged;
 }
@@ -324,9 +331,23 @@ function mergeWorkstreamInfo(workstreams: WorkstreamInfo[], next: WorkstreamInfo
     else workstreams[index] = mergeEntry(workstreams[index], next);
 }
 
+/**
+ * Whether the answer tells the end of another run than the one the messages show open. Only for a launch of an older
+ * worker, which does not count resumes: it stays open, so the run is asked again.
+ */
+function endsAnotherRun(existing: WorkstreamInfo, next: WorkstreamInfo): boolean {
+    return (
+        existing.end_reporting === 'late' &&
+        existing.child_workflow_run_id !== undefined &&
+        existing.child_workflow_run_id !== next.child_workflow_run_id &&
+        isActiveWorkstreamStatus(existing.status) &&
+        !isActiveWorkstreamStatus(next.status)
+    );
+}
+
 function mergeEntry(existing: WorkstreamInfo, next: WorkstreamInfo): WorkstreamInfo {
     const resumeDelta = (next.resume_count ?? 0) - (existing.resume_count ?? 0);
-    if (resumeDelta < 0) return existing;
+    if (resumeDelta < 0 || (resumeDelta === 0 && endsAnotherRun(existing, next))) return existing;
 
     const known = Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
     const merged: WorkstreamInfo = { ...existing, ...known };

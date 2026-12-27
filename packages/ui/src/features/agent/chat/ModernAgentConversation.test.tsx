@@ -3463,6 +3463,32 @@ describe('ModernAgentConversation send handling', () => {
         await waitFor(() => expect(panelStatuses()).toEqual([['research', 'failed']]));
     });
 
+    it('polls again when an older worker resumes a workstream that an earlier answer ended', async () => {
+        const messages = [
+            createMessage(AgentMessageType.QUESTION, 'main request'),
+            launched('research', { child_workflow_run_id: 'child-run-1' }),
+        ];
+        mocks.getActiveWorkstreams.mockResolvedValue({
+            running: [],
+            completed: [{ launch_id: 'launch-research', workstream_id: 'research', status: 'completed' }],
+        });
+        mockStreamState({ messages, isCompleted: false, agentRunStatus: 'RUNNING' });
+        const view = renderConversation({ showRightPanel: true });
+        await waitFor(() => expect(panelStatuses()).toEqual([['research', 'completed']]));
+        const queries = mocks.getActiveWorkstreams.mock.calls.length;
+
+        mocks.getActiveWorkstreams.mockResolvedValue({ running: [], completed: [] });
+        mockStreamState({
+            messages: [...messages, launched('research', { child_workflow_run_id: 'child-run-2' })],
+            isCompleted: false,
+            agentRunStatus: 'RUNNING',
+        });
+        view.rerender(<ModernAgentConversation agentRunId="agent-run-1" title="Agent" hideHeader hideMessageInput />);
+
+        await waitFor(() => expect(panelStatuses()).toEqual([['research', 'running']]));
+        await waitFor(() => expect(mocks.getActiveWorkstreams.mock.calls.length).toBeGreaterThan(queries));
+    });
+
     it('stops polling live workstreams when the server marks the query unavailable', async () => {
         vi.useFakeTimers();
         mocks.getActiveWorkstreams.mockResolvedValue({ running: [], completed: [], unavailable: true });

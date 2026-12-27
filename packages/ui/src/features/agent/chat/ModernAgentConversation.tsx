@@ -2092,6 +2092,8 @@ function ModernAgentConversationInner({
     const pollsWorkstreams = canQueryWorkstreams && needsWorkstreamPolling(panelWorkstreams);
     const hasOpenWorkstreamRef = useRef(false);
     hasOpenWorkstreamRef.current = composerActiveWorkstreams.length > 0;
+    const messageDerivedWorkstreamsRef = useRef(messageDerivedWorkstreams);
+    messageDerivedWorkstreamsRef.current = messageDerivedWorkstreams;
     useEffect(() => {
         debugAgentChat('active workstreams query state', { agentRunId, canQueryWorkstreams, pollsWorkstreams });
         if (!canQueryWorkstreams) {
@@ -2112,6 +2114,7 @@ function ModernAgentConversationInner({
             isFetchInFlight = true;
             try {
                 debugAgentChat('active workstreams fetch start', { agentRunId });
+                const known = messageDerivedWorkstreamsRef.current;
                 const result = await client.agents.getActiveWorkstreams(agentRunId);
                 if (isCancelled) return;
                 debugAgentChat('active workstreams fetch success', {
@@ -2120,7 +2123,7 @@ function ModernAgentConversationInner({
                     completedCount: result.completed?.length ?? 0,
                     unavailable: result.unavailable === true,
                 });
-                setQueriedWorkstreams({ running: result.running ?? [], completed: result.completed ?? [] });
+                setQueriedWorkstreams({ running: result.running ?? [], completed: result.completed ?? [], known });
                 if (result.unavailable) setIsWorkstreamQueryUnavailable(true);
                 workstreamFetchFailedRef.current = false;
             } catch (error) {

@@ -147,33 +147,55 @@ describe('needsWorkstreamPolling', () => {
     });
 
     it('stops once the run answered that the workstream ended', () => {
-        const merged = mergeWorkstreamQuery(derive(legacyLaunch), { running: [], completed: [finished()] });
+        const merged = mergeWorkstreamQuery(derive(legacyLaunch), { running: [], completed: [finished()], known: [] });
         expect(statuses(merged)).toEqual([['launch-research', 'completed']]);
         expect(needsWorkstreamPolling(merged)).toBe(false);
+    });
+
+    it('is needed again when an older worker resumes a workstream that an earlier answer ended', () => {
+        const legacyRun = (runId: string) =>
+            event('launched', { reports_end: undefined, child_workflow_run_id: runId });
+        const first = legacyRun('child-run-1');
+        const known = derive(first);
+        // Neither the launch messages nor the answer count resumes, and the answer does not name the run that ended.
+        const answer = { running: [], completed: [finished()], known };
+        expect(needsWorkstreamPolling(mergeWorkstreamQuery(known, answer))).toBe(false);
+
+        const resumed = derive(first, legacyRun('child-run-2'));
+        const merged = mergeWorkstreamQuery(resumed, answer);
+        expect(statuses(merged)).toEqual([['launch-research', 'running']]);
+        expect(needsWorkstreamPolling(merged)).toBe(true);
+
+        const next = mergeWorkstreamQuery(resumed, { ...answer, known: resumed });
+        expect(statuses(next)).toEqual([['launch-research', 'completed']]);
     });
 });
 
 describe('mergeWorkstreamQuery', () => {
     it('does not let an older answer change what later messages told', () => {
         const ended = derive(event('launched'), event('completed', { status: 'terminated' }));
-        expect(statuses(mergeWorkstreamQuery(ended, { running: [running()], completed: [] }))).toEqual([
+        expect(statuses(mergeWorkstreamQuery(ended, { running: [running()], completed: [], known: [] }))).toEqual([
             ['launch-research', 'terminated'],
         ]);
 
         const stopping = derive(event('launched'), canceling());
-        expect(statuses(mergeWorkstreamQuery(stopping, { running: [running()], completed: [] }))).toEqual([
+        expect(statuses(mergeWorkstreamQuery(stopping, { running: [running()], completed: [], known: [] }))).toEqual([
             ['launch-research', 'canceling'],
         ]);
 
         const resumed = derive(event('launched', { resume_count: 1 }));
-        expect(statuses(mergeWorkstreamQuery(resumed, { running: [], completed: [finished()] }))).toEqual([
+        expect(statuses(mergeWorkstreamQuery(resumed, { running: [], completed: [finished()], known: [] }))).toEqual([
             ['launch-research', 'running'],
         ]);
     });
 
     it('takes a resume the messages have not told yet', () => {
         const ended = derive(event('launched'), event('completed', { status: 'completed' }));
-        const merged = mergeWorkstreamQuery(ended, { running: [running({ resume_count: 1 })], completed: [] });
+        const merged = mergeWorkstreamQuery(ended, {
+            running: [running({ resume_count: 1 })],
+            completed: [],
+            known: [],
+        });
         expect(merged).toMatchObject([{ status: 'running', resume_count: 1, started_at: 5_000 }]);
     });
 });
