@@ -241,6 +241,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         } else if (opts.serverUrl || opts.storeUrl) {
             // Determine STS URL based on environment in serverUrl or storeUrl
             const urlToCheck = opts.serverUrl || opts.storeUrl || '';
+            let inferredTokenServerUrl = '';
             try {
                 const url = new URL(urlToCheck);
                 if (url.hostname.startsWith('api')) {
@@ -250,21 +251,35 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
                     // api-preview.us1.vertesia.io -> sts-preview.us1.vertesia.io
                     // api.vertesia.io             -> sts.vertesia.io
                     const stsHost = url.hostname.replace(/^api/, 'sts');
-                    this.tokenServerUrl = `https://${stsHost}`;
+                    inferredTokenServerUrl = `https://${stsHost}`;
                 } else {
-                    this.tokenServerUrl = 'https://sts.dev1.vertesia.io';
+                    // Direct Cloud Run service hosts such as
+                    // studio-server-dev-main.api.dev1.vertesia.io -> sts.dev1.vertesia.io
+                    const apiSegment = url.hostname.match(/\.api\.(.+)$/);
+                    if (apiSegment?.[1]) {
+                        inferredTokenServerUrl = `https://sts.${apiSegment[1]}`;
+                    }
                 }
             } catch {
-                this.tokenServerUrl = 'https://sts.dev1.vertesia.io';
+                // Leave unset — never silently send credentials to another environment's STS.
             }
+            this.tokenServerUrl = inferredTokenServerUrl;
         } else {
-            this.tokenServerUrl = 'https://sts.dev1.vertesia.io';
+            this.tokenServerUrl = '';
         }
 
-        this.enableTokenVersionRecovery(this.tokenServerUrl, [studioServerUrl, zenoServerUrl, this.tokenServerUrl]);
+        if (!this.tokenServerUrl && !opts.authCallback && opts.apikey && isApiKey(opts.apikey)) {
+            throw new Error(
+                "Parameter 'tokenServerUrl' is required when using an API key with a custom 'serverUrl' or 'storeUrl' whose host does not start with 'api'",
+            );
+        }
+
+        if (this.tokenServerUrl) {
+            this.enableTokenVersionRecovery(this.tokenServerUrl, [studioServerUrl, zenoServerUrl, this.tokenServerUrl]);
+        }
         this.store = new ZenoClient({
             serverUrl: zenoServerUrl,
-            tokenServerUrl: this.tokenServerUrl,
+            tokenServerUrl: this.tokenServerUrl || undefined,
             apikey: opts.apikey,
             authCallback: opts.authCallback,
             requestIdentity: opts.requestIdentity,
@@ -409,7 +424,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         const payload = decodeJWT(jwt);
         const value = resolveAbacClaim(payload.abac ?? payload.content_security, async () => {
             const response = await this.post<{ valid: boolean; payload?: AuthTokenPayload }>(
-                new URL('/validate', this.tokenServerUrl).toString(),
+                new URL('/validate', this.requireTokenServerUrl()).toString(),
                 { payload: { token: jwt } },
             );
             const abac = response.payload?.abac;
@@ -457,6 +472,20 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
      */
     get objects() {
         return this.store.objects;
+    }
+
+    /**
+     * Alias for store.collections
+     */
+    get collections() {
+        return this.store.collections;
+    }
+
+    /**
+     * Alias for store.query
+     */
+    get query() {
+        return this.store.query;
     }
 
     /**
@@ -508,6 +537,15 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         return this.store.baseUrl;
     }
 
+    private requireTokenServerUrl(): string {
+        if (!this.tokenServerUrl) {
+            throw new Error(
+                "Parameter 'tokenServerUrl' is required for token server requests when 'serverUrl' or 'storeUrl' uses a custom host that does not start with 'api'",
+            );
+        }
+        return this.tokenServerUrl;
+    }
+
     /**
      *
      * Generate a token for use with other Vertesia's services
@@ -515,7 +553,9 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
      * @returns AuthTokenResponse
      */
     async mintAppSessionToken(request: AppSessionTokenRequest): Promise<AppSessionTokenResponse> {
-        return this.post<AppSessionTokenResponse>(`${this.tokenServerUrl}/token/app-session`, { payload: request });
+        return this.post<AppSessionTokenResponse>(`${this.requireTokenServerUrl()}/token/app-session`, {
+            payload: request,
+        });
     }
 
     /**
@@ -524,7 +564,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
      * Preparation returns the original JWT when current; other versions raise TOKEN_UPGRADE_UNSUPPORTED.
      */
     upgradeToken(token: string, signal?: AbortSignal): Promise<TokenUpgradeResponse> {
-        return this.post<TokenUpgradeResponse>(new URL('/token/upgrade', this.tokenServerUrl).toString(), {
+        return this.post<TokenUpgradeResponse>(new URL('/token/upgrade', this.requireTokenServerUrl()).toString(), {
             headers: { authorization: `Bearer ${token}` },
             payload: {},
             signal,
@@ -533,10 +573,11 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     }
 
     async getAuthToken(token?: string): Promise<AuthTokenResponse> {
+        const tokenServerUrl = this.requireTokenServerUrl();
         // Route through the base client (absolute URL) so the call benefits from the
         // retry policy. The default retry methods exclude POST as non-idempotent, but
         // /token/issue is safe to retry, so we opt POST in explicitly for this request.
-        return this.post<AuthTokenResponse>(`${this.tokenServerUrl}/token/issue`, {
+        return this.post<AuthTokenResponse>(`${tokenServerUrl}/token/issue`, {
             headers: {
                 'content-type': 'application/json',
                 authorization: `Bearer ${token}`,
@@ -547,7 +588,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
                 statuses: [429, 500, 502, 503, 504],
             },
         }).catch((error) => {
-            console.error(`Error fetching token from ${this.tokenServerUrl}:`, { error });
+            console.error(`Error fetching token from ${tokenServerUrl}:`, { error });
             throw error;
         });
     }
