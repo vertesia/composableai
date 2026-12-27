@@ -91,6 +91,7 @@ export {
     isLocalhostAgentChatPlaybackAvailable,
     isLocalhostAgentChatPlaybackEnabled,
 } from './playback';
+export { SandboxedChart, type SandboxedChartHandle, type SandboxedChartProps } from './SandboxedChart';
 export * from './SkillWidgetProvider';
 export { getInstalledToolAppsShared, retrieveAgentRunShared } from './sharedReads';
 export {

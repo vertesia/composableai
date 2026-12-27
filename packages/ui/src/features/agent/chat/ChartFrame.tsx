@@ -43,6 +43,8 @@ export interface ChartFrameProps {
     /** The accessible name of the frame. */
     title: string;
     isDarkMode: boolean;
+    /** Called each time a spec was drawn. */
+    onDrawn?: () => void;
     onError: (message: string) => void;
     /** Reports a URL that waits for the user. Once the user accepted it, a new frame (`key`) loads it. */
     onHeldUrl: (url: string) => void;
@@ -197,6 +199,7 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
                     break;
                 case 'drawn':
                     setIsDrawn(true);
+                    handlersRef.current.onDrawn?.();
                     break;
                 case 'error':
                     fail(event.message);
@@ -248,11 +251,11 @@ export function ChartFrame({ spec, renderer, title, isDarkMode, ref, ...handlers
     useEffect(() => {
         if (!connection || !iframeRef.current) return;
         const mustWait = connection.isDrawing || connection.isExporting;
-        const { color, fontFamily, direction } = getComputedStyle(iframeRef.current);
+        const { color, fontFamily, textAlign, direction } = getComputedStyle(iframeRef.current);
         connection.draw({
             spec: stableSpec,
             renderer,
-            style: { colorScheme: isDarkMode ? 'dark' : 'light', color, fontFamily },
+            style: { colorScheme: isDarkMode ? 'dark' : 'light', color, fontFamily, textAlign },
             locale: { lang: document.documentElement.lang, dir: direction },
             acceptedUrls,
         });
