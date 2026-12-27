@@ -9112,7 +9112,8 @@ export type AgentMessageEvent =
     | ToolFailedEvent
     | PlanUpdatedEvent
     | BatchProgressEvent
-    | FilesUpdatedEvent;
+    | FilesUpdatedEvent
+    | WorkstreamCancelingEvent;
 export type ApprovalRequestedEvent = {
     type: 'approval.requested';
     request_id: string;
@@ -9240,6 +9241,11 @@ export type FilesUpdatedEvent = {
     ready_count: number;
     error_count: number;
 };
+export type WorkstreamCancelingEvent = {
+    type: 'workstream.canceling';
+    launch_id: string;
+    workstream_id: string;
+};
 export type PostAgentRunUpdateDetails = {
     event?:
         | {
@@ -9273,6 +9279,10 @@ export type PostAgentRunUpdateDetails = {
     files?: (ConversationFile | string)[] | undefined;
     plan?: PlanTask[] | undefined;
     resources?: AgentResourceReference[] | undefined;
+    launch_tool_use_id?: string | undefined;
+    resume_count?: number | undefined;
+    deadline_ms?: number | undefined;
+    reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
     chunk_index?: number | undefined;
@@ -11896,6 +11906,10 @@ export type AgentMessageDetails = {
     files?: (ConversationFile | string)[] | undefined;
     plan?: PlanTask[] | undefined;
     resources?: AgentResourceReference[] | undefined;
+    launch_tool_use_id?: string | undefined;
+    resume_count?: number | undefined;
+    deadline_ms?: number | undefined;
+    reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
     chunk_index?: number | undefined;
@@ -14709,6 +14723,7 @@ export interface ApiComponentTypes {
     PlanUpdatedEvent: PlanUpdatedEvent;
     BatchProgressEvent: BatchProgressEvent;
     FilesUpdatedEvent: FilesUpdatedEvent;
+    WorkstreamCancelingEvent: WorkstreamCancelingEvent;
     AgentMessageEvent: AgentMessageEvent;
     AgentMessageDetails: AgentMessageDetails;
     PostAgentRunUpdateDetails: PostAgentRunUpdateDetails;

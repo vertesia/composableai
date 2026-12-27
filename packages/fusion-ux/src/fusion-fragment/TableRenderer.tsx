@@ -4,7 +4,9 @@
  */
 
 import { type ReactElement, useMemo } from 'react';
+import { formatPercentage } from '../render/percentage.js';
 import type { ColumnTemplate } from '../types.js';
+import { useFusionFragmentContextSafe } from './FusionFragmentContext.js';
 
 const styles = {
     container: {
@@ -60,7 +62,7 @@ export interface TableRendererProps {
 /**
  * Format a cell value according to column format
  */
-function formatCellValue(value: unknown, column: ColumnTemplate): string {
+function formatCellValue(value: unknown, column: ColumnTemplate, locale = 'en-US'): string {
     if (value === null || value === undefined) {
         return '—';
     }
@@ -69,7 +71,7 @@ function formatCellValue(value: unknown, column: ColumnTemplate): string {
         case 'number': {
             const num = typeof value === 'number' ? value : parseFloat(String(value));
             if (Number.isNaN(num)) return String(value);
-            return new Intl.NumberFormat('en-US', {
+            return new Intl.NumberFormat(locale, {
                 minimumFractionDigits: 0,
                 maximumFractionDigits: column.decimals ?? 2,
             }).format(num);
@@ -78,7 +80,7 @@ function formatCellValue(value: unknown, column: ColumnTemplate): string {
         case 'currency': {
             const num = typeof value === 'number' ? value : parseFloat(String(value));
             if (Number.isNaN(num)) return String(value);
-            return new Intl.NumberFormat('en-US', {
+            return new Intl.NumberFormat(locale, {
                 style: 'currency',
                 currency: column.currency || 'USD',
                 minimumFractionDigits: column.decimals ?? 0,
@@ -89,14 +91,13 @@ function formatCellValue(value: unknown, column: ColumnTemplate): string {
         case 'percent': {
             const num = typeof value === 'number' ? value : parseFloat(String(value));
             if (Number.isNaN(num)) return String(value);
-            const pct = num < 1 && num > -1 && num !== 0 ? num * 100 : num;
-            return `${pct.toFixed(column.decimals ?? 1)}%`;
+            return formatPercentage(num, column, locale);
         }
 
         case 'date': {
             const date = value instanceof Date ? value : new Date(String(value));
             if (Number.isNaN(date.getTime())) return String(value);
-            return new Intl.DateTimeFormat('en-US', {
+            return new Intl.DateTimeFormat(locale, {
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric',
@@ -115,6 +116,7 @@ function formatCellValue(value: unknown, column: ColumnTemplate): string {
  * TableRenderer component
  */
 export function TableRenderer({ columns, rows }: TableRendererProps): ReactElement {
+    const locale = useFusionFragmentContextSafe()?.locale;
     const alignmentStyle = useMemo(() => {
         return columns.reduce<Record<string, string>>((acc, col) => {
             acc[col.key] =
@@ -133,6 +135,7 @@ export function TableRenderer({ columns, rows }: TableRendererProps): ReactEleme
                             {columns.map((col) => (
                                 <th
                                     key={col.key}
+                                    scope="col"
                                     style={{
                                         ...styles.th,
                                         textAlign: alignmentStyle[col.key] as 'left' | 'center' | 'right',
@@ -164,6 +167,7 @@ export function TableRenderer({ columns, rows }: TableRendererProps): ReactEleme
                         {columns.map((col) => (
                             <th
                                 key={col.key}
+                                scope="col"
                                 style={{
                                     ...styles.th,
                                     textAlign: alignmentStyle[col.key] as 'left' | 'center' | 'right',
@@ -181,7 +185,7 @@ export function TableRenderer({ columns, rows }: TableRendererProps): ReactEleme
                         <tr key={columns.map((column) => String(row[column.key])).join('\u0000')}>
                             {columns.map((col) => {
                                 const value = row[col.key];
-                                const formatted = formatCellValue(value, col);
+                                const formatted = formatCellValue(value, col, locale);
                                 const cellStyle = {
                                     ...styles.td,
                                     textAlign: alignmentStyle[col.key] as 'left' | 'center' | 'right',

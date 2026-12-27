@@ -22,6 +22,7 @@ import { rehypeLinkedExternalImages } from './rehypeLinkedExternalImages';
 import { rehypeOrderedListMarkerWidth } from './rehypeOrderedListMarkerWidth';
 import { rehypeTableCellWrapping } from './rehypeTableCellWrapping';
 import { remarkDirectiveHandler } from './remarkDirectiveHandler';
+import { remarkOptonHtml } from './remarkOptonHtml';
 import { remarkRestoreMaskedDollars } from './remarkRestoreMaskedDollars';
 
 type MarkdownTree = Parameters<typeof visit>[0];
@@ -227,6 +228,7 @@ function MarkdownRendererComponent({
             remarkSupersub,
             remarkMath,
             ...restoreMaskedDollars,
+            remarkOptonHtml,
             ...remarkPlugins,
         ];
         if (removeComments) {

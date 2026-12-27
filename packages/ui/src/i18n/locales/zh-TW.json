@@ -182,6 +182,7 @@
     "agent.onlySystemArtifacts": "此次執行中只有系統檔案。啟用「系統檔案」即可查看。",
     "agent.openDocument": "開啟文件",
     "agent.openInNewTab": "在新分頁中開啟",
+    "agent.openWorkstream": "開啟 {{workstream}}",
     "agent.panelRenderError": "無法呈現 {{name}}",
     "agent.panelRenderErrorDescription": "代理程式檢視器的其餘部分仍可使用。",
     "agent.parallelWorkDescription": "與此對話並行執行的任務。",

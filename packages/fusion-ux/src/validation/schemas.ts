@@ -52,6 +52,7 @@ export const FieldTemplateSchema: JSONSchemaType<FieldTemplate> = {
         },
         tooltip: { type: 'string', nullable: true },
         decimals: { type: 'number', nullable: true },
+        percentScale: { type: 'string', enum: ['fraction', 'percent'], nullable: true },
         currency: { type: 'string', nullable: true },
     },
     required: ['label', 'key'],
@@ -79,6 +80,7 @@ export const ColumnTemplateSchema: JSONSchemaType<ColumnTemplate> = {
         },
         currency: { type: 'string', nullable: true },
         decimals: { type: 'number', nullable: true },
+        percentScale: { type: 'string', enum: ['fraction', 'percent'], nullable: true },
         highlight: {
             type: 'string',
             enum: ['success', 'warning', 'error', 'info'],

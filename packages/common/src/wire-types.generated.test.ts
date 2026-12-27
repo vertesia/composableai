@@ -4024,6 +4024,10 @@ interface Checks {
         W.FilesUpdatedEvent,
         z.infer<typeof import('./api-schemas/agent-runs.js').FilesUpdatedEventSchema>
     >;
+    WorkstreamCancelingEvent: Same<
+        W.WorkstreamCancelingEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').WorkstreamCancelingEventSchema>
+    >;
     PostAgentRunUpdateDetails: Same<
         W.PostAgentRunUpdateDetails,
         z.infer<typeof import('./api-schemas/agent-runs.js').PostAgentRunUpdateDetailsSchema>
@@ -9461,6 +9465,10 @@ interface Checks {
         W.ApiComponentTypes['FilesUpdatedEvent'],
         z.infer<typeof import('./api-schemas/agent-runs.js').FilesUpdatedEventSchema>
     >;
+    'component:WorkstreamCancelingEvent': Same<
+        W.ApiComponentTypes['WorkstreamCancelingEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').WorkstreamCancelingEventSchema>
+    >;
     'component:AgentMessageEvent': Same<
         W.ApiComponentTypes['AgentMessageEvent'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageEventSchema>
@@ -14124,6 +14132,7 @@ const checks: Checks = {
     PlanUpdatedEvent: true,
     BatchProgressEvent: true,
     FilesUpdatedEvent: true,
+    WorkstreamCancelingEvent: true,
     PostAgentRunUpdateDetails: true,
     AgentRunStatus: true,
     AgentRunArchiveState: true,
@@ -15551,6 +15560,7 @@ const checks: Checks = {
     'component:PlanUpdatedEvent': true,
     'component:BatchProgressEvent': true,
     'component:FilesUpdatedEvent': true,
+    'component:WorkstreamCancelingEvent': true,
     'component:AgentMessageEvent': true,
     'component:AgentMessageDetails': true,
     'component:PostAgentRunUpdateDetails': true,
@@ -16450,6 +16460,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3404);
+        expect(Object.keys(checks)).toHaveLength(3406);
     });
 });

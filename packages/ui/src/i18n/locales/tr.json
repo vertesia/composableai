@@ -182,6 +182,7 @@
     "agent.onlySystemArtifacts": "Bu çalıştırmada yalnızca sistem dosyaları var. Görmek için “Sistem dosyaları” seçeneğini etkinleştirin.",
     "agent.openDocument": "Belgeyi aç",
     "agent.openInNewTab": "Yeni sekmede aç",
+    "agent.openWorkstream": "{{workstream}} öğesini aç",
     "agent.panelRenderError": "{{name}} işlenemedi",
     "agent.panelRenderErrorDescription": "Ajan görüntüleyicisinin geri kalanı hâlâ kullanılabilir.",
     "agent.parallelWorkDescription": "Bu konuşmayla birlikte paralel görevler çalışıyor.",

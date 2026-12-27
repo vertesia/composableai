@@ -9,6 +9,7 @@
  * This module only exports text-based preview utilities that work in any environment.
  */
 
+export { formatPercentage } from './percentage.js';
 export {
     generateCompactPreview,
     generateSampleData,

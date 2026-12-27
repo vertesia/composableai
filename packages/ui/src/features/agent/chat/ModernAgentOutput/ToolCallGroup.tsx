@@ -14,6 +14,7 @@ import dayjs from '../../../../core/utils/dayjs.js';
 import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { useImageLightbox } from '../ImageLightbox';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
+import { LaunchedWorkstreamLink } from './LaunchedWorkstreamLink.js';
 import { ResourceChipList } from './ResourceChip';
 import { getListedToolDetails } from './toolDetailFields.js';
 import { getToolNotRunLabel, getToolNotRunReason, isToolOutcomeUnknown, isToolRefused } from './toolOutcome.js';
@@ -531,6 +532,7 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
                                 <span className="text-[10px] text-muted/70">
                                     {dayjs(message.timestamp).format('HH:mm:ss')}
                                 </span>
+                                <LaunchedWorkstreamLink toolUseId={details?.tool_use_id} />
                             </div>
 
                             <ToolOutcomeHelp details={details as Record<string, unknown> | undefined} />
@@ -991,7 +993,13 @@ function ToolCallGroupComponent({
                     {messages.map((m, idx) => {
                         const itemKey = messageKeys[idx] ?? getToolMessageKey(m);
                         const details = m.details as
-                            | { tool?: string; files?: string[]; outputFiles?: string[]; observation?: string }
+                            | {
+                                  tool?: string;
+                                  tool_use_id?: string;
+                                  files?: string[];
+                                  outputFiles?: string[];
+                                  observation?: string;
+                              }
                             | undefined;
                         const toolName = getMessageActivityLabel(m);
                         const badgeClass = getMessageBadgeClass(m);
@@ -1076,6 +1084,7 @@ function ToolCallGroupComponent({
                                                     <span className="text-[10px] text-muted/70">
                                                         {dayjs(m.timestamp).format('HH:mm:ss')}
                                                     </span>
+                                                    <LaunchedWorkstreamLink toolUseId={details?.tool_use_id} />
                                                 </div>
 
                                                 <ToolOutcomeHelp
