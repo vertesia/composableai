@@ -666,6 +666,7 @@ describe('ModernAgentConversation send handling', () => {
 
             expect(screen.queryByText('Workflow completed')).toBeNull();
             expect(screen.getByText('Failed')).not.toBeNull();
+            expect(screen.queryByRole('button', { name: 'composer send' })).toBeNull();
             expect(screen.getByText('The agent reached its maximum number of steps.')).not.toBeNull();
         },
     );
@@ -716,6 +717,66 @@ describe('ModernAgentConversation send handling', () => {
             );
         },
     );
+
+    describe('a run that failed with a COMPLETE message', () => {
+        const reason = 'The agent reached its maximum number of steps.';
+        const failedAction = <div>Start a new session</div>;
+
+        function mockFailedCompletion(agentRunStatus: string | undefined) {
+            mockStreamState({
+                messages: [
+                    {
+                        ...createMessage(AgentMessageType.COMPLETE, 'Two of three files are done.'),
+                        details: { outcome: 'failed', ...agentErrorDetails('max_iterations') },
+                    },
+                ],
+                isCompleted: true,
+                agentRunStatus,
+            });
+        }
+
+        it.each([
+            { agentRunStatus: 'COMPLETED', action: undefined },
+            { agentRunStatus: 'COMPLETED', action: failedAction },
+            // The message can arrive before the status of the run.
+            { agentRunStatus: 'RUNNING', action: failedAction },
+            { agentRunStatus: undefined, action: failedAction },
+        ])(
+            'says why, and restarts on the next message ($agentRunStatus, failedAction: $action)',
+            async ({ agentRunStatus, action }) => {
+                mockFailedCompletion(agentRunStatus);
+                const onShowInputChange = vi.fn();
+
+                renderConversation({
+                    hideMessageInput: false,
+                    onRestart: vi.fn(),
+                    failedAction: action,
+                    onShowInputChange,
+                });
+
+                expect(screen.getByText('Failed')).not.toBeNull();
+                expect(screen.getByText(reason)).not.toBeNull();
+                expect(screen.queryByText('Start a new session')).toBeNull();
+                expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+                expect(onShowInputChange).toHaveBeenLastCalledWith(true);
+
+                fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+
+                await waitFor(() => expect(mocks.sendSignal).toHaveBeenCalledTimes(1));
+                expect(mocks.restart).toHaveBeenCalledWith('agent-run-1');
+            },
+        );
+
+        it('shows no composer when the stored status is FAILED', () => {
+            mockFailedCompletion('FAILED');
+
+            renderConversation({ hideMessageInput: false, onRestart: vi.fn(), failedAction });
+
+            expect(screen.getByText('Start a new session')).not.toBeNull();
+            expect(screen.queryByText(reason)).toBeNull();
+            expect(screen.queryByRole('button', { name: 'composer send' })).toBeNull();
+        });
+    });
 
     describe('restarting a failed run', () => {
         function mockFailedRun() {

@@ -1696,8 +1696,6 @@ function ModernAgentConversationInner({
         // The end of a child process run is also posted on the main workstream.
         if (!lastMainMessage || !endsAgentRun(lastMainMessage, agentRunId)) return agentRunStatus;
         if (lastMainMessage.type === AgentMessageType.TERMINATED) return 'TERMINATED';
-        // The status of the run says that it ended, not that it did what was asked.
-        if (getMessageOutcome(lastMainMessage) === 'failed') return 'FAILED';
         return !agentRunStatus || agentRunStatus === 'RUNNING' ? 'COMPLETED' : agentRunStatus;
     }, [lastMainMessage, agentRunId, agentRunStatus]);
 
@@ -1724,6 +1722,13 @@ function ModernAgentConversationInner({
         () => effectiveWorkflowStatus?.toUpperCase() === 'FAILED' || agentRunStatus?.toUpperCase() === 'FAILED',
         [effectiveWorkflowStatus, agentRunStatus],
     );
+    // A run that stopped short of its goal, at its step limit for example, posts a COMPLETE message that says so, and
+    // its status is COMPLETED. It is shown as failed, but it is no dead end: the next message continues it.
+    const isCompletedInFailure =
+        !isFailed &&
+        lastMainMessage?.type === AgentMessageType.COMPLETE &&
+        endsAgentRun(lastMainMessage, agentRunId) &&
+        getMessageOutcome(lastMainMessage) === 'failed';
     // Answering a pending question or tool approval, or restarting the run, needs workflow_run on the
     // server. A read-only viewer (auditor, support) still sees the question, but not the controls it
     // could never use. Hosts without a permissions provider keep the controls: the server remains the
@@ -1734,8 +1739,8 @@ function ModernAgentConversationInner({
     const canRestartFailedRun = isFailed && !!onRestart && canSignalRun && failedAction == null;
     const shouldRenderMessageInputArea = !hideMessageInput || canContinueConversation || canRestartFailedRun;
     const runFailure = useMemo(
-        () => (isFailed ? findRunFailure(messages, agentRunId) : undefined),
-        [isFailed, messages, agentRunId],
+        () => (isFailed || isCompletedInFailure ? findRunFailure(messages, agentRunId) : undefined),
+        [isFailed, isCompletedInFailure, messages, agentRunId],
     );
 
     // Read inside handleSendMessage (a stable callback) without widening its deps.
@@ -3020,6 +3025,29 @@ function ModernAgentConversationInner({
         />
     );
 
+    // Says that the run failed and why. A run that is a dead end also gets Restart here, when the host can restart it.
+    const runFailureBox = (
+        <MessageBox status="error" title={t('agent.failed')} className="m-2">
+            <RunFailureText
+                failure={runFailure ?? {}}
+                showCause={canSeeFailureCause}
+                canRestart={canRestartFailedRun}
+            />
+            {canRestartFailedRun && (
+                <div className="mt-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRestartFailedRun}
+                        isLoading={isRestartingFailedRun}
+                    >
+                        {t('agent.restartRun')}
+                    </Button>
+                </div>
+            )}
+        </MessageBox>
+    );
+
     // Conversation area inner content — shared between main layout and conversationTab mode
     const conversationAreaJsx = (
         <div
@@ -3140,36 +3168,18 @@ function ModernAgentConversationInner({
             ) : (
                 shouldRenderLiveMessageInputArea && (
                     <div className="shrink-0 pb-safe-area">
+                        {isCompletedInFailure && runFailureBox}
                         {isFailed ? (
                             // FAILED takes priority over every other branch so the composer can
                             // never render for a failed run. Use the caller's action when provided,
                             // otherwise fall back to the default failed message box, which offers
                             // Restart when the host can restart the run.
-                            (failedAction ?? (
-                                <MessageBox status="error" title={t('agent.failed')} className="m-2">
-                                    <RunFailureText
-                                        failure={runFailure ?? {}}
-                                        showCause={canSeeFailureCause}
-                                        canRestart={canRestartFailedRun}
-                                    />
-                                    {canRestartFailedRun && (
-                                        <div className="mt-2">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={handleRestartFailedRun}
-                                                isLoading={isRestartingFailedRun}
-                                            >
-                                                {t('agent.restartRun')}
-                                            </Button>
-                                        </div>
-                                    )}
-                                </MessageBox>
-                            ))
+                            (failedAction ?? runFailureBox)
                         ) : effectiveWorkflowStatus &&
                           effectiveWorkflowStatus !== 'RUNNING' &&
                           !canContinueConversation ? (
-                            viewMode === 'sliding' && effectiveWorkflowStatus === 'COMPLETED' ? (
+                            isCompletedInFailure ? null : viewMode === 'sliding' &&
+                              effectiveWorkflowStatus === 'COMPLETED' ? (
                                 <div className="mx-auto w-full max-w-3xl px-4 py-3 text-sm text-muted">
                                     <div className="flex items-center gap-2 border-t border-success/25 pt-3 text-success">
                                         <CheckCircle className="size-4" />
