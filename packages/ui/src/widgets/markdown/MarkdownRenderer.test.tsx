@@ -126,6 +126,20 @@ describe.each([false, true])(
             // a link's url is visited before its text
             expect(seen.join('')).toBe('Totals ($10) vs https://x.test/$30($20).');
         });
+
+        it('keeps multi-line currency totals literal instead of parsing them as inline LaTeX', () => {
+            const invoice = [
+                'Subtotal: $19,706.00',
+                'Tax (0% - Resale Exempt): $0.00',
+                'Total Amount Due: $19,706.00',
+            ].join('\n');
+            const { container } = render(
+                <MarkdownRenderer preserveSourcePositions={preserveSourcePositions}>{invoice}</MarkdownRenderer>,
+            );
+
+            expect(container.querySelectorAll('annotation[encoding="application/x-tex"], .katex')).toHaveLength(0);
+            expect(container.querySelector('p')?.textContent).toBe(invoice);
+        });
     },
 );
 

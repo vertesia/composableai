@@ -103,9 +103,77 @@ export function getServerUrls(
                 zeno_server_url: `https://api.${region}.vertesia.io`,
                 oauth_server_url: `https://sts.${region}.vertesia.io`,
             };
-        default:
+        default: {
+            const custom = parseCustomServerUrls(value);
+            if (custom) return custom;
             throw new Error('Unable to detect server urls from custom target.');
+        }
     }
+}
+
+function parseCustomServerUrls(
+    value: string,
+): { studio_server_url: string; zeno_server_url: string; oauth_server_url?: string } | undefined {
+    if (!value.startsWith('http://') && !value.startsWith('https://')) {
+        return undefined;
+    }
+    let parsed: URL;
+    try {
+        parsed = new URL(value);
+    } catch {
+        return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    const origin = parsed.origin;
+
+    const devUiMatch = host.match(/^([a-z0-9-]+)\.ui\.dev1\.vertesia\.io$/);
+    if (devUiMatch) {
+        const env = devUiMatch[1];
+        return {
+            studio_server_url: `https://studio-server-${env}.api.dev1.vertesia.io`,
+            zeno_server_url: `https://zeno-server-${env}.api.dev1.vertesia.io`,
+            oauth_server_url: 'https://sts.dev1.vertesia.io',
+        };
+    }
+    const previewCloudMatch = host.match(/^preview\.cloud\.([a-z0-9-]+)\.vertesia\.io$/);
+    if (previewCloudMatch) {
+        const r = previewCloudMatch[1];
+        return {
+            studio_server_url: `https://api-preview.${r}.vertesia.io`,
+            zeno_server_url: `https://api-preview.${r}.vertesia.io`,
+            oauth_server_url: `https://sts-preview.${r}.vertesia.io`,
+        };
+    }
+    const prodCloudMatch = host.match(/^cloud\.([a-z0-9-]+)\.vertesia\.io$/);
+    if (prodCloudMatch) {
+        const r = prodCloudMatch[1];
+        return {
+            studio_server_url: `https://api.${r}.vertesia.io`,
+            zeno_server_url: `https://api.${r}.vertesia.io`,
+            oauth_server_url: `https://sts.${r}.vertesia.io`,
+        };
+    }
+    const previewApiMatch = host.match(/^api-preview\.([a-z0-9-]+)\.vertesia\.io$/);
+    if (previewApiMatch) {
+        return {
+            studio_server_url: origin,
+            zeno_server_url: origin,
+            oauth_server_url: `https://sts-preview.${previewApiMatch[1]}.vertesia.io`,
+        };
+    }
+    const prodApiMatch = host.match(/^api\.([a-z0-9-]+)\.vertesia\.io$/);
+    if (prodApiMatch) {
+        return {
+            studio_server_url: origin,
+            zeno_server_url: origin,
+            oauth_server_url: `https://sts.${prodApiMatch[1]}.vertesia.io`,
+        };
+    }
+    // Custom BYOC / self-hosted gateway URL: use its origin directly for both Studio and Zeno APIs.
+    return {
+        studio_server_url: origin,
+        zeno_server_url: origin,
+    };
 }
 
 export function getCloudTypeFromConfigUrl(url: string) {
