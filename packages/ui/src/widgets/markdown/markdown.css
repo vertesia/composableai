@@ -194,6 +194,52 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Tables (GFM and Opton HTML tables with colspan/rowspan)            */
+/* ------------------------------------------------------------------ */
+
+.md-content :where(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    margin: 0.75rem 0;
+}
+
+.md-content :where(th, td) {
+    border: 1px solid var(--color-border);
+    padding: 0.375rem 0.625rem;
+    vertical-align: top;
+}
+
+.md-content :where(th) {
+    background-color: var(--muted-background, var(--color-muted));
+    font-weight: 600;
+    text-align: start;
+}
+
+.md-content :where(th[colspan]) {
+    text-align: center;
+}
+
+.md-content :where(.md-align-right) {
+    text-align: right;
+}
+
+.md-content :where(.md-align-center) {
+    text-align: center;
+}
+
+.md-content :where(.md-align-left) {
+    text-align: left;
+}
+
+.md-content :where(sup, sub) {
+    font-size: 0.72em;
+    line-height: 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* KaTeX: hide the unstyled HTML layer, keep browser-rendered MathML  */
 /* rehype-katex emits two children inside .katex:                     */
 /*   .katex-mathml — MathML markup (browsers render this natively)    */
