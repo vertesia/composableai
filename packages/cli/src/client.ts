@@ -3,7 +3,7 @@ import type { Command } from 'commander';
 import { createProfileAuthProvider, ensureProfileAccessToken } from './profiles/auth.js';
 import { createRefreshOnForbiddenFetch } from './profiles/forbidden-refresh.js';
 import { config, type Profile } from './profiles/index.js';
-import { isKeyringAvailable } from './profiles/keyring.js';
+import { isKeyringAvailable, isOpaqueApiKey } from './profiles/keyring.js';
 
 let _client: VertesiaClient | undefined;
 
@@ -72,7 +72,11 @@ async function createClient(profile: Profile | undefined): Promise<VertesiaClien
                 'No auth token is stored for the selected profile. Run `vertesia auth refresh` to authenticate again.',
             );
         }
-        // A profile configured with a long-lived API key uses it directly.
+        // A profile configured with a long-lived API key (in keyring or profile file) uses it directly
+        // without wrapping requests in OAuth refresh-on-403 logic.
+        if (profileToken && isOpaqueApiKey(profileToken)) {
+            return new VertesiaClient({ ...env, apikey: profileToken });
+        }
         if (!profileToken && profile.apikey) {
             return new VertesiaClient({ ...env, apikey: profile.apikey });
         }

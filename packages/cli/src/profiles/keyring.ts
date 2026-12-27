@@ -171,6 +171,12 @@ export async function readUsableProfileToken(
     return selectUsableProfileToken(profile, await readAuthBundle(profile.name), thresholdSeconds);
 }
 
+/** True for opaque non-expiring Vertesia API keys (`sk-...` / `pk-...`) rather than short-lived JWTs. */
+export function isOpaqueApiKey(token: string | undefined): boolean {
+    if (!token) return false;
+    return (token.startsWith('sk-') || token.startsWith('pk-')) && jwt.decode(token, { json: true }) === null;
+}
+
 export function selectUsableProfileToken(
     profile: Pick<Profile, 'apikey'>,
     bundle: StoredAuthBundle | undefined,
@@ -180,10 +186,17 @@ export function selectUsableProfileToken(
     if (bundle?.accessToken) {
         const expiresAt = bundle.accessTokenExpiresAt ?? getAccessTokenExpiry(bundle.accessToken);
         if (expiresAt && expiresAt > threshold) return bundle.accessToken;
+        if (expiresAt === undefined && !bundle.refreshToken && isOpaqueApiKey(bundle.accessToken)) {
+            return bundle.accessToken;
+        }
     }
-    // Legacy keychain-write failures may have saved a newer token in the profile file.
-    const expiresAt = getAccessTokenExpiry(profile.apikey);
-    return expiresAt && expiresAt > threshold ? profile.apikey : undefined;
+    // Legacy keychain-write failures may have saved a newer token or static API key in the profile file.
+    if (profile.apikey) {
+        const expiresAt = getAccessTokenExpiry(profile.apikey);
+        if (expiresAt && expiresAt > threshold) return profile.apikey;
+        if (expiresAt === undefined && isOpaqueApiKey(profile.apikey)) return profile.apikey;
+    }
+    return undefined;
 }
 
 export async function deleteAuthBundle(profileName: string): Promise<void> {

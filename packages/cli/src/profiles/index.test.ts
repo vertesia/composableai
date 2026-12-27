@@ -27,7 +27,7 @@ vi.mock('./keyring.js', () => ({
     },
 }));
 
-const { Config, ConfigureProfile } = await import('./index.js');
+const { Config, ConfigureProfile, getServerUrls } = await import('./index.js');
 
 const result: ConfigResult = {
     profile: 'fallback',
@@ -147,5 +147,32 @@ describe('default profile', () => {
         const config = await loadConfig();
         await config.remove('a').save();
         expect(savedDefault()).toBeUndefined();
+    });
+});
+
+describe('getServerUrls', () => {
+    it('detects server and STS URLs from custom Vertesia API and UI URLs', () => {
+        expect(getServerUrls('https://api.dev1.vertesia.io')).toEqual({
+            studio_server_url: 'https://api.dev1.vertesia.io',
+            zeno_server_url: 'https://api.dev1.vertesia.io',
+            oauth_server_url: 'https://sts.dev1.vertesia.io',
+        });
+        expect(getServerUrls('https://cloud.eu1.vertesia.io/cli')).toEqual({
+            studio_server_url: 'https://api.eu1.vertesia.io',
+            zeno_server_url: 'https://api.eu1.vertesia.io',
+            oauth_server_url: 'https://sts.eu1.vertesia.io',
+        });
+        expect(getServerUrls('https://dev-main.ui.dev1.vertesia.io/cli')).toEqual({
+            studio_server_url: 'https://studio-server-dev-main.api.dev1.vertesia.io',
+            zeno_server_url: 'https://zeno-server-dev-main.api.dev1.vertesia.io',
+            oauth_server_url: 'https://sts.dev1.vertesia.io',
+        });
+    });
+
+    it('uses the origin directly for custom BYOC API URLs', () => {
+        expect(getServerUrls('https://api.acme.example.com/api/v1')).toEqual({
+            studio_server_url: 'https://api.acme.example.com',
+            zeno_server_url: 'https://api.acme.example.com',
+        });
     });
 });
