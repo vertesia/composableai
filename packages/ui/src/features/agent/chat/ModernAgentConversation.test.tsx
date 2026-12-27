@@ -4,6 +4,7 @@ import {
     type AgentMessage,
     AgentMessageType,
     type AuthTokenPayload,
+    agentErrorDetails,
     type ConversationFile,
     FileProcessingStatus,
     Permission,
@@ -639,6 +640,53 @@ describe('ModernAgentConversation send handling', () => {
         expect(screen.queryByText('This Workflow is FAILED')).toBeNull();
     });
 
+    it.each([
+        { reader: 'someone who only uses the agent', permissions: [], seesCause: false },
+        { reader: 'someone who may debug the agent', permissions: [Permission.studio_access], seesCause: true },
+    ])(
+        'explains a failure by its code, and shows the raw cause to $reader: $seesCause',
+        ({ permissions, seesCause }) => {
+            const cause = 'connect ECONNREFUSED 10.0.0.1:443';
+            mockStreamState({
+                messages: [
+                    {
+                        ...createMessage(AgentMessageType.ERROR, cause),
+                        details: agentErrorDetails('provider_unavailable'),
+                    },
+                ],
+                agentRunStatus: 'FAILED',
+            });
+            const token = {
+                permissions: [Permission.workflow_run, ...permissions],
+                account_permissions: [],
+                account_roles: [],
+                project_roles: [],
+            } as unknown as AuthTokenPayload;
+
+            renderWithProviders(
+                <UserPermissionsContext.Provider value={new UserPermissions(token)}>
+                    <ModernAgentConversation
+                        agentRunId="agent-run-1"
+                        title="Agent"
+                        hideHeader
+                        hideMessageInput={false}
+                        showRightPanel={false}
+                        onRestart={vi.fn()}
+                    />
+                </UserPermissionsContext.Provider>,
+            );
+
+            expect(screen.getByText('The model provider is not available right now.')).not.toBeNull();
+            expect(screen.getByText('Restarting may work.')).not.toBeNull();
+            expect(screen.queryByText(cause) !== null).toBe(seesCause);
+            // The transcript has the same error, just above the box.
+            const [transcript] = mocks.allMessagesMixedProps.mock.lastCall ?? [];
+            expect(transcript.messages.at(-1).message).toBe(
+                seesCause ? cause : 'The model provider is not available right now.',
+            );
+        },
+    );
+
     describe('restarting a failed run', () => {
         function mockFailedRun() {
             mockStreamState({
@@ -785,7 +833,9 @@ describe('ModernAgentConversation send handling', () => {
                 </UserPermissionsContext.Provider>,
             );
 
-            expect(screen.getByText('Workflow failed: provider request timed out')).not.toBeNull();
+            // Without the permission to debug, the raw cause is not shown.
+            expect(screen.queryByText('Workflow failed: provider request timed out')).toBeNull();
+            expect(screen.getByText('Something went wrong.')).not.toBeNull();
             expect(screen.queryByRole('button', { name: 'Restart' }) !== null).toBe(offered);
         });
 

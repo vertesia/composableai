@@ -111,6 +111,8 @@ import {
     isAgentChatPlaybackAvailable,
     isAgentChatPlaybackEnabled,
 } from './playback';
+import { RunFailureText } from './RunFailureText';
+import { findRunFailure, hideErrorCause } from './runFailure';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 import { retrieveAgentRunShared } from './sharedReads';
 import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
@@ -1637,10 +1639,14 @@ function ModernAgentConversationInner({
         serverFileUpdates,
     } = useAgentStream(client, agentRunId, onMessage, { trackChunkFlash: showChunkFlashIndicator });
 
-    const conversationMessages = useMemo(
-        () => messages.filter((message) => !isRunBudgetUsageUpdate(message)),
-        [messages],
-    );
+    const userPermissions = useContext(UserPermissionsContext);
+    // The raw cause helps whoever builds the agent. Someone who only uses it, inside an app, gets the safe text.
+    const canSeeFailureCause = !userPermissions || userPermissions.hasPermission(Permission.studio_access);
+
+    const conversationMessages = useMemo(() => {
+        const shown = messages.filter((message) => !isRunBudgetUsageUpdate(message));
+        return canSeeFailureCause ? shown : shown.map((message) => hideErrorCause(message, t));
+    }, [messages, canSeeFailureCause, t]);
 
     const [activeWorkstream, setActiveWorkstream] = useState(initialWorkstream || 'all');
     // The route can move to another workstream while this component stays mounted — e.g. between
@@ -1715,22 +1721,12 @@ function ModernAgentConversationInner({
     // server. A read-only viewer (auditor, support) still sees the question, but not the controls it
     // could never use. Hosts without a permissions provider keep the controls: the server remains the
     // authority there.
-    const userPermissions = useContext(UserPermissionsContext);
     const canSignalRun = !userPermissions || userPermissions.hasPermission(Permission.workflow_run);
     // The default failed box offers Restart whenever the host can restart, so it renders even when
     // the host hides normal input, as the composer does for a restart-capable ended run.
     const canRestartFailedRun = isFailed && !!onRestart && canSignalRun && failedAction == null;
     const shouldRenderMessageInputArea = !hideMessageInput || canContinueConversation || canRestartFailedRun;
-    const workflowFailureReason = useMemo(() => {
-        for (let index = messages.length - 1; index >= 0; index--) {
-            const message = messages[index];
-            if (message.type !== AgentMessageType.ERROR) continue;
-            if (getWorkstreamId(message) !== 'main') continue;
-            const text = typeof message.message === 'string' ? message.message.trim() : '';
-            if (text) return text;
-        }
-        return undefined;
-    }, [messages]);
+    const runFailure = useMemo(() => (isFailed ? findRunFailure(messages) : undefined), [isFailed, messages]);
 
     // Read inside handleSendMessage (a stable callback) without widening its deps.
     const isWorkflowTerminalRef = useRef(isWorkflowTerminal);
@@ -3141,7 +3137,11 @@ function ModernAgentConversationInner({
                             // Restart when the host can restart the run.
                             (failedAction ?? (
                                 <MessageBox status="error" title={t('agent.failed')} className="m-2">
-                                    {workflowFailureReason ?? t('agent.error')}
+                                    <RunFailureText
+                                        failure={runFailure ?? {}}
+                                        showCause={canSeeFailureCause}
+                                        canRestart={canRestartFailedRun}
+                                    />
                                     {canRestartFailedRun && (
                                         <div className="mt-2">
                                             <Button

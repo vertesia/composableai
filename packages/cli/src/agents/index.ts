@@ -28,6 +28,7 @@ import { registerArtifactsCommand } from '../artifacts/index.js';
 import { getClient } from '../client.js';
 import { approvalModeOption } from '../utils/approval-mode.js';
 import { isReadableOutput, printNotes } from '../utils/output.js';
+import { runEndLine } from '../utils/run-end.js';
 import { readFile, readStdin, writeFile } from '../utils/stdio.js';
 import {
     conversationStateLine,
@@ -1004,6 +1005,8 @@ function printAgentMessage(message: AgentMessage) {
     if (message.details) {
         console.log(chalk.gray(JSON.stringify(message.details, null, 2)));
     }
+    const endLine = runEndLine(message);
+    if (endLine) console.log(chalk.red(endLine));
 }
 
 function printTasks(tasks: Task[]) {
