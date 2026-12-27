@@ -2,10 +2,15 @@ import { Command } from 'commander';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerObjectsCommand } from './index.js';
 
-const mocks = vi.hoisted(() => ({ getIntakeCost: vi.fn(), getIntakeCostSummary: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    getIntakeCost: vi.fn(),
+    getIntakeCostSummary: vi.fn(),
+    queryExecute: vi.fn(),
+}));
 vi.mock('../client.js', () => ({
     getClient: async () => ({
         objects: { getIntakeCost: mocks.getIntakeCost },
+        query: { execute: mocks.queryExecute },
         store: { cost: { getIntakeCostSummary: mocks.getIntakeCostSummary } },
     }),
 }));
@@ -180,5 +185,59 @@ describe('content intake-cost-summary CLI', () => {
     it('rejects an unknown resolution before calling the API', async () => {
         await expect(command('intake-cost-summary', '--resolution', 'minute')).rejects.toThrow('Invalid resolution');
         expect(mocks.getIntakeCostSummary).not.toHaveBeenCalled();
+    });
+});
+
+describe('content query CLI', () => {
+    it('prints hits, aggregations, and total in non-JSON mode without forwarding all_revisions by default', async () => {
+        mocks.queryExecute.mockResolvedValue({
+            type: 'dsl',
+            total: 42,
+            hits: [{ id: 'doc-1', score: 1, source: { name: 'Report' } }],
+            aggregations: { by_status: { buckets: [{ key: 'completed', doc_count: 42 }] } },
+        });
+        await command('query', '--dsl', '{"query":{"match_all":{}},"size":1}');
+        expect(mocks.queryExecute).toHaveBeenCalledWith({
+            dsl: { query: { match_all: {} }, size: 1 },
+        });
+        const output = vi
+            .mocked(console.log)
+            .mock.calls.map((call) => String(call[0]))
+            .join('\n');
+        expect(output).toContain('"id":"doc-1"');
+        expect(output).toContain('Aggregations:');
+        expect(output).toContain('"completed"');
+        expect(output).toContain('Total: 42');
+    });
+
+    it('prints total and aggregations for size: 0 aggregation queries with no hits', async () => {
+        mocks.queryExecute.mockResolvedValue({
+            type: 'dsl',
+            total: 15,
+            hits: [],
+            aggregations: { by_type: { buckets: [{ key: 'Invoice', doc_count: 15 }] } },
+        });
+        await command('query', '--dsl', '{"size":0,"aggs":{"by_type":{"terms":{"field":"type.name"}}}}');
+        const output = vi
+            .mocked(console.log)
+            .mock.calls.map((call) => String(call[0]))
+            .join('\n');
+        expect(output).not.toContain('No hits');
+        expect(output).toContain('Aggregations:');
+        expect(output).toContain('Total: 15');
+    });
+
+    it('forwards all_revisions: true only when --all-revisions is passed', async () => {
+        mocks.queryExecute.mockResolvedValue({ type: 'dsl', total: 3, hits: [] });
+        await command('query', '--dsl', '{"size":0}', '--all-revisions');
+        expect(mocks.queryExecute).toHaveBeenCalledWith({
+            dsl: { size: 0 },
+            all_revisions: true,
+        });
+        const output = vi
+            .mocked(console.log)
+            .mock.calls.map((call) => String(call[0]))
+            .join('\n');
+        expect(output).toContain('Total: 3');
     });
 });

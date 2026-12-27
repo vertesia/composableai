@@ -149,10 +149,41 @@ describe('Test Vertesia Client', () => {
         expect(client.storeUrl).toBe('https://zeno-server-production.api.becomposable.com');
     });
 
+    test('Initialization with direct Cloud Run service host derives regional STS URL', () => {
+        const client = new VertesiaClient({
+            serverUrl: 'https://studio-server-dev-main.api.dev1.vertesia.io',
+            storeUrl: 'https://zeno-server-dev-main.api.dev1.vertesia.io',
+            apikey: 'sk-dev-key',
+        });
+        expect(client.tokenServerUrl).toBe('https://sts.dev1.vertesia.io');
+    });
+
+    test('Initialization with custom host without tokenServerUrl throws for API keys and never falls back to dev1', async () => {
+        expect(() => {
+            new VertesiaClient({
+                serverUrl: 'https://studio.internal.example.com',
+                storeUrl: 'https://zeno.internal.example.com',
+                apikey: 'sk-live-secret',
+            });
+        }).toThrowError(
+            "Parameter 'tokenServerUrl' is required when using an API key with a custom 'serverUrl' or 'storeUrl' whose host does not start with 'api'",
+        );
+
+        const unauthenticated = new VertesiaClient({
+            serverUrl: 'http://localhost:8091',
+            storeUrl: 'http://localhost:8092',
+        });
+        expect(unauthenticated.tokenServerUrl).toBe('');
+        await expect(unauthenticated.getAuthToken('sk-live-secret')).rejects.toThrowError(
+            /Parameter 'tokenServerUrl' is required/,
+        );
+    });
+
     test('withAppVersion keeps Studio and Store requests pinned together', () => {
         const client = new VertesiaClient({
             serverUrl: 'https://studio-server-production.api.becomposable.com',
             storeUrl: 'https://zeno-server-production.api.becomposable.com',
+            tokenServerUrl: 'https://sts.us1.vertesia.io',
         });
 
         expect(client.withAppVersion('candidate-v1')).toBe(client);

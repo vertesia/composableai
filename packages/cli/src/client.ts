@@ -36,6 +36,9 @@ async function createClient(profile: Profile | undefined): Promise<VertesiaClien
         storeUrl: preferProfileEndpoints
             ? profile?.zeno_server_url
             : process.env.VERTESIA_STORE_URL || process.env.ZENO_SERVER_URL,
+        tokenServerUrl: preferProfileEndpoints
+            ? profile?.oauth_server_url
+            : process.env.VERTESIA_TOKEN_SERVER_URL || profile?.oauth_server_url,
         sessionTags: profile?.session_tags ? profile.session_tags.split(/\s*,\s*/) : 'cli',
     };
 
@@ -44,6 +47,9 @@ async function createClient(profile: Profile | undefined): Promise<VertesiaClien
     }
     if (!env.storeUrl && profile?.zeno_server_url) {
         env.storeUrl = profile.zeno_server_url;
+    }
+    if (!env.tokenServerUrl && profile?.oauth_server_url) {
+        env.tokenServerUrl = profile.oauth_server_url;
     }
 
     // VERTESIA_TOKEN contains endpoint URLs, but explicit endpoint env vars

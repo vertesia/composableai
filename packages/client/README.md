@@ -30,8 +30,9 @@ const client = new VertesiaClient({
 Search the documents of the project behind your API key:
 
 ```typescript
-const { total, hits } = await client.store.query.execute({
-  dsl: { query: { match: { text: "termination" } }, size: 10 },
+const { total, hits } = await client.query.dsl({
+  query: { match: { text: "termination" } },
+  size: 10,
 });
 console.log(total, hits);
 ```
@@ -113,8 +114,10 @@ const prompts = await client.prompts.list();
 // Runs
 const runs = await client.runs.list({ limit: 10 });
 
-// Store (Objects, Files, Types)
+// Store (Objects, Collections, Query, Files, Types)
 const objects = await client.objects.list();
+const collections = await client.collections.list();
+const queryResult = await client.query.dsl({ query: { match_all: {} }, size: 10 });
 const files = await client.files.list("reports/"); // path prefix
 const types = await client.types.list();
 

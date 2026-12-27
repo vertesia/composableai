@@ -57,16 +57,38 @@ describe('agent communication API contracts', () => {
         expect(validateApiRequest('ContentQueryPayload', { sql: 'SELECT * FROM content' }).valid).toBe(true);
         expect(
             validateApiRequest('ContentQueryPayload', {
-                dsl: { query: { match_all: {} } },
+                dsl: {
+                    query: { match_all: {} },
+                    _source: { includes: ['name', 'properties.year'], excludes: ['properties.raw'] },
+                },
                 collection_id: '507f1f77bcf86cd799439011',
+                all_revisions: true,
             }).valid,
         ).toBe(true);
+        expect(
+            validateApiRequest('ContentQueryPayload', {
+                dsl: { query: { match_all: {} }, _source: true },
+            }).valid,
+        ).toBe(false);
+        expect(
+            validateApiRequest('ContentQueryPayload', {
+                dsl: { query: { match_all: {} }, _source: { unknown: ['name'] } },
+            }).valid,
+        ).toBe(false);
         expect(validateApiRequest('ContentQueryPayload', { explain: true }).valid).toBe(false);
         expect(
             validateApiResponse('ContentQueryResult', {
                 type: 'dsl',
                 hits: [{ id: 'object-1', score: 1, source: { name: 'Example' } }],
                 total: 1,
+            }).valid,
+        ).toBe(true);
+        expect(
+            validateApiResponse('ContentQueryResult', {
+                type: 'sql',
+                columns: [{ name: 'name', type: 'text' }],
+                rows: [['Example']],
+                truncated: true,
             }).valid,
         ).toBe(true);
     });
