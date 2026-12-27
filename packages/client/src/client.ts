@@ -38,6 +38,7 @@ import OAuthGrantsApi from './OAuthGrantsApi.js';
 import OAuthProvidersApi from './OAuthProvidersApi.js';
 import OAuthServerApi from './OAuthServerApi.js';
 import OidcFederationApi from './OidcFederationApi.js';
+import OptonApi from './OptonApi.js';
 import ProjectsApi from './ProjectsApi.js';
 import PromptsApi from './PromptsApi.js';
 import QuotaApi from './QuotaApi.js';
@@ -162,6 +163,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
     remoteMcpConnections: RemoteMcpConnectionsApi;
     a2aConnections: A2AConnectionsApi;
     secrets: SecretsApi;
+    opton: OptonApi;
 
     /**
      * Create a client from the given token.
@@ -310,6 +312,7 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
         this.remoteMcpConnections = new RemoteMcpConnectionsApi(this);
         this.a2aConnections = new A2AConnectionsApi(this);
         this.secrets = new SecretsApi(this);
+        this.opton = new OptonApi(this);
     }
 
     withApiVersion(version: string | number | null) {
@@ -454,6 +457,13 @@ export class VertesiaClient extends VersionAwareFetchClient<VertesiaClient> {
      */
     get objects() {
         return this.store.objects;
+    }
+
+    /**
+     * Alias for store.ontology
+     */
+    get ontology() {
+        return this.store.ontology;
     }
 
     get files() {
