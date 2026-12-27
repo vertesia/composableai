@@ -35,6 +35,7 @@ import {
 } from '@llumiverse/common/schemas';
 import type { z } from 'zod';
 import type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
+import * as OntologySchemas from './ontology.js';
 import * as WorkflowUsageSchemas from './workflow-usage.js';
 
 export type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
@@ -3031,8 +3032,31 @@ const WORKFLOW_USAGE_SCHEMAS = {
     WorkflowUsageClass: WorkflowUsageSchemas.WorkflowUsageClassSchema,
     WorkflowUsageStanding: WorkflowUsageSchemas.WorkflowUsageStandingSchema,
 } as const;
+const ONTOLOGY_SCHEMAS = {
+    OntologyMode: OntologySchemas.OntologyModeSchema,
+    TypeManagementMode: OntologySchemas.TypeManagementModeSchema,
+    ClassificationManagementMode: OntologySchemas.ClassificationManagementModeSchema,
+    SensitivityLevelDefinition: OntologySchemas.SensitivityLevelDefinitionSchema,
+    CompartmentDefinition: OntologySchemas.CompartmentDefinitionSchema,
+    ClassificationRule: OntologySchemas.ClassificationRuleSchema,
+    ClassificationPolicy: OntologySchemas.ClassificationPolicySchema,
+    OntologyProposalKind: OntologySchemas.OntologyProposalKindSchema,
+    OntologyProposalStatus: OntologySchemas.OntologyProposalStatusSchema,
+    OntologyProposal: OntologySchemas.OntologyProposalSchema,
+    OntologyKnownValue: OntologySchemas.OntologyKnownValueSchema,
+    OntologyFieldKnownValues: OntologySchemas.OntologyFieldKnownValuesSchema,
+    OntologyKnownValuesQuery: OntologySchemas.OntologyKnownValuesQuerySchema,
+    OntologyKnownValuesResponse: OntologySchemas.OntologyKnownValuesResponseSchema,
+    OntologyTypeSnapshot: OntologySchemas.OntologyTypeSnapshotSchema,
+    OntologyGuardrails: OntologySchemas.OntologyGuardrailsSchema,
+    OntologyCuratorStats: OntologySchemas.OntologyCuratorStatsSchema,
+    OntologyDocumentCounts: OntologySchemas.OntologyDocumentCountsSchema,
+    OntologySnapshotQuery: OntologySchemas.OntologySnapshotQuerySchema,
+    OntologySnapshotResponse: OntologySchemas.OntologySnapshotResponseSchema,
+} as const;
 const API_SCHEMA_GROUPS = [
     WORKFLOW_USAGE_SCHEMAS,
+    ONTOLOGY_SCHEMAS,
     RUN_BUDGET_SCHEMAS,
     PATH_PARAMETER_SCHEMAS,
     DELEGATION_SCHEMAS,
@@ -4380,6 +4404,22 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'SubscriptionWorkflowCatalog',
     'WorkflowInteractionVars',
     'ListWorkflowInteractionsResponse',
+    // Ontology read-only public contract.
+    'SensitivityLevelDefinition',
+    'CompartmentDefinition',
+    'ClassificationRule',
+    'ClassificationPolicy',
+    'OntologyProposal',
+    'OntologyKnownValue',
+    'OntologyFieldKnownValues',
+    'OntologyKnownValuesQuery',
+    'OntologyKnownValuesResponse',
+    'OntologyTypeSnapshot',
+    'OntologyGuardrails',
+    'OntologyCuratorStats',
+    'OntologyDocumentCounts',
+    'OntologySnapshotQuery',
+    'OntologySnapshotResponse',
 ]);
 
 /**

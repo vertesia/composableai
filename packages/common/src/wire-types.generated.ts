@@ -786,7 +786,14 @@ export type RemoteActivityDefinition = {
     options?: DSLActivityOptions | undefined;
 };
 export type AppCapabilities =
-    'ui' | 'tools' | 'interactions' | 'types' | 'processes' | 'views' | 'templates' | 'dashboards';
+    | 'ui'
+    | 'tools'
+    | 'interactions'
+    | 'types'
+    | 'processes'
+    | 'views'
+    | 'templates'
+    | 'dashboards';
 export type AppAvailableIn = 'app_portal' | 'composite_app';
 export type AppVersionKind = 'design' | 'version';
 export type AppDeploymentAlias = string;
@@ -1106,7 +1113,13 @@ export type StartAppDevelopmentTaskRequest = {
     tool_approval_mode?: AgentToolApprovalMode | undefined;
 };
 export type AppScaffoldProgressStatus =
-    'queued' | 'reserving' | 'scaffolding' | 'pushing' | 'building' | 'completed' | 'failed';
+    | 'queued'
+    | 'reserving'
+    | 'scaffolding'
+    | 'pushing'
+    | 'building'
+    | 'completed'
+    | 'failed';
 export type AppScaffoldProgress = {
     status: AppScaffoldProgressStatus;
     step: string;
@@ -2487,7 +2500,10 @@ export type BulkObjectCreateResult = {
     }[];
 };
 export type BulkOperationResponse =
-    BulkOperationResult | BulkObjectCreateResult | BulkObjectUpdateResult | BulkObjectDeleteResult;
+    | BulkOperationResult
+    | BulkObjectCreateResult
+    | BulkObjectUpdateResult
+    | BulkObjectDeleteResult;
 export type RunMigrationPayload = {
     force?: boolean | undefined;
     params?:
@@ -2969,7 +2985,9 @@ export type ContentSourceFederation = {
     audience?: string | undefined;
 };
 export type DiscoverBucketFoldersPayload =
-    DiscoverS3FoldersPayload | DiscoverGcsFoldersPayload | DiscoverAzureBlobFoldersPayload;
+    | DiscoverS3FoldersPayload
+    | DiscoverGcsFoldersPayload
+    | DiscoverAzureBlobFoldersPayload;
 export type DiscoverS3FoldersPayload = {
     type: 's3';
     bucket: string;
@@ -2994,7 +3012,9 @@ export type DiscoverAzureBlobFoldersPayload = {
     client_id: string;
 };
 export type ContentSourcePermissionSettings =
-    ProjectContentSourcePermissions | SharePointContentSourcePermissions | GoogleDriveContentSourcePermissions;
+    | ProjectContentSourcePermissions
+    | SharePointContentSourcePermissions
+    | GoogleDriveContentSourcePermissions;
 export type ContentSourcePermissionStatus = {
     state: string;
     version: number;
@@ -4299,7 +4319,8 @@ export type DashboardElasticsearchAggregationBucketsMapping = {
  * How an Elasticsearch DSL result should be converted into Vega rows.
  */
 export type DashboardElasticsearchResultMapping =
-    DashboardElasticsearchHitsMapping | DashboardElasticsearchAggregationBucketsMapping;
+    | DashboardElasticsearchHitsMapping
+    | DashboardElasticsearchAggregationBucketsMapping;
 /**
  * Dashboard data source backed by a Data Platform SQL query.
  */
@@ -4712,7 +4733,10 @@ export type ForwardEmailResponse = {
  * document carried for as long as the types lived here.
  */
 export type EmbeddingsApiInput =
-    EmbeddingsApiTextInput | EmbeddingsApiImageInput | EmbeddingsApiVideoInput | EmbeddingsApiAudioInput;
+    | EmbeddingsApiTextInput
+    | EmbeddingsApiImageInput
+    | EmbeddingsApiVideoInput
+    | EmbeddingsApiAudioInput;
 export type EmbeddingsApiSource = {
     name?: string | undefined;
     mime_type?: string | undefined;
@@ -6494,7 +6518,13 @@ export type OAuthAuthorizationRequestStatus = 'pending' | 'denied' | 'consumed';
 export type OAuthClientRegistrationMode = 'registered' | 'client_id_metadata_document';
 export type OAuthGrantStatus = 'active' | 'revoked' | 'expired';
 export type OAuthGrantSortField =
-    'granted_at' | 'client_name' | 'user_name' | 'resource' | 'last_used_at' | 'expires_at' | 'status';
+    | 'granted_at'
+    | 'client_name'
+    | 'user_name'
+    | 'resource'
+    | 'last_used_at'
+    | 'expires_at'
+    | 'status';
 export type OAuthGrantSortOrder = 'asc' | 'desc';
 /** An OAuth client's registration, without the id the server issues for it. */
 export type OAuthClientData = {
@@ -7034,6 +7064,138 @@ export type OAuthProviderExchangePayload = {
 export type OAuthProviderTokenRequest = {
     scope?: string | undefined;
 };
+export type OntologyMode = 'onboarding' | 'ongoing' | 'paused';
+export type TypeManagementMode = 'auto_provisional' | 'auto' | 'user' | 'code';
+export type ClassificationManagementMode = 'auto' | 'user' | 'code';
+export type SensitivityLevelDefinition = {
+    level: number;
+    key: string;
+    label: string;
+    description: string;
+};
+export type CompartmentDefinition = {
+    slug: string;
+    label: string;
+    description: string;
+    aliases?: string[] | undefined;
+};
+export type ClassificationRule = {
+    id: string;
+    match_type?: string | undefined;
+    match_location_prefix?: string | undefined;
+    min_sensitivity?: number | undefined;
+    compartments?: string[] | undefined;
+    rationale?: string | undefined;
+    source: 'auto' | 'user';
+};
+export type ClassificationPolicy = {
+    management: ClassificationManagementMode;
+    policy_hash: string;
+    directions: string;
+    sensitivity_levels: SensitivityLevelDefinition[];
+    compartments: CompartmentDefinition[];
+    rules: ClassificationRule[];
+};
+export type OntologyProposalKind =
+    | 'create_type'
+    | 'refine_type'
+    | 'promote_enum'
+    | 'add_enum_values'
+    | 'normalize_values'
+    | 'add_compartment'
+    | 'add_sensitivity_level'
+    | 'add_classification_rule'
+    | 'refine_classification_directions';
+export type OntologyProposalStatus = 'pending' | 'accepted' | 'dismissed';
+export type OntologyProposal = {
+    id: string;
+    kind: OntologyProposalKind;
+    status: OntologyProposalStatus;
+    title: string;
+    rationale: string;
+    target_type_id?: string | undefined;
+    target_field?: string | undefined;
+    payload: Record<string, unknown>;
+    evidence_doc_ids: string[];
+    hit_count: number;
+    created_at: string;
+    resolved_at?: string | undefined;
+};
+export type OntologyKnownValue = {
+    value: string;
+    count: number;
+};
+export type OntologyFieldKnownValues = {
+    field: string;
+    cardinality: number;
+    values: OntologyKnownValue[];
+};
+export type OntologyKnownValuesQuery = {
+    type_id?: string | undefined;
+    max_sensitivity?: number | undefined;
+    include_unclassified?: boolean | undefined;
+    compartments?: string[] | undefined;
+    exclude_compartments?: boolean | undefined;
+};
+export type OntologyKnownValuesResponse = {
+    type_id?: string | undefined;
+    type_name?: string | undefined;
+    max_sensitivity?: number | undefined;
+    document_count: number;
+    fields: OntologyFieldKnownValues[];
+    compartments: OntologyKnownValue[];
+    generated_at: string;
+};
+export type OntologyTypeSnapshot = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    status?: string | undefined;
+    edit_revision?: number | undefined;
+    management: TypeManagementMode;
+    schema_hash: string;
+    refinement_count: number;
+    document_count: number;
+    object_schema?: Record<string, unknown> | undefined;
+    known_values: OntologyFieldKnownValues[];
+};
+export type OntologyGuardrails = {
+    onboarding_budget_usd: number;
+    auto_type_limit: number;
+    max_auto_fields: number;
+    bulk_hold_threshold: number;
+};
+export type OntologyCuratorStats = {
+    docs_processed: number;
+    docs_processed_since_curation: number;
+    total_curations: number;
+    last_curated_at?: string | undefined;
+    estimated_spend_usd: number;
+    held_object_count: number;
+};
+export type OntologyDocumentCounts = {
+    total: number;
+    untyped: number;
+    by_sensitivity: {
+        level?: number | undefined;
+        count: number;
+    }[];
+    compartments: OntologyKnownValue[];
+};
+export type OntologySnapshotQuery = {
+    view?: 'full' | 'state' | undefined;
+};
+export type OntologySnapshotResponse = {
+    mode: OntologyMode;
+    auto_enabled: boolean;
+    guardrails: OntologyGuardrails;
+    documents: OntologyDocumentCounts;
+    types: OntologyTypeSnapshot[];
+    classification: ClassificationPolicy;
+    pending_proposal_count: number;
+    pending_proposals: OntologyProposal[];
+    curator: OntologyCuratorStats;
+};
 export type SortOrder = 'asc' | 'desc';
 export type SortOption = {
     field: string;
@@ -7175,7 +7337,15 @@ export type WebhookSigningMode = 'signed' | 'legacy_unsigned';
 export type WebhookPayloadMode = 'event_envelope' | 'legacy_notify_endpoint' | 'workflow_notification';
 export type EventOutboxStatus = 'pending' | 'routing' | 'routed' | 'partially_routed' | 'failed' | 'dropped';
 export type EventDeliveryIntentStatus =
-    'pending' | 'evaluating' | 'starting' | 'running' | 'succeeded' | 'retrying' | 'failed' | 'cancelled' | 'skipped';
+    | 'pending'
+    | 'evaluating'
+    | 'starting'
+    | 'running'
+    | 'succeeded'
+    | 'retrying'
+    | 'failed'
+    | 'cancelled'
+    | 'skipped';
 export type EventRef = {
     event_id: string;
     root_event_id: string;
@@ -7823,7 +7993,14 @@ export type AgentBudgetConfiguration = {
     cached_input_token_weight?: number | undefined;
 };
 export type ProjectSearchPropertyType =
-    'keyword' | 'text' | 'boolean' | 'long' | 'double' | 'date' | 'geo_point' | 'nested';
+    | 'keyword'
+    | 'text'
+    | 'boolean'
+    | 'long'
+    | 'double'
+    | 'date'
+    | 'geo_point'
+    | 'nested';
 export type ProjectSearchPropertyMapping = {
     type: ProjectSearchPropertyType;
     format?: string | undefined;
@@ -9575,7 +9752,9 @@ export type CreateProcessRunWithDefinitionPayload = {
     process_definition: ProcessDefinitionBodyWire;
 };
 export type CreateRunPayload =
-    CreateAgentRunPayloadWire | CreateProcessRunByIdPayload | CreateProcessRunWithDefinitionPayload;
+    | CreateAgentRunPayloadWire
+    | CreateProcessRunByIdPayload
+    | CreateProcessRunWithDefinitionPayload;
 export type RestartAgentRunPayload = {
     nd_restart_count?: number | undefined;
 };
@@ -9855,7 +10034,13 @@ export type WorkflowDefinitionRef = {
 export type GroundedExtractionVerdict = 'good_to_go' | 'needs_review';
 /** Where an extracted value comes from. */
 export type GroundedFieldProvenance =
-    'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited';
+    | 'exact_text'
+    | 'ocr'
+    | 'image_read'
+    | 'page_only'
+    | 'verifier_patched'
+    | 'inferred'
+    | 'human_edited';
 /** A place in the document that supports an extracted value. */
 export type GroundedFieldEvidence = {
     page?: number | undefined;
@@ -12450,7 +12635,11 @@ export type ViewBoardDisplay = {
     card: ViewBoardCardConfiguration;
 };
 export type ViewDisplayConfiguration =
-    ViewListDisplay | ViewTableDisplay | ViewCardsDisplay | ViewGalleryDisplay | ViewBoardDisplay;
+    | ViewListDisplay
+    | ViewTableDisplay
+    | ViewCardsDisplay
+    | ViewGalleryDisplay
+    | ViewBoardDisplay;
 export type ViewResultsConfiguration = {
     default_display: string;
     allow_display_switch?: boolean | undefined;
@@ -12591,7 +12780,12 @@ export type ViewExecutionWarning = {
     path?: string | undefined;
 };
 export type ViewQueryPlanningFailureCode =
-    'interaction_failed' | 'invalid_output' | 'invalid_query' | 'low_confidence' | 'timeout' | 'unknown';
+    | 'interaction_failed'
+    | 'invalid_output'
+    | 'invalid_query'
+    | 'low_confidence'
+    | 'timeout'
+    | 'unknown';
 export type ViewExecutionQueryPlan = {
     status: 'applied' | 'fallback';
     query?: ViewElasticsearchQuery | undefined;
@@ -13588,7 +13782,13 @@ export type TurnEvaluationFlagWire =
     | 'context_near_full'
     | 'checkpoint_forced';
 export type ToolErrorClassWire =
-    'schema' | 'unknown_tool' | 'platform' | 'config' | 'environment' | 'unknown_outcome' | 'other';
+    | 'schema'
+    | 'unknown_tool'
+    | 'platform'
+    | 'config'
+    | 'environment'
+    | 'unknown_outcome'
+    | 'other';
 export type ToolApprovalOriginWire =
     | 'not_required'
     | 'unattended'
@@ -13633,7 +13833,15 @@ export type TaskType_SIGNAL = 'signal';
 export type TaskType_CHILD_WORKFLOW = 'childWorkflow';
 export type TaskType_ACTIVITY = 'activity';
 export type TaskStatusWire =
-    'scheduled' | 'running' | 'completed' | 'failed' | 'canceled' | 'timed_out' | 'terminated' | 'sent' | 'received';
+    | 'scheduled'
+    | 'running'
+    | 'completed'
+    | 'failed'
+    | 'canceled'
+    | 'timed_out'
+    | 'terminated'
+    | 'sent'
+    | 'received';
 export type ViewNavigationNodeWire = ViewNavigationNode;
 export type ViewNavigationResultWire = {
     id: string;
@@ -15520,4 +15728,24 @@ export interface ApiComponentTypes {
     WorkflowUsageQuery: WorkflowUsageQuery;
     WorkflowUsageClass: WorkflowUsageClass;
     WorkflowUsageStanding: WorkflowUsageStanding;
+    OntologyMode: OntologyMode;
+    TypeManagementMode: TypeManagementMode;
+    ClassificationManagementMode: ClassificationManagementMode;
+    SensitivityLevelDefinition: SensitivityLevelDefinition;
+    CompartmentDefinition: CompartmentDefinition;
+    ClassificationRule: ClassificationRule;
+    ClassificationPolicy: ClassificationPolicy;
+    OntologyProposalKind: OntologyProposalKind;
+    OntologyProposalStatus: OntologyProposalStatus;
+    OntologyProposal: OntologyProposal;
+    OntologyKnownValue: OntologyKnownValue;
+    OntologyFieldKnownValues: OntologyFieldKnownValues;
+    OntologyKnownValuesQuery: OntologyKnownValuesQuery;
+    OntologyKnownValuesResponse: OntologyKnownValuesResponse;
+    OntologyTypeSnapshot: OntologyTypeSnapshot;
+    OntologyGuardrails: OntologyGuardrails;
+    OntologyCuratorStats: OntologyCuratorStats;
+    OntologyDocumentCounts: OntologyDocumentCounts;
+    OntologySnapshotQuery: OntologySnapshotQuery;
+    OntologySnapshotResponse: OntologySnapshotResponse;
 }

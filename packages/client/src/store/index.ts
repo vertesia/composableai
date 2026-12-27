@@ -14,6 +14,7 @@ export * from './FilesApi.js';
 export * from './IndexingApi.js';
 export * from './NotificationsApi.js';
 export * from './ObjectsApi.js';
+export * from './OntologyApi.js';
 export * from './PendingAsksApi.js';
 export * from './ProcessApi.js';
 export * from './ProcessTestRunApi.js';
