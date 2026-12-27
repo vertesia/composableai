@@ -1,4 +1,4 @@
-import type { OntologyKnownValuesResponse, OntologySnapshotResponse } from '@vertesia/common';
+import type { OntologyKnownValuesResponse, OntologySummaryResponse } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from '../client.js';
 import { ZenoClient } from './client.js';
@@ -11,15 +11,8 @@ function jsonResponse(body: unknown, status = 200): Response {
     });
 }
 
-const SAMPLE_SNAPSHOT: OntologySnapshotResponse = {
+const SAMPLE_SUMMARY: OntologySummaryResponse = {
     mode: 'onboarding',
-    auto_enabled: true,
-    guardrails: {
-        onboarding_budget_usd: 5,
-        auto_type_limit: 8,
-        max_auto_fields: 25,
-        bulk_hold_threshold: 50,
-    },
     documents: {
         total: 12,
         untyped: 2,
@@ -30,9 +23,7 @@ const SAMPLE_SNAPSHOT: OntologySnapshotResponse = {
         {
             id: '65f1a2b3c4d5e6f708192a3b',
             name: 'Invoice',
-            management: 'auto',
-            schema_hash: 'a'.repeat(64),
-            refinement_count: 1,
+            description: 'Vendor invoices',
             document_count: 10,
             known_values: [
                 {
@@ -47,21 +38,8 @@ const SAMPLE_SNAPSHOT: OntologySnapshotResponse = {
         },
     ],
     classification: {
-        management: 'auto',
-        policy_hash: 'b'.repeat(64),
-        directions: 'Classify by content.',
         sensitivity_levels: [{ level: 0, key: 'public', label: 'Public', description: 'External' }],
         compartments: [{ slug: 'finance', label: 'Finance', description: 'Finance team' }],
-        rules: [],
-    },
-    pending_proposal_count: 0,
-    pending_proposals: [],
-    curator: {
-        docs_processed: 12,
-        docs_processed_since_curation: 2,
-        total_curations: 1,
-        estimated_spend_usd: 0.42,
-        held_object_count: 0,
     },
 };
 
@@ -82,9 +60,9 @@ const SAMPLE_KNOWN_VALUES: OntologyKnownValuesResponse = {
 };
 
 describe('OntologyApi', () => {
-    it('fetches the ontology snapshot with optional view query and auth header', async () => {
+    it('fetches the public ontology summary via GET /api/v1/ontology/summary with auth header', async () => {
         const requests: Request[] = [];
-        const fetchMock = vi.fn(async () => jsonResponse(SAMPLE_SNAPSHOT));
+        const fetchMock = vi.fn(async () => jsonResponse(SAMPLE_SUMMARY));
         const client = new ZenoClient({
             serverUrl: 'https://api.example.com',
             authCallback: async () => 'Bearer test-jwt',
@@ -92,14 +70,11 @@ describe('OntologyApi', () => {
             onRequest: (req) => requests.push(req),
         });
 
-        const full = await client.ontology.get();
-        const stateOnly = await client.ontology.get({ view: 'state' });
+        const summary = await client.ontology.get();
 
-        expect(full).toEqual(SAMPLE_SNAPSHOT);
-        expect(stateOnly).toEqual(SAMPLE_SNAPSHOT);
+        expect(summary).toEqual(SAMPLE_SUMMARY);
         expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
-            'GET https://api.example.com/api/v1/ontology',
-            'GET https://api.example.com/api/v1/ontology?view=state',
+            'GET https://api.example.com/api/v1/ontology/summary',
         ]);
         expect(requests[0].headers.get('authorization')).toBe('Bearer test-jwt');
     });
@@ -127,6 +102,24 @@ describe('OntologyApi', () => {
         expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
             'GET https://store.example.com/api/v1/ontology/known-values?type_id=65f1a2b3c4d5e6f708192a3b&max_sensitivity=1&include_unclassified=true&compartments=legal&compartments=finance&exclude_compartments=false',
             'GET https://store.example.com/api/v1/ontology/known-values',
+        ]);
+    });
+
+    it('maps empty compartments: [] to exclude_compartments=true so the query never widens', async () => {
+        const requests: Request[] = [];
+        const client = new ZenoClient({
+            serverUrl: 'https://api.example.com',
+            fetch: vi.fn(async () => jsonResponse(SAMPLE_KNOWN_VALUES)),
+            onRequest: (req) => requests.push(req),
+        });
+
+        await client.ontology.getKnownValues({
+            type_id: '65f1a2b3c4d5e6f708192a3b',
+            compartments: [],
+        });
+
+        expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+            'GET https://api.example.com/api/v1/ontology/known-values?type_id=65f1a2b3c4d5e6f708192a3b&exclude_compartments=true',
         ]);
     });
 

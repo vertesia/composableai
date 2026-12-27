@@ -27,7 +27,7 @@ export type OptonServiceTier = 'cloud' | 'sovereign';
 export interface OptonRequestOptions {
     /** 1-based page numbers or range string (e.g. `[1, 2, 3]` or `"1-3,5"`). */
     pages?: number[] | string;
-    /** Emit page separator markers in Markdown output. */
+    /** Emit page separator markers in Markdown output (Parse only). */
     page_markers?: boolean;
     /** Verification depth (`"smart"` routed verification or `"full"` page-level verification). */
     verify_mode?: OptonVerifyMode;
@@ -35,13 +35,13 @@ export interface OptonRequestOptions {
     sovereign?: boolean;
     /** Execution tier (`"cloud"` or `"sovereign"`). */
     service_tier?: OptonServiceTier;
-    /** Enable digital PDF layer audit. */
+    /** Enable digital PDF layer audit (Parse only). */
     digital_audit?: boolean;
     /** Include document Markdown in Extract/Classify `opton.markdown` and `opton.pages`. */
     include_markdown?: boolean;
     /** Include visual grounding sidecar (`opton.layout` / `opton.grounding`). */
     include_grounding?: boolean;
-    /** Include per-field calibrated confidence scores (`opton.confidence`). */
+    /** Include per-field calibrated confidence scores (`opton.confidence`, Extract/Classify only). */
     include_confidence?: boolean;
     /** Explicit task mode (`"parse"`, `"extract"`, or `"classify"`). */
     mode?: OptonTaskMode;
@@ -71,6 +71,7 @@ export interface OptonRoutingPageModel {
     model: string;
 }
 
+/** Public model routing attribution returned on Opton responses. */
 export interface OptonRoutingAttribution {
     requested_model: string;
     /** Concrete executed model for single-model runs, or `null` when `opton-auto` splits pages across tiers. */
@@ -78,23 +79,6 @@ export interface OptonRoutingAttribution {
     /** Per-page executed models when `resolved_model === null`. */
     page_models?: OptonRoutingPageModel[];
     reasons: string[];
-    plan_mode?: string;
-    extract_app?: string;
-    extract_model?: string | null;
-    verifier_app?: string | null;
-    verifier_provider?: string | null;
-    verifier_model?: string | null;
-    parse_app?: string | null;
-    backends_used?: string[];
-    dual_draft_outcome?: 'unanimous' | 'disputed' | 'not_run';
-    dual_draft_dispute_count?: number;
-    doc_lp_min20?: number | null;
-    verifier_patches_applied?: number;
-    verifier_turns?: number;
-    verifier_tool_calls?: number;
-    truncation_recovered_chunks?: number;
-    repair_attempted?: boolean;
-    repair_succeeded?: boolean;
 }
 
 export interface OptonSchemaValidationIssue {
@@ -191,7 +175,7 @@ export interface OptonRawResponse {
     object: 'response';
     created_at: number;
     status: OptonResponseStatus;
-    incomplete_details?: { reason: string } | null;
+    incomplete_details?: { reason?: string } | null;
     error?: OptonResponseError | null;
     model: string;
     output: OptonOutputItem[];
@@ -202,17 +186,31 @@ export interface OptonRawResponse {
     metadata?: Record<string, string>;
 }
 
-/** Document attachment input for `client.opton.parse()` and `client.opton.extract()`. */
+/**
+ * Document attachment input for `client.opton.parse()` and `client.opton.extract()`.
+ *
+ * When using inline `fileData`, payloads are capped at 15 MiB decoded (20 MB JSON body limit) and
+ * must either use a `data:<mime>;base64,...` URI or include `filename` so the server can infer the
+ * MIME type. For larger documents, upload to Content Store and pass `documentId` / `fileId`, or pass `fileUrl`.
+ */
 export type OptonDocumentInput =
     | { fileUrl: string; filename?: string }
     | { fileId: string; filename?: string }
     | { documentId: string; filename?: string }
-    | { fileData: string; filename?: string };
+    | {
+          /** Inline `data:<mime>;base64,...` URI or raw base64 paired with `filename` (max 15 MiB inline). */
+          fileData: string;
+          filename?: string;
+      };
 
 /** Document and/or text input for `client.opton.extract()`. */
 export type OptonExtractInput = (OptonDocumentInput & { text?: string }) | { text: string };
 
-/** Named JSON Schema specification accepted by `client.opton.extract()`. */
+/**
+ * Named JSON Schema specification accepted by `client.opton.extract()`.
+ * Fields on this specification (`name`, `strict`, `description`) take precedence over `options`
+ * unless overridden explicitly via `options.schemaName`.
+ */
 export interface OptonJsonSchemaSpec {
     /** Schema identifier matching `^[a-zA-Z0-9_-]{1,64}$`. */
     name: string;
@@ -226,35 +224,40 @@ export interface OptonJsonSchemaSpec {
 /** Either a named `OptonJsonSchemaSpec` or a raw JSON Schema object. */
 export type OptonSchemaInput = OptonJsonSchemaSpec | Record<string, unknown>;
 
-/** Client-level options for `client.opton.parse()` and `client.opton.extract()`. */
-export interface OptonOptions {
+/** Shared options for `client.opton.parse()` and `client.opton.extract()`. */
+export interface OptonCommonOptions {
     /** Opton model ID (defaults to `'opton-auto'`). */
     model?: OptonModel;
     /** 1-based page numbers or range string (e.g. `[1, 2, 3]` or `"1-3,5"`). */
     pages?: number[] | string;
-    /** Emit page separator markers in Markdown output. */
-    pageMarkers?: boolean;
     /** Verification depth (`'smart'` or `'full'`). */
     verifyMode?: OptonVerifyMode;
     /** Enforce strict sovereign execution. */
     sovereign?: boolean;
     /** Execution tier (`'cloud'` or `'sovereign'`). */
     serviceTier?: OptonServiceTier;
-    /** Enable digital PDF layer audit. */
-    digitalAudit?: boolean;
     /** Include visual grounding (`layout` / `grounding` metadata). */
     includeGrounding?: boolean;
-    /** Include per-field calibrated confidence scores. */
-    includeConfidence?: boolean;
     /** Rasterization DPI (integer between 150 and 300; default 250). */
     dpi?: number;
-    /** Run asynchronously and return a pollable response handle. */
+    /**
+     * Run asynchronously and return a pollable response handle (`status: 'queued' | 'in_progress'`).
+     * Recommended for large or multi-page PDFs, since synchronous calls can hit HTTP or Node fetch
+     * timeouts (~5 minutes). Poll with `retrieveParse()` or `retrieveExtract()`.
+     */
     background?: boolean;
     /** Per-call webhook endpoints notified on terminal state (requires `background: true`). */
     notifyEndpoints?: Array<string | WebHookSpec>;
-    /** Caller metadata attached to the response (max 16 string pairs). */
+    /**
+     * Caller metadata (max 16 string key-value pairs). Persisted and returned on `background: true`
+     * responses; not guaranteed to be echoed on synchronous responses.
+     */
     metadata?: Record<string, string>;
-    /** Optional `Idempotency-Key` header for safe retries. */
+    /**
+     * Optional `Idempotency-Key` header for safe retries. Requests without an idempotency key (or a
+     * client `retryPolicy.idempotencyKeys: true` configuration) never auto-retry on POST to avoid
+     * double-billing.
+     */
     idempotencyKey?: string;
     /** AbortSignal to cancel the HTTP request. */
     signal?: AbortSignal;
@@ -262,48 +265,74 @@ export interface OptonOptions {
     timeoutMs?: number | false;
 }
 
-/** Additional options for `client.opton.extract()`. */
-export interface OptonExtractOptions extends OptonOptions {
+/** Options for `client.opton.parse()`. */
+export interface OptonParseOptions extends OptonCommonOptions {
+    /** Emit page separator markers in Markdown output. */
+    pageMarkers?: boolean;
+    /** Enable digital PDF layer audit. */
+    digitalAudit?: boolean;
+}
+
+/** Backwards-compatible alias for `OptonParseOptions`. */
+export type OptonOptions = OptonParseOptions;
+
+/** Options for `client.opton.extract()`. */
+export interface OptonExtractOptions extends OptonCommonOptions {
     /** Task mode override (`'extract'` default, or `'classify'`). */
     mode?: 'extract' | 'classify';
     /** Also return document Markdown in `opton.markdown` and `opton.pages`. */
     includeMarkdown?: boolean;
+    /** Include per-field calibrated confidence scores in `opton.confidence`. */
+    includeConfidence?: boolean;
     /** System/developer instructions guiding extraction. */
     instructions?: string;
     /** Maximum output tokens for extraction. */
     maxOutputTokens?: number;
-    /** Schema name override when passing a raw JSON Schema (must match `^[a-zA-Z0-9_-]{1,64}$`). */
+    /**
+     * Explicit schema name matching `^[a-zA-Z0-9_-]{1,64}$`. Overrides `spec.name` (when passing an
+     * `OptonJsonSchemaSpec`) or fallback `schema.title` (when passing a raw JSON Schema).
+     */
     schemaName?: string;
-    /** Schema description override when passing a raw JSON Schema. */
+    /** Schema description used when passing a raw JSON Schema (or when `spec.description` is omitted). */
     schemaDescription?: string;
-    /** Enforce strict schema validation (server default: `true`). */
+    /** Enforce strict schema validation when passing a raw JSON Schema or when `spec.strict` is omitted (server default: `true`). */
     strict?: boolean;
     /** Additional schemas for multi-schema workflows. */
     schemas?: unknown[];
 }
 
-/** Request controls for `client.opton.retrieve()` and `client.opton.cancel()`. */
+/** Request controls for `client.opton.retrieve()`, `retrieveParse()`, `retrieveExtract()`, and `cancel()`. */
 export interface OptonJobRequestOptions {
     signal?: AbortSignal;
     timeoutMs?: number | false;
 }
 
-/** Result returned by `client.opton.parse()`. */
+/** Result returned by `client.opton.parse()` and `client.opton.retrieveParse()`. */
 export interface OptonParseResult {
     markdown: string;
     responseId: string;
     status: OptonResponseStatus;
     model: string;
+    incompleteDetails?: { reason?: string } | null;
     usage?: OptonUsage;
     opton?: OptonResponseMetadata;
     error?: OptonResponseError | null;
     raw: OptonRawResponse;
 }
 
-/** Result returned by `client.opton.extract()`. */
+/** Result returned by `client.opton.extract()` and `client.opton.retrieveExtract()`. */
 export interface OptonExtractResult<T = Record<string, unknown>> {
-    data: T;
+    /**
+     * Parsed structured output when `status === 'completed'`, no refusal occurred, and the server did
+     * not report `invalid_json` in `opton.validation_errors`. `undefined` for `queued`, `in_progress`,
+     * `incomplete`, `failed`, `cancelled`, refusals, or reported `invalid_json` responses.
+     */
+    data?: T;
+    /** Raw assistant output text (preserved on `incomplete` or `strict: false` `invalid_json` results). */
+    outputText?: string;
+    /** Model refusal text when the model declined extraction. */
     refusal?: string;
+    incompleteDetails?: { reason?: string } | null;
     responseId: string;
     status: OptonResponseStatus;
     model: string;

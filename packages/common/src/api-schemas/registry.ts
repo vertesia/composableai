@@ -3034,25 +3034,16 @@ const WORKFLOW_USAGE_SCHEMAS = {
 } as const;
 const ONTOLOGY_SCHEMAS = {
     OntologyMode: OntologySchemas.OntologyModeSchema,
-    TypeManagementMode: OntologySchemas.TypeManagementModeSchema,
-    ClassificationManagementMode: OntologySchemas.ClassificationManagementModeSchema,
     SensitivityLevelDefinition: OntologySchemas.SensitivityLevelDefinitionSchema,
     CompartmentDefinition: OntologySchemas.CompartmentDefinitionSchema,
-    ClassificationRule: OntologySchemas.ClassificationRuleSchema,
-    ClassificationPolicy: OntologySchemas.ClassificationPolicySchema,
-    OntologyProposalKind: OntologySchemas.OntologyProposalKindSchema,
-    OntologyProposalStatus: OntologySchemas.OntologyProposalStatusSchema,
-    OntologyProposal: OntologySchemas.OntologyProposalSchema,
     OntologyKnownValue: OntologySchemas.OntologyKnownValueSchema,
     OntologyFieldKnownValues: OntologySchemas.OntologyFieldKnownValuesSchema,
     OntologyKnownValuesQuery: OntologySchemas.OntologyKnownValuesQuerySchema,
     OntologyKnownValuesResponse: OntologySchemas.OntologyKnownValuesResponseSchema,
-    OntologyTypeSnapshot: OntologySchemas.OntologyTypeSnapshotSchema,
-    OntologyGuardrails: OntologySchemas.OntologyGuardrailsSchema,
-    OntologyCuratorStats: OntologySchemas.OntologyCuratorStatsSchema,
     OntologyDocumentCounts: OntologySchemas.OntologyDocumentCountsSchema,
-    OntologySnapshotQuery: OntologySchemas.OntologySnapshotQuerySchema,
-    OntologySnapshotResponse: OntologySchemas.OntologySnapshotResponseSchema,
+    OntologySummaryType: OntologySchemas.OntologySummaryTypeSchema,
+    OntologySummaryClassification: OntologySchemas.OntologySummaryClassificationSchema,
+    OntologySummaryResponse: OntologySchemas.OntologySummaryResponseSchema,
 } as const;
 const API_SCHEMA_GROUPS = [
     WORKFLOW_USAGE_SCHEMAS,
@@ -4407,19 +4398,14 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // Ontology read-only public contract.
     'SensitivityLevelDefinition',
     'CompartmentDefinition',
-    'ClassificationRule',
-    'ClassificationPolicy',
-    'OntologyProposal',
     'OntologyKnownValue',
     'OntologyFieldKnownValues',
     'OntologyKnownValuesQuery',
     'OntologyKnownValuesResponse',
-    'OntologyTypeSnapshot',
-    'OntologyGuardrails',
-    'OntologyCuratorStats',
     'OntologyDocumentCounts',
-    'OntologySnapshotQuery',
-    'OntologySnapshotResponse',
+    'OntologySummaryType',
+    'OntologySummaryClassification',
+    'OntologySummaryResponse',
 ]);
 
 /**

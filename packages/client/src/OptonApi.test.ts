@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { VertesiaClient } from './client.js';
-import { type OptonRawResponse, resolveOpenAIBaseUrl } from './OptonApi.js';
+import { OptonOutputParseError, type OptonRawResponse, resolveOpenAIBaseUrl } from './OptonApi.js';
 
 function jsonResponse(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), {
@@ -106,7 +106,6 @@ describe('OptonApi', () => {
             { fileUrl: 'https://files.example.com/invoice.pdf', filename: 'invoice.pdf' },
             {
                 includeGrounding: true,
-                includeConfidence: true,
                 sovereign: true,
                 pages: '1-2',
                 pageMarkers: true,
@@ -145,7 +144,6 @@ describe('OptonApi', () => {
                 sovereign: true,
                 digital_audit: true,
                 include_grounding: true,
-                include_confidence: true,
                 dpi: 300,
             },
         });
@@ -161,7 +159,7 @@ describe('OptonApi', () => {
         });
     });
 
-    it('formats documentId, fileId, and fileData inputs accurately', async () => {
+    it('formats documentId, fileId, and fileData (data URI or raw base64 + filename) inputs accurately', async () => {
         const bodies: unknown[] = [];
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const req = input as Request;
@@ -177,7 +175,8 @@ describe('OptonApi', () => {
         await client.opton.parse({ documentId: '65f1a2b3c4d5e6f708192a3b' });
         await client.opton.parse({ documentId: 'file-65f1a2b3c4d5e6f708192a3b' });
         await client.opton.parse({ fileId: 'file-abc123', filename: 'scan.png' }, { model: 'opton-plus' });
-        await client.opton.parse({ fileData: 'data:application/pdf;base64,JVBERi0=', filename: 'doc.pdf' });
+        await client.opton.parse({ fileData: 'data:application/pdf;base64,JVBERi0=' });
+        await client.opton.parse({ fileData: 'JVBERi0=', filename: 'doc.pdf' });
 
         expect(bodies).toEqual([
             {
@@ -199,40 +198,20 @@ describe('OptonApi', () => {
                 input: [
                     {
                         role: 'user',
-                        content: [
-                            {
-                                type: 'input_file',
-                                file_data: 'data:application/pdf;base64,JVBERi0=',
-                                filename: 'doc.pdf',
-                            },
-                        ],
+                        content: [{ type: 'input_file', file_data: 'data:application/pdf;base64,JVBERi0=' }],
+                    },
+                ],
+            },
+            {
+                model: 'opton-auto',
+                input: [
+                    {
+                        role: 'user',
+                        content: [{ type: 'input_file', file_data: 'JVBERi0=', filename: 'doc.pdf' }],
                     },
                 ],
             },
         ]);
-    });
-
-    it('falls back to output message parts when output_text is empty', async () => {
-        const raw = makeRawResponse({
-            output_text: '',
-            output: [
-                {
-                    id: 'msg_1',
-                    type: 'message',
-                    status: 'completed',
-                    role: 'assistant',
-                    content: [{ type: 'output_text', text: 'Recovered markdown', annotations: [] }],
-                },
-            ],
-        });
-        const client = new VertesiaClient({
-            serverUrl: 'https://api.us1.vertesia.io',
-            storeUrl: 'https://api.us1.vertesia.io',
-            fetch: vi.fn(async () => jsonResponse(raw)),
-        });
-
-        const result = await client.opton.parse({ fileUrl: 'https://files.example.com/a.pdf' });
-        expect(result.markdown).toBe('Recovered markdown');
     });
 
     it('extracts typed JSON using either a raw JSON Schema or a named schema spec', async () => {
@@ -309,6 +288,7 @@ describe('OptonApi', () => {
         );
 
         expect(res1.data).toEqual({ invoice_number: 'INV-100', total: 420.5 });
+        expect(res1.outputText).toBe(JSON.stringify({ invoice_number: 'INV-100', total: 420.5 }));
         expect(res1.opton?.confidence).toEqual({ '/invoice_number': 0.99, '/total': 0.96 });
         expect(bodies[0]).toEqual({
             model: 'opton-standard',
@@ -369,14 +349,38 @@ describe('OptonApi', () => {
         });
     });
 
-    it('handles background responses, refusals, and invalid JSON errors in extract()', async () => {
+    it('preserves billed output on incomplete and strict:false invalid_json responses instead of throwing', async () => {
+        const incompleteRaw = makeRawResponse({
+            id: 'resp_incomplete',
+            status: 'incomplete',
+            incomplete_details: { reason: 'max_output_tokens' },
+            output_text: '{"invoice_number":"INV-100","total":',
+        });
+        const nonStrictInvalidJsonRaw = makeRawResponse({
+            id: 'resp_invalid_json',
+            status: 'completed',
+            output_text: '{malformed',
+            opton: {
+                mode: 'extract',
+                tier: 'standard',
+                pages_total: 1,
+                pages_verified: 0,
+                pages_failed: 0,
+                unaddressed_count: 0,
+                unaddressed: [],
+                validation_errors: [{ path: '', code: 'invalid_json', message: 'Output was not valid JSON.' }],
+                workflow_id: 'opton-extract:proj:wf-3',
+            },
+        });
         const queuedRaw = makeRawResponse({
+            id: 'resp_queued',
             status: 'queued',
             output: [],
             output_text: '',
             opton: undefined,
         });
         const refusalRaw = makeRawResponse({
+            id: 'resp_refusal',
             status: 'completed',
             output: [
                 {
@@ -389,13 +393,14 @@ describe('OptonApi', () => {
             ],
             output_text: '',
         });
-        const badJsonRaw = makeRawResponse({
+        const unexpectedCorruptRaw = makeRawResponse({
+            id: 'resp_corrupt',
             status: 'completed',
             output_text: '{not-json',
         });
 
         let call = 0;
-        const responses = [queuedRaw, refusalRaw, badJsonRaw];
+        const responses = [incompleteRaw, nonStrictInvalidJsonRaw, queuedRaw, refusalRaw, unexpectedCorruptRaw];
         const client = new VertesiaClient({
             serverUrl: 'https://api.us1.vertesia.io',
             storeUrl: 'https://api.us1.vertesia.io',
@@ -403,6 +408,20 @@ describe('OptonApi', () => {
         });
 
         const schema = { type: 'object', properties: { ok: { type: 'boolean' } } };
+
+        const incomplete = await client.opton.extract({ text: 'long doc' }, schema);
+        expect(incomplete.status).toBe('incomplete');
+        expect(incomplete.data).toBeUndefined();
+        expect(incomplete.outputText).toBe('{"invoice_number":"INV-100","total":');
+        expect(incomplete.incompleteDetails).toEqual({ reason: 'max_output_tokens' });
+        expect(incomplete.raw).toEqual(incompleteRaw);
+
+        const nonStrictInvalid = await client.opton.extract({ text: 'messy' }, schema, { strict: false });
+        expect(nonStrictInvalid.status).toBe('completed');
+        expect(nonStrictInvalid.data).toBeUndefined();
+        expect(nonStrictInvalid.outputText).toBe('{malformed');
+        expect(nonStrictInvalid.opton?.validation_errors?.[0]?.code).toBe('invalid_json');
+        expect(nonStrictInvalid.raw).toEqual(nonStrictInvalidJsonRaw);
 
         const queued = await client.opton.extract({ fileUrl: 'https://example.com/a.pdf' }, schema, {
             background: true,
@@ -415,11 +434,32 @@ describe('OptonApi', () => {
         expect(refused.refusal).toBe('Document is unreadable.');
         expect(refused.data).toBeUndefined();
 
-        await expect(client.opton.extract({ text: 'corrupt' }, schema)).rejects.toThrow(/invalid JSON output/);
+        let caught: unknown;
+        try {
+            await client.opton.extract({ text: 'corrupt' }, schema);
+        } catch (err: unknown) {
+            caught = err;
+        }
+        expect(caught).toBeInstanceOf(OptonOutputParseError);
+        const parseErr = caught as OptonOutputParseError;
+        expect(parseErr.responseId).toBe('resp_corrupt');
+        expect(parseErr.outputText).toBe('{not-json');
+        expect(parseErr.raw).toEqual(unexpectedCorruptRaw);
     });
 
-    it('polls and cancels background Opton jobs via retrieve() and cancel()', async () => {
+    it('provides typed retrieveParse() and retrieveExtract() alongside retrieve() and cancel()', async () => {
         const requests: Array<{ url: string; method: string; auth: string | null }> = [];
+        const responses = [
+            makeRawResponse({ id: 'resp_bg_1', status: 'in_progress', output: [], output_text: '' }),
+            makeRawResponse({ id: 'resp_bg_parse', status: 'completed', output_text: '# Parsed Page 1' }),
+            makeRawResponse({
+                id: 'resp_bg_extract',
+                status: 'completed',
+                output_text: JSON.stringify({ vendor: 'Acme', total: 99 }),
+            }),
+            makeRawResponse({ id: 'resp_bg_1', status: 'cancelled', output: [], output_text: '' }),
+        ];
+        let call = 0;
         const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
             const req = input as Request;
             requests.push({
@@ -427,14 +467,7 @@ describe('OptonApi', () => {
                 method: req.method,
                 auth: req.headers.get('authorization'),
             });
-            return jsonResponse(
-                makeRawResponse({
-                    id: 'resp_bg_123',
-                    status: req.method === 'POST' ? 'cancelled' : 'in_progress',
-                    output: [],
-                    output_text: '',
-                }),
-            );
+            return jsonResponse(responses[call++]);
         });
 
         const client = new VertesiaClient({
@@ -444,27 +477,100 @@ describe('OptonApi', () => {
             fetch: fetchMock,
         });
 
-        const polled = await client.opton.retrieve('resp_bg_123');
-        expect(polled.status).toBe('in_progress');
+        const rawPolled = await client.opton.retrieve('resp_bg_1');
+        expect(rawPolled.status).toBe('in_progress');
 
-        const cancelled = await client.opton.cancel('resp_bg_123');
+        const parsed = await client.opton.retrieveParse('resp_bg_parse');
+        expect(parsed.markdown).toBe('# Parsed Page 1');
+        expect(parsed.responseId).toBe('resp_bg_parse');
+
+        const extracted = await client.opton.retrieveExtract<{ vendor: string; total: number }>('resp_bg_extract');
+        expect(extracted.data).toEqual({ vendor: 'Acme', total: 99 });
+        expect(extracted.responseId).toBe('resp_bg_extract');
+
+        const cancelled = await client.opton.cancel('resp_bg_1');
         expect(cancelled.status).toBe('cancelled');
 
         expect(requests).toEqual([
             {
-                url: 'https://api.us1.vertesia.io/openai/v1/responses/resp_bg_123',
+                url: 'https://api.us1.vertesia.io/openai/v1/responses/resp_bg_1',
                 method: 'GET',
                 auth: 'Bearer jwt-token',
             },
             {
-                url: 'https://api.us1.vertesia.io/openai/v1/responses/resp_bg_123/cancel',
+                url: 'https://api.us1.vertesia.io/openai/v1/responses/resp_bg_parse',
+                method: 'GET',
+                auth: 'Bearer jwt-token',
+            },
+            {
+                url: 'https://api.us1.vertesia.io/openai/v1/responses/resp_bg_extract',
+                method: 'GET',
+                auth: 'Bearer jwt-token',
+            },
+            {
+                url: 'https://api.us1.vertesia.io/openai/v1/responses/resp_bg_1/cancel',
                 method: 'POST',
                 auth: 'Bearer jwt-token',
             },
         ]);
     });
 
-    it('validates invalid inputs before making network requests', async () => {
+    it('reuses a single Idempotency-Key across POST retries and refuses to auto-retry keyless POSTs', async () => {
+        // (a) With client retryPolicy.idempotencyKeys: true, retries reuse the exact same generated Idempotency-Key.
+        const keyedHeaders: Array<string | null> = [];
+        let keyedAttempt = 0;
+        const keyedClient = new VertesiaClient({
+            serverUrl: 'https://api.us1.vertesia.io',
+            storeUrl: 'https://api.us1.vertesia.io',
+            retryPolicy: {
+                attempts: 3,
+                methods: ['POST'],
+                statuses: [503],
+                baseDelayMs: 0,
+                jitter: false,
+                idempotencyKeys: true,
+            },
+            fetch: vi.fn(async (input: RequestInfo | URL) => {
+                const req = input as Request;
+                keyedHeaders.push(req.headers.get('idempotency-key'));
+                keyedAttempt++;
+                if (keyedAttempt < 3) {
+                    return jsonResponse({ error: { message: 'overloaded' } }, 503);
+                }
+                return jsonResponse(makeRawResponse());
+            }),
+        });
+
+        const ok = await keyedClient.opton.parse({ fileUrl: 'https://example.com/a.pdf' });
+        expect(ok.status).toBe('completed');
+        expect(keyedHeaders).toHaveLength(3);
+        expect(keyedHeaders[0]).toBeTruthy();
+        expect(keyedHeaders[1]).toBe(keyedHeaders[0]);
+        expect(keyedHeaders[2]).toBe(keyedHeaders[0]);
+
+        // (b) Without an Idempotency-Key and without idempotencyKeys: true, POST does NOT retry even if methods includes POST.
+        let keylessAttempts = 0;
+        const keylessClient = new VertesiaClient({
+            serverUrl: 'https://api.us1.vertesia.io',
+            storeUrl: 'https://api.us1.vertesia.io',
+            retryPolicy: {
+                attempts: 3,
+                methods: ['POST'],
+                statuses: [503],
+                baseDelayMs: 0,
+                jitter: false,
+            },
+            fetch: vi.fn(async () => {
+                keylessAttempts++;
+                return jsonResponse({ error: { message: 'service unavailable' } }, 503);
+            }),
+        });
+
+        await expect(keylessClient.opton.parse({ fileUrl: 'https://example.com/a.pdf' })).rejects.toThrow();
+        expect(keylessAttempts).toBe(1);
+    });
+
+    it('validates invalid inputs, raw base64 without filename, and invalid explicit schemaName before network calls', async () => {
         const fetchMock = vi.fn();
         const client = new VertesiaClient({
             serverUrl: 'https://api.us1.vertesia.io',
@@ -476,9 +582,18 @@ describe('OptonApi', () => {
         await expect(
             client.opton.parse({ fileUrl: 'https://example.com/a.pdf', fileId: 'file-1' } as never),
         ).rejects.toThrow(/only one file source/);
+        await expect(client.opton.parse({ fileData: 'JVBERi0=' })).rejects.toThrow(
+            /`data:<mime>;base64,\.\.\.` URI or be paired with `filename`/,
+        );
         await expect(client.opton.extract({ text: '   ' }, { type: 'object' })).rejects.toThrow(
             /requires a document .* or non-empty `text`/,
         );
+        await expect(
+            client.opton.extract({ text: 'hello' }, { type: 'object' }, { schemaName: 'bad schema name!' }),
+        ).rejects.toThrow(/Invalid Opton `options\.schemaName`/);
+        await expect(
+            client.opton.extract({ text: 'hello' }, { name: 'bad spec name!', schema: { type: 'object' } }),
+        ).rejects.toThrow(/Invalid Opton `schema\.name`/);
         expect(() => client.opton.retrieve('   ')).toThrow(/non-empty string/);
         expect(() => client.opton.cancel('')).toThrow(/non-empty string/);
         expect(fetchMock).not.toHaveBeenCalled();

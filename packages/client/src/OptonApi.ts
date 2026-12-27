@@ -1,5 +1,6 @@
-import { ApiTopic, type ClientBase } from '@vertesia/api-fetch-client';
+import { ApiTopic, type ClientBase, generateIdempotencyKey } from '@vertesia/api-fetch-client';
 import type {
+    OptonCommonOptions,
     OptonDocumentInput,
     OptonExtractInput,
     OptonExtractOptions,
@@ -7,7 +8,7 @@ import type {
     OptonJobRequestOptions,
     OptonJsonSchemaSpec,
     OptonModel,
-    OptonOptions,
+    OptonParseOptions,
     OptonParseResult,
     OptonRawResponse,
     OptonRequestOptions,
@@ -16,6 +17,7 @@ import type {
 
 export type {
     OptonAutoTierCounts,
+    OptonCommonOptions,
     OptonDocumentInput,
     OptonExtractInput,
     OptonExtractOptions,
@@ -29,6 +31,7 @@ export type {
     OptonOptions,
     OptonOutputItem,
     OptonOutputTextPart,
+    OptonParseOptions,
     OptonParseResult,
     OptonRawResponse,
     OptonRefusalPart,
@@ -51,6 +54,34 @@ export type {
 const DEFAULT_OPTON_MODEL: OptonModel = 'opton-auto';
 const DEFAULT_SCHEMA_NAME = 'extraction_result';
 const VALID_SCHEMA_NAME_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+const DATA_URI_RE = /^data:/i;
+
+/**
+ * Thrown when a completed, non-refused Opton extract response returns unexpected non-JSON text
+ * (without `invalid_json` reported in `opton.validation_errors`). Carries `raw`, `responseId`,
+ * and `outputText` so callers never lose access to billed response payloads.
+ */
+export class OptonOutputParseError extends Error {
+    readonly responseId: string;
+    readonly outputText: string;
+    readonly raw: OptonRawResponse;
+
+    constructor(
+        message: string,
+        params: {
+            responseId: string;
+            outputText: string;
+            raw: OptonRawResponse;
+            cause?: unknown;
+        },
+    ) {
+        super(message, params.cause !== undefined ? { cause: params.cause } : undefined);
+        this.name = 'OptonOutputParseError';
+        this.responseId = params.responseId;
+        this.outputText = params.outputText;
+        this.raw = params.raw;
+    }
+}
 
 /**
  * Resolve the `/openai/v1` base URL from the Studio server's base URL,
@@ -129,12 +160,18 @@ function buildInputFilePart(input: OptonDocumentInput): Record<string, unknown> 
     }
 
     const fileData = 'fileData' in input ? input.fileData : '';
-    if (!fileData.trim()) {
+    const trimmedData = fileData.trim();
+    if (!trimmedData) {
         throw new Error('Opton `fileData` must be a non-empty base64 or data URL string.');
+    }
+    if (!DATA_URI_RE.test(trimmedData) && !filename) {
+        throw new Error(
+            'Opton `fileData` must be a `data:<mime>;base64,...` URI or be paired with `filename` so the MIME type can be inferred.',
+        );
     }
     return {
         type: 'input_file',
-        file_data: fileData.trim(),
+        file_data: trimmedData,
         ...(filename ? { filename } : {}),
     };
 }
@@ -148,9 +185,19 @@ function hasDocumentSource(input: OptonExtractInput): input is OptonDocumentInpu
     );
 }
 
-function sanitizeSchemaName(raw: string | undefined): string {
-    if (!raw) return DEFAULT_SCHEMA_NAME;
+function assertValidSchemaName(raw: string, label: string): string {
     const trimmed = raw.trim();
+    if (!VALID_SCHEMA_NAME_RE.test(trimmed)) {
+        throw new Error(
+            `Invalid Opton ${label} "${raw}": must match ^[a-zA-Z0-9_-]{1,64}$ (letters, digits, hyphens, and underscores only).`,
+        );
+    }
+    return trimmed;
+}
+
+function deriveFallbackSchemaName(title: string | undefined): string {
+    if (!title) return DEFAULT_SCHEMA_NAME;
+    const trimmed = title.trim();
     if (VALID_SCHEMA_NAME_RE.test(trimmed)) {
         return trimmed;
     }
@@ -181,7 +228,10 @@ function resolveJsonSchemaFormat(
     description?: string;
 } {
     if (isJsonSchemaSpec(schemaInput)) {
-        const name = sanitizeSchemaName(options?.schemaName ?? schemaInput.name);
+        const name =
+            options?.schemaName !== undefined
+                ? assertValidSchemaName(options.schemaName, '`options.schemaName`')
+                : assertValidSchemaName(schemaInput.name, '`schema.name`');
         const strict = schemaInput.strict ?? options?.strict;
         const description = schemaInput.description ?? options?.schemaDescription;
         return {
@@ -198,7 +248,10 @@ function resolveJsonSchemaFormat(
     }
 
     const title = typeof schemaInput.title === 'string' ? schemaInput.title : undefined;
-    const name = sanitizeSchemaName(options?.schemaName ?? title);
+    const name =
+        options?.schemaName !== undefined
+            ? assertValidSchemaName(options.schemaName, '`options.schemaName`')
+            : deriveFallbackSchemaName(title);
     return {
         type: 'json_schema',
         name,
@@ -208,20 +261,30 @@ function resolveJsonSchemaFormat(
     };
 }
 
-function buildOptonWireOptions(options?: OptonExtractOptions): OptonRequestOptions {
+function buildCommonOptonWireOptions(options?: OptonCommonOptions): OptonRequestOptions {
     if (!options) return {};
     const opton: OptonRequestOptions = {};
     if (options.pages !== undefined) opton.pages = options.pages;
-    if (options.pageMarkers !== undefined) opton.page_markers = options.pageMarkers;
     if (options.verifyMode !== undefined) opton.verify_mode = options.verifyMode;
     if (options.sovereign !== undefined) opton.sovereign = options.sovereign;
-    if (options.digitalAudit !== undefined) opton.digital_audit = options.digitalAudit;
-    if (options.includeMarkdown !== undefined) opton.include_markdown = options.includeMarkdown;
     if (options.includeGrounding !== undefined) opton.include_grounding = options.includeGrounding;
-    if (options.includeConfidence !== undefined) opton.include_confidence = options.includeConfidence;
-    if (options.mode !== undefined) opton.mode = options.mode;
-    if (options.schemas !== undefined) opton.schemas = options.schemas;
     if (options.dpi !== undefined) opton.dpi = options.dpi;
+    return opton;
+}
+
+function buildParseOptonWireOptions(options?: OptonParseOptions): OptonRequestOptions {
+    const opton = buildCommonOptonWireOptions(options);
+    if (options?.pageMarkers !== undefined) opton.page_markers = options.pageMarkers;
+    if (options?.digitalAudit !== undefined) opton.digital_audit = options.digitalAudit;
+    return opton;
+}
+
+function buildExtractOptonWireOptions(options?: OptonExtractOptions): OptonRequestOptions {
+    const opton = buildCommonOptonWireOptions(options);
+    if (options?.includeMarkdown !== undefined) opton.include_markdown = options.includeMarkdown;
+    if (options?.includeConfidence !== undefined) opton.include_confidence = options.includeConfidence;
+    if (options?.mode !== undefined) opton.mode = options.mode;
+    if (options?.schemas !== undefined) opton.schemas = options.schemas;
     return opton;
 }
 
@@ -255,11 +318,53 @@ function extractRefusal(raw: OptonRawResponse): string | undefined {
     return undefined;
 }
 
-function buildRequestParams(options?: OptonOptions) {
+function toParseResult(raw: OptonRawResponse): OptonParseResult {
     return {
-        ...(options?.idempotencyKey ? { headers: { 'Idempotency-Key': options.idempotencyKey } } : {}),
-        ...(options?.signal ? { signal: options.signal } : {}),
-        ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+        markdown: extractOutputText(raw),
+        responseId: raw.id,
+        status: raw.status,
+        model: raw.model,
+        ...(raw.incomplete_details !== undefined ? { incompleteDetails: raw.incomplete_details } : {}),
+        ...(raw.usage ? { usage: raw.usage } : {}),
+        ...(raw.opton ? { opton: raw.opton } : {}),
+        ...(raw.error !== undefined ? { error: raw.error } : {}),
+        raw,
+    };
+}
+
+function toExtractResult<T = Record<string, unknown>>(raw: OptonRawResponse): OptonExtractResult<T> {
+    const refusal = extractRefusal(raw);
+    const outputText = extractOutputText(raw);
+    const hasReportedInvalidJson = Boolean(
+        raw.opton?.validation_errors?.some((issue) => issue.code === 'invalid_json'),
+    );
+
+    let data: T | undefined;
+    if (raw.status === 'completed' && !refusal && !hasReportedInvalidJson && outputText.trim().length > 0) {
+        try {
+            data = JSON.parse(outputText) as T;
+        } catch (err: unknown) {
+            throw new OptonOutputParseError(`Opton extract response "${raw.id}" returned invalid JSON output.`, {
+                responseId: raw.id,
+                outputText,
+                raw,
+                cause: err,
+            });
+        }
+    }
+
+    return {
+        ...(data !== undefined ? { data } : {}),
+        ...(outputText.length > 0 ? { outputText } : {}),
+        ...(refusal ? { refusal } : {}),
+        ...(raw.incomplete_details !== undefined ? { incompleteDetails: raw.incomplete_details } : {}),
+        responseId: raw.id,
+        status: raw.status,
+        model: raw.model,
+        ...(raw.usage ? { usage: raw.usage } : {}),
+        ...(raw.opton ? { opton: raw.opton } : {}),
+        ...(raw.error !== undefined ? { error: raw.error } : {}),
+        raw,
     };
 }
 
@@ -275,12 +380,31 @@ export class OptonApi {
         this.topic = new OpenAIResponsesTopic(parent);
     }
 
+    private buildPostRequestParams(payload: Record<string, unknown>, options?: OptonCommonOptions) {
+        const clientRetry = this.topic.getRetryPolicy();
+        const explicitKey = options?.idempotencyKey?.trim();
+        const idempotencyKey =
+            explicitKey ||
+            (clientRetry?.idempotencyKeys
+                ? (clientRetry.idempotencyKey?.(payload) ?? generateIdempotencyKey())
+                : undefined);
+
+        return {
+            ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : { retryPolicy: false as const }),
+            ...(options?.signal ? { signal: options.signal } : {}),
+            ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+        };
+    }
+
     /**
      * Parse a document (PDF or image) to Markdown using Opton.
+     *
+     * Note: synchronous calls on large multi-page PDFs can hit HTTP or Node fetch timeouts (~5 minutes).
+     * For large documents, pass `background: true` and poll with {@link retrieveParse}.
      */
-    async parse(input: OptonDocumentInput, options?: OptonOptions): Promise<OptonParseResult> {
+    async parse(input: OptonDocumentInput, options?: OptonParseOptions): Promise<OptonParseResult> {
         const filePart = buildInputFilePart(input);
-        const opton = buildOptonWireOptions(options);
+        const opton = buildParseOptonWireOptions(options);
         const payload: Record<string, unknown> = {
             model: options?.model ?? DEFAULT_OPTON_MODEL,
             input: [{ role: 'user', content: [filePart] }],
@@ -293,23 +417,17 @@ export class OptonApi {
 
         const raw = await this.topic.post<OptonRawResponse>('/responses', {
             payload,
-            ...buildRequestParams(options),
+            ...this.buildPostRequestParams(payload, options),
         });
 
-        return {
-            markdown: extractOutputText(raw),
-            responseId: raw.id,
-            status: raw.status,
-            model: raw.model,
-            ...(raw.usage ? { usage: raw.usage } : {}),
-            ...(raw.opton ? { opton: raw.opton } : {}),
-            ...(raw.error !== undefined ? { error: raw.error } : {}),
-            raw,
-        };
+        return toParseResult(raw);
     }
 
     /**
      * Extract structured JSON matching a JSON Schema from a document or raw text using Opton.
+     *
+     * Note: synchronous calls on large multi-page PDFs can hit HTTP or Node fetch timeouts (~5 minutes).
+     * For large documents, pass `background: true` and poll with {@link retrieveExtract}.
      */
     async extract<T = Record<string, unknown>>(
         input: OptonExtractInput,
@@ -332,7 +450,7 @@ export class OptonApi {
         }
 
         const format = resolveJsonSchemaFormat(schema, options);
-        const opton = buildOptonWireOptions(options);
+        const opton = buildExtractOptonWireOptions(options);
         const payload: Record<string, unknown> = {
             model: options?.model ?? DEFAULT_OPTON_MODEL,
             input: requestInput,
@@ -348,37 +466,15 @@ export class OptonApi {
 
         const raw = await this.topic.post<OptonRawResponse>('/responses', {
             payload,
-            ...buildRequestParams(options),
+            ...this.buildPostRequestParams(payload, options),
         });
 
-        const refusal = extractRefusal(raw);
-        const outputText = extractOutputText(raw);
-        let data: T = undefined as unknown as T;
-        if (!refusal && outputText.trim().length > 0) {
-            try {
-                data = JSON.parse(outputText) as T;
-            } catch (err: unknown) {
-                throw new Error(`Opton extract response "${raw.id}" returned invalid JSON output.`, {
-                    cause: err instanceof Error ? err : undefined,
-                });
-            }
-        }
-
-        return {
-            data,
-            ...(refusal ? { refusal } : {}),
-            responseId: raw.id,
-            status: raw.status,
-            model: raw.model,
-            ...(raw.usage ? { usage: raw.usage } : {}),
-            ...(raw.opton ? { opton: raw.opton } : {}),
-            ...(raw.error !== undefined ? { error: raw.error } : {}),
-            raw,
-        };
+        return toExtractResult<T>(raw);
     }
 
     /**
-     * Poll a background Opton response by ID (`GET /openai/v1/responses/:id`).
+     * Poll a background Opton response by ID (`GET /openai/v1/responses/:id`), returning the raw
+     * OpenAI Responses API envelope.
      */
     retrieve(responseId: string, options?: OptonJobRequestOptions): Promise<OptonRawResponse> {
         const trimmed = responseId.trim();
@@ -392,7 +488,30 @@ export class OptonApi {
     }
 
     /**
+     * Poll a background Opton parse job by ID and map it into a typed {@link OptonParseResult}.
+     */
+    async retrieveParse(responseId: string, options?: OptonJobRequestOptions): Promise<OptonParseResult> {
+        const raw = await this.retrieve(responseId, options);
+        return toParseResult(raw);
+    }
+
+    /**
+     * Poll a background Opton extract job by ID and map it into a typed {@link OptonExtractResult},
+     * parsing JSON when completed and preserving raw output on incomplete/refusal/`invalid_json` states.
+     */
+    async retrieveExtract<T = Record<string, unknown>>(
+        responseId: string,
+        options?: OptonJobRequestOptions,
+    ): Promise<OptonExtractResult<T>> {
+        const raw = await this.retrieve(responseId, options);
+        return toExtractResult<T>(raw);
+    }
+
+    /**
      * Cancel an in-progress background Opton response (`POST /openai/v1/responses/:id/cancel`).
+     *
+     * Note: cancelling a job that has already reached a terminal state (`completed`, `failed`,
+     * `cancelled`) fails with HTTP `400` (`cannot_cancel_response`).
      */
     cancel(responseId: string, options?: OptonJobRequestOptions): Promise<OptonRawResponse> {
         const trimmed = responseId.trim();

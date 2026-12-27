@@ -267,25 +267,7 @@
       "ongoing",
       "paused"
     ],
-    "description": "onboarding applies safe discoveries on its own, ongoing only queues proposals, paused does neither. Nothing runs in any mode while auto_enabled is false."
-  },
-  "TypeManagementMode": {
-    "type": "string",
-    "enum": [
-      "auto_provisional",
-      "auto",
-      "user",
-      "code"
-    ],
-    "description": "Who owns a content type. The curator never changes a type owned by a user or by code."
-  },
-  "ClassificationManagementMode": {
-    "type": "string",
-    "enum": [
-      "auto",
-      "user",
-      "code"
-    ]
+    "description": "onboarding applies safe discoveries on its own, ongoing only queues proposals, paused does neither. Nothing runs in any mode while curation is disabled."
   },
   "SensitivityLevelDefinition": {
     "type": "object",
@@ -349,194 +331,6 @@
       "slug",
       "label",
       "description"
-    ],
-    "additionalProperties": false
-  },
-  "ClassificationRule": {
-    "type": "object",
-    "properties": {
-      "id": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 100
-      },
-      "match_type": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 200,
-        "description": "Content type ID or name the rule applies to."
-      },
-      "match_location_prefix": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 1024,
-        "description": "Folder the rule applies to, including its subfolders."
-      },
-      "min_sensitivity": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 100
-      },
-      "compartments": {
-        "maxItems": 20,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "maxLength": 64,
-          "pattern": "^[a-z0-9]+(?:[-_][a-z0-9]+)*$"
-        }
-      },
-      "rationale": {
-        "type": "string",
-        "maxLength": 1000
-      },
-      "source": {
-        "type": "string",
-        "enum": [
-          "auto",
-          "user"
-        ]
-      }
-    },
-    "required": [
-      "id",
-      "source"
-    ],
-    "additionalProperties": false
-  },
-  "ClassificationPolicy": {
-    "type": "object",
-    "properties": {
-      "management": {
-        "$ref": "#/components/schemas/ClassificationManagementMode"
-      },
-      "policy_hash": {
-        "type": "string",
-        "pattern": "^[a-f0-9]{64}$"
-      },
-      "directions": {
-        "type": "string",
-        "maxLength": 10000
-      },
-      "sensitivity_levels": {
-        "minItems": 1,
-        "maxItems": 20,
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/SensitivityLevelDefinition"
-        }
-      },
-      "compartments": {
-        "maxItems": 200,
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/CompartmentDefinition"
-        }
-      },
-      "rules": {
-        "maxItems": 200,
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/ClassificationRule"
-        }
-      }
-    },
-    "required": [
-      "management",
-      "policy_hash",
-      "directions",
-      "sensitivity_levels",
-      "compartments",
-      "rules"
-    ],
-    "additionalProperties": false
-  },
-  "OntologyProposalKind": {
-    "type": "string",
-    "enum": [
-      "create_type",
-      "refine_type",
-      "promote_enum",
-      "add_enum_values",
-      "normalize_values",
-      "add_compartment",
-      "add_sensitivity_level",
-      "add_classification_rule",
-      "refine_classification_directions"
-    ]
-  },
-  "OntologyProposalStatus": {
-    "type": "string",
-    "enum": [
-      "pending",
-      "accepted",
-      "dismissed"
-    ]
-  },
-  "OntologyProposal": {
-    "type": "object",
-    "properties": {
-      "id": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 100
-      },
-      "kind": {
-        "$ref": "#/components/schemas/OntologyProposalKind"
-      },
-      "status": {
-        "$ref": "#/components/schemas/OntologyProposalStatus"
-      },
-      "title": {
-        "type": "string",
-        "maxLength": 300
-      },
-      "rationale": {
-        "type": "string",
-        "maxLength": 4000
-      },
-      "target_type_id": {
-        "type": "string"
-      },
-      "target_field": {
-        "type": "string"
-      },
-      "payload": {
-        "type": "object",
-        "additionalProperties": true
-      },
-      "evidence_doc_ids": {
-        "maxItems": 50,
-        "type": "array",
-        "items": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        }
-      },
-      "hit_count": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991,
-        "description": "Curations that made the same proposal."
-      },
-      "created_at": {
-        "type": "string"
-      },
-      "resolved_at": {
-        "type": "string"
-      }
-    },
-    "required": [
-      "id",
-      "kind",
-      "status",
-      "title",
-      "rationale",
-      "payload",
-      "evidence_doc_ids",
-      "hit_count",
-      "created_at"
     ],
     "additionalProperties": false
   },
@@ -610,7 +404,7 @@
           "minLength": 1,
           "maxLength": 200
         },
-        "description": "Read values only from documents without compartments, or whose compartments include all of these: the ones every reader of a document with these compartments may read too."
+        "description": "Read values only from documents without compartments, or whose compartments include all of these: the ones every reader of a document with these compartments may read too. Passing an empty array through @vertesia/client maps to exclude_compartments=true so compartmented documents are excluded."
       },
       "exclude_compartments": {
         "type": "boolean",
@@ -659,137 +453,6 @@
       "fields",
       "compartments",
       "generated_at"
-    ],
-    "additionalProperties": false
-  },
-  "OntologyTypeSnapshot": {
-    "type": "object",
-    "properties": {
-      "id": {
-        "type": "string"
-      },
-      "name": {
-        "type": "string"
-      },
-      "description": {
-        "type": "string"
-      },
-      "status": {
-        "type": "string"
-      },
-      "edit_revision": {
-        "type": "integer",
-        "minimum": -9007199254740991,
-        "maximum": 9007199254740991
-      },
-      "management": {
-        "$ref": "#/components/schemas/TypeManagementMode"
-      },
-      "schema_hash": {
-        "type": "string",
-        "pattern": "^[a-f0-9]{64}$"
-      },
-      "refinement_count": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "document_count": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "object_schema": {
-        "type": "object",
-        "additionalProperties": true
-      },
-      "known_values": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/OntologyFieldKnownValues"
-        }
-      }
-    },
-    "required": [
-      "id",
-      "name",
-      "management",
-      "schema_hash",
-      "refinement_count",
-      "document_count",
-      "known_values"
-    ],
-    "additionalProperties": false
-  },
-  "OntologyGuardrails": {
-    "type": "object",
-    "properties": {
-      "onboarding_budget_usd": {
-        "type": "number",
-        "minimum": 0
-      },
-      "auto_type_limit": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "max_auto_fields": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "bulk_hold_threshold": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      }
-    },
-    "required": [
-      "onboarding_budget_usd",
-      "auto_type_limit",
-      "max_auto_fields",
-      "bulk_hold_threshold"
-    ],
-    "additionalProperties": false
-  },
-  "OntologyCuratorStats": {
-    "type": "object",
-    "properties": {
-      "docs_processed": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "docs_processed_since_curation": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "total_curations": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "last_curated_at": {
-        "type": "string"
-      },
-      "estimated_spend_usd": {
-        "type": "number",
-        "minimum": 0,
-        "description": "Recorded cost of the intake runs since onboarding started, read at the last curation."
-      },
-      "held_object_count": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      }
-    },
-    "required": [
-      "docs_processed",
-      "docs_processed_since_curation",
-      "total_curations",
-      "estimated_spend_usd",
-      "held_object_count"
     ],
     "additionalProperties": false
   },
@@ -844,31 +507,69 @@
     ],
     "additionalProperties": false
   },
-  "OntologySnapshotQuery": {
+  "OntologySummaryType": {
     "type": "object",
     "properties": {
-      "view": {
-        "type": "string",
-        "enum": [
-          "full",
-          "state"
-        ],
-        "description": "state returns the mode and the classification policy without reading types or documents."
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "document_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "known_values": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/OntologyFieldKnownValues"
+        }
       }
     },
+    "required": [
+      "id",
+      "name",
+      "document_count",
+      "known_values"
+    ],
     "additionalProperties": false
   },
-  "OntologySnapshotResponse": {
+  "OntologySummaryClassification": {
+    "type": "object",
+    "properties": {
+      "sensitivity_levels": {
+        "minItems": 1,
+        "maxItems": 20,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/SensitivityLevelDefinition"
+        }
+      },
+      "compartments": {
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/CompartmentDefinition"
+        },
+        "description": "Compartments visible to the caller. Restricted callers see only compartments present in documents they may read."
+      }
+    },
+    "required": [
+      "sensitivity_levels",
+      "compartments"
+    ],
+    "additionalProperties": false
+  },
+  "OntologySummaryResponse": {
     "type": "object",
     "properties": {
       "mode": {
         "$ref": "#/components/schemas/OntologyMode"
-      },
-      "auto_enabled": {
-        "type": "boolean"
-      },
-      "guardrails": {
-        "$ref": "#/components/schemas/OntologyGuardrails"
       },
       "documents": {
         "$ref": "#/components/schemas/OntologyDocumentCounts"
@@ -876,38 +577,18 @@
       "types": {
         "type": "array",
         "items": {
-          "$ref": "#/components/schemas/OntologyTypeSnapshot"
+          "$ref": "#/components/schemas/OntologySummaryType"
         }
       },
       "classification": {
-        "$ref": "#/components/schemas/ClassificationPolicy"
-      },
-      "pending_proposal_count": {
-        "type": "integer",
-        "minimum": 0,
-        "maximum": 9007199254740991
-      },
-      "pending_proposals": {
-        "type": "array",
-        "items": {
-          "$ref": "#/components/schemas/OntologyProposal"
-        },
-        "description": "Empty for callers who cannot read every document, because proposals quote documents."
-      },
-      "curator": {
-        "$ref": "#/components/schemas/OntologyCuratorStats"
+        "$ref": "#/components/schemas/OntologySummaryClassification"
       }
     },
     "required": [
       "mode",
-      "auto_enabled",
-      "guardrails",
       "documents",
       "types",
-      "classification",
-      "pending_proposal_count",
-      "pending_proposals",
-      "curator"
+      "classification"
     ],
     "additionalProperties": false
   },

@@ -3046,14 +3046,6 @@ interface Checks {
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderTokenRequestSchema>
     >;
     OntologyMode: Same<W.OntologyMode, z.infer<typeof import('./api-schemas/ontology.js').OntologyModeSchema>>;
-    TypeManagementMode: Same<
-        W.TypeManagementMode,
-        z.infer<typeof import('./api-schemas/ontology.js').TypeManagementModeSchema>
-    >;
-    ClassificationManagementMode: Same<
-        W.ClassificationManagementMode,
-        z.infer<typeof import('./api-schemas/ontology.js').ClassificationManagementModeSchema>
-    >;
     SensitivityLevelDefinition: Same<
         W.SensitivityLevelDefinition,
         z.infer<typeof import('./api-schemas/ontology.js').SensitivityLevelDefinitionSchema>
@@ -3061,26 +3053,6 @@ interface Checks {
     CompartmentDefinition: Same<
         W.CompartmentDefinition,
         z.infer<typeof import('./api-schemas/ontology.js').CompartmentDefinitionSchema>
-    >;
-    ClassificationRule: Same<
-        W.ClassificationRule,
-        z.infer<typeof import('./api-schemas/ontology.js').ClassificationRuleSchema>
-    >;
-    ClassificationPolicy: Same<
-        W.ClassificationPolicy,
-        z.infer<typeof import('./api-schemas/ontology.js').ClassificationPolicySchema>
-    >;
-    OntologyProposalKind: Same<
-        W.OntologyProposalKind,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyProposalKindSchema>
-    >;
-    OntologyProposalStatus: Same<
-        W.OntologyProposalStatus,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyProposalStatusSchema>
-    >;
-    OntologyProposal: Same<
-        W.OntologyProposal,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyProposalSchema>
     >;
     OntologyKnownValue: Same<
         W.OntologyKnownValue,
@@ -3098,29 +3070,21 @@ interface Checks {
         W.OntologyKnownValuesResponse,
         z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesResponseSchema>
     >;
-    OntologyTypeSnapshot: Same<
-        W.OntologyTypeSnapshot,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyTypeSnapshotSchema>
-    >;
-    OntologyGuardrails: Same<
-        W.OntologyGuardrails,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyGuardrailsSchema>
-    >;
-    OntologyCuratorStats: Same<
-        W.OntologyCuratorStats,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyCuratorStatsSchema>
-    >;
     OntologyDocumentCounts: Same<
         W.OntologyDocumentCounts,
         z.infer<typeof import('./api-schemas/ontology.js').OntologyDocumentCountsSchema>
     >;
-    OntologySnapshotQuery: Same<
-        W.OntologySnapshotQuery,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologySnapshotQuerySchema>
+    OntologySummaryType: Same<
+        W.OntologySummaryType,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryTypeSchema>
     >;
-    OntologySnapshotResponse: Same<
-        W.OntologySnapshotResponse,
-        z.infer<typeof import('./api-schemas/ontology.js').OntologySnapshotResponseSchema>
+    OntologySummaryClassification: Same<
+        W.OntologySummaryClassification,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryClassificationSchema>
+    >;
+    OntologySummaryResponse: Same<
+        W.OntologySummaryResponse,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
     >;
     SortOrder: Same<W.SortOrder, z.infer<typeof import('./api-schemas/interaction.js').SortOrderSchema>>;
     SortOption: Same<W.SortOption, z.infer<typeof import('./api-schemas/interaction.js').SortOptionSchema>>;
@@ -13033,14 +12997,6 @@ interface Checks {
         W.ApiComponentTypes['OntologyMode'],
         z.infer<typeof import('./api-schemas/ontology.js').OntologyModeSchema>
     >;
-    'component:TypeManagementMode': Same<
-        W.ApiComponentTypes['TypeManagementMode'],
-        z.infer<typeof import('./api-schemas/ontology.js').TypeManagementModeSchema>
-    >;
-    'component:ClassificationManagementMode': Same<
-        W.ApiComponentTypes['ClassificationManagementMode'],
-        z.infer<typeof import('./api-schemas/ontology.js').ClassificationManagementModeSchema>
-    >;
     'component:SensitivityLevelDefinition': Same<
         W.ApiComponentTypes['SensitivityLevelDefinition'],
         z.infer<typeof import('./api-schemas/ontology.js').SensitivityLevelDefinitionSchema>
@@ -13048,26 +13004,6 @@ interface Checks {
     'component:CompartmentDefinition': Same<
         W.ApiComponentTypes['CompartmentDefinition'],
         z.infer<typeof import('./api-schemas/ontology.js').CompartmentDefinitionSchema>
-    >;
-    'component:ClassificationRule': Same<
-        W.ApiComponentTypes['ClassificationRule'],
-        z.infer<typeof import('./api-schemas/ontology.js').ClassificationRuleSchema>
-    >;
-    'component:ClassificationPolicy': Same<
-        W.ApiComponentTypes['ClassificationPolicy'],
-        z.infer<typeof import('./api-schemas/ontology.js').ClassificationPolicySchema>
-    >;
-    'component:OntologyProposalKind': Same<
-        W.ApiComponentTypes['OntologyProposalKind'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyProposalKindSchema>
-    >;
-    'component:OntologyProposalStatus': Same<
-        W.ApiComponentTypes['OntologyProposalStatus'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyProposalStatusSchema>
-    >;
-    'component:OntologyProposal': Same<
-        W.ApiComponentTypes['OntologyProposal'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyProposalSchema>
     >;
     'component:OntologyKnownValue': Same<
         W.ApiComponentTypes['OntologyKnownValue'],
@@ -13085,29 +13021,21 @@ interface Checks {
         W.ApiComponentTypes['OntologyKnownValuesResponse'],
         z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesResponseSchema>
     >;
-    'component:OntologyTypeSnapshot': Same<
-        W.ApiComponentTypes['OntologyTypeSnapshot'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyTypeSnapshotSchema>
-    >;
-    'component:OntologyGuardrails': Same<
-        W.ApiComponentTypes['OntologyGuardrails'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyGuardrailsSchema>
-    >;
-    'component:OntologyCuratorStats': Same<
-        W.ApiComponentTypes['OntologyCuratorStats'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologyCuratorStatsSchema>
-    >;
     'component:OntologyDocumentCounts': Same<
         W.ApiComponentTypes['OntologyDocumentCounts'],
         z.infer<typeof import('./api-schemas/ontology.js').OntologyDocumentCountsSchema>
     >;
-    'component:OntologySnapshotQuery': Same<
-        W.ApiComponentTypes['OntologySnapshotQuery'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologySnapshotQuerySchema>
+    'component:OntologySummaryType': Same<
+        W.ApiComponentTypes['OntologySummaryType'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryTypeSchema>
     >;
-    'component:OntologySnapshotResponse': Same<
-        W.ApiComponentTypes['OntologySnapshotResponse'],
-        z.infer<typeof import('./api-schemas/ontology.js').OntologySnapshotResponseSchema>
+    'component:OntologySummaryClassification': Same<
+        W.ApiComponentTypes['OntologySummaryClassification'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryClassificationSchema>
+    >;
+    'component:OntologySummaryResponse': Same<
+        W.ApiComponentTypes['OntologySummaryResponse'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
     >;
     // A group the registry parse missed would leave its components out of `ApiComponentTypes`.
     'component-names': Same<keyof W.ApiComponentTypes, ApiComponentName>;
@@ -13937,25 +13865,16 @@ const checks: Checks = {
     OAuthProviderExchangePayload: true,
     OAuthProviderTokenRequest: true,
     OntologyMode: true,
-    TypeManagementMode: true,
-    ClassificationManagementMode: true,
     SensitivityLevelDefinition: true,
     CompartmentDefinition: true,
-    ClassificationRule: true,
-    ClassificationPolicy: true,
-    OntologyProposalKind: true,
-    OntologyProposalStatus: true,
-    OntologyProposal: true,
     OntologyKnownValue: true,
     OntologyFieldKnownValues: true,
     OntologyKnownValuesQuery: true,
     OntologyKnownValuesResponse: true,
-    OntologyTypeSnapshot: true,
-    OntologyGuardrails: true,
-    OntologyCuratorStats: true,
     OntologyDocumentCounts: true,
-    OntologySnapshotQuery: true,
-    OntologySnapshotResponse: true,
+    OntologySummaryType: true,
+    OntologySummaryClassification: true,
+    OntologySummaryResponse: true,
     SortOrder: true,
     SortOption: true,
     RunSearchPayload: true,
@@ -16516,30 +16435,21 @@ const checks: Checks = {
     'component:WorkflowUsageClass': true,
     'component:WorkflowUsageStanding': true,
     'component:OntologyMode': true,
-    'component:TypeManagementMode': true,
-    'component:ClassificationManagementMode': true,
     'component:SensitivityLevelDefinition': true,
     'component:CompartmentDefinition': true,
-    'component:ClassificationRule': true,
-    'component:ClassificationPolicy': true,
-    'component:OntologyProposalKind': true,
-    'component:OntologyProposalStatus': true,
-    'component:OntologyProposal': true,
     'component:OntologyKnownValue': true,
     'component:OntologyFieldKnownValues': true,
     'component:OntologyKnownValuesQuery': true,
     'component:OntologyKnownValuesResponse': true,
-    'component:OntologyTypeSnapshot': true,
-    'component:OntologyGuardrails': true,
-    'component:OntologyCuratorStats': true,
     'component:OntologyDocumentCounts': true,
-    'component:OntologySnapshotQuery': true,
-    'component:OntologySnapshotResponse': true,
+    'component:OntologySummaryType': true,
+    'component:OntologySummaryClassification': true,
+    'component:OntologySummaryResponse': true,
     'component-names': true,
 };
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3422);
+        expect(Object.keys(checks)).toHaveLength(3404);
     });
 });

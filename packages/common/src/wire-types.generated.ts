@@ -7065,8 +7065,6 @@ export type OAuthProviderTokenRequest = {
     scope?: string | undefined;
 };
 export type OntologyMode = 'onboarding' | 'ongoing' | 'paused';
-export type TypeManagementMode = 'auto_provisional' | 'auto' | 'user' | 'code';
-export type ClassificationManagementMode = 'auto' | 'user' | 'code';
 export type SensitivityLevelDefinition = {
     level: number;
     key: string;
@@ -7078,48 +7076,6 @@ export type CompartmentDefinition = {
     label: string;
     description: string;
     aliases?: string[] | undefined;
-};
-export type ClassificationRule = {
-    id: string;
-    match_type?: string | undefined;
-    match_location_prefix?: string | undefined;
-    min_sensitivity?: number | undefined;
-    compartments?: string[] | undefined;
-    rationale?: string | undefined;
-    source: 'auto' | 'user';
-};
-export type ClassificationPolicy = {
-    management: ClassificationManagementMode;
-    policy_hash: string;
-    directions: string;
-    sensitivity_levels: SensitivityLevelDefinition[];
-    compartments: CompartmentDefinition[];
-    rules: ClassificationRule[];
-};
-export type OntologyProposalKind =
-    | 'create_type'
-    | 'refine_type'
-    | 'promote_enum'
-    | 'add_enum_values'
-    | 'normalize_values'
-    | 'add_compartment'
-    | 'add_sensitivity_level'
-    | 'add_classification_rule'
-    | 'refine_classification_directions';
-export type OntologyProposalStatus = 'pending' | 'accepted' | 'dismissed';
-export type OntologyProposal = {
-    id: string;
-    kind: OntologyProposalKind;
-    status: OntologyProposalStatus;
-    title: string;
-    rationale: string;
-    target_type_id?: string | undefined;
-    target_field?: string | undefined;
-    payload: Record<string, unknown>;
-    evidence_doc_ids: string[];
-    hit_count: number;
-    created_at: string;
-    resolved_at?: string | undefined;
 };
 export type OntologyKnownValue = {
     value: string;
@@ -7146,33 +7102,6 @@ export type OntologyKnownValuesResponse = {
     compartments: OntologyKnownValue[];
     generated_at: string;
 };
-export type OntologyTypeSnapshot = {
-    id: string;
-    name: string;
-    description?: string | undefined;
-    status?: string | undefined;
-    edit_revision?: number | undefined;
-    management: TypeManagementMode;
-    schema_hash: string;
-    refinement_count: number;
-    document_count: number;
-    object_schema?: Record<string, unknown> | undefined;
-    known_values: OntologyFieldKnownValues[];
-};
-export type OntologyGuardrails = {
-    onboarding_budget_usd: number;
-    auto_type_limit: number;
-    max_auto_fields: number;
-    bulk_hold_threshold: number;
-};
-export type OntologyCuratorStats = {
-    docs_processed: number;
-    docs_processed_since_curation: number;
-    total_curations: number;
-    last_curated_at?: string | undefined;
-    estimated_spend_usd: number;
-    held_object_count: number;
-};
 export type OntologyDocumentCounts = {
     total: number;
     untyped: number;
@@ -7182,19 +7111,22 @@ export type OntologyDocumentCounts = {
     }[];
     compartments: OntologyKnownValue[];
 };
-export type OntologySnapshotQuery = {
-    view?: 'full' | 'state' | undefined;
+export type OntologySummaryType = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    document_count: number;
+    known_values: OntologyFieldKnownValues[];
 };
-export type OntologySnapshotResponse = {
+export type OntologySummaryClassification = {
+    sensitivity_levels: SensitivityLevelDefinition[];
+    compartments: CompartmentDefinition[];
+};
+export type OntologySummaryResponse = {
     mode: OntologyMode;
-    auto_enabled: boolean;
-    guardrails: OntologyGuardrails;
     documents: OntologyDocumentCounts;
-    types: OntologyTypeSnapshot[];
-    classification: ClassificationPolicy;
-    pending_proposal_count: number;
-    pending_proposals: OntologyProposal[];
-    curator: OntologyCuratorStats;
+    types: OntologySummaryType[];
+    classification: OntologySummaryClassification;
 };
 export type SortOrder = 'asc' | 'desc';
 export type SortOption = {
@@ -15729,23 +15661,14 @@ export interface ApiComponentTypes {
     WorkflowUsageClass: WorkflowUsageClass;
     WorkflowUsageStanding: WorkflowUsageStanding;
     OntologyMode: OntologyMode;
-    TypeManagementMode: TypeManagementMode;
-    ClassificationManagementMode: ClassificationManagementMode;
     SensitivityLevelDefinition: SensitivityLevelDefinition;
     CompartmentDefinition: CompartmentDefinition;
-    ClassificationRule: ClassificationRule;
-    ClassificationPolicy: ClassificationPolicy;
-    OntologyProposalKind: OntologyProposalKind;
-    OntologyProposalStatus: OntologyProposalStatus;
-    OntologyProposal: OntologyProposal;
     OntologyKnownValue: OntologyKnownValue;
     OntologyFieldKnownValues: OntologyFieldKnownValues;
     OntologyKnownValuesQuery: OntologyKnownValuesQuery;
     OntologyKnownValuesResponse: OntologyKnownValuesResponse;
-    OntologyTypeSnapshot: OntologyTypeSnapshot;
-    OntologyGuardrails: OntologyGuardrails;
-    OntologyCuratorStats: OntologyCuratorStats;
     OntologyDocumentCounts: OntologyDocumentCounts;
-    OntologySnapshotQuery: OntologySnapshotQuery;
-    OntologySnapshotResponse: OntologySnapshotResponse;
+    OntologySummaryType: OntologySummaryType;
+    OntologySummaryClassification: OntologySummaryClassification;
+    OntologySummaryResponse: OntologySummaryResponse;
 }
