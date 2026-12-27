@@ -34921,37 +34921,68 @@
     "type": "object",
     "properties": {
       "sql": {
-        "type": "string"
+        "type": "string",
+        "deprecated": true,
+        "description": "Deprecated. SQL query against the project index (`FROM content`). Prefer `dsl`."
       },
       "esql": {
-        "type": "string"
+        "type": "string",
+        "deprecated": true,
+        "description": "Deprecated. ES|QL query against the project index (`FROM content`). Prefer `dsl`."
       },
       "dsl": {
         "type": "object",
         "properties": {
           "query": {
             "type": "object",
-            "additionalProperties": true
+            "additionalProperties": true,
+            "description": "Elasticsearch query clause (for example `{ \"match_all\": {} }`)."
           },
           "aggs": {
             "type": "object",
-            "additionalProperties": true
+            "additionalProperties": true,
+            "description": "Elasticsearch aggregations object."
           },
           "size": {
-            "type": "number"
+            "type": "number",
+            "description": "Maximum number of hits to return (default 100). `from + size` must be at most 10000."
           },
           "from": {
-            "type": "number"
+            "type": "number",
+            "description": "Pagination offset (default 0). `from + size` must be at most 10000."
           },
           "sort": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": true
-            }
+            },
+            "description": "Sort clauses (for example `[{ \"created_at\": \"desc\" }]`)."
+          },
+          "_source": {
+            "type": "object",
+            "properties": {
+              "includes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Field paths or wildcard patterns to include in each hit source (for example `[\"name\", \"properties.year\"]`)."
+              },
+              "excludes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Field paths or wildcard patterns to exclude from each hit source. Server-excluded internal fields are always excluded."
+              }
+            },
+            "additionalProperties": false,
+            "description": "Restrict the fields returned in each hit source. Server-excluded internal fields (text, embeddings, security) are always excluded."
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Elasticsearch Query DSL subset supporting `query`, `aggs`, `size`, `from`, `sort`, and `_source`."
       },
       "format": {
         "type": "string",
@@ -34959,11 +34990,17 @@
           "json",
           "csv",
           "table"
-        ]
+        ],
+        "deprecated": true,
+        "description": "Deprecated and ignored by the server."
       },
       "collection_id": {
         "type": "string",
         "description": "Optional collection ID to restrict a DSL query to the collection members (static or dynamic)."
+      },
+      "all_revisions": {
+        "type": "boolean",
+        "description": "Include superseded document revisions across all query modes. Defaults to false (head revisions only)."
       }
     },
     "additionalProperties": false,
@@ -35054,7 +35091,7 @@
         }
       }
     ],
-    "description": "Exactly one of `sql`, `esql` or `dsl`. An empty `sql` or `esql` counts as absent."
+    "description": "Query the project content index. Provide `dsl` (recommended Elasticsearch Query DSL subset), or the deprecated `sql` or `esql` string. Exactly one of `dsl`, `sql`, or `esql` must be provided; an empty `sql` or `esql` counts as absent."
   },
   "ContentQueryResult": {
     "type": "object",
@@ -35122,7 +35159,13 @@
         "additionalProperties": true
       },
       "cursor": {
-        "type": "string"
+        "type": "string",
+        "deprecated": true,
+        "description": "Deprecated. No longer populated; check `truncated` instead."
+      },
+      "truncated": {
+        "type": "boolean",
+        "description": "True when the backend truncated tabular results before returning (for example SQL fetch_size or ES|QL is_partial)."
       },
       "took": {
         "type": "number"
@@ -39353,6 +39396,28 @@
     ],
     "description": "Where the files the user attached stand."
   },
+  "WorkstreamCancelingEvent": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "type": "string",
+        "const": "workstream.canceling"
+      },
+      "launch_id": {
+        "type": "string",
+        "description": "The launch being canceled."
+      },
+      "workstream_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "type",
+      "launch_id",
+      "workstream_id"
+    ],
+    "description": "A sub-agent was asked to stop. How it ended comes in a later message."
+  },
   "AgentMessageEvent": {
     "oneOf": [
       {
@@ -39390,6 +39455,9 @@
       },
       {
         "$ref": "#/components/schemas/FilesUpdatedEvent"
+      },
+      {
+        "$ref": "#/components/schemas/WorkstreamCancelingEvent"
       }
     ],
     "discriminator": {
@@ -39406,7 +39474,8 @@
         "tool.failed": "#/components/schemas/ToolFailedEvent",
         "plan.updated": "#/components/schemas/PlanUpdatedEvent",
         "batch.progress": "#/components/schemas/BatchProgressEvent",
-        "files.updated": "#/components/schemas/FilesUpdatedEvent"
+        "files.updated": "#/components/schemas/FilesUpdatedEvent",
+        "workstream.canceling": "#/components/schemas/WorkstreamCancelingEvent"
       }
     },
     "type": "object",
@@ -39535,6 +39604,22 @@
           "$ref": "#/components/schemas/AgentResourceReference"
         },
         "description": "Deep-linkable references to resources a tool created/updated/deleted (see AgentResourceReference)."
+      },
+      "launch_tool_use_id": {
+        "type": "string",
+        "description": "On a message about the launch, resume or end of a sub-agent: the tool call that launched or resumed it. An error with it and no `launch_id` says that the launch failed."
+      },
+      "resume_count": {
+        "type": "number",
+        "description": "On a message about the launch, resume or end of a sub-agent: how many times it was resumed. It keeps its `launch_id`, so the highest count is the current one. Absent on its first run."
+      },
+      "deadline_ms": {
+        "type": "number",
+        "description": "On a message about the launch, resume or end of a sub-agent: how long it may run, in milliseconds from that launch or resume."
+      },
+      "reports_end": {
+        "type": "boolean",
+        "description": "On the launch of a sub-agent: its end is posted when it happens, not once the agent reads it, so there is no need to poll for it."
       },
       "streaming_id": {
         "type": "string"
@@ -39705,6 +39790,22 @@
           "$ref": "#/components/schemas/AgentResourceReference"
         },
         "description": "Deep-linkable references to resources a tool created/updated/deleted (see AgentResourceReference)."
+      },
+      "launch_tool_use_id": {
+        "type": "string",
+        "description": "On a message about the launch, resume or end of a sub-agent: the tool call that launched or resumed it. An error with it and no `launch_id` says that the launch failed."
+      },
+      "resume_count": {
+        "type": "number",
+        "description": "On a message about the launch, resume or end of a sub-agent: how many times it was resumed. It keeps its `launch_id`, so the highest count is the current one. Absent on its first run."
+      },
+      "deadline_ms": {
+        "type": "number",
+        "description": "On a message about the launch, resume or end of a sub-agent: how long it may run, in milliseconds from that launch or resume."
+      },
+      "reports_end": {
+        "type": "boolean",
+        "description": "On the launch of a sub-agent: its end is posted when it happens, not once the agent reads it, so there is no need to poll for it."
       },
       "streaming_id": {
         "type": "string"

@@ -167,6 +167,13 @@ describe('readAgentMessageEvent', () => {
         expect(read(AgentMessageType.UPDATE, { ...tool, event: { type: 'future.thing' } })).toEqual(started);
     });
 
+    it('reads the cancellation of a sub-agent only from its event, not from the status beside it', () => {
+        const event = { type: 'workstream.canceling', launch_id: 'launch-1', workstream_id: 'pricing' };
+        expect(read(AgentMessageType.UPDATE, { event, status: 'canceling', launch_id: 'launch-1' })).toEqual(event);
+        expect(read(AgentMessageType.UPDATE, { status: 'canceling', launch_id: 'launch-1' })).toBeUndefined();
+        expect(read(AgentMessageType.UPDATE, { event: { ...event, launch_id: undefined } })).toBeUndefined();
+    });
+
     it('keeps the fields that a later version added to a known event', () => {
         const event = { type: 'input.closed', request_id: 'r', reason: 'timeout', later: 1 };
         expect(read(AgentMessageType.UPDATE, { event })).toEqual(event);

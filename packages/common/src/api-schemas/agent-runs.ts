@@ -1543,6 +1543,17 @@ export const FilesUpdatedEventSchema = z
     })
     .meta({ id: 'FilesUpdatedEvent', description: 'Where the files the user attached stand.' });
 
+export const WorkstreamCancelingEventSchema = z
+    .object({
+        type: z.literal('workstream.canceling'),
+        launch_id: z.string().meta({ description: 'The launch being canceled.' }),
+        workstream_id: z.string(),
+    })
+    .meta({
+        id: 'WorkstreamCancelingEvent',
+        description: 'A sub-agent was asked to stop. How it ended comes in a later message.',
+    });
+
 export const AgentMessageEventSchema = z
     .discriminatedUnion('type', [
         ApprovalRequestedEventSchema,
@@ -1557,6 +1568,7 @@ export const AgentMessageEventSchema = z
         PlanUpdatedEventSchema,
         BatchProgressEventSchema,
         FilesUpdatedEventSchema,
+        WorkstreamCancelingEventSchema,
     ])
     .meta({
         id: 'AgentMessageEvent',
@@ -1607,6 +1619,38 @@ export const AgentMessageDetailsSchema = z
                     'Deep-linkable references to resources a tool created/updated/deleted (see AgentResourceReference).',
             })
             .optional(),
+        launch_tool_use_id: z
+            .string()
+            .optional()
+            .meta({
+                description:
+                    'On a message about the launch, resume or end of a sub-agent: the tool call that launched or resumed ' +
+                    'it. An error with it and no `launch_id` says that the launch failed.',
+            }),
+        resume_count: z
+            .number()
+            .optional()
+            .meta({
+                description:
+                    'On a message about the launch, resume or end of a sub-agent: how many times it was resumed. It keeps ' +
+                    'its `launch_id`, so the highest count is the current one. Absent on its first run.',
+            }),
+        deadline_ms: z
+            .number()
+            .optional()
+            .meta({
+                description:
+                    'On a message about the launch, resume or end of a sub-agent: how long it may run, in milliseconds from ' +
+                    'that launch or resume.',
+            }),
+        reports_end: z
+            .boolean()
+            .optional()
+            .meta({
+                description:
+                    'On the launch of a sub-agent: its end is posted when it happens, not once the agent reads it, so ' +
+                    'there is no need to poll for it.',
+            }),
         streaming_id: z.string().optional(),
         streaming_id_scope: z.enum(['workflow_run', 'workstream']).optional(),
         chunk_index: z.number().optional(),

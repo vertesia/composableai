@@ -5,6 +5,7 @@
  */
 
 import { FusionFragmentHandler, FusionFragmentProvider } from '@vertesia/fusion-ux';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import DOMPurify from 'dompurify';
 import { type ReactElement, useMemo, useState } from 'react';
 import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
@@ -347,6 +348,7 @@ export function ArtifactContentRenderer({
     contentType,
 }: ArtifactContentRendererProps): ReactElement {
     const { MarkdownRenderer } = useCodeBlockContext();
+    const { i18n } = useUITranslation();
 
     // Determine actual render type
     const actualType = useMemo(() => {
@@ -404,6 +406,7 @@ export function ArtifactContentRenderer({
                             data={fragmentContent.data}
                             ChartComponent={VegaLiteChart}
                             artifactRunId={runId}
+                            locale={i18n.language}
                         >
                             <FusionFragmentHandler
                                 code={JSON.stringify(fragmentContent.template)}

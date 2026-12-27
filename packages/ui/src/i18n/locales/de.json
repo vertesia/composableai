@@ -249,6 +249,7 @@
     "agent.onlySystemArtifacts": "Dieser Lauf enthält nur Systemdateien. Aktivieren Sie „Systemdateien“, um sie anzuzeigen.",
     "agent.openDocument": "Dokument öffnen",
     "agent.openInNewTab": "In neuem Tab öffnen",
+    "agent.openWorkstream": "{{workstream}} öffnen",
     "agent.originalDocument": "Originaldokument",
     "agent.panelRenderError": "{{name}} konnte nicht gerendert werden",
     "agent.panelRenderErrorDescription": "Der restliche Agent Viewer bleibt verfügbar.",

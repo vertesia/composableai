@@ -573,6 +573,59 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.queryByText('Details')).toBeNull();
     });
 
+    it('opens each sub-agent from the row of the tool call that launched it', () => {
+        const launchCall = (timestamp: number, id: string, event: 'started' | 'completed') =>
+            makeMessage({
+                timestamp,
+                message: `Launching ${id}`,
+                details: {
+                    event_class: 'activity',
+                    tool: 'launch_workstream',
+                    tool_use_id: `tool-${id}`,
+                    tool_event: event,
+                    tool_status: event === 'started' ? 'running' : 'completed',
+                    activity_group_id: 'activity-1',
+                },
+            });
+        const launched = (timestamp: number, id: string) =>
+            makeMessage({
+                timestamp,
+                type: AgentMessageType.UPDATE,
+                message: `Workstream "${id}" launched`,
+                workstream_id: id,
+                details: {
+                    event_class: 'activity',
+                    workstream_event: 'launched',
+                    workstream_id: id,
+                    launch_id: `launch-${id}`,
+                    launch_tool_use_id: `tool-${id}`,
+                },
+            });
+        const onActiveWorkstreamChange = vi.fn();
+        renderSummary(
+            [
+                makeMessage({ timestamp: 1_000, type: AgentMessageType.QUESTION, message: 'Compare the suppliers.' }),
+                launchCall(2_000, 'alpha', 'started'),
+                launched(3_000, 'alpha'),
+                launchCall(4_000, 'alpha', 'completed'),
+                launchCall(5_000, 'beta', 'started'),
+                launched(6_000, 'beta'),
+            ],
+            false,
+            new Map(),
+            { activeWorkstream: 'all', onActiveWorkstreamChange },
+        );
+        for (const worked of screen.queryAllByRole('button', { name: /^Worked/ })) {
+            if (worked.getAttribute('aria-expanded') !== 'true') fireEvent.click(worked);
+        }
+        fireEvent.click(screen.getAllByText('Launching alpha').at(-1) as HTMLElement);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Alpha' }));
+        expect(onActiveWorkstreamChange).toHaveBeenLastCalledWith('alpha');
+        fireEvent.click(screen.getAllByText('Launching beta').at(-1) as HTMLElement);
+        fireEvent.click(screen.getByRole('button', { name: 'Open Beta' }));
+        expect(onActiveWorkstreamChange).toHaveBeenLastCalledWith('beta');
+    });
+
     it('keeps same-iteration tool detail panels matched to their own tool identity', () => {
         renderSummary(
             [

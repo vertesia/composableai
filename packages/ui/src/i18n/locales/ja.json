@@ -249,6 +249,7 @@
     "agent.onlySystemArtifacts": "この実行にはシステムファイルしかありません。「システムファイル」を有効にすると表示できます。",
     "agent.openDocument": "ドキュメントを開く",
     "agent.openInNewTab": "新しいタブで開く",
+    "agent.openWorkstream": "{{workstream}}を開く",
     "agent.originalDocument": "元のドキュメント",
     "agent.panelRenderError": "{{name}} を表示できませんでした",
     "agent.panelRenderErrorDescription": "エージェントビューアの残りの部分は引き続き利用できます。",

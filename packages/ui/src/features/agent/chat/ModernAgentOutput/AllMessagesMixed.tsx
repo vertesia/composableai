@@ -45,6 +45,7 @@ import {
     getWorkstreamDisplayName,
     getWorkstreamLaunchDetails,
     getWorkstreamStatuses,
+    getWorkstreamsByToolCall,
     type WorkstreamLaunchDetails,
 } from '../workstreams.js';
 import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
@@ -60,6 +61,7 @@ import {
 } from './CollapsibleAgentMarkdown.js';
 import { answerCitationsOf, linkCitationMarkers } from './citationMarkers';
 import { withoutRepeatedClosingEvents } from './closingEventRows.js';
+import { LaunchedWorkstreamLink, LaunchedWorkstreamsContext } from './LaunchedWorkstreamLink.js';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
 import {
@@ -923,6 +925,7 @@ interface SummaryToolDetailItem {
     command?: string;
     text?: string;
     toolName?: string;
+    toolUseId?: string;
     startedAt?: number | string;
     finishedAt?: number | string;
     status?: ToolExecutionStatus;
@@ -1367,6 +1370,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         command,
         text: shouldShowText ? normalizedText : undefined,
         toolName: getUniqueToolName(details),
+        toolUseId: typeof details.tool_use_id === 'string' ? details.tool_use_id : undefined,
         startedAt: getTimestampDetail(details[SUMMARY_TOOL_STARTED_AT_DETAIL_KEY]) ?? message.timestamp,
         finishedAt: getTimestampDetail(details[SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY]) ?? message.timestamp,
         status: details.tool_status as ToolExecutionStatus | undefined,
@@ -1789,6 +1793,7 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
             ) : null}
             <div className={cn(hasDetailContent && 'pe-7')}>
                 <ToolDetailMetadata item={item} hasDetailContent={hasDetailContent} />
+                <LaunchedWorkstreamLink toolUseId={item.toolUseId} className={hasDetailContent ? 'mb-3' : 'mt-2'} />
                 {commandText ? (
                     <pre className="mb-3 whitespace-pre-wrap wrap-break-word font-mono text-sm leading-6 text-foreground/85">
                         {commandText}
@@ -3245,6 +3250,14 @@ function AllMessagesMixedComponent({
         agentRunId,
     ]);
 
+    const launchedWorkstreams = useMemo(
+        () => ({
+            byToolUseId: getWorkstreamsByToolCall(workstreamSourceSorted),
+            onSelect: handleSelectWorkstream,
+        }),
+        [workstreamSourceSorted, handleSelectWorkstream],
+    );
+
     const conversation = (
         <div
             ref={containerRef}
@@ -3424,7 +3437,14 @@ function AllMessagesMixedComponent({
             )}
         </div>
     );
-    return <PendingPromptContext.Provider value={pendingPromptTimestamp}>{conversation}</PendingPromptContext.Provider>;
+
+    return (
+        <PendingPromptContext.Provider value={pendingPromptTimestamp}>
+            <LaunchedWorkstreamsContext.Provider value={launchedWorkstreams}>
+                {conversation}
+            </LaunchedWorkstreamsContext.Provider>
+        </PendingPromptContext.Provider>
+    );
 }
 
 const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, current: AgentMessage): boolean => {

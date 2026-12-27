@@ -250,6 +250,7 @@
     "agent.onlySystemArtifacts": "Esta execução contém apenas arquivos do sistema. Ative “Arquivos do sistema” para visualizá-los.",
     "agent.openDocument": "Abrir documento",
     "agent.openInNewTab": "Abrir em nova aba",
+    "agent.openWorkstream": "Abrir {{workstream}}",
     "agent.originalDocument": "Documento original",
     "agent.panelRenderError": "Não foi possível renderizar {{name}}",
     "agent.panelRenderErrorDescription": "O restante do visualizador do agente ainda está disponível.",

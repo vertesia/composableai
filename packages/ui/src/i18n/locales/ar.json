@@ -257,6 +257,7 @@
     "agent.onlySystemArtifacts": "لا يحتوي هذا التشغيل إلا على ملفات النظام. فعّل «ملفات النظام» لعرضها.",
     "agent.openDocument": "فتح المستند",
     "agent.openInNewTab": "فتح في علامة تبويب جديدة",
+    "agent.openWorkstream": "فتح {{workstream}}",
     "agent.originalDocument": "المستند الأصلي",
     "agent.panelRenderError": "تعذر عرض {{name}}",
     "agent.panelRenderErrorDescription": "لا يزال باقي عارض الوكيل متاحًا.",

@@ -38,8 +38,8 @@ const mocks = vi.hoisted(() => ({
     allocateBudget: vi.fn(),
 }));
 
-vi.mock('@vertesia/ui/session', () => ({
-    useUserSession: () => ({
+vi.mock('@vertesia/ui/session', () => {
+    const createSession = () => ({
         client: {
             agents: {
                 restart: mocks.restart,
@@ -52,8 +52,19 @@ vi.mock('@vertesia/ui/session', () => ({
         },
         project: undefined,
         user: undefined,
-    }),
-}));
+    });
+    let session = createSession();
+    let sessionTest: string | undefined;
+    return {
+        // One client for a whole test, as for a session of the app: effects depend on it, and shared reads cache by it.
+        useUserSession: () => {
+            const { currentTestName } = expect.getState();
+            if (sessionTest !== currentTestName) session = createSession();
+            sessionTest = currentTestName;
+            return session;
+        },
+    };
+});
 
 vi.mock('./SkillWidgetProvider', () => ({
     SkillWidgetProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -111,6 +122,7 @@ vi.mock('./ModernAgentOutput/MessageInput', () => ({
 
 vi.mock('./ModernAgentOutput/AllMessagesMixed', async () => {
     const { useAgentResourceResolver } = await import('@vertesia/ui/widgets');
+    const { useFusionFragmentContextSafe } = await import('@vertesia/fusion-ux');
     return {
         default: ({
             messages,
@@ -161,6 +173,7 @@ vi.mock('./ModernAgentOutput/AllMessagesMixed', async () => {
                     <div data-testid="resource-target">
                         {resourceTarget.kind === 'navigate' ? resourceTarget.href : resourceTarget.kind}
                     </div>
+                    <div data-testid="fragment-locale">{useFusionFragmentContextSafe()?.locale}</div>
                     <button type="button" disabled={!onSendMessage} onClick={() => onSendMessage?.('follow up')}>
                         inline send
                     </button>
@@ -821,6 +834,14 @@ describe('ModernAgentConversation send handling', () => {
         });
 
         expect(screen.getByTestId('resource-target').textContent).toBe('/host/documents/document-1');
+    });
+
+    it('gives the fragments of the conversation the language of the interface', () => {
+        mockStreamState({ messages: [createMessage(AgentMessageType.COMPLETE, 'done')] });
+
+        renderConversation({ fusionData: { rate: 0.5 } });
+
+        expect(screen.getByTestId('fragment-locale').textContent).toBe('en');
     });
 
     it('restarts a terminal continuable run before sending the follow-up message', async () => {
@@ -2188,6 +2209,7 @@ describe('ModernAgentConversation send handling', () => {
                         status: 'completed',
                     },
                 },
+                launched('qa_assignee'),
             ],
             isCompleted: false,
             agentRunStatus: 'RUNNING',
@@ -2206,6 +2228,7 @@ describe('ModernAgentConversation send handling', () => {
                     activeWorkstreams?: Array<{ workstream_id: string; status: string }>;
                 };
                 expect(latestRightPanelProps.activeWorkstreams).toEqual([
+                    expect.objectContaining({ workstream_id: 'qa_assignee', status: 'running' }),
                     expect.objectContaining({ workstream_id: 'qa_tasks', status: 'completed' }),
                 ]);
             });
@@ -2214,8 +2237,7 @@ describe('ModernAgentConversation send handling', () => {
                 activeTaskCount?: number;
                 activeWorkstreams?: Array<{ workstream_id: string; status: string }>;
             };
-            expect(latestMessageInputProps.activeTaskCount).toBe(0);
-            expect(latestMessageInputProps.activeWorkstreams).toEqual([]);
+            expect(latestMessageInputProps.activeTaskCount).toBe(1);
         } finally {
             warn.mockRestore();
         }
@@ -2356,6 +2378,7 @@ describe('ModernAgentConversation send handling', () => {
         mockStreamState({
             messages: [
                 createMessage(AgentMessageType.QUESTION, 'main request'),
+                launched('research'),
                 {
                     ...createMessage(AgentMessageType.UPDATE, 'Provisioning browser sandbox for "Create Bookmark"...'),
                     workstream_id: 'create_bookmark',
@@ -2391,6 +2414,7 @@ describe('ModernAgentConversation send handling', () => {
                 activeWorkstreams?: Array<{ workstream_id: string; status: string; interaction?: string }>;
             };
             expect(latestRightPanelProps.activeWorkstreams).toEqual([
+                expect.objectContaining({ workstream_id: 'research', status: 'running' }),
                 expect.objectContaining({
                     workstream_id: 'create_bookmark',
                     status: 'failed',
@@ -2403,8 +2427,9 @@ describe('ModernAgentConversation send handling', () => {
             activeTaskCount?: number;
             activeWorkstreams?: Array<{ workstream_id: string; status: string }>;
         };
-        expect(latestMessageInputProps.activeTaskCount).toBe(0);
-        expect(latestMessageInputProps.activeWorkstreams).toEqual([]);
+        expect(latestMessageInputProps.activeWorkstreams).toEqual([
+            expect.objectContaining({ workstream_id: 'research', status: 'running' }),
+        ]);
     });
 
     it('uses the live workstream query to enrich message-derived running workstreams', async () => {
@@ -3382,11 +3407,103 @@ describe('ModernAgentConversation send handling', () => {
         expect(mocks.getActiveWorkstreams).not.toHaveBeenCalled();
     });
 
+    /** Renders with fake timers and returns how often the run was asked for its workstreams, now and 30 s later. */
+    async function countWorkstreamQueries(messages: AgentMessage[]) {
+        vi.useFakeTimers();
+        try {
+            mockStreamState({ messages, isCompleted: false, agentRunStatus: 'RUNNING' });
+            renderConversation();
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(0);
+            });
+            const onLoad = mocks.getActiveWorkstreams.mock.calls.length;
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(30_000);
+            });
+            return { onLoad, after30s: mocks.getActiveWorkstreams.mock.calls.length };
+        } finally {
+            vi.useRealTimers();
+        }
+    }
+
+    it('asks the run once on load when it posts how its open workstreams end', async () => {
+        const counts = await countWorkstreamQueries([
+            createMessage(AgentMessageType.QUESTION, 'main request'),
+            launched('research', { reports_end: true }),
+        ]);
+        expect(counts).toEqual({ onLoad: 1, after30s: 1 });
+    });
+
+    it('does not ask the run when its messages leave no workstream open', async () => {
+        const counts = await countWorkstreamQueries([
+            createMessage(AgentMessageType.QUESTION, 'main request'),
+            launched('research'),
+            lifecycle('completed', 'research', { status: 'completed' }),
+        ]);
+        expect(counts).toEqual({ onLoad: 0, after30s: 0 });
+    });
+
+    it('keeps polling a run that posts an end late, as before lifecycle events', async () => {
+        const counts = await countWorkstreamQueries([
+            createMessage(AgentMessageType.QUESTION, 'main request'),
+            launched('research'),
+        ]);
+        expect(counts).toEqual({ onLoad: 1, after30s: 4 });
+    });
+
+    it('keeps polling after one query failed', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        mocks.getActiveWorkstreams.mockRejectedValueOnce(new Error('unreachable'));
+        const counts = await countWorkstreamQueries([
+            createMessage(AgentMessageType.QUESTION, 'main request'),
+            launched('research'),
+        ]);
+        warn.mockRestore();
+        expect(counts).toEqual({ onLoad: 1, after30s: 4 });
+    });
+
+    it('shows the end the run reports for a workstream whose finish message is missing', async () => {
+        mocks.getActiveWorkstreams.mockResolvedValue({
+            running: [],
+            completed: [
+                { launch_id: 'launch-research', workstream_id: 'research', status: 'failed', child_workflow_id: 'c' },
+            ],
+        });
+        await renderPanelStatuses({ messages: [launched('research', { reports_end: true })] });
+        await waitFor(() => expect(panelStatuses()).toEqual([['research', 'failed']]));
+    });
+
+    it('polls again when an older worker resumes a workstream that an earlier answer ended', async () => {
+        const messages = [
+            createMessage(AgentMessageType.QUESTION, 'main request'),
+            launched('research', { child_workflow_run_id: 'child-run-1' }),
+        ];
+        mocks.getActiveWorkstreams.mockResolvedValue({
+            running: [],
+            completed: [{ launch_id: 'launch-research', workstream_id: 'research', status: 'completed' }],
+        });
+        mockStreamState({ messages, isCompleted: false, agentRunStatus: 'RUNNING' });
+        const view = renderConversation({ showRightPanel: true });
+        await waitFor(() => expect(panelStatuses()).toEqual([['research', 'completed']]));
+        const queries = mocks.getActiveWorkstreams.mock.calls.length;
+
+        mocks.getActiveWorkstreams.mockResolvedValue({ running: [], completed: [] });
+        mockStreamState({
+            messages: [...messages, launched('research', { child_workflow_run_id: 'child-run-2' })],
+            isCompleted: false,
+            agentRunStatus: 'RUNNING',
+        });
+        view.rerender(<ModernAgentConversation agentRunId="agent-run-1" title="Agent" hideHeader hideMessageInput />);
+
+        await waitFor(() => expect(panelStatuses()).toEqual([['research', 'running']]));
+        await waitFor(() => expect(mocks.getActiveWorkstreams.mock.calls.length).toBeGreaterThan(queries));
+    });
+
     it('stops polling live workstreams when the server marks the query unavailable', async () => {
         vi.useFakeTimers();
         mocks.getActiveWorkstreams.mockResolvedValue({ running: [], completed: [], unavailable: true });
         mockStreamState({
-            messages: [createMessage(AgentMessageType.QUESTION, 'main request')],
+            messages: [createMessage(AgentMessageType.QUESTION, 'main request'), launched('research')],
             isCompleted: false,
             initialHistoryStatus: 'has_messages',
             agentRunStatus: 'RUNNING',
@@ -3420,7 +3537,7 @@ describe('ModernAgentConversation send handling', () => {
                 }),
         );
         mockStreamState({
-            messages: [createMessage(AgentMessageType.QUESTION, 'main request')],
+            messages: [createMessage(AgentMessageType.QUESTION, 'main request'), launched('research')],
             isCompleted: false,
             initialHistoryStatus: 'has_messages',
             agentRunStatus: 'RUNNING',

@@ -253,6 +253,7 @@
     "agent.onlySystemArtifacts": "В этом запуске есть только системные файлы. Включите «Системные файлы», чтобы увидеть их.",
     "agent.openDocument": "Открыть документ",
     "agent.openInNewTab": "Открыть в новой вкладке",
+    "agent.openWorkstream": "Открыть {{workstream}}",
     "agent.originalDocument": "Исходный документ",
     "agent.panelRenderError": "Не удалось отобразить {{name}}",
     "agent.panelRenderErrorDescription": "Остальная часть просмотра агента по-прежнему доступна.",

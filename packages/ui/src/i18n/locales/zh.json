@@ -249,6 +249,7 @@
     "agent.onlySystemArtifacts": "此次运行中只有系统文件。启用“系统文件”即可查看。",
     "agent.openDocument": "打开文档",
     "agent.openInNewTab": "在新标签页中打开",
+    "agent.openWorkstream": "打开 {{workstream}}",
     "agent.originalDocument": "原始文档",
     "agent.panelRenderError": "无法渲染 {{name}}",
     "agent.panelRenderErrorDescription": "代理查看器的其余部分仍可使用。",

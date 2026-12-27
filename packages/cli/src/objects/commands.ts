@@ -10,6 +10,7 @@ import type {
     ComplexSearchPayload,
     ContentObject,
     ContentObjectTypeItem,
+    ContentQueryPayload,
     ContentQueryResult,
     ObjectSearchPayload,
     ProjectedContentObjectApiResponse,
@@ -46,6 +47,7 @@ interface SearchObjectsOptions extends JsonOutputOptions {
 
 interface QueryObjectsOptions extends JsonOutputOptions {
     dsl?: string;
+    allRevisions?: boolean;
 }
 
 type CreateObjectOptions = CliOptions<{
@@ -436,7 +438,7 @@ export async function searchObjects(program: Command, query: string, options: Se
 export async function queryObjects(program: Command, options: QueryObjectsOptions) {
     const payload = readQueryPayload(options);
     const client = await getClient(program);
-    const result = await client.store.query.execute(payload);
+    const result = await client.query.execute(payload);
     if (options.json) {
         printJson(result);
         return;
@@ -495,7 +497,7 @@ function readOptionalIntegerOption(value: string | undefined): number | undefine
     return parsed;
 }
 
-function readQueryPayload(options: QueryObjectsOptions): { dsl: Record<string, unknown> } {
+function readQueryPayload(options: QueryObjectsOptions): ContentQueryPayload {
     if (!options.dsl) {
         console.error('Specify --dsl with a JSON object.');
         process.exit(2);
@@ -506,7 +508,10 @@ function readQueryPayload(options: QueryObjectsOptions): { dsl: Record<string, u
             console.error('Invalid JSON for --dsl: expected a JSON object.');
             process.exit(2);
         }
-        return { dsl };
+        return {
+            dsl: dsl as NonNullable<ContentQueryPayload['dsl']>,
+            ...(options.allRevisions ? { all_revisions: true } : {}),
+        };
     } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(`Invalid JSON for --dsl: ${message}`);
@@ -549,21 +554,35 @@ function readObjectTypeName(object: ObjectListRow): string {
 
 function printQueryResult(result: ContentQueryResult) {
     if (result.type === 'dsl') {
-        if (!result.hits || result.hits.length === 0) {
-            console.log('No hits');
+        const hits = result.hits ?? [];
+        const hasAggs = Boolean(result.aggregations && Object.keys(result.aggregations).length > 0);
+        if (hits.length > 0) {
+            console.log(
+                hits
+                    .map((hit) =>
+                        JSON.stringify({
+                            id: hit.id,
+                            score: hit.score,
+                            source: hit.source,
+                        }),
+                    )
+                    .join('\n'),
+            );
+        }
+        if (hasAggs) {
+            console.log(`Aggregations:\n${JSON.stringify(result.aggregations, null, 2)}`);
+        }
+        if (hits.length === 0 && !hasAggs) {
+            if (result.total !== undefined && result.total > 0) {
+                console.log(`Total: ${result.total}`);
+            } else {
+                console.log(result.total !== undefined ? `No hits (total: ${result.total})` : 'No hits');
+            }
             return;
         }
-        console.log(
-            result.hits
-                .map((hit) =>
-                    JSON.stringify({
-                        id: hit.id,
-                        score: hit.score,
-                        source: hit.source,
-                    }),
-                )
-                .join('\n'),
-        );
+        if (result.total !== undefined) {
+            console.log(`Total: ${result.total}`);
+        }
         return;
     }
 
@@ -579,6 +598,9 @@ function printQueryResult(result: ContentQueryResult) {
         return;
     }
     console.log(rows.map((row) => row.map((value) => formatQueryValue(value)).join('\t')).join('\n'));
+    if (result.truncated) {
+        console.log('Note: results were truncated');
+    }
 }
 
 function formatQueryValue(value: unknown): string {
