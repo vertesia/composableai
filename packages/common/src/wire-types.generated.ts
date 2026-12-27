@@ -9206,6 +9206,12 @@ export type PostAgentRunUpdateDetails = {
     chunk_index?: number | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
+    status_reason?: string | undefined;
+    outcome?: AgentMessageOutcome | undefined;
+    error_code?: string | undefined;
+    error_message?: string | undefined;
+    retryable?: boolean | undefined;
+    turn_usage?: AgentTokenUsage[] | undefined;
     _optimistic?: boolean | undefined;
     _messageId?: string | undefined;
     _deliveryStatus?: 'sending' | 'received' | 'consumed' | 'failed' | undefined;
@@ -11829,9 +11835,28 @@ export type AgentMessageDetails = {
     chunk_index?: number | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
+    status_reason?: string | undefined;
+    outcome?: AgentMessageOutcome | undefined;
+    error_code?: string | undefined;
+    error_message?: string | undefined;
+    retryable?: boolean | undefined;
+    turn_usage?: AgentTokenUsage[] | undefined;
     _optimistic?: boolean | undefined;
     _messageId?: string | undefined;
     _deliveryStatus?: 'sending' | 'received' | 'consumed' | 'failed' | undefined;
+    [k: string]: unknown;
+};
+export type AgentMessageOutcome = 'success' | 'interrupted' | 'cancelled' | 'failed';
+export type AgentTokenUsage = {
+    provider?: string | undefined;
+    model?: string | undefined;
+    input_tokens?: number | undefined;
+    output_tokens?: number | undefined;
+    cached_input_tokens?: number | undefined;
+    cache_write_input_tokens?: number | undefined;
+    reasoning_tokens?: number | undefined;
+    total_tokens?: number | undefined;
+    incomplete?: boolean | undefined;
     [k: string]: unknown;
 };
 /**
@@ -14638,6 +14663,8 @@ export interface ApiComponentTypes {
     BatchProgressEvent: BatchProgressEvent;
     FilesUpdatedEvent: FilesUpdatedEvent;
     AgentMessageEvent: AgentMessageEvent;
+    AgentMessageOutcome: AgentMessageOutcome;
+    AgentTokenUsage: AgentTokenUsage;
     AgentMessageDetails: AgentMessageDetails;
     PostAgentRunUpdateDetails: PostAgentRunUpdateDetails;
     CompactMessage: CompactMessage;

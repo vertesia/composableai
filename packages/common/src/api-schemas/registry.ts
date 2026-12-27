@@ -1996,6 +1996,8 @@ const AGENT_MESSAGE_SCHEMAS = {
     BatchProgressEvent: AgentRunSchemas.BatchProgressEventSchema,
     FilesUpdatedEvent: AgentRunSchemas.FilesUpdatedEventSchema,
     AgentMessageEvent: AgentRunSchemas.AgentMessageEventSchema,
+    AgentMessageOutcome: AgentRunSchemas.AgentMessageOutcomeSchema,
+    AgentTokenUsage: AgentRunSchemas.AgentTokenUsageSchema,
     AgentMessageDetails: AgentRunSchemas.AgentMessageDetailsSchema,
     PostAgentRunUpdateDetails: AgentRunSchemas.PostAgentRunUpdateDetailsSchema,
     CompactMessage: AgentRunSchemas.CompactMessageSchema,
