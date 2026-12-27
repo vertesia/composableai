@@ -113,6 +113,8 @@ describe('pointers', () => {
 describe('confidence', () => {
     it('sorts confidence into tiers around the threshold of the file', () => {
         expect(getConfidenceTier(0.95, 0.8)).toBe('high');
+        expect(getConfidenceTier(0.898, 0.8)).toBe('high');
+        expect(getConfidenceTier(0.894, 0.8)).toBe('check');
         expect(getConfidenceTier(0.84, 0.8)).toBe('check');
         expect(getConfidenceTier(0.72, 0.8)).toBe('low');
         expect(getConfidenceTier(0.92, 0.95)).toBe('low');

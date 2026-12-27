@@ -41,6 +41,7 @@ export {
 } from './interaction.js';
 export * from './notification-signing.js';
 export * from './oauth-server.js';
+export * from './ontology.js';
 export * from './parameters.js';
 export * from './process.js';
 export * from './process-agent-policy.js';

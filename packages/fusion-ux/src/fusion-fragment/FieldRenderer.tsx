@@ -4,7 +4,9 @@
  */
 
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
+import { formatPercentage } from '../render/percentage.js';
 import type { FieldRendererProps, FieldTemplate } from '../types.js';
+import { useFusionFragmentContextSafe } from './FusionFragmentContext.js';
 
 // Styles as constants
 const styles = {
@@ -58,7 +60,7 @@ const styles = {
 /**
  * Format a value according to the field's format specification
  */
-function formatValue(value: unknown, field: FieldTemplate): string {
+function formatValue(value: unknown, field: FieldTemplate, locale = 'en-US'): string {
     if (value === null || value === undefined) {
         return '\u2014'; // em-dash for null/undefined
     }
@@ -72,7 +74,7 @@ function formatValue(value: unknown, field: FieldTemplate): string {
                 minimumFractionDigits: field.decimals ?? 0,
                 maximumFractionDigits: field.decimals ?? 2,
             };
-            return new Intl.NumberFormat('en-US', options).format(num);
+            return new Intl.NumberFormat(locale, options).format(num);
         }
 
         case 'currency': {
@@ -85,18 +87,14 @@ function formatValue(value: unknown, field: FieldTemplate): string {
                 minimumFractionDigits: field.decimals ?? 0,
                 maximumFractionDigits: field.decimals ?? 0,
             };
-            return new Intl.NumberFormat('en-US', options).format(num);
+            return new Intl.NumberFormat(locale, options).format(num);
         }
 
         case 'percent': {
             const num = typeof value === 'number' ? value : parseFloat(String(value));
             if (Number.isNaN(num)) return String(value);
 
-            // Assume value is already a percentage (e.g., 25 for 25%)
-            // If it's a decimal (e.g., 0.25), multiply by 100
-            const pct = num < 1 && num > -1 && num !== 0 ? num * 100 : num;
-            const decimals = field.decimals ?? 1;
-            return `${pct.toFixed(decimals)}%`;
+            return formatPercentage(num, field, locale);
         }
 
         case 'date': {
@@ -105,7 +103,7 @@ function formatValue(value: unknown, field: FieldTemplate): string {
             const date = value instanceof Date ? value : new Date(String(value));
             if (Number.isNaN(date.getTime())) return String(value);
 
-            return new Intl.DateTimeFormat('en-US', {
+            return new Intl.DateTimeFormat(locale, {
                 year: 'numeric',
                 month: 'short',
                 day: 'numeric',
@@ -128,7 +126,9 @@ function formatValue(value: unknown, field: FieldTemplate): string {
 export function FieldRenderer({ field, value, onUpdate, agentMode }: FieldRendererProps): ReactElement {
     const [isHovered, setIsHovered] = useState(false);
 
-    const formattedValue = useMemo(() => formatValue(value, field), [value, field]);
+    const locale = useFusionFragmentContextSafe()?.locale;
+
+    const formattedValue = useMemo(() => formatValue(value, field, locale), [value, field, locale]);
 
     const isNull = value === null || value === undefined;
     const isEditable = field.editable && (onUpdate || agentMode);

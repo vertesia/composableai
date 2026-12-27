@@ -41,7 +41,7 @@ function getSampleValue(field: FieldTemplate): unknown {
         case 'currency':
             return 1000000;
         case 'percent':
-            return 25;
+            return field.percentScale === 'fraction' ? 0.25 : 25;
         case 'date':
             return new Date().toISOString().split('T')[0];
         case 'boolean':
