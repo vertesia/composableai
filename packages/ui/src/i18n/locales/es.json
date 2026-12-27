@@ -183,6 +183,7 @@
     "agent.onlySystemArtifacts": "Esta ejecución solo contiene archivos del sistema. Activa «Archivos del sistema» para verlos.",
     "agent.openDocument": "Abrir documento",
     "agent.openInNewTab": "Abrir en nueva pestaña",
+    "agent.openWorkstream": "Abrir {{workstream}}",
     "agent.panelRenderError": "No se pudo renderizar {{name}}",
     "agent.panelRenderErrorDescription": "El resto del visor del agente sigue disponible.",
     "agent.parallelWorkDescription": "Tareas paralelas ejecutándose junto a esta conversación.",

@@ -2,6 +2,7 @@ import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import {
     getWorkstreamActivityDetails,
     getWorkstreamLaunchDetails,
+    isWorkstreamActivityFailureMessage,
     isWorkstreamInternalResultMessage,
     isWorkstreamInternalResultText,
 } from '../workstreams.js';
@@ -185,42 +186,6 @@ function isLegacyAnalyzeConversationErrorMessage(message: AgentMessage): boolean
 
     const details = message.details as { error?: unknown } | undefined;
     return getMessageText(message).startsWith('Error analyzing conversation:') && typeof details?.error === 'string';
-}
-
-function isWorkstreamActivityFailureMessage(message: AgentMessage): boolean {
-    if (message.type !== AgentMessageType.ERROR) return false;
-
-    const details = message.details as
-        | {
-              activity_group_id?: unknown;
-              event_class?: unknown;
-              tool?: unknown;
-              tool_event?: unknown;
-              tool_run_id?: unknown;
-              tool_status?: unknown;
-              workstream_id?: unknown;
-              workstream_event?: unknown;
-          }
-        | undefined;
-
-    if (details?.event_class !== 'activity') return false;
-    if (details.workstream_event) return false;
-    const workstreamId =
-        typeof message.workstream_id === 'string' && message.workstream_id.trim()
-            ? message.workstream_id.trim()
-            : typeof details.workstream_id === 'string'
-              ? details.workstream_id.trim()
-              : '';
-    const normalizedWorkstreamId = workstreamId.toLowerCase();
-    if (!workstreamId || normalizedWorkstreamId === 'main' || normalizedWorkstreamId === 'all') return false;
-
-    return !(
-        details.tool ||
-        details.tool_status ||
-        details.tool_run_id ||
-        details.activity_group_id ||
-        details.tool_event
-    );
 }
 
 function isSummaryPrimaryMessage(message: AgentMessage): boolean {

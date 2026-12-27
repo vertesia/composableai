@@ -61,6 +61,11 @@ export interface ColumnTemplate {
     currency?: string;
     /** Number of decimal places */
     decimals?: number;
+    /**
+     * What the values of the percent format are: `percent` when 0.5 means 0.5%, `fraction` when it means 50%.
+     * Without it, values between -1 and 1 are taken for fractions and the others for percentages.
+     */
+    percentScale?: 'fraction' | 'percent';
     /** Highlight based on value (function key in data or static) */
     highlight?: 'success' | 'warning' | 'error' | 'info';
 }
@@ -147,6 +152,11 @@ export interface FieldTemplate {
     tooltip?: string;
     /** Number of decimal places for number format */
     decimals?: number;
+    /**
+     * What the values of the percent format are: `percent` when 0.5 means 0.5%, `fraction` when it means 50%.
+     * Without it, values between -1 and 1 are taken for fractions and the others for percentages.
+     */
+    percentScale?: 'fraction' | 'percent';
     /** Currency code for currency format */
     currency?: string;
 }
@@ -259,6 +269,8 @@ export interface FusionFragmentContextValue {
     ChartComponent?: React.ComponentType<ChartComponentProps>;
     /** Optional artifact run ID for resolving artifact references */
     artifactRunId?: string;
+    /** Language numbers and dates are written in, as a BCP 47 tag (default: "en-US") */
+    locale?: string;
 }
 
 // ============ Tool Types ============

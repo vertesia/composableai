@@ -1044,6 +1044,8 @@ export interface ActiveWorkstreamEntry {
     elapsed_ms: number;
     deadline_ms: number;
     status: 'running' | 'canceling';
+    /** How many times the workstream was resumed under this `launch_id`. Absent on its first run. */
+    resume_count?: number;
     latest_progress?: WorkstreamProgressInfo;
     /** Child workflow ID — use to fetch per-workstream messages */
     child_workflow_id: string;
@@ -1061,6 +1063,8 @@ export interface CompletedWorkstreamEntry {
     workstream_id: string;
     kind?: 'agent' | 'process';
     status: 'completed' | 'failed' | 'canceled' | 'timeout' | 'terminated';
+    /** How many times the workstream was resumed under this `launch_id`. Absent on its first run. */
+    resume_count?: number;
     summary?: string;
     error?: string;
     duration_ms?: number;

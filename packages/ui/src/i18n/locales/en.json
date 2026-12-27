@@ -244,6 +244,7 @@
     "agent.olderPlan": "Previous revision",
     "agent.openDocument": "Open document",
     "agent.openInNewTab": "Open in new tab",
+    "agent.openWorkstream": "Open {{workstream}}",
     "agent.originalDocument": "Original document",
     "agent.panelRenderError": "{{name}} could not be rendered",
     "agent.panelRenderErrorDescription": "The rest of the agent viewer is still available.",
