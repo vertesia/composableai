@@ -36,7 +36,7 @@
     "devDependencies": {
         "@types/formidable": "^3.5.1",
         "@types/inflation": "^2.0.4",
-        "@types/koa": "^3.0.3",
+        "@types/koa": "^3.0.6",
         "@types/qs": "^6.15.1",
         "@vertesia/tsconfig": "workspace:*",
         "fast-xml-parser": "^5.12.1",

@@ -34,6 +34,7 @@ import type { TypeRegistry } from '../types/TypeRegistry.js';
 import { useTypeRegistry } from '../types/TypeRegistryProvider.js';
 import { ContentDispositionButton } from './components/ContentDispositionButton';
 import { ContentOverview } from './components/ContentOverview';
+import { MatchedLocationsBadges } from './components/MatchedLocationsBadges';
 import { SearchScopeSelect } from './components/SearchScopeSelect';
 import { getContentObjectDownloadName, useDownloadFile } from './components/useDownloadFile';
 import { VectorSearchWidget } from './components/VectorSearchWidget';
@@ -312,6 +313,9 @@ export function DocumentSearchResults({
             if (isReady) {
                 delete search.query.vector;
                 delete search.query.full_text;
+                if (actualLayout.some((c) => c.name === 'Search Score')) {
+                    setActualLayout(actualLayout.filter((c) => c.name !== 'Search Score'));
+                }
                 settleSearch(search.search(), 'Search reset failed:');
             }
         }
@@ -578,6 +582,10 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
     const toast = useToast();
     const navigate = useNavigate();
     const { downloadFromContentSource } = useDownloadFile({ client: store, toast });
+    const [focusedSelection, setFocusedSelection] = useState<
+        { objectId: string; location: NonNullable<ContentObjectItem['matched_locations']>[number] } | undefined
+    >(undefined);
+    const focusedLocation = object && focusedSelection?.objectId === object.id ? focusedSelection.location : undefined;
 
     const contentSource = object?.content?.source;
     const title = typeof object?.properties?.title === 'string' ? object.properties.title : object?.name;
@@ -599,8 +607,22 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
                 )}
             </div>
             <Divider className="my-2" />
+            {object.matched_locations && object.matched_locations.length > 0 && (
+                <div className="pb-2">
+                    <MatchedLocationsBadges
+                        locations={object.matched_locations}
+                        maxVisible={5}
+                        onSelectLocation={(loc) => setFocusedSelection({ objectId: object.id, location: { ...loc } })}
+                    />
+                </div>
+            )}
             <div className="pt-2">
-                <ContentOverview key={object.id} object={object as ContentObject} loadText />
+                <ContentOverview
+                    key={object.id}
+                    object={object as ContentObject}
+                    loadText
+                    focusedLocation={focusedLocation}
+                />
             </div>
         </SidePanel>
     ) : null;

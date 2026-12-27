@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../i18n/index.js';
 import { DocumentSearchResults } from './DocumentSearchResults';
@@ -34,6 +34,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    // Unmount before removing the stub: this hook runs before the shared setup's cleanup(), and an
+    // effect that mounts in between would construct IntersectionObserver after it is gone.
+    cleanup();
     vi.unstubAllGlobals();
     vi.clearAllMocks();
 });

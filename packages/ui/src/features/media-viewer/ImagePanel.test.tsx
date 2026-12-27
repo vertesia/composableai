@@ -48,6 +48,37 @@ describe('image preview lifecycle', () => {
         );
     });
 
+    it('never puts a download ticket in an image element, and shows the file it fetches', async () => {
+        const ticket = 'https://store.example/files/source-download/ticket';
+        const fetchDownloadUrl = vi.fn(async () => new Response('image bytes'));
+        Object.assign(client.files, {
+            isAuthenticatedDownloadUrl: (url: string) => url === ticket,
+            fetchDownloadUrl,
+        });
+        URL.createObjectURL = vi.fn(() => 'blob:image');
+        try {
+            // Every src an image element is given, including one replaced before the test can read the DOM.
+            const sources: string[] = [];
+            const observer = new MutationObserver((records) => {
+                for (const record of records) {
+                    for (const node of record.addedNodes) {
+                        if (node instanceof HTMLImageElement) sources.push(node.src);
+                    }
+                }
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+            render(<ImagePanel url={ticket} />);
+            const image = { name: 'intakePolicy.option.image' };
+            expect((await screen.findByRole('img', image)).getAttribute('src')).toBe('blob:image');
+            observer.disconnect();
+            expect(sources).not.toContain(ticket);
+            expect(fetchDownloadUrl).toHaveBeenCalledWith(ticket);
+        } finally {
+            Reflect.deleteProperty(client.files, 'isAuthenticatedDownloadUrl');
+            Reflect.deleteProperty(client.files, 'fetchDownloadUrl');
+        }
+    });
+
     it('updates direct URLs when the image changes', () => {
         const { rerender } = render(<ImagePanel url="data:image/png;base64,YQ==" />);
         rerender(<ImagePanel url="data:image/webp;base64,Yg==" />);

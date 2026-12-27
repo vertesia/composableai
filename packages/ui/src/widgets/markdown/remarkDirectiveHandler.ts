@@ -41,6 +41,9 @@ interface DirectiveNode {
     children?: DirectiveNode[];
 }
 
+/** A plain CSS length or percentage. Anything else could add declarations, such as an image to load. */
+const COLUMN_WIDTH = /^\d+(\.\d+)?(%|[a-z]+)$/i;
+
 export function remarkDirectiveHandler() {
     return (tree: RemarkTree, file: { toString(): string }) => {
         visit(tree, (node, index, parent): VisitorResult => {
@@ -89,7 +92,7 @@ export function remarkDirectiveHandler() {
             if (name === 'column') {
                 data.hName = 'div';
                 const props: Record<string, unknown> = { className: 'md-column' };
-                if (attrs.width) {
+                if (attrs.width && COLUMN_WIDTH.test(attrs.width)) {
                     props.style = `flex-basis:${attrs.width};flex-grow:0;flex-shrink:0`;
                 }
                 data.hProperties = props;
@@ -119,11 +122,12 @@ export function remarkDirectiveHandler() {
                 return;
             }
 
-            // Generic fallback: :::name → <div class="md-name">
+            // Generic fallback: :::name → <div class="md-name">. Only the id and class are kept: agents write this
+            // text, and an attribute such as style can load an external image without any user action.
             data.hName = 'div';
             data.hProperties = {
                 className: `md-${name}`,
-                ...Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'class')),
+                ...(attrs.id && { id: attrs.id }),
             };
             if (attrs.class) {
                 data.hProperties.className += ` ${attrs.class}`;

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const origin = 'https://standalone.vercel.app';
 const issuer = 'https://sts.dev1.vertesia.io';
@@ -24,13 +24,15 @@ let grant: { access_token: string; token_type: string; refresh_token?: string } 
 function jwt(
     tokenIssuer = issuer,
     scope: { account: string; project?: string } = { account: 'a', project: 'p' },
+    sub = 'user',
 ): string {
     return `e30.${btoa(
         JSON.stringify({
             iss: tokenIssuer,
             client_id: clientId,
             exp: Date.now() / 1000 + 3600,
-            sub: 'user',
+            sub,
+            email: `${sub}@example.test`,
             account: { id: scope.account },
             ...(scope.project ? { project: { id: scope.project } } : {}),
         }),
@@ -39,6 +41,7 @@ function jwt(
 async function setup(
     offlineAccess = false,
     overrides: { issuer?: string; resource?: string; accountId?: string; projectId?: string } = {},
+    projectPicker = false,
 ) {
     vi.resetModules();
     const { Env } = await import('../../env');
@@ -51,6 +54,7 @@ async function setup(
         endpoints: { studio: 'https://api.dev1.vertesia.io', zeno: 'https://api.dev1.vertesia.io', sts: issuer },
         oauth: { clientId, redirectUri: `${origin}/app`, offlineAccess, ...overrides },
         defaultAuthSelection: overrides,
+        projectPicker,
     });
     return import('./oauth');
 }
@@ -77,6 +81,10 @@ beforeEach(() => {
         getItem: (key: string) => local.get(key) ?? null,
         setItem: (key: string, value: string) => local.set(key, value),
         removeItem: (key: string) => local.delete(key),
+        key: (index: number) => [...local.keys()][index] ?? null,
+        get length() {
+            return local.size;
+        },
     });
     vi.stubGlobal('sessionStorage', {
         getItem: (key: string) => storage.get(key) ?? null,
@@ -284,7 +292,7 @@ it('clears a rejected remembered selection and retries once without scope hints'
     expect(browser.location.href).toBe(`${origin}/app/report#chart`);
     browser.location.href = `${origin}/app?error=requested_scope_unavailable&state=${retry.searchParams.get('state')}`;
     const failedRetry = await setup();
-    await expect(failedRetry.getAppOAuthToken()).rejects.toThrow('requested_scope_unavailable');
+    await expect(failedRetry.getAppOAuthToken()).rejects.toMatchObject({ name: 'RequestedScopeUnavailableError' });
     expect(replace).toHaveBeenCalledTimes(2);
 });
 
@@ -308,6 +316,21 @@ it.each(['url', 'configured', 'denied', 'forged'])(
         expect(local.get('composableai.lastSelectedProjectId-saved-account')).toBe('saved-project');
     },
 );
+
+it('reports a refused project named in the address once, on the page the user asked for', async () => {
+    browser.location.href = `${origin}/app/report?a=a&p=gone#chart`;
+    void (await setup()).getAppOAuthToken();
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    const state = new URL(replace.mock.calls[0][0]).searchParams.get('state');
+    browser.location.href = `${origin}/app?error=requested_scope_unavailable&state=${state}`;
+    const oauth = await setup();
+    const error = await oauth.getAppOAuthToken().catch((reason: unknown) => reason);
+    expect(error).toMatchObject({ name: 'RequestedScopeUnavailableError', accountId: 'a', projectId: 'gone' });
+    expect(browser.location.href).toBe(`${origin}/app/report?a=a&p=gone#chart`);
+    // The page mounts after the failed login and asks for the token again.
+    await expect(oauth.getAppOAuthToken()).rejects.toBe(error);
+    expect(replace).toHaveBeenCalledTimes(1);
+});
 
 it('rejects a forged callback before contacting the token endpoint', async () => {
     browser.location.href = `${origin}/app?code=forged&state=wrong`;
@@ -595,6 +618,18 @@ it('keeps refresh credentials only in memory and revokes the latest one on logou
     expect(body.get('token')).toBe('refresh-credential');
     expect(storage.has('vertesia.oauth.access')).toBe(false);
 });
+it.each([
+    { stored: true, kept: true },
+    { stored: undefined, kept: false },
+    { stored: 'unexpected', kept: false },
+])('keeps only a boolean default-project flag across a refresh: $stored', async ({ stored, kept }) => {
+    const oauth = await loginOffline();
+    const session = JSON.parse(storage.get('vertesia.oauth.access') ?? '');
+    storage.set('vertesia.oauth.access', JSON.stringify({ ...session, defaultProject: stored }));
+    await oauth.getAppOAuthToken(true);
+    expect(requests.some(({ url }) => url === tokenEndpoint)).toBe(true);
+    expect(JSON.parse(storage.get('vertesia.oauth.access') ?? '').defaultProject).toBe(kept);
+});
 it('starts a fresh authorization when the refresh endpoint is unreachable', async () => {
     const oauth = await loginOffline();
     const original = fetch;
@@ -718,7 +753,7 @@ it.each(['url', 'configured'])('preserves a %s account when its remembered proje
     expect(local.has('composableai.lastSelectedProjectId-saved-account')).toBe(false);
     browser.location.href = `${origin}/app?error=requested_scope_unavailable&state=${retry.searchParams.get('state')}`;
     const failedRetry = await setup(false, defaults);
-    await expect(failedRetry.getAppOAuthToken()).rejects.toThrow('requested_scope_unavailable');
+    await expect(failedRetry.getAppOAuthToken()).rejects.toMatchObject({ name: 'RequestedScopeUnavailableError' });
     expect(replace).toHaveBeenCalledTimes(2);
 });
 
@@ -745,4 +780,211 @@ it('keeps a session on an account without a project instead of authorizing again
     expect(await reloaded.getAppOAuthToken()).toBe(token);
     expect(replace).toHaveBeenCalledTimes(1);
     expect(requests.filter((request) => request.url.endsWith('/oauth/token'))).toHaveLength(1);
+});
+
+describe('with the project picker', () => {
+    const accounts = [
+        {
+            id: 'a',
+            name: 'Alpha',
+            projects: [
+                { id: 'p', name: 'First' },
+                { id: 'p2', name: 'Second' },
+            ],
+        },
+        { id: 'b', name: 'Beta', projects: [{ id: 'q', name: 'Other' }] },
+    ];
+    const refusals = {
+        several: {
+            status: 409,
+            body: {
+                error: 'project_selection_required',
+                project_selection: { reason: 'several_available', accounts },
+            },
+        },
+        unavailable: {
+            status: 403,
+            body: {
+                error: 'requested_scope_unavailable',
+                project_selection: { reason: 'requested_unavailable', accounts },
+            },
+        },
+    };
+
+    interface SignInOptions {
+        granted?: string;
+        refused?: { status: number; body: object };
+        offerProjectChoice?: boolean;
+        picker?: boolean;
+        supported?: boolean;
+    }
+
+    /** Sign in from `path` until the code is redeemed, for a token or a refusal. */
+    async function signIn(path: string, options: SignInOptions = {}) {
+        const { granted = jwt(), refused, offerProjectChoice, picker = true, supported = true } = options;
+        const others = vi.mocked(fetch).getMockImplementation();
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+            if (!others) throw new Error('Expected a fetch stub');
+            const response = await others(input, init);
+            if (refused && String(input) === tokenEndpoint)
+                return Response.json(refused.body, { status: refused.status });
+            if (!String(input).includes('/.well-known/oauth-authorization-server')) return response;
+            return Response.json({ ...(await response.json()), project_selection_supported: supported });
+        });
+        browser.location.href = `${origin}${path}`;
+        const started = await setup(false, {}, picker);
+        void started.getAppOAuthToken(false, { offerProjectChoice });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+        const authorize = new URL(replace.mock.calls[0][0]);
+        grant = { access_token: granted, token_type: 'Bearer' };
+        browser.location.href = `${origin}/app?code=one-time-code&state=${authorize.searchParams.get('state')}`;
+        const oauth = await setup(false, {}, picker);
+        return { oauth, authorize, result: oauth.getAppOAuthToken() };
+    }
+
+    it.each([
+        { opened: 'the requested project', token: jwt(), path: '/app/report?a=a&p=p#chart' },
+        { opened: 'the only project', token: jwt(), path: '/app/report' },
+        { opened: 'an account without a project', token: jwt(issuer, { account: 'a' }), path: '/app/report?a=a' },
+    ])('opens $opened that the server granted', async ({ token, path }) => {
+        const { authorize, result } = await signIn(path, { granted: token });
+        expect(await result).toBe(token);
+        expect(authorize.searchParams.get('project_selection')).toBe('true');
+        expect(new URL(browser.location.href).pathname).toBe('/app/report');
+    });
+
+    it('asks which project to open when the server refuses to pick one, without signing in again', async () => {
+        const { result, oauth } = await signIn('/app/report?view=x#chart', { refused: refusals.several });
+        const error = await result.catch((reason: unknown) => reason);
+        expect(error).toMatchObject({
+            name: 'ProjectSelectionRequiredError',
+            projectSelection: { reason: 'several_available', accounts },
+        });
+        expect(browser.location.href).toBe(`${origin}/app/report?view=x#chart`);
+        expect(storage.has('vertesia.oauth.access')).toBe(false);
+        // The page mounts after the failed login and asks for the token again.
+        await expect(oauth.getAppOAuthToken()).rejects.toBe(error);
+        expect(replace).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        { named: 'in the address', path: '/app/report?a=a&p=gone' },
+        { named: 'by this browser', path: '/app/report', remembered: true },
+    ])('offers the choices when the project named $named is refused', async ({ path, remembered }) => {
+        if (remembered) {
+            local.set('composableai.lastSelectedAccountId', 'a');
+            local.set('composableai.lastSelectedProjectId-a', 'gone');
+        }
+        const { result, authorize } = await signIn(path, { refused: refusals.unavailable });
+        await expect(result).rejects.toMatchObject({
+            name: 'RequestedScopeUnavailableError',
+            accountId: 'a',
+            projectId: 'gone',
+            projectSelection: { reason: 'requested_unavailable', accounts },
+        });
+        expect(authorize.searchParams.get('project_id')).toBe('gone');
+        expect(browser.location.href).toBe(`${origin}${path}`);
+        expect(local.has('composableai.lastSelectedProjectId-a')).toBe(false);
+    });
+
+    it('reports any other refusal of the code as a failed sign-in', async () => {
+        const { result } = await signIn('/app', { refused: { status: 400, body: { error: 'invalid_grant' } } });
+        await expect(result).rejects.toThrow('OAuth code exchange failed (400)');
+    });
+
+    it('asks again without the project another user of this browser left', async () => {
+        local.set('composableai.lastSelectedUser', 'someone-else');
+        local.set('composableai.lastSelectedAccountId', 'a');
+        local.set('composableai.lastSelectedProjectId-a', 'p');
+        const { authorize } = await signIn('/app/report');
+        expect(authorize.searchParams.get('project_id')).toBe('p');
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
+        const again = new URL(replace.mock.calls[1][0]);
+        expect(again.searchParams.has('account_id')).toBe(false);
+        expect(again.searchParams.has('project_id')).toBe(false);
+        expect(storage.has('vertesia.oauth.access')).toBe(false);
+        expect(local.get('composableai.lastSelectedUser')).toBe('user');
+    });
+
+    it.each([
+        { next: '/app/store', asks: true, because: 'nobody chose its project' },
+        { next: '/app/store?a=a&p=p', asks: false, because: 'the address names its project' },
+    ])('after a page with its own choice, opening $next asks: $asks, because $because', async ({ next, asks }) => {
+        const token = jwt();
+        const { result } = await signIn('/app/consent', { granted: token, offerProjectChoice: false });
+        await result;
+
+        replace.mockClear();
+        browser.location.href = `${origin}${next}`;
+        const opened = (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: true });
+        if (!asks) {
+            expect(await opened).toBe(token);
+            return;
+        }
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        expect(new URL(replace.mock.calls[0][0]).searchParams.get('project_selection')).toBe('true');
+    });
+
+    it('asks for the choices when the server opens no default project for a page with its own choice', async () => {
+        const { authorize, result } = await signIn('/app/consent', { offerProjectChoice: false });
+        await result;
+        expect(authorize.searchParams.has('project_selection')).toBe(false);
+        // A later sign-in of the same page, with nothing stored.
+        replace.mockClear();
+        browser.location.href = `${origin}/app/consent`;
+        storage.clear();
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        const refused = new URL(replace.mock.calls[0][0]).searchParams.get('state');
+        browser.location.href = `${origin}/app?error=project_selection_required&state=${refused}`;
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(2));
+        expect(new URL(replace.mock.calls[1][0]).searchParams.get('project_selection')).toBe('true');
+        expect(browser.location.href).toBe(`${origin}/app/consent`);
+    });
+
+    it('stops when the server requires a choice that it cannot offer', async () => {
+        const { result } = await signIn('/app/consent', { offerProjectChoice: false, supported: false });
+        await result;
+        replace.mockClear();
+        browser.location.href = `${origin}/app/consent`;
+        storage.clear();
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: false });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        const refused = new URL(replace.mock.calls[0][0]).searchParams.get('state');
+        browser.location.href = `${origin}/app?error=project_selection_required&state=${refused}`;
+        const { getAppOAuthToken } = await setup(false, {}, true);
+        await expect(getAppOAuthToken(false, { offerProjectChoice: false })).rejects.toThrow(
+            'project_selection_required',
+        );
+        // The application asks again once it has rendered.
+        await expect(getAppOAuthToken()).rejects.toThrow('project_selection_required');
+        expect(replace).toHaveBeenCalledOnce();
+    });
+
+    it('asks after a page with its own choice opened the project another user of this browser left', async () => {
+        local.set('composableai.lastSelectedUser', 'someone-else');
+        local.set('composableai.lastSelectedAccountId', 'a');
+        local.set('composableai.lastSelectedProjectId-a', 'p');
+        const { result } = await signIn('/app/consent', { granted: jwt(), offerProjectChoice: false });
+        await result;
+
+        replace.mockClear();
+        browser.location.href = `${origin}/app/store`;
+        void (await setup(false, {}, true)).getAppOAuthToken(false, { offerProjectChoice: true });
+        await vi.waitFor(() => expect(replace).toHaveBeenCalledOnce());
+        const authorize = new URL(replace.mock.calls[0][0]);
+        expect(authorize.searchParams.get('project_selection')).toBe('true');
+        expect(authorize.searchParams.has('project_id')).toBe(false);
+    });
+
+    it.each([
+        { reason: 'the page has its own choice', offerProjectChoice: false },
+        { reason: 'the picker is off', picker: false },
+        { reason: 'the server does not say it supports it', supported: false },
+    ])('does not ask for the refusal when $reason', async (options) => {
+        const { authorize, result } = await signIn('/app?a=a&p=p', options);
+        expect(await result).toBeTruthy();
+        expect(authorize.searchParams.has('project_selection')).toBe(false);
+    });
 });

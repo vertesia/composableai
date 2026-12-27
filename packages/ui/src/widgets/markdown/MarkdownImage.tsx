@@ -1,5 +1,6 @@
 import type React from 'react';
 import { CodeBlockPlaceholder } from './CodeBlockPlaceholder';
+import { ExternalImageGate } from './ExternalImageGate';
 import { parseUrlScheme, useResolvedUrl } from './useResolvedUrl';
 
 export interface MarkdownImageProps {
@@ -14,7 +15,8 @@ export interface MarkdownImageProps {
 
 /**
  * Markdown image component with support for custom URL schemes.
- * Handles artifact: and image: URLs with loading states and error handling.
+ * Handles artifact: and image: URLs with loading states and error handling. An image of another host loads
+ * only when the user asks for it.
  */
 export function MarkdownImage({ node, src, alt, className, artifactRunId, ExistingImg, ...rest }: MarkdownImageProps) {
     const rawSrc = src || '';
@@ -22,10 +24,15 @@ export function MarkdownImage({ node, src, alt, className, artifactRunId, Existi
 
     // For standard URLs, delegate to existing component or render directly
     if (scheme === 'standard') {
-        if (typeof ExistingImg === 'function') {
-            return <ExistingImg node={node} src={src} alt={alt} {...rest} />;
-        }
-        return <img src={src} alt={alt} className={className} {...rest} />;
+        return (
+            <ExternalImageGate src={src} alt={alt}>
+                {typeof ExistingImg === 'function' ? (
+                    <ExistingImg node={node} src={src} alt={alt} {...rest} />
+                ) : (
+                    <img src={src} alt={alt} className={className} {...rest} />
+                )}
+            </ExternalImageGate>
+        );
     }
 
     // For artifact: and image: URLs, use the resolver

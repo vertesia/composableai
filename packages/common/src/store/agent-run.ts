@@ -317,6 +317,8 @@ export type AgentRunUpdatesQuery = Wire.AgentRunUpdatesQuery;
 
 export type StreamAgentRunQuery = Wire.StreamAgentRunQuery;
 
+export type StreamAgentRunDetailsQuery = Wire.StreamAgentRunDetailsQuery;
+
 export type AgentRunDetailsQuery = Wire.AgentRunDetailsQuery;
 
 export type AgentRunArtifactsQuery = Wire.AgentRunArtifactsQuery;

@@ -3,7 +3,7 @@ import type { AuthTokenPayload } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { createContext, useContext } from 'react';
 
-import { getComposableToken } from './auth/composable';
+import { getComposableToken, RequestedScopeUnavailableError } from './auth/composable';
 import { authReturnUrl, centralAuthUrl, mountRootUrl, shouldRedirectToCentralAuth } from './auth/domainRouting';
 import {
     clearFederatedSession,
@@ -25,7 +25,7 @@ import { clearOidcSession, usesOidcSignIn } from './auth/oidc';
 import { recordOidcSignOut } from './auth/oidcAutoStart';
 
 import { LastSelectedAccountId_KEY, LastSelectedProjectId_KEY } from './constants';
-import { forgetTabScopeSelection, rememberScopeSelection } from './scopeSelection';
+import { forgetTabScopeSelection, ownsStoredDefaults, rememberScopeSelection } from './scopeSelection';
 
 export { LastSelectedAccountId_KEY, LastSelectedProjectId_KEY };
 
@@ -33,10 +33,27 @@ export interface UserSessionLoginOptions {
     /** Studio-only onboarding; custom apps leave this disabled. */
     loadOnboardingStatus?: boolean;
     authMethod?: SessionAuthMethod;
+    /** Make the token's project the one the next load opens. Off when nobody chose it. */
+    rememberScope?: boolean;
 }
 
 /** Where the session's Vertesia token comes from: STS issuance, the app's OAuth client, or a federation exchange. */
 type SessionAuthMethod = 'token' | 'oauth' | 'federated';
+
+/** The address without the account and project it names. */
+function withoutSelection(url: URL): URL {
+    url.searchParams.delete('a');
+    url.searchParams.delete('p');
+    return url;
+}
+
+/**
+ * Where the auth app returns after a sign-out. With the project picker, the next user must not inherit the project of
+ * the one who left as if they had asked for it.
+ */
+function signedOutReturnUrl(): URL {
+    return Env.projectPicker ? withoutSelection(authReturnUrl()) : authReturnUrl();
+}
 
 class UserSession {
     private authMethod: SessionAuthMethod = 'token';
@@ -114,14 +131,40 @@ class UserSession {
         }
         if (usesGatewaySession())
             return Promise.reject(new Error('Gateway session credentials are not available to application JavaScript'));
-        return getComposableToken().then((res) => {
-            const token = res?.rawToken;
-            if (!token) {
-                throw new Error('No token available');
-            }
+        return this.renewToken().then((token) => {
             this.adoptToken(token);
             return token;
         });
+    }
+
+    /** The session's token, renewed when it is about to expire or when `forceRefresh` asks for it. */
+    private async renewToken(forceRefresh = false): Promise<string> {
+        try {
+            const res = await getComposableToken(undefined, undefined, undefined, forceRefresh);
+            if (!res?.rawToken) throw new Error('No token available');
+            return res.rawToken;
+        } catch (error: unknown) {
+            if (Env.projectPicker && this.authToken && error instanceof RequestedScopeUnavailableError) {
+                this.reloadAfterLostAccess(this.authToken);
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * The user lost access to the project of this session. Load the page again as a request for that same project: the
+     * sign-in then says it is unavailable and offers the others, instead of opening one the user did not choose.
+     */
+    private reloadAfterLostAccess({ account, project }: AuthTokenPayload) {
+        Env.logger.warn('Access to the session project was lost; reloading to choose another', {
+            vertesia: { account_id: account.id, project_id: project?.id },
+        });
+        const url = new URL(window.location.href);
+        url.searchParams.set('a', account.id);
+        if (project) url.searchParams.set('p', project.id);
+        else url.searchParams.delete('p');
+        window.history.replaceState(window.history.state, '', url);
+        location.reload();
     }
 
     /**
@@ -134,7 +177,8 @@ class UserSession {
         const next = decodeJWT(token);
         const current = this.authToken;
         // An account-only session gaining a project rendered no project data, so it has nothing to mix.
-        const projectChanged = !!current?.project && current.project.id !== next.project?.id;
+        // With the project picker, nobody chose that project: the page load opens the only one or asks.
+        const projectChanged = (!!current?.project || Env.projectPicker) && current?.project?.id !== next.project?.id;
         const userChanged = !!current && current.sub !== next.sub;
         if (current && (userChanged || current.account?.id !== next.account?.id || projectChanged)) {
             Env.logger.warn('Auth token user or scope changed under the session; reloading', {
@@ -146,6 +190,10 @@ class UserSession {
                     next_project_id: next.project?.id,
                 },
             });
+            if (userChanged && Env.projectPicker) {
+                // The address names the previous user's project, which this user never asked for.
+                window.history.replaceState(window.history.state, '', withoutSelection(new URL(window.location.href)));
+            }
             location.reload();
             throw new Error('The session user, account or project changed; reloading');
         }
@@ -174,12 +222,7 @@ class UserSession {
             this.setSession?.(this.clone());
             return payload;
         }
-        const res = await getComposableToken(undefined, undefined, undefined, true);
-        const token = res?.rawToken;
-        if (!token) {
-            throw new Error('No token available');
-        }
-        const payload = this.adoptToken(token);
+        const payload = this.adoptToken(await this.renewToken(true));
         this.setSession?.(this.clone());
         return payload;
     }
@@ -249,7 +292,9 @@ class UserSession {
             `Logging in as ${this.authToken?.name} with account ${this.authToken?.account.name} (${this.authToken?.account.id}, and project ${this.authToken?.project?.name} (${this.authToken?.project?.id})`,
         );
 
-        rememberScopeSelection(this.authToken.account.id, this.authToken.project?.id);
+        if (options.rememberScope !== false) {
+            rememberScopeSelection(this.authToken.account.id, this.authToken.project?.id);
+        }
         // notify the host app of the login
         Env.onLogin?.(this.authToken);
 
@@ -313,7 +358,7 @@ class UserSession {
                 .finally(() => {
                     const logoutUrl = new URL(centralAuthUrl());
                     logoutUrl.pathname = '/logout';
-                    logoutUrl.searchParams.set('redirect_uri', authReturnUrl().toString());
+                    logoutUrl.searchParams.set('redirect_uri', signedOutReturnUrl().toString());
                     location.replace(logoutUrl.toString());
                 });
             this.client.withAuthCallback(undefined);
@@ -355,9 +400,8 @@ class UserSession {
             this.client.withAuthCallback(undefined);
 
             const logoutUrl = new URL(centralAuthUrl());
-            const currentUrl = authReturnUrl();
             logoutUrl.pathname = '/logout';
-            logoutUrl.searchParams.set('redirect_uri', currentUrl.toString());
+            logoutUrl.searchParams.set('redirect_uri', signedOutReturnUrl().toString());
             location.replace(logoutUrl.toString());
         } else {
             // Use Firebase logout directly
@@ -383,11 +427,11 @@ class UserSession {
     }
 
     async switchAccount(targetAccountId: string) {
-        localStorage.setItem(LastSelectedAccountId_KEY, targetAccountId);
-        if (this) {
-            if (this.account && this.project) {
+        if (ownsStoredDefaults()) {
+            localStorage.setItem(LastSelectedAccountId_KEY, targetAccountId);
+            if (this?.account && this.project) {
                 localStorage.setItem(`${LastSelectedProjectId_KEY}-${this.account.id}`, this.project.id);
-            } else if (this.account) {
+            } else if (this?.account) {
                 localStorage.removeItem(`${LastSelectedProjectId_KEY}-${this.account.id}`);
             }
         }

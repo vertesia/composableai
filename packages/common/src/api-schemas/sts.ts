@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { ISSUE_TOKEN_FORBIDDEN_ERROR_CODES, TOKEN_UPGRADE_ERROR_CODES } from '../sts-errors.js';
+import {
+    ISSUE_TOKEN_FORBIDDEN_ERROR_CODES,
+    PROJECT_SELECTION_REQUIRED_ERROR_CODE,
+    TOKEN_UPGRADE_ERROR_CODES,
+} from '../sts-errors.js';
 import { SystemRolesSchema } from './apikey.js';
 
 const ALGORITHM_DESCRIPTION = 'Signing algorithm - defaults to ES256. Use RS256 for Azure AD compatibility.';
@@ -30,6 +34,15 @@ export const UserTokenRequestSchema = z
         project_id: z.string().optional(),
         expires_at: z.number().optional(),
         on_behalf_of: z.string().optional(),
+        project_selection: z
+            .boolean()
+            .meta({
+                description:
+                    'Set by a sign-in page that can ask the user to choose a project. When the project to open is ' +
+                    'unavailable or not decided, the answer lists the projects the user can open instead of choosing ' +
+                    'one. Applies to a sign-in with an identity provider token, and is ignored on a renewal.',
+            })
+            .optional(),
     })
     .meta({ id: 'UserTokenRequest' });
 
@@ -161,11 +174,56 @@ export const TokenUpgradeErrorResponseSchema = z
     })
     .meta({ id: 'TokenUpgradeErrorResponse' });
 
+export const SelectableProjectSchema = z
+    .strictObject({ id: z.string(), name: z.string() })
+    .meta({ id: 'SelectableProject' });
+
+export const SelectableAccountSchema = z
+    .strictObject({
+        id: z.string(),
+        name: z.string(),
+        projects: z.array(SelectableProjectSchema).meta({
+            description: 'The projects of this account the user can open. Empty when the user has none in it.',
+        }),
+    })
+    .meta({ id: 'SelectableAccount' });
+
+export const ProjectSelectionSchema = z
+    .strictObject({
+        reason: z.enum(['requested_unavailable', 'several_available']).meta({
+            description:
+                'Why the user has to choose: the requested account or project is not available, or nothing was ' +
+                'requested and the user can open several projects, or several accounts and no project.',
+        }),
+        accounts: z.array(SelectableAccountSchema),
+    })
+    .meta({
+        id: 'ProjectSelection',
+        description:
+            'The accounts and projects the signed-in user can open. Request the token again with the chosen ' +
+            '`project_id`, or with the `account_id` alone for an account without projects.',
+    });
+
+export const IssueTokenConflictResponseSchema = z
+    .strictObject({
+        error: z.string(),
+        message: z.string(),
+        errorCode: z.literal(PROJECT_SELECTION_REQUIRED_ERROR_CODE).optional(),
+        project_selection: ProjectSelectionSchema.optional(),
+    })
+    .meta({
+        id: 'IssueTokenConflictResponse',
+        description:
+            'The token cannot be issued without a decision. When the user has to choose a project, `errorCode` and ' +
+            '`project_selection` are set. Without them, the login identifier matches several users.',
+    });
+
 export const IssueTokenForbiddenResponseSchema = z
     .strictObject({
         error: z.string(),
         message: z.string(),
         errorCode: z.enum(ISSUE_TOKEN_FORBIDDEN_ERROR_CODES),
+        project_selection: ProjectSelectionSchema.optional(),
     })
     .meta({
         id: 'IssueTokenForbiddenResponse',

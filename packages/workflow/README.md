@@ -42,7 +42,6 @@ import { ... } from "@vertesia/workflow/errors";
 The package includes activities for document processing:
 
 - **extractDocumentText** - Extract text content from documents
-- **chunkDocument** - Split documents into chunks for processing
 - **generateEmbeddings** - Generate vector embeddings for content
 - **generateDocumentProperties** - Extract metadata and properties using AI
 - **generateOrAssignContentType** - Automatically detect or assign content types

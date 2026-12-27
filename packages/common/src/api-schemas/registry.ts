@@ -35,6 +35,7 @@ import {
 } from '@llumiverse/common/schemas';
 import type { z } from 'zod';
 import type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
+import * as OntologySchemas from './ontology.js';
 import * as WorkflowUsageSchemas from './workflow-usage.js';
 
 export type { ApiComponentName, ApiComponentType } from '../api-contract/types.js';
@@ -467,10 +468,12 @@ import {
     DocProcessorOutputFormatSchema,
     DocumentPrepOptionsSchema,
     DocumentProcessingPhaseSchema,
-    GroundedAssistantResponseSchema,
+    GroundedExtractionFieldSchema,
     GroundedExtractionRequestSchema,
     GroundedExtractionResultResponseSchema,
     GroundedExtractionVerdictSchema,
+    GroundedFieldEvidenceSchema,
+    GroundedFieldProvenanceSchema,
     GroundedVerificationBreakdownSchema,
     MarkdownRenditionFormatSchema,
     PdfRenderingMetadataSchema,
@@ -573,6 +576,7 @@ import {
     EnsureBucketReadAccessResponseSchema,
     FileBucketResponseSchema,
     FileDeleteQuerySchema,
+    FileListItemSchema,
     FileListQuerySchema,
     FileListResponseSchema,
     FileMetadataQuerySchema,
@@ -1624,6 +1628,7 @@ const FILE_STORAGE_SCHEMAS = {
     CopyFileResponse: CopyFileResponseSchema,
     DeleteFileResult: DeleteFileResultSchema,
     FileBucketResponse: FileBucketResponseSchema,
+    FileListItem: FileListItemSchema,
     FileListResponse: FileListResponseSchema,
     FileMetadataResponse: FileMetadataResponseSchema,
     FileMetadataUpdateResult: FileMetadataUpdateResultSchema,
@@ -1889,10 +1894,12 @@ const BULK_CONTENT_OPERATION_SCHEMAS = {
 } as const satisfies Record<string, z.ZodType>;
 
 const DOCUMENT_PROCESSING_SCHEMAS = {
-    GroundedAssistantResponse: GroundedAssistantResponseSchema,
     GroundedExtractionRequest: GroundedExtractionRequestSchema,
     GroundedVerificationBreakdown: GroundedVerificationBreakdownSchema,
     GroundedExtractionVerdict: GroundedExtractionVerdictSchema,
+    GroundedFieldProvenance: GroundedFieldProvenanceSchema,
+    GroundedFieldEvidence: GroundedFieldEvidenceSchema,
+    GroundedExtractionField: GroundedExtractionFieldSchema,
     DocProcessorOutputFormat: DocProcessorOutputFormatSchema,
     DocAnalyzerProgressStatus: DocAnalyzerProgressStatusSchema,
     DocumentProcessingPhase: DocumentProcessingPhaseSchema,
@@ -1975,7 +1982,23 @@ const PROCESS_DSL_SCHEMAS = {
 const AGENT_MESSAGE_SCHEMAS = {
     AgentMessageType: AgentRunSchemas.AgentMessageTypeSchema,
     ConversationFile: AgentRunSchemas.ConversationFileSchema,
+    ApprovalDecisionOutcome: AgentRunSchemas.ApprovalDecisionOutcomeSchema,
+    InputAnswerOutcome: AgentRunSchemas.InputAnswerOutcomeSchema,
+    ApprovalRequestedEvent: AgentRunSchemas.ApprovalRequestedEventSchema,
+    ApprovalDecidedEvent: AgentRunSchemas.ApprovalDecidedEventSchema,
+    InputRequestedEvent: AgentRunSchemas.InputRequestedEventSchema,
+    InputAnsweredEvent: AgentRunSchemas.InputAnsweredEventSchema,
+    InputClosedEvent: AgentRunSchemas.InputClosedEventSchema,
+    ToolStartedEvent: AgentRunSchemas.ToolStartedEventSchema,
+    ToolProgressEvent: AgentRunSchemas.ToolProgressEventSchema,
+    ToolCompletedEvent: AgentRunSchemas.ToolCompletedEventSchema,
+    ToolFailedEvent: AgentRunSchemas.ToolFailedEventSchema,
+    PlanUpdatedEvent: AgentRunSchemas.PlanUpdatedEventSchema,
+    BatchProgressEvent: AgentRunSchemas.BatchProgressEventSchema,
+    FilesUpdatedEvent: AgentRunSchemas.FilesUpdatedEventSchema,
+    AgentMessageEvent: AgentRunSchemas.AgentMessageEventSchema,
     AgentMessageDetails: AgentRunSchemas.AgentMessageDetailsSchema,
+    PostAgentRunUpdateDetails: AgentRunSchemas.PostAgentRunUpdateDetailsSchema,
     CompactMessage: AgentRunSchemas.CompactMessageSchema,
 } as const satisfies Record<string, z.ZodType>;
 
@@ -2042,6 +2065,8 @@ const CONTENT_OBJECT_SCHEMAS = {
     CreateContentObjectPayload: ContentSchemas.CreateContentObjectPayloadSchema,
     UpdateContentObjectPayload: ContentSchemas.UpdateContentObjectPayloadSchema,
     ContentObjectApiTypeRef: ContentSchemas.ContentObjectApiTypeRefSchema,
+    SearchMatchLocationType: ContentSchemas.SearchMatchLocationTypeSchema,
+    SearchMatchLocation: ContentSchemas.SearchMatchLocationSchema,
     ContentObjectApiResponse: ContentSchemas.ContentObjectApiResponseSchema,
     ProjectedContentObjectApiResponse: ContentSchemas.ProjectedContentObjectApiResponseSchema,
     ProjectedContentObjectApiResponseArray: ContentSchemas.ProjectedContentObjectApiResponseArraySchema,
@@ -2367,6 +2392,7 @@ const AGENT_RUN_SCHEMAS = {
     AgentRunUpdatesQuery: AgentRunSchemas.AgentRunUpdatesQuerySchema,
     SearchAgentRunsQuery: AgentRunSchemas.SearchAgentRunsQuerySchema,
     StreamAgentRunQuery: AgentRunSchemas.StreamAgentRunQuerySchema,
+    StreamAgentRunDetailsQuery: AgentRunSchemas.StreamAgentRunDetailsQuerySchema,
     UpdateAgentRunStatusPayload: AgentRunSchemas.UpdateAgentRunStatusPayloadSchema,
     AgentRunFeedbackRating: AgentRunSchemas.AgentRunFeedbackRatingSchema,
     AgentRunFeedbackReasonCode: AgentRunSchemas.AgentRunFeedbackReasonCodeSchema,
@@ -2920,6 +2946,10 @@ const STS_SCHEMAS = {
     IssueTokenRequest: StsSchemas.IssueTokenRequestSchema,
     IssueTokenResponse: StsSchemas.IssueTokenResponseSchema,
     IssueTokenForbiddenResponse: StsSchemas.IssueTokenForbiddenResponseSchema,
+    IssueTokenConflictResponse: StsSchemas.IssueTokenConflictResponseSchema,
+    ProjectSelection: StsSchemas.ProjectSelectionSchema,
+    SelectableAccount: StsSchemas.SelectableAccountSchema,
+    SelectableProject: StsSchemas.SelectableProjectSchema,
     IssueTokenUnavailableResponse: StsSchemas.IssueTokenUnavailableResponseSchema,
 } as const satisfies Record<string, z.ZodType>;
 
@@ -3002,8 +3032,22 @@ const WORKFLOW_USAGE_SCHEMAS = {
     WorkflowUsageClass: WorkflowUsageSchemas.WorkflowUsageClassSchema,
     WorkflowUsageStanding: WorkflowUsageSchemas.WorkflowUsageStandingSchema,
 } as const;
+const ONTOLOGY_SCHEMAS = {
+    OntologyMode: OntologySchemas.OntologyModeSchema,
+    SensitivityLevelDefinition: OntologySchemas.SensitivityLevelDefinitionSchema,
+    CompartmentDefinition: OntologySchemas.CompartmentDefinitionSchema,
+    OntologyKnownValue: OntologySchemas.OntologyKnownValueSchema,
+    OntologyFieldKnownValues: OntologySchemas.OntologyFieldKnownValuesSchema,
+    OntologyKnownValuesQuery: OntologySchemas.OntologyKnownValuesQuerySchema,
+    OntologyKnownValuesResponse: OntologySchemas.OntologyKnownValuesResponseSchema,
+    OntologyDocumentCounts: OntologySchemas.OntologyDocumentCountsSchema,
+    OntologySummaryType: OntologySchemas.OntologySummaryTypeSchema,
+    OntologySummaryClassification: OntologySchemas.OntologySummaryClassificationSchema,
+    OntologySummaryResponse: OntologySchemas.OntologySummaryResponseSchema,
+} as const;
 const API_SCHEMA_GROUPS = [
     WORKFLOW_USAGE_SCHEMAS,
+    ONTOLOGY_SCHEMAS,
     RUN_BUDGET_SCHEMAS,
     PATH_PARAMETER_SCHEMAS,
     DELEGATION_SCHEMAS,
@@ -3246,6 +3290,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'AppSessionTokenResponse',
     'IssueTokenResponse',
     'IssueTokenForbiddenResponse',
+    'IssueTokenConflictResponse',
+    'ProjectSelection',
+    'SelectableAccount',
+    'SelectableProject',
     'IssueTokenUnavailableResponse',
     'ApiKeyListQuery',
     // These payloads previously referenced closed generated utility components. They now own their
@@ -3420,6 +3468,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'CopyFileResponse',
     'DeleteFileResult',
     'FileBucketResponse',
+    'FileListItem',
     'FileListResponse',
     'FileMetadataResponse',
     'FileMetadataUpdateResult',
@@ -3587,9 +3636,10 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     // Rendering and document analysis. Request/response objects reproduce the closed
     // published components; DocumentPrepOptions stays open by design, and the query follows the
     // shared query policy of validating declared fields without rejecting unrelated parameters.
-    'GroundedAssistantResponse',
     'GroundedExtractionRequest',
     'GroundedVerificationBreakdown',
+    'GroundedFieldEvidence',
+    'GroundedExtractionField',
     'DocAnalyzerProgressStatus',
     'RenderMarkdownStartResponse',
     'PdfRenderingMetadata',
@@ -3816,6 +3866,7 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'DSLActivityOptions',
     'DSLActivitySpec',
     'DSLActivityStep',
+    'SearchMatchLocation',
     'ContentObjectApiResponse',
     'ProjectedContentObjectApiResponse',
     'ComputeObjectFacetPayload',
@@ -4344,6 +4395,17 @@ const STRICT_COMPONENTS: ReadonlySet<string> = new Set<string>([
     'SubscriptionWorkflowCatalog',
     'WorkflowInteractionVars',
     'ListWorkflowInteractionsResponse',
+    // Ontology read-only public contract.
+    'SensitivityLevelDefinition',
+    'CompartmentDefinition',
+    'OntologyKnownValue',
+    'OntologyFieldKnownValues',
+    'OntologyKnownValuesQuery',
+    'OntologyKnownValuesResponse',
+    'OntologyDocumentCounts',
+    'OntologySummaryType',
+    'OntologySummaryClassification',
+    'OntologySummaryResponse',
 ]);
 
 /**

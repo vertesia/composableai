@@ -921,6 +921,37 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getByText('Main agent response.')).not.toBeNull();
     });
 
+    it('keeps the requested workstream until the stored messages are there', () => {
+        const onActiveWorkstreamChange = vi.fn();
+        const requested = { activeWorkstream: 'research', onActiveWorkstreamChange };
+        const { rerenderSummary } = renderSummary([], false, undefined, { ...requested, isHistoryLoading: true });
+        expect(onActiveWorkstreamChange).not.toHaveBeenCalled();
+
+        const message = makeMessage({
+            type: AgentMessageType.THOUGHT,
+            message: 'Searching',
+            workstream_id: 'research',
+        });
+        rerenderSummary([message], false, undefined, requested);
+        expect(onActiveWorkstreamChange).not.toHaveBeenCalled();
+
+        rerenderSummary([{ ...message, workstream_id: 'main' }], false, undefined, requested);
+        expect(onActiveWorkstreamChange).toHaveBeenCalledWith('all');
+    });
+
+    it('closes the tab of a workstream at an end that repeats the answer', () => {
+        const answer = makeMessage({ timestamp: 3_000, type: AgentMessageType.ANSWER, message: 'All done.' });
+        const { container } = renderStacked([
+            makeMessage({ timestamp: 1_000, type: AgentMessageType.QUESTION, message: 'Hello' }),
+            makeMessage({ timestamp: 2_000, message: 'Searching', workstream_id: 'research' }),
+            answer,
+            // The transcript shows this text once.
+            { ...answer, timestamp: 3_500, type: AgentMessageType.COMPLETE },
+        ]);
+        expect(container.querySelectorAll('.lucide-clock')).toHaveLength(0);
+        expect(container.querySelectorAll('.lucide-circle-x')).toHaveLength(1);
+    });
+
     it('keeps the existing back action visible for an empty selected workstream', () => {
         renderSummary([
             makeMessage({
@@ -2024,7 +2055,7 @@ describe('AllMessagesMixed summary view', () => {
                 makeMessage({
                     timestamp: 4_000,
                     type: AgentMessageType.THOUGHT,
-                    message: 'Cancelled Create Document after denial.',
+                    message: 'Cancelled Create Document: another action was not approved.',
                     details: {
                         event_class: 'activity',
                         tool: 'create_document',
@@ -2061,9 +2092,131 @@ describe('AllMessagesMixed summary view', () => {
 
         expect(screen.getByText('Declined by user')).not.toBeNull();
         expect(screen.getAllByText(/japan_news_2026_06_21\.md/).length).toBeGreaterThan(0);
-        expect(screen.getByText('Cancelled after denial')).not.toBeNull();
-        fireEvent.click(screen.getByRole('button', { name: /Create Document.*Cancelled after denial/ }));
+        expect(screen.getByText('Cancelled: another action was not approved')).not.toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Create Document.*another action was not approved/ }));
         expect(screen.getAllByText(/Japan News Headlines/).length).toBeGreaterThan(0);
+    });
+
+    // A producer one release ahead sends fields these views do not know.
+    it.each(['sliding', 'stacked'] as const)('lists only the fields it knows on a tool row, in the %s view', (view) => {
+        const messages = [
+            makeMessage({
+                timestamp: 1_000,
+                message: 'Built the app',
+                details: {
+                    event_class: 'activity',
+                    tool: 'build_app',
+                    tool_status: 'completed',
+                    tool_event: 'completed',
+                    tool_run_id: 'tool-1',
+                    file_count: 12,
+                    event: { type: 'tool.completed', tool_name: 'build_app' },
+                    future_field: { secret_shape: 'do not show' },
+                },
+            }),
+        ];
+        if (view === 'sliding') {
+            renderSummary(messages, true);
+            fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+            fireEvent.click(screen.getByRole('button', { name: /Built the app/ }));
+        } else {
+            renderStacked(messages);
+            fireEvent.click(screen.getAllByText(/Built the app/)[0]);
+        }
+
+        const page = document.body.textContent ?? '';
+        expect(page).toContain('12');
+        expect(page).not.toContain('do not show');
+        expect(page).not.toContain('tool.completed');
+        expect(page.toLowerCase()).not.toMatch(/future.field/);
+    });
+
+    it('shows one refused row for a denied approval that has its event', () => {
+        const approval = {
+            approval_key: 'write_artifact:name:a.md',
+            tool_name: 'write_artifact',
+            tool_title: 'Write Artifact',
+            target: 'name:a.md',
+        };
+        const messages = [
+            makeMessage({
+                timestamp: 1_000,
+                type: AgentMessageType.REQUEST_INPUT,
+                message: 'Approve Write Artifact for a.md?',
+                details: {
+                    request_id: 'call-1',
+                    tool_approval: approval,
+                    ux: { options: [{ id: 'deny', label: 'Deny' }] },
+                },
+            }),
+            makeMessage({ timestamp: 2_000, type: AgentMessageType.QUESTION, message: 'deny' }),
+            makeMessage({
+                timestamp: 3_000,
+                type: AgentMessageType.UPDATE,
+                message: 'Declined: Write Artifact.',
+                details: {
+                    event: {
+                        type: 'approval.decided',
+                        request_id: 'call-1',
+                        tool_use_id: 'call-1',
+                        outcome: 'denied',
+                        origin: 'user_denied',
+                    },
+                },
+            }),
+        ];
+        const { rerenderSummary } = renderSummary(messages);
+        expect(screen.queryByText('Approve Write Artifact for a.md?')).toBeNull();
+        expect(screen.getAllByText('Declined: Write Artifact.')).toHaveLength(1);
+
+        rerenderSummary(
+            [
+                ...messages,
+                makeMessage({
+                    timestamp: 4_000,
+                    message: 'User declined to use Write Artifact.',
+                    details: {
+                        event_class: 'activity',
+                        tool: 'write_artifact',
+                        tool_run_id: 'tool-run-1',
+                        tool_use_id: 'call-1',
+                        tool_status: 'error',
+                        tool_event: 'failed',
+                        approval_decision: 'denied',
+                        approval_request: approval,
+                    },
+                }),
+            ],
+            true,
+        );
+        expect(screen.queryByText('Declined: Write Artifact.')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.getAllByText('Declined by user')).toHaveLength(1);
+    });
+
+    it('does not say that the user declined a call whose approval a new message interrupted', () => {
+        renderSummary(
+            [
+                makeMessage({
+                    timestamp: 1_000,
+                    message: 'A new message came before the approval of Write Artifact.',
+                    details: {
+                        event_class: 'activity',
+                        tool: 'write_artifact',
+                        tool_run_id: 'tool-run-1',
+                        tool_use_id: 'call-1',
+                        tool_status: 'error',
+                        tool_event: 'failed',
+                        approval_decision: 'denied',
+                        approval_origin: 'user_interrupted',
+                    },
+                }),
+            ],
+            true,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.queryByText('Declined by user')).toBeNull();
+        expect(screen.getAllByText('Interrupted by a new message')).toHaveLength(1);
     });
 
     it('hides a commented approval denial prompt while keeping the user comment visible', () => {

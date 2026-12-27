@@ -10,18 +10,6 @@ export const WorkflowExecutionStatusSchema = z
     .enum(WorkflowExecutionStatusValues)
     .meta({ id: 'WorkflowExecutionStatus' });
 
-export const GroundedAssistantResponseSchema = z
-    .strictObject({
-        agent_run_id: z.string().meta({ description: 'The AgentRun id to stream/render the conversation.' }),
-        workflow_id: z.string().meta({ description: 'The conversation workflow id backing the run.' }),
-        object_id: z.string().meta({ description: 'The object the assistant is scoped to.' }),
-    })
-    .meta({
-        id: 'GroundedAssistantResponse',
-        description:
-            'Response from starting the interactive grounded extraction assistant. The agent run + conversation workflow are launched server-side (recordRun -> stage the document into the agent space -> launch the interactive conversation); the client renders the conversation with `agent_run_id`.',
-    });
-
 export const GroundedExtractionRequestSchema = z
     .strictObject({
         schema: z
@@ -34,100 +22,114 @@ export const GroundedExtractionRequestSchema = z
             .optional(),
         interaction_name: z
             .string()
-            .meta({ description: 'Interaction to use. Defaults to sys:ExtractInformationGrounded.' })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: Opton IDP does not run an interaction.' })
             .optional(),
         max_pages: z.number().meta({ description: 'Maximum number of pages to process.' }).optional(),
-        force_ocr: z.boolean().meta({ description: 'Run OCR on every page even when a text layer exists.' }).optional(),
+        force_ocr: z
+            .boolean()
+            .meta({
+                deprecated: true,
+                description: 'Deprecated and ignored: Opton IDP detects the pages that need OCR.',
+            })
+            .optional(),
         refresh_ocr: z
             .boolean()
-            .meta({ description: 'Re-run OCR on pages that need it instead of restoring the stored OCR result.' })
+            .meta({
+                deprecated: true,
+                description: 'Deprecated and ignored: Opton IDP reads the document again on each run.',
+            })
             .optional(),
         use_vision: z
             .boolean()
-            .meta({
-                description:
-                    'Attach clean page images for layout/semantic context; direct-vision pages also receive checkerboards.',
-            })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: Opton IDP always reads the page images.' })
             .optional(),
         grid_cell_pt: z
             .number()
-            .meta({
-                description:
-                    'A1 locate-grid cell size in PDF points for vision pages (drives both the drawn grid and cell→box resolution). Smaller = finer grid / more cells. Default: 14.',
-            })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: Opton IDP locates values without a grid.' })
             .optional(),
         raster_mode: z
             .enum(['vision', 'ocr'])
             .meta({
-                description:
-                    "How to read pages that have no digital text layer (scans / image-only pages). 'vision' (default): read them off the page image with the extraction model, skipping OCR entirely. 'ocr': legacy path — OCR those pages and block-ground on the (lossy) OCR text. Set to 'ocr' to revert to the pre-vision behavior.",
+                deprecated: true,
+                description: 'Deprecated and ignored: Opton IDP reads scans from the page image.',
             })
             .optional(),
         window_pages: z
             .number()
             .meta({
-                description: 'Maximum pages per extraction call; larger documents are split into sequential windows.',
+                deprecated: true,
+                description: 'Deprecated and ignored: Opton IDP splits long documents on its own.',
             })
             .optional(),
         agentic_extraction: z
             .boolean()
             .meta({
-                description:
-                    'Extract with an autonomous agent (views the whole document at once) instead of the deterministic windowed pipeline. Sidesteps window-boundary splits on long documents. The workflow stages the artifacts into an agent space, runs a conversation agent that writes the extraction, then folds it back.',
+                deprecated: true,
+                description: 'Deprecated and ignored: Opton IDP reads long documents without an agent.',
             })
             .optional(),
         extract_agent: z
             .string()
-            .meta({ description: 'Agent interaction for agentic_extraction. Defaults to sys:GeneralAgent.' })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: Opton IDP does not run an agent.' })
             .optional(),
         update_properties: z
             .boolean()
             .meta({ description: "Update the object's properties with the extracted data. Default: true." })
             .optional(),
         config: InteractionExecutionConfigurationSchema.meta({
-            description: 'LLM execution configuration (model, environment, ...) for the main pass.',
+            deprecated: true,
+            description: 'Deprecated and ignored: use opton_tier to choose the model.',
         }).optional(),
         hard_config: InteractionExecutionConfigurationSchema.meta({
-            description: 'Execution configuration used instead of `config` on hard content (scans, handwriting).',
+            deprecated: true,
+            description: 'Deprecated and ignored: use opton_tier to choose the model.',
         }).optional(),
         hardness_threshold: z
             .number()
-            .meta({ description: 'Hardness score (0..1) at or above which `hard_config` is used. Default: 0.5.' })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: use confidence_threshold.' })
             .optional(),
         review_config: InteractionExecutionConfigurationSchema.meta({
-            description: 'Execution configuration for the post-extraction review pass. No review runs when absent.',
+            deprecated: true,
+            description: 'Deprecated and ignored: Opton IDP verifies its own output.',
         }).optional(),
         review_threshold: z
             .number()
-            .meta({
-                description: 'Hardness score (0..1) at or above which the review runs. Defaults to hardness_threshold.',
-            })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: use confidence_threshold.' })
             .optional(),
         coverage_review_threshold: z
             .number()
-            .meta({
-                description: "Review triggers when any page's citation coverage falls below this floor. Default: 0.2.",
-            })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: use confidence_threshold.' })
             .optional(),
         force_review: z
             .boolean()
-            .meta({
-                description:
-                    'Run the model review even when every citation was digitally verified. Requires review_config.',
-            })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: Opton IDP verifies its own output.' })
             .optional(),
         operator_instructions: z
             .string()
             .meta({
                 description:
-                    'Free-text operator guidance folded into the extraction prompt to steer a (re-)extraction, e.g. "part numbers are in the third column; some line items wrap onto the next row".',
+                    'Free-text guidance that steers the extraction, e.g. "part numbers are in the third column; some line items wrap onto the next row".',
             })
             .optional(),
         user_prompt: z
             .string()
+            .meta({ deprecated: true, description: 'Deprecated and ignored: the interactive assistant was removed.' })
+            .optional(),
+        opton_tier: z
+            .enum(['auto', 'eco', 'standard', 'plus', 'mini', 'small'])
+            .meta({ description: 'Opton tier that reads the document. Default: standard.' })
+            .optional(),
+        sovereign: z
+            .boolean()
+            .meta({ description: 'Require sovereign in-region execution, with no fallback outside the region.' })
+            .optional(),
+        confidence_threshold: z
+            .number()
+            .min(0)
+            .max(1)
             .meta({
                 description:
-                    "Interactive assistant only: the operator's opening message for the assistant conversation.",
+                    'Per-field calibrated confidence floor (0..1, default 0.8) below which the document verdict becomes needs_review.',
             })
             .optional(),
     })
@@ -139,26 +141,72 @@ export const GroundedExtractionRequestSchema = z
 
 export const GroundedVerificationBreakdownSchema = z
     .strictObject({
-        total: z.number().meta({ description: 'Total number of cited values.' }),
-        digitally_verified: z
-            .number()
-            .meta({ description: "Values matched verbatim against the document's text (digital layer or OCR)." }),
-        ai_verified: z.number().meta({ description: 'Values the reviewer model confirmed against the page image.' }),
+        total: z.number().meta({ description: 'Number of extracted values. Fields left empty do not count.' }),
+        digitally_verified: z.number().meta({
+            description:
+                "Values matched against the document's text (digital layer or OCR), or set by a person in the review.",
+        }),
+        ai_verified: z.number().meta({ description: 'Values a second model confirmed against the page image.' }),
         unverified: z
             .number()
-            .meta({ description: 'Values read from the image but neither text-matched nor reviewer-confirmed.' }),
+            .meta({ description: 'Values read from the document but neither text-matched nor confirmed.' }),
     })
     .meta({
         id: 'GroundedVerificationBreakdown',
         description:
-            "How each extracted value was verified. Two kinds, both trustworthy: digitally verified (matched the document's text — digital layer or OCR) and AI verified (the reviewer confirmed it against the page image — the primary signal for scanned or handwritten content, which has no text layer to match).",
+            "How each extracted value was verified. Two kinds, both trustworthy: digitally verified (matched the document's text — digital layer or OCR) and AI verified (a second model confirmed it against the page image — the primary signal for scanned or handwritten content, which has no text layer to match).",
     });
 
 export const GroundedExtractionVerdictSchema = z.enum(['good_to_go', 'needs_review']).meta({
     id: 'GroundedExtractionVerdict',
     description:
-        'Document-level trust verdict for a grounded extraction. `good_to_go` means the extracted content (after any review corrections) can be used without a human check; `needs_review` means a human should verify it. This reflects content correctness, not how many citation boxes rendered.',
+        'Document-level trust verdict for a grounded extraction. `good_to_go` means the extracted content can be used without a human check; `needs_review` means a human should verify it, for example because one field is below the confidence threshold. One uncertain field is enough: the verdict is not an average.',
 });
+
+export const GroundedFieldProvenanceSchema = z
+    .enum(['exact_text', 'ocr', 'image_read', 'page_only', 'verifier_patched', 'inferred', 'human_edited'])
+    .meta({
+        id: 'GroundedFieldProvenance',
+        description:
+            'Where an extracted value comes from: the text of the document (`exact_text`), its OCR (`ocr`), the page image (`image_read`), a page without an exact place (`page_only`), a correction of the verifier (`verifier_patched`), no source in the document (`inferred`) or a person (`human_edited`).',
+    });
+
+export const GroundedFieldEvidenceSchema = z
+    .strictObject({
+        page: z.int32().min(1).meta({ description: 'Page the value is on, from 1.' }).optional(),
+        bb_norm: z
+            .array(z.number())
+            .min(4)
+            .max(4)
+            .meta({
+                description:
+                    'Place of the value on the page: [x, y, width, height] from its top left corner, as fractions of its width and height.',
+            })
+            .optional(),
+        excerpt: z.string().meta({ description: 'Text of the document at this place.' }).optional(),
+    })
+    .meta({
+        id: 'GroundedFieldEvidence',
+        description: 'A place in the document that supports an extracted value.',
+    });
+
+export const GroundedExtractionFieldSchema = z
+    .strictObject({
+        path: z.string().meta({ description: 'Readable path of the field, e.g. line_items[2].unit_price.' }),
+        confidence: z.number().meta({ description: 'Calibrated confidence in [0,1].' }),
+        provenance: GroundedFieldProvenanceSchema,
+        needs_review: z.boolean().meta({ description: 'True when a person should check this field.' }).optional(),
+        disputed: z.boolean().meta({ description: 'True when two readings of the field disagreed.' }).optional(),
+        reviewed: z
+            .boolean()
+            .meta({ description: 'True when a second model or a person confirmed or corrected the value.' })
+            .optional(),
+        evidence: z.array(GroundedFieldEvidenceSchema),
+    })
+    .meta({
+        id: 'GroundedExtractionField',
+        description: 'What is known about one extracted value: its confidence, its origin and its places.',
+    });
 
 export const DocProcessorOutputFormatSchema = z
     .literal('markdown')
@@ -192,7 +240,30 @@ export const GroundedExtractionResultResponseSchema = z
         data: z.looseObject({}).meta({ description: 'The extracted data, shaped by the requested schema.' }),
         verdict: GroundedExtractionVerdictSchema.meta({ description: 'Document-level trust verdict.' }).optional(),
         verdict_reason: z.string().meta({ description: 'One-sentence rationale for the verdict.' }).optional(),
-        confidence: z.number().meta({ description: 'Mean citation confidence in [0,1].' }).optional(),
+        confidence: z.number().meta({ description: 'Mean confidence of the fields in [0,1].' }).optional(),
+        confidence_threshold: z
+            .number()
+            .meta({ description: 'Confidence below which a field needs a review.' })
+            .optional(),
+        tier: z.string().meta({ description: 'Opton tier that read the document.' }).optional(),
+        generated_at: z
+            .string()
+            .meta({ format: 'date-time', description: 'When the document was extracted.' })
+            .optional(),
+        review_fields: z
+            .array(z.string())
+            .meta({
+                description:
+                    'JSON pointers (RFC 6901) of the fields to review, including required fields the document did not give.',
+            })
+            .optional(),
+        fields: z
+            .record(z.string(), GroundedExtractionFieldSchema)
+            .meta({
+                description:
+                    'Confidence, origin and places of every extracted field, by JSON pointer (RFC 6901) into data. Absent for a document extracted before Opton IDP.',
+            })
+            .optional(),
         verification: GroundedVerificationBreakdownSchema.meta({ description: 'Per-value verification breakdown.' }),
         review: z
             .strictObject({
@@ -200,7 +271,11 @@ export const GroundedExtractionResultResponseSchema = z
                 summary: z.string().optional(),
                 corrections_applied: z.number().optional(),
             })
-            .meta({ description: 'Review outcome, when a review pass ran.' })
+            .meta({
+                deprecated: true,
+                description:
+                    'Deprecated. Outcome of the legacy review pass. Only documents extracted before Opton IDP have it.',
+            })
             .optional(),
         result_url: nullableStringSchema
             .meta({
@@ -211,7 +286,7 @@ export const GroundedExtractionResultResponseSchema = z
     .meta({
         id: 'GroundedExtractionResultResponse',
         description:
-            'Completed grounded extraction result: the extracted data with its trust verdict and verification breakdown, plus a download URL for the full citations artifact.',
+            'Completed grounded extraction result: the extracted data with its trust verdict, the confidence and places of each field, and a download URL for the full artifact.',
     });
 
 export const DocAnalyzerProgressSchema = z

@@ -164,6 +164,10 @@ function WorkstreamsTab({ workstreams, messages, runId }: WorkstreamsTabProps) {
                                 return <Badge variant="destructive">{t('agent.timeout')}</Badge>;
                             case 'canceled':
                                 return <Badge variant="destructive">{t('agent.canceled')}</Badge>;
+                            case 'terminated':
+                                return <Badge variant="destructive">{t('agent.terminated')}</Badge>;
+                            case 'unconfirmed':
+                                return <Badge variant="secondary">{t('agent.unconfirmed')}</Badge>;
                         }
                     })();
 

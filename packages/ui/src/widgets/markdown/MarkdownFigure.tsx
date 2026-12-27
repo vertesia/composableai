@@ -1,4 +1,5 @@
 import { CodeBlockPlaceholder } from './CodeBlockPlaceholder';
+import { ExternalImageGate } from './ExternalImageGate';
 import { parseUrlScheme, useResolvedUrl } from './useResolvedUrl';
 
 export interface MarkdownFigureProps {
@@ -23,7 +24,9 @@ export function MarkdownFigure({ src, alt, caption, className, artifactRunId }: 
     if (scheme === 'standard') {
         return (
             <figure className="my-4">
-                <img src={src} alt={alt} className={className} />
+                <ExternalImageGate src={src} alt={alt}>
+                    <img src={src} alt={alt} className={className} />
+                </ExternalImageGate>
                 <figcaption className="mt-2 text-sm text-muted text-center italic">{caption}</figcaption>
             </figure>
         );

@@ -15,44 +15,14 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { useImageLightbox } from '../ImageLightbox';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
 import { ResourceChipList } from './ResourceChip';
+import { getListedToolDetails } from './toolDetailFields.js';
+import { getToolNotRunLabel, getToolNotRunReason, isToolOutcomeUnknown, isToolRefused } from './toolOutcome.js';
 import type { ToolExecutionStatus } from './utils';
-
-/** Keys that are internal metadata and not interesting to display */
-const META_KEYS = new Set([
-    'tool',
-    'tool_event',
-    'tool_run_id',
-    'tool_use_id',
-    'activity_group_id',
-    'event_class',
-    'tool_iteration',
-    'tool_status',
-    'message_to_human',
-    'tools',
-    'streamed',
-    'files',
-    'outputFiles',
-    'display_role',
-    'duration_ms',
-    'observation',
-    'progress_messages',
-    'resources',
-    'browseruse',
-    'browser_use',
-]);
 
 interface ToolProgressDetail {
     message: string;
     status?: ToolExecutionStatus;
     timestamp?: number | string;
-}
-
-/** Filter out internal metadata keys, return user-facing detail entries */
-function extractInterestingDetails(details: Record<string, unknown> | undefined): Array<[string, unknown]> {
-    if (!details) return [];
-    return Object.entries(details).filter(
-        ([key, value]) => !META_KEYS.has(key) && value !== undefined && value !== null && value !== '',
-    );
 }
 
 /** Convert snake_case or camelCase key to a readable label */
@@ -127,6 +97,46 @@ function statusBadgeClass(status?: ToolExecutionStatus): string {
         default:
             return '';
     }
+}
+
+const STATUS_BADGE_CLASS = 'text-[10px] px-1.5 py-0.5 rounded-md border font-medium';
+/** A long label wraps, to leave room for the text of the row. */
+const OUTCOME_BADGE_CLASS = 'shrink-0 max-w-40';
+
+/** Shown on a closed row too: the user may have to check what the call did, or see that it did not run. */
+function ToolOutcomeBadge({ details }: { details: Record<string, unknown> | undefined }) {
+    const { t } = useUITranslation();
+    const notRunReason = getToolNotRunReason(details);
+    if (notRunReason) {
+        const color = isToolRefused(notRunReason)
+            ? statusBadgeClass('error')
+            : 'bg-muted text-foreground border-border';
+        return (
+            <span className={cn(STATUS_BADGE_CLASS, OUTCOME_BADGE_CLASS, color)}>
+                {getToolNotRunLabel(notRunReason, t)}
+            </span>
+        );
+    }
+    if (!isToolOutcomeUnknown(details)) return null;
+    return (
+        <span className={cn(STATUS_BADGE_CLASS, OUTCOME_BADGE_CLASS, statusBadgeClass('warning'))}>
+            {t('agent.toolOutcome.unknown')}
+        </span>
+    );
+}
+
+/** The outcome of a call when it has one to tell, else its status. */
+function ToolStatusBadge({ details }: { details: Record<string, unknown> | undefined }) {
+    if (isToolOutcomeUnknown(details) || getToolNotRunReason(details)) return <ToolOutcomeBadge details={details} />;
+    const status = details?.tool_status as ToolExecutionStatus | undefined;
+    if (!status) return null;
+    return <span className={cn(STATUS_BADGE_CLASS, statusBadgeClass(status))}>{status}</span>;
+}
+
+function ToolOutcomeHelp({ details }: { details: Record<string, unknown> | undefined }) {
+    const { t } = useUITranslation();
+    if (!isToolOutcomeUnknown(details)) return null;
+    return <div className="mb-2 text-xs text-attention">{t('agent.toolOutcome.unknownHelp')}</div>;
 }
 
 export interface ToolCallGroupProps {
@@ -483,6 +493,7 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                     {/* Tool name badge on the right */}
+                    {!isExpanded && <ToolOutcomeBadge details={details as Record<string, unknown> | undefined} />}
                     {!isExpanded && <span className={cn(badgeClass, classNames.toolBadgeClassName)}>{toolName}</span>}
                     <Button
                         variant="ghost"
@@ -509,32 +520,20 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
             {/* Expanded content — shows tool metadata, key params, then raw details */}
             {isExpanded &&
                 (() => {
-                    const toolStatusValue = (details as Record<string, unknown> | undefined)?.tool_status as
-                        | ToolExecutionStatus
-                        | undefined;
-                    const interestingDetails = extractInterestingDetails(
-                        details as Record<string, unknown> | undefined,
-                    );
+                    const interestingDetails = getListedToolDetails(details as Record<string, unknown> | undefined);
                     const progressDetails = getProgressDetails(details as Record<string, unknown> | undefined);
                     return (
                         <div className={cn('px-4 py-2 bg-muted/40', classNames.itemContentClassName)}>
                             {/* Badges row: tool name + status + timestamp */}
                             <div className="flex items-center gap-2 mb-2 flex-wrap">
                                 <span className={cn(badgeClass, classNames.toolBadgeClassName)}>{toolName}</span>
-                                {toolStatusValue && (
-                                    <span
-                                        className={cn(
-                                            'text-[10px] px-1.5 py-0.5 rounded-md border font-medium',
-                                            statusBadgeClass(toolStatusValue),
-                                        )}
-                                    >
-                                        {toolStatusValue}
-                                    </span>
-                                )}
+                                <ToolStatusBadge details={details as Record<string, unknown> | undefined} />
                                 <span className="text-[10px] text-muted/70">
                                     {dayjs(message.timestamp).format('HH:mm:ss')}
                                 </span>
                             </div>
+
+                            <ToolOutcomeHelp details={details as Record<string, unknown> | undefined} />
 
                             {/* Key parameters */}
                             {interestingDetails.length > 0 && (
@@ -1045,6 +1044,9 @@ function ToolCallGroupComponent({
                                     </div>
                                     {/* Tool name badge on the right */}
                                     {!isItemExpanded && (
+                                        <ToolOutcomeBadge details={details as Record<string, unknown> | undefined} />
+                                    )}
+                                    {!isItemExpanded && (
                                         <span className={cn(badgeClass, 'shrink-0', toolBadgeClassName)}>
                                             {toolName}
                                         </span>
@@ -1055,9 +1057,7 @@ function ToolCallGroupComponent({
                                 {/* Expanded content — tool metadata + key params + raw details */}
                                 {isItemExpanded &&
                                     (() => {
-                                        const toolStatusValue = (details as Record<string, unknown> | undefined)
-                                            ?.tool_status as ToolExecutionStatus | undefined;
-                                        const interestingDetails = extractInterestingDetails(
+                                        const interestingDetails = getListedToolDetails(
                                             details as Record<string, unknown> | undefined,
                                         );
                                         const progressDetails = getProgressDetails(
@@ -1070,20 +1070,17 @@ function ToolCallGroupComponent({
                                                     <span className={cn(badgeClass, toolBadgeClassName)}>
                                                         {toolName}
                                                     </span>
-                                                    {toolStatusValue && (
-                                                        <span
-                                                            className={cn(
-                                                                'text-[10px] px-1.5 py-0.5 rounded-md border font-medium',
-                                                                statusBadgeClass(toolStatusValue),
-                                                            )}
-                                                        >
-                                                            {toolStatusValue}
-                                                        </span>
-                                                    )}
+                                                    <ToolStatusBadge
+                                                        details={details as Record<string, unknown> | undefined}
+                                                    />
                                                     <span className="text-[10px] text-muted/70">
                                                         {dayjs(m.timestamp).format('HH:mm:ss')}
                                                     </span>
                                                 </div>
+
+                                                <ToolOutcomeHelp
+                                                    details={details as Record<string, unknown> | undefined}
+                                                />
 
                                                 {/* Key parameters */}
                                                 {interestingDetails.length > 0 && (

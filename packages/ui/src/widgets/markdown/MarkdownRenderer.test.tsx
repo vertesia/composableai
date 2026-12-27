@@ -2,7 +2,8 @@
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { visit } from 'unist-util-visit';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as CodeBlockRendering from './CodeBlockRendering.js';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
 
 afterEach(cleanup);
@@ -125,5 +126,62 @@ describe.each([false, true])(
             // a link's url is visited before its text
             expect(seen.join('')).toBe('Totals ($10) vs https://x.test/$30($20).');
         });
+
+        it('keeps multi-line currency totals literal instead of parsing them as inline LaTeX', () => {
+            const invoice = [
+                'Subtotal: $19,706.00',
+                'Tax (0% - Resale Exempt): $0.00',
+                'Total Amount Due: $19,706.00',
+            ].join('\n');
+            const { container } = render(
+                <MarkdownRenderer preserveSourcePositions={preserveSourcePositions}>{invoice}</MarkdownRenderer>,
+            );
+
+            expect(container.querySelectorAll('annotation[encoding="application/x-tex"], .katex')).toHaveLength(0);
+            expect(container.querySelector('p')?.textContent).toBe(invoice);
+        });
     },
 );
+
+describe('MarkdownRenderer memoization', () => {
+    it('skips re-rendering when parent re-renders with identical props and re-renders when content or callbacks change', () => {
+        const spy = vi.spyOn(CodeBlockRendering, 'useCodeBlockRendererRegistry');
+        const onProposalSelect = vi.fn();
+
+        const { rerender, container } = render(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={onProposalSelect}>
+                {'Hello **world**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(container.querySelector('strong')?.textContent).toBe('world');
+
+        // Same props (including default remarkPlugins): memo must bail out.
+        rerender(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={onProposalSelect}>
+                {'Hello **world**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(1);
+
+        // Updated markdown content: must re-render and reflect new DOM.
+        rerender(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={onProposalSelect}>
+                {'Updated **content**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(2);
+        expect(container.querySelector('strong')?.textContent).toBe('content');
+
+        // Updated callback: must re-render so handlers never go stale.
+        const nextProposalSelect = vi.fn();
+        rerender(
+            <MarkdownRenderer artifactRunId="run-1" onProposalSelect={nextProposalSelect}>
+                {'Updated **content**'}
+            </MarkdownRenderer>,
+        );
+        expect(spy).toHaveBeenCalledTimes(3);
+
+        spy.mockRestore();
+    });
+});

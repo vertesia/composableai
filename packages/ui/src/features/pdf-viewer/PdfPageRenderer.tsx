@@ -271,6 +271,8 @@ interface PdfThumbnailListProps {
     calculateItemHeight?: (placeholderHeight: number) => number;
     /** Callback when actual page count is determined from the PDF. Useful when initial count is estimated. */
     onPageCountChange?: (pageCount: number) => void;
+    /** Called when the PDF cannot be opened */
+    onLoadError?: (error: Error) => void;
 }
 
 /**
@@ -389,16 +391,23 @@ export function PdfThumbnailList({
     onItemHeightChange,
     calculateItemHeight,
     onPageCountChange,
+    onLoadError,
 }: PdfThumbnailListProps) {
-    const [error, setError] = useState<Error | null>(null);
+    // The failure of one URL: a new URL for the same viewer, such as a signed URL resolved again, is tried.
+    const [failure, setFailure] = useState<{ url: string; error: Error } | null>(null);
+    const error = failure?.url === pdfUrl ? failure.error : null;
     const [visibleRange, setVisibleRange] = useState({ start: 0, end: Math.min(15, pageCount) });
     // Start with null to indicate we haven't loaded the PDF yet
     const [aspectRatio, setAspectRatio] = useState<number | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    const handleError = useCallback((err: Error) => {
-        setError(err);
-    }, []);
+    const handleError = useCallback(
+        (err: Error) => {
+            setFailure({ url: pdfUrl, error: err });
+            onLoadError?.(err);
+        },
+        [onLoadError, pdfUrl],
+    );
 
     // Get actual page dimensions and count from PDF on load
     const handleLoadSuccess = useCallback(

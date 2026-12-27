@@ -16,7 +16,6 @@ export async function handleDslError(payload: DSLActivityExecutionPayload<Handle
         'StandardMediaContainerIntake',
         'StandardVideoIntake',
         'StandardAudioIntake',
-        'StandardDocPartIntake',
     ].includes(payload.workflow_name);
     if (!isIntake) {
         log.warn(

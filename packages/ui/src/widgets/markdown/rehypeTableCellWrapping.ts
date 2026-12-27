@@ -110,7 +110,7 @@ function breakText(value: string): ElementContent[] | undefined {
     return changed ? nodes : undefined;
 }
 
-function textOf(node: ElementContent): string {
+export function textOf(node: ElementContent): string {
     if (node.type === 'text') return node.value;
     return node.type === 'element' ? node.children.map(textOf).join('') : '';
 }

@@ -54,5 +54,6 @@ export function getTextPanelSource(object: ContentObject, text: string | undefin
         contentType,
         content: text,
         sourcePath: isTextual ? content?.source : undefined,
+        version: isTextual ? content?.etag : undefined,
     };
 }

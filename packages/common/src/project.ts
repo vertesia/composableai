@@ -61,7 +61,6 @@ export const SYSTEM_INTERACTION_CATEGORIES: Record<string, SystemInteractionCate
     ExtractInformation: SystemInteractionCategory.intake,
     SelectDocumentType: SystemInteractionCategory.intake,
     GenerateMetadataModel: SystemInteractionCategory.content_type,
-    ChunkDocument: SystemInteractionCategory.intake,
     IdentifyTextSections: SystemInteractionCategory.intake,
     AnalyzeDocument: SystemInteractionCategory.analysis,
     ReduceTextSections: SystemInteractionCategory.analysis,

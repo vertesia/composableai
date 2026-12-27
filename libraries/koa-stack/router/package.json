@@ -35,7 +35,7 @@
         "statuses": "^3.0.0"
     },
     "devDependencies": {
-        "@types/koa": "^3.0.3",
+        "@types/koa": "^3.0.6",
         "@types/koa-compose": "^3.2.9",
         "@types/koa-send": "^4.1.6",
         "@vertesia/tsconfig": "workspace:*",

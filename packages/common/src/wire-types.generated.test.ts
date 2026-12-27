@@ -3045,6 +3045,47 @@ interface Checks {
         W.OAuthProviderTokenRequest,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderTokenRequestSchema>
     >;
+    OntologyMode: Same<W.OntologyMode, z.infer<typeof import('./api-schemas/ontology.js').OntologyModeSchema>>;
+    SensitivityLevelDefinition: Same<
+        W.SensitivityLevelDefinition,
+        z.infer<typeof import('./api-schemas/ontology.js').SensitivityLevelDefinitionSchema>
+    >;
+    CompartmentDefinition: Same<
+        W.CompartmentDefinition,
+        z.infer<typeof import('./api-schemas/ontology.js').CompartmentDefinitionSchema>
+    >;
+    OntologyKnownValue: Same<
+        W.OntologyKnownValue,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValueSchema>
+    >;
+    OntologyFieldKnownValues: Same<
+        W.OntologyFieldKnownValues,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyFieldKnownValuesSchema>
+    >;
+    OntologyKnownValuesQuery: Same<
+        W.OntologyKnownValuesQuery,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesQuerySchema>
+    >;
+    OntologyKnownValuesResponse: Same<
+        W.OntologyKnownValuesResponse,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesResponseSchema>
+    >;
+    OntologyDocumentCounts: Same<
+        W.OntologyDocumentCounts,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyDocumentCountsSchema>
+    >;
+    OntologySummaryType: Same<
+        W.OntologySummaryType,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryTypeSchema>
+    >;
+    OntologySummaryClassification: Same<
+        W.OntologySummaryClassification,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryClassificationSchema>
+    >;
+    OntologySummaryResponse: Same<
+        W.OntologySummaryResponse,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
+    >;
     SortOrder: Same<W.SortOrder, z.infer<typeof import('./api-schemas/interaction.js').SortOrderSchema>>;
     SortOption: Same<W.SortOption, z.infer<typeof import('./api-schemas/interaction.js').SortOptionSchema>>;
     RunSearchPayload: Same<
@@ -3923,6 +3964,70 @@ interface Checks {
         W.PendingToolApprovalResults,
         z.infer<typeof import('./api-schemas/interaction.js').PendingToolApprovalResultsSchema>
     >;
+    AgentMessageEvent: Same<
+        W.AgentMessageEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageEventSchema>
+    >;
+    ApprovalRequestedEvent: Same<
+        W.ApprovalRequestedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalRequestedEventSchema>
+    >;
+    ApprovalDecidedEvent: Same<
+        W.ApprovalDecidedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecidedEventSchema>
+    >;
+    ApprovalDecisionOutcome: Same<
+        W.ApprovalDecisionOutcome,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecisionOutcomeSchema>
+    >;
+    InputRequestedEvent: Same<
+        W.InputRequestedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputRequestedEventSchema>
+    >;
+    InputAnsweredEvent: Same<
+        W.InputAnsweredEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnsweredEventSchema>
+    >;
+    InputAnswerOutcome: Same<
+        W.InputAnswerOutcome,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnswerOutcomeSchema>
+    >;
+    InputClosedEvent: Same<
+        W.InputClosedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputClosedEventSchema>
+    >;
+    ToolStartedEvent: Same<
+        W.ToolStartedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolStartedEventSchema>
+    >;
+    ToolProgressEvent: Same<
+        W.ToolProgressEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolProgressEventSchema>
+    >;
+    ToolCompletedEvent: Same<
+        W.ToolCompletedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolCompletedEventSchema>
+    >;
+    ToolFailedEvent: Same<
+        W.ToolFailedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolFailedEventSchema>
+    >;
+    PlanUpdatedEvent: Same<
+        W.PlanUpdatedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').PlanUpdatedEventSchema>
+    >;
+    BatchProgressEvent: Same<
+        W.BatchProgressEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').BatchProgressEventSchema>
+    >;
+    FilesUpdatedEvent: Same<
+        W.FilesUpdatedEvent,
+        z.infer<typeof import('./api-schemas/agent-runs.js').FilesUpdatedEventSchema>
+    >;
+    PostAgentRunUpdateDetails: Same<
+        W.PostAgentRunUpdateDetails,
+        z.infer<typeof import('./api-schemas/agent-runs.js').PostAgentRunUpdateDetailsSchema>
+    >;
     AgentRunStatus: Same<
         W.AgentRunStatus,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').AgentRunStatusSchema>
@@ -4022,6 +4127,10 @@ interface Checks {
     StreamAgentRunQuery: Same<
         W.StreamAgentRunQuery,
         z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunQuerySchema>
+    >;
+    StreamAgentRunDetailsQuery: Same<
+        W.StreamAgentRunDetailsQuery,
+        z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunDetailsQuerySchema>
     >;
     AgentRunDetailsQuery: Same<
         W.AgentRunDetailsQuery,
@@ -4225,13 +4334,21 @@ interface Checks {
         W.GroundedExtractionVerdict,
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
     >;
+    GroundedFieldProvenance: Same<
+        W.GroundedFieldProvenance,
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldProvenanceSchema>
+    >;
+    GroundedFieldEvidence: Same<
+        W.GroundedFieldEvidence,
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldEvidenceSchema>
+    >;
+    GroundedExtractionField: Same<
+        W.GroundedExtractionField,
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionFieldSchema>
+    >;
     GroundedExtractionRequest: Same<
         W.GroundedExtractionRequest,
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionRequestSchema>
-    >;
-    GroundedAssistantResponse: Same<
-        W.GroundedAssistantResponse,
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedAssistantResponseSchema>
     >;
     GroundedVerificationBreakdown: Same<
         W.GroundedVerificationBreakdown,
@@ -4661,6 +4778,14 @@ interface Checks {
         W.ContentObjectTypeRef,
         z.infer<typeof import('./api-schemas/app-lifecycle.js').ContentObjectTypeRefSchema>
     >;
+    SearchMatchLocationType: Same<
+        W.SearchMatchLocationType,
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationTypeSchema>
+    >;
+    SearchMatchLocation: Same<
+        W.SearchMatchLocation,
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationSchema>
+    >;
     ComplexSearchPayload: Same<
         W.ComplexSearchPayload,
         z.infer<typeof import('./api-schemas/content.js').ComplexSearchPayloadSchema>
@@ -4843,6 +4968,7 @@ interface Checks {
         W.FileBucketResponse,
         z.infer<typeof import('./api-schemas/files.js').FileBucketResponseSchema>
     >;
+    FileListItem: Same<W.FileListItem, z.infer<typeof import('./api-schemas/files.js').FileListItemSchema>>;
     FileListResponse: Same<W.FileListResponse, z.infer<typeof import('./api-schemas/files.js').FileListResponseSchema>>;
     FileMetadataQuery: Same<
         W.FileMetadataQuery,
@@ -5051,6 +5177,19 @@ interface Checks {
     IssueTokenForbiddenResponse: Same<
         W.IssueTokenForbiddenResponse,
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenForbiddenResponseSchema>
+    >;
+    IssueTokenConflictResponse: Same<
+        W.IssueTokenConflictResponse,
+        z.infer<typeof import('./api-schemas/sts.js').IssueTokenConflictResponseSchema>
+    >;
+    ProjectSelection: Same<W.ProjectSelection, z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionSchema>>;
+    SelectableAccount: Same<
+        W.SelectableAccount,
+        z.infer<typeof import('./api-schemas/sts.js').SelectableAccountSchema>
+    >;
+    SelectableProject: Same<
+        W.SelectableProject,
+        z.infer<typeof import('./api-schemas/sts.js').SelectableProjectSchema>
     >;
     IssueTokenUnavailableResponse: Same<
         W.IssueTokenUnavailableResponse,
@@ -8057,6 +8196,10 @@ interface Checks {
         W.ApiComponentTypes['FileBucketResponse'],
         z.infer<typeof import('./api-schemas/files.js').FileBucketResponseSchema>
     >;
+    'component:FileListItem': Same<
+        W.ApiComponentTypes['FileListItem'],
+        z.infer<typeof import('./api-schemas/files.js').FileListItemSchema>
+    >;
     'component:FileListResponse': Same<
         W.ApiComponentTypes['FileListResponse'],
         z.infer<typeof import('./api-schemas/files.js').FileListResponseSchema>
@@ -8970,10 +9113,6 @@ interface Checks {
         W.ApiComponentTypes['BulkOperationResponse'],
         z.infer<typeof import('./api-schemas/bulk-operation.js').BulkOperationResponseSchema>
     >;
-    'component:GroundedAssistantResponse': Same<
-        W.ApiComponentTypes['GroundedAssistantResponse'],
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedAssistantResponseSchema>
-    >;
     'component:GroundedExtractionRequest': Same<
         W.ApiComponentTypes['GroundedExtractionRequest'],
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionRequestSchema>
@@ -8985,6 +9124,18 @@ interface Checks {
     'component:GroundedExtractionVerdict': Same<
         W.ApiComponentTypes['GroundedExtractionVerdict'],
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
+    >;
+    'component:GroundedFieldProvenance': Same<
+        W.ApiComponentTypes['GroundedFieldProvenance'],
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldProvenanceSchema>
+    >;
+    'component:GroundedFieldEvidence': Same<
+        W.ApiComponentTypes['GroundedFieldEvidence'],
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldEvidenceSchema>
+    >;
+    'component:GroundedExtractionField': Same<
+        W.ApiComponentTypes['GroundedExtractionField'],
+        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionFieldSchema>
     >;
     'component:DocProcessorOutputFormat': Same<
         W.ApiComponentTypes['DocProcessorOutputFormat'],
@@ -9254,9 +9405,73 @@ interface Checks {
         W.ApiComponentTypes['ConversationFile'],
         z.infer<typeof import('./api-schemas/agent-runs.js').ConversationFileSchema>
     >;
+    'component:ApprovalDecisionOutcome': Same<
+        W.ApiComponentTypes['ApprovalDecisionOutcome'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecisionOutcomeSchema>
+    >;
+    'component:InputAnswerOutcome': Same<
+        W.ApiComponentTypes['InputAnswerOutcome'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnswerOutcomeSchema>
+    >;
+    'component:ApprovalRequestedEvent': Same<
+        W.ApiComponentTypes['ApprovalRequestedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalRequestedEventSchema>
+    >;
+    'component:ApprovalDecidedEvent': Same<
+        W.ApiComponentTypes['ApprovalDecidedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ApprovalDecidedEventSchema>
+    >;
+    'component:InputRequestedEvent': Same<
+        W.ApiComponentTypes['InputRequestedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputRequestedEventSchema>
+    >;
+    'component:InputAnsweredEvent': Same<
+        W.ApiComponentTypes['InputAnsweredEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputAnsweredEventSchema>
+    >;
+    'component:InputClosedEvent': Same<
+        W.ApiComponentTypes['InputClosedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').InputClosedEventSchema>
+    >;
+    'component:ToolStartedEvent': Same<
+        W.ApiComponentTypes['ToolStartedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolStartedEventSchema>
+    >;
+    'component:ToolProgressEvent': Same<
+        W.ApiComponentTypes['ToolProgressEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolProgressEventSchema>
+    >;
+    'component:ToolCompletedEvent': Same<
+        W.ApiComponentTypes['ToolCompletedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolCompletedEventSchema>
+    >;
+    'component:ToolFailedEvent': Same<
+        W.ApiComponentTypes['ToolFailedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').ToolFailedEventSchema>
+    >;
+    'component:PlanUpdatedEvent': Same<
+        W.ApiComponentTypes['PlanUpdatedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').PlanUpdatedEventSchema>
+    >;
+    'component:BatchProgressEvent': Same<
+        W.ApiComponentTypes['BatchProgressEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').BatchProgressEventSchema>
+    >;
+    'component:FilesUpdatedEvent': Same<
+        W.ApiComponentTypes['FilesUpdatedEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').FilesUpdatedEventSchema>
+    >;
+    'component:AgentMessageEvent': Same<
+        W.ApiComponentTypes['AgentMessageEvent'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageEventSchema>
+    >;
     'component:AgentMessageDetails': Same<
         W.ApiComponentTypes['AgentMessageDetails'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageDetailsSchema>
+    >;
+    'component:PostAgentRunUpdateDetails': Same<
+        W.ApiComponentTypes['PostAgentRunUpdateDetails'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').PostAgentRunUpdateDetailsSchema>
     >;
     'component:CompactMessage': Same<
         W.ApiComponentTypes['CompactMessage'],
@@ -9485,6 +9700,14 @@ interface Checks {
     'component:ContentObjectApiTypeRef': Same<
         W.ApiComponentTypes['ContentObjectApiTypeRef'],
         z.infer<typeof import('./api-schemas/content.js').ContentObjectApiTypeRefSchema>
+    >;
+    'component:SearchMatchLocationType': Same<
+        W.ApiComponentTypes['SearchMatchLocationType'],
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationTypeSchema>
+    >;
+    'component:SearchMatchLocation': Same<
+        W.ApiComponentTypes['SearchMatchLocation'],
+        z.infer<typeof import('./api-schemas/content.js').SearchMatchLocationSchema>
     >;
     'component:ContentObjectApiResponse': Same<
         W.ApiComponentTypes['ContentObjectApiResponse'],
@@ -10665,6 +10888,10 @@ interface Checks {
     'component:StreamAgentRunQuery': Same<
         W.ApiComponentTypes['StreamAgentRunQuery'],
         z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunQuerySchema>
+    >;
+    'component:StreamAgentRunDetailsQuery': Same<
+        W.ApiComponentTypes['StreamAgentRunDetailsQuery'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').StreamAgentRunDetailsQuerySchema>
     >;
     'component:UpdateAgentRunStatusPayload': Same<
         W.ApiComponentTypes['UpdateAgentRunStatusPayload'],
@@ -12498,6 +12725,22 @@ interface Checks {
         W.ApiComponentTypes['IssueTokenForbiddenResponse'],
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenForbiddenResponseSchema>
     >;
+    'component:IssueTokenConflictResponse': Same<
+        W.ApiComponentTypes['IssueTokenConflictResponse'],
+        z.infer<typeof import('./api-schemas/sts.js').IssueTokenConflictResponseSchema>
+    >;
+    'component:ProjectSelection': Same<
+        W.ApiComponentTypes['ProjectSelection'],
+        z.infer<typeof import('./api-schemas/sts.js').ProjectSelectionSchema>
+    >;
+    'component:SelectableAccount': Same<
+        W.ApiComponentTypes['SelectableAccount'],
+        z.infer<typeof import('./api-schemas/sts.js').SelectableAccountSchema>
+    >;
+    'component:SelectableProject': Same<
+        W.ApiComponentTypes['SelectableProject'],
+        z.infer<typeof import('./api-schemas/sts.js').SelectableProjectSchema>
+    >;
     'component:IssueTokenUnavailableResponse': Same<
         W.ApiComponentTypes['IssueTokenUnavailableResponse'],
         z.infer<typeof import('./api-schemas/sts.js').IssueTokenUnavailableResponseSchema>
@@ -12749,6 +12992,50 @@ interface Checks {
     'component:WorkflowUsageStanding': Same<
         W.ApiComponentTypes['WorkflowUsageStanding'],
         z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageStandingSchema>
+    >;
+    'component:OntologyMode': Same<
+        W.ApiComponentTypes['OntologyMode'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyModeSchema>
+    >;
+    'component:SensitivityLevelDefinition': Same<
+        W.ApiComponentTypes['SensitivityLevelDefinition'],
+        z.infer<typeof import('./api-schemas/ontology.js').SensitivityLevelDefinitionSchema>
+    >;
+    'component:CompartmentDefinition': Same<
+        W.ApiComponentTypes['CompartmentDefinition'],
+        z.infer<typeof import('./api-schemas/ontology.js').CompartmentDefinitionSchema>
+    >;
+    'component:OntologyKnownValue': Same<
+        W.ApiComponentTypes['OntologyKnownValue'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValueSchema>
+    >;
+    'component:OntologyFieldKnownValues': Same<
+        W.ApiComponentTypes['OntologyFieldKnownValues'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyFieldKnownValuesSchema>
+    >;
+    'component:OntologyKnownValuesQuery': Same<
+        W.ApiComponentTypes['OntologyKnownValuesQuery'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesQuerySchema>
+    >;
+    'component:OntologyKnownValuesResponse': Same<
+        W.ApiComponentTypes['OntologyKnownValuesResponse'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesResponseSchema>
+    >;
+    'component:OntologyDocumentCounts': Same<
+        W.ApiComponentTypes['OntologyDocumentCounts'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyDocumentCountsSchema>
+    >;
+    'component:OntologySummaryType': Same<
+        W.ApiComponentTypes['OntologySummaryType'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryTypeSchema>
+    >;
+    'component:OntologySummaryClassification': Same<
+        W.ApiComponentTypes['OntologySummaryClassification'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryClassificationSchema>
+    >;
+    'component:OntologySummaryResponse': Same<
+        W.ApiComponentTypes['OntologySummaryResponse'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
     >;
     // A group the registry parse missed would leave its components out of `ApiComponentTypes`.
     'component-names': Same<keyof W.ApiComponentTypes, ApiComponentName>;
@@ -13577,6 +13864,17 @@ const checks: Checks = {
     OAuthProviderAccessTokenResponse: true,
     OAuthProviderExchangePayload: true,
     OAuthProviderTokenRequest: true,
+    OntologyMode: true,
+    SensitivityLevelDefinition: true,
+    CompartmentDefinition: true,
+    OntologyKnownValue: true,
+    OntologyFieldKnownValues: true,
+    OntologyKnownValuesQuery: true,
+    OntologyKnownValuesResponse: true,
+    OntologyDocumentCounts: true,
+    OntologySummaryType: true,
+    OntologySummaryClassification: true,
+    OntologySummaryResponse: true,
     SortOrder: true,
     SortOption: true,
     RunSearchPayload: true,
@@ -13811,6 +14109,22 @@ const checks: Checks = {
     AgentToolApprovalMode: true,
     ToolApprovalGrant: true,
     PendingToolApprovalResults: true,
+    AgentMessageEvent: true,
+    ApprovalRequestedEvent: true,
+    ApprovalDecidedEvent: true,
+    ApprovalDecisionOutcome: true,
+    InputRequestedEvent: true,
+    InputAnsweredEvent: true,
+    InputAnswerOutcome: true,
+    InputClosedEvent: true,
+    ToolStartedEvent: true,
+    ToolProgressEvent: true,
+    ToolCompletedEvent: true,
+    ToolFailedEvent: true,
+    PlanUpdatedEvent: true,
+    BatchProgressEvent: true,
+    FilesUpdatedEvent: true,
+    PostAgentRunUpdateDetails: true,
     AgentRunStatus: true,
     AgentRunArchiveState: true,
     AgentRunType: true,
@@ -13839,6 +14153,7 @@ const checks: Checks = {
     AgentRunUpdatesResponse: true,
     AgentRunUpdatesQuery: true,
     StreamAgentRunQuery: true,
+    StreamAgentRunDetailsQuery: true,
     AgentRunDetailsQuery: true,
     AgentRunArtifactsQuery: true,
     AgentRunArtifactUploadHeaders: true,
@@ -13894,8 +14209,10 @@ const checks: Checks = {
     ActivityFetchSpec: true,
     WorkflowDefinitionRef: true,
     GroundedExtractionVerdict: true,
+    GroundedFieldProvenance: true,
+    GroundedFieldEvidence: true,
+    GroundedExtractionField: true,
     GroundedExtractionRequest: true,
-    GroundedAssistantResponse: true,
     GroundedVerificationBreakdown: true,
     GroundedExtractionResultResponse: true,
     JsonLogicRule: true,
@@ -14009,6 +14326,8 @@ const checks: Checks = {
     ContentSource: true,
     RevisionInfo: true,
     ContentObjectTypeRef: true,
+    SearchMatchLocationType: true,
+    SearchMatchLocation: true,
     ComplexSearchPayload: true,
     ColumnLayout: true,
     ContentObjectTypeStatus: true,
@@ -14059,6 +14378,7 @@ const checks: Checks = {
     AbortUploadSessionPayload: true,
     AbortUploadSessionResponse: true,
     FileBucketResponse: true,
+    FileListItem: true,
     FileListResponse: true,
     FileMetadataQuery: true,
     FileListQuery: true,
@@ -14130,6 +14450,10 @@ const checks: Checks = {
     TokenUpgradeErrorResponse: true,
     IssueTokenResponse: true,
     IssueTokenForbiddenResponse: true,
+    IssueTokenConflictResponse: true,
+    ProjectSelection: true,
+    SelectableAccount: true,
+    SelectableProject: true,
     IssueTokenUnavailableResponse: true,
     AppSessionTokenRequest: true,
     AppSessionTokenResponse: true,
@@ -14910,6 +15234,7 @@ const checks: Checks = {
     'component:CopyFileResponse': true,
     'component:DeleteFileResult': true,
     'component:FileBucketResponse': true,
+    'component:FileListItem': true,
     'component:FileListResponse': true,
     'component:FileMetadataResponse': true,
     'component:FileMetadataUpdateResult': true,
@@ -15139,10 +15464,12 @@ const checks: Checks = {
     'component:BulkOperationResult': true,
     'component:BulkOperationPayload': true,
     'component:BulkOperationResponse': true,
-    'component:GroundedAssistantResponse': true,
     'component:GroundedExtractionRequest': true,
     'component:GroundedVerificationBreakdown': true,
     'component:GroundedExtractionVerdict': true,
+    'component:GroundedFieldProvenance': true,
+    'component:GroundedFieldEvidence': true,
+    'component:GroundedExtractionField': true,
     'component:DocProcessorOutputFormat': true,
     'component:DocAnalyzerProgressStatus': true,
     'component:DocumentProcessingPhase': true,
@@ -15210,7 +15537,23 @@ const checks: Checks = {
     'component:UpdateWorkflowDefinitionPayloadWithSteps': true,
     'component:AgentMessageType': true,
     'component:ConversationFile': true,
+    'component:ApprovalDecisionOutcome': true,
+    'component:InputAnswerOutcome': true,
+    'component:ApprovalRequestedEvent': true,
+    'component:ApprovalDecidedEvent': true,
+    'component:InputRequestedEvent': true,
+    'component:InputAnsweredEvent': true,
+    'component:InputClosedEvent': true,
+    'component:ToolStartedEvent': true,
+    'component:ToolProgressEvent': true,
+    'component:ToolCompletedEvent': true,
+    'component:ToolFailedEvent': true,
+    'component:PlanUpdatedEvent': true,
+    'component:BatchProgressEvent': true,
+    'component:FilesUpdatedEvent': true,
+    'component:AgentMessageEvent': true,
     'component:AgentMessageDetails': true,
+    'component:PostAgentRunUpdateDetails': true,
     'component:CompactMessage': true,
     'component:ProcessDefinitionMetadata': true,
     'component:BranchJoinPolicy': true,
@@ -15268,6 +15611,8 @@ const checks: Checks = {
     'component:CreateContentObjectPayload': true,
     'component:UpdateContentObjectPayload': true,
     'component:ContentObjectApiTypeRef': true,
+    'component:SearchMatchLocationType': true,
+    'component:SearchMatchLocation': true,
     'component:ContentObjectApiResponse': true,
     'component:ProjectedContentObjectApiResponse': true,
     'component:ProjectedContentObjectApiResponseArray': true,
@@ -15563,6 +15908,7 @@ const checks: Checks = {
     'component:AgentRunUpdatesQuery': true,
     'component:SearchAgentRunsQuery': true,
     'component:StreamAgentRunQuery': true,
+    'component:StreamAgentRunDetailsQuery': true,
     'component:UpdateAgentRunStatusPayload': true,
     'component:AgentRunFeedbackRating': true,
     'component:AgentRunFeedbackReasonCode': true,
@@ -16021,6 +16367,10 @@ const checks: Checks = {
     'component:IssueTokenRequest': true,
     'component:IssueTokenResponse': true,
     'component:IssueTokenForbiddenResponse': true,
+    'component:IssueTokenConflictResponse': true,
+    'component:ProjectSelection': true,
+    'component:SelectableAccount': true,
+    'component:SelectableProject': true,
     'component:IssueTokenUnavailableResponse': true,
     'component:EmailRouteData': true,
     'component:SendEmailRequest': true,
@@ -16084,11 +16434,22 @@ const checks: Checks = {
     'component:WorkflowUsageQuery': true,
     'component:WorkflowUsageClass': true,
     'component:WorkflowUsageStanding': true,
+    'component:OntologyMode': true,
+    'component:SensitivityLevelDefinition': true,
+    'component:CompartmentDefinition': true,
+    'component:OntologyKnownValue': true,
+    'component:OntologyFieldKnownValues': true,
+    'component:OntologyKnownValuesQuery': true,
+    'component:OntologyKnownValuesResponse': true,
+    'component:OntologyDocumentCounts': true,
+    'component:OntologySummaryType': true,
+    'component:OntologySummaryClassification': true,
+    'component:OntologySummaryResponse': true,
     'component-names': true,
 };
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3330);
+        expect(Object.keys(checks)).toHaveLength(3404);
     });
 });

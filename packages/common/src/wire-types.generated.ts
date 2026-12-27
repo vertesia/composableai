@@ -5101,6 +5101,7 @@ export type SearchEvidencePayload = {
     query: string;
     object_ids: string[];
     limit?: number | undefined;
+    pages?: number[] | undefined;
 };
 export type EvidencePassage = {
     block_ids: string[];
@@ -6700,6 +6701,7 @@ export type OAuthAuthorizationServerMetadata = {
     authorization_response_iss_parameter_supported?: boolean | undefined;
     device_authorization_endpoint?: string | undefined;
     prompt_values_supported?: string[] | undefined;
+    project_selection_supported?: boolean | undefined;
 };
 export type OAuthClientDisplayMetadata = {
     client_uri?: string | undefined;
@@ -6719,6 +6721,7 @@ export type OAuthAuthorizeQuery = {
     account_id?: string | undefined;
     project_id?: string | undefined;
     prompt?: string | undefined;
+    project_selection?: 'true' | undefined;
 };
 export type CreateOAuthAuthorizationRequestPayload = {
     response_type: OAuthResponseType;
@@ -6732,6 +6735,7 @@ export type CreateOAuthAuthorizationRequestPayload = {
     account_id?: string | undefined;
     project_id?: string | undefined;
     prompt?: string | undefined;
+    project_selection?: 'true' | undefined;
 };
 export type OAuthAuthorizationRequest = {
     request_id: string;
@@ -7029,6 +7033,70 @@ export type OAuthProviderExchangePayload = {
 /** Optional body of the provider token request: a `scope` other than the provider's default scopes. */
 export type OAuthProviderTokenRequest = {
     scope?: string | undefined;
+};
+export type OntologyMode = 'onboarding' | 'ongoing' | 'paused';
+export type SensitivityLevelDefinition = {
+    level: number;
+    key: string;
+    label: string;
+    description: string;
+};
+export type CompartmentDefinition = {
+    slug: string;
+    label: string;
+    description: string;
+    aliases?: string[] | undefined;
+};
+export type OntologyKnownValue = {
+    value: string;
+    count: number;
+};
+export type OntologyFieldKnownValues = {
+    field: string;
+    cardinality: number;
+    values: OntologyKnownValue[];
+};
+export type OntologyKnownValuesQuery = {
+    type_id?: string | undefined;
+    max_sensitivity?: number | undefined;
+    include_unclassified?: boolean | undefined;
+    compartments?: string[] | undefined;
+    exclude_compartments?: boolean | undefined;
+};
+export type OntologyKnownValuesResponse = {
+    type_id?: string | undefined;
+    type_name?: string | undefined;
+    max_sensitivity?: number | undefined;
+    document_count: number;
+    fields: OntologyFieldKnownValues[];
+    compartments: OntologyKnownValue[];
+    generated_at: string;
+};
+export type OntologyDocumentCounts = {
+    total: number;
+    untyped: number;
+    by_sensitivity: {
+        level?: number | undefined;
+        count: number;
+    }[];
+    compartments: OntologyKnownValue[];
+};
+export type OntologySummaryType = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    document_count: number;
+    known_values: OntologyFieldKnownValues[];
+};
+export type OntologySummaryClassification = {
+    sensitivity_levels: SensitivityLevelDefinition[];
+    compartments: CompartmentDefinition[];
+};
+export type OntologySummaryResponse = {
+    mode: OntologyMode;
+    documents: OntologyDocumentCounts;
+    types: OntologySummaryType[];
+    classification: OntologySummaryClassification;
 };
 export type SortOrder = 'asc' | 'desc';
 export type SortOption = {
@@ -9015,6 +9083,198 @@ export type PendingToolApprovalResults = {
     message: string;
     created_at: string;
 };
+/**
+ * What an agent message means, read from `details.event`, or from the older `details` fields when the message has no
+ * event. Read every message through {@link readAgentMessageEvent}, so that stored and new messages look the same.
+ *
+ * To add an event type, follow the rules above the event schemas in `api-schemas/agent-runs.ts`. Then here: its type
+ * alias, its entry in {@link EVENT_CHECKS}, and a builder when it is written by more than one producer. A reader
+ * ignores the types it does not know and shows the text of the message instead. The events are for display: the
+ * workflow alone decides whether a tool call is approved or a prompt answered.
+ */
+export type AgentMessageEvent =
+    | ApprovalRequestedEvent
+    | ApprovalDecidedEvent
+    | InputRequestedEvent
+    | InputAnsweredEvent
+    | InputClosedEvent
+    | ToolStartedEvent
+    | ToolProgressEvent
+    | ToolCompletedEvent
+    | ToolFailedEvent
+    | PlanUpdatedEvent
+    | BatchProgressEvent
+    | FilesUpdatedEvent;
+export type ApprovalRequestedEvent = {
+    type: 'approval.requested';
+    request_id: string;
+    tool_use_id: string;
+    tool_name: string;
+    tool_title?: string | undefined;
+    approval_key: string;
+    summary?: string | undefined;
+    target?: string | undefined;
+    input?: Record<string, unknown> | undefined;
+    supports_edit?: boolean | undefined;
+    ux?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
+};
+export type ApprovalDecidedEvent = {
+    type: 'approval.decided';
+    request_id: string;
+    tool_use_id: string;
+    outcome: ApprovalDecisionOutcome;
+    origin: ToolApprovalOriginWire;
+    scope?: 'once' | 'run' | undefined;
+    edit?:
+        | {
+              accepted: boolean;
+              changed_keys?: string[] | undefined;
+              added_keys?: string[] | undefined;
+              removed_keys?: string[] | undefined;
+          }
+        | undefined;
+    reviewer?:
+        | {
+              outcome: ToolApprovalReviewerOutcomeWire;
+              risk_level: ToolApprovalRiskLevelWire;
+              rationale: string;
+          }
+        | undefined;
+};
+export type ApprovalDecisionOutcome = 'allowed' | 'denied' | 'expired' | 'interrupted';
+export type InputRequestedEvent = {
+    type: 'input.requested';
+    request_id: string;
+    tool_use_id?: string | undefined;
+    kind: 'question' | 'mcp_connect';
+    ux?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
+};
+export type InputAnsweredEvent = {
+    type: 'input.answered';
+    request_id: string;
+    tool_use_id?: string | undefined;
+    outcome: InputAnswerOutcome;
+    answer_acks?: string[] | undefined;
+};
+export type InputAnswerOutcome = 'answered' | 'declined';
+export type InputClosedEvent = {
+    type: 'input.closed';
+    request_id: string;
+    tool_use_id?: string | undefined;
+    reason: 'timeout' | 'run_deadline';
+};
+export type ToolStartedEvent = {
+    type: 'tool.started';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type ToolProgressEvent = {
+    type: 'tool.progress';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type ToolCompletedEvent = {
+    type: 'tool.completed';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type ToolFailedEvent = {
+    type: 'tool.failed';
+    tool_use_id?: string | undefined;
+    tool_name: string;
+    tool_run_id?: string | undefined;
+    iteration?: number | undefined;
+    duration_ms?: number | undefined;
+};
+export type PlanUpdatedEvent = {
+    type: 'plan.updated';
+    plan: PlanTask[];
+};
+export type BatchProgressEvent = {
+    type: 'batch.progress';
+    batch_id: string;
+    tool_name: string;
+    total: number;
+    completed: number;
+    succeeded: number;
+    failed: number;
+    items: {
+        id: string;
+        status: 'pending' | 'running' | 'success' | 'error';
+        message?: string | undefined;
+        duration_ms?: number | undefined;
+    }[];
+    started_at: number;
+    completed_at?: number | undefined;
+};
+export type FilesUpdatedEvent = {
+    type: 'files.updated';
+    batch_id: string;
+    files: ConversationFile[];
+    pending_count: number;
+    ready_count: number;
+    error_count: number;
+};
+export type PostAgentRunUpdateDetails = {
+    event?:
+        | {
+              type: string;
+              [k: string]: unknown;
+          }
+        | undefined;
+    ack?: string | undefined;
+    event_class?: string | undefined;
+    tool?: string | undefined;
+    tools?: string[] | undefined;
+    tool_event?: 'started' | 'progress' | 'completed' | 'failed' | undefined;
+    streamed?: boolean | undefined;
+    display_role?: string | undefined;
+    activity_id?: string | undefined;
+    activity_group_id?: string | undefined;
+    batch_id?: string | undefined;
+    tool_run_id?: string | undefined;
+    tool_use_id?: string | undefined;
+    tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    tool_iteration?: number | undefined;
+    message_to_human?: string | undefined;
+    duration_ms?: number | undefined;
+    observation?: unknown | undefined;
+    token_usage?: ExecutionTokenUsage | undefined;
+    checkpoint_at?: number | undefined;
+    checkpoint_threshold?: number | undefined;
+    workflow_run_id?: string | undefined;
+    citations?: AnswerCitation[] | undefined;
+    outputFiles?: string[] | undefined;
+    files?: (ConversationFile | string)[] | undefined;
+    plan?: PlanTask[] | undefined;
+    resources?: AgentResourceReference[] | undefined;
+    streaming_id?: string | undefined;
+    streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    chunk_index?: number | undefined;
+    is_final?: boolean | undefined;
+    is_discarded?: boolean | undefined;
+    _optimistic?: boolean | undefined;
+    _messageId?: string | undefined;
+    _deliveryStatus?: 'sending' | 'received' | 'consumed' | 'failed' | undefined;
+    [k: string]: unknown;
+};
 export type AgentRunStatus = 'created' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type AgentRunArchiveState = 'none' | 'pending' | 'archiving' | 'complete' | 'failed';
 export type AgentRunType = 'api' | 'schedule' | 'event_subscription';
@@ -9202,6 +9462,12 @@ export type StreamAgentRunQuery = {
     end_after?: number | undefined;
     end_after_seq?: number | undefined;
 };
+export type StreamAgentRunDetailsQuery = {
+    skip_history?: boolean | undefined;
+    signals_only?: boolean | undefined;
+    mode?: 'signals' | undefined;
+    last_event_id?: string | undefined;
+};
 export type AgentRunDetailsQuery = {
     from?: string | undefined;
     include_history?: boolean | undefined;
@@ -9223,7 +9489,7 @@ export type PostAgentRunUpdatePayload = {
     workflow_run_id?: string | undefined;
     type?: AgentMessageTypeWire | undefined;
     message?: string | undefined;
-    details?: AgentMessageDetails | undefined;
+    details?: PostAgentRunUpdateDetails | undefined;
     workstream_id?: string | undefined;
 };
 export type PostAgentRunUpdateResponse = {
@@ -9647,11 +9913,29 @@ export type WorkflowDefinitionRef = {
 };
 /**
  * Document-level trust verdict for a grounded extraction. `good_to_go` means the
- * extracted content (after any review corrections) can be used without a human
- * check; `needs_review` means a human should verify it. This reflects content
- * correctness, not how many citation boxes rendered.
+ * extracted content can be used without a human check; `needs_review` means a human
+ * should verify it. One uncertain field is enough: the verdict is not an average.
  */
 export type GroundedExtractionVerdict = 'good_to_go' | 'needs_review';
+/** Where an extracted value comes from. */
+export type GroundedFieldProvenance =
+    'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited';
+/** A place in the document that supports an extracted value. */
+export type GroundedFieldEvidence = {
+    page?: number | undefined;
+    bb_norm?: number[] | undefined;
+    excerpt?: string | undefined;
+};
+/** What is known about one extracted value: its confidence, its origin and its places. */
+export type GroundedExtractionField = {
+    path: string;
+    confidence: number;
+    provenance: GroundedFieldProvenance;
+    needs_review?: boolean | undefined;
+    disputed?: boolean | undefined;
+    reviewed?: boolean | undefined;
+    evidence: GroundedFieldEvidence[];
+};
 /**
  * Request body to start a grounded extraction on a content object. All fields are
  * optional: with none set, the object's own content-type schema drives the
@@ -9684,22 +9968,14 @@ export type GroundedExtractionRequest = {
     force_review?: boolean | undefined;
     operator_instructions?: string | undefined;
     user_prompt?: string | undefined;
-};
-/**
- * Response from starting the interactive grounded extraction assistant. The agent
- * run + conversation workflow are launched server-side (recordRun -> stage the
- * document into the agent space -> launch the interactive conversation); the
- * client renders the conversation with `agent_run_id`.
- */
-export type GroundedAssistantResponse = {
-    agent_run_id: string;
-    workflow_id: string;
-    object_id: string;
+    opton_tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
+    sovereign?: boolean | undefined;
+    confidence_threshold?: number | undefined;
 };
 /**
  * How each extracted value was verified. Two kinds, both trustworthy:
  * digitally verified (matched the document's text — digital layer or OCR) and
- * AI verified (the reviewer confirmed it against the page image — the primary
+ * AI verified (a second model confirmed it against the page image — the primary
  * signal for scanned or handwritten content, which has no text layer to match).
  */
 export type GroundedVerificationBreakdown = {
@@ -9709,8 +9985,8 @@ export type GroundedVerificationBreakdown = {
     unverified: number;
 };
 /**
- * Completed grounded extraction result: the extracted data with its trust verdict
- * and verification breakdown, plus a download URL for the full citations artifact.
+ * Completed grounded extraction result: the extracted data with its trust verdict, the
+ * confidence and places of each field, and a download URL for the full artifact.
  */
 export type GroundedExtractionResultResponse = {
     object_id: string;
@@ -9720,6 +9996,11 @@ export type GroundedExtractionResultResponse = {
     verdict?: GroundedExtractionVerdict | undefined;
     verdict_reason?: string | undefined;
     confidence?: number | undefined;
+    confidence_threshold?: number | undefined;
+    tier?: string | undefined;
+    generated_at?: string | undefined;
+    review_fields?: string[] | undefined;
+    fields?: Record<string, GroundedExtractionField> | undefined;
     verification: GroundedVerificationBreakdown;
     review?:
         | {
@@ -10217,6 +10498,7 @@ export type GetObjectRenditionQuery = {
     generate_if_missing?: boolean | undefined;
     max_hw?: number | undefined;
     sign_url?: boolean | undefined;
+    first_page_only?: boolean | undefined;
 };
 export type Embedding = {
     model: string;
@@ -10373,6 +10655,7 @@ export type ContentObjectItemApiResponse = {
     is_deleted?: boolean | undefined;
     is_locked?: boolean | undefined;
     score?: number | undefined;
+    matched_locations?: SearchMatchLocation[] | undefined;
     user_permissions?: ContentObjectUserPermissions | undefined;
     searchTypeResult?:
         | {
@@ -10430,6 +10713,7 @@ export type ContentObjectApiResponse = {
     is_deleted?: boolean | undefined;
     is_locked?: boolean | undefined;
     score?: number | undefined;
+    matched_locations?: SearchMatchLocation[] | undefined;
     user_permissions?: ContentObjectUserPermissions | undefined;
     searchTypeResult?:
         | {
@@ -10489,6 +10773,7 @@ export type ProjectedContentObjectApiResponse = {
     is_deleted?: boolean | undefined | undefined;
     is_locked?: boolean | undefined | undefined;
     score?: number | undefined | undefined;
+    matched_locations?: SearchMatchLocation[] | undefined | undefined;
     user_permissions?: ContentObjectUserPermissions | undefined | undefined;
     searchTypeResult?:
         | {
@@ -10569,6 +10854,16 @@ export type RevisionInfo = {
     label?: string | undefined;
 };
 export type ContentObjectTypeRef = ContentObjectApiTypeRef;
+export type SearchMatchLocationType = 'page' | 'section' | 'sheet' | 'timecode';
+export type SearchMatchLocation = {
+    type: SearchMatchLocationType;
+    number: number;
+    label?: string | undefined;
+    line_start?: number | undefined;
+    line_end?: number | undefined;
+    start_sec?: number | undefined;
+    end_sec?: number | undefined;
+};
 export type ComplexSearchPayload = {
     facets?: FacetSpec[] | undefined;
     limit_facets?: boolean | undefined;
@@ -10613,6 +10908,9 @@ export type ContentTypeExtractionGroundingReviewPolicy = {
 };
 export type ContentTypeExtractionGroundingPolicy = {
     enabled?: boolean | undefined;
+    tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
+    sovereign?: boolean | undefined;
+    confidence_threshold?: number | undefined;
     interaction?: string | undefined;
     max_pages?: number | undefined;
     force_ocr?: boolean | undefined;
@@ -10630,6 +10928,12 @@ export type ContentTypeExtractionGroundingPolicy = {
     review?: ContentTypeExtractionGroundingReviewPolicy | undefined;
 };
 export type ContentTypeIntakePolicy = {
+    opton?:
+        | {
+              tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
+              sovereign?: boolean | undefined;
+          }
+        | undefined;
     media_analysis?: IntakeMediaAnalysisOverrides | undefined;
     mode?: 'programmatic' | 'agentic' | undefined;
     identification?:
@@ -11049,8 +11353,13 @@ export type FileBucketResponse = {
     bucket: string;
     location?: string | undefined;
 };
+export type FileListItem = {
+    path: string;
+    version?: string | undefined;
+};
 export type FileListResponse = {
     files: string[];
+    items?: FileListItem[] | undefined;
 };
 export type FileMetadataQuery = {
     file: string;
@@ -11552,6 +11861,7 @@ export type WorkflowInteractionVars = {
 export type WorkflowExecutionStatus =
     (typeof WorkflowExecutionStatusValues)[keyof typeof WorkflowExecutionStatusValues];
 export type AgentMessageDetails = {
+    event?: AgentMessageEvent | undefined;
     ack?: string | undefined;
     event_class?: string | undefined;
     tool?: string | undefined;
@@ -11582,6 +11892,7 @@ export type AgentMessageDetails = {
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
     chunk_index?: number | undefined;
     is_final?: boolean | undefined;
+    is_discarded?: boolean | undefined;
     _optimistic?: boolean | undefined;
     _messageId?: string | undefined;
     _deliveryStatus?: 'sending' | 'received' | 'consumed' | 'failed' | undefined;
@@ -11644,6 +11955,7 @@ export type UserTokenRequest = {
     project_id?: string | undefined;
     expires_at?: number | undefined;
     on_behalf_of?: string | undefined;
+    project_selection?: boolean | undefined;
 };
 export type ProjectTokenRequest = {
     type: 'project';
@@ -11739,6 +12051,26 @@ export type IssueTokenForbiddenResponse = {
         | 'no_accessible_account'
         | 'restricted_environment'
         | 'token_issuance_forbidden';
+    project_selection?: ProjectSelection | undefined;
+};
+export type IssueTokenConflictResponse = {
+    error: string;
+    message: string;
+    errorCode?: 'project_selection_required' | undefined;
+    project_selection?: ProjectSelection | undefined;
+};
+export type ProjectSelection = {
+    reason: 'requested_unavailable' | 'several_available';
+    accounts: SelectableAccount[];
+};
+export type SelectableAccount = {
+    id: string;
+    name: string;
+    projects: SelectableProject[];
+};
+export type SelectableProject = {
+    id: string;
+    name: string;
 };
 export type IssueTokenUnavailableResponse = {
     error: string;
@@ -14052,6 +14384,7 @@ export interface ApiComponentTypes {
     CopyFileResponse: CopyFileResponse;
     DeleteFileResult: DeleteFileResult;
     FileBucketResponse: FileBucketResponse;
+    FileListItem: FileListItem;
     FileListResponse: FileListResponse;
     FileMetadataResponse: FileMetadataResponse;
     FileMetadataUpdateResult: FileMetadataUpdateResult;
@@ -14281,10 +14614,12 @@ export interface ApiComponentTypes {
     BulkOperationResult: BulkOperationResult;
     BulkOperationPayload: BulkOperationPayload;
     BulkOperationResponse: BulkOperationResponse;
-    GroundedAssistantResponse: GroundedAssistantResponse;
     GroundedExtractionRequest: GroundedExtractionRequest;
     GroundedVerificationBreakdown: GroundedVerificationBreakdown;
     GroundedExtractionVerdict: GroundedExtractionVerdict;
+    GroundedFieldProvenance: GroundedFieldProvenance;
+    GroundedFieldEvidence: GroundedFieldEvidence;
+    GroundedExtractionField: GroundedExtractionField;
     DocProcessorOutputFormat: DocProcessorOutputFormat;
     DocAnalyzerProgressStatus: DocAnalyzerProgressStatus;
     DocumentProcessingPhase: DocumentProcessingPhase;
@@ -14352,7 +14687,23 @@ export interface ApiComponentTypes {
     UpdateWorkflowDefinitionPayloadWithSteps: UpdateWorkflowDefinitionPayloadWithStepsWire;
     AgentMessageType: AgentMessageTypeWire;
     ConversationFile: ConversationFile;
+    ApprovalDecisionOutcome: ApprovalDecisionOutcome;
+    InputAnswerOutcome: InputAnswerOutcome;
+    ApprovalRequestedEvent: ApprovalRequestedEvent;
+    ApprovalDecidedEvent: ApprovalDecidedEvent;
+    InputRequestedEvent: InputRequestedEvent;
+    InputAnsweredEvent: InputAnsweredEvent;
+    InputClosedEvent: InputClosedEvent;
+    ToolStartedEvent: ToolStartedEvent;
+    ToolProgressEvent: ToolProgressEvent;
+    ToolCompletedEvent: ToolCompletedEvent;
+    ToolFailedEvent: ToolFailedEvent;
+    PlanUpdatedEvent: PlanUpdatedEvent;
+    BatchProgressEvent: BatchProgressEvent;
+    FilesUpdatedEvent: FilesUpdatedEvent;
+    AgentMessageEvent: AgentMessageEvent;
     AgentMessageDetails: AgentMessageDetails;
+    PostAgentRunUpdateDetails: PostAgentRunUpdateDetails;
     CompactMessage: CompactMessage;
     ProcessDefinitionMetadata: ProcessDefinitionMetadata;
     BranchJoinPolicy: BranchJoinPolicy;
@@ -14410,6 +14761,8 @@ export interface ApiComponentTypes {
     CreateContentObjectPayload: CreateContentObjectPayloadWire;
     UpdateContentObjectPayload: UpdateContentObjectPayloadWire;
     ContentObjectApiTypeRef: ContentObjectApiTypeRef;
+    SearchMatchLocationType: SearchMatchLocationType;
+    SearchMatchLocation: SearchMatchLocation;
     ContentObjectApiResponse: ContentObjectApiResponse;
     ProjectedContentObjectApiResponse: ProjectedContentObjectApiResponse;
     ProjectedContentObjectApiResponseArray: ProjectedContentObjectApiResponseArray;
@@ -14705,6 +15058,7 @@ export interface ApiComponentTypes {
     AgentRunUpdatesQuery: AgentRunUpdatesQuery;
     SearchAgentRunsQuery: SearchAgentRunsQuery;
     StreamAgentRunQuery: StreamAgentRunQuery;
+    StreamAgentRunDetailsQuery: StreamAgentRunDetailsQuery;
     UpdateAgentRunStatusPayload: UpdateAgentRunStatusPayloadWire;
     AgentRunFeedbackRating: AgentRunFeedbackRating;
     AgentRunFeedbackReasonCode: AgentRunFeedbackReasonCode;
@@ -15163,6 +15517,10 @@ export interface ApiComponentTypes {
     IssueTokenRequest: IssueTokenRequest;
     IssueTokenResponse: IssueTokenResponse;
     IssueTokenForbiddenResponse: IssueTokenForbiddenResponse;
+    IssueTokenConflictResponse: IssueTokenConflictResponse;
+    ProjectSelection: ProjectSelection;
+    SelectableAccount: SelectableAccount;
+    SelectableProject: SelectableProject;
     IssueTokenUnavailableResponse: IssueTokenUnavailableResponse;
     EmailRouteData: EmailRouteData;
     SendEmailRequest: SendEmailRequest;
@@ -15226,4 +15584,15 @@ export interface ApiComponentTypes {
     WorkflowUsageQuery: WorkflowUsageQuery;
     WorkflowUsageClass: WorkflowUsageClass;
     WorkflowUsageStanding: WorkflowUsageStanding;
+    OntologyMode: OntologyMode;
+    SensitivityLevelDefinition: SensitivityLevelDefinition;
+    CompartmentDefinition: CompartmentDefinition;
+    OntologyKnownValue: OntologyKnownValue;
+    OntologyFieldKnownValues: OntologyFieldKnownValues;
+    OntologyKnownValuesQuery: OntologyKnownValuesQuery;
+    OntologyKnownValuesResponse: OntologyKnownValuesResponse;
+    OntologyDocumentCounts: OntologyDocumentCounts;
+    OntologySummaryType: OntologySummaryType;
+    OntologySummaryClassification: OntologySummaryClassification;
+    OntologySummaryResponse: OntologySummaryResponse;
 }

@@ -91,8 +91,14 @@ export {
     isLocalhostAgentChatPlaybackAvailable,
     isLocalhostAgentChatPlaybackEnabled,
 } from './playback';
+export { SandboxedChart, type SandboxedChartHandle, type SandboxedChartProps } from './SandboxedChart';
 export * from './SkillWidgetProvider';
 export { getInstalledToolAppsShared, retrieveAgentRunShared } from './sharedReads';
+export {
+    type HostSkillWidgetIsolation,
+    SkillWidgetIsolationContext,
+    SkillWidgetIsolationProvider,
+} from './skillWidgetIsolation';
 export type { SkillWidgetIsolation, SkillWidgetIsolationPolicy } from './skillWidgetSources';
 export { VegaLiteChart } from './VegaLiteChart';
 export * from './WaitingMessages';

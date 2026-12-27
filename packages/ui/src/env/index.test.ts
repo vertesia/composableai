@@ -81,6 +81,30 @@ describe('VertesiaEnvironment runtime configuration', () => {
         expect(window.AUTH_MODE).toBeUndefined();
     });
 
+    it.each([true, false])(
+        'reads projectPicker=%s from a Firebase page served without the client settings',
+        (served) => {
+            // The client settings are compiled into the bundle of such a host, so its page only names the mode.
+            const firebase = { apiKey: 'bundled-key', authDomain: 'cloud.example.com', projectId: 'p', appId: 'a' };
+            vi.stubGlobal('window', {
+                AUTH_MODE: 'firebase',
+                __VERTESIA_RUNTIME_CONFIG__: { authMode: 'firebase', projectPicker: served },
+            });
+
+            const env = new VertesiaEnvironment().init({ ...baseProps, firebase, projectPicker: !served });
+
+            expect(env.projectPicker).toBe(served);
+            expect(env.firebase).toEqual(firebase);
+        },
+    );
+
+    it('keeps the project picker of the application when the page does not say', () => {
+        vi.stubGlobal('window', { __VERTESIA_RUNTIME_CONFIG__: { authMode: 'central' } });
+
+        expect(new VertesiaEnvironment().init({ ...baseProps, projectPicker: true }).projectPicker).toBe(true);
+        expect(new VertesiaEnvironment().init(baseProps).projectPicker).toBe(false);
+    });
+
     it('signs in on the page through the injected OIDC provider', () => {
         const oidc = { issuer: 'https://login.example.gov/tenant/v2.0', clientId: 'apps-client', label: 'Agency SSO' };
         vi.stubGlobal('window', { __VERTESIA_RUNTIME_CONFIG__: { authMode: 'oidc', oidc } });

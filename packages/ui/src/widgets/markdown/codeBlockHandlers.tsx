@@ -2,7 +2,7 @@ import type React from 'react';
 import { useMemo } from 'react';
 import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
 import { VegaLiteChart } from '../../features/agent/chat/VegaLiteChart';
-import { ArtifactContentRenderer, type ExpandRenderType, sanitizeResponsiveSvg } from './ArtifactContentRenderer';
+import { ArtifactContentRenderer, type ExpandRenderType, MockupRenderer } from './ArtifactContentRenderer';
 import { useCodeBlockContext } from './CodeBlockContext';
 import { CodeBlockErrorBoundary, CodeBlockPlaceholder } from './CodeBlockPlaceholder';
 import type { CodeBlockRendererProps } from './CodeBlockRendering';
@@ -212,23 +212,9 @@ export function MermaidCodeBlockHandler({ code }: CodeBlockRendererProps) {
  * Mockup code block handler — renders inline SVG after sanitization.
  */
 export function MockupCodeBlockHandler({ code }: CodeBlockRendererProps) {
-    const processedSvg = useMemo(() => {
-        const trimmed = code.trim();
-        if (!trimmed) return null;
-        return sanitizeResponsiveSvg(trimmed);
-    }, [code]);
-
-    if (!processedSvg) {
-        return <CodeBlockPlaceholder type="code" error="Empty mockup" />;
-    }
-
     return (
         <CodeBlockErrorBoundary type="code" fallbackCode={code}>
-            <div
-                style={{ margin: '16px 0', width: '100%', overflowX: 'auto' }}
-                // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG content is processed/sanitized upstream for inline rendering
-                dangerouslySetInnerHTML={{ __html: processedSvg }}
-            />
+            <MockupRenderer content={code} />
         </CodeBlockErrorBoundary>
     );
 }

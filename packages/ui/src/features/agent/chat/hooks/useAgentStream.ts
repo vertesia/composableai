@@ -10,6 +10,7 @@ import {
 } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isToolOutcomeUnknown } from '../ModernAgentOutput/toolOutcome';
 import {
     debugAgentChat,
     insertMessageInTimeline,
@@ -114,6 +115,9 @@ function shouldStoreTimelineMessage(message: AgentMessage): boolean {
         const details = message.details as FileProcessingDetails | undefined;
         if (details?.system_type === 'file_processing' && details.files) return false;
     }
+
+    // The end of a call has no text. The user has to see that this one may have taken effect.
+    if (isToolOutcomeUnknown(message.details)) return true;
 
     return Boolean(message.message) || isTimelineStateMessage(message) || getResourcesFromMessage(message).length > 0;
 }
@@ -244,10 +248,20 @@ function getStreamingReplacementKeys(message: AgentMessage): string[] {
  * File-processing SYSTEM messages are passed through to the messages array
  * (Option A from the plan) so downstream hooks can react to them.
  */
+export interface UseAgentStreamOptions {
+    /**
+     * Whether to track the transient `debugChunkFlash` indicator state on each chunk flush.
+     * Disable when no header/indicator displays it to avoid extra re-renders during streaming.
+     * Defaults to `true`.
+     */
+    trackChunkFlash?: boolean;
+}
+
 export function useAgentStream(
     client: VertesiaClient,
     agentRunId: string,
     onMessage?: (message: AgentMessage) => void,
+    options?: UseAgentStreamOptions,
 ): UseAgentStreamResult {
     const [messages, setMessages] = useState<AgentMessage[]>([]);
     const [isCompleted, setIsCompleted] = useState(false);
@@ -283,9 +297,22 @@ export function useAgentStream(
     const pendingStreamingChunks = useRef<Map<string, StreamingData>>(new Map());
     const streamingFlushScheduled = useRef<{ mode: 'raf' | 'timeout'; id: number } | null>(null);
 
-    // Debug: visual flash indicator for incoming chunks
+    // Debug: visual flash indicator for incoming chunks (skipped when no UI renders it)
+    const trackChunkFlash = options?.trackChunkFlash ?? true;
+    const trackChunkFlashRef = useRef(trackChunkFlash);
+    trackChunkFlashRef.current = trackChunkFlash;
     const [debugChunkFlash, setDebugChunkFlash] = useState(false);
     const debugFlashTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (!trackChunkFlash) {
+            if (debugFlashTimeout.current) {
+                clearTimeout(debugFlashTimeout.current);
+                debugFlashTimeout.current = null;
+            }
+            setDebugChunkFlash(false);
+        }
+    }, [trackChunkFlash]);
 
     const cancelScheduledStreamingFlush = useCallback(() => {
         const scheduled = streamingFlushScheduled.current;
@@ -302,11 +329,27 @@ export function useAgentStream(
     const flushStreamingChunks = useCallback(() => {
         if (pendingStreamingChunks.current.size > 0) {
             setStreamingMessages(new Map(pendingStreamingChunks.current));
-            setDebugChunkFlash(true);
-            if (debugFlashTimeout.current) clearTimeout(debugFlashTimeout.current);
-            debugFlashTimeout.current = setTimeout(() => setDebugChunkFlash(false), 50);
+            if (trackChunkFlashRef.current) {
+                setDebugChunkFlash(true);
+                if (debugFlashTimeout.current) clearTimeout(debugFlashTimeout.current);
+                debugFlashTimeout.current = setTimeout(() => setDebugChunkFlash(false), 50);
+            }
         }
         streamingFlushScheduled.current = null;
+    }, []);
+
+    const dropStreams = useCallback((keys: string[]) => {
+        for (const key of keys) {
+            pendingStreamingChunks.current.delete(key);
+        }
+        setStreamingMessages((prev) => {
+            const next = new Map(prev);
+            let changed = false;
+            for (const key of keys) {
+                changed = next.delete(key) || changed;
+            }
+            return changed ? next : prev;
+        });
     }, []);
 
     // Update isCompleted when messages change
@@ -423,6 +466,11 @@ export function useAgentStream(
                         const streamKey = getStreamingChunkKey(message);
                         if (!streamKey) return;
 
+                        if (details.is_discarded) {
+                            dropStreams([streamKey]);
+                            return;
+                        }
+
                         // Accumulate chunks in the ref (no state update yet)
                         const current = pendingStreamingChunks.current.get(streamKey) || {
                             text: '',
@@ -480,19 +528,7 @@ export function useAgentStream(
                     // When THOUGHT or ANSWER arrives, remove matching live streaming content.
                     if (message.type === AgentMessageType.THOUGHT || message.type === AgentMessageType.ANSWER) {
                         const replacementKeys = getStreamingReplacementKeys(message);
-                        if (replacementKeys.length > 0) {
-                            for (const key of replacementKeys) {
-                                pendingStreamingChunks.current.delete(key);
-                            }
-                            setStreamingMessages((prev) => {
-                                const next = new Map(prev);
-                                let changed = false;
-                                for (const key of replacementKeys) {
-                                    changed = next.delete(key) || changed;
-                                }
-                                return changed ? next : prev;
-                            });
-                        }
+                        if (replacementKeys.length > 0) dropStreams(replacementKeys);
                     }
 
                     // On COMPLETE or IDLE, flush any pending chunks
@@ -610,7 +646,7 @@ export function useAgentStream(
                 debugFlashTimeout.current = null;
             }
         };
-    }, [agentRunId, streamNonce, client.agents, flushStreamingChunks, cancelScheduledStreamingFlush]);
+    }, [agentRunId, streamNonce, client.agents, flushStreamingChunks, cancelScheduledStreamingFlush, dropStreams]);
 
     // Flush pending streaming chunks when tab becomes visible.
     useEffect(() => {

@@ -7,6 +7,8 @@ import {
     type ConversationFile,
     FileProcessingStatus,
     Permission,
+    USER_INPUT_CONTEXT_MAX_BYTES,
+    type UserInputContextItem,
 } from '@vertesia/common';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -263,6 +265,43 @@ function latestAllMessagesMixedProps() {
               onActiveWorkstreamChange?: (workstreamId: string) => void;
           }
         | undefined;
+}
+
+function lifecycle(event: string, workstreamId: string, details: Record<string, unknown> = {}): AgentMessage {
+    return {
+        ...createMessage(AgentMessageType.UPDATE, `Workstream "${workstreamId}" ${event}`),
+        workstream_id: workstreamId,
+        details: {
+            event_class: 'activity',
+            workstream_event: event,
+            workstream_id: workstreamId,
+            launch_id: `launch-${workstreamId}`,
+            kind: 'agent',
+            ...details,
+        },
+    };
+}
+
+function launched(workstreamId: string, details: Record<string, unknown> = {}): AgentMessage {
+    return lifecycle('launched', workstreamId, details);
+}
+
+function panelStatuses(): Array<[workstreamId: string, status: string]> {
+    const props = mocks.rightPanelProps.mock.lastCall?.[0] as {
+        activeWorkstreams?: Array<{ workstream_id: string; status: string }>;
+    };
+    return (props.activeWorkstreams ?? []).map((ws) => [ws.workstream_id, ws.status]);
+}
+
+async function renderPanelStatuses(options: { messages: AgentMessage[]; agentRunStatus?: string }) {
+    mockStreamState({
+        messages: [createMessage(AgentMessageType.QUESTION, 'main request'), ...options.messages],
+        isCompleted: false,
+        agentRunStatus: options.agentRunStatus ?? 'RUNNING',
+    });
+    renderConversation({ hideMessageInput: false, hideWorkstreamTabs: false, showRightPanel: true });
+    await waitFor(() => expect(mocks.rightPanelProps).toHaveBeenCalled());
+    return panelStatuses();
 }
 
 function latestRightPanelProps() {
@@ -1401,6 +1440,93 @@ describe('ModernAgentConversation send handling', () => {
         expect(screen.queryByText('Switch to full control?')).toBeNull();
     });
 
+    describe('getModelContext', () => {
+        const page = { path: '/orders' };
+        const sendMessage = async (getModelContext: () => UserInputContextItem[]) => {
+            mockStreamState({
+                messages: [createMessage(AgentMessageType.REQUEST_INPUT, 'What should I do next?')],
+                isCompleted: false,
+                agentRunStatus: 'RUNNING',
+            });
+            renderConversation({
+                hideMessageInput: false,
+                interactive: true,
+                getModelContext,
+                getMessageContext: () => ({ fundId: 'fund-1' }),
+            });
+            // The user navigates after the conversation rendered.
+            page.path = '/orders/42';
+            fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+            await waitFor(() => {
+                expect(mocks.sendSignal).toHaveBeenCalledWith('agent-run-1', 'UserInput', expect.anything());
+            });
+            return mocks.sendSignal.mock.calls.find((call) => call[1] === 'UserInput')?.[2];
+        };
+
+        it('sends the context of the moment, apart from the metadata, and never shows it in the chat', async () => {
+            const signal = await sendMessage(() => [{ description: 'Page', value: page.path }]);
+
+            expect(signal).toMatchObject({
+                message: 'follow up',
+                context: [{ description: 'Page', value: '/orders/42' }],
+                metadata: { fundId: 'fund-1' },
+            });
+            expect(JSON.stringify(signal.metadata)).not.toContain('/orders/42');
+            expect(JSON.stringify(mocks.addOptimisticMessage.mock.calls)).not.toContain('/orders/42');
+        });
+
+        it('sends the context in a conversation that this component started', async () => {
+            mockStreamState({ messages: [], isCompleted: false, agentRunStatus: 'RUNNING' });
+            renderWithProviders(
+                <ModernAgentConversation
+                    startWorkflow={vi.fn().mockResolvedValue({ agent_run_id: 'agent-run-2' })}
+                    hideHeader
+                    interactive
+                    getModelContext={() => [{ description: 'Page', value: '/orders/7' }]}
+                    getMessageContext={() => ({ fundId: 'fund-1' })}
+                />,
+            );
+            fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Start here' } });
+            fireEvent.click(screen.getByRole('button', { name: 'Start Agent' }));
+            fireEvent.click(await screen.findByRole('button', { name: 'composer send' }));
+
+            await waitFor(() => {
+                expect(mocks.sendSignal).toHaveBeenCalledWith(
+                    'agent-run-2',
+                    'UserInput',
+                    expect.objectContaining({
+                        context: [{ description: 'Page', value: '/orders/7' }],
+                        metadata: expect.objectContaining({ fundId: 'fund-1' }),
+                    }),
+                );
+            });
+        });
+
+        it('sends the message without a context when the application fails to give it', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const signal = await sendMessage(() => {
+                throw new Error('No page is open');
+            });
+
+            expect(signal).toMatchObject({ message: 'follow up' });
+            expect(signal).not.toHaveProperty('context');
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('failed'), expect.any(Error));
+            warn.mockRestore();
+        });
+
+        it('sends the message without a context over the size limit', async () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const signal = await sendMessage(() => [
+                { description: 'Page', value: 'x'.repeat(USER_INPUT_CONTEXT_MAX_BYTES) },
+            ]);
+
+            expect(signal).toMatchObject({ message: 'follow up' });
+            expect(signal).not.toHaveProperty('context');
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining('over the size limit'), expect.anything());
+            warn.mockRestore();
+        });
+    });
+
     it('orders a follow-up user message after an in-flight approval mode change', async () => {
         let resolveModeSignal: (() => void) | undefined;
         mocks.retrieve.mockResolvedValue({
@@ -2093,6 +2219,73 @@ describe('ModernAgentConversation send handling', () => {
         } finally {
             warn.mockRestore();
         }
+    });
+
+    it('shows a terminated workstream as terminated, not completed', async () => {
+        const statuses = await renderPanelStatuses({
+            messages: [launched('research'), lifecycle('completed', 'research', { status: 'terminated' })],
+        });
+        expect(statuses).toEqual([['research', 'terminated']]);
+    });
+
+    it.each([AgentMessageType.COMPLETE, AgentMessageType.TERMINATED])(
+        'closes the workstreams still open at the %s of the main workstream',
+        async (type) => {
+            const statuses = await renderPanelStatuses({
+                messages: [
+                    launched('research'),
+                    launched('invoices', { kind: 'process' }),
+                    launched('done'),
+                    lifecycle('completed', 'done', { status: 'completed' }),
+                    createMessage(type, 'main end'),
+                ],
+            });
+            expect(Object.fromEntries(statuses)).toEqual({
+                research: 'canceled',
+                invoices: 'unconfirmed',
+                done: 'completed',
+            });
+        },
+    );
+
+    it('reopens an idle workstream that asks a question', async () => {
+        const inResearch = (type: AgentMessageType) => ({ ...createMessage(type, 'text'), workstream_id: 'research' });
+        const statuses = await renderPanelStatuses({
+            messages: [
+                launched('research'),
+                inResearch(AgentMessageType.IDLE),
+                inResearch(AgentMessageType.REQUEST_INPUT),
+            ],
+        });
+        expect(statuses).toEqual([['research', 'running']]);
+    });
+
+    it('keeps the end a workstream reports after the main workstream ended', async () => {
+        const statuses = await renderPanelStatuses({
+            messages: [
+                launched('research'),
+                createMessage(AgentMessageType.COMPLETE, 'main end'),
+                lifecycle('completed', 'research', { status: 'completed' }),
+            ],
+        });
+        expect(statuses).toEqual([['research', 'completed']]);
+    });
+
+    it.each([AgentMessageType.COMPLETE, AgentMessageType.TERMINATED])(
+        'does not close workstreams on the %s of a child process run',
+        async (type) => {
+            const end = { ...createMessage(type, 'process end'), details: { process_run_id: 'another-run' } };
+            const statuses = await renderPanelStatuses({
+                messages: [launched('research'), end],
+                agentRunStatus: 'RUNNING',
+            });
+            expect(statuses).toEqual([['research', 'running']]);
+        },
+    );
+
+    it('closes open workstreams when only the run status tells that the run ended', async () => {
+        const statuses = await renderPanelStatuses({ messages: [launched('research')], agentRunStatus: 'FAILED' });
+        expect(statuses).toEqual([['research', 'canceled']]);
     });
 
     it('marks failed pre-launch workstream activities as failed instead of active', async () => {

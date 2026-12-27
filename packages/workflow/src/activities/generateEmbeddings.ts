@@ -12,7 +12,6 @@ import {
 import { setupActivity } from '../dsl/setup/ActivityContext.js';
 import { DocumentNotFoundError } from '../errors.js';
 import { contentHash, fetchBlobAsBase64 } from '../utils/blobs.js';
-import type { DocPart } from '../utils/chunks.js';
 import { countTokens } from '../utils/tokens.js';
 
 export interface GenerateEmbeddingsParams {
@@ -31,11 +30,6 @@ export interface GenerateEmbeddingsParams {
      * The embedding type to generate
      */
     type: SupportedEmbeddingTypes;
-
-    /**
-     * The DocParts to use for long documents
-     */
-    parts?: DocPart[];
 }
 
 export interface GenerateEmbeddings extends DSLActivitySpec<GenerateEmbeddingsParams> {
@@ -137,7 +131,7 @@ export async function generateEmbeddings(payload: DSLActivityExecutionPayload<Ge
 
     let document: ContentObject;
     try {
-        document = await client.objects.retrieve(objectId, '+text +parts +embeddings +tokens +properties');
+        document = await client.objects.retrieve(objectId, '+text +embeddings +tokens +properties');
     } catch (error) {
         if (error instanceof ZenoClientNotFoundError) {
             throw new DocumentNotFoundError(`Document not found: ${objectId}`, [objectId]);

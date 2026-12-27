@@ -5,6 +5,8 @@ import {
     type AuthTokenPayload,
     INVITE_LINK_REQUIRED_ERROR_CODE,
     NO_ACCESSIBLE_ACCOUNT_ERROR_CODE,
+    PROJECT_SELECTION_REQUIRED_ERROR_CODE,
+    type ProjectSelection,
     REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE,
     RESTRICTED_ENVIRONMENT_ERROR_CODE,
 } from '@vertesia/common';
@@ -18,6 +20,18 @@ import {
     centralAuthUrl,
     shouldRedirectToCentralAuth,
 } from './domainRouting';
+import {
+    AuthenticationServiceError,
+    CredentialError,
+    InviteRequiredError,
+    identityFromAcceptedToken,
+    NoAccessibleAccountError,
+    ProjectSelectionRequiredError,
+    RequestedScopeUnavailableError,
+    RestrictedEnvironmentError,
+    STSError,
+    UserNotFoundError,
+} from './errors';
 import { getFirebaseAuth, getFirebaseAuthToken } from './firebase';
 import { clearInviteLinkSecret, readInviteLinkSecret } from './inviteLink';
 import { getOidcIdToken, usesOidcSignIn } from './oidc';
@@ -101,25 +115,26 @@ interface ComposableTokenResponse {
     message?: string;
 }
 
-export interface AuthenticatedIdentity {
-    email: string;
-    name?: string;
-}
-
-function identityFromAcceptedToken(token: string): AuthenticatedIdentity | undefined {
-    try {
-        const payload = jwtDecode<{ email?: unknown; name?: unknown }>(token);
-        if (typeof payload.email !== 'string' || !payload.email) return undefined;
-        return {
-            email: payload.email,
-            name: typeof payload.name === 'string' && payload.name ? payload.name : undefined,
-        };
-    } catch {
-        return undefined;
-    }
-}
-
 export { resolveAuthSelection } from '../scopeSelection';
+export {
+    type AuthenticatedIdentity,
+    AuthenticationServiceError,
+    type AuthSelectorSource,
+    CredentialError,
+    InviteRequiredError,
+    isAuthenticationServiceError,
+    isCredentialError,
+    isNoAccessibleAccountError,
+    isRequestedScopeUnavailableError,
+    NoAccessibleAccountError,
+    ProjectSelectionRequiredError,
+    type RequestedScopeKind,
+    RequestedScopeUnavailableError,
+    RestrictedEnvironmentError,
+    STSError,
+    TokenAuthorizationError,
+    UserNotFoundError,
+} from './errors';
 
 function decodeToken(token: string): AuthTokenPayload {
     return jwtDecode(token) as AuthTokenPayload;
@@ -162,12 +177,27 @@ function canUseVertesiaTokenDirectly(token: string, accountId?: string, projectI
     return true;
 }
 
+export interface ComposableTokenOptions {
+    /**
+     * Ask STS for the projects the user can open when the one to open is unavailable or not decided. Only for the
+     * sign-in of a page load, which can show the choice: a renewal must never interrupt the user.
+     */
+    offerProjectSelection?: boolean;
+}
+
+/** The choices in an STS answer. An STS that does not know the request field sends none. */
+function readProjectSelection(body: unknown): ProjectSelection | undefined {
+    const selection = (body as { project_selection?: ProjectSelection } | undefined)?.project_selection;
+    return selection?.accounts?.length ? selection : undefined;
+}
+
 export async function fetchComposableToken(
     getIdToken: () => Promise<string | null | undefined>,
     accountId?: string,
     projectId?: string,
     ttl?: number,
     retryCount = 0,
+    options: ComposableTokenOptions = {},
 ): Promise<string> {
     Env.logger.debug('Getting/refreshing composable token', {
         vertesia: {
@@ -200,6 +230,7 @@ export async function fetchComposableToken(
             account_id: accountId,
             project_id: projectId,
             expires_at: ttl ? Math.floor(Date.now() / 1000) + ttl : undefined,
+            project_selection: options.offerProjectSelection || undefined,
         };
 
         const stsRes = await fetch(stsUrl, {
@@ -317,7 +348,7 @@ export async function fetchComposableToken(
                     project_id: projectId,
                 },
             });
-            return fetchComposableToken(getIdToken, accountId, projectId, ttl, retryCount);
+            return fetchComposableToken(getIdToken, accountId, projectId, ttl, retryCount, options);
         }
 
         if (idToken && stsRes?.status === 412) {
@@ -393,6 +424,7 @@ export async function fetchComposableToken(
                     projectId,
                     body?.errorCode ? body.message : undefined,
                     identity,
+                    readProjectSelection(body),
                 );
             }
 
@@ -409,6 +441,25 @@ export async function fetchComposableToken(
                 errorCode: body.errorCode,
                 cause: body,
             });
+        }
+
+        if (stsRes.status === 409) {
+            // Recognized by its code: a 409 also reports an ambiguous login identifier. The body names the user's
+            // accounts and projects, so it is never logged.
+            const body = (await stsRes
+                .clone()
+                .json()
+                .catch(() => undefined)) as { errorCode?: string; message?: string } | undefined;
+            const selection = readProjectSelection(body);
+            if (body?.errorCode === PROJECT_SELECTION_REQUIRED_ERROR_CODE && selection) {
+                throw new ProjectSelectionRequiredError(
+                    stsEndpoint,
+                    selection,
+                    accountId,
+                    body.message,
+                    identityFromAcceptedToken(idToken),
+                );
+            }
         }
 
         if (!stsRes.ok) {
@@ -463,8 +514,13 @@ export async function fetchComposableToken(
  * @param ttl time to live for the token in seconds
  * @returns
  */
-export async function fetchComposableTokenFromFirebaseToken(accountId?: string, projectId?: string, ttl?: number) {
-    return fetchComposableToken(getFirebaseAuthToken, accountId, projectId, ttl);
+export async function fetchComposableTokenFromFirebaseToken(
+    accountId?: string,
+    projectId?: string,
+    ttl?: number,
+    options?: ComposableTokenOptions,
+) {
+    return fetchComposableToken(getFirebaseAuthToken, accountId, projectId, ttl, 0, options);
 }
 
 /**
@@ -503,6 +559,7 @@ export async function getComposableToken(
     initToken?: string,
     forceRefresh = false,
     useInternalAuth = false,
+    options: ComposableTokenOptions = {},
 ): Promise<ComposableTokenResponse> {
     const stored = projectId === undefined ? currentScopeSelection(accountId) : undefined;
     const selectedAccount = accountId ?? stored?.accountId;
@@ -545,7 +602,12 @@ export async function getComposableToken(
         // A page that signs in through an OIDC provider has no Firebase, and must not initialize it.
         if (!devAuthToken && !useInternalAuth && !usesOidcSignIn() && getFirebaseAuth().currentUser) {
             //we have a firebase user, get the token from there
-            AUTH_TOKEN_RAW = await fetchComposableTokenFromFirebaseToken(selectedAccount, selectedProject);
+            AUTH_TOKEN_RAW = await fetchComposableTokenFromFirebaseToken(
+                selectedAccount,
+                selectedProject,
+                undefined,
+                options,
+            );
         } else if (!devAuthToken) {
             // Embedded apps can reacquire a fresh credential from their host after their cached token expires.
             const providerCredential = await Env.authTokenProvider?.();
@@ -570,6 +632,9 @@ export async function getComposableToken(
                     () => Promise.resolve(refreshCredential),
                     selectedAccount,
                     selectedProject,
+                    undefined,
+                    0,
+                    options,
                 );
             } else {
                 AUTH_TOKEN_RAW = undefined;
@@ -628,141 +693,4 @@ export async function getComposableToken(
 
     HAD_SESSION = true;
     return { rawToken: AUTH_TOKEN_RAW, token: AUTH_TOKEN, error: false };
-}
-
-export class UserNotFoundError extends Error {
-    email: string;
-    /**
-     * The identity-provider ID token that has no user yet, and the name it carries. Sign-up posts that token: after a
-     * sign-in through the central broker this origin has no provider session of its own to get one from.
-     */
-    idToken?: string;
-    displayName?: string;
-    constructor(message: string, email: string, idToken?: string, displayName?: string) {
-        super(message);
-        this.name = 'UserNotFoundError';
-        this.email = email;
-        this.idToken = idToken;
-        this.displayName = displayName;
-    }
-}
-
-/**
- * Thrown when Studio declines to create the user who signed in: there is no invite for the address, and either its
- * domain belongs to an invite-only account or the environment does not allow self-service signup. The sign-in screen
- * renders its "invite required" step for this error.
- */
-export class InviteRequiredError extends Error {
-    /** The address from the ID token, when it carries one. */
-    email?: string;
-    /**
-     * Studio found a pending invitation for the address that this sign-in method cannot claim on its own: the user
-     * should open the link in the invitation email (see `INVITE_LINK_REQUIRED_ERROR_CODE`).
-     */
-    inviteLinkRequired: boolean;
-    constructor(message: string, email?: string, inviteLinkRequired = false) {
-        super(message);
-        this.name = 'InviteRequiredError';
-        this.email = email;
-        this.inviteLinkRequired = inviteLinkRequired;
-    }
-}
-
-export class STSError extends Error {
-    stsURL: string;
-    readonly status?: number;
-    readonly errorCode?: string;
-    constructor(message: string, stsURL: string, options?: ErrorOptions & { status?: number; errorCode?: string }) {
-        super(message, options);
-        this.name = 'STSError';
-        this.stsURL = stsURL;
-        this.status = options?.status;
-        this.errorCode = options?.errorCode;
-    }
-}
-
-export type RequestedScopeKind = 'account' | 'project';
-export type AuthSelectorSource = 'url' | 'persisted';
-
-export class RequestedScopeUnavailableError extends STSError {
-    requestedScope: RequestedScopeKind;
-    selectorSource?: AuthSelectorSource;
-    recoveryUrl?: string;
-
-    constructor(
-        stsURL: string,
-        public readonly accountId?: string,
-        public readonly projectId?: string,
-        responseMessage?: string,
-        public readonly identity?: AuthenticatedIdentity,
-    ) {
-        super(responseMessage ?? 'The requested account or project is not available.', stsURL, {
-            status: 403,
-            errorCode: REQUESTED_SCOPE_UNAVAILABLE_ERROR_CODE,
-        });
-        this.name = 'RequestedScopeUnavailableError';
-        this.requestedScope = projectId ? 'project' : 'account';
-    }
-}
-
-/** @deprecated Use RequestedScopeUnavailableError. */
-export const TokenAuthorizationError = RequestedScopeUnavailableError;
-/** @deprecated Use RequestedScopeUnavailableError. */
-export type TokenAuthorizationError = RequestedScopeUnavailableError;
-
-export class NoAccessibleAccountError extends STSError {
-    constructor(
-        stsURL: string,
-        responseMessage?: string,
-        public readonly identity?: AuthenticatedIdentity,
-    ) {
-        super(responseMessage ?? 'No accessible account is available for this user.', stsURL, {
-            status: 403,
-            errorCode: NO_ACCESSIBLE_ACCOUNT_ERROR_CODE,
-        });
-        this.name = 'NoAccessibleAccountError';
-    }
-}
-
-export class CredentialError extends STSError {
-    constructor(message: string, stsURL: string, options?: ErrorOptions & { status?: number; errorCode?: string }) {
-        super(message, stsURL, options);
-        this.name = 'CredentialError';
-    }
-}
-
-export class AuthenticationServiceError extends STSError {
-    constructor(message: string, stsURL: string, options?: ErrorOptions & { status?: number; errorCode?: string }) {
-        super(message, stsURL, options);
-        this.name = 'AuthenticationServiceError';
-    }
-}
-
-export function isRequestedScopeUnavailableError(error: unknown): error is RequestedScopeUnavailableError {
-    return error instanceof RequestedScopeUnavailableError;
-}
-
-export function isNoAccessibleAccountError(error: unknown): error is NoAccessibleAccountError {
-    return error instanceof NoAccessibleAccountError;
-}
-
-export function isCredentialError(error: unknown): error is CredentialError {
-    return error instanceof CredentialError;
-}
-
-export function isAuthenticationServiceError(error: unknown): error is AuthenticationServiceError {
-    return error instanceof AuthenticationServiceError;
-}
-
-/**
- * Thrown when the STS rejects sign-in because the current environment (preview/preprod) is
- * restricted to early-access users and this user lacks the `early-access` annotation. The
- * sign-in screen renders a dedicated "restricted environment" step for this error.
- * See docs/restrict-access-to-non-production-envs.md.
- */
-export class RestrictedEnvironmentError extends Error {
-    constructor(message: string) {
-        super(message);
-        this.name = 'RestrictedEnvironmentError';
-    }
 }

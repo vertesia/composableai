@@ -39,7 +39,7 @@ import {
   Interaction,
   Project,
   ContentObject,
-  Workflow,
+  AgentRun,
   // ... and many more
 } from "@vertesia/common";
 ```

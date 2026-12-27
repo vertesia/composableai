@@ -14,12 +14,15 @@ import { createDefaultCodeBlockHandlers, ExpandCodeBlockHandler, isExpandLanguag
 import { MarkdownFigure } from './MarkdownFigure';
 import { MarkdownImage, type MarkdownImageProps } from './MarkdownImage';
 import { MarkdownLink, type MarkdownLinkProps } from './MarkdownLink';
+import { MarkdownOverflowBoundary } from './MarkdownOverflowBoundary';
 import { normalizeCustomSchemeLinks } from './normalizeCustomSchemeLinks';
 import { normalizeDirectives } from './normalizeDirectives';
 import { maskMathDelimiters, preprocessMathDelimiters } from './preprocessMathDelimiters';
+import { rehypeLinkedExternalImages } from './rehypeLinkedExternalImages';
 import { rehypeOrderedListMarkerWidth } from './rehypeOrderedListMarkerWidth';
 import { rehypeTableCellWrapping } from './rehypeTableCellWrapping';
 import { remarkDirectiveHandler } from './remarkDirectiveHandler';
+import { remarkOptonHtml } from './remarkOptonHtml';
 import { remarkRestoreMaskedDollars } from './remarkRestoreMaskedDollars';
 
 type MarkdownTree = Parameters<typeof visit>[0];
@@ -33,7 +36,17 @@ type RehypePlugin = RehypePluginList[number];
 // node. Currency is escaped to `\$` by `preprocessMathDelimiters` (or masked by
 // `maskMathDelimiters`), so it does not match.
 const MATH_DELIMITER_REGEX = /(?:^|[^\\])\$/;
-const BASE_REHYPE_PLUGINS: RehypePluginList = [rehypeOrderedListMarkerWidth, rehypeTableCellWrapping];
+const EMPTY_REMARK_PLUGINS: RemarkPluginList = [];
+const REMARK_REHYPE_OPTIONS = {
+    handlers: {
+        ...defListHastHandlers,
+    },
+};
+const BASE_REHYPE_PLUGINS: RehypePluginList = [
+    rehypeLinkedExternalImages,
+    rehypeOrderedListMarkerWidth,
+    rehypeTableCellWrapping,
+];
 
 let rehypeKatex: RehypePlugin | undefined;
 let rehypeKatexPromise: Promise<RehypePlugin> | undefined;
@@ -175,10 +188,10 @@ export interface MarkdownRendererProps {
 // Create default handlers once, outside component
 const defaultCodeBlockHandlers = createDefaultCodeBlockHandlers();
 
-export function MarkdownRenderer({
+function MarkdownRendererComponent({
     children,
     components,
-    remarkPlugins = [],
+    remarkPlugins = EMPTY_REMARK_PLUGINS,
     removeComments = true,
     artifactRunId,
     onArtifactOpen,
@@ -215,6 +228,7 @@ export function MarkdownRenderer({
             remarkSupersub,
             remarkMath,
             ...restoreMaskedDollars,
+            remarkOptonHtml,
             ...remarkPlugins,
         ];
         if (removeComments) {
@@ -225,16 +239,6 @@ export function MarkdownRenderer({
 
     // Rehype plugins (HTML processing, including KaTeX for math)
     const rehypePluginsArray = useRehypePlugins(normalizedMarkdown);
-
-    // Remark-rehype bridge options (custom AST handlers for definition lists)
-    const remarkRehypeOptions = React.useMemo(
-        () => ({
-            handlers: {
-                ...defListHastHandlers,
-            },
-        }),
-        [],
-    );
 
     const componentsWithOverrides = React.useMemo(() => {
         const baseComponents = components || {};
@@ -387,15 +391,17 @@ export function MarkdownRenderer({
             onProposalSubmit={onProposalSubmit}
             MarkdownRenderer={MarkdownRenderer}
         >
-            <Markdown
-                remarkPlugins={remarkPluginsArray}
-                rehypePlugins={rehypePluginsArray}
-                remarkRehypeOptions={remarkRehypeOptions}
-                components={componentsWithOverrides}
-                urlTransform={customUrlTransform}
-            >
-                {normalizedMarkdown}
-            </Markdown>
+            <MarkdownOverflowBoundary source={children}>
+                <Markdown
+                    remarkPlugins={remarkPluginsArray}
+                    rehypePlugins={rehypePluginsArray}
+                    remarkRehypeOptions={REMARK_REHYPE_OPTIONS}
+                    components={componentsWithOverrides}
+                    urlTransform={customUrlTransform}
+                >
+                    {normalizedMarkdown}
+                </Markdown>
+            </MarkdownOverflowBoundary>
         </CodeBlockHandlerProvider>
     );
 
@@ -405,3 +411,5 @@ export function MarkdownRenderer({
 
     return <div className="md-content">{markdownContent}</div>;
 }
+
+export const MarkdownRenderer = React.memo(MarkdownRendererComponent);

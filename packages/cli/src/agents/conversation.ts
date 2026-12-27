@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
     type AgentConversationEntry,
     type AgentConversationState,
+    type AgentConversationTracker,
     type AgentMessage,
     AgentMessageType,
     type AgentRunStatus,
@@ -9,7 +10,6 @@ import {
     isEndedAgentRunStatus,
     isMainAgentWorkstream,
     lastAgentActivity,
-    nextAgentConversationState,
 } from '@vertesia/common';
 
 /** The part of the agents API the conversation reads. */
@@ -84,8 +84,8 @@ function oneLine(text: string): string {
 export interface FollowConversationOptions {
     /** Read only messages newer than this timestamp (epoch ms). */
     since?: number;
-    /** The state before the first message read. */
-    state: AgentConversationState;
+    /** The conversation up to the first message read; the follow goes on with it. */
+    conversation: AgentConversationTracker;
     /** When set, the messages before the echo of this message are skipped: they are not a reply to it. */
     sent?: { clientMessageId: string; text: string };
     /** Stop at this time (epoch ms) even when the agent is still working. */
@@ -124,7 +124,7 @@ export async function followConversation(
 ): Promise<FollowConversationResult> {
     const pollIntervalMs = options.pollIntervalMs ?? 1500;
     let cursor = options.since;
-    let state = options.state;
+    const { conversation } = options;
     let delivered = !options.sent;
     let activity: AgentMessage | undefined;
     let runStatus = 'running';
@@ -148,16 +148,16 @@ export async function followConversation(
             readAtCursor.add(messageKey(message));
             cursor = message.timestamp;
             if (!delivered) {
-                // Not a reply to the message, but it moves the state: the run may pause on its budget just before
+                // Not a reply to the message, but it moves the conversation: the run may pause on its budget just before
                 // the message arrives. The message then starts the work, unless the run is paused: it waits with it.
-                state = nextAgentConversationState(state, message);
+                conversation.read(message);
                 if (options.sent && isEcho(message, options.sent)) delivered = true;
                 continue;
             }
             const entry = agentConversationEntry(message);
             if (entry) options.onEntry(entry);
             activity = lastAgentActivity([message]) ?? activity;
-            state = nextAgentConversationState(state, message);
+            conversation.read(message);
         }
     };
     for (;;) {
@@ -165,20 +165,19 @@ export async function followConversation(
             if (options.deadline <= Date.now()) break;
             continue;
         }
-        if (delivered && state !== 'working') break;
+        if (delivered && conversation.state !== 'working') break;
         const run = await timedOut(agents.retrieve(runId, { timeoutMs: FOLLOW_READ_TIMEOUT_MS }));
         if (run !== true) runStatus = run.status;
         if (run !== true && isEndedAgentRunStatus(runStatus)) {
             // What the run posted before it ended, then nothing more will come, closing message or not.
             await read();
-            state = 'ended';
-            break;
+            return { state: 'ended', runStatus, cursor, delivered, activity };
         }
         const left = options.deadline - Date.now();
         if (left <= 0) break;
         await delay(Math.min(pollIntervalMs, left));
     }
-    return { state, runStatus, cursor, delivered, activity };
+    return { state: conversation.state, runStatus, cursor, delivered, activity };
 }
 
 /**

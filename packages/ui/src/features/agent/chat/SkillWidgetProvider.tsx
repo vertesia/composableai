@@ -8,6 +8,7 @@ import type { VegaLiteChartSpec } from './AgentChart';
 import { ProposalCodeBlockHandler } from './ProposalCodeBlockHandler';
 import { SandboxedWidgetFrame } from './SandboxedWidgetFrame';
 import { getInstalledToolAppsShared } from './sharedReads';
+import { type HostSkillWidgetIsolation, useSkillWidgetIsolation } from './skillWidgetIsolation';
 import {
     isSandboxedWidget,
     parseSkillWidgets,
@@ -23,6 +24,7 @@ interface SkillWidgetProviderProperties {
     /**
      * How remote skill widgets run. `descriptor` (the default) sandboxes the widgets whose descriptor asks for
      * `isolation: 'sandbox'` and imports the others into the page, as before; `sandbox` sandboxes them all.
+     * A `SkillWidgetIsolationProvider` above that requires the sandbox wins over `descriptor`.
      */
     widgetIsolation?: SkillWidgetIsolationPolicy;
 }
@@ -148,14 +150,19 @@ async function fetchSkillWidgets(client: VertesiaClient): Promise<Record<string,
     return Object.assign({}, ...allWidgets);
 }
 
+/** One object, so that a policy that arrives when there is no remote widget re-renders nothing. */
+const NO_RENDERERS: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
+
 /**
  * The renderer for each widget, under the given isolation policy. Derived on every render from the current
  * policy, so a host that switches to `sandbox` never keeps an in-page renderer built under an older policy.
+ * While the policy is pending there are none, and a widget's code block shows as it does before discovery ends.
  */
 function widgetRenderers(
     widgets: Record<string, SkillWidget>,
-    policy: SkillWidgetIsolationPolicy,
+    policy: HostSkillWidgetIsolation,
 ): Record<string, React.FunctionComponent<CodeBlockRendererProps>> {
+    if (policy === 'pending' || Object.keys(widgets).length === 0) return NO_RENDERERS;
     const renderers: Record<string, React.FunctionComponent<CodeBlockRendererProps>> = {};
     for (const [name, widget] of Object.entries(widgets)) {
         renderers[name] = isSandboxedWidget(widget, policy)
@@ -172,8 +179,9 @@ function widgetRenderers(
  * @param param0
  * @returns
  */
-export function SkillWidgetProvider({ children, widgetIsolation = 'descriptor' }: SkillWidgetProviderProperties) {
+export function SkillWidgetProvider({ children, widgetIsolation }: SkillWidgetProviderProperties) {
     const { client } = useUserSession();
+    const policy = useSkillWidgetIsolation(widgetIsolation);
     const [widgets, setWidgets] = useState<Record<string, SkillWidget>>({});
     useEffect(() => {
         // A discovery that finishes after a newer one started is dropped.
@@ -190,10 +198,8 @@ export function SkillWidgetProvider({ children, widgetIsolation = 'descriptor' }
             current = false;
         };
     }, [client]);
-    const components = useMemo(
-        () => ({ ...defaultComponents, ...widgetRenderers(widgets, widgetIsolation) }),
-        [widgets, widgetIsolation],
-    );
+    const remoteRenderers = useMemo(() => widgetRenderers(widgets, policy), [widgets, policy]);
+    const components = useMemo(() => ({ ...defaultComponents, ...remoteRenderers }), [remoteRenderers]);
 
     return <CodeBlockRendererProvider components={components}>{children}</CodeBlockRendererProvider>;
 }

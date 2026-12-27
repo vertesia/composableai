@@ -296,6 +296,25 @@ describe('useAgentStream', () => {
         });
     });
 
+    it.each(['history', 'live'] as const)('retains the end of a call whose outcome is unknown (%s)', async (source) => {
+        const callEnd = (observation: string, timestamp: number): AgentMessage => ({
+            ...createMessage(AgentMessageType.THOUGHT, timestamp, ''),
+            details: { event_class: 'activity', tool: 'send_email', tool_status: 'error', observation },
+        });
+        const unknown = callEnd('tool_outcome_unknown: The send_email call was sent, but no reply came back.', 1_000);
+        const messages = [unknown, callEnd('HTTP 422', 2_000)];
+        const streamMessages: StreamMessagesMock = vi.fn(async (_id, onMessage, _since, _signal, options) => {
+            if (source === 'history') options?.onHistoryLoaded?.(messages);
+            else for (const message of messages) onMessage?.(message);
+            return null;
+        });
+        const client = createClient(streamMessages);
+
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+
+        await waitFor(() => expect(result.current.messages).toEqual([unknown]));
+    });
+
     it('continues to discard empty housekeeping messages without resources', async () => {
         const emptyThought = createMessage(AgentMessageType.THOUGHT, 1_000, '');
         const streamMessages = vi.fn<
@@ -973,6 +992,59 @@ describe('useAgentStream', () => {
         });
     });
 
+    it('drops the text of a failed attempt when the server discards its stream', async () => {
+        let onStreamMessage: ((message: AgentMessage) => void) | undefined;
+        const streamMessages = vi.fn<
+            (id: string, onMessage?: StreamCallback, since?: number, signal?: AbortSignal) => Promise<unknown>
+        >(async (_id, onMessage) => {
+            onStreamMessage = onMessage;
+            return null;
+        });
+        const client = createClient(streamMessages);
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        await waitFor(() => {
+            expect(onStreamMessage).toBeDefined();
+        });
+
+        const sendChunk = (text: string, streamingId: string, details = {}) =>
+            act(() => {
+                onStreamMessage?.({
+                    ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, text),
+                    details: {
+                        streaming_id: streamingId,
+                        streaming_id_scope: 'workflow_run',
+                        activity_id: 'activity-7',
+                        is_final: false,
+                        ...details,
+                    },
+                });
+            });
+
+        sendChunk('partial', 'attempt-1');
+        await waitFor(() => {
+            expect(result.current.streamingMessages.get('attempt-1')?.text).toBe('partial');
+        });
+
+        sendChunk('', 'attempt-1', { is_final: true, is_discarded: true });
+        await waitFor(() => {
+            expect(result.current.streamingMessages.size).toBe(0);
+        });
+
+        sendChunk('retry', 'attempt-2');
+        await waitFor(() => {
+            expect([...result.current.streamingMessages.keys()]).toEqual(['attempt-2']);
+        });
+
+        // A chunk discarded before it was ever flushed must not come back with the next flush.
+        sendChunk('late', 'attempt-3');
+        sendChunk('', 'attempt-3', { is_final: true, is_discarded: true });
+        sendChunk(' text', 'attempt-2');
+        await waitFor(() => {
+            expect(result.current.streamingMessages.get('attempt-2')?.text).toBe('retry text');
+        });
+        expect([...result.current.streamingMessages.keys()]).toEqual(['attempt-2']);
+    });
+
     it('shows a stored chunk of the first history without forwarding it as a new message', async () => {
         const chunk = {
             ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, 'from history'),
@@ -1212,5 +1284,55 @@ describe('useAgentStream', () => {
         await waitFor(() => expect(deliver).toBeDefined());
         expect(result.current.serverFileUpdates.size).toBe(1);
         expect(result.current.serverFileUpdates.has('staged-upload')).toBe(true);
+    });
+
+    it('suppresses debugChunkFlash state updates when trackChunkFlash is false', async () => {
+        let deliver: StreamCallback | undefined;
+        const streamMessages = vi.fn<
+            (
+                id: string,
+                onMessage?: StreamCallback,
+                since?: number,
+                signal?: AbortSignal,
+                options?: AgentRunStreamMessagesOptions,
+            ) => Promise<unknown>
+        >(() => new Promise(() => {}));
+        streamMessages.mockImplementation((_id, onMessage) => {
+            deliver = onMessage;
+            return new Promise(() => {});
+        });
+        const client = createClient(streamMessages);
+
+        const rafCallbacks: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+            rafCallbacks.push(cb);
+            return rafCallbacks.length;
+        });
+
+        let renderCount = 0;
+        const { result } = renderHook(() => {
+            renderCount += 1;
+            return useAgentStream(client, 'agent-run-1', undefined, { trackChunkFlash: false });
+        });
+
+        await waitFor(() => expect(deliver).toBeDefined());
+        const rendersBeforeChunk = renderCount;
+
+        act(() => {
+            deliver?.({
+                timestamp: 1_000,
+                workflow_run_id: 'run-1',
+                type: AgentMessageType.STREAMING_CHUNK,
+                message: 'hello',
+                workstream_id: 'main',
+                details: { streaming_id: 's-1', is_final: false },
+            });
+            while (rafCallbacks.length > 0) rafCallbacks.shift()?.(performance.now());
+        });
+
+        expect(result.current.streamingMessages.get('s-1')?.text).toBe('hello');
+        expect(result.current.debugChunkFlash).toBe(false);
+        // Only the single streamingMessages state update (no extra debugChunkFlash timeout flip).
+        expect(renderCount - rendersBeforeChunk).toBe(1);
     });
 });

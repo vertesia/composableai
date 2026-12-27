@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useBrowserFileUrl } from './useBrowserFileUrl.js';
+import { BrowserFileScope, useBrowserFileUrl } from './useBrowserFileUrl.js';
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -39,5 +39,50 @@ describe('useBrowserFileUrl', () => {
         const resolved = result.current({ url: '/ticket', authentication_required: true });
         unmount();
         await expect(resolved).rejects.toMatchObject({ name: 'AbortError' });
+    });
+});
+
+describe('BrowserFileScope', () => {
+    it('returns a signed URL without fetching it', async () => {
+        const files = { fetchDownloadUrl: vi.fn() };
+        const scope = new BrowserFileScope(files);
+        await expect(scope.resolve({ url: 'https://storage.example/signed' })).resolves.toBe(
+            'https://storage.example/signed',
+        );
+        expect(files.fetchDownloadUrl).not.toHaveBeenCalled();
+    });
+
+    it('releases every file it downloaded when disposed', async () => {
+        let created = 0;
+        const revoke = vi.fn();
+        vi.stubGlobal(
+            'URL',
+            Object.assign(class extends URL {}, {
+                createObjectURL: () => `blob:${++created}`,
+                revokeObjectURL: revoke,
+            }),
+        );
+        const files = { fetchDownloadUrl: vi.fn(async () => new Response('image')) };
+        const scope = new BrowserFileScope(files);
+        await scope.resolve({ url: '/ticket-1', authentication_required: true });
+        await scope.resolve({ url: '/ticket-2', authentication_required: true });
+        expect(revoke).not.toHaveBeenCalled();
+
+        scope.dispose();
+        expect(revoke.mock.calls).toEqual([['blob:1'], ['blob:2']]);
+    });
+
+    it('drops a download that arrives after it was disposed', async () => {
+        const create = vi.fn();
+        vi.stubGlobal(
+            'URL',
+            Object.assign(class extends URL {}, { createObjectURL: create, revokeObjectURL: vi.fn() }),
+        );
+        const files = { fetchDownloadUrl: vi.fn().mockResolvedValue(new Response('image')) };
+        const scope = new BrowserFileScope(files);
+        const resolved = scope.resolve({ url: '/ticket', authentication_required: true });
+        scope.dispose();
+        await expect(resolved).rejects.toMatchObject({ name: 'AbortError' });
+        expect(create).not.toHaveBeenCalled();
     });
 });

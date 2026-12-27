@@ -11,14 +11,15 @@ import {
     type CreateAgentRunPayload,
     type CreateProcessRunPayload,
     type InteractionExecutionConfiguration,
+    isEndedAgentRunStatus,
     lastAgentActivity,
     PROCESS_DEFINITION_FORMAT_VERSION,
     type ProcessDefinitionBody,
     type ProcessRun,
     type ProcessRunConfig,
     type ProcessRunType,
-    readAgentConversationState,
     type Task,
+    trackAgentConversation,
     type UserInputSignal,
 } from '@vertesia/common';
 import chalk from 'chalk';
@@ -479,7 +480,7 @@ async function replyToAgentRun(program: Command, runId: string, message: string 
     const result = await followConversation(client.agents, runId, {
         since,
         // Read so that a message to a run paused on its budget is seen to wait with it rather than start its work.
-        state: readAgentConversationState(earlier, 'running'),
+        conversation: trackAgentConversation(earlier),
         sent: { clientMessageId: payload.client_message_id as string, text },
         deadline: Date.now() + waitSeconds * 1000,
         onEntry: (entry) => {
@@ -545,14 +546,15 @@ async function printConversation(program: Command, runId: string, options: Messa
         if (!entries.length) console.log(since === undefined ? 'No messages yet.' : 'No new messages.');
         for (const entry of entries) console.log(formatConversationEntry(entry));
     }
-    let state = readAgentConversationState(messages, run.status);
+    const conversation = trackAgentConversation(messages);
+    let state = isEndedAgentRunStatus(run.status) ? 'ended' : conversation.state;
     let runStatus: string = run.status;
     let cursor = latestTimestamp(messages) ?? since;
     let activity = lastAgentActivity(messages);
     if (state === 'working' && waitSeconds > 0) {
         const result = await followConversation(client.agents, runId, {
             since: cursor,
-            state,
+            conversation,
             deadline: Date.now() + waitSeconds * 1000,
             onEntry: (entry) => {
                 entries.push(entry);

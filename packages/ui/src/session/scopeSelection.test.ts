@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LastSelectedAccountId_KEY, LastSelectedProjectId_KEY } from './constants';
 import {
+    claimScopeSelections,
     forgetRejectedScopeSelection,
     forgetTabScopeSelection,
     readScopeSelection,
@@ -78,5 +79,59 @@ describe('scope selection', () => {
         forgetRejectedScopeSelection('account-1', 'project-b');
 
         expect(readScopeSelection()).toEqual({ accountId: 'account-1', projectId: 'project-a' });
+    });
+
+    describe('per user', () => {
+        it('keeps a selection for the user who made it', () => {
+            claimScopeSelections('user-1');
+            rememberScopeSelection('account-1', 'project-a');
+            claimScopeSelections('user-1');
+
+            expect(readScopeSelection()).toEqual({ accountId: 'account-1', projectId: 'project-a' });
+        });
+
+        it("drops every selection of another user, from this tab and from the browser's defaults", () => {
+            claimScopeSelections('user-1');
+            selectInOtherTab('account-2', 'project-c');
+            rememberScopeSelection('account-1', 'project-a');
+            localStorage.setItem('unrelated', 'kept');
+            claimScopeSelections('user-2');
+
+            expect(readScopeSelection()).toEqual({ accountId: undefined, projectId: undefined });
+            expect(readScopeSelection('account-2')).toEqual({ accountId: 'account-2', projectId: undefined });
+            expect(localStorage.getItem('unrelated')).toBe('kept');
+        });
+
+        it("reads the new user's selection in a tab that another user left open", () => {
+            claimScopeSelections('user-1');
+            rememberScopeSelection('account-1', 'project-a');
+            // user-2 signed in and chose a project in another tab.
+            localStorage.setItem('composableai.lastSelectedUser', 'user-2');
+            selectInOtherTab('account-2', 'project-c');
+            claimScopeSelections('user-2');
+
+            expect(readScopeSelection()).toEqual({ accountId: 'account-2', projectId: 'project-c' });
+        });
+
+        it("leaves the new user's defaults alone in a tab that another user left open", () => {
+            claimScopeSelections('user-1');
+            // user-2 signed in and chose a project in another tab.
+            localStorage.setItem('composableai.lastSelectedUser', 'user-2');
+            selectInOtherTab('account-1', 'project-c');
+            rememberScopeSelection('account-1', 'project-a');
+            expect(readScopeSelection()).toEqual({ accountId: 'account-1', projectId: 'project-a' });
+
+            claimScopeSelections('user-2');
+            expect(readScopeSelection()).toEqual({ accountId: 'account-1', projectId: 'project-c' });
+        });
+
+        it('gives a selection stored before users were recorded to the first user who signs in', () => {
+            selectInOtherTab('account-1', 'project-a');
+            claimScopeSelections('user-1');
+            expect(readScopeSelection()).toEqual({ accountId: 'account-1', projectId: 'project-a' });
+
+            claimScopeSelections('user-2');
+            expect(readScopeSelection()).toEqual({ accountId: undefined, projectId: undefined });
+        });
     });
 });

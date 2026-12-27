@@ -1,7 +1,7 @@
 import type { AgentResourceReference } from '@vertesia/common';
 import { Button, cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ResourceChipList } from './ResourceChip';
 
 const COLLAPSE_THRESHOLD = 5;
@@ -17,7 +17,7 @@ interface ResourceChangeSummaryProps {
  * as deep-linkable chips. Rendered once the turn is complete, from structured tool metadata rather
  * than parsed prose. Collapses to the first few entries with a "view all" toggle when long.
  */
-export function ResourceChangeSummary({ resources, workflowRunId, className }: ResourceChangeSummaryProps) {
+function ResourceChangeSummaryComponent({ resources, workflowRunId, className }: ResourceChangeSummaryProps) {
     const { t } = useUITranslation();
     const [expanded, setExpanded] = useState(false);
 
@@ -38,3 +38,5 @@ export function ResourceChangeSummary({ resources, workflowRunId, className }: R
         </div>
     );
 }
+
+export const ResourceChangeSummary = memo(ResourceChangeSummaryComponent);

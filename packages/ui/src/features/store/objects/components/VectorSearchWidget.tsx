@@ -29,7 +29,7 @@ interface VectorSearchWidgetProps {
     scope?: ReactNode;
 }
 
-const embeddingTypes = Object.values(SupportedEmbeddingTypes);
+const embeddingTypes: SupportedEmbeddingTypes[] = [SupportedEmbeddingTypes.text, SupportedEmbeddingTypes.image];
 
 /**
  * The search field of the objects, in their content (by words, meaning, images, properties), set on its gear

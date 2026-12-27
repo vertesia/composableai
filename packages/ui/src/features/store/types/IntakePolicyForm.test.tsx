@@ -94,8 +94,9 @@ const profile = {
     created_at: '2026-10-31',
     updated_at: '2026-10-31',
 };
+
 function Form({
-    section = 'media',
+    section = 'output',
     initial = {},
     readonly = false,
     error = false,
@@ -125,7 +126,7 @@ function Form({
                             published: true,
                             tags: ['stable'],
                         },
-                        { type: 'sys', id: 'sys:AnalyzeImage', name: 'AnalyzeImage', title: 'Code analyzer', tags: [] },
+                        { type: 'sys', id: 'sys:AnalyzeAudio', name: 'AnalyzeAudio', title: 'Code analyzer', tags: [] },
                     ],
                 }}
             />
@@ -134,11 +135,57 @@ function Form({
     );
 }
 
-describe('intake policy profile forms', () => {
-    it('writes each media profile and keeps the selected interaction', async () => {
+describe('Opton-first intake policy form', () => {
+    it('configures Opton tier, sovereign mode, and IDP grounding toggle in the processing tab', async () => {
         const user = userEvent.setup();
-        render(<Form initial={{ media_analysis: { image: { interaction: 'Extractor@stable' } } }} />);
-        for (const label of ['Image analysis', 'Audio analysis', 'Video analysis']) {
+        render(<Form section="processing" />);
+
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Opton tier' }), 'plus');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Sovereign mode' }), 'enabled');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Grounding & confidence' }), 'enabled');
+
+        expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({
+            opton: { tier: 'plus', sovereign: true },
+            extraction: { grounding: { enabled: true } },
+        });
+    });
+
+    it('keeps advanced conversion profile & ad-hoc routing inside the collapsible Advanced drawer', async () => {
+        const user = userEvent.setup();
+        render(<Form section="processing" />);
+
+        expect(screen.queryByRole('combobox', { name: 'Conversion model: Inference profile' })).toBeNull();
+        await user.click(screen.getByRole('button', { name: /Advanced settings/i }));
+
+        const select = screen.getByRole('combobox', { name: 'Conversion model: Inference profile' });
+        await user.selectOptions(select, profile.id);
+        expect(screen.queryByLabelText('Environment')).toBeNull();
+        await user.selectOptions(select, '__bypass__');
+        expect(
+            JSON.parse(screen.getByTestId('policy').textContent ?? '{}').text_conversion.config.inference_profile,
+        ).toBeNull();
+
+        const environment = screen.getByLabelText('Environment') as HTMLInputElement;
+        const model = screen.getByLabelText('Model') as HTMLInputElement;
+        expect(environment.disabled).toBe(false);
+        expect(model.disabled).toBe(true);
+        await user.type(environment, 'custom-env');
+        expect(model.disabled).toBe(false);
+        await user.type(model, 'custom-model');
+        expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').text_conversion.config).toEqual({
+            inference_profile: null,
+            environment: 'custom-env',
+            model: 'custom-model',
+        });
+
+        await user.selectOptions(select, '__inherit__');
+        expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({});
+    });
+
+    it('writes audio/video media profiles and preserves legacy image override when present', async () => {
+        const user = userEvent.setup();
+        render(<Form section="output" initial={{ media_analysis: { image: { interaction: 'Extractor@stable' } } }} />);
+        for (const label of ['Audio analysis', 'Video analysis', 'Image analysis']) {
             await user.selectOptions(screen.getByRole('combobox', { name: `${label}: Inference profile` }), profile.id);
         }
         expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({
@@ -149,116 +196,37 @@ describe('intake policy profile forms', () => {
             },
         });
     });
-    it('supports conversion profile selection, explicit bypass and returning to inheritance', async () => {
-        const user = userEvent.setup();
-        render(<Form section="conversion" />);
-        const select = screen.getByRole('combobox', { name: 'Model: Inference profile' });
-        await user.selectOptions(select, profile.id);
-        expect(screen.queryByLabelText('Environment')).toBeNull();
-        await user.selectOptions(select, '__bypass__');
-        expect(
-            JSON.parse(screen.getByTestId('policy').textContent ?? '{}').text_conversion.config.inference_profile,
-        ).toBeNull();
-        await user.selectOptions(select, '__inherit__');
-        expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({});
-    });
+
     it('preserves unavailable profile references and disables controls when readonly', () => {
         const existing = 'c'.repeat(24);
         render(
             <Form
+                section="output"
                 readonly
                 error
-                initial={{ media_analysis: { image: { config: { inference_profile: existing } } } }}
+                initial={{ media_analysis: { audio: { config: { inference_profile: existing } } } }}
             />,
         );
         expect(
-            (screen.getByRole('combobox', { name: 'Image analysis: Inference profile' }) as HTMLSelectElement).value,
+            (screen.getByRole('combobox', { name: 'Audio analysis: Inference profile' }) as HTMLSelectElement).value,
         ).toBe(existing);
         expect(
-            (screen.getByRole('combobox', { name: 'Image analysis: Inference profile' }) as HTMLSelectElement).disabled,
+            (screen.getByRole('combobox', { name: 'Audio analysis: Inference profile' }) as HTMLSelectElement).disabled,
         ).toBe(true);
-        expect(screen.getAllByText(/Profiles could not be loaded/)).toHaveLength(3);
+        expect(screen.getAllByText(/Profiles could not be loaded/)).toHaveLength(2);
     });
-});
 
-it('locks inherited routing and enables manual routing only for Ad hoc', async () => {
-    const user = userEvent.setup();
-    render(<Form section="conversion" />);
-    const select = screen.getByRole('combobox', { name: 'Model: Inference profile' });
-    expect(screen.queryByLabelText('Environment')).toBeNull();
-    expect(screen.queryByLabelText('Model')).toBeNull();
-    await user.selectOptions(select, screen.getByRole('option', { name: 'Ad hoc' }));
-    const environment = screen.getByLabelText('Environment') as HTMLInputElement;
-    const model = screen.getByLabelText('Model') as HTMLInputElement;
-    expect(environment.disabled).toBe(false);
-    expect(model.disabled).toBe(true);
-    await user.type(environment, 'custom-env');
-    expect(model.disabled).toBe(false);
-    await user.type(model, 'custom-model');
-    expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').text_conversion.config).toEqual({
-        inference_profile: null,
-        environment: 'custom-env',
-        model: 'custom-model',
+    it('selects code and versioned database interactions for audio/video analysis', async () => {
+        const user = userEvent.setup();
+        render(<Form section="output" />);
+        const select = screen.getByRole('combobox', { name: 'Audio analysis: Interaction' });
+        await user.selectOptions(select, 'sys:AnalyzeAudio');
+        expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').media_analysis.audio.interaction).toBe(
+            'sys:AnalyzeAudio',
+        );
+        await user.selectOptions(select, 'Analyzer@2');
+        expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').media_analysis.audio.interaction).toBe(
+            'Analyzer@2',
+        );
     });
-    await user.selectOptions(select, '__inherit__');
-    expect(screen.queryByLabelText('Environment')).toBeNull();
-    expect(screen.queryByLabelText('Model')).toBeNull();
-    expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({});
-});
-
-it('recognizes existing manual routing as Ad hoc without rewriting the policy', async () => {
-    const initial = {
-        media_analysis: {
-            image: {
-                interaction: 'Extractor@stable',
-                config: { environment: 'env', model: 'model', do_validate: true },
-            },
-        },
-    };
-    render(<Form initial={initial} />);
-    const select = screen.getByRole('combobox', { name: 'Image analysis: Inference profile' });
-    expect((select as HTMLSelectElement).value).toBe('__bypass__');
-    expect((screen.getAllByLabelText('Environment')[0] as HTMLInputElement).disabled).toBe(false);
-    expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual(initial);
-    await userEvent.setup().selectOptions(select, '__inherit__');
-    expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({
-        media_analysis: {
-            image: {
-                interaction: 'Extractor@stable',
-                config: { do_validate: true },
-            },
-        },
-    });
-});
-
-it('edits and clears media interactions independently of profile configuration', async () => {
-    const user = userEvent.setup();
-    render(<Form initial={{ media_analysis: { image: { config: { inference_profile: profile.id } } } }} />);
-    for (const label of ['Image analysis', 'Audio analysis', 'Video analysis']) {
-        await user.selectOptions(screen.getByRole('combobox', { name: `${label}: Interaction` }), 'Analyzer@stable');
-    }
-    const result = () => JSON.parse(screen.getByTestId('policy').textContent ?? '{}');
-    expect(result()).toEqual({
-        media_analysis: {
-            image: { interaction: 'Analyzer@stable', config: { inference_profile: profile.id } },
-            audio: { interaction: 'Analyzer@stable' },
-            video: { interaction: 'Analyzer@stable' },
-        },
-    });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Image analysis: Interaction' }), '__inherit__');
-    expect(result().media_analysis.image).toEqual({ config: { inference_profile: profile.id } });
-});
-
-it('selects code and versioned database interactions using executable references', async () => {
-    const user = userEvent.setup();
-    render(<Form />);
-    const select = screen.getByRole('combobox', { name: 'Image analysis: Interaction' });
-    await user.selectOptions(select, 'sys:AnalyzeImage');
-    expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').media_analysis.image.interaction).toBe(
-        'sys:AnalyzeImage',
-    );
-    await user.selectOptions(select, 'Analyzer@2');
-    expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').media_analysis.image.interaction).toBe(
-        'Analyzer@2',
-    );
 });

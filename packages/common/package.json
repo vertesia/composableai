@@ -35,6 +35,14 @@
             "types": "./lib/api-contract/index.d.ts",
             "default": "./lib/api-contract/index.js"
         },
+        "./api-contract/runtime": {
+            "types": "./lib/api-contract/runtime.d.ts",
+            "default": "./lib/api-contract/runtime.js"
+        },
+        "./api-contract/standalone": {
+            "types": "./lib/api-contract/standalone.d.ts",
+            "default": "./lib/api-contract/standalone.js"
+        },
         "./wire-types": {
             "types": "./lib/wire-types.generated.d.ts",
             "default": "./lib/wire-types.generated.js"

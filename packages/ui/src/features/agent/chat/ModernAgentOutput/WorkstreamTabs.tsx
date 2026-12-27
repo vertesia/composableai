@@ -1,7 +1,8 @@
 import type { AgentMessage } from '@vertesia/common';
 import { cn, DropdownMenuItem, OverflowMoreMenu, useOverflowTabs } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
-import { CheckCircle, ChevronDown, Clock } from 'lucide-react';
+import { CheckCircle, ChevronDown, CircleHelp, Clock, XCircle } from 'lucide-react';
+import { isActiveWorkstreamStatus, type WorkstreamStatus } from '../workstreams.js';
 import { getWorkstreamId } from './utils';
 
 interface WorkstreamTabsProps {
@@ -9,7 +10,7 @@ interface WorkstreamTabsProps {
     activeWorkstream: string;
     onSelectWorkstream: (id: string) => void;
     count?: Map<string, number>; // Optional count of messages per workstream
-    completionStatus?: Map<string, boolean>; // Optional completion status per workstream
+    statuses?: Map<string, WorkstreamStatus>; // Optional status per workstream
 }
 
 // Tab-item styling for the header workstream bar: filled `bg-info` active pill with
@@ -26,6 +27,13 @@ function truncateName(name: string) {
 
 type WorkstreamEntry = [id: string, name: string];
 
+function WorkstreamStatusIcon({ status = 'running' }: { status?: WorkstreamStatus }) {
+    if (isActiveWorkstreamStatus(status)) return <Clock className="size-3 text-attention" />;
+    if (status === 'completed') return <CheckCircle className="size-3 text-success" />;
+    if (status === 'unconfirmed') return <CircleHelp className="size-3 text-muted" />;
+    return <XCircle className="size-3 text-destructive" />;
+}
+
 interface WorkstreamMoreMenuProps {
     /** The overflowed workstream entries to list inside the menu. */
     items: WorkstreamEntry[];
@@ -35,19 +43,11 @@ interface WorkstreamMoreMenuProps {
     /** Whether the active workstream is one of the overflowed entries. */
     active: boolean;
     count?: Map<string, number>;
-    completionStatus?: Map<string, boolean>;
+    statuses?: Map<string, WorkstreamStatus>;
 }
 
 /** Trailing "More" dropdown of overflowed workstream tabs; opens on hover, click, or keyboard. */
-function WorkstreamMoreMenu({
-    items,
-    current,
-    onSelect,
-    label,
-    active,
-    count,
-    completionStatus,
-}: WorkstreamMoreMenuProps) {
+function WorkstreamMoreMenu({ items, current, onSelect, label, active, count, statuses }: WorkstreamMoreMenuProps) {
     return (
         <OverflowMoreMenu
             label={label}
@@ -68,13 +68,7 @@ function WorkstreamMoreMenu({
                                 <span className="inline-flex items-center justify-center rounded-full bg-muted px-1.5 text-[10px] text-muted">
                                     {count?.get(id)}
                                 </span>
-                                {completionStatus &&
-                                    id !== 'all' &&
-                                    (completionStatus.get(id) ? (
-                                        <CheckCircle className="size-3 text-success" />
-                                    ) : (
-                                        <Clock className="size-3 text-attention" />
-                                    ))}
+                                {statuses && id !== 'all' && <WorkstreamStatusIcon status={statuses.get(id)} />}
                             </span>
                         )}
                     </DropdownMenuItem>
@@ -89,7 +83,7 @@ interface WorkstreamOverflowBarProps {
     activeWorkstream: string;
     onSelectWorkstream: (id: string) => void;
     count?: Map<string, number>;
-    completionStatus?: Map<string, boolean>;
+    statuses?: Map<string, WorkstreamStatus>;
 }
 
 /**
@@ -102,7 +96,7 @@ function WorkstreamOverflowBar({
     activeWorkstream,
     onSelectWorkstream,
     count,
-    completionStatus,
+    statuses,
 }: WorkstreamOverflowBarProps) {
     const { t } = useUITranslation();
     const { containerRef, setItemRef, setMoreRef, visible, overflow, activeInOverflow } = useOverflowTabs(
@@ -129,13 +123,7 @@ function WorkstreamOverflowBar({
                             {count?.get(id)}
                         </span>
                         {/* Show completion status indicator if we have it and it's not 'all' */}
-                        {completionStatus &&
-                            id !== 'all' &&
-                            (completionStatus.get(id) ? (
-                                <CheckCircle className="size-3 text-success" />
-                            ) : (
-                                <Clock className="size-3 text-attention" />
-                            ))}
+                        {statuses && id !== 'all' && <WorkstreamStatusIcon status={statuses.get(id)} />}
                     </span>
                 )}
             </>
@@ -191,7 +179,7 @@ function WorkstreamOverflowBar({
                         label={moreLabel}
                         active={activeInOverflow}
                         count={count}
-                        completionStatus={completionStatus}
+                        statuses={statuses}
                     />
                 )}
             </div>
@@ -207,7 +195,7 @@ export default function WorkstreamTabs({
     activeWorkstream,
     onSelectWorkstream,
     count,
-    completionStatus,
+    statuses,
 }: WorkstreamTabsProps) {
     const { t } = useUITranslation();
     // Create a new map with just the core workstreams
@@ -250,7 +238,7 @@ export default function WorkstreamTabs({
             activeWorkstream={activeWorkstream}
             onSelectWorkstream={onSelectWorkstream}
             count={count}
-            completionStatus={completionStatus}
+            statuses={statuses}
         />
     );
 }

@@ -46,6 +46,10 @@ export const SearchEvidencePayloadSchema = z
             .max(100)
             .optional()
             .meta({ description: 'Number of blocks to return, best first. Default 20.' }),
+        pages: z.array(z.number().int().min(1)).min(1).max(50).optional().meta({
+            description:
+                'Optional 1-based page numbers to focus on (for example from search matched_locations). Omit to search all pages.',
+        }),
     })
     .meta({ id: 'SearchEvidencePayload' });
 

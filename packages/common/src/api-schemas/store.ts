@@ -154,114 +154,108 @@ export interface InteractionExecutionConfigurationSchemaType
 export const InteractionExecutionConfigurationSchema: InteractionExecutionConfigurationSchemaType =
     interactionExecutionConfigurationSchema;
 
+const optonIntakeTierSchema = z.enum(['auto', 'eco', 'standard', 'plus', 'mini', 'small']);
+
 export const ContentTypeExtractionGroundingReviewPolicySchema = z
     .strictObject({
-        enabled: z
-            .boolean()
-            .optional()
-            .meta({ description: 'Set false to disable an inherited grounding review pass for this type.' }),
-        config: InteractionExecutionConfigurationSchema.optional().meta({
-            description: 'Model execution configuration for the review interaction.',
+        enabled: z.boolean().optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy review switch (ignored by Opton IDP, which verifies on its own).',
         }),
-        threshold: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .meta({ description: 'Hardness score at or above which review runs. Defaults to hardness_threshold.' }),
-        coverage_threshold: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .meta({
-                description:
-                    "Review also runs when any page's citation coverage falls below this floor (evidence of " +
-                    'missed content). Default 0.2.',
-            }),
-        force: z.boolean().optional().meta({ description: 'Run review regardless of hardness.' }),
+        config: InteractionExecutionConfigurationSchema.optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy review model configuration (ignored by Opton IDP).',
+        }),
+        threshold: z.number().min(0).max(1).optional().meta({
+            deprecated: true,
+            description:
+                'Deprecated. Legacy hardness threshold (ignored by Opton IDP; use grounding.confidence_threshold).',
+        }),
+        coverage_threshold: z.number().min(0).max(1).optional().meta({
+            deprecated: true,
+            description:
+                'Deprecated. Legacy page citation coverage floor (ignored by Opton IDP; use grounding.confidence_threshold).',
+        }),
+        force: z.boolean().optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Run legacy review regardless of hardness.',
+        }),
     })
     .meta({ id: 'ContentTypeExtractionGroundingReviewPolicy' });
 
 export const ContentTypeExtractionGroundingPolicySchema = z
     .strictObject({
-        enabled: z
-            .boolean()
-            .optional()
-            .meta({ description: 'Enable PDF block-level citation grounding for property extraction.' }),
-        interaction: z
-            .string()
-            .optional()
-            .meta({ description: 'Grounded extraction interaction. Defaults to the system grounded extractor.' }),
+        enabled: z.boolean().optional().meta({
+            description: 'Enable Opton IDP citation grounding and per-field confidence for property extraction.',
+        }),
+        tier: optonIntakeTierSchema.optional().meta({
+            description:
+                'Opton tier override for grounded IDP extraction (inherits top-level policy opton.tier when omitted).',
+        }),
+        sovereign: z.boolean().optional().meta({
+            description:
+                'Require sovereign in-region execution for Opton IDP extraction (inherits top-level policy opton.sovereign when omitted).',
+        }),
+        confidence_threshold: z.number().min(0).max(1).optional().meta({
+            description:
+                'Per-field calibrated confidence floor (0..1, default 0.8). Any required or non-null field below this threshold sets the document verdict to needs_review.',
+        }),
+        interaction: z.string().optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy grounded extraction interaction (ignored by Opton IDP).',
+        }),
         max_pages: z.int32().min(1).optional().meta({ description: 'Maximum pages to process.' }),
-        force_ocr: z.boolean().optional().meta({ description: 'Run OCR on every page even when a text layer exists.' }),
-        use_vision: z
-            .boolean()
-            .optional()
-            .meta({ description: 'Attach instrumented page images to the grounded extraction prompt.' }),
-        raster_mode: z
-            .enum(['vision', 'ocr'])
-            .optional()
-            .meta({
-                description:
-                    'How to read pages with no digital text layer (scans / image-only pages). ' +
-                    "'vision' (default): read them off the page image and skip OCR. 'ocr': legacy path — OCR " +
-                    'those pages and block-ground on the (lossy) OCR text.',
-            }),
-        grid_cell_pt: z
-            .number()
-            .min(1)
-            .optional()
-            .meta({
-                description:
-                    'A1 locate-grid cell size in PDF points for vision pages. Smaller = finer grid (more cells, ' +
-                    'tighter boxes) but can trip weaker models into over-reading; tune per the model in `config`. ' +
-                    'Default 15.',
-            }),
-        omit_block_boxes: z
-            .boolean()
-            .optional()
-            .meta({
-                description:
-                    'Drop block bounding boxes from the extraction prompt. Only sound with use_vision (layout ' +
-                    'comes from the image).',
-            }),
-        window_pages: z
-            .int32()
-            .min(1)
-            .optional()
-            .meta({ description: 'Maximum pages per grounded extraction call before windowing.' }),
+        force_ocr: z.boolean().optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy OCR override (Opton auto-detects digital vs scanned pages).',
+        }),
+        use_vision: z.boolean().optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy vision prompt flag (Opton is vision-first by default).',
+        }),
+        raster_mode: z.enum(['vision', 'ocr']).optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy scan handling mode (Opton grounds scans natively).',
+        }),
+        grid_cell_pt: z.number().min(1).optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy A1 locate-grid cell size in PDF points.',
+        }),
+        omit_block_boxes: z.boolean().optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy block-box prompt flag.',
+        }),
+        window_pages: z.int32().min(1).optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy windowed extraction size.',
+        }),
         update_properties: z
             .boolean()
             .optional()
             .meta({ description: 'Update object properties with grounded extraction data. Default true.' }),
         config: InteractionExecutionConfigurationSchema.optional().meta({
-            description: 'Model execution configuration for the main grounded extraction interaction.',
+            deprecated: true,
+            description: 'Deprecated for Opton IDP. Model execution configuration for legacy grounded extraction.',
         }),
         hard_config: InteractionExecutionConfigurationSchema.optional().meta({
-            description: 'Model execution configuration used for hard-to-read content.',
+            deprecated: true,
+            description: 'Deprecated for Opton IDP. Legacy escalation model configuration for hard-to-read content.',
         }),
-        hardness_threshold: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .meta({ description: 'Hardness score at or above which hard_config is used. Default 0.5.' }),
-        min_citation_density: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .meta({
-                description:
-                    'Minimum citations-per-leaf-value ratio; completions below it retry with escalation. ' +
-                    'Default 0.3.',
-            }),
+        hardness_threshold: z.number().min(0).max(1).optional().meta({
+            deprecated: true,
+            description: 'Deprecated for Opton IDP. Legacy hardness threshold for hard_config escalation.',
+        }),
+        min_citation_density: z.number().min(0).max(1).optional().meta({
+            deprecated: true,
+            description: 'Deprecated. Legacy citation density floor (unused by Opton IDP).',
+        }),
         refresh_ocr: z.boolean().optional().meta({
-            description: 'Re-run OCR instead of restoring durable OCR artifacts (stale pipeline output).',
+            deprecated: true,
+            description: 'Deprecated. Legacy OCR cache bypass flag.',
         }),
         review: ContentTypeExtractionGroundingReviewPolicySchema.optional().meta({
-            description: 'Optional post-extraction review pass.',
+            deprecated: true,
+            description: 'Deprecated. Legacy post-extraction review pass (ignored by Opton IDP).',
         }),
     })
     .meta({ id: 'ContentTypeExtractionGroundingPolicy' });
@@ -282,8 +276,9 @@ export const EmbeddingTypeEnabledMapSchema = z
                 'Generate image embeddings when applicable. False disables this step; true still requires image embeddings to be enabled in the project.',
         }),
         properties: z.boolean().optional().meta({
+            deprecated: true,
             description:
-                'Generate embeddings from extracted properties. False disables this step; true still requires property embeddings to be enabled in the project.',
+                'Deprecated. Separate property embeddings are retired; non-null properties are embedded inside the Document Identity text vector.',
         }),
     })
     .meta({ id: 'EmbeddingTypeEnabledMap' });
@@ -324,6 +319,21 @@ export const IntakeMediaAnalysisOverridesSchema = z
 
 const contentTypeIntakePolicySchema = z
     .strictObject({
+        opton: z
+            .strictObject({
+                tier: optonIntakeTierSchema.optional().meta({
+                    description:
+                        'Opton processing tier governing document transcription and grounded IDP extraction (auto, eco, standard, plus). Omit to inherit the next policy layer or deployment default.',
+                }),
+                sovereign: z.boolean().optional().meta({
+                    description:
+                        'Require sovereign in-region execution for Opton transcription and IDP extraction, with no fallback outside the region.',
+                }),
+            })
+            .optional()
+            .meta({
+                description: 'Opton engine settings shared by document transcription and grounded IDP extraction.',
+            }),
         media_analysis: IntakeMediaAnalysisOverridesSchema.optional().meta({
             description:
                 'Media analysis defaults. Subscription settings override the content type, which overrides project defaults.',
@@ -386,8 +396,9 @@ const contentTypeIntakePolicySchema = z
                             .optional()
                             .meta({ description: 'Interaction ID or qualified name to use when method is custom.' }),
                         agent: z.string().optional().meta({
+                            deprecated: true,
                             description:
-                                'Reserved custom-agent conversion target. Standard Intake currently supports custom.interaction only.',
+                                'Deprecated. Reserved custom-agent conversion target (not implemented; use custom.interaction).',
                         }),
                     })
                     .optional()
@@ -547,11 +558,13 @@ const contentTypeIntakePolicySchema = z
                     })
                     .optional()
                     .meta({
+                        deprecated: true,
                         description:
-                            'Reserved verification configuration. Standard Intake currently implements grounding.review instead of this pass.',
+                            'Deprecated. Reserved verification configuration (not executed by Standard Intake; use Opton IDP grounding.confidence_threshold).',
                     }),
                 grounding: ContentTypeExtractionGroundingPolicySchema.optional().meta({
-                    description: 'Controls PDF block-level citation grounding with annotated proof output.',
+                    description:
+                        'Extracts with Opton IDP: every value gets its place in the document and a confidence, and the document a verdict.',
                 }),
             })
             .optional()
