@@ -3045,6 +3045,47 @@ interface Checks {
         W.OAuthProviderTokenRequest,
         z.infer<typeof import('./api-schemas/oauth.js').OAuthProviderTokenRequestSchema>
     >;
+    OntologyMode: Same<W.OntologyMode, z.infer<typeof import('./api-schemas/ontology.js').OntologyModeSchema>>;
+    SensitivityLevelDefinition: Same<
+        W.SensitivityLevelDefinition,
+        z.infer<typeof import('./api-schemas/ontology.js').SensitivityLevelDefinitionSchema>
+    >;
+    CompartmentDefinition: Same<
+        W.CompartmentDefinition,
+        z.infer<typeof import('./api-schemas/ontology.js').CompartmentDefinitionSchema>
+    >;
+    OntologyKnownValue: Same<
+        W.OntologyKnownValue,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValueSchema>
+    >;
+    OntologyFieldKnownValues: Same<
+        W.OntologyFieldKnownValues,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyFieldKnownValuesSchema>
+    >;
+    OntologyKnownValuesQuery: Same<
+        W.OntologyKnownValuesQuery,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesQuerySchema>
+    >;
+    OntologyKnownValuesResponse: Same<
+        W.OntologyKnownValuesResponse,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesResponseSchema>
+    >;
+    OntologyDocumentCounts: Same<
+        W.OntologyDocumentCounts,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyDocumentCountsSchema>
+    >;
+    OntologySummaryType: Same<
+        W.OntologySummaryType,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryTypeSchema>
+    >;
+    OntologySummaryClassification: Same<
+        W.OntologySummaryClassification,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryClassificationSchema>
+    >;
+    OntologySummaryResponse: Same<
+        W.OntologySummaryResponse,
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
+    >;
     SortOrder: Same<W.SortOrder, z.infer<typeof import('./api-schemas/interaction.js').SortOrderSchema>>;
     SortOption: Same<W.SortOption, z.infer<typeof import('./api-schemas/interaction.js').SortOptionSchema>>;
     RunSearchPayload: Same<
@@ -12952,6 +12993,50 @@ interface Checks {
         W.ApiComponentTypes['WorkflowUsageStanding'],
         z.infer<typeof import('./api-schemas/workflow-usage.js').WorkflowUsageStandingSchema>
     >;
+    'component:OntologyMode': Same<
+        W.ApiComponentTypes['OntologyMode'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyModeSchema>
+    >;
+    'component:SensitivityLevelDefinition': Same<
+        W.ApiComponentTypes['SensitivityLevelDefinition'],
+        z.infer<typeof import('./api-schemas/ontology.js').SensitivityLevelDefinitionSchema>
+    >;
+    'component:CompartmentDefinition': Same<
+        W.ApiComponentTypes['CompartmentDefinition'],
+        z.infer<typeof import('./api-schemas/ontology.js').CompartmentDefinitionSchema>
+    >;
+    'component:OntologyKnownValue': Same<
+        W.ApiComponentTypes['OntologyKnownValue'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValueSchema>
+    >;
+    'component:OntologyFieldKnownValues': Same<
+        W.ApiComponentTypes['OntologyFieldKnownValues'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyFieldKnownValuesSchema>
+    >;
+    'component:OntologyKnownValuesQuery': Same<
+        W.ApiComponentTypes['OntologyKnownValuesQuery'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesQuerySchema>
+    >;
+    'component:OntologyKnownValuesResponse': Same<
+        W.ApiComponentTypes['OntologyKnownValuesResponse'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyKnownValuesResponseSchema>
+    >;
+    'component:OntologyDocumentCounts': Same<
+        W.ApiComponentTypes['OntologyDocumentCounts'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologyDocumentCountsSchema>
+    >;
+    'component:OntologySummaryType': Same<
+        W.ApiComponentTypes['OntologySummaryType'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryTypeSchema>
+    >;
+    'component:OntologySummaryClassification': Same<
+        W.ApiComponentTypes['OntologySummaryClassification'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryClassificationSchema>
+    >;
+    'component:OntologySummaryResponse': Same<
+        W.ApiComponentTypes['OntologySummaryResponse'],
+        z.infer<typeof import('./api-schemas/ontology.js').OntologySummaryResponseSchema>
+    >;
     // A group the registry parse missed would leave its components out of `ApiComponentTypes`.
     'component-names': Same<keyof W.ApiComponentTypes, ApiComponentName>;
 }
@@ -13779,6 +13864,17 @@ const checks: Checks = {
     OAuthProviderAccessTokenResponse: true,
     OAuthProviderExchangePayload: true,
     OAuthProviderTokenRequest: true,
+    OntologyMode: true,
+    SensitivityLevelDefinition: true,
+    CompartmentDefinition: true,
+    OntologyKnownValue: true,
+    OntologyFieldKnownValues: true,
+    OntologyKnownValuesQuery: true,
+    OntologyKnownValuesResponse: true,
+    OntologyDocumentCounts: true,
+    OntologySummaryType: true,
+    OntologySummaryClassification: true,
+    OntologySummaryResponse: true,
     SortOrder: true,
     SortOption: true,
     RunSearchPayload: true,
@@ -16338,11 +16434,22 @@ const checks: Checks = {
     'component:WorkflowUsageQuery': true,
     'component:WorkflowUsageClass': true,
     'component:WorkflowUsageStanding': true,
+    'component:OntologyMode': true,
+    'component:SensitivityLevelDefinition': true,
+    'component:CompartmentDefinition': true,
+    'component:OntologyKnownValue': true,
+    'component:OntologyFieldKnownValues': true,
+    'component:OntologyKnownValuesQuery': true,
+    'component:OntologyKnownValuesResponse': true,
+    'component:OntologyDocumentCounts': true,
+    'component:OntologySummaryType': true,
+    'component:OntologySummaryClassification': true,
+    'component:OntologySummaryResponse': true,
     'component-names': true,
 };
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3382);
+        expect(Object.keys(checks)).toHaveLength(3404);
     });
 });

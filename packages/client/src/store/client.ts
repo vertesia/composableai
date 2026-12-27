@@ -23,6 +23,7 @@ import { FilesApi } from './FilesApi.js';
 import { IndexingApi } from './IndexingApi.js';
 import { NotificationsApi } from './NotificationsApi.js';
 import { ObjectsApi } from './ObjectsApi.js';
+import { OntologyApi } from './OntologyApi.js';
 import { PendingAsksApi } from './PendingAsksApi.js';
 import { ProcessApi } from './ProcessApi.js';
 import { ProcessTestRunApi } from './ProcessTestRunApi.js';
@@ -144,6 +145,7 @@ export class ZenoClient extends VersionAwareFetchClient<ZenoClient> {
     agents = new AgentsApi(this);
     cost = new CostApi(this);
     objects = new ObjectsApi(this);
+    ontology = new OntologyApi(this);
     content = new ContentApi(this);
     types = new TypesApi(this);
     workflows = new WorkflowsApi(this);
