@@ -7034,6 +7034,70 @@ export type OAuthProviderExchangePayload = {
 export type OAuthProviderTokenRequest = {
     scope?: string | undefined;
 };
+export type OntologyMode = 'onboarding' | 'ongoing' | 'paused';
+export type SensitivityLevelDefinition = {
+    level: number;
+    key: string;
+    label: string;
+    description: string;
+};
+export type CompartmentDefinition = {
+    slug: string;
+    label: string;
+    description: string;
+    aliases?: string[] | undefined;
+};
+export type OntologyKnownValue = {
+    value: string;
+    count: number;
+};
+export type OntologyFieldKnownValues = {
+    field: string;
+    cardinality: number;
+    values: OntologyKnownValue[];
+};
+export type OntologyKnownValuesQuery = {
+    type_id?: string | undefined;
+    max_sensitivity?: number | undefined;
+    include_unclassified?: boolean | undefined;
+    compartments?: string[] | undefined;
+    exclude_compartments?: boolean | undefined;
+};
+export type OntologyKnownValuesResponse = {
+    type_id?: string | undefined;
+    type_name?: string | undefined;
+    max_sensitivity?: number | undefined;
+    document_count: number;
+    fields: OntologyFieldKnownValues[];
+    compartments: OntologyKnownValue[];
+    generated_at: string;
+};
+export type OntologyDocumentCounts = {
+    total: number;
+    untyped: number;
+    by_sensitivity: {
+        level?: number | undefined;
+        count: number;
+    }[];
+    compartments: OntologyKnownValue[];
+};
+export type OntologySummaryType = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    document_count: number;
+    known_values: OntologyFieldKnownValues[];
+};
+export type OntologySummaryClassification = {
+    sensitivity_levels: SensitivityLevelDefinition[];
+    compartments: CompartmentDefinition[];
+};
+export type OntologySummaryResponse = {
+    mode: OntologyMode;
+    documents: OntologyDocumentCounts;
+    types: OntologySummaryType[];
+    classification: OntologySummaryClassification;
+};
 export type SortOrder = 'asc' | 'desc';
 export type SortOption = {
     field: string;
@@ -15535,4 +15599,15 @@ export interface ApiComponentTypes {
     WorkflowUsageQuery: WorkflowUsageQuery;
     WorkflowUsageClass: WorkflowUsageClass;
     WorkflowUsageStanding: WorkflowUsageStanding;
+    OntologyMode: OntologyMode;
+    SensitivityLevelDefinition: SensitivityLevelDefinition;
+    CompartmentDefinition: CompartmentDefinition;
+    OntologyKnownValue: OntologyKnownValue;
+    OntologyFieldKnownValues: OntologyFieldKnownValues;
+    OntologyKnownValuesQuery: OntologyKnownValuesQuery;
+    OntologyKnownValuesResponse: OntologyKnownValuesResponse;
+    OntologyDocumentCounts: OntologyDocumentCounts;
+    OntologySummaryType: OntologySummaryType;
+    OntologySummaryClassification: OntologySummaryClassification;
+    OntologySummaryResponse: OntologySummaryResponse;
 }

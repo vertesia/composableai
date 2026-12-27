@@ -122,6 +122,7 @@ vi.mock('./ModernAgentOutput/MessageInput', () => ({
 
 vi.mock('./ModernAgentOutput/AllMessagesMixed', async () => {
     const { useAgentResourceResolver } = await import('@vertesia/ui/widgets');
+    const { useFusionFragmentContextSafe } = await import('@vertesia/fusion-ux');
     return {
         default: ({
             messages,
@@ -172,6 +173,7 @@ vi.mock('./ModernAgentOutput/AllMessagesMixed', async () => {
                     <div data-testid="resource-target">
                         {resourceTarget.kind === 'navigate' ? resourceTarget.href : resourceTarget.kind}
                     </div>
+                    <div data-testid="fragment-locale">{useFusionFragmentContextSafe()?.locale}</div>
                     <button type="button" disabled={!onSendMessage} onClick={() => onSendMessage?.('follow up')}>
                         inline send
                     </button>
@@ -832,6 +834,14 @@ describe('ModernAgentConversation send handling', () => {
         });
 
         expect(screen.getByTestId('resource-target').textContent).toBe('/host/documents/document-1');
+    });
+
+    it('gives the fragments of the conversation the language of the interface', () => {
+        mockStreamState({ messages: [createMessage(AgentMessageType.COMPLETE, 'done')] });
+
+        renderConversation({ fusionData: { rate: 0.5 } });
+
+        expect(screen.getByTestId('fragment-locale').textContent).toBe('en');
     });
 
     it('restarts a terminal continuable run before sending the follow-up message', async () => {

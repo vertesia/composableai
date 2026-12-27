@@ -1348,7 +1348,7 @@ function ModernAgentConversationInner({
     renderBudgetRequest,
     initialWorkstream,
 }: ModernAgentConversationProps & { agentRunId: string }) {
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     const { client } = useUserSession();
     const toast = useToast();
 
@@ -3119,6 +3119,7 @@ function ModernAgentConversationInner({
                 sendMessage={handleSendMessage}
                 ChartComponent={VegaLiteChart}
                 artifactRunId={agentRunId}
+                locale={i18n.language}
             >
                 {mainContent}
             </FusionFragmentProvider>

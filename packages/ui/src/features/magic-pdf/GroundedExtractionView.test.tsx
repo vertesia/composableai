@@ -205,20 +205,27 @@ describe('GroundedExtractionPanel', () => {
 
     it('accepts the fields to review, and shows every field again once the queue is empty', async () => {
         await renderReview();
-        fireEvent.click(screen.getByRole('button', { name: 'Needs review (2)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Needs review (2)', pressed: false }));
         expect(screen.queryByText('Acme Corp')).toBeNull();
         expect(screen.getByText('142.5')).not.toBeNull();
 
         fireEvent.click(within(row('/total')).getByRole('button', { name: 'Accept this value' }));
-        await screen.findByRole('button', { name: 'Needs review (1)' });
+        await screen.findByRole('button', { name: 'Needs review (1)', pressed: true });
         expect(client.objects.update.mock.calls[0][1]).not.toHaveProperty('properties');
 
         fireEvent.click(within(row('/lines/0/price')).getByRole('button', { name: 'Accept this value' }));
         expect(await screen.findByText('Acme Corp')).not.toBeNull();
         expect(screen.queryByRole('button', { name: /^Needs review/ })).toBeNull();
-        expect(screen.getByText('✓ Good to go')).not.toBeNull();
+        expect(screen.getByText('Good to go')).not.toBeNull();
         expect(stored).toMatchObject({ verdict: 'good_to_go', review_fields: [] });
         expect(object.metadata).toMatchObject({ grounded: { verdict: 'good_to_go', review_field_count: 0 } });
+    });
+
+    it('opens straight onto the review queue when initialOnlyNeedsReview is true', async () => {
+        renderWithProviders(<GroundedExtractionPanel objectId="doc-1" initialOnlyNeedsReview />);
+        await screen.findByText('142.5');
+        expect(screen.queryByText('Acme Corp')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Needs review (2)', pressed: true })).not.toBeNull();
     });
 
     it('keeps the value shown when the save fails', async () => {
