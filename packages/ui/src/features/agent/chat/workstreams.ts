@@ -27,6 +27,12 @@ export interface WorkstreamInfo {
     phase?: string;
     child_workflow_id?: string;
     child_workflow_run_id?: string;
+    /** When its current run started. Its elapsed and remaining time follow the clock from there. */
+    started_at?: number;
+    /** How many times it was resumed under the same `launch_id`. */
+    resume_count?: number;
+    /** Whether its end is streamed when it happens (`live`), or only once the agent reads it (`late`). */
+    end_reporting?: 'live' | 'late';
 }
 
 export interface WorkstreamLaunchDetails {
@@ -36,6 +42,8 @@ export interface WorkstreamLaunchDetails {
     interaction?: string;
     childWorkflowId?: string;
     childWorkflowRunId?: string;
+    /** The tool call that launched it. */
+    toolUseId?: string;
 }
 
 export function formatWorkstreamName(workstreamId: string) {
@@ -148,6 +156,17 @@ export function getStatusAtRunEnd(status: WorkstreamStatus, kind: WorkstreamKind
     return kind === 'process' ? 'unconfirmed' : 'canceled';
 }
 
+/** Elapsed and remaining time: they follow the clock while the workstream is active. */
+export function getWorkstreamTiming(
+    workstream: WorkstreamInfo,
+    now: number,
+): { elapsedMs: number; remainingMs: number } {
+    const { started_at, elapsed_ms, deadline_ms } = workstream;
+    if (!isActiveWorkstreamStatus(workstream.status)) return { elapsedMs: elapsed_ms, remainingMs: 0 };
+    const elapsedMs = started_at === undefined ? elapsed_ms : Math.max(elapsed_ms, now - started_at);
+    return { elapsedMs, remainingMs: Math.max(0, deadline_ms - elapsedMs) };
+}
+
 function isEndMessage(message: AgentMessage): boolean {
     return message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
 }
@@ -201,6 +220,7 @@ export function getWorkstreamStatuses(
 ): Map<string, WorkstreamStatus> {
     const statuses = new Map<string, WorkstreamStatus>();
     const kinds = new Map<string, WorkstreamKind>();
+    const launched = new Set<string>();
     const closeOpenWorkstreams = () => {
         for (const [id, status] of statuses) {
             if (id !== 'main') statuses.set(id, getStatusAtRunEnd(status, kinds.get(id)));
@@ -217,7 +237,10 @@ export function getWorkstreamStatuses(
 
         // An end on the main workstream that is not the run's own is the end of a child process run.
         const isChildEnd = !isMainEnd && workstreamId === 'main' && isEndMessage(message);
-        const status = isChildEnd ? undefined : getWorkstreamMessageStatus(message);
+        if (message.details?.workstream_event === 'launched') launched.add(workstreamId);
+        // A launch that failed says nothing about a running workstream that has the same ID.
+        const isFailedLaunch = !launched.has(workstreamId) && isWorkstreamLaunchFailure(message);
+        const status = isChildEnd ? undefined : isFailedLaunch ? 'failed' : getWorkstreamMessageStatus(message);
         if (status) statuses.set(workstreamId, status);
         else if (!statuses.has(workstreamId)) statuses.set(workstreamId, 'running');
     }
@@ -228,6 +251,10 @@ export function getWorkstreamStatuses(
         if (statuses.get('main') === 'running') statuses.set('main', 'unconfirmed');
     }
     return statuses;
+}
+
+function isWorkstreamLaunchFailure(message: AgentMessage): boolean {
+    return getFailedLaunchToolUseId(message) !== undefined || isWorkstreamActivityFailureMessage(message);
 }
 
 function getWorkstreamMessageStatus(message: AgentMessage): WorkstreamStatus | undefined {
@@ -278,7 +305,47 @@ export function getWorkstreamLaunchDetails(message: AgentMessage): WorkstreamLau
         childWorkflowId: typeof details.child_workflow_id === 'string' ? details.child_workflow_id : undefined,
         childWorkflowRunId:
             typeof details.child_workflow_run_id === 'string' ? details.child_workflow_run_id : undefined,
+        toolUseId: getLaunchingToolUseId(message),
     };
+}
+
+function getLaunchingToolUseId(message: AgentMessage): string | undefined {
+    const toolUseId = message.details?.launch_tool_use_id;
+    return typeof toolUseId === 'string' ? toolUseId : undefined;
+}
+
+/** The tool call whose launch failed, when the message reports one: nothing was started, so it names no launch. */
+export function getFailedLaunchToolUseId(message: AgentMessage): string | undefined {
+    if (message.type !== AgentMessageType.ERROR || message.details?.launch_id !== undefined) return undefined;
+    return getLaunchingToolUseId(message);
+}
+
+/** The error of a workstream that no tool row shows. */
+export function isWorkstreamActivityFailureMessage(message: AgentMessage): boolean {
+    if (message.type !== AgentMessageType.ERROR) return false;
+
+    const details = message.details;
+    if (details?.event_class !== 'activity') return false;
+    if (details.workstream_event) return false;
+    if (!isNonMainWorkstreamId(message.workstream_id?.trim() || details.workstream_id)) return false;
+
+    return !(
+        details.tool ||
+        details.tool_status ||
+        details.tool_run_id ||
+        details.activity_group_id ||
+        details.tool_event
+    );
+}
+
+/** The launched workstreams of a transcript, by the tool call that launched each one. */
+export function getWorkstreamsByToolCall(messages: AgentMessage[]): Map<string, WorkstreamLaunchDetails> {
+    const workstreams = new Map<string, WorkstreamLaunchDetails>();
+    for (const message of messages) {
+        const launch = getWorkstreamLaunchDetails(message);
+        if (launch?.toolUseId) workstreams.set(launch.toolUseId, launch);
+    }
+    return workstreams;
 }
 
 export function getWorkstreamActivityDetails(message: AgentMessage): WorkstreamLaunchDetails | null {

@@ -13,14 +13,20 @@ import {
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { ClipboardCopyIcon, DownloadCloudIcon, FileTextIcon, LayoutListIcon, XIcon } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArtifactsTab } from './ArtifactsTab.js';
 import { BrowserUseWidget, getLatestBrowserUseByWorkstream } from './BrowserUseWidget.js';
 import { DocumentsTab } from './DocumentsTab.js';
 import InlineSlidingPlanPanel from './ModernAgentOutput/InlineSlidingPlanPanel';
 import { getConversationUrl } from './ModernAgentOutput/utils.js';
 import type { OpenDocument } from './types/document.js';
-import { formatWorkstreamName, getWorkstreamStatusClass, type WorkstreamInfo } from './workstreams.js';
+import {
+    formatWorkstreamName,
+    getWorkstreamStatusClass,
+    getWorkstreamTiming,
+    isActiveWorkstreamStatus,
+    type WorkstreamInfo,
+} from './workstreams.js';
 
 export type { WorkstreamInfo } from './workstreams.js';
 
@@ -90,6 +96,20 @@ class RightPanelErrorBoundary extends React.Component<RightPanelErrorBoundaryPro
 // Workstreams tab
 // ---------------------------------------------------------------------------
 
+/** The current time, refreshed every second while `enabled`. */
+function useNow(enabled: boolean): number {
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        if (!enabled) return;
+        setNow(Date.now());
+        const intervalId = window.setInterval(() => setNow(Date.now()), 1000);
+        return () => window.clearInterval(intervalId);
+    }, [enabled]);
+
+    return now;
+}
+
 interface WorkstreamsTabProps {
     workstreams: WorkstreamInfo[];
     messages: AgentMessage[];
@@ -102,6 +122,7 @@ function WorkstreamsTab({ workstreams, messages, runId }: WorkstreamsTabProps) {
     const toast = useToast();
     const browserUseByWorkstream = useMemo(() => getLatestBrowserUseByWorkstream(messages), [messages]);
     const renderErrorDescription = t('agent.panelRenderErrorDescription');
+    const now = useNow(workstreams.some((ws) => isActiveWorkstreamStatus(ws.status)));
 
     const copyRunId = useCallback(
         (runId: string) => {
@@ -136,16 +157,17 @@ function WorkstreamsTab({ workstreams, messages, runId }: WorkstreamsTabProps) {
             <div className="px-1 pb-2 text-xs text-muted">{t('agent.parallelWorkDescription')}</div>
             <div className="divide-y divide-border/60">
                 {workstreams.map((ws) => {
-                    const isActive = ws.status === 'running' || ws.status === 'canceling';
-                    const elapsed = Math.round(ws.elapsed_ms / 1000);
-                    const remaining = Math.max(0, Math.round(ws.remaining_ms / 1000));
+                    const isActive = isActiveWorkstreamStatus(ws.status);
+                    const { elapsedMs, remainingMs } = getWorkstreamTiming(ws, now);
+                    const elapsed = Math.round(elapsedMs / 1000);
+                    const remaining = Math.round(remainingMs / 1000);
                     const progress =
-                        ws.deadline_ms > 0 ? Math.min(100, Math.round((ws.elapsed_ms / ws.deadline_ms) * 100)) : 0;
+                        ws.deadline_ms > 0 ? Math.min(100, Math.round((elapsedMs / ws.deadline_ms) * 100)) : 0;
                     const browserUse = browserUseByWorkstream.get(ws.workstream_id);
                     const hasDeadline = ws.deadline_ms > 0;
                     const childRunId = ws.child_workflow_run_id;
                     const meta = [
-                        ws.phase ? formatWorkstreamName(ws.phase) : undefined,
+                        isActive && ws.phase ? formatWorkstreamName(ws.phase) : undefined,
                         elapsed > 0 ? t('agent.elapsed', { seconds: elapsed }) : undefined,
                         hasDeadline && remaining > 0 ? t('agent.remaining', { seconds: remaining }) : undefined,
                     ].filter(Boolean);

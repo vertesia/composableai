@@ -1,13 +1,11 @@
 import type { VertesiaClient } from '@vertesia/client';
 import {
-    type ActiveWorkstreamEntry,
     AGENT_BUDGET_STATUS_ALLOCATED,
     AGENT_BUDGET_STATUS_AWAITING,
     type AgentMessage,
     AgentMessageType,
     type AgentRun,
     type AgentToolApprovalMode,
-    type CompletedWorkstreamEntry,
     type ConversationFile,
     type ConversationFileBatchRef,
     type ConversationFileRef,
@@ -55,7 +53,7 @@ import {
 } from './AgentBudgetPauseOverlay';
 import { AgentChatPlaybackControls } from './AgentChatPlaybackControls';
 import { AgentRequestInputOverlay } from './AgentRequestInputOverlay';
-import { AgentRightPanel, type WorkstreamInfo } from './AgentRightPanel.js';
+import { AgentRightPanel } from './AgentRightPanel.js';
 import { AgentRunFeedbackProvider } from './AgentRunFeedback';
 import { AnimatedThinkingDots, PulsatingCircle } from './AnimatedThinkingDots';
 import { findBudgetPause, findRunBudgetRemaining } from './budgetPause';
@@ -118,15 +116,18 @@ import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
 import { ThinkingMessages } from './WaitingMessages';
 import {
+    deriveWorkstreamsFromMessages,
+    EMPTY_WORKSTREAM_QUERY,
+    mergeWorkstreamQuery,
+    needsWorkstreamPolling,
+    type WorkstreamQuerySnapshot,
+} from './workstreamRecords.js';
+import {
     endsMainRun,
-    getEndedWorkstreamStatus,
     getStatusAtRunEnd,
     getWorkstreamDisplayName,
-    getWorkstreamKind,
-    getWorkstreamLaunchDetails,
-    getWorkstreamLifecycleStatus,
     isActiveWorkstreamStatus,
-    isWorkstreamInternalResultMessage,
+    type WorkstreamInfo,
 } from './workstreams.js';
 
 export interface StartWorkflowOptions {
@@ -201,16 +202,6 @@ function getTimestampMs(timestamp: number | string | undefined): number {
     return Number.isFinite(parsed) ? parsed : Date.now();
 }
 
-type DerivedWorkstreamInfo = WorkstreamInfo & {
-    started_at: number;
-    updated_at: number;
-    order: number;
-};
-
-function isTerminalWorkstreamStatus(status: WorkstreamInfo['status']) {
-    return !isActiveWorkstreamStatus(status);
-}
-
 function getNumberDetail(value: unknown): number | undefined {
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
@@ -244,264 +235,6 @@ function toContextWindowUsage(messages: AgentMessage[]): ContextWindowUsage | un
     }
 
     return undefined;
-}
-
-function mergePreservingTerminalStatus(existing: WorkstreamInfo, next: WorkstreamInfo): WorkstreamInfo {
-    if (!isTerminalWorkstreamStatus(existing.status) || !isActiveWorkstreamStatus(next.status)) {
-        return { ...existing, ...next };
-    }
-
-    return {
-        ...existing,
-        kind: existing.kind ?? next.kind,
-        interaction: existing.interaction ?? next.interaction,
-        elapsed_ms: Math.max(existing.elapsed_ms, next.elapsed_ms),
-        deadline_ms: Math.max(existing.deadline_ms, next.deadline_ms),
-        remaining_ms: 0,
-        phase: existing.phase ?? next.phase,
-        child_workflow_id: existing.child_workflow_id ?? next.child_workflow_id,
-        child_workflow_run_id: existing.child_workflow_run_id ?? next.child_workflow_run_id,
-    };
-}
-
-function getWorkstreamMessageDetails(message: AgentMessage): {
-    workstreamId: string;
-    launchId?: string;
-    interaction?: string;
-    childWorkflowId?: string;
-    childWorkflowRunId?: string;
-} | null {
-    const details = message.details as
-        | {
-              workstream_id?: unknown;
-              launch_id?: unknown;
-              interaction?: unknown;
-              child_workflow_id?: unknown;
-              child_workflow_run_id?: unknown;
-          }
-        | undefined;
-
-    const workstreamId =
-        typeof details?.workstream_id === 'string' && details.workstream_id.trim()
-            ? details.workstream_id
-            : getWorkstreamId(message);
-
-    if (workstreamId === 'main' || workstreamId === 'all') return null;
-
-    return {
-        workstreamId,
-        launchId: typeof details?.launch_id === 'string' ? details.launch_id : undefined,
-        interaction: typeof details?.interaction === 'string' ? details.interaction : undefined,
-        childWorkflowId: typeof details?.child_workflow_id === 'string' ? details.child_workflow_id : undefined,
-        childWorkflowRunId:
-            typeof details?.child_workflow_run_id === 'string' ? details.child_workflow_run_id : undefined,
-    };
-}
-
-function isWorkstreamActivityFailureMessage(message: AgentMessage): boolean {
-    if (message.type !== AgentMessageType.ERROR) return false;
-
-    const details = message.details as
-        | {
-              activity_group_id?: unknown;
-              event_class?: unknown;
-              tool?: unknown;
-              tool_event?: unknown;
-              tool_run_id?: unknown;
-              tool_status?: unknown;
-              workstream_id?: unknown;
-              workstream_event?: unknown;
-          }
-        | undefined;
-
-    if (details?.event_class !== 'activity') return false;
-    if (details.workstream_event) return false;
-    const workstreamId =
-        typeof message.workstream_id === 'string' && message.workstream_id.trim()
-            ? message.workstream_id.trim()
-            : typeof details.workstream_id === 'string'
-              ? details.workstream_id.trim()
-              : '';
-    const normalizedWorkstreamId = workstreamId.toLowerCase();
-    if (!workstreamId || normalizedWorkstreamId === 'main' || normalizedWorkstreamId === 'all') return false;
-
-    return !(
-        details.tool ||
-        details.tool_status ||
-        details.tool_run_id ||
-        details.activity_group_id ||
-        details.tool_event
-    );
-}
-
-function ensureWorkstreamRecord(
-    records: Map<string, DerivedWorkstreamInfo>,
-    latestKeyByWorkstream: Map<string, string>,
-    workstreamId: string,
-    launchId: string | undefined,
-    timestamp: number,
-    order: number,
-): DerivedWorkstreamInfo {
-    if (launchId) {
-        const previousKey = latestKeyByWorkstream.get(workstreamId);
-        if (previousKey?.startsWith('message-derived:')) {
-            const previous = records.get(previousKey);
-            if (previous) {
-                records.delete(previousKey);
-                records.set(launchId, {
-                    ...previous,
-                    launch_id: launchId,
-                    updated_at: Math.max(previous.updated_at, timestamp),
-                });
-            }
-        }
-        latestKeyByWorkstream.set(workstreamId, launchId);
-    }
-
-    const key = launchId ?? latestKeyByWorkstream.get(workstreamId) ?? `message-derived:${workstreamId}`;
-    const existing = records.get(key);
-    if (existing) return existing;
-
-    const record: DerivedWorkstreamInfo = {
-        workstream_id: workstreamId,
-        launch_id: key,
-        elapsed_ms: 0,
-        deadline_ms: 0,
-        remaining_ms: 0,
-        status: 'running',
-        started_at: timestamp,
-        updated_at: timestamp,
-        order,
-    };
-    records.set(key, record);
-    if (!latestKeyByWorkstream.has(workstreamId)) latestKeyByWorkstream.set(workstreamId, key);
-    return record;
-}
-
-function deriveWorkstreamsFromMessages(messages: AgentMessage[], agentRunId: string): WorkstreamInfo[] {
-    const records = new Map<string, DerivedWorkstreamInfo>();
-    const latestKeyByWorkstream = new Map<string, string>();
-
-    messages.forEach((message, order) => {
-        const timestamp = getTimestampMs(message.timestamp);
-        if (endsMainRun(message, agentRunId)) {
-            for (const record of records.values()) {
-                if (!isActiveWorkstreamStatus(record.status)) continue;
-                record.status = getStatusAtRunEnd(record.status, record.kind);
-                record.elapsed_ms = Math.max(record.elapsed_ms, timestamp - record.started_at);
-            }
-            return;
-        }
-
-        const details = getWorkstreamMessageDetails(message);
-        const launchDetails = getWorkstreamLaunchDetails(message);
-        const workstreamId = launchDetails?.workstreamId ?? details?.workstreamId;
-        if (!workstreamId) return;
-
-        const launchId = launchDetails?.launchId ?? details?.launchId;
-        const isInternalResult = isWorkstreamInternalResultMessage(message);
-        if (!launchDetails && !launchId && isInternalResult && !latestKeyByWorkstream.has(workstreamId)) return;
-
-        const record = ensureWorkstreamRecord(records, latestKeyByWorkstream, workstreamId, launchId, timestamp, order);
-        record.kind = getWorkstreamKind(message) ?? record.kind;
-
-        if (launchDetails) {
-            record.interaction = launchDetails.interaction ?? record.interaction;
-            record.child_workflow_id = launchDetails.childWorkflowId ?? record.child_workflow_id;
-            record.child_workflow_run_id = launchDetails.childWorkflowRunId ?? record.child_workflow_run_id;
-            record.status = 'running';
-        } else {
-            record.interaction = details?.interaction ?? record.interaction;
-            record.child_workflow_id = details?.childWorkflowId ?? record.child_workflow_id;
-            record.child_workflow_run_id = details?.childWorkflowRunId ?? record.child_workflow_run_id;
-        }
-
-        const lifecycleStatus = getWorkstreamLifecycleStatus(message);
-        if (lifecycleStatus) {
-            record.status = lifecycleStatus;
-        } else if (!isInternalResult) {
-            if (isWorkstreamActivityFailureMessage(message)) {
-                record.status = 'failed';
-            } else if (message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.IDLE) {
-                record.status = 'completed';
-            } else if (message.type === AgentMessageType.REQUEST_INPUT) {
-                // Open again: it can have been idle before.
-                record.status = 'running';
-            } else if (message.type === AgentMessageType.TERMINATED) {
-                record.status = 'terminated';
-            }
-        }
-
-        if (isInternalResult) return;
-
-        record.updated_at = Math.max(record.updated_at, timestamp);
-        if (isActiveWorkstreamStatus(record.status)) {
-            record.elapsed_ms = Math.max(record.elapsed_ms, timestamp - record.started_at);
-        } else {
-            record.elapsed_ms = Math.max(record.elapsed_ms, timestamp - record.started_at);
-            record.remaining_ms = 0;
-        }
-    });
-
-    return Array.from(records.values())
-        .sort((a, b) => {
-            const activeDelta =
-                Number(!isActiveWorkstreamStatus(a.status)) - Number(!isActiveWorkstreamStatus(b.status));
-            if (activeDelta !== 0) return activeDelta;
-            if (isActiveWorkstreamStatus(a.status)) return a.order - b.order;
-            return b.updated_at - a.updated_at || a.order - b.order;
-        })
-        .map(({ started_at, updated_at, order, ...workstream }) => workstream);
-}
-
-function activeWorkstreamEntryToInfo(ws: ActiveWorkstreamEntry): WorkstreamInfo {
-    return {
-        workstream_id: ws.workstream_id,
-        launch_id: ws.launch_id,
-        kind: ws.kind,
-        interaction: ws.interaction,
-        elapsed_ms: ws.elapsed_ms,
-        deadline_ms: ws.deadline_ms,
-        remaining_ms: Math.max(0, ws.deadline_ms - ws.elapsed_ms),
-        status: ws.status,
-        phase: ws.latest_progress?.phase,
-        child_workflow_id: ws.child_workflow_id,
-        child_workflow_run_id: ws.child_workflow_run_id,
-    };
-}
-
-function completedWorkstreamEntryToInfo(ws: CompletedWorkstreamEntry): WorkstreamInfo {
-    return {
-        workstream_id: ws.workstream_id,
-        launch_id: ws.launch_id,
-        kind: ws.kind,
-        interaction: ws.interaction,
-        elapsed_ms: ws.duration_ms ?? 0,
-        deadline_ms: 0,
-        remaining_ms: 0,
-        status: getEndedWorkstreamStatus(ws.status),
-        phase: ws.last_progress?.phase,
-        child_workflow_id: ws.child_workflow_id,
-        child_workflow_run_id: ws.child_workflow_run_id,
-    };
-}
-
-function mergeWorkstreamInfo(workstreams: WorkstreamInfo[], next: WorkstreamInfo) {
-    const existingIndex = workstreams.findIndex((ws) => ws.launch_id === next.launch_id);
-    if (existingIndex >= 0) {
-        workstreams[existingIndex] = mergePreservingTerminalStatus(workstreams[existingIndex], next);
-        return;
-    }
-
-    const fallbackIndex = workstreams.findIndex(
-        (ws) => ws.workstream_id === next.workstream_id && ws.launch_id.startsWith('message-derived:'),
-    );
-    if (fallbackIndex >= 0 && !next.launch_id.startsWith('message-derived:')) {
-        workstreams[fallbackIndex] = mergePreservingTerminalStatus(workstreams[fallbackIndex], next);
-        return;
-    }
-
-    workstreams.push(next);
 }
 
 function formatCompactDuration(seconds: number): string {
@@ -1615,7 +1348,7 @@ function ModernAgentConversationInner({
     renderBudgetRequest,
     initialWorkstream,
 }: ModernAgentConversationProps & { agentRunId: string }) {
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     const { client } = useUserSession();
     const toast = useToast();
 
@@ -1855,8 +1588,7 @@ function ModernAgentConversationInner({
     const [playbackCursor, setPlaybackCursor] = useState<AgentChatPlaybackCursor>('live');
     const [isPlaybackToggleEnabled, setIsPlaybackToggleEnabled] = useState(false);
     const [playbackScrollRequestId, setPlaybackScrollRequestId] = useState(0);
-    const [queriedActiveWorkstreams, setQueriedActiveWorkstreams] = useState<ActiveWorkstreamEntry[]>([]);
-    const [queriedCompletedWorkstreams, setQueriedCompletedWorkstreams] = useState<CompletedWorkstreamEntry[]>([]);
+    const [queriedWorkstreams, setQueriedWorkstreams] = useState<WorkstreamQuerySnapshot>(EMPTY_WORKSTREAM_QUERY);
     const [isWorkstreamQueryUnavailable, setIsWorkstreamQueryUnavailable] = useState(false);
     const initialResolvedToolApprovalMode = useMemo<AgentToolApprovalMode | undefined>(
         () =>
@@ -1907,14 +1639,7 @@ function ModernAgentConversationInner({
     );
 
     const panelWorkstreams = useMemo<WorkstreamInfo[]>(() => {
-        const merged = [...messageDerivedWorkstreams];
-        for (const ws of queriedCompletedWorkstreams) {
-            mergeWorkstreamInfo(merged, completedWorkstreamEntryToInfo(ws));
-        }
-        for (const ws of queriedActiveWorkstreams) {
-            mergeWorkstreamInfo(merged, activeWorkstreamEntryToInfo(ws));
-        }
-        return merged
+        return mergeWorkstreamQuery(messageDerivedWorkstreams, queriedWorkstreams)
             .map((workstream, index) => ({
                 // A run can also end without a message that says so.
                 workstream: isWorkflowTerminal
@@ -1929,7 +1654,7 @@ function ModernAgentConversationInner({
                 return activeDelta || a.index - b.index;
             })
             .map(({ workstream }) => workstream);
-    }, [isWorkflowTerminal, messageDerivedWorkstreams, queriedActiveWorkstreams, queriedCompletedWorkstreams]);
+    }, [isWorkflowTerminal, messageDerivedWorkstreams, queriedWorkstreams]);
 
     const composerActiveWorkstreams = useMemo(
         () => panelWorkstreams.filter((ws) => isActiveWorkstreamStatus(ws.status)),
@@ -2353,30 +2078,29 @@ function ModernAgentConversationInner({
         setSelectedArtifactPath(null);
         workstreamFetchFailedRef.current = false;
         setIsWorkstreamQueryUnavailable(false);
-        setQueriedActiveWorkstreams([]);
-        setQueriedCompletedWorkstreams([]);
+        setQueriedWorkstreams(EMPTY_WORKSTREAM_QUERY);
     }, [agentRunId]);
 
-    // Poll the backend query only as live enrichment. Persisted messages remain the
-    // source of truth for the right-panel history once a workflow can no longer be queried.
+    // The messages tell how workstreams start and end. On load, and when an ended run is continued, ask the run once
+    // whether what they leave open still runs. Only a run that began on an older worker, which posts an end late, is
+    // asked again and again.
+    const canQueryWorkstreams =
+        initialHistoryStatus !== 'loading' &&
+        !effectiveIsCompleted &&
+        !isWorkflowTerminal &&
+        !isWorkstreamQueryUnavailable;
+    const pollsWorkstreams = canQueryWorkstreams && needsWorkstreamPolling(panelWorkstreams);
+    const hasOpenWorkstreamRef = useRef(false);
+    hasOpenWorkstreamRef.current = composerActiveWorkstreams.length > 0;
+    const messageDerivedWorkstreamsRef = useRef(messageDerivedWorkstreams);
+    messageDerivedWorkstreamsRef.current = messageDerivedWorkstreams;
     useEffect(() => {
-        const shouldPoll =
-            initialHistoryStatus !== 'loading' &&
-            !effectiveIsCompleted &&
-            !isWorkflowTerminal &&
-            !isWorkstreamQueryUnavailable;
-        debugAgentChat('active workstreams poll state', {
-            agentRunId,
-            shouldPoll,
-            initialHistoryStatus,
-            effectiveIsCompleted,
-            isWorkflowTerminal,
-            isWorkstreamQueryUnavailable,
-        });
-        if (!shouldPoll) {
-            setQueriedActiveWorkstreams((prev) => (prev.length === 0 ? prev : []));
+        debugAgentChat('active workstreams query state', { agentRunId, canQueryWorkstreams, pollsWorkstreams });
+        if (!canQueryWorkstreams) {
+            setQueriedWorkstreams((prev) => (prev.running.length === 0 ? prev : { ...prev, running: [] }));
             return;
         }
+        if (!hasOpenWorkstreamRef.current) return;
 
         let isCancelled = false;
         let isFetchInFlight = false;
@@ -2390,6 +2114,7 @@ function ModernAgentConversationInner({
             isFetchInFlight = true;
             try {
                 debugAgentChat('active workstreams fetch start', { agentRunId });
+                const known = messageDerivedWorkstreamsRef.current;
                 const result = await client.agents.getActiveWorkstreams(agentRunId);
                 if (isCancelled) return;
                 debugAgentChat('active workstreams fetch success', {
@@ -2398,21 +2123,16 @@ function ModernAgentConversationInner({
                     completedCount: result.completed?.length ?? 0,
                     unavailable: result.unavailable === true,
                 });
-                setQueriedActiveWorkstreams(result.running ?? []);
-                setQueriedCompletedWorkstreams(result.completed ?? []);
-                if (result.unavailable) {
-                    setIsWorkstreamQueryUnavailable(true);
-                    return;
-                }
+                setQueriedWorkstreams({ running: result.running ?? [], completed: result.completed ?? [], known });
+                if (result.unavailable) setIsWorkstreamQueryUnavailable(true);
                 workstreamFetchFailedRef.current = false;
             } catch (error) {
                 if (isCancelled) return;
-                setQueriedActiveWorkstreams((prev) => (prev.length === 0 ? prev : []));
-                setIsWorkstreamQueryUnavailable(true);
                 debugAgentChat('active workstreams fetch failed', {
                     agentRunId,
                     error: error instanceof Error ? error.message : String(error),
                 });
+                // The messages still tell what happens, and a later poll can succeed.
                 if (!workstreamFetchFailedRef.current) {
                     console.warn('Failed to fetch active workstreams:', error);
                     workstreamFetchFailedRef.current = true;
@@ -2423,20 +2143,13 @@ function ModernAgentConversationInner({
         };
 
         void fetchActiveWorkstreams();
-        const pollHandle = window.setInterval(fetchActiveWorkstreams, 10000);
+        const pollHandle = pollsWorkstreams ? window.setInterval(fetchActiveWorkstreams, 10000) : undefined;
 
         return () => {
             isCancelled = true;
             window.clearInterval(pollHandle);
         };
-    }, [
-        client.agents,
-        agentRunId,
-        effectiveIsCompleted,
-        initialHistoryStatus,
-        isWorkflowTerminal,
-        isWorkstreamQueryUnavailable,
-    ]);
+    }, [client.agents, agentRunId, canQueryWorkstreams, pollsWorkstreams]);
 
     // Notify parent when input availability is determined
     useEffect(() => {
@@ -3406,6 +3119,7 @@ function ModernAgentConversationInner({
                 sendMessage={handleSendMessage}
                 ChartComponent={VegaLiteChart}
                 artifactRunId={agentRunId}
+                locale={i18n.language}
             >
                 {mainContent}
             </FusionFragmentProvider>

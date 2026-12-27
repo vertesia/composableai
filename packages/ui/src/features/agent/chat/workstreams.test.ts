@@ -68,6 +68,17 @@ describe('getWorkstreamStatuses', () => {
         expect(getWorkstreamStatuses([completed('research', 'failed'), relaunch]).get('research')).toBe('running');
     });
 
+    it('shows a launch that failed as failed, unless its workstream already runs', () => {
+        const failedLaunch = (id: string) => message(AgentMessageType.ERROR, id, { launch_tool_use_id: 'tool-1' });
+        const statuses = getWorkstreamStatuses([
+            message(AgentMessageType.UPDATE, 'browse', { event_class: 'activity' }),
+            failedLaunch('browse'),
+            message(AgentMessageType.UPDATE, 'research', { workstream_event: 'launched' }),
+            failedLaunch('research'),
+        ]);
+        expect(Object.fromEntries(statuses)).toEqual({ browse: 'failed', research: 'running' });
+    });
+
     it('closes what is still open when the main workstream ends', () => {
         const statuses = getWorkstreamStatuses([
             message(AgentMessageType.THOUGHT, 'research'),
