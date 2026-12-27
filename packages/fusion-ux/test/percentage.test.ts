@@ -16,6 +16,8 @@ describe('formatPercentage', () => {
         [1234.5, { decimals: 2 }, '1234.50%'],
         [1.005, { decimals: 2 }, '1.00%'],
         [0.185, { decimals: 0 }, '19%'],
+        // The schema accepts null, which means the default.
+        [0.185, { decimals: null }, '18.5%'],
         // With one, no value is guessed.
         [0.5, { percentScale: 'percent' }, '0.5%'],
         [-0.25, { percentScale: 'percent', decimals: 2 }, '-0.25%'],
@@ -24,7 +26,7 @@ describe('formatPercentage', () => {
         [1.2, { percentScale: 'fraction' }, '120.0%'],
         [1, { percentScale: 'fraction' }, '100.0%'],
     ] as const)('writes %d with %j as %s', (value, options, text) => {
-        expect(formatPercentage(value, options)).toBe(text);
+        expect(formatPercentage(value, options as Parameters<typeof formatPercentage>[1])).toBe(text);
     });
 
     it('writes the number in the given language', () => {

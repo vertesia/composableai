@@ -20,11 +20,13 @@ export function toPercentage(value: number, scale?: FieldTemplate['percentScale'
  */
 export function formatPercentage(
     value: number,
-    { percentScale, decimals = 1 }: Pick<FieldTemplate, 'percentScale' | 'decimals'>,
+    field: Pick<FieldTemplate, 'percentScale' | 'decimals'>,
     locale = 'en-US',
 ): string {
+    // Not a destructuring default: the schema accepts null.
+    const decimals = field.decimals ?? 1;
     // Rounded by toFixed: Intl rounds some halves the other way, and only writes the number in the locale here.
-    const rounded = Number(toPercentage(value, percentScale).toFixed(decimals));
+    const rounded = Number(toPercentage(value, field.percentScale).toFixed(decimals));
     const text = new Intl.NumberFormat(locale, {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals,

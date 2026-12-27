@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { render, screen, waitFor } from '@testing-library/react';
+import { FusionFragmentHandler, FusionFragmentProvider } from '@vertesia/fusion-ux';
 import { I18nProvider } from '@vertesia/ui/i18n';
 import { UserSession, UserSessionContext } from '@vertesia/ui/session';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +21,8 @@ function renderFragment(options: Column = {}, lng = 'en') {
         { header: 'Units', key: 'units', format: 'number' },
         { header: 'Day', key: 'day', format: 'date' },
     ];
-    const row = { rate: 0.5, amount: 1234567, units: 1234.5, day: '2026-01-15T12:00:00Z' };
+    // Without an offset, the time is local: the day is the same in every time zone.
+    const row = { rate: 0.5, amount: 1234567, units: 1234.5, day: '2026-01-15T12:00:00' };
     return render(
         <I18nProvider lng={lng}>
             <ArtifactContentRenderer
@@ -101,6 +103,33 @@ describe('fusion fragment values', () => {
                 ...['1234.5%', '1234.50%'],
             ]),
         );
+    });
+
+    it('gives percentages one decimal when a template says null, in the card and in the table', () => {
+        renderFragment({ decimals: null });
+        expect(screen.getAllByText('50.0%')).toHaveLength(2);
+    });
+
+    it.each(['en_US', ''])('writes values in American English for the invalid locale "%s"', (locale) => {
+        const data = { units: 1234.5, rows: [{ rate: 0.5 }] };
+        const template = {
+            sections: [
+                { title: 'Card', fields: [{ label: 'Units', key: 'units', format: 'number' }] },
+                {
+                    title: 'Rows',
+                    layout: 'table',
+                    dataKey: 'rows',
+                    columns: [{ header: 'Rate', key: 'rate', format: 'percent' }],
+                },
+            ],
+        };
+        render(
+            <FusionFragmentProvider data={data} locale={locale}>
+                <FusionFragmentHandler code={JSON.stringify(template)} />
+            </FusionFragmentProvider>,
+        );
+        expect(screen.getByText('1,234.5')).toBeTruthy();
+        expect(cells()).toEqual(['50.0%']);
     });
 
     it('shows a percentage below one with its scale, in the card and in the table', () => {

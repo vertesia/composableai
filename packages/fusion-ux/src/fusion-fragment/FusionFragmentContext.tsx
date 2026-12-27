@@ -19,10 +19,19 @@ export interface FusionFragmentProviderProps {
     ChartComponent?: React.ComponentType<ChartComponentProps>;
     /** Artifact run ID for resolving artifact references */
     artifactRunId?: string;
-    /** Language numbers and dates are written in, as a BCP 47 tag (default: "en-US") */
+    /** Language numbers and dates are written in, as a BCP 47 tag (default, and when invalid: "en-US") */
     locale?: string;
     /** Children components */
     children: ReactNode;
+}
+
+/** Intl throws on an invalid tag, which would break the rendering of the fragment. */
+function resolveLocale(locale?: string): string {
+    try {
+        return Intl.getCanonicalLocales(locale)[0] ?? 'en-US';
+    } catch {
+        return 'en-US';
+    }
 }
 
 /**
@@ -51,7 +60,7 @@ export function FusionFragmentProvider({
     children,
 }: FusionFragmentProviderProps): ReactElement {
     const value = useMemo<FusionFragmentContextValue>(
-        () => ({ data, onUpdate, sendMessage, ChartComponent, artifactRunId, locale }),
+        () => ({ data, onUpdate, sendMessage, ChartComponent, artifactRunId, locale: resolveLocale(locale) }),
         [data, onUpdate, sendMessage, ChartComponent, artifactRunId, locale],
     );
 
