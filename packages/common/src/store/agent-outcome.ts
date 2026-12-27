@@ -82,7 +82,8 @@ const OUTCOMES: ReadonlySet<unknown> = new Set<AgentMessageOutcome>(['success', 
  * How the turn (IDLE, REQUEST_INPUT) or the run (COMPLETE, TERMINATED) this message ends went, or undefined when the
  * message ends nothing or does not say. A caller must not read undefined as success.
  *
- * Messages stored before `outcome` existed are read from the fields they do have.
+ * Messages stored before `outcome` existed, or with a value that is newer than this reader, are read from the other
+ * fields they have.
  */
 export function getMessageOutcome(message: OutcomeMessage): AgentMessageOutcome | undefined {
     const details = message.details;
@@ -115,6 +116,8 @@ function legacyOutcome(
         if (details?.end_conversation_status === 'success' || details?.process_event === 'completed') return 'success';
         return undefined;
     }
+    // An outcome this reader does not know: it is not one of the messages from before the field.
+    if (details?.outcome) return undefined;
     // TERMINATED was only posted for a failure, except by a process, which says which of the two it was.
     return details?.process_event === 'cancelled' ? 'cancelled' : 'failed';
 }

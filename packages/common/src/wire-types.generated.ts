@@ -9207,7 +9207,7 @@ export type PostAgentRunUpdateDetails = {
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
-    outcome?: AgentMessageOutcome | undefined;
+    outcome?: string | undefined;
     error_code?: string | undefined;
     error_message?: string | undefined;
     retryable?: boolean | undefined;
