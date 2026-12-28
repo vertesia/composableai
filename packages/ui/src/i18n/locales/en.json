@@ -386,6 +386,7 @@
     "agent.toolApprovalEdit.response": "Run this action with my edited arguments.",
     "agent.toolApprovalEdit.submit": "Run edited call",
     "agent.toolApprovalEdit.title": "Edit the arguments, then run",
+    "agent.toolArgumentsShortened": "Some arguments are shortened or left out.",
     "agent.toolOutcome.approvalReleased": "Approved without asking",
     "agent.toolOutcome.cancelled": "Cancelled: another action was not approved",
     "agent.toolOutcome.declined": "Declined by user",

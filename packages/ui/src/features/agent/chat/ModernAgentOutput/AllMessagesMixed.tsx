@@ -64,6 +64,7 @@ import { withoutRepeatedClosingEvents } from './closingEventRows.js';
 import { LaunchedWorkstreamLink, LaunchedWorkstreamsContext } from './LaunchedWorkstreamLink.js';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
+import { mergeToolCallDetails } from './mergeToolCallDetails';
 import {
     findLatestAnswerMessage,
     getAgentMessageAcknowledgement,
@@ -914,6 +915,8 @@ interface SummaryToolDetailSection {
     label: string;
     value: unknown;
     tone?: 'default' | 'error';
+    /** The arguments of a call as the project shows them. The server bounds them, and says so when it shortened them. */
+    isShownInput?: boolean;
 }
 
 interface SummaryToolDetailItem {
@@ -933,6 +936,7 @@ interface SummaryToolDetailItem {
     /** The agent stopped waiting for the approval of a call, which then ran. */
     approvalReleased: boolean;
     outcomeUnknown: boolean;
+    inputTruncated: boolean;
     resources: AgentResourceReference[];
     workflowRunId?: string;
     sections: SummaryToolDetailSection[];
@@ -940,6 +944,7 @@ interface SummaryToolDetailItem {
 
 const SUMMARY_TOOL_STARTED_AT_DETAIL_KEY = '_summary_started_at';
 const SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY = '_summary_finished_at';
+const SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY = '_summary_input_shown';
 const SYNTHETIC_TOOL_APPROVAL_EVENT_SOURCE = 'synthetic_tool_approval_decision';
 
 /** Listed in the stacked view, but not in the details of the summary view, which shows them in its own way. */
@@ -1268,8 +1273,9 @@ function getPreviousRenderableGroupTimestamp(
     return undefined;
 }
 
-function formatToolSectionValue(value: unknown): string {
+function formatToolSectionValue({ value, isShownInput }: SummaryToolDetailSection): string {
     const text = stringifyRequestValue(value).trim();
+    if (isShownInput) return text;
     return text.length > 2400 ? `${text.slice(0, 2400)}\n...` : text;
 }
 
@@ -1314,6 +1320,8 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
 
     addSection('Query', ['query']);
     addSection('Input', ['input', 'params', 'arguments', 'args']);
+    const inputSection = sections.find((section) => section.key === 'input');
+    if (inputSection && details[SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY]) inputSection.isShownInput = true;
     addSection(
         'Output',
         ['output', 'stdout', 'result', 'results', 'content', 'result_summary', 'observation', 'display_message'],
@@ -1324,7 +1332,8 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
     if (targetEntry) consumedKeys.add(targetEntry.key);
 
     const remainingDetails = getRemainingDetailFields(details, consumedKeys);
-    if (sections.length === 0 && remainingDetails) {
+    // Shown arguments do not stand in for what the call did.
+    if (sections.every((section) => section.isShownInput) && remainingDetails) {
         sections.push({ key: 'details', label: 'Details', value: remainingDetails });
     }
 
@@ -1377,6 +1386,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         notRunReason,
         approvalReleased,
         outcomeUnknown: isToolOutcomeUnknown(details),
+        inputTruncated: details.input_truncated === true,
         resources: getResourcesFromMessage(message),
         workflowRunId: message.workflow_run_id,
         sections: getToolDetailSections(message),
@@ -1505,10 +1515,7 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
                 (message.type === AgentMessageType.ERROR || message.type === AgentMessageType.WARNING) &&
                 getMessageText(message),
         );
-        const mergedDetails: Record<string, unknown> = {};
-        for (const message of sortedMessages) {
-            Object.assign(mergedDetails, getDetailsRecord(message));
-        }
+        const mergedDetails = mergeToolCallDetails(sortedMessages);
         if (latestStatusMessage && mergedDetails.error === undefined && mergedDetails.stderr === undefined) {
             mergedDetails.error = getMessageText(latestStatusMessage);
         }
@@ -1523,6 +1530,11 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
         if (commandTextMessage && mergedDetails.command === undefined) {
             mergedDetails.command = getMessageText(commandTextMessage);
         }
+        // An approval message (`approval_request`) carries its arguments whatever the project shows, and unbounded.
+        mergedDetails[SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY] = sortedMessages.some(
+            ({ details }) =>
+                details?.input !== undefined && details.input === mergedDetails.input && !details.approval_request,
+        );
         mergedDetails[SUMMARY_TOOL_STARTED_AT_DETAIL_KEY] = sortedMessages[0]?.timestamp;
         mergedDetails[SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY] = sortedMessages[sortedMessages.length - 1]?.timestamp;
         const messageToHuman =
@@ -1551,7 +1563,10 @@ function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetai
     mergeSummaryToolMessages(messages).forEach((message, index) => {
         const item = buildSummaryToolDetailItem(message, index);
         if (!item) return;
-        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
+        // Each call that shows its arguments keeps its row: calls with the same title can have other arguments.
+        const hasArguments = item.inputTruncated || item.sections.some((section) => section.isShownInput);
+        const callId = hasArguments ? item.toolUseId : undefined;
+        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}:${callId ?? ''}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);
@@ -1676,7 +1691,7 @@ function ToolDetailSection({ section }: { section: SummaryToolDetailSection }) {
                         : 'bg-mixer-muted/10 text-foreground/75',
                 )}
             >
-                {formatToolSectionValue(value)}
+                {formatToolSectionValue(section)}
             </pre>
         );
 
@@ -1712,7 +1727,7 @@ function formatToolDetailCopyText(item: SummaryToolDetailItem): string {
     }
 
     for (const section of item.sections) {
-        parts.push(`${section.label}\n${formatToolSectionValue(section.value)}`);
+        parts.push(`${section.label}\n${formatToolSectionValue(section)}`);
     }
 
     return parts.filter(Boolean).join('\n\n');
@@ -1750,6 +1765,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
+    const { t } = useUITranslation();
     const commandText = item.kind === 'command' && item.command ? formatToolPrimaryText(item) : undefined;
     const fallbackText = !commandText && item.sections.length === 0 ? item.text : undefined;
     const hasDetailContent = Boolean(commandText || fallbackText || item.sections.length);
@@ -1809,6 +1825,9 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
                         ))}
                     </div>
                 ) : null}
+                {item.inputTruncated ? (
+                    <div className="mt-2 text-xs text-muted">{t('agent.toolArgumentsShortened')}</div>
+                ) : null}
             </div>
             {copyState === 'failed' && hasDetailContent ? (
                 <div className="mt-3 text-xs text-destructive">Copy failed</div>
@@ -1822,7 +1841,7 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
     const isDecision = item.notRunReason !== undefined;
     const isAttention = !isDecision && (item.status === 'error' || item.status === 'warning');
     const hasMetadata = getToolDetailMetadata(item).length > 0;
-    const hasDetails = Boolean(item.command || item.text || item.sections.length || hasMetadata);
+    const hasDetails = Boolean(item.command || item.text || item.sections.length || item.inputTruncated || hasMetadata);
     const hasResources = item.resources.length > 0;
     const [isExpanded, setIsExpanded] = useState(false);
     const iconStatus = isDecision ? undefined : item.status;
@@ -3451,8 +3470,10 @@ const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, curren
     if (previous.type !== current.type) return false;
     if (previous.message !== current.message) return false;
 
-    const prevDetails = previous.details as { tool_status?: string } | undefined;
-    const currDetails = current.details as { tool_status?: string } | undefined;
+    const prevDetails = previous.details as { tool_status?: string; tool_run_id?: string } | undefined;
+    const currDetails = current.details as { tool_status?: string; tool_run_id?: string } | undefined;
+    // The ends of two calls, not one end sent twice.
+    if (prevDetails?.tool_run_id !== currDetails?.tool_run_id) return false;
     if (prevDetails?.tool_status !== 'completed' || currDetails?.tool_status !== 'completed') return false;
 
     const prevTs = typeof previous.timestamp === 'number' ? previous.timestamp : new Date(previous.timestamp).getTime();

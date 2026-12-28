@@ -395,6 +395,7 @@
     "agent.toolApprovalEdit.response": "Bu işlemi düzenlediğim argümanlarla çalıştır.",
     "agent.toolApprovalEdit.submit": "Düzenlenen çağrıyı çalıştır",
     "agent.toolApprovalEdit.title": "Argümanları düzenleyin, ardından çalıştırın",
+    "agent.toolArgumentsShortened": "Bazı argümanlar kısaltıldı veya çıkarıldı.",
     "agent.toolOutcome.approvalReleased": "Sormadan onaylandı",
     "agent.toolOutcome.cancelled": "İptal edildi: başka bir işlem onaylanmadı",
     "agent.toolOutcome.declined": "Kullanıcı tarafından reddedildi",

@@ -161,6 +161,15 @@ export const AgentProjectConfigurationSchema = z
             description:
                 'LLM evaluation policy. Defaults to always_on when omitted. disabled prevents evaluation even when requested; opt_in requires evaluate=true on the run; always_on evaluates every eligible run without sampling. Deterministic diagnostics are unaffected.',
         }),
+        show_tool_arguments: z
+            .boolean()
+            .optional()
+            .meta({
+                description:
+                    'Show the arguments of every tool call to everyone who can read the conversation. Off when omitted: ' +
+                    'arguments can hold personal data and document text, and only common secrets are redacted. Applies to ' +
+                    'runs started after the change.',
+            }),
         checkpoint: AgentCheckpointConfigurationSchema.optional().meta({
             description: 'Conversation checkpoint (context compaction) tuning.',
         }),

@@ -15,6 +15,7 @@ import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { useImageLightbox } from '../ImageLightbox';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
 import { LaunchedWorkstreamLink } from './LaunchedWorkstreamLink.js';
+import { mergeToolCallDetails } from './mergeToolCallDetails';
 import { ResourceChipList } from './ResourceChip';
 import { getListedToolDetails } from './toolDetailFields.js';
 import { getToolNotRunLabel, getToolNotRunReason, isToolOutcomeUnknown, isToolRefused } from './toolOutcome.js';
@@ -234,10 +235,7 @@ function mergeByToolRunId(messages: AgentMessage[]): AgentMessage[] {
                 status: msg.details?.tool_status as ToolExecutionStatus | undefined,
                 timestamp: msg.timestamp,
             }));
-        const mergedDetails: Record<string, unknown> = {};
-        for (const msg of msgs) {
-            Object.assign(mergedDetails, msg.details);
-        }
+        const mergedDetails = mergeToolCallDetails(msgs);
         if (progressMessages.length > 0) {
             mergedDetails.progress_messages = progressMessages;
         }
@@ -551,6 +549,10 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
                                         </div>
                                     ))}
                                 </div>
+                            )}
+
+                            {details?.input_truncated === true && (
+                                <div className="mb-2 text-xs text-muted">{t('agent.toolArgumentsShortened')}</div>
                             )}
 
                             {progressDetails.length > 0 && (
@@ -999,6 +1001,7 @@ function ToolCallGroupComponent({
                                   files?: string[];
                                   outputFiles?: string[];
                                   observation?: string;
+                                  input_truncated?: boolean;
                               }
                             | undefined;
                         const toolName = getMessageActivityLabel(m);
@@ -1106,6 +1109,12 @@ function ToolCallGroupComponent({
                                                                 </span>
                                                             </div>
                                                         ))}
+                                                    </div>
+                                                )}
+
+                                                {details?.input_truncated === true && (
+                                                    <div className="mb-1.5 text-xs text-muted">
+                                                        {t('agent.toolArgumentsShortened')}
                                                     </div>
                                                 )}
 

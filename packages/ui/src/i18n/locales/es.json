@@ -397,6 +397,7 @@
     "agent.toolApprovalEdit.response": "Ejecuta esta acción con los argumentos que he editado.",
     "agent.toolApprovalEdit.submit": "Ejecutar la llamada editada",
     "agent.toolApprovalEdit.title": "Editar los argumentos y ejecutar",
+    "agent.toolArgumentsShortened": "Algunos argumentos se han acortado u omitido.",
     "agent.toolOutcome.approvalReleased": "Aprobado sin preguntar",
     "agent.toolOutcome.cancelled": "Cancelado: no se aprobó otra acción",
     "agent.toolOutcome.declined": "Rechazado por el usuario",

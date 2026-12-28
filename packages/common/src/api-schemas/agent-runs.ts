@@ -1624,6 +1624,18 @@ export const AgentMessageDetailsSchema = z
         tool_run_id: z.string().optional(),
         tool_use_id: z.string().optional(),
         tool_status: z.enum(['running', 'completed', 'error', 'warning']).optional(),
+        input: z
+            .unknown()
+            .meta({
+                description:
+                    'The arguments of the tool call. Sent for a call that was refused, and for every call when the ' +
+                    'project setting `agent.show_tool_arguments` is on. Common secrets are redacted, not all of them.',
+            })
+            .optional(),
+        input_truncated: z
+            .boolean()
+            .meta({ description: 'Some arguments are shortened in `input`, or `input` is left out as too large.' })
+            .optional(),
         tool_iteration: z.number().optional(),
         message_to_human: z.string().optional(),
         duration_ms: z.number().optional(),
