@@ -786,7 +786,14 @@ export type RemoteActivityDefinition = {
     options?: DSLActivityOptions | undefined;
 };
 export type AppCapabilities =
-    'ui' | 'tools' | 'interactions' | 'types' | 'processes' | 'views' | 'templates' | 'dashboards';
+    | 'ui'
+    | 'tools'
+    | 'interactions'
+    | 'types'
+    | 'processes'
+    | 'views'
+    | 'templates'
+    | 'dashboards';
 export type AppAvailableIn = 'app_portal' | 'composite_app';
 export type AppVersionKind = 'design' | 'version';
 export type AppDeploymentAlias = string;
@@ -1106,7 +1113,13 @@ export type StartAppDevelopmentTaskRequest = {
     tool_approval_mode?: AgentToolApprovalMode | undefined;
 };
 export type AppScaffoldProgressStatus =
-    'queued' | 'reserving' | 'scaffolding' | 'pushing' | 'building' | 'completed' | 'failed';
+    | 'queued'
+    | 'reserving'
+    | 'scaffolding'
+    | 'pushing'
+    | 'building'
+    | 'completed'
+    | 'failed';
 export type AppScaffoldProgress = {
     status: AppScaffoldProgressStatus;
     step: string;
@@ -2487,7 +2500,10 @@ export type BulkObjectCreateResult = {
     }[];
 };
 export type BulkOperationResponse =
-    BulkOperationResult | BulkObjectCreateResult | BulkObjectUpdateResult | BulkObjectDeleteResult;
+    | BulkOperationResult
+    | BulkObjectCreateResult
+    | BulkObjectUpdateResult
+    | BulkObjectDeleteResult;
 export type RunMigrationPayload = {
     force?: boolean | undefined;
     params?:
@@ -2977,7 +2993,9 @@ export type ContentSourceFederation = {
     audience?: string | undefined;
 };
 export type DiscoverBucketFoldersPayload =
-    DiscoverS3FoldersPayload | DiscoverGcsFoldersPayload | DiscoverAzureBlobFoldersPayload;
+    | DiscoverS3FoldersPayload
+    | DiscoverGcsFoldersPayload
+    | DiscoverAzureBlobFoldersPayload;
 export type DiscoverS3FoldersPayload = {
     type: 's3';
     bucket: string;
@@ -3002,7 +3020,9 @@ export type DiscoverAzureBlobFoldersPayload = {
     client_id: string;
 };
 export type ContentSourcePermissionSettings =
-    ProjectContentSourcePermissions | SharePointContentSourcePermissions | GoogleDriveContentSourcePermissions;
+    | ProjectContentSourcePermissions
+    | SharePointContentSourcePermissions
+    | GoogleDriveContentSourcePermissions;
 export type ContentSourcePermissionStatus = {
     state: string;
     version: number;
@@ -4307,7 +4327,8 @@ export type DashboardElasticsearchAggregationBucketsMapping = {
  * How an Elasticsearch DSL result should be converted into Vega rows.
  */
 export type DashboardElasticsearchResultMapping =
-    DashboardElasticsearchHitsMapping | DashboardElasticsearchAggregationBucketsMapping;
+    | DashboardElasticsearchHitsMapping
+    | DashboardElasticsearchAggregationBucketsMapping;
 /**
  * Dashboard data source backed by a Data Platform SQL query.
  */
@@ -4720,7 +4741,10 @@ export type ForwardEmailResponse = {
  * document carried for as long as the types lived here.
  */
 export type EmbeddingsApiInput =
-    EmbeddingsApiTextInput | EmbeddingsApiImageInput | EmbeddingsApiVideoInput | EmbeddingsApiAudioInput;
+    | EmbeddingsApiTextInput
+    | EmbeddingsApiImageInput
+    | EmbeddingsApiVideoInput
+    | EmbeddingsApiAudioInput;
 export type EmbeddingsApiSource = {
     name?: string | undefined;
     mime_type?: string | undefined;
@@ -6502,7 +6526,13 @@ export type OAuthAuthorizationRequestStatus = 'pending' | 'denied' | 'consumed';
 export type OAuthClientRegistrationMode = 'registered' | 'client_id_metadata_document';
 export type OAuthGrantStatus = 'active' | 'revoked' | 'expired';
 export type OAuthGrantSortField =
-    'granted_at' | 'client_name' | 'user_name' | 'resource' | 'last_used_at' | 'expires_at' | 'status';
+    | 'granted_at'
+    | 'client_name'
+    | 'user_name'
+    | 'resource'
+    | 'last_used_at'
+    | 'expires_at'
+    | 'status';
 export type OAuthGrantSortOrder = 'asc' | 'desc';
 /** An OAuth client's registration, without the id the server issues for it. */
 export type OAuthClientData = {
@@ -7247,7 +7277,15 @@ export type WebhookSigningMode = 'signed' | 'legacy_unsigned';
 export type WebhookPayloadMode = 'event_envelope' | 'legacy_notify_endpoint' | 'workflow_notification';
 export type EventOutboxStatus = 'pending' | 'routing' | 'routed' | 'partially_routed' | 'failed' | 'dropped';
 export type EventDeliveryIntentStatus =
-    'pending' | 'evaluating' | 'starting' | 'running' | 'succeeded' | 'retrying' | 'failed' | 'cancelled' | 'skipped';
+    | 'pending'
+    | 'evaluating'
+    | 'starting'
+    | 'running'
+    | 'succeeded'
+    | 'retrying'
+    | 'failed'
+    | 'cancelled'
+    | 'skipped';
 export type EventRef = {
     event_id: string;
     root_event_id: string;
@@ -7895,7 +7933,14 @@ export type AgentBudgetConfiguration = {
     cached_input_token_weight?: number | undefined;
 };
 export type ProjectSearchPropertyType =
-    'keyword' | 'text' | 'boolean' | 'long' | 'double' | 'date' | 'geo_point' | 'nested';
+    | 'keyword'
+    | 'text'
+    | 'boolean'
+    | 'long'
+    | 'double'
+    | 'date'
+    | 'geo_point'
+    | 'nested';
 export type ProjectSearchPropertyMapping = {
     type: ProjectSearchPropertyType;
     format?: string | undefined;
@@ -7973,6 +8018,8 @@ export type IndexingStatusResponse = {
         created_at: string | null;
         document_count: number;
         size_bytes: number;
+        field_count?: number | undefined;
+        field_limit?: number | undefined;
     };
     mongo_document_count: number;
     reindex_in_progress: boolean;
@@ -9663,7 +9710,9 @@ export type CreateProcessRunWithDefinitionPayload = {
     process_definition: ProcessDefinitionBodyWire;
 };
 export type CreateRunPayload =
-    CreateAgentRunPayloadWire | CreateProcessRunByIdPayload | CreateProcessRunWithDefinitionPayload;
+    | CreateAgentRunPayloadWire
+    | CreateProcessRunByIdPayload
+    | CreateProcessRunWithDefinitionPayload;
 export type RestartAgentRunPayload = {
     nd_restart_count?: number | undefined;
 };
@@ -9943,7 +9992,13 @@ export type WorkflowDefinitionRef = {
 export type GroundedExtractionVerdict = 'good_to_go' | 'needs_review';
 /** Where an extracted value comes from. */
 export type GroundedFieldProvenance =
-    'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited';
+    | 'exact_text'
+    | 'ocr'
+    | 'image_read'
+    | 'page_only'
+    | 'verifier_patched'
+    | 'inferred'
+    | 'human_edited';
 /** A place in the document that supports an extracted value. */
 export type GroundedFieldEvidence = {
     page?: number | undefined;
@@ -12561,7 +12616,11 @@ export type ViewBoardDisplay = {
     card: ViewBoardCardConfiguration;
 };
 export type ViewDisplayConfiguration =
-    ViewListDisplay | ViewTableDisplay | ViewCardsDisplay | ViewGalleryDisplay | ViewBoardDisplay;
+    | ViewListDisplay
+    | ViewTableDisplay
+    | ViewCardsDisplay
+    | ViewGalleryDisplay
+    | ViewBoardDisplay;
 export type ViewResultsConfiguration = {
     default_display: string;
     allow_display_switch?: boolean | undefined;
@@ -12702,7 +12761,12 @@ export type ViewExecutionWarning = {
     path?: string | undefined;
 };
 export type ViewQueryPlanningFailureCode =
-    'interaction_failed' | 'invalid_output' | 'invalid_query' | 'low_confidence' | 'timeout' | 'unknown';
+    | 'interaction_failed'
+    | 'invalid_output'
+    | 'invalid_query'
+    | 'low_confidence'
+    | 'timeout'
+    | 'unknown';
 export type ViewExecutionQueryPlan = {
     status: 'applied' | 'fallback';
     query?: ViewElasticsearchQuery | undefined;
@@ -13699,7 +13763,13 @@ export type TurnEvaluationFlagWire =
     | 'context_near_full'
     | 'checkpoint_forced';
 export type ToolErrorClassWire =
-    'schema' | 'unknown_tool' | 'platform' | 'config' | 'environment' | 'unknown_outcome' | 'other';
+    | 'schema'
+    | 'unknown_tool'
+    | 'platform'
+    | 'config'
+    | 'environment'
+    | 'unknown_outcome'
+    | 'other';
 export type ToolApprovalOriginWire =
     | 'not_required'
     | 'unattended'
@@ -13744,7 +13814,15 @@ export type TaskType_SIGNAL = 'signal';
 export type TaskType_CHILD_WORKFLOW = 'childWorkflow';
 export type TaskType_ACTIVITY = 'activity';
 export type TaskStatusWire =
-    'scheduled' | 'running' | 'completed' | 'failed' | 'canceled' | 'timed_out' | 'terminated' | 'sent' | 'received';
+    | 'scheduled'
+    | 'running'
+    | 'completed'
+    | 'failed'
+    | 'canceled'
+    | 'timed_out'
+    | 'terminated'
+    | 'sent'
+    | 'received';
 export type ViewNavigationNodeWire = ViewNavigationNode;
 export type ViewNavigationResultWire = {
     id: string;
