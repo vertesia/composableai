@@ -1150,7 +1150,7 @@
     "grounded.readFromImage": "Letto dall’immagine della pagina (non presente letteralmente nel livello di testo)",
     "grounded.reviewCorrections": "{{count}} valore/i corretti dal revisore",
     "grounded.reviewSummary": "Revisore",
-    "grounded.scoreHint": "Come è stato ancorato questo valore. 100% indica una corrispondenza letterale nel testo del documento; sotto, si tratta di OCR o di una lettura dall'immagine della pagina.",
+    "grounded.scoreHint": "Precisione stimata da certezza del modello, ancoraggio al documento e concordanza tra passaggi (revisione sotto {{threshold}}%). Un singolo passaggio si ferma intorno al 97%; il 100% richiede doppio passaggio (Plus) o conferma del revisore.",
     "grounded.title": "Estrazione con evidenze",
     "grounded.unverifiedCount": "{{count}} non verificati",
     "grounded.verdictGoodToGo": "Pronto all’uso",
@@ -1379,5 +1379,10 @@
     "grounded.invalidNumber": "Inserisci un numero, ad esempio 1250.5",
     "grounded.invalidInteger": "Inserisci un numero intero",
     "grounded.extractionReplaced": "Il documento è stato estratto di nuovo. Non è stato salvato nulla: controlla i nuovi valori.",
-    "grounded.valueChangedElsewhere": "Questo valore è cambiato nel documento dopo l'estrazione. Modificalo nelle proprietà del documento."
+    "grounded.valueChangedElsewhere": "Questo valore è cambiato nel documento dopo l'estrazione. Modificalo nelle proprietà del documento.",
+    "grounded.disputed": "Conteso tra passaggi",
+    "grounded.scoreDetails": "Precisione stimata per campo da certezza del modello, ancoraggio al documento (testo PDF, OCR o immagine), qualità della scansione e concordanza tra passaggi. Un singolo passaggio si ferma intorno al 97%; il 100% richiede verifica unanime a doppio passaggio (Plus) o conferma del revisore.",
+    "grounded.scoreDetailsTitle": "Punteggio di confidenza",
+    "grounded.scoreSummaryWithMean": "Media {{mean}}% · Revisione sotto {{threshold}}%",
+    "grounded.scoreThreshold": "Revisione sotto {{threshold}}%"
 }

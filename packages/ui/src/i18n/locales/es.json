@@ -1150,7 +1150,7 @@
     "grounded.readFromImage": "Leído de la imagen de la página (no aparece literalmente en la capa de texto)",
     "grounded.reviewCorrections": "{{count}} valor(es) corregidos por el revisor",
     "grounded.reviewSummary": "Revisor",
-    "grounded.scoreHint": "Cómo se ancló este valor. 100 % es una coincidencia literal en el texto del documento; por debajo, es OCR o una lectura de la imagen de la página.",
+    "grounded.scoreHint": "Precisión estimada a partir de la certeza del modelo, el anclaje en el documento y el acuerdo entre pasadas (revisar por debajo del {{threshold}} %). Una sola pasada tiene un tope cercano al 97 %; el 100 % requiere acuerdo en doble pasada (Plus) o aprobación humana.",
     "grounded.title": "Extracción fundamentada",
     "grounded.unverifiedCount": "{{count}} sin verificar",
     "grounded.verdictGoodToGo": "Listo para usar",
@@ -1379,5 +1379,10 @@
     "grounded.invalidNumber": "Introduce un número, por ejemplo 1250.5",
     "grounded.invalidInteger": "Introduce un número entero",
     "grounded.extractionReplaced": "El documento se ha extraído de nuevo. No se ha guardado nada: revisa los nuevos valores.",
-    "grounded.valueChangedElsewhere": "Este valor ha cambiado en el documento desde la extracción. Edítalo en las propiedades del documento."
+    "grounded.valueChangedElsewhere": "Este valor ha cambiado en el documento desde la extracción. Edítalo en las propiedades del documento.",
+    "grounded.disputed": "En disputa entre pasadas",
+    "grounded.scoreDetails": "Precisión estimada por campo a partir de la certeza del modelo, el anclaje en el documento (texto PDF, OCR o imagen), la calidad del escaneo y el acuerdo entre pasadas. Las ejecuciones de una sola pasada tienen un tope cercano al 97 %; el 100 % requiere verificación unánime en doble pasada (Plus) o aprobación humana.",
+    "grounded.scoreDetailsTitle": "Puntuación de confianza",
+    "grounded.scoreSummaryWithMean": "Media {{mean}} % · Revisar < {{threshold}} %",
+    "grounded.scoreThreshold": "Revisar por debajo del {{threshold}} %"
 }

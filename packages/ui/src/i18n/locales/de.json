@@ -1139,7 +1139,7 @@
     "grounded.readFromImage": "Aus dem Seitenbild gelesen (nicht wortgleich in der Textebene)",
     "grounded.reviewCorrections": "{{count}} Wert(e) vom Prüfer korrigiert",
     "grounded.reviewSummary": "Prüfer",
-    "grounded.scoreHint": "Wie dieser Wert belegt wurde. 100 % ist eine wörtliche Übereinstimmung im Dokumenttext; darunter OCR oder eine Ablesung vom Seitenbild.",
+    "grounded.scoreHint": "Geschätzte Genauigkeit aus Modellsicherheit, Dokumentenverankerung und Übereinstimmung der Durchläufe (Prüfung unter {{threshold}} %). Einzeldurchläufe enden bei ca. 97 %; 100 % erfordern Doppelprüfung (Plus) oder manuelle Freigabe.",
     "grounded.title": "Belegte Extraktion",
     "grounded.unverifiedCount": "{{count}} nicht bestätigt",
     "grounded.verdictGoodToGo": "Einsatzbereit",
@@ -1368,5 +1368,10 @@
     "grounded.invalidNumber": "Geben Sie eine Zahl ein, z. B. 1250.5",
     "grounded.invalidInteger": "Geben Sie eine ganze Zahl ein",
     "grounded.extractionReplaced": "Das Dokument wurde erneut extrahiert. Es wurde nichts gespeichert: Prüfen Sie die neuen Werte.",
-    "grounded.valueChangedElsewhere": "Dieser Wert wurde seit der Extraktion im Dokument geändert. Bearbeiten Sie ihn in den Dokumenteigenschaften."
+    "grounded.valueChangedElsewhere": "Dieser Wert wurde seit der Extraktion im Dokument geändert. Bearbeiten Sie ihn in den Dokumenteigenschaften.",
+    "grounded.disputed": "Zwischen Durchläufen umstritten",
+    "grounded.scoreDetails": "Geschätzte Genauigkeit pro Feld aus Modellsicherheit, Dokumentenverankerung (PDF-Text, OCR oder Bild), Scanqualität und Übereinstimmung mehrerer Durchläufe. Einzeldurchläufe enden bei ca. 97 %; 100 % erfordern einstimmige Doppelprüfung (Plus) oder eine manuelle Freigabe.",
+    "grounded.scoreDetailsTitle": "Konfidenzwert",
+    "grounded.scoreSummaryWithMean": "Mittel {{mean}} % · Prüfung unter {{threshold}} %",
+    "grounded.scoreThreshold": "Prüfung unter {{threshold}} %"
 }

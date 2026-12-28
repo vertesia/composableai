@@ -1139,7 +1139,7 @@
     "grounded.readFromImage": "Sayfa görüntüsünden okundu (metin katmanında birebir yok)",
     "grounded.reviewCorrections": "Denetçi {{count}} değeri düzeltti",
     "grounded.reviewSummary": "Denetçi",
-    "grounded.scoreHint": "Bu değerin kaynağa nasıl bağlandığı. %100, belge metninde birebir eşleşme demektir; daha düşük değerler OCR'ı veya sayfa görüntüsünden okumayı gösterir.",
+    "grounded.scoreHint": "Model kesinliği, belge dayanağı ve geçiş uyumundan hesaplanan tahmini doğruluk (%{{threshold}} altında inceleme). Tek geçiş yaklaşık %97 ile sınırlıdır; %100 için çift geçiş uyumu (Plus) veya inceleyici onayı gerekir.",
     "grounded.title": "Kanıtlı çıkarma",
     "grounded.unverifiedCount": "{{count}} doğrulanmadı",
     "grounded.verdictGoodToGo": "Kullanıma hazır",
@@ -1368,5 +1368,10 @@
     "grounded.invalidNumber": "Bir sayı girin, örneğin 1250.5",
     "grounded.invalidInteger": "Bir tam sayı girin",
     "grounded.extractionReplaced": "Belge yeniden çıkarıldı. Hiçbir şey kaydedilmedi: yeni değerleri kontrol edin.",
-    "grounded.valueChangedElsewhere": "Bu değer, çıkarma işleminden sonra belgede değişti. Belge özelliklerinden düzenleyin."
+    "grounded.valueChangedElsewhere": "Bu değer, çıkarma işleminden sonra belgede değişti. Belge özelliklerinden düzenleyin.",
+    "grounded.disputed": "Geçişler arasında uyuşmazlık",
+    "grounded.scoreDetails": "Model kesinliği, belge dayanağı (PDF metni, OCR veya görüntü), tarama kalitesi ve geçiş uyumundan hesaplanan alan başına tahmini doğruluk. Tek geçişli çalıştırmalar yaklaşık %97 ile sınırlıdır; %100 için oybirliğiyle çift geçiş doğrulaması (Plus) veya inceleyici onayı gerekir.",
+    "grounded.scoreDetailsTitle": "Güven puanı",
+    "grounded.scoreSummaryWithMean": "Ortalama %{{mean}} · %{{threshold}} altında inceleme",
+    "grounded.scoreThreshold": "%{{threshold}} altında inceleme"
 }

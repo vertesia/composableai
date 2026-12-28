@@ -1138,7 +1138,7 @@
     "grounded.readFromImage": "ページ画像から読み取り（テキスト層にはそのまま存在しません）",
     "grounded.reviewCorrections": "レビュアーが{{count}}件の値を修正",
     "grounded.reviewSummary": "レビュアー",
-    "grounded.scoreHint": "この値の根拠。100% は文書テキストとの完全一致、それ未満はOCRまたはページ画像からの読み取りです。",
+    "grounded.scoreHint": "モデルの確信度・文書内の根拠・パス間の一致度から算出した推定精度です（{{threshold}}%未満は要確認）。単一パスは最大約97%、100%には二重検証一致（Plus）または担当者承認が必要です。",
     "grounded.title": "根拠付き抽出",
     "grounded.unverifiedCount": "{{count}}件未確認",
     "grounded.verdictGoodToGo": "利用可能",
@@ -1368,5 +1368,10 @@
     "grounded.invalidNumber": "数値を入力してください（例: 1250.5）",
     "grounded.invalidInteger": "整数を入力してください",
     "grounded.extractionReplaced": "ドキュメントが再抽出されました。何も保存されていません。新しい値を確認してください。",
-    "grounded.valueChangedElsewhere": "この値は抽出後にドキュメントで変更されました。ドキュメントのプロパティで編集してください。"
+    "grounded.valueChangedElsewhere": "この値は抽出後にドキュメントで変更されました。ドキュメントのプロパティで編集してください。",
+    "grounded.disputed": "パス間で不一致",
+    "grounded.scoreDetails": "モデルの確信度、文書内の根拠（PDFテキスト・OCR・画像）、スキャン品質、複数パスの一致度から算出した項目ごとの推定精度です。単一パスは最大約97%となり、100%にはPlusの二重検証一致またはレビュー担当者による承認が必要です。",
+    "grounded.scoreDetailsTitle": "信頼度スコア",
+    "grounded.scoreSummaryWithMean": "平均 {{mean}}% · {{threshold}}%未満は要確認",
+    "grounded.scoreThreshold": "{{threshold}}%未満は要確認"
 }

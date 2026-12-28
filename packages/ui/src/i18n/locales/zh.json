@@ -1138,7 +1138,7 @@
     "grounded.readFromImage": "从页面图像读取（文本层中没有逐字内容）",
     "grounded.reviewCorrections": "审核器更正了 {{count}} 个值",
     "grounded.reviewSummary": "审核器",
-    "grounded.scoreHint": "该值的来源依据。100% 表示与文档文本逐字匹配；低于此值表示 OCR 或从页面图像读取。",
+    "grounded.scoreHint": "基于模型置信度、文档定位依据和多轮一致性估算的准确率（低于 {{threshold}}% 需复核）。单次提取上限约为 97%；100% 需要双轮一致验证（Plus）或人工确认。",
     "grounded.title": "有依据的提取",
     "grounded.unverifiedCount": "{{count}} 个未验证",
     "grounded.verdictGoodToGo": "可以使用",
@@ -1368,5 +1368,10 @@
     "grounded.invalidNumber": "请输入数字，例如 1250.5",
     "grounded.invalidInteger": "请输入整数",
     "grounded.extractionReplaced": "文档已重新提取。未保存任何内容：请检查新的值。",
-    "grounded.valueChangedElsewhere": "自提取以来，文档中的此值已更改。请在文档属性中编辑。"
+    "grounded.valueChangedElsewhere": "自提取以来，文档中的此值已更改。请在文档属性中编辑。",
+    "grounded.disputed": "多次提取存在分歧",
+    "grounded.scoreDetails": "基于模型置信度、文档定位依据（PDF 文本、OCR 或图像）、扫描质量以及多轮一致性估算的字段准确率。单次提取上限约为 97%；达到 100% 需要 Plus 双轮一致验证或人工确认。",
+    "grounded.scoreDetailsTitle": "置信度评分",
+    "grounded.scoreSummaryWithMean": "平均 {{mean}}% · 低于 {{threshold}}% 复核",
+    "grounded.scoreThreshold": "低于 {{threshold}}% 复核"
 }

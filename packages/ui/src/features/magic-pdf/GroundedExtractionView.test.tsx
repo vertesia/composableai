@@ -286,6 +286,22 @@ describe('GroundedExtractionPanel', () => {
         expect(await screen.findByText('Page preview unavailable for this page')).not.toBeNull();
     });
 
+    it('explains how confidence scores are calculated in verdict details and field tooltips', async () => {
+        stored = extraction({ confidence: 0.91, confidence_threshold: 0.85 });
+        await renderReview();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Needs review (2)', expanded: false }));
+        expect(screen.getByText('Confidence score')).not.toBeNull();
+        expect(screen.getByText('Mean 91% · Review below 85%')).not.toBeNull();
+        expect(screen.getByText(/Single-pass runs cap near 97%/)).not.toBeNull();
+
+        const vendorScore = within(row('/vendor')).getByText('High · 99%');
+        fireEvent.pointerMove(vendorScore, { pointerType: 'mouse' });
+        const tooltip = await screen.findByRole('tooltip');
+        expect(tooltip.textContent).toContain('Verified in document text');
+        expect(tooltip.textContent).toContain('review below 85%');
+    });
+
     it('says when the document has no extraction', async () => {
         vi.stubGlobal(
             'fetch',

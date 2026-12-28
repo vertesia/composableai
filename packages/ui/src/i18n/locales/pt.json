@@ -1150,7 +1150,7 @@
     "grounded.readFromImage": "Lido da imagem da página (não aparece literalmente na camada de texto)",
     "grounded.reviewCorrections": "{{count}} valor(es) corrigidos pelo revisor",
     "grounded.reviewSummary": "Revisor",
-    "grounded.scoreHint": "Como este valor foi ancorado. 100% é uma correspondência literal no texto do documento; abaixo disso, é OCR ou uma leitura da imagem da página.",
+    "grounded.scoreHint": "Precisão estimada com base na certeza do modelo, ancoragem no documento e concordância entre passagens (revisão abaixo de {{threshold}}%). Passagem única chega a cerca de 97%; 100% requer concordância em passagem dupla (Plus) ou aprovação do revisor.",
     "grounded.title": "Extração fundamentada",
     "grounded.unverifiedCount": "{{count}} não verificado(s)",
     "grounded.verdictGoodToGo": "Pronto para uso",
@@ -1379,5 +1379,10 @@
     "grounded.invalidNumber": "Digite um número, por exemplo 1250.5",
     "grounded.invalidInteger": "Digite um número inteiro",
     "grounded.extractionReplaced": "O documento foi extraído novamente. Nada foi salvo: verifique os novos valores.",
-    "grounded.valueChangedElsewhere": "Este valor mudou no documento desde a extração. Edite-o nas propriedades do documento."
+    "grounded.valueChangedElsewhere": "Este valor mudou no documento desde a extração. Edite-o nas propriedades do documento.",
+    "grounded.disputed": "Contestado entre passagens",
+    "grounded.scoreDetails": "Precisão estimada por campo com base na certeza do modelo, ancoragem no documento (texto PDF, OCR ou imagem), qualidade da digitalização e concordância entre passagens. Execuções de passagem única chegam a cerca de 97%; 100% requer verificação unânime em passagem dupla (Plus) ou aprovação do revisor.",
+    "grounded.scoreDetailsTitle": "Pontuação de confiança",
+    "grounded.scoreSummaryWithMean": "Média {{mean}}% · Revisão abaixo de {{threshold}}%",
+    "grounded.scoreThreshold": "Revisão abaixo de {{threshold}}%"
 }

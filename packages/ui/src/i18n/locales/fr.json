@@ -1151,7 +1151,7 @@
     "grounded.readFromImage": "Lu depuis l’image de la page (pas à l’identique dans la couche de texte)",
     "grounded.reviewCorrections": "{{count}} valeur(s) corrigée(s) par le réviseur",
     "grounded.reviewSummary": "Réviseur",
-    "grounded.scoreHint": "Comment cette valeur a été ancrée. 100 % correspond à une correspondance exacte dans le texte du document ; en dessous, il s'agit d'OCR ou d'une lecture sur l'image de la page.",
+    "grounded.scoreHint": "Précision estimée selon la certitude du modèle, l'ancrage dans le document et l'accord entre passes (révision sous {{threshold}} %). Une passe unique plafonne autour de 97 % ; 100 % requiert un accord en double passe (Plus) ou une validation humaine.",
     "grounded.title": "Extraction ancrée",
     "grounded.unverifiedCount": "{{count}} non vérifiée(s)",
     "grounded.verdictGoodToGo": "Prêt à l’emploi",
@@ -1380,5 +1380,10 @@
     "grounded.invalidNumber": "Saisissez un nombre, par exemple 1250.5",
     "grounded.invalidInteger": "Saisissez un nombre entier",
     "grounded.extractionReplaced": "Le document a été extrait à nouveau. Rien n'a été enregistré : vérifiez les nouvelles valeurs.",
-    "grounded.valueChangedElsewhere": "Cette valeur a changé dans le document depuis l'extraction. Modifiez-la dans les propriétés du document."
+    "grounded.valueChangedElsewhere": "Cette valeur a changé dans le document depuis l'extraction. Modifiez-la dans les propriétés du document.",
+    "grounded.disputed": "Contesté entre passes",
+    "grounded.scoreDetails": "Précision estimée par champ selon la certitude du modèle, l'ancrage dans le document (texte PDF, OCR ou image), la qualité du scan et l'accord entre passes. Une passe unique plafonne autour de 97 % ; 100 % requiert un accord unanime en double passe (Plus) ou une validation humaine.",
+    "grounded.scoreDetailsTitle": "Score de confiance",
+    "grounded.scoreSummaryWithMean": "Moyenne {{mean}} % · Révision sous {{threshold}} %",
+    "grounded.scoreThreshold": "Révision sous {{threshold}} %"
 }

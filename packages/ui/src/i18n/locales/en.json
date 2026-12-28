@@ -581,7 +581,7 @@
     "grounded.readFromImage": "Read from the page image (not verbatim in the text layer)",
     "grounded.reviewCorrections": "{{count}} value(s) corrected by the reviewer",
     "grounded.reviewSummary": "Reviewer",
-    "grounded.scoreHint": "How this value was grounded. 100% is a verbatim match in the document text; lower means OCR or a read from the page image.",
+    "grounded.scoreHint": "Estimated accuracy from model certainty, document grounding, and pass agreement (review below {{threshold}}%). Single-pass runs cap near 97%; 100% requires dual-pass agreement (Plus) or reviewer sign-off.",
     "grounded.title": "Grounded extraction",
     "grounded.unverifiedCount": "{{count}} unverified",
     "grounded.verdictGoodToGo": "Good to go",
@@ -1368,5 +1368,10 @@
     "grounded.invalidNumber": "Enter a number, such as 1250.5",
     "grounded.invalidInteger": "Enter a whole number",
     "grounded.extractionReplaced": "The document was extracted again. Nothing was saved: check the new values.",
-    "grounded.valueChangedElsewhere": "This value changed in the document since the extraction. Edit it in the document properties."
+    "grounded.valueChangedElsewhere": "This value changed in the document since the extraction. Edit it in the document properties.",
+    "grounded.disputed": "Disputed across passes",
+    "grounded.scoreDetails": "Estimated accuracy per field from model certainty, document grounding (PDF text, OCR, or image), scan quality, and pass agreement. Single-pass runs cap near 97%; 100% requires unanimous dual-pass verification (Plus) or reviewer sign-off.",
+    "grounded.scoreDetailsTitle": "Confidence score",
+    "grounded.scoreSummaryWithMean": "Mean {{mean}}% · Review below {{threshold}}%",
+    "grounded.scoreThreshold": "Review below {{threshold}}%"
 }

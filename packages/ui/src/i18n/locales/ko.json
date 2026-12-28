@@ -1138,7 +1138,7 @@
     "grounded.readFromImage": "페이지 이미지에서 읽음(텍스트 계층에 정확한 내용 없음)",
     "grounded.reviewCorrections": "검토자가 {{count}}개 값을 수정함",
     "grounded.reviewSummary": "검토자",
-    "grounded.scoreHint": "이 값의 근거. 100%는 문서 텍스트와 정확히 일치하며, 그 미만은 OCR 또는 페이지 이미지에서 읽은 값입니다.",
+    "grounded.scoreHint": "모델 확신도, 문서 근거, 패스 간 일치도로 추정한 정확도입니다({{threshold}}% 미만 검토). 단일 패스는 최대 약 97%이며, 100%는 이중 검증 일치(Plus) 또는 검토자 승인이 필요합니다.",
     "grounded.title": "근거 포함 추출",
     "grounded.unverifiedCount": "{{count}}개 미확인",
     "grounded.verdictGoodToGo": "사용 가능",
@@ -1368,5 +1368,10 @@
     "grounded.invalidNumber": "숫자를 입력하세요(예: 1250.5)",
     "grounded.invalidInteger": "정수를 입력하세요",
     "grounded.extractionReplaced": "문서가 다시 추출되었습니다. 저장된 내용이 없습니다. 새 값을 확인하세요.",
-    "grounded.valueChangedElsewhere": "추출 이후 문서에서 이 값이 변경되었습니다. 문서 속성에서 편집하세요."
+    "grounded.valueChangedElsewhere": "추출 이후 문서에서 이 값이 변경되었습니다. 문서 속성에서 편집하세요.",
+    "grounded.disputed": "패스 간 불일치",
+    "grounded.scoreDetails": "모델 확신도, 문서 근거(PDF 텍스트, OCR 또는 이미지), 스캔 품질, 패스 간 일치도를 결합해 추정한 필드별 정확도입니다. 단일 패스는 최대 약 97%이며, 100%는 Plus 이중 검증 만장일치 또는 검토자 승인이 필요합니다.",
+    "grounded.scoreDetailsTitle": "신뢰도 점수",
+    "grounded.scoreSummaryWithMean": "평균 {{mean}}% · {{threshold}}% 미만 검토",
+    "grounded.scoreThreshold": "{{threshold}}% 미만 검토"
 }

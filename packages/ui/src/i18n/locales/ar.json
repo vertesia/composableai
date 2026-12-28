@@ -1207,7 +1207,7 @@
     "grounded.readFromImage": "تمت قراءته من صورة الصفحة (غير موجود حرفياً في طبقة النص)",
     "grounded.reviewCorrections": "صحح المراجع {{count}} من القيم",
     "grounded.reviewSummary": "المراجع",
-    "grounded.scoreHint": "كيفية إسناد هذه القيمة. تعني 100% تطابقًا حرفيًا مع نص المستند؛ وما دون ذلك يعني التعرّف الضوئي على الحروف أو قراءة من صورة الصفحة.",
+    "grounded.scoreHint": "دقة تقديرية من ثقة النموذج وتأصيل المستند وتوافق التمريرات (مراجعة دون {{threshold}}%). يصل التمرير الواحد إلى نحو 97%؛ ويتطلب 100% توافق التمرير المزدوج (Plus) أو اعتماد المراجع.",
     "grounded.title": "استخراج مستند إلى الأدلة",
     "grounded.unverifiedCount": "{{count}} غير متحقق منها",
     "grounded.verdictGoodToGo": "جاهز للاستخدام",
@@ -1436,5 +1436,10 @@
     "grounded.invalidNumber": "أدخل رقمًا، مثل 1250.5",
     "grounded.invalidInteger": "أدخل رقمًا صحيحًا بدون كسور",
     "grounded.extractionReplaced": "تم استخراج بيانات المستند مرة أخرى. لم يُحفظ أي شيء: تحقق من القيم الجديدة.",
-    "grounded.valueChangedElsewhere": "تغيّرت هذه القيمة في المستند منذ الاستخراج. عدّلها في خصائص المستند."
+    "grounded.valueChangedElsewhere": "تغيّرت هذه القيمة في المستند منذ الاستخراج. عدّلها في خصائص المستند.",
+    "grounded.disputed": "مختلف عليه بين المرورين",
+    "grounded.scoreDetails": "دقة تقديرية لكل حقل استناداً إلى ثقة النموذج وتأصيل المستند (نص PDF أو OCR أو صورة) وجودة المسح وتوافق التمريرات. يصل التمرير الواحد إلى نحو 97% كحد أقصى؛ ويتطلب 100% تحققاً مزدوجاً متطابقاً (Plus) أو اعتماد المراجع.",
+    "grounded.scoreDetailsTitle": "درجة الثقة",
+    "grounded.scoreSummaryWithMean": "المتوسط {{mean}}% · مراجعة دون {{threshold}}%",
+    "grounded.scoreThreshold": "مراجعة دون {{threshold}}%"
 }

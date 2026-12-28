@@ -160,6 +160,8 @@ export interface GroundedViewModel {
     fields: Map<string, NormalizedFieldInfo>;
     evidenceByPage: Map<number, NormalizedFieldEvidence[]>;
     breakdown: GroundedBreakdown;
+    /** Confidence floor in `[0, 1]` below which a field asks for review. */
+    confidenceThreshold: number;
     /** The extracted data, with an empty value at each field to review that the document did not give. */
     displayData: Record<string, unknown>;
     /** Pointers that lead to a field to review: the fields themselves and their containers. */
@@ -474,6 +476,7 @@ export function buildGroundedViewModel(extraction: GroundedExtractionFile): Grou
         fields,
         evidenceByPage,
         breakdown: buildBreakdown(extraction, fields),
+        confidenceThreshold: threshold,
         displayData,
         reviewPointers,
     };

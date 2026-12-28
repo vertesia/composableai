@@ -408,6 +408,11 @@ function VerdictDetails({
     const unverified = totalTracked - breakdown.totalVerified;
     const verdictReason = extraction.verdict_reason ?? extraction.review?.verdict_reason;
     const corrections = extraction.review?.corrections_applied ?? 0;
+    const thresholdPercent = Math.round((extraction.confidence_threshold ?? 0.8) * 100);
+    const meanPercent =
+        typeof extraction.confidence === 'number' && Number.isFinite(extraction.confidence)
+            ? Math.round(extraction.confidence * 100)
+            : undefined;
     return (
         <div className="shrink-0 border-b border-border bg-background px-3 py-2 text-sm max-h-72 overflow-auto">
             {verdictReason && <p className="mb-2 text-xs">{verdictReason}</p>}
@@ -444,6 +449,20 @@ function VerdictDetails({
                 />
                 <BreakdownRow label={t('grounded.breakdownPageOnly')} count={groups.pageOnly} color="text-attention" />
                 <BreakdownRow label={t('grounded.breakdownInferred')} count={groups.inferred} color="text-attention" />
+            </div>
+            <div className="mt-2 border-t border-border/60 pt-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-foreground">{t('grounded.scoreDetailsTitle')}</span>
+                    <span className="text-muted">
+                        {meanPercent !== undefined
+                            ? t('grounded.scoreSummaryWithMean', {
+                                  mean: meanPercent,
+                                  threshold: thresholdPercent,
+                              })
+                            : t('grounded.scoreThreshold', { threshold: thresholdPercent })}
+                    </span>
+                </div>
+                <p className="mt-0.5 text-muted">{t('grounded.scoreDetails')}</p>
             </div>
             {typeof extraction.hardness?.score === 'number' && (
                 <p className="mt-2 text-xs text-muted" title={t('grounded.hardnessHint')}>
