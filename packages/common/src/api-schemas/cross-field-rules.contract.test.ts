@@ -146,15 +146,12 @@ const rules: Array<[ApiComponentName, string, Array<[string, unknown, boolean]>]
     ],
     [
         'ContentQueryPayload',
-        'needs exactly one query',
+        'requires a dsl query and rejects removed sql/esql fields',
         [
-            ['sql', { sql: 'SELECT 1' }, true],
-            ['esql', { esql: 'FROM x' }, true],
             ['dsl', { dsl: {} }, true],
-            ['sql beside an empty esql', { sql: 'SELECT 1', esql: '' }, true],
             ['no query', {}, false],
-            ['only empty queries', { sql: '', esql: '' }, false],
-            ['sql and esql', { sql: 'SELECT 1', esql: 'FROM x' }, false],
+            ['sql', { sql: 'SELECT 1' }, false],
+            ['esql', { esql: 'FROM x' }, false],
             ['sql and dsl', { sql: 'SELECT 1', dsl: {} }, false],
             ['esql and dsl', { esql: 'FROM x', dsl: {} }, false],
         ],
