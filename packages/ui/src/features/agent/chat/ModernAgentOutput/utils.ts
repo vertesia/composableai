@@ -412,6 +412,8 @@ export function isStreamReplacedByMessage(streaming: StreamingData, messages: Ag
 
 export function shouldCollapseAdjacentRenderedMessage(previous: AgentMessage, current: AgentMessage): boolean {
     if (getWorkstreamId(previous) !== getWorkstreamId(current)) return false;
+    // An answer that repeats the reasoning is still the answer, and the reasoning is folded away.
+    if (isReasoningMessage(previous) !== isReasoningMessage(current)) return false;
 
     const previousText = getMessageComparableText(previous);
     const currentText = getMessageComparableText(current);

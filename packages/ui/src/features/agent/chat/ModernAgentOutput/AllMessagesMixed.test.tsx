@@ -3261,6 +3261,18 @@ describe('AllMessagesMixed model reasoning', () => {
         expect(screen.getByText('Compare both options')).toBeTruthy();
     });
 
+    it.each([
+        ['summary', renderSummary],
+        ['details', renderStacked],
+    ])('shows an answer that repeats the reasoning in the %s view', (_view, renderView) => {
+        // Reasoning is stored without `streamed`; the answer has it.
+        const stored = { ...reasoning, message: answer.message, details: { display_role: 'reasoning' } };
+        renderView([question, stored, { ...answer, details: { streamed: true } }]);
+
+        expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
+        expect(screen.getAllByText(answer.message)).toHaveLength(1);
+    });
+
     it('keeps reasoning apart from the tool call of its turn', () => {
         renderSummary([question, reasoning, tool]);
 
