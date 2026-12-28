@@ -38,6 +38,8 @@ interface AgentBudgetPauseOverlayProps extends AgentBudgetRequestOverrides {
     pause: BudgetPause;
     /** Ends the paused task; absent when the viewer cannot control the run. */
     onStop?: () => void;
+    /** The viewer cannot control the run: they are told that it is paused, and offered no amount. */
+    readOnly?: boolean;
     disabled?: boolean;
 }
 
@@ -51,6 +53,7 @@ export function AgentBudgetPauseOverlay({
     agentRunId,
     pause,
     onStop,
+    readOnly = false,
     disabled = false,
     onBudgetRequest,
     renderBudgetRequest,
@@ -64,8 +67,9 @@ export function AgentBudgetPauseOverlay({
     const active = useRef(false);
     const dollarExhausted =
         pause.limitUsd !== undefined && (pause.reportedUsd ?? 0) + (pause.estimatedUsd ?? 0) >= pause.limitUsd;
-    // The server replaces the amounts a reader may not see by a limit of 0, without an estimate.
-    const amountsHidden = pause.limitUsd === 0 && pause.estimatedUsd === undefined;
+    // An amount computed from a limit the reader does not see would mean nothing.
+    const canAdd = !readOnly && !pause.amountsHidden;
+    const dollarBudget = dollarExhausted || pause.amountsHidden;
     const suggestedUsd = Math.max(1, Math.ceil((pause.limitUsd ?? 0) / 2));
     const suggested = dollarExhausted ? suggestedUsd : suggestedBudgetAllocation(pause);
     const overridden = Boolean(onBudgetRequest || renderBudgetRequest);
@@ -172,39 +176,46 @@ export function AgentBudgetPauseOverlay({
 
     const used = pause.usedUnits !== undefined ? Math.round(pause.usedUnits).toLocaleString() : undefined;
     const limit = pause.limitTokens !== undefined ? Math.round(pause.limitTokens).toLocaleString() : undefined;
-    const description = amountsHidden
-        ? t('agent.budgetPause.description')
-        : dollarExhausted
-          ? t('agent.budgetPause.usdUsage', {
-                reported: (pause.reportedUsd ?? 0).toFixed(4),
-                estimated: (pause.estimatedUsd ?? 0).toFixed(4),
-                limit: pause.limitUsd,
-            })
-          : used && limit
+    const usage = dollarExhausted
+        ? t('agent.budgetPause.usdUsage', {
+              reported: (pause.reportedUsd ?? 0).toFixed(4),
+              estimated: (pause.estimatedUsd ?? 0).toFixed(4),
+              limit: pause.limitUsd,
+          })
+        : undefined;
+    const tokenDescription =
+        used && limit
             ? t('agent.budgetPause.descriptionWithUsage', { used, limit })
             : t('agent.budgetPause.description');
+    const description = canAdd
+        ? (usage ?? tokenDescription)
+        : [usage, t('agent.budgetPause.readOnlyDescription')].filter(Boolean).join(' ');
 
     const options: AskUserOption[] = [
-        {
-            id: ALLOCATE_OPTION,
-            label: dollarExhausted
-                ? t('agent.budgetPause.usdAdd', { amount: suggested })
-                : t('agent.budgetPause.addOption', { amount: suggested.toLocaleString() }),
-            description: dollarExhausted ? t('agent.budgetPause.usdHelp') : t('agent.budgetPause.amountHelp'),
-        },
+        ...(canAdd
+            ? [
+                  {
+                      id: ALLOCATE_OPTION,
+                      label: dollarExhausted
+                          ? t('agent.budgetPause.usdAdd', { amount: suggested })
+                          : t('agent.budgetPause.addOption', { amount: suggested.toLocaleString() }),
+                      description: dollarExhausted ? t('agent.budgetPause.usdHelp') : t('agent.budgetPause.amountHelp'),
+                  },
+              ]
+            : []),
         ...(onStop ? [{ id: STOP_OPTION, label: t('agent.budgetPause.stop') }] : []),
     ];
 
     return (
         <ComposerOverlay data-agent-budget-pause-overlay>
             <ComposerOverlayQuestion
-                question={`**${dollarExhausted ? t('agent.budgetPause.usdTitle') : t('agent.budgetPause.title')}**\n\n${description}`}
+                question={`**${dollarBudget ? t('agent.budgetPause.usdTitle') : t('agent.budgetPause.title')}**\n\n${description}`}
                 options={options}
                 onSelect={(optionId) => {
                     if (optionId === STOP_OPTION) onStop?.();
                     else void allocate(suggested, dollarExhausted ? 'usd' : 'tokens');
                 }}
-                allowFreeResponse
+                allowFreeResponse={canAdd}
                 placeholder={
                     dollarExhausted
                         ? t('agent.budgetPause.usdPlaceholder')

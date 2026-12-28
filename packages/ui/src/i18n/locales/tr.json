@@ -49,6 +49,7 @@
     "agent.budgetPause.description": "Görev duraklatıldı ve çalışması kaydedildi. Devam etmek için bütçe ekleyin veya görevi durdurun.",
     "agent.budgetPause.descriptionWithUsage": "Görev {{limit}} token’ın {{used}} kadarını kullandı. Duraklatıldı ve çalışması kaydedildi. Devam etmek için bütçe ekleyin veya görevi durdurun.",
     "agent.budgetPause.invalidAmount": "Sıfırdan büyük bir tam sayı token girin",
+    "agent.budgetPause.readOnlyDescription": "Görev duraklatıldı ve çalışması kaydedildi. Görevi kontrol edebilen biri bütçe eklediğinde devam eder.",
     "agent.budgetPause.stop": "Görevi durdur",
     "agent.budgetPause.title": "Token bütçesi tükendi",
     "agent.canceled": "İptal edildi",

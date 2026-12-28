@@ -49,6 +49,7 @@
     "agent.budgetPause.description": "Die Aufgabe ist pausiert und ihre Arbeit ist gespeichert. Fügen Sie Budget hinzu, um fortzufahren, oder beenden Sie die Aufgabe.",
     "agent.budgetPause.descriptionWithUsage": "Die Aufgabe hat {{used}} von {{limit}} Tokens verbraucht. Sie ist pausiert und ihre Arbeit ist gespeichert. Fügen Sie Budget hinzu, um fortzufahren, oder beenden Sie die Aufgabe.",
     "agent.budgetPause.invalidAmount": "Geben Sie eine ganze Zahl von Tokens größer als null ein",
+    "agent.budgetPause.readOnlyDescription": "Die Aufgabe ist pausiert und ihre Arbeit ist gespeichert. Sie wird fortgesetzt, sobald jemand mit Kontrolle über die Aufgabe Budget hinzufügt.",
     "agent.budgetPause.stop": "Aufgabe beenden",
     "agent.budgetPause.title": "Token-Budget aufgebraucht",
     "agent.canceled": "Abgebrochen",

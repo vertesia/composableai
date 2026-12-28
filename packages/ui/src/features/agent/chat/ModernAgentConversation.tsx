@@ -2877,6 +2877,7 @@ function ModernAgentConversationInner({
                     agentRunId={agentRunId}
                     pause={budgetPause}
                     onStop={allowWorkflowControl ? handleStopWorkflow : undefined}
+                    readOnly={!allowWorkflowControl}
                     disabled={!isPlaybackLive || !allowWorkflowControl}
                 />
             ) : isViewingPlaybackHistory && playbackActiveWorkstreams.length > 0 ? (

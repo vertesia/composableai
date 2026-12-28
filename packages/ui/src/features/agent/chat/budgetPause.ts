@@ -6,7 +6,8 @@ import {
 } from '@vertesia/common';
 
 export interface BudgetPause {
-    /** 0 when the run used up its dollars and the reader may not see the amounts, which then have no estimate. */
+    /** The server hid the dollar amounts of the run from this reader, who cannot add budget to it either. */
+    amountsHidden?: boolean;
     limitUsd?: number;
     reportedUsd?: number;
     estimatedUsd?: number;
@@ -31,6 +32,8 @@ export function findBudgetPause(messages: readonly AgentMessage[]): BudgetPause 
         if (reason === AGENT_BUDGET_STATUS_ALLOCATED) return undefined;
         if (reason === AGENT_BUDGET_STATUS_AWAITING) {
             return {
+                ...(details?.budget_mode === 'dollar' &&
+                    details.budget_limit_usd === undefined && { amountsHidden: true }),
                 ...(typeof details?.budget_limit_usd === 'number' && { limitUsd: details.budget_limit_usd }),
                 ...(typeof details?.budget_reported_usd === 'number' && { reportedUsd: details.budget_reported_usd }),
                 ...(typeof details?.budget_estimated_usd === 'number' && {

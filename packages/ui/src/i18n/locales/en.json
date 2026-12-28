@@ -57,6 +57,7 @@
     "agent.budgetPause.description": "The task is paused and its work is saved. Add budget to continue, or stop the task.",
     "agent.budgetPause.descriptionWithUsage": "The task used {{used}} of its {{limit}} tokens. It is paused and its work is saved. Add budget to continue, or stop the task.",
     "agent.budgetPause.invalidAmount": "Enter a whole number of tokens greater than zero",
+    "agent.budgetPause.readOnlyDescription": "The task is paused and its work is saved. It continues when someone who can control it adds budget.",
     "agent.budgetPause.stop": "Stop task",
     "agent.budgetPause.title": "Token budget exhausted",
     "agent.cancelWorkflow": "Cancel Workflow",
