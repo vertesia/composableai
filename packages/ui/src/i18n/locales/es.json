@@ -59,6 +59,7 @@
     "agent.budgetPause.description": "La tarea está en pausa y su trabajo está guardado. Añade presupuesto para continuar o detén la tarea.",
     "agent.budgetPause.descriptionWithUsage": "La tarea usó {{used}} de sus {{limit}} tokens. Está en pausa y su trabajo está guardado. Añade presupuesto para continuar o detén la tarea.",
     "agent.budgetPause.invalidAmount": "Introduce un número entero de tokens mayor que cero",
+    "agent.budgetPause.readOnlyDescription": "La tarea está en pausa y su trabajo está guardado. Continuará cuando alguien que pueda controlarla añada presupuesto.",
     "agent.budgetPause.stop": "Detener tarea",
     "agent.budgetPause.title": "Presupuesto de tokens agotado",
     "agent.budgetPause.usdAdd": "Añadir {{amount}} $",

@@ -58,6 +58,7 @@
     "agent.budgetPause.description": "任务已暂停，其工作已保存。添加预算以继续，或停止任务。",
     "agent.budgetPause.descriptionWithUsage": "任务已使用 {{used}} / {{limit}} token。任务已暂停，其工作已保存。添加预算以继续，或停止任务。",
     "agent.budgetPause.invalidAmount": "请输入大于零的整数 token 数",
+    "agent.budgetPause.readOnlyDescription": "任务已暂停，其工作已保存。有权控制该任务的用户添加预算后，任务将继续。",
     "agent.budgetPause.stop": "停止任务",
     "agent.budgetPause.title": "Token 预算已用尽",
     "agent.budgetPause.usdAdd": "增加 ${{amount}}",

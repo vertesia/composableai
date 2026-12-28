@@ -75,6 +75,14 @@ describe('parseBudgetAmount', () => {
     });
 });
 
+it('tells a pause whose dollar amounts are hidden from one of a token budget', () => {
+    const pause = (details: Record<string, unknown>) =>
+        findBudgetPause([message(AgentMessageType.IDLE, { status_reason: 'awaiting_budget', ...details })]);
+    expect(pause({ budget_mode: 'dollar' })).toMatchObject({ amountsHidden: true });
+    expect(pause({ budget_mode: 'dollar', budget_limit_usd: 2 })).not.toHaveProperty('amountsHidden');
+    expect(pause({ budget_mode: 'token' })).not.toHaveProperty('amountsHidden');
+});
+
 it('reads reported and estimated USD from persisted budget pause messages', () => {
     expect(
         findBudgetPause([
@@ -113,6 +121,11 @@ describe('remaining run budget', () => {
                 message(AgentMessageType.UPDATE, { budget_used_units: 900 }),
             ]),
         ).toMatchObject({ limitTokens: 2000, remainingTokens: 1800 });
+    });
+    it('shows nothing for a dollar budget whose amounts are hidden, even after a snapshot that had them', () => {
+        const amounts = { budget_mode: 'dollar', budget_limit_usd: 2, budget_reported_usd: 1, budget_estimated_usd: 0 };
+        const hidden = { budget_mode: 'dollar' };
+        expect(findRunBudgetRemaining([snapshot(amounts), snapshot(hidden)])).toBeUndefined();
     });
     it('subtracts reported and estimated USD and clamps soft-limit overshoot', () => {
         expect(

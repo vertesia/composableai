@@ -58,6 +58,7 @@
     "agent.budgetPause.description": "タスクは一時停止中で、作業内容は保存されています。続行するには予算を追加するか、タスクを停止してください。",
     "agent.budgetPause.descriptionWithUsage": "タスクはトークン {{limit}} のうち {{used}} を使用しました。一時停止中で、作業内容は保存されています。続行するには予算を追加するか、タスクを停止してください。",
     "agent.budgetPause.invalidAmount": "0 より大きい整数のトークン数を入力してください",
+    "agent.budgetPause.readOnlyDescription": "タスクは一時停止中で、作業内容は保存されています。タスクを操作できるユーザーが予算を追加すると続行されます。",
     "agent.budgetPause.stop": "タスクを停止",
     "agent.budgetPause.title": "トークン予算を使い切りました",
     "agent.budgetPause.usdAdd": "${{amount}} を追加",

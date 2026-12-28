@@ -6,6 +6,8 @@ import {
 } from '@vertesia/common';
 
 export interface BudgetPause {
+    /** The server hid the dollar amounts of the run from this reader, who cannot add budget to it either. */
+    amountsHidden?: boolean;
     limitUsd?: number;
     reportedUsd?: number;
     estimatedUsd?: number;
@@ -30,6 +32,8 @@ export function findBudgetPause(messages: readonly AgentMessage[]): BudgetPause 
         if (reason === AGENT_BUDGET_STATUS_ALLOCATED) return undefined;
         if (reason === AGENT_BUDGET_STATUS_AWAITING) {
             return {
+                ...(details?.budget_mode === 'dollar' &&
+                    details.budget_limit_usd === undefined && { amountsHidden: true }),
                 ...(typeof details?.budget_limit_usd === 'number' && { limitUsd: details.budget_limit_usd }),
                 ...(typeof details?.budget_reported_usd === 'number' && { reportedUsd: details.budget_reported_usd }),
                 ...(typeof details?.budget_estimated_usd === 'number' && {
@@ -85,6 +89,9 @@ export function findRunBudgetRemaining(
             incomplete: d.accounting_status === 'incomplete',
         };
         if (d.budget_mode !== 'dollar') return tokens;
+        // The server hides the amounts from this reader. The tokens only cover the calls without a price, so showing
+        // them alone would misstate what is left.
+        if (d.budget_estimated_usd === undefined) return undefined;
         if (!valid(d.budget_limit_usd) || !valid(d.budget_reported_usd) || !valid(d.budget_estimated_usd)) continue;
         return {
             ...tokens,

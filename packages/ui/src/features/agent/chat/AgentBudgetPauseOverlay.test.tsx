@@ -9,10 +9,22 @@ vi.mock('@vertesia/ui/core', () => ({ useToast: () => toast }));
 vi.mock('@vertesia/ui/i18n', () => ({ useUITranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('./ComposerOverlay', () => ({
     ComposerOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    ComposerOverlayQuestion: ({ onSelect, isLoading }: { onSelect: (id: string) => void; isLoading: boolean }) => (
-        <button type="button" disabled={isLoading} onClick={() => onSelect('allocate')}>
-            Default token prompt
-        </button>
+    ComposerOverlayQuestion: (props: {
+        question: string;
+        options: { id: string; label: string }[];
+        allowFreeResponse: boolean;
+        onSelect: (id: string) => void;
+        isLoading: boolean;
+    }) => (
+        <>
+            <p>{props.question}</p>
+            {props.options.map(({ id, label }) => (
+                <button key={id} type="button" disabled={props.isLoading} onClick={() => props.onSelect(id)}>
+                    {id === 'allocate' ? 'Default token prompt' : label}
+                </button>
+            ))}
+            {props.allowFreeResponse && <input />}
+        </>
     ),
 }));
 
@@ -149,6 +161,32 @@ describe('budget request overrides', () => {
         expect(context?.error).toBeUndefined();
     });
 
+    it.each([
+        ['the amounts are hidden', { pause: { amountsHidden: true, limitTokens: 1000 } }],
+        ['the viewer cannot add budget', { readOnly: true, pause: { limitTokens: 1000 } }],
+    ])('asks the application for no budget when %s', async (_case, override) => {
+        const { props, allocateBudget } = setup();
+        const onBudgetRequest = vi.fn();
+        let context: AgentBudgetRequestContext | undefined;
+        render(
+            <AgentBudgetPauseOverlay
+                {...props}
+                {...override}
+                onBudgetRequest={onBudgetRequest}
+                renderBudgetRequest={(request) => {
+                    context = request;
+                    return null;
+                }}
+            />,
+        );
+        await act(async () => {
+            expect(await context?.allocateBudget(100_000)).toBe(false);
+        });
+        expect(context?.disabled).toBe(true);
+        expect(onBudgetRequest).not.toHaveBeenCalled();
+        expect(allocateBudget).not.toHaveBeenCalled();
+    });
+
     it('blocks retained actions after controls become disabled', async () => {
         const { props, allocateBudget } = setup();
         let context: AgentBudgetRequestContext | undefined;
@@ -226,4 +264,19 @@ it('offers USD when the dollar allowance is exhausted and tokens when fallback i
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Default token prompt' }));
     await waitFor(() => expect(allocateBudget).toHaveBeenLastCalledWith('run-1', { additional_tokens: 100_000 }));
+});
+
+it.each([
+    ['the amounts are hidden', { pause: { amountsHidden: true, limitTokens: 1000, usedUnits: 50 } }],
+    ['the viewer cannot control the run', { readOnly: true, disabled: true, pause: { limitTokens: 1000 } }],
+    [
+        'the viewer sees the amounts but cannot control the run',
+        { readOnly: true, disabled: true, pause: { limitUsd: 10, reportedUsd: 10, estimatedUsd: 0 } },
+    ],
+])('says that the run is paused, and offers no amount, when %s', (_case, props) => {
+    const view = render(<AgentBudgetPauseOverlay {...setup().props} {...props} />);
+    expect(screen.getByText(/agent\.budgetPause\.readOnlyDescription/)).toBeTruthy();
+    expect(view.container.querySelectorAll('button, input')).toHaveLength(0);
+    const title = 'limitTokens' in props.pause && !('amountsHidden' in props.pause) ? 'title' : 'usdTitle';
+    expect(view.container.textContent).toContain(`**agent.budgetPause.${title}**`);
 });

@@ -595,6 +595,59 @@ describe('ModernAgentConversation send handling', () => {
         },
     );
 
+    describe('a run paused because its $10 are used up', () => {
+        const dollars = { budget_limit_usd: 10, budget_reported_usd: 9.5, budget_estimated_usd: 0.6 };
+        const readOnlyNotice = /It continues when someone who can control it adds budget/;
+
+        function renderPause(
+            permissions: Permission[],
+            props: Partial<React.ComponentProps<typeof ModernAgentConversation>>,
+            amounts: Partial<typeof dollars> = dollars,
+        ) {
+            const details = { status_reason: 'awaiting_budget' as const, budget_mode: 'dollar' as const, ...amounts };
+            mockStreamState({
+                messages: [{ ...createMessage(AgentMessageType.IDLE, 'Run budget exhausted'), details }],
+                agentRunStatus: 'RUNNING',
+            });
+            const token = { permissions, account_permissions: [] } as unknown as ConstructorParameters<
+                typeof UserPermissions
+            >[0];
+            const view = renderWithProviders(
+                <UserPermissionsContext.Provider value={new UserPermissions(token)}>
+                    <ModernAgentConversation agentRunId="agent-run-1" hideHeader showRightPanel={false} {...props} />
+                </UserPermissionsContext.Provider>,
+            );
+            return () => within(view.container.querySelector('[data-agent-budget-pause-overlay]') as HTMLElement);
+        }
+
+        it('lets a reader with workflow_run and no workflow control add half of the limit, but not stop', async () => {
+            mocks.allocateBudget.mockResolvedValue({});
+            const overlay = renderPause([Permission.workflow_run], { allowWorkflowControl: false });
+            expect(await screen.findByText(/\$9\.5000 reported \+ \$0\.6000 estimated; limit \$10/)).toBeTruthy();
+            expect(overlay().queryByRole('button', { name: /Stop task/ })).toBeNull();
+            fireEvent.click(overlay().getByRole('button', { name: /Add \$5/ }));
+            await waitFor(() =>
+                expect(mocks.allocateBudget).toHaveBeenCalledWith('agent-run-1', { additional_usd: 5 }),
+            );
+        });
+
+        it.each([
+            ['cannot run agents', [], {}, dollars],
+            ['is not shown the amounts', [Permission.workflow_run], { allowWorkflowControl: false }, {}],
+            ['has a hidden composer', [Permission.workflow_run], { hideMessageInput: true }, dollars],
+            ['has a hidden composer and cannot run agents', [], { hideMessageInput: true }, {}],
+        ])('is a notice without controls for a reader who %s', async (_reader, permissions, props, amounts) => {
+            const overlay = renderPause(
+                permissions,
+                { allowWorkflowControl: Boolean(permissions.length), ...props },
+                amounts,
+            );
+            expect(await screen.findByText(readOnlyNotice)).toBeTruthy();
+            expect(overlay().queryAllByRole('button')).toHaveLength(0);
+            expect(overlay().queryByRole('textbox')).toBeNull();
+        });
+    });
+
     it('reports when the main agent turn starts and returns to idle', async () => {
         const onAgentWorkingChange = vi.fn();
         mockStreamState({
