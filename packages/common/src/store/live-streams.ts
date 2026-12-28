@@ -51,7 +51,7 @@ function extendPart(
  * Whether a stream is another attempt at the call whose result is stored. An attempt that failed is discarded with a
  * chunk, which a reader that was not connected then never gets.
  */
-function isEarlierAttempt(
+function isOtherAttempt(
     stream: LiveStream,
     stored: AgentMessage,
     streamingId: string | undefined,
@@ -135,9 +135,13 @@ export class LiveMessageStreams {
         if (streamingId) (isReasoning ? this.reasoningStored : this.replaced).add(streamingId);
 
         let changed = false;
+        // In the order they started: a stream after the message's own is a later call, whose activity id can be the
+        // same in another workflow run.
+        let isEarlier = true;
         for (const [key, stream] of this.live) {
             const isOwnStream = key === streamingId || key === activityId;
-            if (!isOwnStream && !isEarlierAttempt(stream, message, streamingId, activityId)) continue;
+            if (isOwnStream) isEarlier = false;
+            else if (!isEarlier || !isOtherAttempt(stream, message, streamingId, activityId)) continue;
             const rest =
                 isReasoning && isOwnStream
                     ? stream.parts.filter((part) => part.type !== undefined && part.type !== 'reasoning')
