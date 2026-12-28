@@ -320,6 +320,15 @@ export function DocumentUploadModal({
             skippedFiles: [],
             failedFiles: [],
         };
+        let indexingFailedCount = 0;
+        let indexingDegradedCount = 0;
+        const recordIndexingStatus = (status: 'degraded' | 'failed') => {
+            if (status === 'failed') {
+                indexingFailedCount += 1;
+            } else {
+                indexingDegradedCount += 1;
+            }
+        };
 
         // Process SKIP files
         for (const fileInfo of filesToSkip) {
@@ -404,6 +413,7 @@ export function DocumentUploadModal({
                                         {
                                             createRevision: true,
                                             revisionLabel: `upload on ${new Date().toISOString()}`,
+                                            onIndexingStatus: recordIndexingStatus,
                                         },
                                     ),
                                 );
@@ -444,6 +454,7 @@ export function DocumentUploadModal({
                                         },
                                         {
                                             collection_id: collectionId,
+                                            onIndexingStatus: recordIndexingStatus,
                                         },
                                     ),
                                 );
@@ -600,6 +611,21 @@ export function DocumentUploadModal({
             status: failedCount > 0 ? 'warning' : 'success',
             duration: 5000,
         });
+        if (indexingFailedCount > 0) {
+            toast({
+                title: t('upload.indexingWarningTitle'),
+                description: t('upload.indexingFailedWarning', { count: indexingFailedCount }),
+                status: 'warning',
+                duration: 8000,
+            });
+        } else if (indexingDegradedCount > 0) {
+            toast({
+                title: t('upload.indexingWarningTitle'),
+                description: t('upload.indexingDegradedWarning', { count: indexingDegradedCount }),
+                status: 'warning',
+                duration: 8000,
+            });
+        }
         setResult(result);
     };
 

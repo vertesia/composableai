@@ -62300,6 +62300,14 @@
           "size_bytes": {
             "type": "number",
             "description": "Index size in bytes"
+          },
+          "field_count": {
+            "type": "number",
+            "description": "Number of mapped fields currently defined in the index"
+          },
+          "field_limit": {
+            "type": "number",
+            "description": "Configured Elasticsearch total_fields limit for the index"
           }
         },
         "required": [
