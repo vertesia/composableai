@@ -54,7 +54,8 @@ describe('agent communication API contracts', () => {
     });
 
     it('validates content query requests and results', () => {
-        expect(validateApiRequest('ContentQueryPayload', { sql: 'SELECT * FROM content' }).valid).toBe(true);
+        expect(validateApiRequest('ContentQueryPayload', { sql: 'SELECT * FROM content' }).valid).toBe(false);
+        expect(validateApiRequest('ContentQueryPayload', { esql: 'FROM content | LIMIT 5' }).valid).toBe(false);
         expect(
             validateApiRequest('ContentQueryPayload', {
                 dsl: {
@@ -88,9 +89,8 @@ describe('agent communication API contracts', () => {
                 type: 'sql',
                 columns: [{ name: 'name', type: 'text' }],
                 rows: [['Example']],
-                truncated: true,
             }).valid,
-        ).toBe(true);
+        ).toBe(false);
     });
 
     it('validates the flat run-facet response returned by the endpoint', () => {
