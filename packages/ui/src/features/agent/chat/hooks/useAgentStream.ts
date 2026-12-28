@@ -7,26 +7,24 @@ import {
     DeliveredAgentMessages,
     type FileProcessingDetails,
     getResourcesFromMessage,
+    LiveMessageStreams,
+    type LiveStream,
 } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isToolOutcomeUnknown } from '../ModernAgentOutput/toolOutcome';
 import {
     debugAgentChat,
+    getReasoningStreamingId,
+    getTimestampMs,
     insertMessageInTimeline,
     isInProgress,
+    isReasoningMessage,
     isUserStoppedMessage,
+    type StreamingData,
 } from '../ModernAgentOutput/utils';
 
-/** Streaming data for a single active stream, keyed by streaming/activity ID */
-export interface StreamingData {
-    text: string;
-    workstreamId?: string;
-    isComplete?: boolean;
-    startTimestamp: number;
-    activityId?: string;
-    streamingId?: string;
-}
+export type { StreamingData };
 
 export interface UseAgentStreamResult {
     messages: AgentMessage[];
@@ -81,18 +79,9 @@ function getClientMessageId(message: AgentMessage): string | undefined {
     return typeof ack === 'string' && ack ? ack : undefined;
 }
 
-function getStringDetail(details: Common.AgentMessageDetails | undefined, key: string): string | undefined {
-    const value = details?.[key];
-    return typeof value === 'string' && value ? value : undefined;
-}
-
 function getErrorStatus(error: unknown): number | undefined {
     if (!error || typeof error !== 'object' || !('status' in error)) return undefined;
     return typeof error.status === 'number' ? error.status : undefined;
-}
-
-function isWorkflowRunScopedStreamingId(details: Common.AgentMessageDetails | undefined): boolean {
-    return details?.streaming_id_scope === 'workflow_run';
 }
 
 function isTimelineStateMessage(message: AgentMessage): boolean {
@@ -205,32 +194,22 @@ function insertTimelineMessageInto(timeline: AgentMessage[], message: AgentMessa
     return timeline;
 }
 
-function getStreamingChunkKey(message: AgentMessage): string | undefined {
-    const details = message.details;
-    const streamingId = getStringDetail(details, 'streaming_id');
-    const activityId = getStringDetail(details, 'activity_id');
-
-    if (streamingId && isWorkflowRunScopedStreamingId(details)) return streamingId;
-
-    // Backward compatibility: older compact chunks used workstream_id as
-    // streaming_id, so activity_id is the more specific key when present.
-    return activityId ?? streamingId;
-}
-
-function getStreamingReplacementKeys(message: AgentMessage): string[] {
-    const details = message.details;
-    const streamingId = getStringDetail(details, 'streaming_id');
-    const activityId = getStringDetail(details, 'activity_id');
-    const keys: string[] = [];
-
-    if (streamingId && isWorkflowRunScopedStreamingId(details)) {
-        keys.push(streamingId);
-    }
-    if (activityId) {
-        keys.push(activityId);
-    }
-
-    return [...new Set(keys)];
+function toStreamingData(stream: LiveStream, startTimestamp: number): StreamingData {
+    const joinParts = (...types: (string | undefined)[]) =>
+        stream.parts
+            .filter((part) => types.includes(part.type))
+            .map((part) => part.text)
+            .join('');
+    return {
+        text: joinParts('text', undefined),
+        reasoning: joinParts('reasoning').trim() || undefined,
+        isTyped: stream.parts.some((part) => part.type !== undefined),
+        workstreamId: stream.workstreamId,
+        isComplete: stream.isComplete,
+        startTimestamp,
+        activityId: stream.activityId,
+        streamingId: stream.streamingId,
+    };
 }
 
 /**
@@ -239,7 +218,7 @@ function getStreamingReplacementKeys(message: AgentMessage): string[] {
  * Encapsulates:
  * - `client.store.workflows.streamMessages()` call and cleanup
  * - STREAMING_CHUNK accumulation with RAF-batched flushing
- * - Streaming→persisted message dedup (activity_id matching on THOUGHT/ANSWER arrival)
+ * - Streaming→persisted message dedup (`LiveMessageStreams`, on THOUGHT/ANSWER arrival)
  * - COMPLETE/IDLE streaming flush
  * - Timestamp-based message dedup and optimistic QUESTION replacement
  * - `isCompleted` derived state
@@ -293,8 +272,12 @@ export function useAgentStream(
     // Streaming messages by streaming_id for real-time chunk aggregation
     const [streamingMessages, setStreamingMessages] = useState<Map<string, StreamingData>>(new Map());
 
-    // RAF-batched streaming updates
-    const pendingStreamingChunks = useRef<Map<string, StreamingData>>(new Map());
+    // What the chunks add up to, ahead of the RAF-batched state above
+    const liveStreams = useRef(new LiveMessageStreams());
+    /** Where each stream belongs in the timeline: when its first chunk arrived. */
+    const streamStartTimestamps = useRef(new Map<string, number>());
+    /** The state of each stream, reused while the stream is unchanged so that the rows memoized on it do not render. */
+    const streamingDataCache = useRef(new WeakMap<LiveStream, StreamingData>());
     const streamingFlushScheduled = useRef<{ mode: 'raf' | 'timeout'; id: number } | null>(null);
 
     // Debug: visual flash indicator for incoming chunks (skipped when no UI renders it)
@@ -326,9 +309,26 @@ export function useAgentStream(
         streamingFlushScheduled.current = null;
     }, []);
 
+    const publishStreams = useCallback(() => {
+        // A server that keys its streams by activity id reuses the key for a later message.
+        for (const key of streamStartTimestamps.current.keys()) {
+            if (!liveStreams.current.streams.has(key)) streamStartTimestamps.current.delete(key);
+        }
+        const next = new Map<string, StreamingData>();
+        for (const [key, stream] of liveStreams.current.streams) {
+            let data = streamingDataCache.current.get(stream);
+            if (!data) {
+                data = toStreamingData(stream, streamStartTimestamps.current.get(key) ?? Date.now());
+                streamingDataCache.current.set(stream, data);
+            }
+            next.set(key, data);
+        }
+        setStreamingMessages(next);
+    }, []);
+
     const flushStreamingChunks = useCallback(() => {
-        if (pendingStreamingChunks.current.size > 0) {
-            setStreamingMessages(new Map(pendingStreamingChunks.current));
+        if (liveStreams.current.streams.size > 0) {
+            publishStreams();
             if (trackChunkFlashRef.current) {
                 setDebugChunkFlash(true);
                 if (debugFlashTimeout.current) clearTimeout(debugFlashTimeout.current);
@@ -336,21 +336,7 @@ export function useAgentStream(
             }
         }
         streamingFlushScheduled.current = null;
-    }, []);
-
-    const dropStreams = useCallback((keys: string[]) => {
-        for (const key of keys) {
-            pendingStreamingChunks.current.delete(key);
-        }
-        setStreamingMessages((prev) => {
-            const next = new Map(prev);
-            let changed = false;
-            for (const key of keys) {
-                changed = next.delete(key) || changed;
-            }
-            return changed ? next : prev;
-        });
-    }, []);
+    }, [publishStreams]);
 
     // Update isCompleted when messages change
     useEffect(() => {
@@ -388,6 +374,8 @@ export function useAgentStream(
             setAgentRunStatus(null);
             setWorkflowRunId(null);
             setStreamingMessages(new Map());
+            liveStreams.current = new LiveMessageStreams();
+            streamStartTimestamps.current.clear();
             setServerFileUpdates(new Map());
             deliveredRef.current = new DeliveredAgentMessages();
             appliedFileSnapshotRef.current = undefined;
@@ -462,33 +450,16 @@ export function useAgentStream(
                     // Handle streaming chunks separately for real-time aggregation
                     // PERFORMANCE: Batch updates using RAF instead of immediate state updates
                     if (message.type === AgentMessageType.STREAMING_CHUNK) {
-                        const details = message.details as Common.StreamingChunkDetails;
-                        const streamKey = getStreamingChunkKey(message);
-                        if (!streamKey) return;
-
-                        if (details.is_discarded) {
-                            dropStreams([streamKey]);
+                        if (!liveStreams.current.apply(message)) return;
+                        for (const key of liveStreams.current.streams.keys()) {
+                            if (!streamStartTimestamps.current.has(key)) {
+                                streamStartTimestamps.current.set(key, Date.now());
+                            }
+                        }
+                        if (message.details?.is_discarded) {
+                            publishStreams();
                             return;
                         }
-
-                        // Accumulate chunks in the ref (no state update yet)
-                        const current = pendingStreamingChunks.current.get(streamKey) || {
-                            text: '',
-                            workstreamId: message.workstream_id,
-                            startTimestamp: Date.now(),
-                            activityId: details?.activity_id,
-                            streamingId: details?.streaming_id,
-                        };
-                        const newText = current.text + (message.message || '');
-
-                        pendingStreamingChunks.current.set(streamKey, {
-                            text: newText,
-                            workstreamId: message.workstream_id,
-                            isComplete: details.is_final,
-                            startTimestamp: current.startTimestamp,
-                            activityId: details?.activity_id,
-                            streamingId: details?.streaming_id,
-                        });
 
                         // Schedule a flush if not already scheduled (~60 updates/sec max)
                         if (streamingFlushScheduled.current === null) {
@@ -525,15 +496,22 @@ export function useAgentStream(
                         // Other SYSTEM messages fall through to normal handling
                     }
 
-                    // When THOUGHT or ANSWER arrives, remove matching live streaming content.
-                    if (message.type === AgentMessageType.THOUGHT || message.type === AgentMessageType.ANSWER) {
-                        const replacementKeys = getStreamingReplacementKeys(message);
-                        if (replacementKeys.length > 0) dropStreams(replacementKeys);
+                    // A stored THOUGHT or ANSWER replaces its live content.
+                    const replacedLiveContent = liveStreams.current.apply(message);
+                    const reasoningStreamingId = isReasoningMessage(message)
+                        ? getReasoningStreamingId(message)
+                        : undefined;
+                    const textStream = reasoningStreamingId && liveStreams.current.streams.get(reasoningStreamingId);
+                    if (textStream) {
+                        // The text still streaming was written after the reasoning just stored.
+                        streamStartTimestamps.current.set(reasoningStreamingId, getTimestampMs(message.timestamp) + 1);
+                        streamingDataCache.current.delete(textStream);
                     }
+                    if (replacedLiveContent || textStream) publishStreams();
 
                     // On COMPLETE or IDLE, flush any pending chunks
                     if (message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.IDLE) {
-                        if (pendingStreamingChunks.current.size > 0) {
+                        if (liveStreams.current.streams.size > 0) {
                             flushStreamingChunks();
                         }
                     }
@@ -640,18 +618,17 @@ export function useAgentStream(
             // resets them at effect start (isNewConversation); a reconnect must preserve
             // the timeline so the UI doesn't flash/reload.
             cancelScheduledStreamingFlush();
-            pendingStreamingChunks.current.clear();
             if (debugFlashTimeout.current) {
                 clearTimeout(debugFlashTimeout.current);
                 debugFlashTimeout.current = null;
             }
         };
-    }, [agentRunId, streamNonce, client.agents, flushStreamingChunks, cancelScheduledStreamingFlush, dropStreams]);
+    }, [agentRunId, streamNonce, client.agents, flushStreamingChunks, cancelScheduledStreamingFlush, publishStreams]);
 
     // Flush pending streaming chunks when tab becomes visible.
     useEffect(() => {
         const handleVisibilityChange = () => {
-            if (!document.hidden && pendingStreamingChunks.current.size > 0) {
+            if (!document.hidden && liveStreams.current.streams.size > 0) {
                 cancelScheduledStreamingFlush();
                 flushStreamingChunks();
             }

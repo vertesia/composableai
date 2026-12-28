@@ -978,9 +978,9 @@ describe('useAgentStream', () => {
 
         act(() => {
             onStreamMessage?.({
-                ...createMessage(AgentMessageType.ANSWER, 1_100, 'final second'),
+                ...createMessage(AgentMessageType.ANSWER, 1_100, 'final first'),
                 details: {
-                    streaming_id: 'run-b-activity-7',
+                    streaming_id: 'run-a-activity-7',
                     streaming_id_scope: 'workflow_run',
                     activity_id: 'activity-7',
                 },
@@ -988,7 +988,7 @@ describe('useAgentStream', () => {
         });
 
         await waitFor(() => {
-            expect([...result.current.streamingMessages.keys()]).toEqual(['run-a-activity-7']);
+            expect([...result.current.streamingMessages.keys()]).toEqual(['run-b-activity-7']);
         });
     });
 
@@ -1043,6 +1043,133 @@ describe('useAgentStream', () => {
             expect(result.current.streamingMessages.get('attempt-2')?.text).toBe('retry text');
         });
         expect([...result.current.streamingMessages.keys()]).toEqual(['attempt-2']);
+    });
+
+    describe('typed chunks', () => {
+        const STREAM = {
+            streaming_id: 'run-a-activity-7',
+            streaming_id_scope: 'workflow_run' as const,
+            activity_id: 'activity-7',
+        };
+
+        async function openStream() {
+            let onStreamMessage: StreamCallback | undefined;
+            const client = createClient(
+                vi.fn(async (_id: string, onMessage?: StreamCallback) => {
+                    onStreamMessage = onMessage;
+                    return null;
+                }),
+            );
+            const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+            await waitFor(() => expect(onStreamMessage).toBeDefined());
+            const send = (...messages: AgentMessage[]) =>
+                act(() => messages.forEach((message) => void onStreamMessage?.(message)));
+            const live = () => result.current.streamingMessages.get(STREAM.streaming_id);
+            return { result, send, live };
+        }
+
+        const chunk = (chunk_index: number, part_type: string, text: string, is_final = false): AgentMessage => ({
+            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, text),
+            details: { ...STREAM, chunk_index, part_id: part_type, part_type, is_final },
+        });
+
+        it('keeps the reasoning of the model out of its text', async () => {
+            const { send, live } = await openStream();
+
+            send(chunk(0, 'reasoning', 'Let me '), chunk(1, 'reasoning', 'think\n'));
+            await waitFor(() => expect(live()?.reasoning).toBe('Let me think'));
+            expect(live()?.text).toBe('');
+
+            send(chunk(2, 'text', 'The '), chunk(3, 'text', 'answer'));
+            await waitFor(() => expect(live()?.text).toBe('The answer'));
+            expect(live()?.reasoning).toBe('Let me think');
+        });
+
+        it('ignores a chunk it already received and the content of an unknown part', async () => {
+            const { send, live } = await openStream();
+
+            send(
+                chunk(0, 'text', 'one'),
+                chunk(0, 'text', 'one'),
+                chunk(1, 'tool_input', '{'),
+                chunk(2, 'text', ' two'),
+            );
+
+            await waitFor(() => expect(live()?.text).toBe('one two'));
+        });
+
+        it('keeps the state of a stream that did not change, so its rows do not render again', async () => {
+            const { result, send, live } = await openStream();
+            send(chunk(0, 'text', 'first'));
+            await waitFor(() => expect(live()?.text).toBe('first'));
+            const before = live();
+
+            const other = chunk(0, 'text', 'second');
+            send({ ...other, details: { ...other.details, streaming_id: 'run-a-activity-8' } });
+            await waitFor(() => expect(result.current.streamingMessages.size).toBe(2));
+
+            expect(live()).toBe(before);
+        });
+
+        const untyped = (text: string): AgentMessage => ({
+            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, text),
+            details: { ...STREAM, is_final: true },
+        });
+
+        it.each([
+            ['of a tool call', [chunk(0, 'reasoning', 'think\n'), chunk(1, 'text', 'The answer', true)], STREAM],
+            [
+                'of an answer',
+                [chunk(0, 'reasoning', 'think\n'), chunk(1, 'text', 'The answer', true)],
+                { reasoning_streaming_id: STREAM.streaming_id },
+            ],
+            [
+                'of an answer from a server without part types',
+                [untyped('The answer')],
+                { reasoning_streaming_id: STREAM.streaming_id },
+            ],
+        ])('keeps the text after the reasoning %s once the reasoning is stored', async (_turn, chunks, link) => {
+            const { result, send, live } = await openStream();
+            send(...chunks);
+            await waitFor(() => expect(live()?.text).toBe('The answer'));
+
+            send({
+                ...createMessage(AgentMessageType.THOUGHT, 2_000, 'think'),
+                details: { ...link, display_role: 'reasoning' },
+            });
+
+            expect(live()).toMatchObject({ text: 'The answer', startTimestamp: 2_001 });
+            expect(live()?.reasoning).toBeUndefined();
+
+            send({ ...createMessage(AgentMessageType.ANSWER, 2_001, 'The answer'), details: STREAM });
+
+            expect(result.current.streamingMessages.size).toBe(0);
+            expect(result.current.messages.map((message) => message.message)).toEqual(['think', 'The answer']);
+        });
+    });
+
+    it('continues the text of a stream after an in-place reconnect', async () => {
+        const callbacks: StreamCallback[] = [];
+        const client = createClient(
+            vi.fn(async (_id: string, onMessage?: StreamCallback) => {
+                if (onMessage) callbacks.push(onMessage);
+                return null;
+            }),
+        );
+        const { result } = renderHook(() => useAgentStream(client, 'agent-run-1'));
+        const chunk = (text: string): AgentMessage => ({
+            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, text),
+            details: { streaming_id: 'answer', streaming_id_scope: 'workflow_run', is_final: false },
+        });
+        await waitFor(() => expect(callbacks).toHaveLength(1));
+        act(() => callbacks[0](chunk('Hello')));
+        await waitFor(() => expect(result.current.streamingMessages.get('answer')?.text).toBe('Hello'));
+
+        act(() => result.current.reconnect());
+        await waitFor(() => expect(callbacks).toHaveLength(2));
+        act(() => callbacks[1](chunk(' world')));
+
+        await waitFor(() => expect(result.current.streamingMessages.get('answer')?.text).toBe('Hello world'));
     });
 
     it('shows a stored chunk of the first history without forwarding it as a new message', async () => {

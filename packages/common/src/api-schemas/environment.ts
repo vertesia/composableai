@@ -723,6 +723,12 @@ export const ListEnvironmentsQuerySchema = z
  * `inference_spend_limit_reached` once either is reached. Spend is counted from the moment a limit
  * exists, when each call finishes: the cost the provider reported, else an estimate at list price.
  */
+export const EnvironmentSpendLimitModeSchema = z.enum(['hard', 'soft']).meta({
+    id: 'EnvironmentSpendLimitMode',
+    description:
+        'Whether reaching the spend limit refuses inference with HTTP 402 (`hard`) or warns without blocking (`soft`).',
+});
+
 export const EnvironmentSpendLimitPayloadSchema = z
     .strictObject({
         monthly_limit_usd: z
@@ -730,20 +736,25 @@ export const EnvironmentSpendLimitPayloadSchema = z
             .positive()
             .max(1_000_000)
             .meta({ description: 'The most the environment may spend in a calendar month (UTC), in US dollars.' }),
+        mode: EnvironmentSpendLimitModeSchema.meta({
+            description:
+                'Enforcement mode: `hard` blocks inference (HTTP 402), `soft` warns without blocking. Defaults to `hard` when omitted.',
+        }).optional(),
     })
     .meta({ id: 'EnvironmentSpendLimitPayload', description: "Set the account's monthly spend limit." });
 
 export const EnvironmentSpendLimitReasonSchema = z.enum(['monthly', 'vertesia', 'expired']).meta({
     id: 'EnvironmentSpendLimitReason',
     description:
-        'Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia ' +
-        'set on a managed environment; `expired`, the end date of that limit.',
+        'Which hard limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit or ' +
+        'postpaid credit ceiling Vertesia set on a managed environment; `expired`, the end date of that limit.',
 });
 
 export const EnvironmentVertesiaSpendLimitSchema = z
     .strictObject({
         limit_usd: z.number().meta({ description: 'The most Vertesia lets the environment spend, in US dollars.' }),
         spent_usd: z.number().meta({ description: 'What the environment spent against that limit.' }),
+        mode: EnvironmentSpendLimitModeSchema.optional(),
         expires_at: z
             .string()
             .meta({ format: 'date-time', description: 'When inference stops whatever the spend.' })
@@ -759,12 +770,39 @@ export const EnvironmentSpendStatusSchema = z
             description:
                 'Spend this month since a limit was first set: provider-reported cost, else an estimate at list price.',
         }),
-        monthly_limit_usd: z.number().meta({ description: 'The monthly limit, when one is set.' }).optional(),
+        monthly_limit_usd: z.number().meta({ description: "The account's monthly limit, when one is set." }).optional(),
+        monthly_limit_mode: EnvironmentSpendLimitModeSchema.meta({
+            description: "Enforcement mode of the account's monthly limit (`hard` blocks, `soft` warns only).",
+        }).optional(),
+        monthly_limit_exceeded: z
+            .boolean()
+            .meta({ description: "True when this month's spend has reached the account's monthly limit." })
+            .optional(),
+        platform_monthly_limit_usd: z
+            .number()
+            .meta({
+                description:
+                    'Platform monthly postpaid credit ceiling on a Vertesia-managed Stripe environment, when active.',
+            })
+            .optional(),
+        platform_monthly_limit_mode: EnvironmentSpendLimitModeSchema.meta({
+            description: 'Enforcement mode of the platform monthly credit ceiling (`hard` blocks, `soft` warns only).',
+        }).optional(),
+        platform_monthly_limit_exceeded: z
+            .boolean()
+            .meta({ description: "True when this month's spend has reached the platform monthly credit ceiling." })
+            .optional(),
         vertesia_limit: EnvironmentVertesiaSpendLimitSchema.optional(),
         unpriced_calls: z.number().int().meta({
             description: 'Calls whose cost could not be measured, for example a call that failed mid-generation.',
         }),
-        limit_reached: z.boolean().meta({ description: 'True when inference on the environment is refused.' }),
+        limit_reached: z
+            .boolean()
+            .meta({ description: 'True when a hard limit refuses inference on the environment.' }),
         reached_limit: EnvironmentSpendLimitReasonSchema.optional(),
+        soft_limit_reached: z
+            .boolean()
+            .meta({ description: 'True when a soft spend limit has been exceeded while inference remains allowed.' })
+            .optional(),
     })
     .meta({ id: 'EnvironmentSpendStatus', description: 'Spend and limits of an environment.' });
