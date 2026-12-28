@@ -978,9 +978,9 @@ describe('useAgentStream', () => {
 
         act(() => {
             onStreamMessage?.({
-                ...createMessage(AgentMessageType.ANSWER, 1_100, 'final second'),
+                ...createMessage(AgentMessageType.ANSWER, 1_100, 'final first'),
                 details: {
-                    streaming_id: 'run-b-activity-7',
+                    streaming_id: 'run-a-activity-7',
                     streaming_id_scope: 'workflow_run',
                     activity_id: 'activity-7',
                 },
@@ -988,7 +988,7 @@ describe('useAgentStream', () => {
         });
 
         await waitFor(() => {
-            expect([...result.current.streamingMessages.keys()]).toEqual(['run-a-activity-7']);
+            expect([...result.current.streamingMessages.keys()]).toEqual(['run-b-activity-7']);
         });
     });
 
