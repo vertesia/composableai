@@ -67,6 +67,18 @@ export interface AskUserUxConfig {
 export interface AskUserMessageDetails extends Record<string, unknown> {
     /** Stable identifier used to correlate this prompt with the user's persisted response. */
     request_id?: string;
+    /**
+     * When the agent stops waiting for an answer (ISO 8601 date-time). Absent when the prompt does not expire, and on
+     * prompts from before this field.
+     */
+    expires_at?: string;
+    /**
+     * What the answer looks like: a JSON Schema of the subset `parseResponseSchema` reads. A client that shows the form
+     * answers with `content`; any other shows the message, which lists the fields, and answers with text.
+     */
+    response_schema?: Record<string, unknown>;
+    /** The question without that list of fields, to show above the form. */
+    prompt?: string;
     /** UX configuration for rendering the ask_user widget */
     ux?: AskUserUxConfig;
 }

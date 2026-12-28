@@ -1988,6 +1988,43 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.queryByText('Approve Create Document: name News Headlines Today?')).toBeNull();
     });
 
+    it.each([
+        { after: 'nothing', event: undefined },
+        { after: 'a refusal', event: { type: 'input.answered', outcome: 'declined' } as const },
+        { after: 'the timeout', event: { type: 'input.closed', reason: 'timeout' } as const },
+    ])('shows the form of a question until it is closed: after $after', ({ event }) => {
+        const formControls = event ? 0 : 1;
+        renderSummary([
+            makeMessage({
+                timestamp: 1_000,
+                type: AgentMessageType.REQUEST_INPUT,
+                message: 'Where should it run?\n\n- Region (required)',
+                details: {
+                    request_id: 'request-1',
+                    prompt: 'Where should it run?',
+                    response_schema: { type: 'object', properties: { region: { type: 'string', title: 'Region' } } },
+                },
+            }),
+            ...(event
+                ? [
+                      makeMessage({
+                          timestamp: 2_000,
+                          type: AgentMessageType.UPDATE,
+                          message: 'Question closed.',
+                          details: {
+                              event_class: 'activity',
+                              event: { ...event, request_id: 'request-1', tool_use_id: 'request-1' },
+                          },
+                      }),
+                  ]
+                : []),
+        ]);
+
+        expect(screen.getByText('Where should it run?')).not.toBeNull();
+        expect(screen.queryAllByRole('button', { name: 'Submit' })).toHaveLength(formControls);
+        expect(screen.queryAllByRole('textbox', { name: 'Region' })).toHaveLength(formControls);
+    });
+
     it('keeps only the ask question after the user answers in summary view', () => {
         renderSummary(
             [

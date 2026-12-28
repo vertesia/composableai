@@ -3,13 +3,21 @@ import {
     AgentMessageType,
     type AskUserMessageDetails,
     closedAgentRequestId,
+    parseResponseSchema,
+    type ResponseField,
     readAgentMessageEvent,
+    type StructuredResponse,
 } from '@vertesia/common';
 import { getWorkstreamId } from './utils';
 
-export type RequestInputMessageWithUx = AgentMessage & {
-    details: AskUserMessageDetails & { ux: NonNullable<AskUserMessageDetails['ux']> };
-};
+/** A prompt with controls of its own: options, a connect button, or the form its response schema describes. */
+export type RequestInputMessageWithUx = AgentMessage & { details: AskUserMessageDetails };
+
+/** The form of a question, or `undefined` when it has none this client can show: its text then lists the fields. */
+export function getRequestInputFields(message: AgentMessage): ResponseField[] | undefined {
+    const schema = (message.details as AskUserMessageDetails | undefined)?.response_schema;
+    return schema ? parseResponseSchema(schema).fields : undefined;
+}
 
 export function getAgentMessageText(message: AgentMessage): string {
     if (!message.message) return '';
@@ -19,7 +27,10 @@ export function getAgentMessageText(message: AgentMessage): string {
 
 export function getRequestInputDisplayText(message: AgentMessage): string {
     const toolApproval = getRecord((message.details as Record<string, unknown> | undefined)?.tool_approval);
-    if (!toolApproval) return getAgentMessageText(message);
+    if (!toolApproval) {
+        const prompt = getString((message.details as AskUserMessageDetails | undefined)?.prompt);
+        return prompt && getRequestInputFields(message) ? prompt : getAgentMessageText(message);
+    }
 
     const title = getString(toolApproval.tool_title) ?? getString(toolApproval.tool_name);
     // What the tool itself says the call will do, when it declares a summary.
@@ -85,7 +96,7 @@ function formatToolApprovalTargetForDisplay(target: string | undefined): string 
 
 export function hasRequestInputUx(message: AgentMessage): message is RequestInputMessageWithUx {
     const details = message.details as AskUserMessageDetails | undefined;
-    return message.type === AgentMessageType.REQUEST_INPUT && !!details?.ux;
+    return message.type === AgentMessageType.REQUEST_INPUT && (!!details?.ux || !!getRequestInputFields(message));
 }
 
 export function getRequestInputMessageKey(message: AgentMessage): string {
@@ -266,13 +277,14 @@ export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<strin
 export function getRequestInputResponseMetadata(
     message: AgentMessage,
     metadata?: Record<string, unknown>,
+    response?: StructuredResponse,
 ): Record<string, unknown> | undefined {
     const requestId = getRequestInputId(message);
     if (!requestId) return metadata;
 
     return {
         ...metadata,
-        request_input_response: { request_id: requestId },
+        request_input_response: { request_id: requestId, ...response },
     };
 }
 
@@ -281,10 +293,11 @@ export function sendRequestInputResponse(
     requestMessage: AgentMessage,
     response: string,
     metadata?: Record<string, unknown>,
+    structured?: StructuredResponse,
 ): void {
     if (!onSendMessage) return;
 
-    const responseMetadata = getRequestInputResponseMetadata(requestMessage, metadata);
+    const responseMetadata = getRequestInputResponseMetadata(requestMessage, metadata, structured);
     if (responseMetadata) {
         onSendMessage(response, responseMetadata);
     } else {
@@ -791,6 +804,14 @@ function findPendingRequestInput(
             !isRequestInputAnswered(message, answeredRequestInputKeys) &&
             !isRequestInputResolvedByToolApprovalEvent(message, resolvedToolApprovalKeys),
     );
+}
+
+/** When the agent stops waiting for an answer to this prompt (ms since epoch), if it ever does. */
+export function getRequestInputExpiry(message: AgentMessage): number | undefined {
+    if (message.type !== AgentMessageType.REQUEST_INPUT) return undefined;
+    const expiresAt = getRecord(message.details)?.expires_at;
+    const time = typeof expiresAt === 'string' ? Date.parse(expiresAt) : Number.NaN;
+    return Number.isNaN(time) ? undefined : time;
 }
 
 export function getPendingRequestInputMessage(

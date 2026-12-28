@@ -92,7 +92,83 @@ function createToolApprovalRequestMessage(): RequestInputMessageWithUx {
     };
 }
 
+function createFormRequestMessage(): RequestInputMessageWithUx {
+    return {
+        type: AgentMessageType.REQUEST_INPUT,
+        timestamp: 1,
+        workflow_run_id: 'run-1',
+        workstream_id: 'main',
+        message: 'Where should it run?\n\n- Region (required; one of: Europe)',
+        details: {
+            request_id: 'toolu_form',
+            expires_at: '2126-01-31T09:00:00Z',
+            prompt: 'Where should it run?',
+            response_schema: {
+                type: 'object',
+                properties: { region: { type: 'string', title: 'Region', oneOf: [{ const: 'eu', title: 'Europe' }] } },
+                required: ['region'],
+            },
+        },
+    };
+}
+
 describe('AgentRequestInputOverlay', () => {
+    describe('for a question with a response schema', () => {
+        function setup(props: { readOnly?: boolean; message?: RequestInputMessageWithUx } = {}) {
+            const onSendMessage = vi.fn();
+            const { container } = renderWithProviders(
+                <AgentRequestInputOverlay
+                    message={createFormRequestMessage()}
+                    onSendMessage={onSendMessage}
+                    {...props}
+                />,
+            );
+            return { container, onSendMessage };
+        }
+
+        it('shows the form under the question alone, and when to answer by', async () => {
+            const { container } = setup();
+            expect(screen.getByText('Where should it run?')).toBeTruthy();
+            expect(screen.queryByText(/one of: Europe/)).toBeNull();
+            expect(screen.getByText(/^Answer by .*2126/)).toBeTruthy();
+            expect(await axe(container, { exclude: ['.agent-ask-question'] })).toHaveNoViolations();
+        });
+
+        it('sends the answer as text and as its values', () => {
+            const { onSendMessage } = setup();
+            fireEvent.change(screen.getByLabelText(/^Region/), { target: { value: 'eu' } });
+            fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+            expect(onSendMessage).toHaveBeenCalledWith('Europe', {
+                request_input_response: { request_id: 'toolu_form', action: 'accept', content: { region: 'eu' } },
+            });
+        });
+
+        it('sends a refusal to answer', () => {
+            const { onSendMessage } = setup();
+            fireEvent.click(screen.getByRole('button', { name: 'Decline to answer' }));
+            expect(onSendMessage).toHaveBeenCalledWith('I decline to answer.', {
+                request_input_response: { request_id: 'toolu_form', action: 'decline' },
+            });
+        });
+
+        it('still takes free text, sent without values', () => {
+            const { onSendMessage } = setup();
+            fireEvent.change(screen.getByPlaceholderText('Or type a different response...'), {
+                target: { value: 'wherever is cheapest' },
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+            expect(onSendMessage).toHaveBeenCalledWith('wherever is cheapest', {
+                request_input_response: { request_id: 'toolu_form' },
+            });
+        });
+
+        it('shows the whole message, fields included, to someone who cannot answer', () => {
+            setup({ readOnly: true });
+            expect(screen.getByText(/one of: Europe/)).toBeTruthy();
+            expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+        });
+    });
+
     it('hides questions without submitting and preserves the response draft', () => {
         const onSendMessage = vi.fn();
         renderWithProviders(
@@ -126,7 +202,7 @@ describe('AgentRequestInputOverlay', () => {
 
     it('preserves multiple selected options when collapsed', () => {
         const message = createToolApprovalRequestMessage();
-        message.details.ux.multiSelect = true;
+        message.details.ux = { ...message.details.ux, multiSelect: true };
         const onSendMessage = vi.fn();
         renderWithProviders(<AgentRequestInputOverlay message={message} onSendMessage={onSendMessage} />);
         const checkboxes = screen.getAllByRole('checkbox');

@@ -1,10 +1,4 @@
-import {
-    type AgentMessage,
-    AgentMessageType,
-    type AskUserMessageDetails,
-    getMessageOutcome,
-    MarkdownRenditionFormat,
-} from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, getMessageOutcome, MarkdownRenditionFormat } from '@vertesia/common';
 import { Badge, Button, cn, Dropdown, MenuItem, useToast } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useRouterContext } from '@vertesia/ui/router';
@@ -34,6 +28,7 @@ import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { useImageLightbox } from '../ImageLightbox';
 import { useIsProposalPaused } from '../proposalContext';
+import { requestInputFormFor } from '../RequestInputForm';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
@@ -45,7 +40,9 @@ import { answerCitationsOf, linkCitationMarkers } from './citationMarkers';
 import { MessageDeliveryStatus } from './MessageDeliveryStatus';
 import { processContentForMarkdown } from './processContentForMarkdown';
 import {
+    getRequestInputDisplayText,
     getToolApprovalResponseMetadata,
+    hasRequestInputUx,
     isToolApprovalRequestInput,
     sendProposalResponse,
     sendRequestInputResponse,
@@ -421,8 +418,10 @@ function MessageItemComponent({
     const hasExportableContent = typeof messageContent === 'string' && messageContent.trim().length > 0;
 
     // UX config for REQUEST_INPUT messages (narrowed const so it stays typed inside the JSX closures below)
-    const askUserUx =
-        message.type === AgentMessageType.REQUEST_INPUT ? (message.details as AskUserMessageDetails)?.ux : undefined;
+    const askUserUx = hasRequestInputUx(message) ? (message.details.ux ?? {}) : undefined;
+    const requestInputForm = requestInputFormFor(message, (text, response) =>
+        sendRequestInputResponse(onSendMessage, message, text, undefined, response),
+    );
     const hasSelectableAskUserOptions = isAskUserOptions(askUserUx?.options) && askUserUx.options.length > 0;
 
     // PERFORMANCE: Memoize markdown components to prevent MarkdownRenderer remounts
@@ -673,7 +672,13 @@ function MessageItemComponent({
                     {/* Check for REQUEST_INPUT with UX config - render AskUserWidget instead of plain text */}
                     {askUserUx ? (
                         <AskUserWidget
-                            question={typeof messageContent === 'string' ? messageContent : ''}
+                            question={
+                                requestInputForm
+                                    ? getRequestInputDisplayText(message)
+                                    : typeof messageContent === 'string'
+                                      ? messageContent
+                                      : ''
+                            }
                             options={hasSelectableAskUserOptions ? askUserUx.options : undefined}
                             variant={askUserUx.variant}
                             multiSelect={askUserUx.multiSelect}
@@ -689,7 +694,10 @@ function MessageItemComponent({
                                 sendRequestInputResponse(onSendMessage, message, optionIds.join(', '))
                             }
                             allowFreeResponse={!hasSelectableAskUserOptions || !!askUserUx.free_response}
-                            placeholder={askUserUx.free_response?.placeholder}
+                            placeholder={
+                                askUserUx.free_response?.placeholder ??
+                                (requestInputForm ? t('agent.typeDifferentResponse') : undefined)
+                            }
                             submitLabel={askUserUx.free_response?.submit_label}
                             onSubmit={(value) =>
                                 sendRequestInputResponse(
@@ -699,7 +707,7 @@ function MessageItemComponent({
                                     askUserUx.free_response?.metadata,
                                 )
                             }
-                            body={toolApprovalArgumentsFor(message)}
+                            body={requestInputForm ?? toolApprovalArgumentsFor(message)}
                             extraActions={toolApprovalEditActionFor(
                                 message,
                                 onSendMessage

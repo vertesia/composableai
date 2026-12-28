@@ -1,6 +1,6 @@
-import type { McpConnectUxConfig } from '@vertesia/common';
+import type { McpConnectUxConfig, StructuredResponse } from '@vertesia/common';
 import { Button, VTooltip } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { ChevronDown, ChevronUp, XIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -10,13 +10,16 @@ import { RemoteMcpConnectionButton } from '../../oauth/RemoteMcpConnectionButton
 import { ComposerOverlay, ComposerOverlayQuestion } from './ComposerOverlay';
 import { getRequestInputOccurrence } from './ModernAgentOutput/notificationAcknowledgement.js';
 import {
+    getAgentMessageText,
     getRequestInputDisplayText,
+    getRequestInputExpiry,
     getRequestInputResolutionKey,
     getRequestInputResponseMetadata,
     getToolApprovalResponseMetadata,
     type RequestInputMessageWithUx,
     sendRequestInputResponse,
 } from './ModernAgentOutput/requestInputMessages';
+import { requestInputFormFor } from './RequestInputForm';
 import { toolApprovalArgumentsFor } from './ToolApprovalArguments';
 import { toolApprovalEditActionFor } from './ToolApprovalEditAction';
 
@@ -124,22 +127,29 @@ function PendingRequestInputOverlay({
     agentRunId,
 }: AgentRequestInputOverlayProps & { message: RequestInputMessageWithUx }) {
     const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
     const overlayRef = useRef<HTMLDivElement>(null);
     useAcknowledgeOnRender(getRequestInputOccurrence(agentRunId, message), overlayRef);
     const [isCollapsed, setIsCollapsed] = useState(false);
     const contentId = useId();
     const toggleLabel = isCollapsed ? t('agent.showQuestions') : t('agent.hideQuestions');
 
-    const uxConfig = message.details.ux;
+    const uxConfig = message.details.ux ?? {};
     const options = uxConfig.options ?? [];
     const mcpConnect = uxConfig.mcp_connect;
     const freeResponse = uxConfig.free_response;
     const isDisabled = disabled || isLoading || !onSendMessage;
     const displayText = getRequestInputDisplayText(message);
-    const send = (value: string, metadata?: Record<string, unknown>) => {
+    const send = (value: string, metadata?: Record<string, unknown>, response?: StructuredResponse) => {
         if (isDisabled) return;
-        sendRequestInputResponse(onSendMessage, message, value, metadata);
+        sendRequestInputResponse(onSendMessage, message, value, metadata, response);
     };
+    const form = requestInputFormFor(message, (text, response) => send(text, undefined, response), {
+        disabled: isDisabled,
+        // The overlay is pinned to the bottom: a form taller than the window would lose its top.
+        fieldsClassName: '-mx-1 max-h-[40dvh] overflow-y-auto overscroll-contain p-1',
+    });
+    const expiresAt = getRequestInputExpiry(message);
 
     const collapseButton = (
         <VTooltip description={toggleLabel} asChild>
@@ -165,7 +175,8 @@ function PendingRequestInputOverlay({
         return (
             <ComposerOverlay ref={overlayRef} className={className} data-agent-request-input-overlay>
                 <ComposerOverlayQuestion
-                    question={displayText}
+                    // Without the form, the message itself says what the agent asks for.
+                    question={form ? getAgentMessageText(message) : displayText}
                     description={t('agent.requestInputReadOnly')}
                     variant={uxConfig.variant}
                     body={toolApprovalArgumentsFor(message)}
@@ -194,16 +205,23 @@ function PendingRequestInputOverlay({
             ) : (
                 <ComposerOverlayQuestion
                     question={displayText}
+                    description={
+                        form && expiresAt !== undefined
+                            ? t('agent.requestInputExpiresAt', {
+                                  date: formatDateTime(expiresAt),
+                              })
+                            : undefined
+                    }
                     options={options}
                     variant={uxConfig.variant}
                     multiSelect={uxConfig.multiSelect}
                     allowFreeResponse={options.length === 0 || !!freeResponse}
-                    placeholder={freeResponse?.placeholder}
+                    placeholder={freeResponse?.placeholder ?? (form ? t('agent.typeDifferentResponse') : undefined)}
                     submitLabel={freeResponse?.submit_label}
                     onSelect={(optionId) => send(optionId, getToolApprovalResponseMetadata(message, optionId))}
                     onMultiSelect={(optionIds) => send(optionIds.join(', '))}
                     onSubmit={(value) => send(value, freeResponse?.metadata)}
-                    body={toolApprovalArgumentsFor(message)}
+                    body={form ?? toolApprovalArgumentsFor(message)}
                     extraActions={toolApprovalEditActionFor(message, send, isDisabled)}
                     isLoading={isDisabled}
                     headerAction={collapseButton}
