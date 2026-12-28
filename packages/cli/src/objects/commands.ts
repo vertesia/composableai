@@ -553,67 +553,35 @@ function readObjectTypeName(object: ObjectListRow): string {
 }
 
 function printQueryResult(result: ContentQueryResult) {
-    if (result.type === 'dsl') {
-        const hits = result.hits ?? [];
-        const hasAggs = Boolean(result.aggregations && Object.keys(result.aggregations).length > 0);
-        if (hits.length > 0) {
-            console.log(
-                hits
-                    .map((hit) =>
-                        JSON.stringify({
-                            id: hit.id,
-                            score: hit.score,
-                            source: hit.source,
-                        }),
-                    )
-                    .join('\n'),
-            );
-        }
-        if (hasAggs) {
-            console.log(`Aggregations:\n${JSON.stringify(result.aggregations, null, 2)}`);
-        }
-        if (hits.length === 0 && !hasAggs) {
-            if (result.total !== undefined && result.total > 0) {
-                console.log(`Total: ${result.total}`);
-            } else {
-                console.log(result.total !== undefined ? `No hits (total: ${result.total})` : 'No hits');
-            }
-            return;
-        }
-        if (result.total !== undefined) {
+    const hits = result.hits ?? [];
+    const hasAggs = Boolean(result.aggregations && Object.keys(result.aggregations).length > 0);
+    if (hits.length > 0) {
+        console.log(
+            hits
+                .map((hit) =>
+                    JSON.stringify({
+                        id: hit.id,
+                        score: hit.score,
+                        source: hit.source,
+                    }),
+                )
+                .join('\n'),
+        );
+    }
+    if (hasAggs) {
+        console.log(`Aggregations:\n${JSON.stringify(result.aggregations, null, 2)}`);
+    }
+    if (hits.length === 0 && !hasAggs) {
+        if (result.total !== undefined && result.total > 0) {
             console.log(`Total: ${result.total}`);
+        } else {
+            console.log(result.total !== undefined ? `No hits (total: ${result.total})` : 'No hits');
         }
         return;
     }
-
-    const columns = result.columns?.map((column) => column.name) ?? [];
-    const rows = result.rows ?? [];
-    if (columns.length > 0) {
-        console.log(columns.join('\t'));
+    if (result.total !== undefined) {
+        console.log(`Total: ${result.total}`);
     }
-    if (rows.length === 0) {
-        if (columns.length === 0) {
-            console.log('No rows');
-        }
-        return;
-    }
-    console.log(rows.map((row) => row.map((value) => formatQueryValue(value)).join('\t')).join('\n'));
-    if (result.truncated) {
-        console.log('Note: results were truncated');
-    }
-}
-
-function formatQueryValue(value: unknown): string {
-    if (value === null || value === undefined) {
-        return '';
-    }
-    if (typeof value === 'string') {
-        return value;
-    }
-    if (typeof value === 'number' || typeof value === 'boolean') {
-        return String(value);
-    }
-    return JSON.stringify(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
