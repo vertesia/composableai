@@ -96,6 +96,60 @@ describe('LiveMessageStreams', () => {
         expect(streams.streams.size).toBe(0);
     });
 
+    it.each([
+        ['an answer', stored(AgentMessageType.ANSWER, { streaming_id: 's2' })],
+        [
+            'a tool call without text',
+            stored(AgentMessageType.THOUGHT, { streaming_id: 's2', display_role: 'reasoning' }),
+        ],
+    ])('drops a failed attempt, whose discard was missed, when %s of the same call is stored', (_name, message) => {
+        const streams = apply(answer('failed', 0), message);
+
+        expect(streams.streams.size).toBe(0);
+    });
+
+    it('keeps the stream of another workstream that has the same activity id', () => {
+        const streams = apply(answer('Hello', 0), {
+            ...stored(AgentMessageType.ANSWER, { streaming_id: 's2' }),
+            workstream_id: 'research',
+        });
+
+        expect(texts(streams)).toEqual([['text', 'Hello']]);
+    });
+
+    it('takes the stream of the next workflow run, where activity ids start again', () => {
+        const streams = apply(
+            stored(AgentMessageType.ANSWER),
+            chunk('next', { streaming_id: 's2', part_id: '0', part_type: 'text', chunk_index: 0 }),
+        );
+
+        expect(texts(streams, 's2')).toEqual([['text', 'next']]);
+    });
+
+    it('takes the text, but not the reasoning, delivered after the reasoning is stored', () => {
+        const streams = apply(
+            stored(AgentMessageType.THOUGHT, { display_role: 'reasoning' }),
+            reasoning('why', 0),
+            answer('Hello', 1),
+            reasoning(' again', 2),
+        );
+
+        expect(texts(streams)).toEqual([['text', 'Hello']]);
+    });
+
+    it('does not bring back a discarded attempt', () => {
+        const streams = apply(chunk('', { is_discarded: true }, true), answer('late', 1));
+
+        expect(streams.streams.size).toBe(0);
+    });
+
+    it('starts no stream for the empty chunk that ends a completion without text', () => {
+        const streams = new LiveMessageStreams();
+
+        expect(streams.apply(chunk('', { chunk_index: 0 }, true))).toBe(false);
+        expect(streams.streams.size).toBe(0);
+    });
+
     it('takes a later stream that reuses the activity id of a replaced one', () => {
         const legacy = { streaming_id: 'main', streaming_id_scope: undefined };
         const streams = apply(
