@@ -365,6 +365,11 @@ export function isReasoningMessage(message: AgentMessage): boolean {
     return message.type === AgentMessageType.THOUGHT && message.details?.display_role === 'reasoning';
 }
 
+/** `streaming_id` of the stream a stored or live reasoning message was shown in. */
+export function getReasoningStreamingId(message: AgentMessage): string | undefined {
+    return message.details?.reasoning_streaming_id ?? message.details?.streaming_id;
+}
+
 export function isStreamReplacedByMessage(streaming: StreamingData, messages: AgentMessage[]): boolean {
     const streamingText = normalizeComparableText(streaming.text);
     if (!streamingText) return false;

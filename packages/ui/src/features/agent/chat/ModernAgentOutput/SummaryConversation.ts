@@ -319,7 +319,7 @@ function getFinalToolPreambleProseIndex(messages: AgentMessage[]): number {
  * A run that ends mid-task repeats its last tool preamble instead, which is progress, not a result.
  * Work rows render collapsed, so a preamble counts only for that reason: the text an agent writes
  * with a closing call (CLOSING_TOOLS) is its answer, and it is shown here even when the result
- * repeats it.
+ * repeats it. Reasoning never counts: it is folded away, and a result that repeats it is still the result.
  */
 function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConversationItem[]): boolean {
     if (message.type !== AgentMessageType.COMPLETE) return false;
@@ -335,6 +335,7 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
         if (item.type === 'work') {
             const repeatsProgress = item.messages.some(
                 (work) =>
+                    !isReasoningMessage(work) &&
                     getMessageText(work) === text &&
                     !getPreambleToolNames(work).some((tool) => CLOSING_TOOLS.has(tool)),
             );
@@ -343,7 +344,7 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
             continue;
         }
         if (item.message.type === AgentMessageType.QUESTION) return true;
-        if (getMessageText(item.message) === text) return false;
+        if (!isReasoningMessage(item.message) && getMessageText(item.message) === text) return false;
         if (item.message.type === AgentMessageType.ANSWER && !workedSince) return false;
     }
     return true;

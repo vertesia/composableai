@@ -1111,17 +1111,35 @@ describe('useAgentStream', () => {
             expect(live()).toBe(before);
         });
 
-        it('keeps the text after the reasoning once the reasoning is stored', async () => {
+        const untyped = (text: string): AgentMessage => ({
+            ...createMessage(AgentMessageType.STREAMING_CHUNK, 1_000, text),
+            details: { ...STREAM, is_final: true },
+        });
+
+        it.each([
+            ['of a tool call', [chunk(0, 'reasoning', 'think\n'), chunk(1, 'text', 'The answer', true)], STREAM],
+            [
+                'of an answer',
+                [chunk(0, 'reasoning', 'think\n'), chunk(1, 'text', 'The answer', true)],
+                { reasoning_streaming_id: STREAM.streaming_id },
+            ],
+            [
+                'of an answer from a server without part types',
+                [untyped('The answer')],
+                { reasoning_streaming_id: STREAM.streaming_id },
+            ],
+        ])('keeps the text after the reasoning %s once the reasoning is stored', async (_turn, chunks, link) => {
             const { result, send, live } = await openStream();
-            send(chunk(0, 'reasoning', 'think\n'), chunk(1, 'text', 'The answer', true));
+            send(...chunks);
             await waitFor(() => expect(live()?.text).toBe('The answer'));
 
             send({
                 ...createMessage(AgentMessageType.THOUGHT, 2_000, 'think'),
-                details: { ...STREAM, display_role: 'reasoning' },
+                details: { ...link, display_role: 'reasoning' },
             });
 
-            expect(live()).toMatchObject({ text: 'The answer', reasoning: undefined, startTimestamp: 2_001 });
+            expect(live()).toMatchObject({ text: 'The answer', startTimestamp: 2_001 });
+            expect(live()?.reasoning).toBeUndefined();
 
             send({ ...createMessage(AgentMessageType.ANSWER, 2_001, 'The answer'), details: STREAM });
 

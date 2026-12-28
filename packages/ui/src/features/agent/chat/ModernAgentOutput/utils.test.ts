@@ -1931,6 +1931,22 @@ describe('ModernAgentOutput summary - completion result without an answer', () =
         expect(items[items.length - 1]).toEqual({ type: 'message', message: complete });
     });
 
+    it.each([
+        ['in the work of the turn', [tool, ending]],
+        ['alone', []],
+    ])('shows a result that repeats the reasoning %s', (_place, work) => {
+        const reasoning = makeMessage({
+            timestamp: 1500,
+            type: AgentMessageType.THOUGHT,
+            message: complete.message,
+            details: { display_role: 'reasoning' },
+        });
+
+        const items = buildSummaryConversationItems([question, reasoning, ...work, complete], true);
+
+        expect(items[items.length - 1]).toEqual({ type: 'message', message: complete });
+    });
+
     it('does not repeat a result the turn already answered', () => {
         const answer = makeMessage({ timestamp: 3500, type: AgentMessageType.ANSWER, message: complete.message });
 

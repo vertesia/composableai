@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { isToolOutcomeUnknown } from '../ModernAgentOutput/toolOutcome';
 import {
     debugAgentChat,
+    getReasoningStreamingId,
     getTimestampMs,
     insertMessageInTimeline,
     isInProgress,
@@ -496,18 +497,17 @@ export function useAgentStream(
                     }
 
                     // A stored THOUGHT or ANSWER replaces its live content.
-                    if (liveStreams.current.apply(message)) {
-                        const streamingId = message.details?.streaming_id;
-                        if (
-                            isReasoningMessage(message) &&
-                            streamingId &&
-                            liveStreams.current.streams.has(streamingId)
-                        ) {
-                            // The text still streaming was written after the reasoning just stored.
-                            streamStartTimestamps.current.set(streamingId, getTimestampMs(message.timestamp) + 1);
-                        }
-                        publishStreams();
+                    const replacedLiveContent = liveStreams.current.apply(message);
+                    const reasoningStreamingId = isReasoningMessage(message)
+                        ? getReasoningStreamingId(message)
+                        : undefined;
+                    const textStream = reasoningStreamingId && liveStreams.current.streams.get(reasoningStreamingId);
+                    if (textStream) {
+                        // The text still streaming was written after the reasoning just stored.
+                        streamStartTimestamps.current.set(reasoningStreamingId, getTimestampMs(message.timestamp) + 1);
+                        streamingDataCache.current.delete(textStream);
                     }
+                    if (replacedLiveContent || textStream) publishStreams();
 
                     // On COMPLETE or IDLE, flush any pending chunks
                     if (message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.IDLE) {

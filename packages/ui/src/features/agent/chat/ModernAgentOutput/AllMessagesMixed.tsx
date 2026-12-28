@@ -122,6 +122,7 @@ import {
 import {
     DONE_STATES,
     filterMessagesForActiveWorkstream,
+    getReasoningStreamingId,
     getWorkstreamId,
     groupMessagesWithStreaming,
     isInProgress,
@@ -634,7 +635,7 @@ const SummaryMessage = React.memo(function SummaryMessage({
     if (isReasoningMessage(message)) {
         return (
             <div className="mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
-                <ThinkingBlock text={content} streamingId={message.details?.streaming_id} artifactRunId={runId} />
+                <ThinkingBlock text={content} streamingId={getReasoningStreamingId(message)} artifactRunId={runId} />
             </div>
         );
     }
@@ -1380,7 +1381,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         title,
         isPreamble,
         isReasoning: isReasoningMessage(message),
-        streamingId: message.details?.streaming_id,
+        streamingId: getReasoningStreamingId(message),
         command,
         text: shouldShowText ? normalizedText : undefined,
         toolName: getUniqueToolName(details),
@@ -3138,7 +3139,7 @@ function AllMessagesMixedComponent({
                     <TimelineEntry key={getAgentMessageRenderKey(message)} status="message">
                         <ThinkingBlock
                             text={getMessageText(message)}
-                            streamingId={message.details?.streaming_id}
+                            streamingId={getReasoningStreamingId(message)}
                             artifactRunId={artifactRunId}
                             className="py-2"
                         />

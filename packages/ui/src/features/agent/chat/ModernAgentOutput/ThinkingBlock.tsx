@@ -15,7 +15,7 @@ export const ThinkingChoicesContext = createContext<Map<string, boolean> | undef
 interface ThinkingBlockProps {
     /** The model's reasoning, as markdown. */
     text: string;
-    /** `streaming_id` of the message, which its live and its stored reasoning share. */
+    /** The stream the reasoning was shown in, which its live and its stored message share. */
     streamingId?: string;
     /** The model is still reasoning: the block is open until the answer starts, unless the user closes it. */
     isThinking?: boolean;

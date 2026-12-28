@@ -3292,16 +3292,15 @@ describe('AllMessagesMixed model reasoning', () => {
         expect(screen.getByRole('button', { name: 'Thinking' })).toBeTruthy();
     });
 
-    it('leaves the reasoning the user opened open once it is stored', () => {
+    it.each([
+        ['a tool call', { streaming_id: 'stream-1' }],
+        ['an answer', { reasoning_streaming_id: 'stream-1' }],
+    ])('leaves the reasoning of %s the user opened open once it is stored', (_turn, link) => {
         const streaming = live({ reasoning: 'Compare both options', text: 'The first' });
         const { rerenderSummary } = renderSummary([question], false, streaming);
         fireEvent.click(screen.getByRole('button', { name: 'Thinking' }));
 
-        rerenderSummary([
-            question,
-            { ...reasoning, details: { ...reasoning.details, streaming_id: 'stream-1' } },
-            answer,
-        ]);
+        rerenderSummary([question, { ...reasoning, details: { ...reasoning.details, ...link } }, answer]);
 
         expect(screen.getByText('The first one')).toBeTruthy();
         expect(screen.getByText('Compare both options')).toBeTruthy();
