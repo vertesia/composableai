@@ -9,7 +9,9 @@ import {
     type ConversationFile,
     type ConversationFileBatchRef,
     type ConversationFileRef,
+    endsAgentRun,
     FileProcessingStatus,
+    getMessageOutcome,
     isRunBudgetUsageUpdate,
     type McpConnectUxConfig,
     normalizeAgentToolApprovalMode,
@@ -109,6 +111,8 @@ import {
     isAgentChatPlaybackAvailable,
     isAgentChatPlaybackEnabled,
 } from './playback';
+import { RunFailureText } from './RunFailureText';
+import { findRunFailure, hideErrorCauses, isUnsentMessage } from './runFailure';
 import { SkillWidgetProvider } from './SkillWidgetProvider';
 import { retrieveAgentRunShared } from './sharedReads';
 import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
@@ -123,7 +127,6 @@ import {
     type WorkstreamQuerySnapshot,
 } from './workstreamRecords.js';
 import {
-    endsMainRun,
     getStatusAtRunEnd,
     getWorkstreamDisplayName,
     isActiveWorkstreamStatus,
@@ -1370,10 +1373,15 @@ function ModernAgentConversationInner({
         serverFileUpdates,
     } = useAgentStream(client, agentRunId, onMessage, { trackChunkFlash: showChunkFlashIndicator });
 
-    const conversationMessages = useMemo(
-        () => messages.filter((message) => !isRunBudgetUsageUpdate(message)),
-        [messages],
-    );
+    const userPermissions = useContext(UserPermissionsContext);
+    // The raw cause helps whoever builds the agent. Someone who only uses it, inside an app, gets the safe text, and so
+    // does a reader whose permissions are not known.
+    const canSeeFailureCause = !!userPermissions?.hasPermission(Permission.studio_access);
+
+    const conversationMessages = useMemo(() => {
+        const shown = messages.filter((message) => !isRunBudgetUsageUpdate(message));
+        return canSeeFailureCause ? shown : hideErrorCauses(shown, t);
+    }, [messages, canSeeFailureCause, t]);
 
     const [activeWorkstream, setActiveWorkstream] = useState(initialWorkstream || 'all');
     // The route can move to another workstream while this component stays mounted — e.g. between
@@ -1408,15 +1416,25 @@ function ModernAgentConversationInner({
         updateDocumentTitle,
     } = useDocumentPanel(messages);
 
-    const lastMainMessage = useMemo(() => {
-        const mainMessages = conversationMessages.filter((m) => getWorkstreamId(m) === 'main');
-        return mainMessages[mainMessages.length - 1];
-    }, [conversationMessages]);
+    const { lastMainMessage, lastRunMessage } = useMemo(() => {
+        const mainMessages = conversationMessages.filter((message) => {
+            if (getWorkstreamId(message) !== 'main') return false;
+            // The end of a child process run is also posted on the main workstream.
+            const isEnd = message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
+            return !isEnd || endsAgentRun(message, agentRunId);
+        });
+        return {
+            lastMainMessage: mainMessages.at(-1),
+            // Neither a message that could not be sent nor the reader's own edit of an artifact changes how the run ended.
+            lastRunMessage: mainMessages.findLast(
+                (message) => !isUnsentMessage(message) && !isPassiveArtifactUpdate(message),
+            ),
+        };
+    }, [conversationMessages, agentRunId]);
 
     // Derive effective status from AgentRun state; main workstream terminal events cover live-stream races.
     const effectiveWorkflowStatus = useMemo(() => {
-        // The end of a child process run is also posted on the main workstream.
-        if (!lastMainMessage || !endsMainRun(lastMainMessage, agentRunId)) return agentRunStatus;
+        if (!lastMainMessage || !endsAgentRun(lastMainMessage, agentRunId)) return agentRunStatus;
         if (lastMainMessage.type === AgentMessageType.TERMINATED) return 'TERMINATED';
         return !agentRunStatus || agentRunStatus === 'RUNNING' ? 'COMPLETED' : agentRunStatus;
     }, [lastMainMessage, agentRunId, agentRunStatus]);
@@ -1444,26 +1462,27 @@ function ModernAgentConversationInner({
         () => effectiveWorkflowStatus?.toUpperCase() === 'FAILED' || agentRunStatus?.toUpperCase() === 'FAILED',
         [effectiveWorkflowStatus, agentRunStatus],
     );
+    // A run that stopped short of its goal, at its step limit for example, posts a COMPLETE message that says so, and
+    // its status is COMPLETED. It is shown as failed, but it is no dead end: the next message continues it. When that
+    // message restarted the run but could not be sent, the run is no longer the one that failed.
+    const isCompletedInFailure =
+        !isFailed &&
+        isWorkflowTerminal &&
+        lastRunMessage?.type === AgentMessageType.COMPLETE &&
+        getMessageOutcome(lastRunMessage) === 'failed';
     // Answering a pending question or tool approval, or restarting the run, needs workflow_run on the
     // server. A read-only viewer (auditor, support) still sees the question, but not the controls it
     // could never use. Hosts without a permissions provider keep the controls: the server remains the
     // authority there.
-    const userPermissions = useContext(UserPermissionsContext);
     const canSignalRun = !userPermissions || userPermissions.hasPermission(Permission.workflow_run);
     // The default failed box offers Restart whenever the host can restart, so it renders even when
     // the host hides normal input, as the composer does for a restart-capable ended run.
     const canRestartFailedRun = isFailed && !!onRestart && canSignalRun && failedAction == null;
     const shouldRenderMessageInputArea = !hideMessageInput || canContinueConversation || canRestartFailedRun;
-    const workflowFailureReason = useMemo(() => {
-        for (let index = messages.length - 1; index >= 0; index--) {
-            const message = messages[index];
-            if (message.type !== AgentMessageType.ERROR) continue;
-            if (getWorkstreamId(message) !== 'main') continue;
-            const text = typeof message.message === 'string' ? message.message.trim() : '';
-            if (text) return text;
-        }
-        return undefined;
-    }, [messages]);
+    const runFailure = useMemo(
+        () => (isFailed || isCompletedInFailure ? findRunFailure(messages, agentRunId) : undefined),
+        [isFailed, isCompletedInFailure, messages, agentRunId],
+    );
 
     // Read inside handleSendMessage (a stable callback) without widening its deps.
     const isWorkflowTerminalRef = useRef(isWorkflowTerminal);
@@ -2727,6 +2746,29 @@ function ModernAgentConversationInner({
         />
     );
 
+    // Says that the run failed and why. A run that is a dead end also gets Restart here, when the host can restart it.
+    const runFailureBox = (
+        <MessageBox status="error" title={t('agent.failed')} className="m-2">
+            <RunFailureText
+                failure={runFailure ?? {}}
+                showCause={canSeeFailureCause}
+                canRestart={canRestartFailedRun}
+            />
+            {canRestartFailedRun && (
+                <div className="mt-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleRestartFailedRun}
+                        isLoading={isRestartingFailedRun}
+                    >
+                        {t('agent.restartRun')}
+                    </Button>
+                </div>
+            )}
+        </MessageBox>
+    );
+
     // Conversation area inner content — shared between main layout and conversationTab mode
     const conversationAreaJsx = (
         <div
@@ -2852,27 +2894,13 @@ function ModernAgentConversationInner({
                             // never render for a failed run. Use the caller's action when provided,
                             // otherwise fall back to the default failed message box, which offers
                             // Restart when the host can restart the run.
-                            (failedAction ?? (
-                                <MessageBox status="error" title={t('agent.failed')} className="m-2">
-                                    {workflowFailureReason ?? t('agent.error')}
-                                    {canRestartFailedRun && (
-                                        <div className="mt-2">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={handleRestartFailedRun}
-                                                isLoading={isRestartingFailedRun}
-                                            >
-                                                {t('agent.restartRun')}
-                                            </Button>
-                                        </div>
-                                    )}
-                                </MessageBox>
-                            ))
+                            (failedAction ?? runFailureBox)
                         ) : effectiveWorkflowStatus &&
                           effectiveWorkflowStatus !== 'RUNNING' &&
                           !canContinueConversation ? (
-                            viewMode === 'sliding' && effectiveWorkflowStatus === 'COMPLETED' ? (
+                            isCompletedInFailure ? (
+                                runFailureBox
+                            ) : viewMode === 'sliding' && effectiveWorkflowStatus === 'COMPLETED' ? (
                                 <div className="mx-auto w-full max-w-3xl px-4 py-3 text-sm text-muted">
                                     <div className="flex items-center gap-2 border-t border-success/25 pt-3 text-success">
                                         <CheckCircle className="size-4" />
@@ -2893,6 +2921,7 @@ function ModernAgentConversationInner({
                                 <>
                                     {composerContext}
                                     <MessageInput
+                                        notice={isCompletedInFailure ? runFailureBox : undefined}
                                         onSend={handleSendMessage}
                                         value={composerValue}
                                         onValueChange={setComposerValue}

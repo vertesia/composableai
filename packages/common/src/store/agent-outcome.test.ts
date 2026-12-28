@@ -4,6 +4,7 @@ import {
     AGENT_ERROR_CODES,
     agentErrorCodeForReason,
     agentErrorDetails,
+    endsAgentRun,
     getMessageError,
     getMessageOutcome,
 } from './agent-outcome.js';
@@ -113,5 +114,24 @@ describe('the published schema', () => {
         const parse = (details: unknown) => AgentMessageDetailsSchema.safeParse(details).success;
         expect(parse({ error_code: 'new_code', turn_usage: [{ model: 'm', audio_tokens: 3 }] })).toBe(true);
         expect(parse({ outcome: 'paused' })).toBe(false);
+    });
+});
+
+describe('endsAgentRun', () => {
+    it.each([AgentMessageType.COMPLETE, AgentMessageType.TERMINATED])(
+        'takes a message of type %s for the end of the run it ends only',
+        (type) => {
+            expect(endsAgentRun({ type }, 'run')).toBe(true);
+            expect(endsAgentRun({ type, workstream_id: 'main' }, undefined)).toBe(true);
+            expect(endsAgentRun({ type, workstream_id: 'research' }, 'run')).toBe(false);
+            const details = { process_run_id: 'process' };
+            expect(endsAgentRun({ type, workstream_id: 'main', details }, 'process')).toBe(true);
+            expect(endsAgentRun({ type, workstream_id: 'main', details }, 'run')).toBe(false);
+            expect(endsAgentRun({ type, workstream_id: 'main', details }, undefined)).toBe(false);
+        },
+    );
+
+    it('does not take the end of a turn for the end of the run', () => {
+        expect(endsAgentRun({ type: AgentMessageType.IDLE }, 'run')).toBe(false);
     });
 });
