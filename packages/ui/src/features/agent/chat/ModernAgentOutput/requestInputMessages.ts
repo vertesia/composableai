@@ -8,6 +8,7 @@ import {
     readAgentMessageEvent,
     type StructuredResponse,
 } from '@vertesia/common';
+import { isUnsentMessage } from '../runFailure.js';
 import { getWorkstreamId } from './utils';
 
 /** A prompt with controls of its own: options, a connect button, or the form its response schema describes. */
@@ -217,7 +218,9 @@ function isConnectionPrompt(message: AgentMessage): boolean {
     return event?.type === 'input.requested' && event.kind === 'mcp_connect';
 }
 
-export function getAnsweredRequestInputKeys(messages: AgentMessage[]): Set<string> {
+/** The prompts that are answered or closed. An answer that could not be sent leaves its prompt open. */
+export function getAnsweredRequestInputKeys(allMessages: AgentMessage[]): Set<string> {
+    const messages = allMessages.filter((message) => !isUnsentMessage(message));
     const answered = new Set<string>();
     const latestResponseIndexByRequestId = new Map<string, number>();
     const endIndexByToolUseId = new Map<string, number>();

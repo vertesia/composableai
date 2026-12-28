@@ -41,6 +41,7 @@ import { MessageDeliveryStatus } from './MessageDeliveryStatus';
 import { processContentForMarkdown } from './processContentForMarkdown';
 import {
     getRequestInputDisplayText,
+    getRequestInputFields,
     getToolApprovalResponseMetadata,
     hasRequestInputUx,
     isToolApprovalRequestInput,
@@ -419,9 +420,13 @@ function MessageItemComponent({
 
     // UX config for REQUEST_INPUT messages (narrowed const so it stays typed inside the JSX closures below)
     const askUserUx = hasRequestInputUx(message) ? (message.details.ux ?? {}) : undefined;
-    const requestInputForm = requestInputFormFor(message, (text, response) =>
-        sendRequestInputResponse(onSendMessage, message, text, undefined, response),
+    const requestInputForm = requestInputFormFor(
+        message,
+        onSendMessage &&
+            ((text, response) => sendRequestInputResponse(onSendMessage, message, text, undefined, response)),
     );
+    // Where nothing can be sent, a question that has a form shows its whole text, which lists the fields.
+    const isReadOnlyForm = !requestInputForm && getRequestInputFields(message) !== undefined;
     const hasSelectableAskUserOptions = isAskUserOptions(askUserUx?.options) && askUserUx.options.length > 0;
 
     // PERFORMANCE: Memoize markdown components to prevent MarkdownRenderer remounts
@@ -693,7 +698,9 @@ function MessageItemComponent({
                             onMultiSelect={(optionIds) =>
                                 sendRequestInputResponse(onSendMessage, message, optionIds.join(', '))
                             }
-                            allowFreeResponse={!hasSelectableAskUserOptions || !!askUserUx.free_response}
+                            allowFreeResponse={
+                                !isReadOnlyForm && (!hasSelectableAskUserOptions || !!askUserUx.free_response)
+                            }
                             placeholder={
                                 askUserUx.free_response?.placeholder ??
                                 (requestInputForm ? t('agent.typeDifferentResponse') : undefined)

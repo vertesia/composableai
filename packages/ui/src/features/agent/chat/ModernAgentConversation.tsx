@@ -45,6 +45,7 @@ import {
 import { ArrowUpIcon, Bot, CheckCircle, ChevronDown, Cpu, FileTextIcon, UploadIcon, XIcon } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ResponseFormDrafts } from '../../../widgets/form/ResponseSchemaForm.js';
 import { McpConnectionsActionMenu } from '../../oauth/McpConnectionsButton.js';
 import { UserPermissionsContext } from '../../permissions/UserPermissionsProvider.js';
 import { AgentApprovalModeSelector } from './AgentApprovalModeSelector';
@@ -85,6 +86,7 @@ import MessageInput, {
 import type { MessageItemClassNames } from './ModernAgentOutput/MessageItem';
 import {
     clearRequestInputIdAnsweredForSession,
+    getAnsweredRequestInputKeys,
     getPendingRequestInputMessage,
     getRequestInputId,
     getRequestInputMessageKey,
@@ -1788,6 +1790,15 @@ function ModernAgentConversationInner({
         }
         return getPendingRequestInputMessage(displayedMessages, 'main', answeredRequestInputKeys);
     }, [agentRunId, displayedMessages]);
+    const formDraftsRef = useRef(new Map<string, ResponseFormDrafts>());
+    useEffect(() => {
+        const drafts = formDraftsRef.current;
+        if (drafts.size === 0) return;
+        // An answer still being sent can fail, and its question is then asked again.
+        for (const key of getAnsweredRequestInputKeys(messages.filter((message) => !message.details?._optimistic))) {
+            drafts.delete(key);
+        }
+    }, [messages]);
     // A terminal run silently drops user input unless it can be continued (see the guard in
     // handleSendMessage), so never surface an actionable question overlay in that state —
     // the terminal status box renders instead.
@@ -2862,6 +2873,7 @@ function ModernAgentConversationInner({
                 <AgentRequestInputOverlay
                     agentRunId={agentRunId}
                     message={pendingRequestInputMessage}
+                    formDrafts={formDraftsRef.current}
                     onSendMessage={isPlaybackLive && canSignalRun ? handleSendMessage : undefined}
                     onMcpConnected={isPlaybackLive && canSignalRun ? handleMcpConnected : undefined}
                     disabled={isUploading || !isPlaybackLive}

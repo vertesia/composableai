@@ -184,6 +184,21 @@ describe('request input correlation', () => {
         expect(getPendingRequestInputMessage([firstRequest, secondRequest, answer])).toBe(secondRequest);
     });
 
+    it.each([
+        ['names the question', { request_input_response: { request_id: 'request-1' } }],
+        ['is only the next message', {}],
+    ])('still asks a question whose answer was not sent, when the answer %s', (_label, details) => {
+        const request = {
+            ...makeApprovalRequest(),
+            details: { request_id: 'request-1', ux: { options: [{ id: 'red', label: 'Red' }] } },
+        };
+        const answer = { ...makeUserAnswer('red'), timestamp: 2, details };
+        const unsent = { ...answer, details: { ...details, _optimistic: true, _deliveryStatus: 'failed' as const } };
+
+        expect(getPendingRequestInputMessage([request, answer])).toBeUndefined();
+        expect(getPendingRequestInputMessage([request, unsent])).toBe(request);
+    });
+
     it('adds the request id without discarding existing response metadata', () => {
         const request = {
             ...makeApprovalRequest(),

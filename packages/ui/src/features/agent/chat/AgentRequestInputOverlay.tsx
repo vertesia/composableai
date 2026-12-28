@@ -4,6 +4,7 @@ import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { ChevronDown, ChevronUp, XIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
+import type { ResponseFormDrafts } from '../../../widgets/form/ResponseSchemaForm.js';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { McpStepUpButton } from '../../oauth/McpStepUpButton.js';
 import { RemoteMcpConnectionButton } from '../../oauth/RemoteMcpConnectionButton.js';
@@ -13,6 +14,7 @@ import {
     getAgentMessageText,
     getRequestInputDisplayText,
     getRequestInputExpiry,
+    getRequestInputMessageKey,
     getRequestInputResolutionKey,
     getRequestInputResponseMetadata,
     getToolApprovalResponseMetadata,
@@ -37,6 +39,11 @@ export interface AgentRequestInputOverlayProps {
      */
     readOnly?: boolean;
     className?: string;
+    /**
+     * What was typed in the form of each question, by `getRequestInputMessageKey`. A conversation passes it to bring the
+     * values back when the answer could not be sent, or when another question took the place of this one for a while.
+     */
+    formDrafts?: Map<string, ResponseFormDrafts>;
     /** The agent run asking, so a store mounted by the host app can mark the question's notification read. */
     agentRunId?: string;
 }
@@ -125,6 +132,7 @@ function PendingRequestInputOverlay({
     readOnly = false,
     className,
     agentRunId,
+    formDrafts,
 }: AgentRequestInputOverlayProps & { message: RequestInputMessageWithUx }) {
     const { t } = useUITranslation();
     const { formatDateTime } = useLocaleFormat();
@@ -144,10 +152,13 @@ function PendingRequestInputOverlay({
         if (isDisabled) return;
         sendRequestInputResponse(onSendMessage, message, value, metadata, response);
     };
+    const messageKey = getRequestInputMessageKey(message);
     const form = requestInputFormFor(message, (text, response) => send(text, undefined, response), {
         disabled: isDisabled,
         // The overlay is pinned to the bottom: a form taller than the window would lose its top.
         fieldsClassName: '-mx-1 max-h-[40dvh] overflow-y-auto overscroll-contain p-1',
+        initialDrafts: formDrafts?.get(messageKey),
+        onDraftsChange: (drafts) => formDrafts?.set(messageKey, drafts),
     });
     const expiresAt = getRequestInputExpiry(message);
 

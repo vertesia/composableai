@@ -3,7 +3,8 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { ResponseSchemaForm, type ResponseSchemaFormProps } from '../../../widgets/form/ResponseSchemaForm.js';
 import { getRequestInputFields } from './ModernAgentOutput/requestInputMessages';
 
-export interface RequestInputFormProps extends Pick<ResponseSchemaFormProps, 'disabled' | 'fieldsClassName'> {
+export interface RequestInputFormProps
+    extends Pick<ResponseSchemaFormProps, 'disabled' | 'fieldsClassName' | 'initialDrafts' | 'onDraftsChange'> {
     message: AgentMessage;
     /** Sends the answer as readable text, which every reader understands, and as its values. */
     onRespond: (text: string, response: StructuredResponse) => void;
@@ -24,12 +25,15 @@ function RequestInputForm({ message, onRespond, ...formProps }: RequestInputForm
     );
 }
 
-/** {@link RequestInputForm} for `AskUserWidget`'s `body`, or `undefined` when the question has no form to show. */
+/**
+ * {@link RequestInputForm} for `AskUserWidget`'s `body`, or `undefined` when the question has no form to show, or when
+ * nothing can be sent. The whole text of the message then stands in for it.
+ */
 export function requestInputFormFor(
     message: AgentMessage,
-    onRespond: RequestInputFormProps['onRespond'],
-    formProps?: Pick<RequestInputFormProps, 'disabled' | 'fieldsClassName'>,
+    onRespond: RequestInputFormProps['onRespond'] | undefined,
+    formProps?: Omit<RequestInputFormProps, 'message' | 'onRespond'>,
 ) {
-    if (!getRequestInputFields(message)) return undefined;
+    if (!onRespond || !getRequestInputFields(message)) return undefined;
     return <RequestInputForm message={message} onRespond={onRespond} {...formProps} />;
 }

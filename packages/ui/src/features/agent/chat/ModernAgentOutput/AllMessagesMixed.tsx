@@ -73,12 +73,14 @@ import {
 import { ResourceChangeSummary } from './ResourceChangeSummary';
 import { ResourceActivityLinkList } from './ResourceChip';
 import {
+    getAgentMessageText,
     getAnsweredRequestInputKeys,
     getAnsweredToolApprovalRequestInputKeys,
     getHiddenToolApprovalAnswerKeys,
     getPendingPromptTimestamp,
     getPendingRequestInputMessage,
     getRequestInputDisplayText,
+    getRequestInputFields,
     getRequestInputMessageKey,
     getResolvedToolApprovalKeys,
     getToolApprovalResponseMetadata,
@@ -632,14 +634,18 @@ const SummaryMessage = React.memo(function SummaryMessage({
 
     if (hasRequestInputUx(message)) {
         const uxConfig = message.details.ux ?? {};
-        const form = requestInputFormFor(message, (text, response) =>
-            sendRequestInputResponse(onSendMessage, message, text, undefined, response),
+        const form = requestInputFormFor(
+            message,
+            onSendMessage &&
+                ((text, response) => sendRequestInputResponse(onSendMessage, message, text, undefined, response)),
         );
+        // Where nothing can be sent, a question that has a form shows its whole text, which lists the fields.
+        const isReadOnlyForm = !form && !requestInputAnswered && getRequestInputFields(message) !== undefined;
         const hasSelectableOptions = isAskUserOptions(uxConfig.options) && uxConfig.options.length > 0;
         return (
             <div className="mx-auto w-full max-w-3xl px-1">
                 <AskUserWidget
-                    question={content}
+                    question={isReadOnlyForm ? getAgentMessageText(message) : content}
                     options={hasSelectableOptions ? uxConfig.options : undefined}
                     variant={uxConfig.variant}
                     multiSelect={uxConfig.multiSelect}
@@ -654,7 +660,7 @@ const SummaryMessage = React.memo(function SummaryMessage({
                     onMultiSelect={(optionIds) =>
                         sendRequestInputResponse(onSendMessage, message, optionIds.join(', '))
                     }
-                    allowFreeResponse={!hasSelectableOptions || !!uxConfig.free_response}
+                    allowFreeResponse={!isReadOnlyForm && (!hasSelectableOptions || !!uxConfig.free_response)}
                     placeholder={
                         uxConfig.free_response?.placeholder ?? (form ? t('agent.typeDifferentResponse') : undefined)
                     }

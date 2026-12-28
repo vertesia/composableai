@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { parseResponseSchema } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
@@ -122,6 +122,36 @@ describe('ResponseSchemaForm', () => {
         const { onSubmit, user } = renderForm(oneField(field));
         await user.click(submit());
         expect(onSubmit).toHaveBeenCalledWith({ value });
+    });
+
+    // jsdom reads an unreadable number or date as empty but does not report it, as a browser does.
+    it.each([
+        ['a number', { type: 'number' }, 'Enter a number.'],
+        ['a whole number', { type: 'integer' }, 'Enter a whole number.'],
+        ['a date', { type: 'string', format: 'date' }, 'Enter a valid date.'],
+    ])('refuses what is typed for %s and is not one, instead of leaving it out', async (_label, field, message) => {
+        const { onSubmit, user } = renderForm(oneField(field));
+        const input = screen.getByLabelText('Value');
+        Object.defineProperty(input, 'validity', { value: { badInput: true } });
+
+        await user.click(submit());
+
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(describedBy(input)).toContain(message);
+        expect(document.activeElement).toBe(input);
+    });
+
+    it('starts again from what was typed in an earlier form', async () => {
+        const onDraftsChange = vi.fn();
+        const { user } = renderForm(EVERY_KIND, { onDraftsChange });
+        await user.type(screen.getByLabelText(/^Name/), 'Ada');
+        await user.type(screen.getByLabelText('Seats'), '12');
+        cleanup();
+
+        renderForm(EVERY_KIND, { initialDrafts: onDraftsChange.mock.lastCall?.[0] });
+
+        expect(screen.getByLabelText<HTMLInputElement>(/^Name/).value).toBe('Ada');
+        expect(screen.getByLabelText<HTMLInputElement>('Seats').value).toBe('12');
     });
 
     it('shows descriptions as plain text', () => {

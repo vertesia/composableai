@@ -21,13 +21,17 @@ export interface ResponseSchemaFormProps {
     className?: string;
     /** Styles the fields without the buttons, so that a long form can scroll above them. */
     fieldsClassName?: string;
+    /** What was typed before in a form for the same fields, from `onDraftsChange`. Read once. */
+    initialDrafts?: ResponseFormDrafts;
+    /** Called at each change, so that what is typed can outlive the form. */
+    onDraftsChange?: (drafts: ResponseFormDrafts) => void;
 }
 
 type Translate = ReturnType<typeof useUITranslation>['t'];
 
 /** What a control holds while it is edited: numbers and dates stay the text that was typed. */
 type Draft = string | string[] | boolean | undefined;
-type Drafts = Record<string, Draft>;
+export type ResponseFormDrafts = Record<string, Draft>;
 
 /**
  * A form for the answer a response schema describes. A schema can come from a model, so its titles and descriptions
@@ -41,31 +45,40 @@ export function ResponseSchemaForm({
     isSubmitting = false,
     className,
     fieldsClassName,
+    initialDrafts,
+    onDraftsChange,
 }: ResponseSchemaFormProps) {
     const { t } = useUITranslation();
     const formRef = useRef<HTMLFormElement>(null);
-    const [drafts, setDrafts] = useState<Drafts>(() => initialDrafts(fields));
+    const [drafts, setDrafts] = useState<ResponseFormDrafts>(() => initialDrafts ?? defaultDrafts(fields));
     const [errors, setErrors] = useState<ResponseContentError[]>([]);
     const isDisabled = disabled || isSubmitting;
 
     const update = (name: string, draft: Draft) => {
-        setDrafts((current) => ({ ...current, [name]: draft }));
+        const next = { ...drafts, [name]: draft };
+        setDrafts(next);
+        onDraftsChange?.(next);
         setErrors((current) => current.filter((error) => error.field !== name));
     };
+
+    const fieldElement = (index: number) => formRef.current?.querySelector(`[data-response-field="${index}"]`);
 
     const submit = (event: SubmitEvent) => {
         event.preventDefault();
         if (isDisabled) return;
         const content = draftsToContent(fields, drafts);
-        const invalid = validateResponseContent(fields, content);
+        const problems = validateResponseContent(fields, content);
+        const invalid = fields.flatMap(
+            (field, index) =>
+                unreadableInputError(field, fieldElement(index)) ??
+                problems.filter((problem) => problem.field === field.name),
+        );
         setErrors(invalid);
         if (invalid.length === 0) {
             onSubmit(content);
             return;
         }
-        const index = fields.findIndex((field) => field.name === invalid[0].field);
-        formRef.current
-            ?.querySelector(`[data-response-field="${index}"]`)
+        fieldElement(fields.findIndex((field) => field.name === invalid[0].field))
             ?.querySelector<HTMLElement>('input, select, button[role="checkbox"]')
             ?.focus();
     };
@@ -294,9 +307,22 @@ function inputType(field: Extract<ResponseField, { kind: 'text' | 'number' }>): 
     }
 }
 
+/**
+ * What is typed in a number or date field but is not one (`12-`, half a date). The browser reports such an input as
+ * empty, so without this the answer would silently leave it out.
+ */
+function unreadableInputError(field: ResponseField, element?: Element | null): ResponseContentError | undefined {
+    if (!element?.querySelector('input')?.validity.badInput) return undefined;
+    if (field.kind === 'number') {
+        const expected = field.integer ? 'integer' : 'number';
+        return { field: field.name, code: 'type', expected, message: 'must be a number' };
+    }
+    return { field: field.name, code: 'format', expected: 'date', message: 'must be a date' };
+}
+
 const isDateTime = (field: ResponseField) => field.kind === 'text' && field.format === 'date-time';
 
-function initialDrafts(fields: readonly ResponseField[]): Drafts {
+function defaultDrafts(fields: readonly ResponseField[]): ResponseFormDrafts {
     return Object.fromEntries(
         fields.map((field) => {
             const value = field.default;
@@ -308,7 +334,7 @@ function initialDrafts(fields: readonly ResponseField[]): Drafts {
 }
 
 /** The answer the drafts stand for. What was left empty is left out, for the validator to judge. */
-function draftsToContent(fields: readonly ResponseField[], drafts: Drafts): Record<string, unknown> {
+function draftsToContent(fields: readonly ResponseField[], drafts: ResponseFormDrafts): Record<string, unknown> {
     const content: Record<string, unknown> = {};
     for (const field of fields) {
         const draft = drafts[field.name];
