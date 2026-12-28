@@ -95,6 +95,14 @@ export const IndexingStatusResponseSchema = z
                 created_at: nullableStringSchema.meta({ description: 'When the current index was created' }),
                 document_count: z.number().meta({ description: 'Number of documents in the index' }),
                 size_bytes: z.number().meta({ description: 'Index size in bytes' }),
+                field_count: z
+                    .number()
+                    .meta({ description: 'Number of mapped fields currently defined in the index' })
+                    .optional(),
+                field_limit: z
+                    .number()
+                    .meta({ description: 'Configured Elasticsearch total_fields limit for the index' })
+                    .optional(),
             })
             .meta({ description: 'Index status' }),
         mongo_document_count: z.number().meta({ description: 'MongoDB document count for comparison' }),

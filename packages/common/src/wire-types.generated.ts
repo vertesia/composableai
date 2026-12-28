@@ -7959,6 +7959,8 @@ export type IndexingStatusResponse = {
         created_at: string | null;
         document_count: number;
         size_bytes: number;
+        field_count?: number | undefined;
+        field_limit?: number | undefined;
     };
     mongo_document_count: number;
     reindex_in_progress: boolean;
