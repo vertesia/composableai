@@ -62,11 +62,10 @@ export function AgentBudgetPauseOverlay({
     const allocationPending = useRef(false);
     const callbackInvoked = useRef(false);
     const active = useRef(false);
-    const amountsHidden = pause.inDollars === true && pause.limitUsd === undefined;
-    // With the amounts hidden, the run ran out of dollars unless it used up its tokens.
-    const dollarExhausted = amountsHidden
-        ? (pause.usedUnits ?? 0) < (pause.limitTokens ?? Number.POSITIVE_INFINITY)
-        : pause.limitUsd !== undefined && (pause.reportedUsd ?? 0) + (pause.estimatedUsd ?? 0) >= pause.limitUsd;
+    const dollarExhausted =
+        pause.limitUsd !== undefined && (pause.reportedUsd ?? 0) + (pause.estimatedUsd ?? 0) >= pause.limitUsd;
+    // The server replaces the amounts a reader may not see by a limit of 0, without an estimate.
+    const amountsHidden = pause.limitUsd === 0 && pause.estimatedUsd === undefined;
     const suggestedUsd = Math.max(1, Math.ceil((pause.limitUsd ?? 0) / 2));
     const suggested = dollarExhausted ? suggestedUsd : suggestedBudgetAllocation(pause);
     const overridden = Boolean(onBudgetRequest || renderBudgetRequest);
@@ -129,7 +128,7 @@ export function AgentBudgetPauseOverlay({
             agentRunId,
             pause,
             suggestedTokens: suggestedBudgetAllocation(pause),
-            ...((pause.inDollars || pause.limitUsd !== undefined) && {
+            ...(pause.limitUsd !== undefined && {
                 suggestedUsd,
                 allocateUsd: (amount: number) => allocate(amount, 'usd'),
             }),

@@ -9,10 +9,13 @@ vi.mock('@vertesia/ui/core', () => ({ useToast: () => toast }));
 vi.mock('@vertesia/ui/i18n', () => ({ useUITranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('./ComposerOverlay', () => ({
     ComposerOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    ComposerOverlayQuestion: ({ onSelect, isLoading }: { onSelect: (id: string) => void; isLoading: boolean }) => (
-        <button type="button" disabled={isLoading} onClick={() => onSelect('allocate')}>
-            Default token prompt
-        </button>
+    ComposerOverlayQuestion: (props: { question: string; onSelect: (id: string) => void; isLoading: boolean }) => (
+        <>
+            <p>{props.question}</p>
+            <button type="button" disabled={props.isLoading} onClick={() => props.onSelect('allocate')}>
+                Default token prompt
+            </button>
+        </>
     ),
 }));
 
@@ -228,9 +231,18 @@ it('offers USD when the dollar allowance is exhausted and tokens when fallback i
     await waitFor(() => expect(allocateBudget).toHaveBeenLastCalledWith('run-1', { additional_tokens: 100_000 }));
 });
 
-it('offers USD when the amounts are hidden and the run still had tokens', async () => {
-    const { props, allocateBudget } = setup();
-    render(<AgentBudgetPauseOverlay {...props} pause={{ inDollars: true, limitTokens: 1000, usedUnits: 50 }} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Default token prompt' }));
-    await waitFor(() => expect(allocateBudget).toHaveBeenCalledWith('run-1', { additional_usd: 1 }));
-});
+it.each([
+    { limitTokens: 1000, usedUnits: 50 },
+    { limitTokens: 0, usedUnits: 0 },
+])(
+    'offers USD, without figures, when the hidden dollars are used up: $usedUnits of $limitTokens tokens',
+    async (tokens) => {
+        const { props, allocateBudget } = setup();
+        render(<AgentBudgetPauseOverlay {...props} pause={{ limitUsd: 0, reportedUsd: 0, ...tokens }} />);
+        const button = await screen.findByRole('button', { name: 'Default token prompt' });
+        expect(screen.getByText(/agent\.budgetPause\.description$/)).toBeTruthy();
+        expect(screen.queryByText(/agent\.budgetPause\.usdUsage/)).toBeNull();
+        fireEvent.click(button);
+        await waitFor(() => expect(allocateBudget).toHaveBeenCalledWith('run-1', { additional_usd: 1 }));
+    },
+);
