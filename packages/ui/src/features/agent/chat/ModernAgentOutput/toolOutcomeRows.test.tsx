@@ -229,7 +229,8 @@ describe('the arguments of a call', () => {
     });
 
     it.each(['sliding', 'stacked'] as const)('are those of the edited call, in the %s view', (viewMode) => {
-        renderCall(viewMode, { ...done, input: { to: 'legal' } }, { input: { to: 'finance' }, input_truncated: true });
+        const edited = { ...done, approval_decision: 'edited', input: { to: 'legal' } };
+        renderCall(viewMode, edited, { input: { to: 'finance' }, input_truncated: true });
         openRow(viewMode);
 
         expect(screen.getAllByText(/legal/).length).toBeGreaterThan(0);
@@ -349,5 +350,59 @@ describe('the arguments of a call', () => {
         fireEvent.click(screen.getByRole('button', { name: /copy/i }));
         await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('aEND')));
         vi.unstubAllGlobals();
+    });
+
+    it('do not hide what the call did, when only the fields of its message say it', () => {
+        renderCall('sliding', { ...done, schedule_id: 'schedule-7' }, { input: { to: 'finance' } });
+        openRow('sliding');
+
+        expect(screen.getByText(/finance/)).not.toBeNull();
+        expect(screen.getByText(/schedule-7/)).not.toBeNull();
+    });
+
+    describe('repeated by a refusal', () => {
+        const refused = {
+            approval_decision: 'denied',
+            approval_request: { tool_name: 'send_invoice', approval_key: 'send_invoice:finance' },
+        };
+
+        it.each(['sliding', 'stacked'] as const)('still say that some are missing, in the %s view', (viewMode) => {
+            const input = { to: 'finance' };
+            renderCall(viewMode, { ...refused, input }, { input, input_truncated: true });
+            openRow(viewMode);
+
+            expect(screen.getByText(NOTE)).not.toBeNull();
+        });
+
+        it('are whole when the project shows them', () => {
+            const input = { body: `${'a'.repeat(5_000)}END` };
+            renderCall('sliding', { ...refused, input }, { input });
+            openRow('sliding');
+
+            expect(screen.getByText(/aEND/)).not.toBeNull();
+        });
+
+        it('are cut when the project does not show them: nothing bounds these', () => {
+            renderCall('sliding', { ...refused, input: { body: `${'a'.repeat(5_000)}END` } });
+            openRow('sliding');
+
+            expect(screen.getByText(/aaa\s+\.\.\.$/)).not.toBeNull();
+            expect(screen.queryByText(/aEND/)).toBeNull();
+        });
+
+        it('share a row when the project does not show them', () => {
+            const end = { ...refused, tool_status: 'error', tool_event: 'failed' };
+            renderSliding([
+                call(1_000, 'User declined to use Send Invoice.', { ...end, input: { to: 'finance' } }),
+                call(1_100, 'User declined to use Send Invoice.', {
+                    ...end,
+                    tool_run_id: 'call-2',
+                    tool_use_id: 'call-2',
+                    input: { to: 'legal' },
+                }),
+            ]);
+
+            expect(screen.getAllByText('Declined by user')).toHaveLength(1);
+        });
     });
 });
