@@ -403,7 +403,8 @@ describe('UniversalDocumentViewer loads', () => {
         });
         const view = renderWithProviders(<UniversalDocumentViewer source={pdf('v1')} />);
         await screen.findByTestId('pdf-viewer');
-        expect(pdfMounts.count).toBe(1);
+        // The viewer is in the DOM before React runs its effects, so the count can still be 0 here.
+        await waitFor(() => expect(pdfMounts.count).toBe(1));
 
         view.rerender(<UniversalDocumentViewer source={pdf('v2')} />);
 
@@ -425,7 +426,7 @@ describe('UniversalDocumentViewer loads', () => {
         const page = (version: string) => ({ fileName: 'page.frame', url: 'https://cdn.example/page', version });
         const view = renderWithProviders(<UniversalDocumentViewer source={page('v1')} renderers={[renderer]} />);
         await screen.findByText('frame');
-        expect(mounts).toBe(1);
+        await waitFor(() => expect(mounts).toBe(1));
 
         view.rerender(<UniversalDocumentViewer source={page('v1')} renderers={[renderer]} />);
         expect(mounts).toBe(1);
