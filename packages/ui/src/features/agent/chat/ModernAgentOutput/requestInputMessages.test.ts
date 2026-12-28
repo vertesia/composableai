@@ -12,6 +12,7 @@ import {
     clearRequestInputIdAnsweredForSession,
     getAnsweredRequestInputKeys,
     getAnsweredToolApprovalRequestInputKeys,
+    getHiddenToolApprovalAnswerKeys,
     getPendingRequestInputMessage,
     getRequestInputMessageKey,
     getRequestInputResponseIdFromMetadata,
@@ -182,6 +183,32 @@ describe('request input correlation', () => {
         expect(answered.has(getRequestInputMessageKey(firstRequest))).toBe(true);
         expect(answered.has(getRequestInputMessageKey(secondRequest))).toBe(false);
         expect(getPendingRequestInputMessage([firstRequest, secondRequest, answer])).toBe(secondRequest);
+    });
+
+    it.each([
+        ['names the question', { request_input_response: { request_id: 'request-1' } }],
+        ['is only the next message', {}],
+    ])('still asks a question whose answer was not sent, when the answer %s', (_label, details) => {
+        const request = {
+            ...makeApprovalRequest(),
+            details: { request_id: 'request-1', ux: { options: [{ id: 'red', label: 'Red' }] } },
+        };
+        const answer = { ...makeUserAnswer('red'), timestamp: 2, details };
+        const unsent = { ...answer, details: { ...details, _optimistic: true, _deliveryStatus: 'failed' as const } };
+
+        expect(getPendingRequestInputMessage([request, answer])).toBeUndefined();
+        expect(getPendingRequestInputMessage([request, unsent])).toBe(request);
+    });
+
+    it('does not count a denial that was not sent as the answer to an approval', () => {
+        const request = makeApprovalRequest();
+        const denial = makeUserAnswer('deny');
+        const unsent = { ...denial, details: { _optimistic: true, _deliveryStatus: 'failed' as const } };
+
+        expect(getAnsweredToolApprovalRequestInputKeys([request, denial]).size).toBe(1);
+        expect(getAnsweredToolApprovalRequestInputKeys([request, unsent]).size).toBe(0);
+        expect(getHiddenToolApprovalAnswerKeys([request, denial]).size).toBe(1);
+        expect(getHiddenToolApprovalAnswerKeys([request, unsent]).size).toBe(0);
     });
 
     it('adds the request id without discarding existing response metadata', () => {

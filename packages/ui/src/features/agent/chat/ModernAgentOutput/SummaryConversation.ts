@@ -8,6 +8,7 @@ import {
 } from '../workstreams.js';
 import { isToolApprovalRequestInput } from './requestInputMessages';
 import {
+    isReasoningMessage,
     isStreamReplacedByMessage,
     isToolActivityMessage,
     isToolPreambleMessage,
@@ -128,6 +129,7 @@ function filterTransientWorkStatusMessages(
 
 export function isSummaryAssistantProseMessage(message: AgentMessage): boolean {
     if (isWorkstreamInternalResultMessage(message)) return false;
+    if (isReasoningMessage(message)) return false;
 
     const text = getMessageText(message);
     if (!text || isLowSignalSummaryText(text)) return false;
@@ -241,6 +243,7 @@ function isSummaryWorkMessage(message: AgentMessage): boolean {
     if (isToolScopedStatusMessage(message)) return true;
     if (isToolPreambleMessage(message)) return true;
     if (isToolActivityMessage(message)) return true;
+    if (isReasoningMessage(message)) return true;
     if (message.type === AgentMessageType.UPDATE || message.type === AgentMessageType.PLAN) return true;
 
     return message.type === AgentMessageType.THOUGHT && !message.details?.streamed;
@@ -316,7 +319,7 @@ function getFinalToolPreambleProseIndex(messages: AgentMessage[]): number {
  * A run that ends mid-task repeats its last tool preamble instead, which is progress, not a result.
  * Work rows render collapsed, so a preamble counts only for that reason: the text an agent writes
  * with a closing call (CLOSING_TOOLS) is its answer, and it is shown here even when the result
- * repeats it.
+ * repeats it. Reasoning never counts: it is folded away, and a result that repeats it is still the result.
  */
 function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConversationItem[]): boolean {
     if (message.type !== AgentMessageType.COMPLETE) return false;
@@ -332,6 +335,7 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
         if (item.type === 'work') {
             const repeatsProgress = item.messages.some(
                 (work) =>
+                    !isReasoningMessage(work) &&
                     getMessageText(work) === text &&
                     !getPreambleToolNames(work).some((tool) => CLOSING_TOOLS.has(tool)),
             );
@@ -340,7 +344,7 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
             continue;
         }
         if (item.message.type === AgentMessageType.QUESTION) return true;
-        if (getMessageText(item.message) === text) return false;
+        if (!isReasoningMessage(item.message) && getMessageText(item.message) === text) return false;
         if (item.message.type === AgentMessageType.ANSWER && !workedSince) return false;
     }
     return true;
@@ -386,6 +390,13 @@ export function buildSummaryConversationItems(
 
         const visibleWork = filterTransientWorkStatusMessages(pendingWork, isActive, latestObservedTimestamp);
         if (visibleWork.length === 0) {
+            pendingWork = [];
+            return;
+        }
+
+        // Reasoning alone is not work to disclose: a turn answered without tools shows it above the answer.
+        if (visibleWork.every(isReasoningMessage)) {
+            items.push(...visibleWork.map((message) => ({ type: 'message' as const, message })));
             pendingWork = [];
             return;
         }
@@ -543,6 +554,24 @@ export function buildSummaryDisplayMessages(
     const streamingMessages: AgentMessage[] = [];
 
     completeStreaming.forEach((data, streamingId) => {
+        const reasoning = data.reasoning?.trim();
+        if (reasoning) {
+            streamingMessages.push({
+                timestamp: data.startTimestamp,
+                workflow_run_id: workflowRunId,
+                type: AgentMessageType.THOUGHT,
+                message: reasoning,
+                workstream_id: data.workstreamId,
+                details: {
+                    activity_id: data.activityId,
+                    display_role: 'reasoning',
+                    source: 'streaming_summary',
+                    streamed: true,
+                    streaming_id: streamingId,
+                },
+            });
+        }
+
         const text = data.text.trim();
         if (!text || isStreamReplacedByMessage(data, messages)) return;
         if (isWorkstreamInternalResultText(text, data.workstreamId)) return;
@@ -623,9 +652,10 @@ export function shouldShowSummaryActivityFallback(
     if (latestItem.type === 'work') return true;
 
     // A user/request message means the client is waiting for the first
-    // persisted activity. Assistant or terminal messages mean the user-visible
-    // result already arrived; a delayed idle marker should not flash activity.
-    return latestItem.message.type === AgentMessageType.QUESTION;
+    // persisted activity, and reasoning that its answer or tool calls are still
+    // to come. Assistant or terminal messages mean the user-visible result
+    // already arrived; a delayed idle marker should not flash activity.
+    return latestItem.message.type === AgentMessageType.QUESTION || isReasoningMessage(latestItem.message);
 }
 
 export function isInitialSummaryActivityFallback(items: SummaryConversationItem[]): boolean {

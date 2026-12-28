@@ -70,7 +70,7 @@ describe('rendering and document-processing API contracts', () => {
         const base = {
             object_id: 'object-1',
             data: { total: 1250.5 },
-            verdict: 'good_to_go',
+            confidence: 0.97,
             verification: { total: 1, digitally_verified: 1, ai_verified: 0, unverified: 0 },
         };
         const field = {
@@ -82,9 +82,7 @@ describe('rendering and document-processing API contracts', () => {
         const isValid = (value: unknown) => validateApiResponse('GroundedExtractionResultResponse', value).valid;
 
         expect(isValid({ ...base, review: { assessment: 'complete' } })).toBe(true);
-        expect(isValid({ ...base, confidence_threshold: 0.8, review_fields: [], fields: { '/total': field } })).toBe(
-            true,
-        );
+        expect(isValid({ ...base, min_confidence: 0.97, disputed_count: 0, fields: { '/total': field } })).toBe(true);
         expect(isValid({ ...base, fields: { '/total': { ...field, provenance: 'guessed' } } })).toBe(false);
         expect(isValid({ ...base, fields: { '/total': { ...field, evidence: [{ page: 0 }] } } })).toBe(false);
     });

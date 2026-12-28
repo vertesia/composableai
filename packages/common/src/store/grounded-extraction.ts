@@ -1,12 +1,5 @@
 import type * as Wire from '../wire-types.generated.js';
 
-/**
- * Document-level trust verdict for a grounded extraction. `good_to_go` means the
- * extracted content can be used without a human check; `needs_review` means a human
- * should verify it. One uncertain field is enough: the verdict is not an average.
- */
-export type GroundedExtractionVerdict = Wire.GroundedExtractionVerdict;
-
 /** Where an extracted value comes from. */
 export type GroundedFieldProvenance = Wire.GroundedFieldProvenance;
 
@@ -32,7 +25,7 @@ export type GroundedExtractionRequest = Wire.GroundedExtractionRequest;
 export type GroundedVerificationBreakdown = Wire.GroundedVerificationBreakdown;
 
 /**
- * Completed grounded extraction result: the extracted data with its trust verdict, the
- * confidence and places of each field, and a download URL for the full artifact.
+ * Completed grounded extraction result: the extracted data, per-field calibrated
+ * confidence and document places, and a download URL for the full artifact.
  */
 export type GroundedExtractionResultResponse = Wire.GroundedExtractionResultResponse;

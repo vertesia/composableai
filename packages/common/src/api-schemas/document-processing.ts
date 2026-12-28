@@ -86,7 +86,7 @@ export const GroundedExtractionRequestSchema = z
         }).optional(),
         hardness_threshold: z
             .number()
-            .meta({ deprecated: true, description: 'Deprecated and ignored: use confidence_threshold.' })
+            .meta({ deprecated: true, description: 'Deprecated and ignored: Opton IDP routes models automatically.' })
             .optional(),
         review_config: InteractionExecutionConfigurationSchema.meta({
             deprecated: true,
@@ -94,11 +94,17 @@ export const GroundedExtractionRequestSchema = z
         }).optional(),
         review_threshold: z
             .number()
-            .meta({ deprecated: true, description: 'Deprecated and ignored: use confidence_threshold.' })
+            .meta({
+                deprecated: true,
+                description: 'Deprecated and ignored: apply confidence thresholds in your app or UI.',
+            })
             .optional(),
         coverage_review_threshold: z
             .number()
-            .meta({ deprecated: true, description: 'Deprecated and ignored: use confidence_threshold.' })
+            .meta({
+                deprecated: true,
+                description: 'Deprecated and ignored: apply confidence thresholds in your app or UI.',
+            })
             .optional(),
         force_review: z
             .boolean()
@@ -122,15 +128,6 @@ export const GroundedExtractionRequestSchema = z
         sovereign: z
             .boolean()
             .meta({ description: 'Require sovereign in-region execution, with no fallback outside the region.' })
-            .optional(),
-        confidence_threshold: z
-            .number()
-            .min(0)
-            .max(1)
-            .meta({
-                description:
-                    'Per-field calibrated confidence floor (0..1, default 0.8) below which the document verdict becomes needs_review.',
-            })
             .optional(),
     })
     .meta({
@@ -156,12 +153,6 @@ export const GroundedVerificationBreakdownSchema = z
         description:
             "How each extracted value was verified. Two kinds, both trustworthy: digitally verified (matched the document's text — digital layer or OCR) and AI verified (a second model confirmed it against the page image — the primary signal for scanned or handwritten content, which has no text layer to match).",
     });
-
-export const GroundedExtractionVerdictSchema = z.enum(['good_to_go', 'needs_review']).meta({
-    id: 'GroundedExtractionVerdict',
-    description:
-        'Document-level trust verdict for a grounded extraction. `good_to_go` means the extracted content can be used without a human check; `needs_review` means a human should verify it, for example because one field is below the confidence threshold. One uncertain field is enough: the verdict is not an average.',
-});
 
 export const GroundedFieldProvenanceSchema = z
     .enum(['exact_text', 'ocr', 'image_read', 'page_only', 'verifier_patched', 'inferred', 'human_edited'])
@@ -195,7 +186,6 @@ export const GroundedExtractionFieldSchema = z
         path: z.string().meta({ description: 'Readable path of the field, e.g. line_items[2].unit_price.' }),
         confidence: z.number().meta({ description: 'Calibrated confidence in [0,1].' }),
         provenance: GroundedFieldProvenanceSchema,
-        needs_review: z.boolean().meta({ description: 'True when a person should check this field.' }).optional(),
         disputed: z.boolean().meta({ description: 'True when two readings of the field disagreed.' }).optional(),
         reviewed: z
             .boolean()
@@ -238,24 +228,20 @@ export const GroundedExtractionResultResponseSchema = z
     .strictObject({
         object_id: z.string(),
         data: z.looseObject({}).meta({ description: 'The extracted data, shaped by the requested schema.' }),
-        verdict: GroundedExtractionVerdictSchema.meta({ description: 'Document-level trust verdict.' }).optional(),
-        verdict_reason: z.string().meta({ description: 'One-sentence rationale for the verdict.' }).optional(),
-        confidence: z.number().meta({ description: 'Mean confidence of the fields in [0,1].' }).optional(),
-        confidence_threshold: z
+        confidence: z.number().meta({ description: 'Mean calibrated confidence of the fields in [0,1].' }).optional(),
+        min_confidence: z
             .number()
-            .meta({ description: 'Confidence below which a field needs a review.' })
+            .meta({ description: 'Lowest calibrated confidence across populated (non-blank) fields in [0,1].' })
+            .optional(),
+        disputed_count: z
+            .int32()
+            .min(0)
+            .meta({ description: 'Number of fields where dual-draft or verifier readings disagreed.' })
             .optional(),
         tier: z.string().meta({ description: 'Opton tier that read the document.' }).optional(),
         generated_at: z
             .string()
             .meta({ format: 'date-time', description: 'When the document was extracted.' })
-            .optional(),
-        review_fields: z
-            .array(z.string())
-            .meta({
-                description:
-                    'JSON pointers (RFC 6901) of the fields to review, including required fields the document did not give.',
-            })
             .optional(),
         fields: z
             .record(z.string(), GroundedExtractionFieldSchema)
@@ -286,7 +272,7 @@ export const GroundedExtractionResultResponseSchema = z
     .meta({
         id: 'GroundedExtractionResultResponse',
         description:
-            'Completed grounded extraction result: the extracted data with its trust verdict, the confidence and places of each field, and a download URL for the full artifact.',
+            'Completed grounded extraction result: the extracted data, per-field calibrated confidence and document places, and a download URL for the full artifact.',
     });
 
 export const DocAnalyzerProgressSchema = z

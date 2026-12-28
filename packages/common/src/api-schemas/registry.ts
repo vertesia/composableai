@@ -471,7 +471,6 @@ import {
     GroundedExtractionFieldSchema,
     GroundedExtractionRequestSchema,
     GroundedExtractionResultResponseSchema,
-    GroundedExtractionVerdictSchema,
     GroundedFieldEvidenceSchema,
     GroundedFieldProvenanceSchema,
     GroundedVerificationBreakdownSchema,
@@ -1898,7 +1897,6 @@ const BULK_CONTENT_OPERATION_SCHEMAS = {
 const DOCUMENT_PROCESSING_SCHEMAS = {
     GroundedExtractionRequest: GroundedExtractionRequestSchema,
     GroundedVerificationBreakdown: GroundedVerificationBreakdownSchema,
-    GroundedExtractionVerdict: GroundedExtractionVerdictSchema,
     GroundedFieldProvenance: GroundedFieldProvenanceSchema,
     GroundedFieldEvidence: GroundedFieldEvidenceSchema,
     GroundedExtractionField: GroundedExtractionFieldSchema,
@@ -2972,6 +2970,7 @@ const AGENT_COMMUNICATION_SCHEMAS = {
     ForwardEmailResponse: AgentCommunicationSchemas.ForwardEmailResponseSchema,
     PendingAskStatus: AgentCommunicationSchemas.PendingAskStatusSchema,
     PendingAskDelivery: AgentCommunicationSchemas.PendingAskDeliverySchema,
+    ResponseAction: AgentCommunicationSchemas.ResponseActionSchema,
     PendingAskData: AgentCommunicationSchemas.PendingAskDataSchema,
     RegisterPendingAskRequest: AgentCommunicationSchemas.RegisterPendingAskRequestSchema,
     RegisterPendingAskResponse: AgentCommunicationSchemas.RegisterPendingAskResponseSchema,

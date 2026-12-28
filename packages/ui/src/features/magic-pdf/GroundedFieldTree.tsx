@@ -422,8 +422,33 @@ export function confidenceColor(tier: ConfidenceTier): string {
     }
 }
 
+function provenanceDescription(
+    t: ReturnType<typeof useUITranslation>['t'],
+    provenance: GroundedFieldProvenance,
+): string {
+    switch (provenance) {
+        case 'exact_text':
+            return t('grounded.provenanceExactText');
+        case 'ocr':
+            return t('grounded.provenanceOcr');
+        case 'snapped':
+            return t('grounded.provenanceSnapped');
+        case 'verifier_patched':
+            return t('grounded.provenanceVerifierPatched');
+        case 'human_edited':
+            return t('grounded.provenanceHumanEdited');
+        case 'image_read':
+            return t('grounded.provenanceImageRead');
+        case 'page_only':
+            return t('grounded.provenancePageOnly');
+        case 'inferred':
+            return t('grounded.provenanceInferred');
+    }
+}
+
 function ConfidenceLabel({ info, compact }: { info: NormalizedFieldInfo; compact: boolean }) {
     const { t } = useUITranslation();
+    const { model } = useFieldTree();
     if (info.confidence === undefined || info.confidenceTier === 'unknown') return null;
     const percent = formatConfidencePercent(info.confidence);
     const tierLabels = {
@@ -432,13 +457,25 @@ function ConfidenceLabel({ info, compact }: { info: NormalizedFieldInfo; compact
         low: t('grounded.confidenceLow'),
     };
     const label = `${tierLabels[info.confidenceTier]} · ${percent}`;
+    const tooltip = (
+        <div className="space-y-1 text-xs">
+            <div className="font-medium">{label}</div>
+            <div className="opacity-85">
+                {t('grounded.tooltipOrigin')}: {provenanceDescription(t, info.provenance)}
+            </div>
+            {info.disputed && <div className="font-medium text-attention">{t('grounded.tooltipDisputed')}</div>}
+            <div className="opacity-75">
+                {t('grounded.tooltipThreshold', { percent: formatConfidencePercent(model.threshold) })}
+            </div>
+            <p className="pt-0.5 opacity-85">{t('grounded.scoreHint')}</p>
+        </div>
+    );
     return (
-        <span
-            className={cn('shrink-0', compact ? 'text-[10px]' : 'text-xs', confidenceColor(info.confidenceTier))}
-            title={`${label}. ${t('grounded.scoreHint')}`}
-        >
-            {compact ? percent : label}
-        </span>
+        <VTooltip description={tooltip} size="sm" asChild>
+            <span className={cn('shrink-0', compact ? 'text-[10px]' : 'text-xs', confidenceColor(info.confidenceTier))}>
+                {compact ? percent : label}
+            </span>
+        </VTooltip>
     );
 }
 

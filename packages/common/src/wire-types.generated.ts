@@ -7215,6 +7215,7 @@ export type RegisterPendingAskRequest = {
     timeoutHours?: number | undefined;
     userChannels: UserChannel[];
     taskFields?: TaskField[] | undefined;
+    responseSchema?: JSONSchema | undefined;
     requestId?: string | undefined;
 };
 export type RegisterPendingAskResponse = {
@@ -7225,6 +7226,12 @@ export type RegisterPendingAskResponse = {
 };
 export type ResolvePendingAskRequest = {
     response: string;
+    action?: ResponseAction | undefined;
+    content?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
     delivery?: PendingAskDelivery | undefined;
 };
 export type ResolvePendingAskResponse = {
@@ -8389,6 +8396,8 @@ export type ResourceRef = {
     tags?: string[] | undefined;
     endpoint?: string | undefined;
 };
+/** What a person does with a question: answers it, or says they will not. */
+export type ResponseAction = 'accept' | 'decline';
 /**
  * Kind of object a ResourceSet's `resource_props` matches at query time. Used
  * in `AceConditions.scope` (validated at runtime against this list) and as
@@ -9938,12 +9947,6 @@ export type WorkflowDefinitionRef = {
     created_at: string;
     updated_at: string;
 };
-/**
- * Document-level trust verdict for a grounded extraction. `good_to_go` means the
- * extracted content can be used without a human check; `needs_review` means a human
- * should verify it. One uncertain field is enough: the verdict is not an average.
- */
-export type GroundedExtractionVerdict = 'good_to_go' | 'needs_review';
 /** Where an extracted value comes from. */
 export type GroundedFieldProvenance =
     'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited';
@@ -9958,7 +9961,6 @@ export type GroundedExtractionField = {
     path: string;
     confidence: number;
     provenance: GroundedFieldProvenance;
-    needs_review?: boolean | undefined;
     disputed?: boolean | undefined;
     reviewed?: boolean | undefined;
     evidence: GroundedFieldEvidence[];
@@ -9997,7 +9999,6 @@ export type GroundedExtractionRequest = {
     user_prompt?: string | undefined;
     opton_tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
     sovereign?: boolean | undefined;
-    confidence_threshold?: number | undefined;
 };
 /**
  * How each extracted value was verified. Two kinds, both trustworthy:
@@ -10012,21 +10013,19 @@ export type GroundedVerificationBreakdown = {
     unverified: number;
 };
 /**
- * Completed grounded extraction result: the extracted data with its trust verdict, the
- * confidence and places of each field, and a download URL for the full artifact.
+ * Completed grounded extraction result: the extracted data, per-field calibrated
+ * confidence and document places, and a download URL for the full artifact.
  */
 export type GroundedExtractionResultResponse = {
     object_id: string;
     data: {
         [k: string]: unknown;
     };
-    verdict?: GroundedExtractionVerdict | undefined;
-    verdict_reason?: string | undefined;
     confidence?: number | undefined;
-    confidence_threshold?: number | undefined;
+    min_confidence?: number | undefined;
+    disputed_count?: number | undefined;
     tier?: string | undefined;
     generated_at?: string | undefined;
-    review_fields?: string[] | undefined;
     fields?: Record<string, GroundedExtractionField> | undefined;
     verification: GroundedVerificationBreakdown;
     review?:
@@ -11497,6 +11496,7 @@ export type Task = {
     status: DurableTaskStatus;
     assignee?: string | undefined;
     fields: TaskField[];
+    response_schema?: JSONSchema | undefined;
     result?:
         | {
               [k: string]: unknown;
@@ -11530,6 +11530,7 @@ export type CompleteTaskPayload = {
     result: {
         [k: string]: unknown;
     };
+    action?: 'accept' | 'decline' | undefined;
 };
 export type ListTasksQuery = {
     status?: DurableTaskStatus | DurableTaskStatus[] | undefined;
@@ -14672,7 +14673,6 @@ export interface ApiComponentTypes {
     BulkOperationResponse: BulkOperationResponse;
     GroundedExtractionRequest: GroundedExtractionRequest;
     GroundedVerificationBreakdown: GroundedVerificationBreakdown;
-    GroundedExtractionVerdict: GroundedExtractionVerdict;
     GroundedFieldProvenance: GroundedFieldProvenance;
     GroundedFieldEvidence: GroundedFieldEvidence;
     GroundedExtractionField: GroundedExtractionField;
@@ -15594,6 +15594,7 @@ export interface ApiComponentTypes {
     ForwardEmailResponse: ForwardEmailResponse;
     PendingAskStatus: PendingAskStatus;
     PendingAskDelivery: PendingAskDelivery;
+    ResponseAction: ResponseAction;
     PendingAskData: PendingAskData;
     RegisterPendingAskRequest: RegisterPendingAskRequest;
     RegisterPendingAskResponse: RegisterPendingAskResponse;

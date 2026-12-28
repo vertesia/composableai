@@ -168,13 +168,11 @@ export const ContentTypeExtractionGroundingReviewPolicySchema = z
         }),
         threshold: z.number().min(0).max(1).optional().meta({
             deprecated: true,
-            description:
-                'Deprecated. Legacy hardness threshold (ignored by Opton IDP; use grounding.confidence_threshold).',
+            description: 'Deprecated. Legacy hardness threshold (ignored by Opton IDP).',
         }),
         coverage_threshold: z.number().min(0).max(1).optional().meta({
             deprecated: true,
-            description:
-                'Deprecated. Legacy page citation coverage floor (ignored by Opton IDP; use grounding.confidence_threshold).',
+            description: 'Deprecated. Legacy page citation coverage floor (ignored by Opton IDP).',
         }),
         force: z.boolean().optional().meta({
             deprecated: true,
@@ -197,8 +195,9 @@ export const ContentTypeExtractionGroundingPolicySchema = z
                 'Require sovereign in-region execution for Opton IDP extraction (inherits top-level policy opton.sovereign when omitted).',
         }),
         confidence_threshold: z.number().min(0).max(1).optional().meta({
+            deprecated: true,
             description:
-                'Per-field calibrated confidence floor (0..1, default 0.8). Any required or non-null field below this threshold sets the document verdict to needs_review.',
+                'Deprecated and ignored by Opton IDP. Opton emits calibrated per-field confidence; apply thresholds in your UI, ProcessDefinition, or Event Bus rules.',
         }),
         interaction: z.string().optional().meta({
             deprecated: true,
@@ -560,11 +559,11 @@ const contentTypeIntakePolicySchema = z
                     .meta({
                         deprecated: true,
                         description:
-                            'Deprecated. Reserved verification configuration (not executed by Standard Intake; use Opton IDP grounding.confidence_threshold).',
+                            'Deprecated. Reserved verification configuration (not executed by Standard Intake).',
                     }),
                 grounding: ContentTypeExtractionGroundingPolicySchema.optional().meta({
                     description:
-                        'Extracts with Opton IDP: every value gets its place in the document and a confidence, and the document a verdict.',
+                        'Extracts with Opton IDP: every value gets its place in the document and a calibrated confidence score.',
                 }),
             })
             .optional()

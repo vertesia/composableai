@@ -26,12 +26,7 @@ import addFormats from 'ajv-formats';
 import type { TFunction } from 'i18next';
 import { Braces, CheckCircle2, FileText, RotateCcw, WandSparkles } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
-import {
-    type IntakeInteractionChoices,
-    IntakePolicyForm,
-    type IntakePolicyFormSection,
-    type IntakeProfileChoices,
-} from './IntakePolicyForm.js';
+import { type IntakeInteractionChoices, IntakePolicyForm, type IntakeProfileChoices } from './IntakePolicyForm.js';
 import { loadIntakeInteractions } from './intake-policy-catalog.js';
 
 /** A tab rendered above the policy tabs. The owner supplies its own Panel and actions. */
@@ -50,8 +45,10 @@ interface IntakePolicyEditorProps {
      *  Defaults to saving the objectType's intake when objectType is provided. */
     onSave?: (policy: ContentTypeIntakePolicy) => Promise<ContentTypeIntakePolicy | undefined>;
     onIntakeUpdate?: (value: ContentTypeIntakePolicy | undefined) => void;
-    /** Extra tabs shown above the policy tabs, each owning its panel and actions. */
+    /** Extra tabs shown above the policy tab, each owning its panel and actions. */
     leadingTabs?: IntakePolicyEditorTab[];
+    /** Custom label for the policy tab when leadingTabs are shown (defaults to "Policy"). */
+    policyTabLabel?: string;
     readonly?: boolean;
 }
 
@@ -89,7 +86,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                 enabled: true,
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                 },
             },
             default_view: 'pdf',
@@ -110,7 +106,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                     'Extract required fields only. Ignore cover pages, appendices, legal boilerplate, and marketing content.',
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                 },
             },
             rendering_template: '# {{properties.title}}\n\n{{properties.summary}}',
@@ -139,7 +134,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                     'Use visual evidence when layout, charts, diagrams, or slide structure contain material information.',
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                 },
             },
             default_view: 'pdf',
@@ -188,7 +182,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                 distinguish_from:
                     'Quotes and estimates are offers, not payment requests. Credit notes carry ' +
                     'negative amounts. Receipts confirm a payment already made.',
-                examples: [],
             },
             text_conversion: {
                 enabled: true,
@@ -202,7 +195,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                     'Amounts include currency. Dates use ISO 8601.',
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                     update_properties: true,
                 },
             },
@@ -229,6 +221,7 @@ export function IntakePolicyEditor({
     onSave: onSaveProp,
     onIntakeUpdate,
     leadingTabs,
+    policyTabLabel,
     readonly = false,
 }: IntakePolicyEditorProps) {
     const { store, client, project } = useUserSession();
@@ -275,9 +268,10 @@ export function IntakePolicyEditor({
     const [editorValue, setEditorValue] = useState(() => stringifyPolicy(initialPolicy));
     const [savedValue, setSavedValue] = useState(() => stringifyPolicy(initialPolicy));
     const [validationMessage, setValidationMessage] = useState<string | undefined>(undefined);
-    // Open on the first leading tab when a consumer supplies one (settings opens on General);
-    // otherwise the policy sections start at their first tab.
-    const [activeTab, setActiveTab] = useState<string>(leadingTabs?.[0]?.name ?? 'classification');
+    // Open on the first leading tab when a consumer supplies one (settings opens on Overview/General);
+    // otherwise render the single policy view directly with no sidebar.
+    const [activeTab, setActiveTab] = useState<string>(leadingTabs?.[0]?.name ?? 'policy');
+    const [viewMode, setViewMode] = useState<'form' | 'json'>('form');
 
     const isDirty = editorValue !== savedValue;
     const currentPolicy = useMemo(() => {
@@ -309,7 +303,7 @@ export function IntakePolicyEditor({
     };
 
     const validateCurrentEditorValue = () => {
-        const value = activeTab === 'json' ? (editorRef.current?.getValue() ?? editorValue) : editorValue;
+        const value = viewMode === 'json' ? (editorRef.current?.getValue() ?? editorValue) : editorValue;
         const result = parseAndValidatePolicy(value, validatePolicy);
         if (!result.ok) {
             setValidationMessage(result.message);
@@ -373,7 +367,7 @@ export function IntakePolicyEditor({
     };
 
     const onValidate = () => {
-        const value = activeTab === 'json' ? (editorRef.current?.getValue() ?? editorValue) : editorValue;
+        const value = viewMode === 'json' ? (editorRef.current?.getValue() ?? editorValue) : editorValue;
         const result = parseAndValidatePolicy(value, validatePolicy);
         setValidationMessage(result.ok ? undefined : result.message);
         toast({
@@ -405,7 +399,7 @@ export function IntakePolicyEditor({
         setEditorValue(value);
         editorRef.current?.setValue(value);
         setValidationMessage(undefined);
-        setActiveTab('classification');
+        setViewMode('form');
     };
 
     const onFormChange = (policy: ContentTypeIntakePolicy) => {
@@ -413,118 +407,172 @@ export function IntakePolicyEditor({
         setValidationMessage(undefined);
     };
 
-    const onTabChange = (tab: string) => {
-        // Leading tabs are not policy sections, so invalid policy JSON must not trap the user there.
-        if (leadingTabs?.some((leading) => leading.name === tab)) {
-            setActiveTab(tab);
-            return;
-        }
-        const nextTab = tab as IntakePolicyFormSection | 'json';
-        if (nextTab !== 'json' && !currentPolicy) {
+    const switchViewMode = (nextMode: 'form' | 'json') => {
+        if (nextMode === 'form' && !currentPolicy) {
             setValidationMessage(t('intakePolicy.error.fixJsonBeforeForm'));
-            setActiveTab('json');
             return;
         }
-        setActiveTab(nextTab);
+        setViewMode(nextMode);
     };
 
     const title = (
         <div className="flex items-center gap-2">
-            <div>{t('intakePolicy.title')}</div>
+            <div>{policyTabLabel ?? t('intakePolicy.title')}</div>
             {isDirty && <Badge variant="attention">{t('intakePolicy.status.unsaved')}</Badge>}
         </div>
     );
 
-    const action = !readonly ? (
-        <>
-            <Dropdown
-                align="right"
-                trigger={
-                    <Button variant="outline" size="md">
-                        <WandSparkles className="size-4" />
-                        {t('intakePolicy.action.examples')}
-                    </Button>
-                }
+    const viewToggle = (
+        <div className="inline-flex rounded-sm border bg-mixer-muted/20 p-0.5">
+            <Button
+                type="button"
+                variant={viewMode === 'form' ? 'secondary' : 'ghost'}
+                size="xs"
+                aria-pressed={viewMode === 'form'}
+                onClick={() => switchViewMode('form')}
             >
-                <MenuGroup label={t('intakePolicy.action.insertExample')}>
-                    {INTAKE_EXAMPLES.map((example) => (
-                        <MenuItem key={example.key} onClick={() => insertExample(example)}>
-                            <FileText className="size-4" />
-                            <div className="flex flex-col">
-                                <span>{t(`intakePolicy.example.${example.key}.label`)}</span>
-                                <span className="text-xs text-muted">
-                                    {t(`intakePolicy.example.${example.key}.description`)}
-                                </span>
-                            </div>
-                        </MenuItem>
-                    ))}
-                </MenuGroup>
-            </Dropdown>
-            {activeTab === 'json' && (
+                {t('intakePolicy.view.form')}
+            </Button>
+            <Button
+                type="button"
+                variant={viewMode === 'json' ? 'secondary' : 'ghost'}
+                size="xs"
+                aria-pressed={viewMode === 'json'}
+                onClick={() => switchViewMode('json')}
+            >
+                {t('intakePolicy.tab.json')}
+            </Button>
+        </div>
+    );
+
+    const action = (
+        <>
+            {viewToggle}
+            {!readonly && (
                 <>
-                    <Button variant="outline" size="md" onClick={onFormat}>
-                        <Braces className="size-4" />
-                        {t('intakePolicy.action.format')}
+                    <Dropdown
+                        align="right"
+                        trigger={
+                            <Button variant="outline" size="md">
+                                <WandSparkles className="size-4" />
+                                {t('intakePolicy.action.examples')}
+                            </Button>
+                        }
+                    >
+                        <MenuGroup label={t('intakePolicy.action.insertExample')}>
+                            {INTAKE_EXAMPLES.map((example) => (
+                                <MenuItem key={example.key} onClick={() => insertExample(example)}>
+                                    <FileText className="size-4" />
+                                    <div className="flex flex-col">
+                                        <span>{t(`intakePolicy.example.${example.key}.label`)}</span>
+                                        <span className="text-xs text-muted">
+                                            {t(`intakePolicy.example.${example.key}.description`)}
+                                        </span>
+                                    </div>
+                                </MenuItem>
+                            ))}
+                        </MenuGroup>
+                    </Dropdown>
+                    {viewMode === 'json' && (
+                        <>
+                            <Button variant="outline" size="md" onClick={onFormat}>
+                                <Braces className="size-4" />
+                                {t('intakePolicy.action.format')}
+                            </Button>
+                            <Button variant="outline" size="md" onClick={onValidate}>
+                                <CheckCircle2 className="size-4" />
+                                {t('intakePolicy.action.validate')}
+                            </Button>
+                        </>
+                    )}
+                    <Button variant="outline" size="md" onClick={onRevert} disabled={!isDirty}>
+                        <RotateCcw className="size-4" />
+                        {t('intakePolicy.action.revert')}
                     </Button>
-                    <Button variant="outline" size="md" onClick={onValidate}>
-                        <CheckCircle2 className="size-4" />
-                        {t('intakePolicy.action.validate')}
+                    <Button isLoading={isUpdating} size="md" onClick={onSave} disabled={!isDirty}>
+                        {t('intakePolicy.action.save')}
                     </Button>
                 </>
             )}
-            <Button variant="outline" size="md" onClick={onRevert} disabled={!isDirty}>
-                <RotateCcw className="size-4" />
-                {t('intakePolicy.action.revert')}
-            </Button>
-            <Button isLoading={isUpdating} size="md" onClick={onSave} disabled={!isDirty}>
-                {t('intakePolicy.action.save')}
-            </Button>
         </>
-    ) : undefined;
+    );
 
-    /** Panel chrome for the policy tabs. Each tab owns its panel now that the switcher is outside. */
-    const withPolicyPanel = (content: ReactNode, fill = false) => (
+    const policyPanel = (
         <Panel title={title} className="bg-background! h-full overflow-hidden" action={action}>
-            {/* A fill tab (JSON) sizes itself to the panel and scrolls inside its own panes. */}
-            <div className={`flex min-h-0 flex-1 flex-col gap-3 ${fill ? 'overflow-hidden' : 'overflow-auto'}`}>
+            <div
+                className={`flex min-h-0 flex-1 flex-col gap-3 ${viewMode === 'json' ? 'overflow-hidden' : 'overflow-auto'}`}
+            >
+                <IntakeSummary policy={summaryPolicy} />
                 {validationMessage && (
                     <div className="rounded-sm border border-destructive bg-mixer-destructive/10 px-3 py-2 text-sm whitespace-pre-line text-destructive">
                         {validationMessage}
                     </div>
                 )}
-                {content}
+                {viewMode === 'form' ? (
+                    <IntakePolicyForm
+                        policy={currentPolicy ?? EMPTY_POLICY}
+                        onChange={onFormChange}
+                        readonly={readonly}
+                        showIdentification={!!objectType}
+                        profileOptions={profileOptions}
+                        interactionOptions={interactionOptions}
+                    />
+                ) : (
+                    <div className="@container flex min-h-0 flex-1 gap-4">
+                        {/* Absolute child gives Monaco's height="100%" a definite box to fill. */}
+                        <div className="relative min-w-0 flex-1 overflow-hidden rounded-sm border">
+                            <div className="absolute inset-0">
+                                <MonacoEditor
+                                    value={editorValue}
+                                    language="json"
+                                    editorRef={editorRef}
+                                    beforeMount={beforeMount}
+                                    onChange={(update) => {
+                                        setEditorValue(update.state.doc.toString());
+                                        setValidationMessage(undefined);
+                                    }}
+                                    theme={theme === 'dark' ? 'vs-dark' : 'vs'}
+                                    options={{
+                                        readOnly: readonly,
+                                        minimap: { enabled: false },
+                                        scrollBeyondLastLine: false,
+                                        wordWrap: 'on',
+                                        lineNumbers: 'on',
+                                        automaticLayout: true,
+                                        formatOnPaste: true,
+                                        formatOnType: true,
+                                        tabSize: 2,
+                                    }}
+                                />
+                            </div>
+                        </div>
+                        <IntakeHelp />
+                    </div>
+                )}
             </div>
         </Panel>
     );
 
-    const policyTabs = createEditorTabs(
-        t,
-        currentPolicy ?? EMPTY_POLICY,
-        readonly,
-        onFormChange,
-        editorValue,
+    if (!leadingTabs?.length) {
+        return <div className="flex h-full min-h-0 w-full flex-col">{policyPanel}</div>;
+    }
+
+    const tabs: IntakePolicyEditorTab[] = [
+        ...leadingTabs,
         {
-            editorRef,
-            beforeMount,
-            onChange: (value) => {
-                setEditorValue(value);
-                setValidationMessage(undefined);
-            },
-            theme,
+            name: 'policy',
+            label: policyTabLabel ?? t('intakePolicy.tab.policy'),
+            content: policyPanel,
         },
-        withPolicyPanel,
-        profileOptions,
-        interactionOptions,
-    );
+    ];
 
     return (
-        <div className="flex h-full min-h-0 w-full flex-col gap-2">
-            <IntakeSummary policy={summaryPolicy} />
+        <div className="flex h-full min-h-0 w-full flex-col">
             <Tabs
                 orientation="vertical"
-                tabs={leadingTabs ? [...leadingTabs, ...policyTabs] : policyTabs}
+                tabs={tabs}
                 current={activeTab}
-                onTabChange={onTabChange}
+                onTabChange={setActiveTab}
                 updateHash={false}
                 fullHeight
                 className="px-0 min-h-0 flex-1 flex-row!"
@@ -536,78 +584,6 @@ export function IntakePolicyEditor({
     );
 }
 
-function createEditorTabs(
-    t: TFunction,
-    policy: ContentTypeIntakePolicy,
-    readonly: boolean,
-    onChange: (policy: ContentTypeIntakePolicy) => void,
-    editorValue: string,
-    json: {
-        editorRef: { current: EditorApi | undefined };
-        beforeMount: (monaco: Monaco) => void;
-        onChange: (value: string) => void;
-        theme: string;
-    },
-    wrap: (content: ReactNode, fill?: boolean) => ReactNode,
-    profileOptions: IntakeProfileChoices,
-    interactionOptions: IntakeInteractionChoices,
-) {
-    const formTab = (name: IntakePolicyFormSection, label: string) => ({
-        name,
-        label,
-        content: wrap(
-            <IntakePolicyForm
-                policy={policy}
-                section={name}
-                onChange={onChange}
-                readonly={readonly}
-                profileOptions={profileOptions}
-                interactionOptions={interactionOptions}
-            />,
-        ),
-    });
-
-    return [
-        formTab('classification', t('intakePolicy.tab.classification')),
-        formTab('processing', t('intakePolicy.tab.processing')),
-        formTab('output', t('intakePolicy.tab.output')),
-        {
-            name: 'json',
-            label: t('intakePolicy.tab.json'),
-            content: wrap(
-                <div className="@container flex min-h-0 flex-1 gap-4">
-                    {/* Absolute child gives Monaco's height="100%" a definite box to fill. */}
-                    <div className="relative min-w-0 flex-1 overflow-hidden rounded-sm border">
-                        <div className="absolute inset-0">
-                            <MonacoEditor
-                                value={editorValue}
-                                language="json"
-                                editorRef={json.editorRef}
-                                beforeMount={json.beforeMount}
-                                onChange={(update) => json.onChange(update.state.doc.toString())}
-                                theme={json.theme === 'dark' ? 'vs-dark' : 'vs'}
-                                options={{
-                                    readOnly: readonly,
-                                    minimap: { enabled: false },
-                                    scrollBeyondLastLine: false,
-                                    wordWrap: 'on',
-                                    lineNumbers: 'on',
-                                    automaticLayout: true,
-                                    formatOnPaste: true,
-                                    formatOnType: true,
-                                    tabSize: 2,
-                                }}
-                            />
-                        </div>
-                    </div>
-                    <IntakeHelp />
-                </div>,
-                true,
-            ),
-        },
-    ];
-}
-
 function IntakeSummary({ policy }: { policy: ContentTypeIntakePolicy }) {
     const { t } = useUITranslation();
     const grounding = policy.extraction?.grounding;
@@ -616,10 +592,7 @@ function IntakeSummary({ policy }: { policy: ContentTypeIntakePolicy }) {
         : policy.opton?.sovereign
           ? t('intakePolicy.field.sovereign')
           : t('intakePolicy.option.inherit');
-    const groundingLabel =
-        grounding?.enabled === true && grounding.confidence_threshold !== undefined
-            ? `${enabledLabel(t, true)} (≥${Math.round(grounding.confidence_threshold * 100)}%)`
-            : enabledLabel(t, grounding?.enabled);
+    const groundingLabel = enabledLabel(t, grounding?.enabled);
     const values = [
         [t('intakePolicy.summary.opton'), optonLabel],
         [t('intakePolicy.summary.mode'), optionLabel(t, policy.mode)],
