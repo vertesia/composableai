@@ -2972,6 +2972,7 @@ const AGENT_COMMUNICATION_SCHEMAS = {
     ForwardEmailResponse: AgentCommunicationSchemas.ForwardEmailResponseSchema,
     PendingAskStatus: AgentCommunicationSchemas.PendingAskStatusSchema,
     PendingAskDelivery: AgentCommunicationSchemas.PendingAskDeliverySchema,
+    ResponseAction: AgentCommunicationSchemas.ResponseActionSchema,
     PendingAskData: AgentCommunicationSchemas.PendingAskDataSchema,
     RegisterPendingAskRequest: AgentCommunicationSchemas.RegisterPendingAskRequestSchema,
     RegisterPendingAskResponse: AgentCommunicationSchemas.RegisterPendingAskResponseSchema,
