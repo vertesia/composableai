@@ -108,10 +108,74 @@ describe('parseResponseSchema', () => {
             field({ type: 'integer', default: 1.5 }),
             'properties.value.default must be',
         ],
+        ['a negative length', field({ type: 'string', minLength: -1 }), 'properties.value.minLength must be a whole'],
+        [
+            'a fraction of a length',
+            field({ type: 'string', maxLength: 2.5 }),
+            'properties.value.maxLength must be a whole',
+        ],
+        [
+            'a negative number of choices',
+            field({ type: 'array', items: { enum: ['a'] }, maxItems: -1 }),
+            'properties.value.maxItems must be a whole',
+        ],
+        [
+            'lengths no text has',
+            field({ type: 'string', minLength: 5, maxLength: 2 }),
+            'properties.value.maxLength must not be less than minLength',
+        ],
+        [
+            'limits no number is within',
+            field({ type: 'number', minimum: 3, maximum: 1 }),
+            'properties.value.maximum must not be less than minimum',
+        ],
+        [
+            'limits no whole number is within',
+            field({ type: 'integer', minimum: 1.2, maximum: 1.8 }),
+            'properties.value.maximum must leave a whole number',
+        ],
+        [
+            'a number of choices nobody can make',
+            field({ type: 'array', items: { enum: ['a', 'b', 'c'] }, minItems: 2, maxItems: 1 }),
+            'properties.value.maxItems must not be less than minItems',
+        ],
+        [
+            'more choices than there are options',
+            field({ type: 'array', items: { enum: ['a', 'b'] }, minItems: 3 }),
+            'properties.value.minItems must not be more than the number of options',
+        ],
+        ['an option listed twice', field({ type: 'string', enum: ['a', 'b', 'a'] }), "properties.value.enum lists 'a'"],
+        [
+            'a titled option listed twice',
+            field({
+                type: 'array',
+                items: {
+                    anyOf: [
+                        { const: 'a', title: 'One' },
+                        { const: 'a', title: 'Two' },
+                    ],
+                },
+            }),
+            "properties.value.items.anyOf lists 'a'",
+        ],
+        ...['', '__proto__', 'constructor', 'prototype'].map((name): [string, unknown, string] => [
+            `a field named '${name}'`,
+            { type: 'object', properties: Object.fromEntries([[name, { type: 'string' }]]) },
+            `properties.${name} cannot be the name of a field`,
+        ]),
         ['an array root', { type: 'array' }, "type must be 'object'"],
         ['something else than an object', 'text', 'the schema must be a JSON Schema object'],
     ])('refuses %s, naming where it is', (_name, schema, message) => {
         expect(schemaErrors(schema)).toContain(message);
+    });
+
+    it('accepts limits that leave a single answer', () => {
+        const single = {
+            text: { type: 'string', minLength: 0, maxLength: 0 },
+            number: { type: 'integer', minimum: 2, maximum: 2 },
+            choices: { type: 'array', items: { enum: ['a', 'b'] }, minItems: 2, maxItems: 2 },
+        };
+        expect(schemaErrors({ type: 'object', properties: single })).toBe('');
     });
 
     it('reports every problem at once', () => {
@@ -230,6 +294,18 @@ describe('the text form of a question and its answer', () => {
     });
 
     // An empty message is not sent, so an answer that leaves every optional field out still has to say something.
+    it.each([
+        ['only spaces', { type: 'string', title: 'Reason' }, '   '],
+        ['no choice', { type: 'array', title: 'Reason', items: { enum: ['a'] } }, []],
+    ])('names the single field whose answer is %s, so that the text is not blank', (_name, schema, value) => {
+        expect(describeResponseContent(fieldsOf(field(schema)), { value }).trim()).toBe('Reason:');
+    });
+
+    it('leaves out a field without an answer, whatever its name', () => {
+        const named = { type: 'object', properties: { toString: { type: 'boolean' }, note: { type: 'string' } } };
+        expect(describeResponseContent(fieldsOf(named), { note: 'x' })).toBe('note: x');
+    });
+
     it('never writes an empty answer', () => {
         expect(describeResponseContent(fieldsOf(field({ type: 'string' })), {})).toBe('No field was filled in.');
     });
