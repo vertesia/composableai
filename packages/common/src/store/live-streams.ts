@@ -48,6 +48,24 @@ function extendPart(
 }
 
 /**
+ * Whether a stream is another attempt at the call whose result is stored. An attempt that failed is discarded with a
+ * chunk, which a reader that was not connected then never gets.
+ */
+function isEarlierAttempt(
+    stream: LiveStream,
+    stored: AgentMessage,
+    streamingId: string | undefined,
+    activityId: string | undefined,
+): boolean {
+    return (
+        streamingId !== undefined &&
+        activityId !== undefined &&
+        stream.activityId === activityId &&
+        (stream.workstreamId ?? 'main') === (stored.workstream_id ?? 'main')
+    );
+}
+
+/**
  * Builds the messages an agent is generating from the streaming chunks and stored messages of its feed.
  *
  * Feed it every message in the order received. Chunks grow a stream, part by part; the stored message of the same
@@ -56,8 +74,10 @@ function extendPart(
  */
 export class LiveMessageStreams {
     private readonly live = new Map<string, LiveStream>();
-    /** Streams whose stored message arrived: a chunk delivered after it must not bring the text back. */
+    /** Streams that are over, stored or discarded: a chunk delivered after that must not bring the text back. */
     private readonly replaced = new Set<string>();
+    /** Streams whose reasoning is stored while their text may still arrive: a late chunk must not bring it back. */
+    private readonly reasoningStored = new Set<string>();
 
     /** The streams by key, in the order they started. A stream that changes is a new object. */
     get streams(): ReadonlyMap<string, LiveStream> {
@@ -81,9 +101,17 @@ export class LiveMessageStreams {
         const details = message.details;
         const key = chunkStreamKey(details);
         if (!details || !key || this.replaced.has(key)) return false;
-        if (details.is_discarded) return this.live.delete(key);
+        if (details.is_discarded) {
+            // Only a scoped id names one stream: an older server's key is used again by the next one.
+            if (scopedStreamingId(details)) this.replaced.add(key);
+            return this.live.delete(key);
+        }
 
+        const partType = stringDetail(details, 'part_type');
+        const text = partType === 'reasoning' && this.reasoningStored.has(key) ? '' : message.message || '';
         const current = this.live.get(key);
+        // The final chunk of a completion that only calls tools has no text.
+        if (!current && !text) return false;
         const chunkIndex = details.chunk_index;
         if (chunkIndex !== undefined && current?.chunkIndex !== undefined && chunkIndex <= current.chunkIndex)
             return false;
@@ -91,12 +119,7 @@ export class LiveMessageStreams {
             streamingId: stringDetail(details, 'streaming_id'),
             activityId: stringDetail(details, 'activity_id'),
             workstreamId: message.workstream_id,
-            parts: extendPart(
-                current?.parts ?? [],
-                stringDetail(details, 'part_id'),
-                stringDetail(details, 'part_type'),
-                message.message || '',
-            ),
+            parts: extendPart(current?.parts ?? [], stringDetail(details, 'part_id'), partType, text),
             isComplete: details.is_final === true,
             chunkIndex: chunkIndex ?? current?.chunkIndex,
         });
@@ -106,18 +129,19 @@ export class LiveMessageStreams {
     private applyStored(message: AgentMessage): boolean {
         const details = message.details;
         const streamingId = scopedStreamingId(details);
-        const keys = [streamingId, stringDetail(details, 'activity_id')].filter((key) => key !== undefined);
+        const activityId = stringDetail(details, 'activity_id');
         const isReasoning = details?.display_role === 'reasoning';
         // An activity id is only unique within one workflow run, so it never marks a later stream as replaced.
-        if (streamingId && !isReasoning) this.replaced.add(streamingId);
+        if (streamingId) (isReasoning ? this.reasoningStored : this.replaced).add(streamingId);
 
         let changed = false;
-        for (const key of keys) {
-            const stream = this.live.get(key);
-            if (!stream) continue;
-            const rest = isReasoning
-                ? stream.parts.filter((part) => part.type !== undefined && part.type !== 'reasoning')
-                : [];
+        for (const [key, stream] of this.live) {
+            const isOwnStream = key === streamingId || key === activityId;
+            if (!isOwnStream && !isEarlierAttempt(stream, message, streamingId, activityId)) continue;
+            const rest =
+                isReasoning && isOwnStream
+                    ? stream.parts.filter((part) => part.type !== undefined && part.type !== 'reasoning')
+                    : [];
             if (rest.length > 0) this.live.set(key, { ...stream, parts: rest });
             else this.live.delete(key);
             changed = true;
