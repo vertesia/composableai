@@ -364,6 +364,7 @@
     "agent.tasksCompleted": "{{completed}}/{{total}} abgeschlossen",
     "agent.terminated": "Erzwungen beendet",
     "agent.thinking": "Denke nach...",
+    "agent.thinkingTitle": "Überlegungen",
     "agent.timeout": "Zeitüberschreitung",
     "agent.toggleRightSidebar": "Rechte Seitenleiste umschalten",
     "agent.toolApprovalArguments.empty": "Leer",

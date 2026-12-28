@@ -366,6 +366,7 @@
     "agent.tasksCompleted": "{{completed}}/{{total}} completadas",
     "agent.terminated": "Interrumpido",
     "agent.thinking": "Pensando...",
+    "agent.thinkingTitle": "Razonamiento",
     "agent.timeout": "Tiempo agotado",
     "agent.toggleRightSidebar": "Alternar panel lateral",
     "agent.toolApprovalArguments.empty": "Vacío",

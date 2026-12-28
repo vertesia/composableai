@@ -370,6 +370,7 @@
     "agent.tasksCompleted": "{{completed}}/{{total}} завершено",
     "agent.terminated": "Прервано",
     "agent.thinking": "Размышляю...",
+    "agent.thinkingTitle": "Размышления",
     "agent.timeout": "Время ожидания истекло",
     "agent.toggleRightSidebar": "Переключить правую панель",
     "agent.toolApprovalArguments.empty": "Пусто",

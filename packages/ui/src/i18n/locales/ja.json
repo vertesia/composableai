@@ -364,6 +364,7 @@
     "agent.tasksCompleted": "{{completed}}/{{total}} 完了",
     "agent.terminated": "強制終了",
     "agent.thinking": "考え中...",
+    "agent.thinkingTitle": "思考",
     "agent.timeout": "タイムアウト",
     "agent.toggleRightSidebar": "右サイドバーの切り替え",
     "agent.toolApprovalArguments.empty": "空",

@@ -366,6 +366,7 @@
     "agent.tasksCompleted": "{{completed}}/{{total}} terminées",
     "agent.terminated": "Interrompu",
     "agent.thinking": "Réflexion...",
+    "agent.thinkingTitle": "Réflexion",
     "agent.timeout": "Délai dépassé",
     "agent.toggleRightSidebar": "Basculer le panneau latéral",
     "agent.toolApprovalArguments.empty": "Vide",

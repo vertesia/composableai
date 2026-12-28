@@ -364,6 +364,7 @@
     "agent.tasksCompleted": "{{completed}}/{{total}} 已完成",
     "agent.terminated": "已終止",
     "agent.thinking": "思考中...",
+    "agent.thinkingTitle": "思考過程",
     "agent.timeout": "已逾時",
     "agent.toggleRightSidebar": "切換右側邊欄",
     "agent.toolApprovalArguments.empty": "空",
