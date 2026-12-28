@@ -8,6 +8,7 @@ divide-y divide-border
 [&_td]:px-3 [&_td]:py-4 [&_td]:text-sm
 `;
 
+/** Legacy table part: new tables use `DataTable` and its parts. Marked deprecated once the existing tables are migrated (the lint forbids importing deprecated code). */
 export function Table({ className, children, ...others }: React.HTMLProps<HTMLTableElement>) {
     return (
         <table className={clsx(defaultTableCass, className)} {...others}>
@@ -19,6 +20,7 @@ export function Table({ className, children, ...others }: React.HTMLProps<HTMLTa
 interface THeadProps {
     children: React.ReactNode;
 }
+/** Legacy table part: new tables use `DataTable` and its parts. Marked deprecated once the existing tables are migrated (the lint forbids importing deprecated code). */
 export function THead({ children }: Readonly<THeadProps>) {
     return (
         <thead className="sticky top-0 bg-background z-10 after:absolute after:bottom-0 after:inset-s-0 after:w-full after:h-px after:bg-muted/20">
@@ -47,6 +49,7 @@ interface TBodySkeletonProps {
     rows?: number;
     children: React.ReactNode;
 }
+/** Legacy table part: new tables use `DataTable` and its parts. Marked deprecated once the existing tables are migrated (the lint forbids importing deprecated code). */
 export function TBody({ isLoading = false, columns, rows = 3, children }: Readonly<TBodySkeletonProps>) {
     const skeletonRows = Array.from({ length: rows }, (_, index) => `skeleton-row-${index}`);
 
@@ -55,6 +58,7 @@ export function TBody({ isLoading = false, columns, rows = 3, children }: Readon
     );
 }
 
+/** Legacy table part: new tables use `DataTable` and its parts. Marked deprecated once the existing tables are migrated (the lint forbids importing deprecated code). */
 export function TR({ className, children, ...others }: React.HTMLProps<HTMLTableRowElement>) {
     return (
         <tr className={clsx('hover:bg-muted hover:cursor-pointer', className)} {...others}>

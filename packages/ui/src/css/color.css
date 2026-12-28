@@ -6,7 +6,8 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --tooltips: oklch(97% 0.014 254.604); /* Light Blue */
+    --tooltips: oklch(0.3 0 0); /* Dark grey, shown at 90% opacity */
+    --tooltips-foreground: oklch(0.985 0 0); /* White - text in a tooltip */
 
     --primary: oklch(44.72% 0.193316 261.0044); /* Dark Blue */
     --primary-foreground: oklch(1 0 0); /* White - text on the --primary surface */
@@ -76,7 +77,8 @@
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
 
-    --tooltips: oklch(70.7% 0.165 254.624); /* Mid Blue */
+    --tooltips: oklch(0.38 0 0); /* Dark grey, lifted off the dark page, shown at 90% opacity */
+    --tooltips-foreground: oklch(0.985 0 0); /* White - text in a tooltip */
 
     --primary: oklch(54% 0.1735 260.17); /* Mid Blue (darkened to clear AA on white) */
     --primary-foreground: oklch(1 0 0); /* White - text on the --primary surface */

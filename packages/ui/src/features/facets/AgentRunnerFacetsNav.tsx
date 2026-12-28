@@ -1,15 +1,16 @@
 import type { FacetBucket } from '@vertesia/common';
 import {
     type Filter as BaseFilter,
-    Button,
     FilterBar,
     FilterBtn,
     FilterClear,
     type FilterGroup,
+    FilterGroupButton,
     FilterProvider,
 } from '@vertesia/ui/core';
-import { RefreshCw } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useUITranslation } from '@vertesia/ui/i18n';
+import { ListCount, ListRefreshButton, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
     createSearchQueryKeyGuard,
     filterValueToQueryValue,
@@ -182,6 +183,7 @@ export function AgentRunnerFacetsNav({
     setFilters: controlledSetFilters,
     filterGroups: controlledFilterGroups,
 }: AgentRunnerFacetsNavProps) {
+    const { t } = useUITranslation();
     const [internalFilters, setInternalFilters] = useState<BaseFilter[]>([]);
     const filters = controlledFilters ?? internalFilters;
     const setFilters = controlledSetFilters ?? setInternalFilters;
@@ -211,38 +213,77 @@ export function AgentRunnerFacetsNav({
         void search.search();
     };
 
+    // The search field: an agent run's id, sent as the `id` filter of the query. That filter stays out of the Filter
+    // menu and its chips, which keep only lists of choices and dates. An old link's `?filters=id:…` (read before the
+    // filter bar drops it from the URL) opens in the field.
+    const [legacyId] = useState(readIdFilter);
+    const [text, setText] = useState(legacyId);
+    const searchFor = (value: string) =>
+        setFilters((current) => [
+            ...current.filter((filter) => filter.name !== 'id'),
+            ...(value ? [{ name: 'id', type: 'text' as const, value: [{ value, label: value }] }] : []),
+        ]);
+    const searchForRef = useRef(searchFor);
+    searchForRef.current = searchFor;
+    useEffect(() => {
+        if (legacyId) searchForRef.current(legacyId);
+    }, [legacyId]);
+
+    // The filter bar sees the other filters only; a change it makes keeps the field's.
+    const barFilters = filters.filter((filter) => filter.name !== 'id');
+    const barFilterGroups = filterGroups.filter((group) => group.name !== 'id');
+    const setBarFilters: React.Dispatch<React.SetStateAction<BaseFilter[]>> = (value) =>
+        setFilters((current) => {
+            const field = current.filter((filter) => filter.name === 'id');
+            const others = current.filter((filter) => filter.name !== 'id');
+            return [...(typeof value === 'function' ? value(others) : value), ...field];
+        });
+
     return (
-        <FilterProvider filterGroups={filterGroups} filters={filters} setFilters={setFilters}>
-            <div className="gap-2 items-center w-full">
-                <div className="flex justify-between mb-1">
-                    <FilterBtn />
-                    <div className="flex justify-end">
-                        {!selectionCount && (
-                            <div className="flex items-center justify-between px-2 py-1">
-                                <div className="text-sm text-muted">
-                                    {search.initialized ? `${search.totalCount} runs` : 'Loading runs...'}
-                                </div>
-                            </div>
+        <FilterProvider filterGroups={barFilterGroups} filters={barFilters} setFilters={setBarFilters}>
+            {/* As the runs list's toolbar (`RunsFacetsNav`): the filters on the left, their chips under them; the
+                count (or the selection's actions), then refresh on the right. */}
+            <ListToolbar
+                actions={
+                    <>
+                        {/* No count when the server gave none. */}
+                        {!selectionCount && search.initialized && typeof search.totalCount === 'number' && (
+                            <ListCount>{t('facets.runCount', { count: search.totalCount })}</ListCount>
                         )}
-                        {actions && actions.length > 0 ? (
-                            <div className="flex items-center gap-2 mb-1 me-2">
-                                {actions.map((action, index) => (
-                                    <div key={`action-${index}`}>{action}</div>
-                                ))}
-                            </div>
-                        ) : null}
-                        <Button onClick={handleRefetch} variant="outline" title="Refresh">
-                            <RefreshCw className="size-5" />
-                        </Button>
-                    </div>
-                </div>
-                {filters.length > 0 && (
-                    <div className="flex items-center gap-2 mb-1">
-                        <FilterBar />
-                        <FilterClear />
-                    </div>
-                )}
-            </div>
+                        {actions?.map((action, index) => (
+                            <Fragment key={index}>{action}</Fragment>
+                        ))}
+                        <ListRefreshButton onRefresh={handleRefetch} />
+                    </>
+                }
+            >
+                {/* One target: the placeholder says it, no settings. */}
+                <ListSearchField
+                    value={text}
+                    onChange={setText}
+                    onSubmit={() => searchFor(text.trim())}
+                    onClear={() => searchFor('')}
+                    placeholder={t('facets.agentRunSearchPlaceholder')}
+                />
+                {/* The main filters shown directly, as the runs list's; the others stay in Filter. */}
+                <FilterGroupButton name="interaction" />
+                <FilterGroupButton name="status" />
+                <FilterGroupButton name="initiated_by" />
+                <FilterBtn />
+                <FilterClear />
+                <FilterBar />
+            </ListToolbar>
         </FilterProvider>
     );
+}
+
+/** The `id` of the URL's filters (an old link's ID filter, or the list's remembered filter), or an empty string. */
+function readIdFilter(): string {
+    const param = new URLSearchParams(window.location.search).get('filters');
+    for (const pair of param?.split(';') ?? []) {
+        const separator = pair.indexOf(':');
+        if (separator === -1 || decodeURIComponent(pair.slice(0, separator)) !== 'id') continue;
+        return decodeURIComponent(pair.slice(separator + 1).replace(/^\[|\]$/g, '')).trim();
+    }
+    return '';
 }

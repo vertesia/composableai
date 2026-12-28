@@ -1,6 +1,7 @@
 import { errorMessage, useToast } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
+import { FolderMinus } from 'lucide-react';
 import { useCallback } from 'react';
 import { useDocumentSearch } from '../../search';
 import { useObjectsActionContext } from '../ObjectsActionHooks';
@@ -80,6 +81,7 @@ export function RemoveFromCollectionActionComponent({ action, objectIds, collect
 
 const t_static = i18nInstance.getFixedT(null, NAMESPACE);
 export const RemoveFromCollectionAction: ObjectsActionSpec = {
+    icon: FolderMinus,
     id: 'removeFromCollection',
     name: t_static('store.actions.removeFromCollection'),
     description: t_static('store.actions.removeFromCollectionDesc'),
