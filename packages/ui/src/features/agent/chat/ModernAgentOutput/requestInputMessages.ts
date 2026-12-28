@@ -710,7 +710,8 @@ export function isRequestInputResolvedByToolApprovalEvent(
     return resolvedToolApprovalKeys.has(getRequestInputMessageKey(message));
 }
 
-export function getAnsweredToolApprovalRequestInputKeys(messages: AgentMessage[]): Set<string> {
+export function getAnsweredToolApprovalRequestInputKeys(allMessages: AgentMessage[]): Set<string> {
+    const messages = allMessages.filter((message) => !isUnsentMessage(message));
     const answered = new Set<string>();
 
     messages.forEach((message, index) => {
@@ -746,9 +747,10 @@ export function isToolApprovalRequestInputHidden(
 }
 
 export function getHiddenToolApprovalAnswerKeys(
-    messages: AgentMessage[],
+    allMessages: AgentMessage[],
     resolvedToolApprovalKeys?: Set<string>,
 ): Set<string> {
+    const messages = allMessages.filter((message) => !isUnsentMessage(message));
     const hidden = new Set<string>();
 
     messages.forEach((message, index) => {

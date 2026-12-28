@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { parseResponseSchema } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
@@ -139,6 +139,17 @@ describe('ResponseSchemaForm', () => {
         expect(onSubmit).not.toHaveBeenCalled();
         expect(describedBy(input)).toContain(message);
         expect(document.activeElement).toBe(input);
+    });
+
+    it('refuses a date and time whose year has more than 4 digits', async () => {
+        const { onSubmit, user } = renderForm(oneField({ type: 'string', format: 'date-time' }));
+        const input = screen.getByLabelText('Value');
+        fireEvent.change(input, { target: { value: '12026-01-31T09:00' } });
+
+        await user.click(submit());
+
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(describedBy(input)).toContain('Enter a valid date.');
     });
 
     it('starts again from what was typed in an earlier form', async () => {

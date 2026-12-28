@@ -2322,6 +2322,41 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getAllByText('Interrupted by a new message')).toHaveLength(1);
     });
 
+    it('asks for the approval again, and tells of no refusal, when a denial was not sent', () => {
+        const approval = { tool_name: 'write_artifact', tool_title: 'Write Artifact', approval_key: 'write:a.md' };
+        const show = (details?: AgentMessage['details']) =>
+            renderSummary(
+                [
+                    makeMessage({
+                        timestamp: 1_000,
+                        type: AgentMessageType.REQUEST_INPUT,
+                        message: 'Approve Write Artifact for a.md?',
+                        details: {
+                            request_id: 'call-1',
+                            tool_approval: approval,
+                            ux: { options: [{ id: 'deny', label: 'Deny' }] },
+                        },
+                    }),
+                    makeMessage({ timestamp: 2_000, type: AgentMessageType.QUESTION, message: 'deny', details }),
+                ],
+                false,
+                new Map(),
+                { renderRequestInputControls: true, onSendMessage: vi.fn() },
+            );
+
+        const sent = show();
+        expect(screen.queryByText('Approve Write Artifact for a.md?')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.getByText('Declined by user')).not.toBeNull();
+        sent.unmount();
+
+        show({ _optimistic: true, _deliveryStatus: 'failed' });
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.getByText('Approve Write Artifact for a.md?')).not.toBeNull();
+        expect(screen.queryByText('Declined by user')).toBeNull();
+        expect(screen.getByText('deny')).not.toBeNull();
+    });
+
     it('hides a commented approval denial prompt while keeping the user comment visible', () => {
         renderSummary(
             [

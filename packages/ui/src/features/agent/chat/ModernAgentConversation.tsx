@@ -1477,6 +1477,9 @@ function ModernAgentConversationInner({
     // could never use. Hosts without a permissions provider keep the controls: the server remains the
     // authority there.
     const canSignalRun = !userPermissions || userPermissions.hasPermission(Permission.workflow_run);
+    // An ended run that cannot be continued takes no message (see the guard in handleSendMessage), so the conversation
+    // offers no control that would send one.
+    const canSendMessage = canSignalRun && (!isWorkflowTerminal || canContinueConversation);
     // The default failed box offers Restart whenever the host can restart, so it renders even when
     // the host hides normal input, as the composer does for a restart-capable ended run.
     const canRestartFailedRun = isFailed && !!onRestart && canSignalRun && failedAction == null;
@@ -2838,7 +2841,7 @@ function ModernAgentConversationInner({
                         onChangePlan={handleChangePlan}
                         taskLabels={taskLabels}
                         streamingMessages={displayedStreamingMessages}
-                        onSendMessage={isPlaybackLive && canSignalRun ? handleSendMessage : undefined}
+                        onSendMessage={isPlaybackLive && canSendMessage ? handleSendMessage : undefined}
                         onOpenArtifact={showArtifacts ? handleOpenArtifact : undefined}
                         messageItemClassNames={messageItemClassNames}
                         messageStyleOverrides={messageStyleOverrides}

@@ -3030,6 +3030,28 @@ describe('ModernAgentConversation send handling', () => {
         expect(screen.queryByRole('button', { name: /Blue/ })).toBeNull();
     });
 
+    it('lets the messages of an ended run send something only when the run can continue', () => {
+        mockStreamState({
+            messages: [
+                {
+                    ...createMessage(AgentMessageType.REQUEST_INPUT, 'Where should it run?'),
+                    details: {
+                        request_id: 'ask-1',
+                        response_schema: { type: 'object', properties: { region: { type: 'string' } } },
+                    },
+                },
+            ],
+            agentRunStatus: 'COMPLETED',
+        });
+
+        const view = renderConversation();
+        expect(mocks.allMessagesMixedProps.mock.lastCall?.[0]).toMatchObject({ onSendMessage: undefined });
+
+        view.unmount();
+        renderConversation({ onRestart: vi.fn() });
+        expect(mocks.allMessagesMixedProps.mock.lastCall?.[0]).toMatchObject({ onSendMessage: expect.any(Function) });
+    });
+
     it('keeps a pending request overlay when a terminal run can restart', () => {
         mockStreamState({
             messages: [

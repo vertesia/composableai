@@ -351,7 +351,10 @@ function draftsToContent(fields: readonly ResponseField[], drafts: ResponseFormD
 function readDraft(field: ResponseField, draft: string | string[]): unknown {
     if (typeof draft !== 'string') return draft;
     if (field.kind === 'number') return Number(draft);
-    return isDateTime(field) ? new Date(draft).toISOString() : draft;
+    if (!isDateTime(field)) return draft;
+    // A year of more than 4 digits can be typed but not read: the validator then reports the text as it is.
+    const date = new Date(draft);
+    return Number.isNaN(date.getTime()) ? draft : date.toISOString();
 }
 
 /** The value of a `datetime-local` input for an instant: that time where the user is, without its offset. */

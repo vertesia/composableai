@@ -36,6 +36,7 @@ import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { PendingPromptContext, useIsProposalPaused } from '../proposalContext';
 import { requestInputFormFor } from '../RequestInputForm';
+import { isUnsentMessage } from '../runFailure.js';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
@@ -1144,7 +1145,7 @@ function buildSyntheticToolApprovalDecisionMessages(
         let responseMessage: AgentMessage | undefined;
         for (let nextIndex = index + 1; nextIndex < messages.length; nextIndex += 1) {
             const nextMessage = messages[nextIndex];
-            if (getWorkstreamId(nextMessage) !== workstreamId) continue;
+            if (getWorkstreamId(nextMessage) !== workstreamId || isUnsentMessage(nextMessage)) continue;
             if (nextMessage.type === AgentMessageType.REQUEST_INPUT) break;
             if (nextMessage.type === AgentMessageType.QUESTION) {
                 responseMessage = nextMessage;
