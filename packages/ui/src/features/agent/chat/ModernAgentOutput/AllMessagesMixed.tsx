@@ -2,7 +2,6 @@ import {
     type AgentMessage,
     AgentMessageType,
     type AgentResourceReference,
-    type AskUserMessageDetails,
     agentMessageIdentity,
     type BatchProgressDetails,
     getResourcesFromMessage,
@@ -36,6 +35,8 @@ import { AnimatedThinkingDots, PulsatingCircle } from '../AnimatedThinkingDots';
 import { AskUserWidget, isAskUserOptions } from '../AskUserWidget';
 import { DocumentEditingActionCard, parseMarkdownEditingAction } from '../DocumentEditingActionCard.js';
 import { PendingPromptContext, useIsProposalPaused } from '../proposalContext';
+import { requestInputFormFor } from '../RequestInputForm';
+import { isUnsentMessage } from '../runFailure.js';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { ThinkingMessages } from '../WaitingMessages';
@@ -74,12 +75,14 @@ import {
 import { ResourceChangeSummary } from './ResourceChangeSummary';
 import { ResourceActivityLinkList } from './ResourceChip';
 import {
+    getAgentMessageText,
     getAnsweredRequestInputKeys,
     getAnsweredToolApprovalRequestInputKeys,
     getHiddenToolApprovalAnswerKeys,
     getPendingPromptTimestamp,
     getPendingRequestInputMessage,
     getRequestInputDisplayText,
+    getRequestInputFields,
     getRequestInputMessageKey,
     getResolvedToolApprovalKeys,
     getToolApprovalResponseMetadata,
@@ -540,6 +543,7 @@ const SummaryMessage = React.memo(function SummaryMessage({
     CollectionLinkComponent,
     feedbackAgentRunId,
 }: SummaryMessageProps) {
+    const { t } = useUITranslation();
     const { router } = useRouterContext();
     const isProposalPaused = useIsProposalPaused(message);
     const respondToProposal = useMemo(
@@ -641,14 +645,20 @@ const SummaryMessage = React.memo(function SummaryMessage({
         );
     }
 
-    const requestInputDetails = message.details as AskUserMessageDetails | undefined;
-    if (message.type === AgentMessageType.REQUEST_INPUT && requestInputDetails?.ux) {
-        const uxConfig = requestInputDetails.ux;
+    if (hasRequestInputUx(message)) {
+        const uxConfig = message.details.ux ?? {};
+        const form = requestInputFormFor(
+            message,
+            onSendMessage &&
+                ((text, response) => sendRequestInputResponse(onSendMessage, message, text, undefined, response)),
+        );
+        // Where nothing can be sent, a question that has a form shows its whole text, which lists the fields.
+        const isReadOnlyForm = !form && !requestInputAnswered && getRequestInputFields(message) !== undefined;
         const hasSelectableOptions = isAskUserOptions(uxConfig.options) && uxConfig.options.length > 0;
         return (
             <div className="mx-auto w-full max-w-3xl px-1">
                 <AskUserWidget
-                    question={content}
+                    question={isReadOnlyForm ? getAgentMessageText(message) : content}
                     options={hasSelectableOptions ? uxConfig.options : undefined}
                     variant={uxConfig.variant}
                     multiSelect={uxConfig.multiSelect}
@@ -663,13 +673,15 @@ const SummaryMessage = React.memo(function SummaryMessage({
                     onMultiSelect={(optionIds) =>
                         sendRequestInputResponse(onSendMessage, message, optionIds.join(', '))
                     }
-                    allowFreeResponse={!hasSelectableOptions || !!uxConfig.free_response}
-                    placeholder={uxConfig.free_response?.placeholder}
+                    allowFreeResponse={!isReadOnlyForm && (!hasSelectableOptions || !!uxConfig.free_response)}
+                    placeholder={
+                        uxConfig.free_response?.placeholder ?? (form ? t('agent.typeDifferentResponse') : undefined)
+                    }
                     submitLabel={uxConfig.free_response?.submit_label}
                     onSubmit={(value) =>
                         sendRequestInputResponse(onSendMessage, message, value, uxConfig.free_response?.metadata)
                     }
-                    body={toolApprovalArgumentsFor(message)}
+                    body={form ?? toolApprovalArgumentsFor(message)}
                     extraActions={toolApprovalEditActionFor(
                         message,
                         onSendMessage
@@ -1151,7 +1163,7 @@ function buildSyntheticToolApprovalDecisionMessages(
         let responseMessage: AgentMessage | undefined;
         for (let nextIndex = index + 1; nextIndex < messages.length; nextIndex += 1) {
             const nextMessage = messages[nextIndex];
-            if (getWorkstreamId(nextMessage) !== workstreamId) continue;
+            if (getWorkstreamId(nextMessage) !== workstreamId || isUnsentMessage(nextMessage)) continue;
             if (nextMessage.type === AgentMessageType.REQUEST_INPUT) break;
             if (nextMessage.type === AgentMessageType.QUESTION) {
                 responseMessage = nextMessage;
@@ -2204,7 +2216,7 @@ const SummaryActivityRow = React.memo(function SummaryActivityRow({
                             {requestInputMessages.length > 0 ? (
                                 <div className="mt-3 space-y-3">
                                     {requestInputMessages.map((message) => {
-                                        const uxConfig = message.details.ux;
+                                        const uxConfig = message.details.ux ?? {};
                                         const hasSelectableOptions =
                                             isAskUserOptions(uxConfig.options) && uxConfig.options.length > 0;
                                         return (

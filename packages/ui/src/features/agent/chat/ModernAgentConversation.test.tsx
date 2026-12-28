@@ -2942,6 +2942,70 @@ describe('ModernAgentConversation send handling', () => {
         expect(screen.getByRole('button', { name: /Blue/ })).not.toBeNull();
     });
 
+    describe('what was typed in the form of a question', () => {
+        const formQuestion = (requestId: string, label: string): AgentMessage => ({
+            ...createMessage(AgentMessageType.REQUEST_INPUT, `Question about ${label}`),
+            details: {
+                request_id: requestId,
+                prompt: `Question about ${label}`,
+                response_schema: { type: 'object', properties: { value: { type: 'string', title: label } } },
+            },
+        });
+        const answer = (requestId: string, delivery: Record<string, unknown>): AgentMessage => ({
+            ...createMessage(AgentMessageType.QUESTION, 'eu'),
+            details: { request_input_response: { request_id: requestId }, ...delivery },
+        });
+        const typed = (label: string) => screen.getByLabelText<HTMLInputElement>(label).value;
+
+        function setup(first: AgentMessage[]) {
+            const show = (messages: AgentMessage[]) =>
+                mockStreamState({ messages, isCompleted: false, agentRunStatus: 'RUNNING' });
+            show(first);
+            const view = renderConversation();
+            return (messages: AgentMessage[]) => {
+                show(messages);
+                view.rerender(
+                    <ModernAgentConversation
+                        agentRunId="agent-run-1"
+                        title="Agent"
+                        hideHeader
+                        hideMessageInput
+                        showRightPanel={false}
+                    />,
+                );
+            };
+        }
+
+        it('comes back when the answer could not be sent, and is dropped once it was', () => {
+            const region = formQuestion('ask-region', 'Region');
+            const update = setup([region]);
+            fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'eu' } });
+
+            update([region, answer('ask-region', { _optimistic: true, _deliveryStatus: 'sending' })]);
+            expect(screen.queryByLabelText('Region')).toBeNull();
+
+            update([region, answer('ask-region', { _optimistic: true, _deliveryStatus: 'failed' })]);
+            expect(typed('Region')).toBe('eu');
+
+            update([region, answer('ask-region', {})]);
+            update([region]);
+            expect(typed('Region')).toBe('');
+        });
+
+        it('comes back after a newer question took its place', () => {
+            const region = formQuestion('ask-region', 'Region');
+            const size = formQuestion('ask-size', 'Size');
+            const update = setup([region]);
+            fireEvent.change(screen.getByLabelText('Region'), { target: { value: 'eu' } });
+
+            update([region, size]);
+            expect(typed('Size')).toBe('');
+
+            update([region, size, answer('ask-size', {})]);
+            expect(typed('Region')).toBe('eu');
+        });
+    });
+
     it('hides a stale request overlay when a terminal run cannot continue', () => {
         mockStreamState({
             messages: [
@@ -2964,6 +3028,28 @@ describe('ModernAgentConversation send handling', () => {
 
         expect(screen.queryByText('What is your favorite color?')).toBeNull();
         expect(screen.queryByRole('button', { name: /Blue/ })).toBeNull();
+    });
+
+    it('lets the messages of an ended run send something only when the run can continue', () => {
+        mockStreamState({
+            messages: [
+                {
+                    ...createMessage(AgentMessageType.REQUEST_INPUT, 'Where should it run?'),
+                    details: {
+                        request_id: 'ask-1',
+                        response_schema: { type: 'object', properties: { region: { type: 'string' } } },
+                    },
+                },
+            ],
+            agentRunStatus: 'COMPLETED',
+        });
+
+        const view = renderConversation();
+        expect(mocks.allMessagesMixedProps.mock.lastCall?.[0]).toMatchObject({ onSendMessage: undefined });
+
+        view.unmount();
+        renderConversation({ onRestart: vi.fn() });
+        expect(mocks.allMessagesMixedProps.mock.lastCall?.[0]).toMatchObject({ onSendMessage: expect.any(Function) });
     });
 
     it('keeps a pending request overlay when a terminal run can restart', () => {

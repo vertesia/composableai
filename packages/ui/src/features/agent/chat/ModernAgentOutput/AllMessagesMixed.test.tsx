@@ -47,6 +47,19 @@ const testResourceResolver = (resource: { type: string; id: string }) => ({
     href: `/resources/${resource.type}/${encodeURIComponent(resource.id)}`,
 });
 
+function makeFormQuestion() {
+    return makeMessage({
+        timestamp: 1_000,
+        type: AgentMessageType.REQUEST_INPUT,
+        message: 'Where should it run?\n\n- Region (required)',
+        details: {
+            request_id: 'request-1',
+            prompt: 'Where should it run?',
+            response_schema: { type: 'object', properties: { region: { type: 'string', title: 'Region' } } },
+        },
+    });
+}
+
 function renderSummary(
     messages: AgentMessage[],
     isCompleted = false,
@@ -1988,6 +2001,43 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.queryByText('Approve Create Document: name News Headlines Today?')).toBeNull();
     });
 
+    it.each([
+        { after: 'nothing', event: undefined },
+        { after: 'a refusal', event: { type: 'input.answered', outcome: 'declined' } as const },
+        { after: 'the timeout', event: { type: 'input.closed', reason: 'timeout' } as const },
+    ])('shows the form of a question until it is closed: after $after', ({ event }) => {
+        const formControls = event ? 0 : 1;
+        const messages = [
+            makeFormQuestion(),
+            ...(event
+                ? [
+                      makeMessage({
+                          timestamp: 2_000,
+                          type: AgentMessageType.UPDATE,
+                          message: 'Question closed.',
+                          details: {
+                              event_class: 'activity',
+                              event: { ...event, request_id: 'request-1', tool_use_id: 'request-1' },
+                          },
+                      }),
+                  ]
+                : []),
+        ];
+        renderSummary(messages, false, new Map(), { onSendMessage: vi.fn() });
+
+        expect(screen.getByText('Where should it run?')).not.toBeNull();
+        expect(screen.queryAllByRole('button', { name: 'Submit' })).toHaveLength(formControls);
+        expect(screen.queryAllByRole('textbox', { name: 'Region' })).toHaveLength(formControls);
+    });
+
+    it('shows the whole text of a form question, and nothing to fill in, where no answer can be sent', () => {
+        renderSummary([makeFormQuestion()]);
+
+        expect(screen.getByText(/Region \(required\)/)).not.toBeNull();
+        expect(screen.queryByRole('button', { name: /Submit|Decline|Send/ })).toBeNull();
+        expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
     it('keeps only the ask question after the user answers in summary view', () => {
         renderSummary(
             [
@@ -2270,6 +2320,41 @@ describe('AllMessagesMixed summary view', () => {
         fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
         expect(screen.queryByText('Declined by user')).toBeNull();
         expect(screen.getAllByText('Interrupted by a new message')).toHaveLength(1);
+    });
+
+    it('asks for the approval again, and tells of no refusal, when a denial was not sent', () => {
+        const approval = { tool_name: 'write_artifact', tool_title: 'Write Artifact', approval_key: 'write:a.md' };
+        const show = (details?: AgentMessage['details']) =>
+            renderSummary(
+                [
+                    makeMessage({
+                        timestamp: 1_000,
+                        type: AgentMessageType.REQUEST_INPUT,
+                        message: 'Approve Write Artifact for a.md?',
+                        details: {
+                            request_id: 'call-1',
+                            tool_approval: approval,
+                            ux: { options: [{ id: 'deny', label: 'Deny' }] },
+                        },
+                    }),
+                    makeMessage({ timestamp: 2_000, type: AgentMessageType.QUESTION, message: 'deny', details }),
+                ],
+                false,
+                new Map(),
+                { renderRequestInputControls: true, onSendMessage: vi.fn() },
+            );
+
+        const sent = show();
+        expect(screen.queryByText('Approve Write Artifact for a.md?')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.getByText('Declined by user')).not.toBeNull();
+        sent.unmount();
+
+        show({ _optimistic: true, _deliveryStatus: 'failed' });
+        fireEvent.click(screen.getByRole('button', { name: /Worked/ }));
+        expect(screen.getByText('Approve Write Artifact for a.md?')).not.toBeNull();
+        expect(screen.queryByText('Declined by user')).toBeNull();
+        expect(screen.getByText('deny')).not.toBeNull();
     });
 
     it('hides a commented approval denial prompt while keeping the user comment visible', () => {

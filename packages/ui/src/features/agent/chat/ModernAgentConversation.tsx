@@ -45,6 +45,7 @@ import {
 import { ArrowUpIcon, Bot, CheckCircle, ChevronDown, Cpu, FileTextIcon, UploadIcon, XIcon } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ResponseFormDrafts } from '../../../widgets/form/ResponseSchemaForm.js';
 import { McpConnectionsActionMenu } from '../../oauth/McpConnectionsButton.js';
 import { UserPermissionsContext } from '../../permissions/UserPermissionsProvider.js';
 import { AgentApprovalModeSelector } from './AgentApprovalModeSelector';
@@ -85,6 +86,7 @@ import MessageInput, {
 import type { MessageItemClassNames } from './ModernAgentOutput/MessageItem';
 import {
     clearRequestInputIdAnsweredForSession,
+    getAnsweredRequestInputKeys,
     getPendingRequestInputMessage,
     getRequestInputId,
     getRequestInputMessageKey,
@@ -1475,6 +1477,9 @@ function ModernAgentConversationInner({
     // could never use. Hosts without a permissions provider keep the controls: the server remains the
     // authority there.
     const canSignalRun = !userPermissions || userPermissions.hasPermission(Permission.workflow_run);
+    // An ended run that cannot be continued takes no message (see the guard in handleSendMessage), so the conversation
+    // offers no control that would send one.
+    const canSendMessage = canSignalRun && (!isWorkflowTerminal || canContinueConversation);
     // The default failed box offers Restart whenever the host can restart, so it renders even when
     // the host hides normal input, as the composer does for a restart-capable ended run.
     const canRestartFailedRun = isFailed && !!onRestart && canSignalRun && failedAction == null;
@@ -1788,6 +1793,15 @@ function ModernAgentConversationInner({
         }
         return getPendingRequestInputMessage(displayedMessages, 'main', answeredRequestInputKeys);
     }, [agentRunId, displayedMessages]);
+    const formDraftsRef = useRef(new Map<string, ResponseFormDrafts>());
+    useEffect(() => {
+        const drafts = formDraftsRef.current;
+        if (drafts.size === 0) return;
+        // An answer still being sent can fail, and its question is then asked again.
+        for (const key of getAnsweredRequestInputKeys(messages.filter((message) => !message.details?._optimistic))) {
+            drafts.delete(key);
+        }
+    }, [messages]);
     // A terminal run silently drops user input unless it can be continued (see the guard in
     // handleSendMessage), so never surface an actionable question overlay in that state —
     // the terminal status box renders instead.
@@ -2827,7 +2841,7 @@ function ModernAgentConversationInner({
                         onChangePlan={handleChangePlan}
                         taskLabels={taskLabels}
                         streamingMessages={displayedStreamingMessages}
-                        onSendMessage={isPlaybackLive && canSignalRun ? handleSendMessage : undefined}
+                        onSendMessage={isPlaybackLive && canSendMessage ? handleSendMessage : undefined}
                         onOpenArtifact={showArtifacts ? handleOpenArtifact : undefined}
                         messageItemClassNames={messageItemClassNames}
                         messageStyleOverrides={messageStyleOverrides}
@@ -2862,6 +2876,7 @@ function ModernAgentConversationInner({
                 <AgentRequestInputOverlay
                     agentRunId={agentRunId}
                     message={pendingRequestInputMessage}
+                    formDrafts={formDraftsRef.current}
                     onSendMessage={isPlaybackLive && canSignalRun ? handleSendMessage : undefined}
                     onMcpConnected={isPlaybackLive && canSignalRun ? handleMcpConnected : undefined}
                     disabled={isUploading || !isPlaybackLive}
