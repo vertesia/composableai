@@ -139,6 +139,8 @@ export type ExecutionEnvironmentConfigUpdatePayload = Wire.ExecutionEnvironmentC
 
 export type EnableEnvironmentModelPayload = Wire.EnableEnvironmentModelPayload;
 
+export type EnvironmentSpendLimitMode = Wire.EnvironmentSpendLimitMode;
+
 export type EnvironmentSpendLimitPayload = Wire.EnvironmentSpendLimitPayload;
 
 export type EnvironmentSpendLimitReason = Wire.EnvironmentSpendLimitReason;

@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import {
     createSearchQueryKeyGuard,
+    dateRangeBounds,
     filterValueToQueryValue,
     type SearchInterface,
     setSearchQueryValue,
@@ -35,7 +36,7 @@ const workflowExecutionFilterNames = [
 ] as const satisfies readonly (keyof ListWorkflowRunsPayload)[];
 
 type WorkflowExecutionFilterName = (typeof workflowExecutionFilterNames)[number];
-type WorkflowExecutionFilterGroup = Omit<FilterGroup, 'name'> & { name: WorkflowExecutionFilterName };
+type WorkflowExecutionFilterGroup = Omit<FilterGroup, 'name'> & { name: WorkflowExecutionFilterName | 'date' };
 type WorkflowRunsSearchInterface = SearchInterface<ListWorkflowRunsPayload>;
 const isWorkflowExecutionFilterName = createSearchQueryKeyGuard<ListWorkflowRunsPayload>(workflowExecutionFilterNames);
 
@@ -68,21 +69,8 @@ export function useWorkflowExecutionsFilterGroups(facets: WorkflowExecutionsFace
         customFilterGroups.push({ ...initiatedByFilterGroup, name: 'initiated_by' });
     }
 
-    const dateAfterFilterGroup = {
-        name: 'start',
-        placeholder: 'Date After',
-        type: 'date' as const,
-        multiple: false,
-    } satisfies WorkflowExecutionFilterGroup;
-    customFilterGroups.push(dateAfterFilterGroup);
-
-    const dateBeforeFilterGroup = {
-        name: 'end',
-        placeholder: 'Date Before',
-        type: 'date' as const,
-        multiple: false,
-    } satisfies WorkflowExecutionFilterGroup;
-    customFilterGroups.push(dateBeforeFilterGroup);
+    // One date range (its own "Date" button): the search's start and end.
+    customFilterGroups.push({ name: 'date', placeholder: 'Date', type: 'date', multiple: true });
 
     const hasReportedErrorsFilterGroup = {
         name: 'has_reported_errors',
@@ -111,6 +99,12 @@ export function useWorkflowExecutionsFilterHandler(search: WorkflowRunsSearchInt
 
         newFilters.forEach((filter) => {
             if (filter.value && filter.value.length > 0) {
+                if (filter.name === 'date') {
+                    const [start, end] = dateRangeBounds(filter);
+                    setSearchQueryValue(search, 'start', start);
+                    setSearchQueryValue(search, 'end', end);
+                    return;
+                }
                 if (!isWorkflowExecutionFilterName(filter.name)) {
                     return;
                 }

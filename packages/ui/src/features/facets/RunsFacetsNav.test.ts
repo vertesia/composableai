@@ -32,8 +32,7 @@ describe('useRunsFilterGroups', () => {
             'environment',
             'tags',
             'finish_reason',
-            'start',
-            'end',
+            'date',
             'workflow_run_ids',
             'workflow_ids',
         ]);
@@ -55,5 +54,24 @@ describe('useRunsFilterGroups', () => {
 
         expect(search.query).toEqual({ environment: 'production' });
         expect(search.search).toHaveBeenCalledOnce();
+    });
+
+    it('turns the date range into the search start and end; a single day into that whole day', () => {
+        const search = createSearch();
+        useRunsFilterHandler(search)([
+            {
+                name: 'date',
+                type: 'date',
+                multiple: true,
+                value: [{ value: '2026-12-01T00:00:00.000Z' }, { value: '2026-12-03T23:59:59.999Z' }],
+            },
+        ]);
+        expect(search.query).toEqual({ start: '2026-12-01T00:00:00.000Z', end: '2026-12-03T23:59:59.999Z' });
+
+        const day = createSearch();
+        useRunsFilterHandler(day)([
+            { name: 'date', type: 'date', multiple: true, value: [{ value: '2026-12-01T00:00:00.000Z' }] },
+        ]);
+        expect(day.query).toEqual({ start: '2026-12-01T00:00:00.000Z', end: '2026-12-01T23:59:59.999Z' });
     });
 });

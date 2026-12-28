@@ -50,3 +50,15 @@ export function createSearchQueryKeyGuard<Query extends object>(names: readonly 
     const nameSet = new Set<PropertyKey>(names);
     return (name: string): name is Extract<keyof Query, string> => nameSet.has(name);
 }
+
+/**
+ * A date range filter (a `date` group with `multiple`, as `FilterDateButton` sets it) as a search's start and end, ISO
+ * strings: from the first day's start to the last day's end; a single day, that whole day.
+ */
+export function dateRangeBounds(filter: BaseFilter): [string | undefined, string | undefined] {
+    const values = (filter.value as unknown[]).map((value) => String(unwrapFilterOptionValue(value)));
+    const start = values[0];
+    if (!start) return [undefined, undefined];
+    if (values[1]) return [start, values[1]];
+    return [start, new Date(new Date(start).getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()];
+}

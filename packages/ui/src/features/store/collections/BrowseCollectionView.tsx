@@ -11,13 +11,23 @@ const collectionDefaultLayout: ColumnLayout[] = [
     { name: 'Revision', field: '.', type: 'revision' },
     { name: 'Type', field: 'type.name', type: 'string' },
     { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Updated At', field: 'updated_at', type: 'date' },
+    { name: 'Updated', field: 'updated_at', type: 'date' },
 ];
 
 interface BrowseCollectionViewProps {
     collection: Collection;
+    /** Extra actions in the list's toolbar (a count), as in `DocumentSearchResults`. */
+    toolbarActions?: React.ReactNode;
+    /** The bar of a multiple selection, floating at the bottom of the list, as in `DocumentSearchResults`. */
+    selectionBar?: React.ReactNode;
 }
-export function BrowseCollectionView({ collection }: BrowseCollectionViewProps) {
+
+/**
+ * The objects of a collection, in the objects list (`DocumentSearchResults`), with the collection's table layout:
+ * its own, else its type's, else a default one. A static collection accepts dropped files, added to it once uploaded.
+ * Needs a `DocumentSearchProvider` for the collection (`collectionId`).
+ */
+export function BrowseCollectionView({ collection, toolbarActions, selectionBar }: BrowseCollectionViewProps) {
     const toast = useToast();
     const { client } = useUserSession();
     const { registry: typeRegistry } = useTypeRegistry();
@@ -34,14 +44,15 @@ export function BrowseCollectionView({ collection }: BrowseCollectionViewProps) 
         }
     };
     const tableLayout = getTableLayout(collection, typeRegistry);
-    return (
-        <div className="flex flex-col h-full">
-            {collection.dynamic ? (
-                <DocumentSearchResults layout={tableLayout} />
-            ) : (
-                <DocumentSearchResultsWithDropZone onUploadDone={onUploadDone} layout={tableLayout} />
-            )}
-        </div>
+    return collection.dynamic ? (
+        <DocumentSearchResults layout={tableLayout} toolbarActions={toolbarActions} selectionBar={selectionBar} />
+    ) : (
+        <DocumentSearchResultsWithDropZone
+            onUploadDone={onUploadDone}
+            layout={tableLayout}
+            toolbarActions={toolbarActions}
+            selectionBar={selectionBar}
+        />
     );
 }
 

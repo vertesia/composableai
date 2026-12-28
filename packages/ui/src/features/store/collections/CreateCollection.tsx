@@ -22,11 +22,17 @@ interface CreateCollectionFormProps {
     redirect?: boolean;
     onAddToCollection?: (collectionId: string) => void;
 }
+/**
+ * The form to create a collection, in a modal: name (required, focused), description, kind, allowed types (a static
+ * collection) and type, spaced by the form; Cancel and Create in the footer, Enter creating too. A failure shows a
+ * short sentence above the footer and the form stays open.
+ */
 export function CreateCollectionForm({ onClose, redirect = true, onAddToCollection }: CreateCollectionFormProps) {
     const navigate = useNavigate();
     const toast = useToast();
     const { t } = useUITranslation();
     const [isProcessing, setProcessing] = useState(false);
+    const [failed, setFailed] = useState(false);
     const { client } = useUserSession();
     const [payload, setPayload] = useState<CreateCollectionPayload>({
         dynamic: false,
@@ -41,31 +47,25 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
         });
     }
 
+    const canCreate = !!payload.name?.trim() && !isProcessing;
+
     const onCreate = () => {
-        if (!payload?.name?.trim()) {
-            toast({
-                title: t('type.nameRequired'),
-                description: t('store.pleaseProvideName'),
-                status: 'error',
-                duration: 5000,
-            });
-            return;
-        }
-        payload.name = payload.name.trim();
-        if (payload.description) {
-            payload.description = payload.description.trim();
-        }
-        if (payload.dynamic == null) {
-            payload.dynamic = false;
-        }
+        if (!canCreate) return;
+        const created: CreateCollectionPayload = {
+            ...payload,
+            name: payload.name.trim(),
+            description: payload.description?.trim(),
+            dynamic: payload.dynamic ?? false,
+        };
         setProcessing(true);
+        setFailed(false);
         client.store.collections
-            .create(payload as CreateCollectionPayload)
+            .create(created)
             .then((r) => {
                 onClose();
                 toast({
                     title: t('store.collectionCreated'),
-                    description: `Collection "${r.name}" created successfully`,
+                    description: r.name,
                     status: 'success',
                     duration: 3000,
                 });
@@ -74,13 +74,9 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
                     onAddToCollection(r.id);
                 }
             })
-            .catch((err) => {
-                toast({
-                    title: t('store.failedToCreateCollection'),
-                    description: err.message,
-                    status: 'error',
-                    duration: 5000,
-                });
+            .catch((err: unknown) => {
+                console.error('Creating the collection failed', err);
+                setFailed(true);
             })
             .finally(() => setProcessing(false));
     };
@@ -88,15 +84,23 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
     return (
         <>
             <ModalBody>
-                <form onSubmit={(e) => e.preventDefault()}>
+                <form
+                    id={FORM_ID}
+                    className="flex flex-col gap-4"
+                    onSubmit={(e) => {
+                        e.preventDefault();
+                        onCreate();
+                    }}
+                >
                     <FormItem label={t('type.name')} required>
                         <Input
                             type="text"
+                            autoFocus
                             value={payload.name || ''}
                             onChange={(value) => setPayloadProp('name', value)}
                         />
                     </FormItem>
-                    <FormItem label={t('type.description')} className="mt-2">
+                    <FormItem label={t('type.description')}>
                         <Textarea
                             value={payload.description || ''}
                             onChange={(ev) => setPayloadProp('description', ev.target.value)}
@@ -104,7 +108,6 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
                     </FormItem>
                     <FormItem
                         label={t('store.dynamicCollection')}
-                        className="mt-2"
                         direction="row"
                         description={t('store.dynamicCollectionDescription')}
                     >
@@ -116,7 +119,6 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
                     {!payload.dynamic && (
                         <FormItem
                             label={t('store.allowedContentTypes')}
-                            className="mt-4"
                             description={t('store.allowedContentTypesOptionalDescription')}
                         >
                             <SelectContentType
@@ -136,7 +138,7 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
                             />
                         </FormItem>
                     )}
-                    <FormItem label={t('store.contentType')} className="mt-2" description={t('store.typeDescription')}>
+                    <FormItem label={t('store.contentType')} description={t('store.typeDescription')}>
                         <SelectContentType
                             defaultValue={payload.type || null}
                             onChange={(v) => {
@@ -149,10 +151,18 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
                             isClearable
                         />
                     </FormItem>
+                    {failed && (
+                        <p role="alert" className="text-sm text-destructive">
+                            {t('store.failedToCreateCollection')}
+                        </p>
+                    )}
                 </form>
             </ModalBody>
             <ModalFooter>
-                <Button isDisabled={isProcessing} onClick={onCreate}>
+                <Button variant="outline" onClick={onClose} disabled={isProcessing}>
+                    {t('modal.cancel')}
+                </Button>
+                <Button type="submit" form={FORM_ID} isDisabled={!canCreate} isLoading={isProcessing}>
                     {t('store.createCollection')}
                 </Button>
             </ModalFooter>
@@ -160,16 +170,24 @@ export function CreateCollectionForm({ onClose, redirect = true, onAddToCollecti
     );
 }
 
+/** Ties the footer's submit button to the form, which it sits outside of. */
+const FORM_ID = 'create-collection-form';
+
 interface CreateCollectionModalProps {
     isOpen: boolean;
     onClose: () => void;
+    /**
+     * The collection was created from somewhere that goes on with it (adding objects to it): it is given here, and the
+     * page stays. Without it, the new collection's page opens.
+     */
+    onCreated?: (collectionId: string) => void;
 }
-export function CreateCollectionModal({ isOpen, onClose }: CreateCollectionModalProps) {
+export function CreateCollectionModal({ isOpen, onClose, onCreated }: CreateCollectionModalProps) {
     const { t } = useUITranslation();
     return (
         <Modal onClose={onClose} isOpen={isOpen}>
             <ModalTitle>{t('store.createACollection')}</ModalTitle>
-            <CreateCollectionForm onClose={onClose} />
+            <CreateCollectionForm onClose={onClose} redirect={!onCreated} onAddToCollection={onCreated} />
         </Modal>
     );
 }

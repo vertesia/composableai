@@ -21,18 +21,16 @@ a[title]:hover::before {
     min-width: 80px;
     max-width: 200px;
     padding: 6px 8px;
-    background-color: color-mix(in srgb, var(--popover) 95%, transparent);
-    color: var(--popover-foreground);
+    background-color: color-mix(in oklab, var(--tooltips) 90%, transparent);
+    color: var(--tooltips-foreground);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 400;
     text-align: center;
     line-height: 1.4;
-    border-radius: 4px;
+    border-radius: 0.25rem;
     white-space: nowrap;
     z-index: 1000;
     pointer-events: none;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
-    border: 1px solid var(--border);
 }
 
 /* Arrow for the tooltip */
@@ -46,6 +44,6 @@ a[title]:hover::after {
     transform: translateX(-50%);
     border-width: 6px;
     border-style: solid;
-    border-color: transparent transparent var(--popover) transparent; /* Arrow pointing down */
+    border-color: transparent transparent var(--tooltips) transparent; /* Arrow pointing down */
     z-index: 1000;
 }
