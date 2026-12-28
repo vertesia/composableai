@@ -147,6 +147,38 @@ describe('LiveMessageStreams', () => {
         expect(texts(streams)).toEqual([['text', 'Hello']]);
     });
 
+    describe('when the reasoning of an answer is stored before the answer', () => {
+        const answerReasoning = toAgentMessage({
+            t: AgentMessageType.THOUGHT,
+            m: 'let me think',
+            d: { display_role: 'reasoning', reasoning_streaming_id: 's1' },
+        });
+
+        it('keeps the streamed answer, and drops the reasoning', () => {
+            const streams = apply(reasoning('let me think', 0), answer('Hello', 1, true));
+
+            expect(streams.apply(answerReasoning)).toBe(true);
+            expect(texts(streams)).toEqual([['text', 'Hello']]);
+            streams.apply(stored(AgentMessageType.ANSWER));
+            expect(streams.streams.size).toBe(0);
+        });
+
+        it('keeps the text of a server that does not type its chunks', () => {
+            const streams = apply(chunk('Hel', {}), chunk('lo', {}, true));
+
+            expect(streams.apply(answerReasoning)).toBe(false);
+            expect(texts(streams)).toEqual([[undefined, 'Hello']]);
+            streams.apply(stored(AgentMessageType.ANSWER));
+            expect(streams.streams.size).toBe(0);
+        });
+
+        it('takes the answer, but not the reasoning, delivered after it', () => {
+            const streams = apply(reasoning('let me ', 0), answerReasoning, reasoning('think', 1), answer('Hello', 2));
+
+            expect(texts(streams)).toEqual([['text', 'Hello']]);
+        });
+    });
+
     it('does not bring back a discarded attempt', () => {
         const streams = apply(chunk('', { is_discarded: true }, true), answer('late', 1));
 

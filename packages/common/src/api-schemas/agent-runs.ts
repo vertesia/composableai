@@ -1686,6 +1686,13 @@ export const AgentMessageDetailsSchema = z
             }),
         streaming_id: z.string().optional(),
         streaming_id_scope: z.enum(['workflow_run', 'workstream']).optional(),
+        reasoning_streaming_id: z
+            .string()
+            .meta({
+                description:
+                    'On the stored reasoning of an answer: the streaming_id its chunks had. It replaces only the `reasoning` parts of that stream, whose text stays until the answer itself is stored.',
+            })
+            .optional(),
         chunk_index: z
             .number()
             .meta({

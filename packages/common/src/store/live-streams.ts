@@ -128,6 +128,8 @@ export class LiveMessageStreams {
 
     private applyStored(message: AgentMessage): boolean {
         const details = message.details;
+        const reasoningStreamingId = stringDetail(details, 'reasoning_streaming_id');
+        if (reasoningStreamingId) return this.dropStoredReasoning(reasoningStreamingId);
         const streamingId = scopedStreamingId(details);
         const activityId = stringDetail(details, 'activity_id');
         const isReasoning = details?.display_role === 'reasoning';
@@ -151,5 +153,20 @@ export class LiveMessageStreams {
             changed = true;
         }
         return changed;
+    }
+
+    /**
+     * Drops the reasoning of the stream whose answer is not stored yet, and keeps everything else. A stream without
+     * part types also keeps its text, which may hold the answer: the stored answer replaces it.
+     */
+    private dropStoredReasoning(streamingId: string): boolean {
+        this.reasoningStored.add(streamingId);
+        const stream = this.live.get(streamingId);
+        if (!stream) return false;
+        const rest = stream.parts.filter((part) => part.type !== 'reasoning');
+        if (rest.length === stream.parts.length) return false;
+        if (rest.length > 0) this.live.set(streamingId, { ...stream, parts: rest });
+        else this.live.delete(streamingId);
+        return true;
     }
 }
