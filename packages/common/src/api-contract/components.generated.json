@@ -34920,16 +34920,6 @@
   "ContentQueryPayload": {
     "type": "object",
     "properties": {
-      "sql": {
-        "type": "string",
-        "deprecated": true,
-        "description": "Deprecated. SQL query against the project index (`FROM content`). Prefer `dsl`."
-      },
-      "esql": {
-        "type": "string",
-        "deprecated": true,
-        "description": "Deprecated. ES|QL query against the project index (`FROM content`). Prefer `dsl`."
-      },
       "dsl": {
         "type": "object",
         "properties": {
@@ -34984,114 +34974,20 @@
         "additionalProperties": false,
         "description": "Elasticsearch Query DSL subset supporting `query`, `aggs`, `size`, `from`, `sort`, and `_source`."
       },
-      "format": {
-        "type": "string",
-        "enum": [
-          "json",
-          "csv",
-          "table"
-        ],
-        "deprecated": true,
-        "description": "Deprecated and ignored by the server."
-      },
       "collection_id": {
         "type": "string",
         "description": "Optional collection ID to restrict a DSL query to the collection members (static or dynamic)."
       },
       "all_revisions": {
         "type": "boolean",
-        "description": "Include superseded document revisions across all query modes. Defaults to false (head revisions only)."
+        "description": "Include superseded document revisions. Defaults to false (head revisions only)."
       }
     },
-    "additionalProperties": false,
-    "allOf": [
-      {
-        "if": {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "sql"
-                ],
-                "properties": {
-                  "sql": {
-                    "minLength": 1
-                  }
-                }
-              },
-              {
-                "required": [
-                  "esql"
-                ],
-                "properties": {
-                  "esql": {
-                    "minLength": 1
-                  }
-                }
-              }
-            ]
-          }
-        },
-        "then": {
-          "required": [
-            "dsl"
-          ]
-        }
-      },
-      {
-        "if": {
-          "required": [
-            "sql"
-          ],
-          "properties": {
-            "sql": {
-              "minLength": 1
-            }
-          }
-        },
-        "then": {
-          "not": {
-            "anyOf": [
-              {
-                "required": [
-                  "esql"
-                ],
-                "properties": {
-                  "esql": {
-                    "minLength": 1
-                  }
-                }
-              },
-              {
-                "required": [
-                  "dsl"
-                ]
-              }
-            ]
-          }
-        }
-      },
-      {
-        "if": {
-          "required": [
-            "esql"
-          ],
-          "properties": {
-            "esql": {
-              "minLength": 1
-            }
-          }
-        },
-        "then": {
-          "not": {
-            "required": [
-              "dsl"
-            ]
-          }
-        }
-      }
+    "required": [
+      "dsl"
     ],
-    "description": "Query the project content index. Provide `dsl` (recommended Elasticsearch Query DSL subset), or the deprecated `sql` or `esql` string. Exactly one of `dsl`, `sql`, or `esql` must be provided; an empty `sql` or `esql` counts as absent."
+    "additionalProperties": false,
+    "description": "Query the project content index using Vertesia Elasticsearch Query DSL (`dsl`)."
   },
   "ContentQueryResult": {
     "type": "object",
@@ -35099,36 +34995,8 @@
       "type": {
         "type": "string",
         "enum": [
-          "sql",
-          "esql",
           "dsl"
         ]
-      },
-      "columns": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            },
-            "type": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name",
-            "type"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "rows": {
-        "type": "array",
-        "items": {
-          "type": "array",
-          "items": {}
-        }
       },
       "hits": {
         "type": "array",
@@ -35157,15 +35025,6 @@
       "aggregations": {
         "type": "object",
         "additionalProperties": true
-      },
-      "cursor": {
-        "type": "string",
-        "deprecated": true,
-        "description": "Deprecated. No longer populated; check `truncated` instead."
-      },
-      "truncated": {
-        "type": "boolean",
-        "description": "True when the backend truncated tabular results before returning (for example SQL fetch_size or ES|QL is_partial)."
       },
       "took": {
         "type": "number"
@@ -62408,6 +62267,14 @@
           "size_bytes": {
             "type": "number",
             "description": "Index size in bytes"
+          },
+          "field_count": {
+            "type": "number",
+            "description": "Number of mapped fields currently defined in the index"
+          },
+          "field_limit": {
+            "type": "number",
+            "description": "Configured Elasticsearch total_fields limit for the index"
           }
         },
         "required": [
