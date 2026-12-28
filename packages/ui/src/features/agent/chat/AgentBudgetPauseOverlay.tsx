@@ -19,6 +19,7 @@ export interface AgentBudgetRequestContext {
     /** Returns false on failure or when disabled, already submitting, or awaiting server acknowledgement. */
     allocateBudget: (additionalTokens: number) => Promise<boolean>;
     stop?: () => void;
+    /** The reader cannot add budget to the run, or not now: `allocateBudget` does nothing. */
     disabled: boolean;
     isSubmitting: boolean;
     /** Allocation or application callback failure. Custom renderers own how this is displayed. */
@@ -38,7 +39,7 @@ interface AgentBudgetPauseOverlayProps extends AgentBudgetRequestOverrides {
     pause: BudgetPause;
     /** Ends the paused task; absent when the viewer cannot control the run. */
     onStop?: () => void;
-    /** The viewer cannot control the run: they are told that it is paused, and offered no amount. */
+    /** The viewer cannot add budget: they are told that the run is paused, and offered no amount. */
     readOnly?: boolean;
     disabled?: boolean;
 }
@@ -67,23 +68,24 @@ export function AgentBudgetPauseOverlay({
     const active = useRef(false);
     const dollarExhausted =
         pause.limitUsd !== undefined && (pause.reportedUsd ?? 0) + (pause.estimatedUsd ?? 0) >= pause.limitUsd;
-    // An amount computed from a limit the reader does not see would mean nothing.
+    // The server hides the amounts from a reader who cannot add budget. One computed without them would mean nothing.
     const canAdd = !readOnly && !pause.amountsHidden;
+    const allocationDisabled = disabled || !canAdd;
     const dollarBudget = dollarExhausted || pause.amountsHidden;
     const suggestedUsd = Math.max(1, Math.ceil((pause.limitUsd ?? 0) / 2));
     const suggested = dollarExhausted ? suggestedUsd : suggestedBudgetAllocation(pause);
     const overridden = Boolean(onBudgetRequest || renderBudgetRequest);
 
     useEffect(() => {
-        active.current = !disabled;
+        active.current = !allocationDisabled;
         return () => {
             active.current = false;
         };
-    }, [disabled]);
+    }, [allocationDisabled]);
 
     const allocate = useCallback(
         async (amount: number, currency: 'tokens' | 'usd' = 'tokens') => {
-            if (disabled || !active.current || allocationPending.current) return false;
+            if (allocationDisabled || !active.current || allocationPending.current) return false;
             if (
                 !Number.isFinite(amount) ||
                 amount <= 0 ||
@@ -124,7 +126,7 @@ export function AgentBudgetPauseOverlay({
                 return false;
             }
         },
-        [agentRunId, client, disabled, overridden, t, toast],
+        [agentRunId, client, allocationDisabled, overridden, t, toast],
     );
 
     const request = useMemo<AgentBudgetRequestContext>(
@@ -138,15 +140,15 @@ export function AgentBudgetPauseOverlay({
             }),
             allocateBudget: allocate,
             stop: disabled ? undefined : onStop,
-            disabled,
+            disabled: allocationDisabled,
             isSubmitting,
             error,
         }),
-        [agentRunId, pause, suggestedUsd, allocate, disabled, onStop, isSubmitting, error],
+        [agentRunId, pause, suggestedUsd, allocate, disabled, allocationDisabled, onStop, isSubmitting, error],
     );
 
     useEffect(() => {
-        if (!onBudgetRequest || disabled || callbackInvoked.current) return;
+        if (!onBudgetRequest || allocationDisabled || callbackInvoked.current) return;
         callbackInvoked.current = true;
         // Invoke outside render and catch both synchronous throws and rejected promises.
         void Promise.resolve()
@@ -156,7 +158,7 @@ export function AgentBudgetPauseOverlay({
             .catch((cause: unknown) => {
                 if (active.current) setError(cause);
             });
-    }, [disabled, onBudgetRequest, request]);
+    }, [allocationDisabled, onBudgetRequest, request]);
 
     if (overridden) return renderBudgetRequest?.(request) ?? null;
 

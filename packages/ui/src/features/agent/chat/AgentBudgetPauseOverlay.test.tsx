@@ -161,6 +161,32 @@ describe('budget request overrides', () => {
         expect(context?.error).toBeUndefined();
     });
 
+    it.each([
+        ['the amounts are hidden', { pause: { amountsHidden: true, limitTokens: 1000 } }],
+        ['the viewer cannot add budget', { readOnly: true, pause: { limitTokens: 1000 } }],
+    ])('asks the application for no budget when %s', async (_case, override) => {
+        const { props, allocateBudget } = setup();
+        const onBudgetRequest = vi.fn();
+        let context: AgentBudgetRequestContext | undefined;
+        render(
+            <AgentBudgetPauseOverlay
+                {...props}
+                {...override}
+                onBudgetRequest={onBudgetRequest}
+                renderBudgetRequest={(request) => {
+                    context = request;
+                    return null;
+                }}
+            />,
+        );
+        await act(async () => {
+            expect(await context?.allocateBudget(100_000)).toBe(false);
+        });
+        expect(context?.disabled).toBe(true);
+        expect(onBudgetRequest).not.toHaveBeenCalled();
+        expect(allocateBudget).not.toHaveBeenCalled();
+    });
+
     it('blocks retained actions after controls become disabled', async () => {
         const { props, allocateBudget } = setup();
         let context: AgentBudgetRequestContext | undefined;

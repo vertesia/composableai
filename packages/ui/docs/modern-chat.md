@@ -6,7 +6,8 @@ Guidance for applications embedding `ModernAgentConversation` from `@vertesia/ui
 
 `ModernAgentConversation` accepts `onBudgetRequest` for application policy and
 `renderBudgetRequest` for application UI. Either prop suppresses the default token prompt
-and budget status text. With neither prop, the existing prompt is used.
+and budget status text. With neither prop, the existing prompt is used. When the composer is
+hidden (`hideMessageInput`), that prompt only says that the run is paused, without controls.
 
 ```tsx
 <ModernAgentConversation
@@ -19,12 +20,14 @@ and budget status text. With neither prop, the existing prompt is used.
 
 The callback runs once per pause while the conversation is mounted and controls are enabled,
 including when `hideMessageInput` is set. It does not run during historical playback or for
-terminal runs. Remounting the entire conversation can notify again; applications with billing
+terminal runs, or for a reader who cannot add budget: one without the `workflow_run` permission,
+or one from whom the server hides the dollar amounts (`pause.amountsHidden`). Remounting the entire conversation can notify again; applications with billing
 or external side effects should deduplicate using `agentRunId` and `pause.requestId`.
 
 `renderBudgetRequest` receives an `AgentBudgetRequestContext` with `pause` usage details,
 `suggestedTokens`, `allocateBudget(additionalTokens)`, optional `stop()`, `disabled`,
-`isSubmitting`, and `error`. Return application JSX or `null`. A callback without a renderer
+`isSubmitting`, and `error`. For a reader who cannot add budget, `disabled` is true and
+`allocateBudget` does nothing. Return application JSX or `null`. A callback without a renderer
 shows no budget UI. Use a component inside the renderer if your custom UI needs React hooks.
 
 Allocation returns `true` when accepted, or `false` on failure, invalid amounts, disabled

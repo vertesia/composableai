@@ -1800,7 +1800,9 @@ function ModernAgentConversationInner({
         Boolean(budgetPause) &&
         !isFailed &&
         !isViewingPlaybackHistory &&
-        (hasBudgetOverride || (shouldRenderMessageInputArea && (showInput || canContinueConversation)));
+        (hasBudgetOverride || !shouldRenderMessageInputArea || showInput || canContinueConversation);
+    // A host that hides the composer chose a read-only view: it shows that the run is paused, without controls.
+    const isBudgetPauseActionable = hasBudgetOverride || shouldRenderMessageInputArea;
     const shouldRenderLiveMessageInputArea = shouldRenderMessageInputArea && !isViewingPlaybackHistory;
     const contextWindowUsage = useMemo(() => toContextWindowUsage(messages), [messages]);
     // The run is still "alive" while it waits for user input (idle on ask_user), so keep the
@@ -2876,9 +2878,10 @@ function ModernAgentConversationInner({
                     client={client}
                     agentRunId={agentRunId}
                     pause={budgetPause}
-                    onStop={allowWorkflowControl ? handleStopWorkflow : undefined}
-                    readOnly={!allowWorkflowControl}
-                    disabled={!isPlaybackLive || !allowWorkflowControl}
+                    onStop={isBudgetPauseActionable && allowWorkflowControl ? handleStopWorkflow : undefined}
+                    // Adding budget needs workflow_run on the server, as sending a message does.
+                    readOnly={!isBudgetPauseActionable || !canSignalRun}
+                    disabled={!isPlaybackLive}
                 />
             ) : isViewingPlaybackHistory && playbackActiveWorkstreams.length > 0 ? (
                 <div className="shrink-0 pb-safe-area">
