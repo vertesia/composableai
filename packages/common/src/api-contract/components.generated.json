@@ -39592,8 +39592,21 @@
           "workstream"
         ]
       },
+      "reasoning_streaming_id": {
+        "type": "string",
+        "description": "On the stored reasoning of an answer: the streaming_id its chunks had. It replaces only the `reasoning` parts of that stream, whose text stays until the answer itself is stored."
+      },
       "chunk_index": {
-        "type": "number"
+        "type": "number",
+        "description": "On a streaming chunk: its position among the chunks of its streaming_id, from 0. A chunk at or below the last position received was already delivered."
+      },
+      "part_id": {
+        "type": "string",
+        "description": "On a streaming chunk: the part of the generated message it extends, unique within its streaming_id. Absent from servers that do not separate the parts."
+      },
+      "part_type": {
+        "type": "string",
+        "description": "On a streaming chunk: what its part holds. `text` is the answer, `reasoning` is what the model thinks before or between it. Ignore a part whose type you do not know."
       },
       "is_final": {
         "type": "boolean"
@@ -39812,8 +39825,21 @@
           "workstream"
         ]
       },
+      "reasoning_streaming_id": {
+        "type": "string",
+        "description": "On the stored reasoning of an answer: the streaming_id its chunks had. It replaces only the `reasoning` parts of that stream, whose text stays until the answer itself is stored."
+      },
       "chunk_index": {
-        "type": "number"
+        "type": "number",
+        "description": "On a streaming chunk: its position among the chunks of its streaming_id, from 0. A chunk at or below the last position received was already delivered."
+      },
+      "part_id": {
+        "type": "string",
+        "description": "On a streaming chunk: the part of the generated message it extends, unique within its streaming_id. Absent from servers that do not separate the parts."
+      },
+      "part_type": {
+        "type": "string",
+        "description": "On a streaming chunk: what its part holds. `text` is the answer, `reasoning` is what the model thinks before or between it. Ignore a part whose type you do not know."
       },
       "is_final": {
         "type": "boolean"

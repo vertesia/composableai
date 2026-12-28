@@ -9285,7 +9285,10 @@ export type PostAgentRunUpdateDetails = {
     reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    reasoning_streaming_id?: string | undefined;
     chunk_index?: number | undefined;
+    part_id?: string | undefined;
+    part_type?: string | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
@@ -11920,7 +11923,10 @@ export type AgentMessageDetails = {
     reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    reasoning_streaming_id?: string | undefined;
     chunk_index?: number | undefined;
+    part_id?: string | undefined;
+    part_type?: string | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
