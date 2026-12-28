@@ -24,7 +24,8 @@ const MAIN_COLUMN_MIN_REM = 16;
  * the message is centred on the width in view (`DataTableMessageRow`).
  *
  * Laid out from its header (`table-layout: fixed`): each header sets its column's width by what it holds,
- * the main column (`fill`) takes the rest, and no row loaded or sorted can move the columns.
+ * the main column (`fill`) takes the rest, or at most its `percent` of the table, and no row loaded or sorted can move
+ * the columns.
  *
  * Replaces `Table` / `THead` / `TBody` / `TR`, which style their cells from the root and cannot be
  * mixed with these parts.
@@ -40,9 +41,16 @@ export function DataTable({ children }: DataTableProps) {
         if (!table) return;
         const fit = () => {
             const heads = Array.from(table.querySelectorAll<HTMLElement>(':scope > thead > tr > th'));
-            if (!heads.some((head) => head.dataset.fill !== undefined)) {
+            const main = heads.find((head) => head.dataset.fill !== undefined);
+            if (!main) {
                 table.style.minWidth = '';
                 return;
+            }
+            if (main.dataset.percent) {
+                // At its full share, the main column is wide enough, and the others may be wider than their set
+                // widths: only when they squeeze it below its share do they measure what they need.
+                table.style.minWidth = '';
+                if (main.offsetWidth >= Math.floor((table.offsetWidth * Number(main.dataset.percent)) / 100)) return;
             }
             const setWidths = heads
                 .filter((head) => head.dataset.fill === undefined)
