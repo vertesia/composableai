@@ -115,7 +115,7 @@ export function isUserStoppedMessage(message: AgentMessage): boolean {
 export const formatRelative = (ts: number | string) =>
     typeof ts === 'number' ? dayjs(ts).fromNow() : dayjs(new Date(ts)).fromNow();
 
-function getTimestampMs(timestamp: number | string): number {
+export function getTimestampMs(timestamp: number | string): number {
     return typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
 }
 
@@ -324,7 +324,12 @@ export type MessageGroup =
  * Streaming message data structure
  */
 export interface StreamingData {
+    /** What the model wrote for the user. Without typed chunks, its reasoning is mixed in. */
     text: string;
+    /** The model's reasoning, when the server separates it from the text. */
+    reasoning?: string;
+    /** The server types its chunks: `text` never holds reasoning. */
+    isTyped?: boolean;
     workstreamId?: string;
     isComplete?: boolean;
     startTimestamp: number;
@@ -355,6 +360,11 @@ function getMessageComparableText(message: AgentMessage): string | undefined {
     return normalizeComparableText(message.message);
 }
 
+/** Whether a stored message holds the reasoning of the model, which is never part of its answer. */
+export function isReasoningMessage(message: AgentMessage): boolean {
+    return message.type === AgentMessageType.THOUGHT && message.details?.display_role === 'reasoning';
+}
+
 export function isStreamReplacedByMessage(streaming: StreamingData, messages: AgentMessage[]): boolean {
     const streamingText = normalizeComparableText(streaming.text);
     if (!streamingText) return false;
@@ -365,6 +375,7 @@ export function isStreamReplacedByMessage(streaming: StreamingData, messages: Ag
         const messageTimestamp = getTimestampMs(message.timestamp);
         if (messageTimestamp < streaming.startTimestamp) return false;
         if (getWorkstreamId(message) !== streamWorkstreamId) return false;
+        if (streaming.isTyped && isReasoningMessage(message)) return false;
 
         const messageStreamingId =
             typeof message.details?.streaming_id === 'string' ? message.details.streaming_id : undefined;
@@ -464,6 +475,7 @@ export type RenderableGroup =
           type: 'streaming';
           streamingId: string;
           text: string;
+          reasoning?: string;
           workstreamId?: string;
           startTimestamp: number;
           isComplete?: boolean;
@@ -628,7 +640,7 @@ export function groupMessagesWithStreaming(
         // standalone so MessageItem / AllMessagesMixed can route them correctly.
         if (message.type === AgentMessageType.REQUEST_INPUT || message.type === AgentMessageType.BATCH_PROGRESS) {
             standaloneMessages.push(message);
-        } else if (isToolPreambleMessage(message)) {
+        } else if (isToolPreambleMessage(message) || isReasoningMessage(message)) {
             standaloneMessages.push(message);
         } else if (activityGroupId) {
             if (!activityGroups.has(activityGroupId)) {
@@ -721,7 +733,7 @@ export function groupMessagesWithStreaming(
     // Add streaming messages (filter by workstream if specified)
     streamingMessages.forEach((data, streamingId) => {
         // Skip empty streaming messages
-        if (!data.text) return;
+        if (!data.text && !data.reasoning) return;
         if (isStreamReplacedByMessage(data, messages)) return;
 
         if (!isStreamingDataVisibleInWorkstream(data, activeWorkstream)) return;
@@ -775,6 +787,7 @@ export function groupMessagesWithStreaming(
                 type: 'streaming',
                 streamingId: item.streamingId,
                 text: item.data.text,
+                reasoning: item.data.reasoning,
                 workstreamId: item.data.workstreamId,
                 startTimestamp: item.data.startTimestamp,
                 isComplete: item.data.isComplete,

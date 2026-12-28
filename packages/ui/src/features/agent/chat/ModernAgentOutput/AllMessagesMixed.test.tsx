@@ -3228,3 +3228,76 @@ describe('AllMessagesMixed — answer feedback', () => {
         expect(screen.queryByRole('button', { name: /Rate this answer/ })).toBeNull();
     });
 });
+
+describe('AllMessagesMixed model reasoning', () => {
+    beforeEach(() => {
+        Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    const question = makeMessage({ timestamp: 1000, type: AgentMessageType.QUESTION, message: 'Which one?' });
+    const reasoning = makeMessage({
+        timestamp: 2000,
+        message: 'Compare both options',
+        details: { display_role: 'reasoning', streamed: true, activity_group_id: 'group-1' },
+    });
+    const tool = makeMessage({
+        timestamp: 2100,
+        message: 'Searching the archive',
+        details: { tool: 'search_documents', tool_status: 'completed', activity_group_id: 'group-1' },
+    });
+    const answer = makeMessage({ timestamp: 3000, type: AgentMessageType.ANSWER, message: 'The first one' });
+    const live = (data: Partial<StreamingData>) =>
+        new Map<string, StreamingData>([['stream-1', { text: '', isTyped: true, startTimestamp: 1500, ...data }]]);
+
+    it.each([
+        ['summary', (messages: AgentMessage[]) => renderSummary(messages, true)],
+        ['details', (messages: AgentMessage[]) => renderStacked(messages)],
+    ])('collapses stored reasoning in the %s view', (_view, renderView) => {
+        renderView([question, reasoning, answer]);
+
+        expect(screen.getByText('The first one')).toBeTruthy();
+        expect(screen.queryByText('Compare both options')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Thinking' }));
+        expect(screen.getByText('Compare both options')).toBeTruthy();
+    });
+
+    it('keeps reasoning apart from the tool call of its turn', () => {
+        renderSummary([question, reasoning, tool]);
+
+        expect(within(screen.getByTestId('thinking-block')).queryByText('Searching the archive')).toBeNull();
+        expect(screen.queryByText('Compare both options')).toBeNull();
+    });
+
+    it('shows live reasoning until the answer starts, then the answer alone', () => {
+        const { rerenderSummary } = renderSummary([question], false, live({ reasoning: 'Compare both options' }));
+        expect(screen.getByRole('button', { name: 'Thinking...' })).toBeTruthy();
+        expect(screen.getByText('Compare both options')).toBeTruthy();
+
+        rerenderSummary([question], false, live({ reasoning: 'Compare both options', text: 'The first' }));
+
+        expect(screen.getByText('The first')).toBeTruthy();
+        expect(screen.queryByText('Compare both options')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Thinking' })).toBeTruthy();
+    });
+
+    it('leaves the reasoning the user opened open once it is stored', () => {
+        const streaming = live({ reasoning: 'Compare both options', text: 'The first' });
+        const { rerenderSummary } = renderSummary([question], false, streaming);
+        fireEvent.click(screen.getByRole('button', { name: 'Thinking' }));
+
+        rerenderSummary([
+            question,
+            { ...reasoning, details: { ...reasoning.details, streaming_id: 'stream-1' } },
+            answer,
+        ]);
+
+        expect(screen.getByText('The first one')).toBeTruthy();
+        expect(screen.getByText('Compare both options')).toBeTruthy();
+    });
+
+    it('shows live reasoning in the details view', () => {
+        renderStacked([question], false, { streamingMessages: live({ reasoning: 'Compare both options' }) });
+
+        expect(screen.getByText('Compare both options')).toBeTruthy();
+    });
+});

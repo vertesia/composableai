@@ -283,6 +283,7 @@
     "agent.taskProgress": "Progreso de tareas",
     "agent.tasksCompleted": "{{completed}}/{{total}} completadas",
     "agent.thinking": "Pensando...",
+    "agent.thinkingTitle": "Razonamiento",
     "agent.terminated": "Interrumpido",
     "agent.timeout": "Tiempo agotado",
     "agent.toggleRightSidebar": "Alternar panel lateral",

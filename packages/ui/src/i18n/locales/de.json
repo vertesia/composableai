@@ -281,6 +281,7 @@
     "agent.taskProgress": "Aufgabenfortschritt",
     "agent.tasksCompleted": "{{completed}}/{{total}} abgeschlossen",
     "agent.thinking": "Denke nach...",
+    "agent.thinkingTitle": "Überlegungen",
     "agent.terminated": "Erzwungen beendet",
     "agent.timeout": "Zeitüberschreitung",
     "agent.toggleRightSidebar": "Rechte Seitenleiste umschalten",

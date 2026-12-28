@@ -2101,3 +2101,94 @@ describe('insertMessageInTimeline', () => {
         expect(timeline.map((m) => m.seq)).toEqual([1, 2]);
     });
 });
+
+describe('ModernAgentOutput utils - model reasoning', () => {
+    const question = makeMessage({ timestamp: 1000, type: AgentMessageType.QUESTION, message: 'Which one?' });
+    const reasoning = makeMessage({
+        timestamp: 2000,
+        message: 'Compare both options',
+        details: {
+            display_role: 'reasoning',
+            streamed: true,
+            streaming_id: 'stream-1',
+            streaming_id_scope: 'workflow_run',
+            activity_group_id: 'group-1',
+        },
+    });
+    const tool = makeMessage({
+        timestamp: 2100,
+        message: 'Searching',
+        details: { tool: 'search_documents', tool_status: 'completed', activity_group_id: 'group-1' },
+    });
+    const answer = makeMessage({ timestamp: 3000, type: AgentMessageType.ANSWER, message: 'The first one' });
+    const itemTypes = (messages: AgentMessage[], isCompleted = true) =>
+        buildSummaryConversationItems(messages, isCompleted).map((item) =>
+            item.type === 'work' ? item.messages.map((message) => message.message) : item.message.message,
+        );
+
+    it('shows the reasoning of a turn without tools as its own item above the answer', () => {
+        expect(itemTypes([question, reasoning, answer])).toEqual([
+            'Which one?',
+            'Compare both options',
+            'The first one',
+        ]);
+    });
+
+    it('keeps the reasoning of a turn with tools in its work', () => {
+        expect(itemTypes([question, reasoning, tool, answer])).toEqual([
+            'Which one?',
+            ['Compare both options', 'Searching'],
+            'The first one',
+        ]);
+    });
+
+    it('still shows the prose of the last tool call when reasoning precedes the empty answer', () => {
+        const preamble = makeMessage({
+            timestamp: 2050,
+            message: 'All done: the first one.',
+            details: { display_role: 'tool_preamble', tools: ['update_plan'], tool_iteration: 1 },
+        });
+        const plan = makeMessage({
+            timestamp: 2060,
+            message: 'Plan updated',
+            details: { tool: 'update_plan', tool_status: 'completed', tool_iteration: 1 },
+        });
+        const emptyAnswer = makeMessage({ timestamp: 3000, type: AgentMessageType.ANSWER, message: '' });
+
+        expect(itemTypes([question, preamble, plan, { ...reasoning, timestamp: 2500 }, emptyAnswer]).at(-1)).toBe(
+            'All done: the first one.',
+        );
+    });
+
+    it('shows activity while only reasoning has arrived', () => {
+        const items = buildSummaryConversationItems([question, reasoning], false);
+        expect(shouldShowSummaryActivityFallback(items, true, false)).toBe(true);
+    });
+
+    it('does not let stored reasoning hide the text of a stream that separates them', () => {
+        const stream = {
+            text: 'The first',
+            startTimestamp: 1500,
+            streamingId: 'stream-1',
+        };
+        expect(isStreamReplacedByMessage({ ...stream, isTyped: true }, [reasoning])).toBe(false);
+        expect(isStreamReplacedByMessage(stream, [reasoning])).toBe(true);
+    });
+
+    it('turns the live reasoning of a stream into a message of its own', () => {
+        const streams = new Map([
+            ['stream-1', { text: 'The first one', reasoning: 'Compare', isTyped: true, startTimestamp: 1500 }],
+        ]);
+
+        expect(buildSummaryDisplayMessages([question], streams).map((m) => [m.type, m.message])).toEqual([
+            [AgentMessageType.QUESTION, 'Which one?'],
+            [AgentMessageType.THOUGHT, 'Compare'],
+            [AgentMessageType.ANSWER, 'The first one'],
+        ]);
+    });
+
+    it('keeps reasoning out of the tool groups of the details view', () => {
+        const groups = groupMessagesWithStreaming([question, reasoning, tool], new Map());
+        expect(groups.map((group) => group.type)).toEqual(['single', 'single', 'tool_group']);
+    });
+});

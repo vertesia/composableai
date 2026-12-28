@@ -281,6 +281,7 @@
     "agent.taskProgress": "작업 진행률",
     "agent.tasksCompleted": "{{completed}}/{{total}} 완료",
     "agent.thinking": "생각 중...",
+    "agent.thinkingTitle": "사고 과정",
     "agent.terminated": "강제 종료됨",
     "agent.timeout": "시간 초과",
     "agent.toggleRightSidebar": "오른쪽 사이드바 전환",

@@ -354,6 +354,7 @@
     "agent.taskProgress": "Task Progress",
     "agent.tasksCompleted": "{{completed}}/{{total}} completed",
     "agent.thinking": "Thinking...",
+    "agent.thinkingTitle": "Thinking",
     "agent.terminated": "Terminated",
     "agent.timeout": "Timed out",
     "agent.toggleRightSidebar": "Toggle right sidebar",
