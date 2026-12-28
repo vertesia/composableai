@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import React from 'react';
@@ -235,5 +235,119 @@ describe('the arguments of a call', () => {
         expect(screen.getAllByText(/legal/).length).toBeGreaterThan(0);
         expect(screen.queryByText(/finance/)).toBeNull();
         expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    // The messages of a real run: the answer that edits the call comes between the start and the end of that call, and
+    // does not carry the decision.
+    it('are those of the edited call, when the answer that edits it is in the conversation', () => {
+        const shell = {
+            tool: 'execute_shell',
+            tool_run_id: 'shell-1',
+            tool_use_id: 'shell-1',
+            tool_iteration: 1,
+            activity_group_id: 'activity-group-1',
+        };
+        const message = (
+            timestamp: number,
+            type: AgentMessageType,
+            text: string,
+            details: Record<string, unknown>,
+        ): AgentMessage => ({
+            timestamp,
+            workflow_run_id: 'run-1',
+            type,
+            message: text,
+            workstream_id: 'main',
+            details,
+        });
+        renderSliding([
+            call(1_000, '', {
+                ...shell,
+                tool_status: 'running',
+                tool_event: 'started',
+                input: { command: 'pnpm test' },
+            }),
+            message(1_100, AgentMessageType.REQUEST_INPUT, 'Approve Execute Shell: pnpm test?', {
+                event_class: 'user_content',
+                request_id: 'shell-1',
+                outcome: 'interrupted',
+                tool_approval: {
+                    tool_name: 'execute_shell',
+                    approval_key: 'execute_shell:command:pnpm test#1',
+                    input: { command: 'pnpm test' },
+                    supports_edit: true,
+                },
+            }),
+            message(1_200, AgentMessageType.QUESTION, 'Run this action with my edited arguments.', {
+                event_class: 'user_content',
+                ack: 'msg-shell-1',
+                request_input_response: { request_id: 'shell-1' },
+            }),
+            message(1_300, AgentMessageType.UPDATE, 'Approved Execute Shell.', {
+                event_class: 'activity',
+                event: {
+                    type: 'approval.decided',
+                    request_id: 'shell-1',
+                    tool_use_id: 'shell-1',
+                    origin: 'user_allowed',
+                    edit: { accepted: true, changed_keys: ['command'], added_keys: [], removed_keys: [] },
+                    outcome: 'allowed',
+                    scope: 'once',
+                },
+            }),
+            call(1_400, '', {
+                ...shell,
+                ...done,
+                approval_origin: 'user_allowed',
+                approval_decision: 'edited',
+                approval_edit: { changed_keys: ['command'], added_keys: [], removed_keys: [] },
+                input: { command: 'pnpm lint' },
+            }),
+        ]);
+
+        // One work group, with one row: both throw when there are two.
+        fireEvent.click(screen.getByRole('button', { name: /Execute Shell/ }));
+        expect(screen.getByText(/pnpm lint/)).not.toBeNull();
+        expect(screen.queryByText(/pnpm test/)).toBeNull();
+    });
+
+    it('stay with each of two calls that end together without a text', () => {
+        const batch = (id: string) => ({ tool: 'batch_execute', tool_run_id: id, tool_use_id: id });
+        renderSliding([
+            call(1_000, '', {
+                ...batch('call-1'),
+                tool_status: 'running',
+                tool_event: 'started',
+                input: { row: 'one' },
+            }),
+            call(1_001, '', {
+                ...batch('call-2'),
+                tool_status: 'running',
+                tool_event: 'started',
+                input: { row: 'two' },
+            }),
+            call(1_500, '', { ...batch('call-1'), ...done }),
+            call(1_600, '', { ...batch('call-2'), ...done }),
+        ]);
+
+        const rows = screen.getAllByRole('button', { name: /Batch Execute/ });
+        expect(rows).toHaveLength(2);
+        for (const row of rows) fireEvent.click(row);
+        expect(screen.getByText(/"one"/)).not.toBeNull();
+        expect(screen.getByText(/"two"/)).not.toBeNull();
+        // Both ended: the row of a call whose end was dropped has no end time.
+        expect(screen.getAllByText('Ended')).toHaveLength(2);
+    });
+
+    it('are shown and copied whole in the sliding view', async () => {
+        const writeText = vi.fn(async () => undefined);
+        vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+        renderCall('sliding', done, { input: { body: `${'a'.repeat(5_000)}END` } });
+        openRow('sliding');
+
+        expect(screen.getByText(/aEND/)).not.toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /copy/i }));
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining('aEND')));
+        vi.unstubAllGlobals();
     });
 });

@@ -346,6 +346,32 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
     return true;
 }
 
+/**
+ * Takes the earlier messages of a call out of the work before the user's answer, when that answer edited the call: the
+ * work after it shows the call once, with the arguments it ran with.
+ */
+function takeEditedCallMessages(message: AgentMessage, items: SummaryConversationItem[]): AgentMessage[] {
+    const toolRunId = message.details?.tool_run_id;
+    if (message.details?.approval_decision !== 'edited' || !toolRunId) return [];
+    const isSameCall = (other: AgentMessage) => other.details?.tool_run_id === toolRunId;
+
+    const index = items.findLastIndex((item) => item.type === 'work' && item.messages.some(isSameCall));
+    const item = items[index];
+    if (item?.type !== 'work') return [];
+    const otherMessages = item.messages.filter((other) => !isSameCall(other));
+    if (otherMessages.length === 0) {
+        items.splice(index, 1);
+    } else {
+        items[index] = {
+            ...item,
+            messages: otherMessages,
+            status: getSummaryWorkStatus(otherMessages, item.isActive),
+            startTimestamp: otherMessages[0].timestamp,
+        };
+    }
+    return item.messages.filter(isSameCall);
+}
+
 export function buildSummaryConversationItems(
     messages: AgentMessage[],
     isCompleted: boolean,
@@ -445,7 +471,7 @@ export function buildSummaryConversationItems(
                 }
             }
 
-            pendingWork.push(message);
+            pendingWork = [...takeEditedCallMessages(message, items), ...pendingWork, message];
             continue;
         }
 

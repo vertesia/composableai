@@ -1270,8 +1270,10 @@ function getPreviousRenderableGroupTimestamp(
     return undefined;
 }
 
-function formatToolSectionValue(value: unknown): string {
+function formatToolSectionValue({ key, value }: SummaryToolDetailSection): string {
     const text = stringifyRequestValue(value).trim();
+    // The server bounds the arguments, and says so when it shortened them.
+    if (key === 'input') return text;
     return text.length > 2400 ? `${text.slice(0, 2400)}\n...` : text;
 }
 
@@ -1551,7 +1553,10 @@ function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetai
     mergeSummaryToolMessages(messages).forEach((message, index) => {
         const item = buildSummaryToolDetailItem(message, index);
         if (!item) return;
-        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
+        // Each call that shows its arguments keeps its row: calls with the same title can have other arguments.
+        const hasArguments = item.inputTruncated || item.sections.some((section) => section.key === 'input');
+        const callId = hasArguments ? item.toolUseId : undefined;
+        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}:${callId ?? ''}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);
@@ -1676,7 +1681,7 @@ function ToolDetailSection({ section }: { section: SummaryToolDetailSection }) {
                         : 'bg-mixer-muted/10 text-foreground/75',
                 )}
             >
-                {formatToolSectionValue(value)}
+                {formatToolSectionValue(section)}
             </pre>
         );
 
@@ -1712,7 +1717,7 @@ function formatToolDetailCopyText(item: SummaryToolDetailItem): string {
     }
 
     for (const section of item.sections) {
-        parts.push(`${section.label}\n${formatToolSectionValue(section.value)}`);
+        parts.push(`${section.label}\n${formatToolSectionValue(section)}`);
     }
 
     return parts.filter(Boolean).join('\n\n');
@@ -3455,8 +3460,10 @@ const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, curren
     if (previous.type !== current.type) return false;
     if (previous.message !== current.message) return false;
 
-    const prevDetails = previous.details as { tool_status?: string } | undefined;
-    const currDetails = current.details as { tool_status?: string } | undefined;
+    const prevDetails = previous.details as { tool_status?: string; tool_run_id?: string } | undefined;
+    const currDetails = current.details as { tool_status?: string; tool_run_id?: string } | undefined;
+    // The ends of two calls, not one end sent twice.
+    if (prevDetails?.tool_run_id !== currDetails?.tool_run_id) return false;
     if (prevDetails?.tool_status !== 'completed' || currDetails?.tool_status !== 'completed') return false;
 
     const prevTs = typeof previous.timestamp === 'number' ? previous.timestamp : new Date(previous.timestamp).getTime();
