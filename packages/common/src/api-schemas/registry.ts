@@ -513,6 +513,7 @@ import {
 import { emitJsonSchema } from './emit-json-schema.js';
 import {
     EnableEnvironmentModelPayloadSchema,
+    EnvironmentSpendLimitModeSchema,
     EnvironmentSpendLimitPayloadSchema,
     EnvironmentSpendLimitReasonSchema,
     EnvironmentSpendStatusSchema,
@@ -1276,6 +1277,7 @@ const ENVIRONMENT_SCHEMAS = {
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayloadSchema,
     EnableEnvironmentModelPayload: EnableEnvironmentModelPayloadSchema,
     ListEnvironmentsQuery: ListEnvironmentsQuerySchema,
+    EnvironmentSpendLimitMode: EnvironmentSpendLimitModeSchema,
     EnvironmentSpendLimitPayload: EnvironmentSpendLimitPayloadSchema,
     EnvironmentSpendLimitReason: EnvironmentSpendLimitReasonSchema,
     EnvironmentVertesiaSpendLimit: EnvironmentVertesiaSpendLimitSchema,
