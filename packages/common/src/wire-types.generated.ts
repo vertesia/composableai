@@ -7220,6 +7220,7 @@ export type RegisterPendingAskRequest = {
     timeoutHours?: number | undefined;
     userChannels: UserChannel[];
     taskFields?: TaskField[] | undefined;
+    responseSchema?: JSONSchema | undefined;
     requestId?: string | undefined;
 };
 export type RegisterPendingAskResponse = {
@@ -7230,6 +7231,12 @@ export type RegisterPendingAskResponse = {
 };
 export type ResolvePendingAskRequest = {
     response: string;
+    action?: ResponseAction | undefined;
+    content?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
     delivery?: PendingAskDelivery | undefined;
 };
 export type ResolvePendingAskResponse = {
@@ -8391,6 +8398,8 @@ export type ResourceRef = {
     tags?: string[] | undefined;
     endpoint?: string | undefined;
 };
+/** What a person does with a question: answers it, or says they will not. */
+export type ResponseAction = 'accept' | 'decline';
 /**
  * Kind of object a ResourceSet's `resource_props` matches at query time. Used
  * in `AceConditions.scope` (validated at runtime against this list) and as
@@ -11494,6 +11503,7 @@ export type Task = {
     status: DurableTaskStatus;
     assignee?: string | undefined;
     fields: TaskField[];
+    response_schema?: JSONSchema | undefined;
     result?:
         | {
               [k: string]: unknown;
@@ -11527,6 +11537,7 @@ export type CompleteTaskPayload = {
     result: {
         [k: string]: unknown;
     };
+    action?: 'accept' | 'decline' | undefined;
 };
 export type ListTasksQuery = {
     status?: DurableTaskStatus | DurableTaskStatus[] | undefined;
@@ -15585,6 +15596,7 @@ export interface ApiComponentTypes {
     ForwardEmailResponse: ForwardEmailResponse;
     PendingAskStatus: PendingAskStatus;
     PendingAskDelivery: PendingAskDelivery;
+    ResponseAction: ResponseAction;
     PendingAskData: PendingAskData;
     RegisterPendingAskRequest: RegisterPendingAskRequest;
     RegisterPendingAskResponse: RegisterPendingAskResponse;

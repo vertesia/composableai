@@ -34722,6 +34722,14 @@
     ],
     "description": "What the server does with the response. `deliver` sends it to the waiting agent, which then records the resolution itself. `already_delivered` states that the agent has the response, so the server records the resolution and closes the task that backs the question. When omitted, the server only records the resolution: the agent keeps waiting and the task stays open."
   },
+  "ResponseAction": {
+    "type": "string",
+    "enum": [
+      "accept",
+      "decline"
+    ],
+    "description": "Whether the person answered the question or refused to."
+  },
   "PendingAskData": {
     "type": "object",
     "properties": {
@@ -34832,6 +34840,10 @@
           "$ref": "#/components/schemas/TaskField"
         }
       },
+      "responseSchema": {
+        "$ref": "#/components/schemas/JSONSchema",
+        "description": "The form that describes the answer: a JSON Schema for one flat object, with the keywords of an MCP elicitation form. Each property is a string (`minLength`, `maxLength`, `format` of email, uri, date or date-time), a number or integer (`minimum`, `maximum`), a boolean, one choice (`enum`, or `oneOf` of `{const, title}`) or several (an array whose `items` have `enum` or `anyOf`, with `minItems` and `maxItems`). Any other keyword is refused."
+      },
       "requestId": {
         "type": "string"
       }
@@ -34870,7 +34882,16 @@
     "type": "object",
     "properties": {
       "response": {
-        "type": "string"
+        "type": "string",
+        "description": "The answer as text. With `content` or a declined question it can be empty: the server then writes the text itself."
+      },
+      "action": {
+        "$ref": "#/components/schemas/ResponseAction"
+      },
+      "content": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The answer as the response schema of the question describes it. Refused for a question without one."
       },
       "delivery": {
         "$ref": "#/components/schemas/PendingAskDelivery"
@@ -36493,6 +36514,10 @@
           "$ref": "#/components/schemas/TaskField"
         }
       },
+      "response_schema": {
+        "$ref": "#/components/schemas/JSONSchema",
+        "description": "The JSON Schema the result must match, for the question of an agent that described its answer. `fields` holds the closest field list, for clients that do not read it."
+      },
       "result": {
         "type": "object",
         "additionalProperties": true
@@ -36846,6 +36871,14 @@
       "result": {
         "type": "object",
         "additionalProperties": true
+      },
+      "action": {
+        "type": "string",
+        "enum": [
+          "accept",
+          "decline"
+        ],
+        "description": "For a task with a `response_schema`: `decline` tells the agent that the person refuses to answer, and `result` is then ignored. Defaults to `accept`."
       }
     },
     "required": [

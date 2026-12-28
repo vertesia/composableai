@@ -1,9 +1,18 @@
+import { JSONSchemaSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
 import { conditional, PageCountSchema } from './schema-primitives.js';
 
 export const CompleteTaskPayloadSchema = z
     .strictObject({
         result: z.looseObject({}),
+        action: z
+            .enum(['accept', 'decline'])
+            .optional()
+            .meta({
+                description:
+                    'For a task with a `response_schema`: `decline` tells the agent that the person refuses to answer, ' +
+                    'and `result` is then ignored. Defaults to `accept`.',
+            }),
     })
     .meta({ id: 'CompleteTaskPayload' });
 
@@ -124,6 +133,11 @@ export const TaskSchema = z
         status: DurableTaskStatusSchema,
         assignee: z.string().optional(),
         fields: z.array(TaskFieldSchema),
+        response_schema: JSONSchemaSchema.optional().meta({
+            description:
+                'The JSON Schema the result must match, for the question of an agent that described its answer. ' +
+                '`fields` holds the closest field list, for clients that do not read it.',
+        }),
         result: z.looseObject({}).optional(),
         source: TaskSourceSchema,
         due_at: z.string().meta({ format: 'date-time' }).optional(),
