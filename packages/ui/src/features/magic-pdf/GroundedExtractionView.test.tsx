@@ -44,11 +44,10 @@ function extraction(extra: Partial<GroundedExtractionFile> = {}): GroundedExtrac
         field('/total', {
             confidence: 0.62,
             provenance: 'ocr',
-            needs_review: true,
             evidence: [{ page: 1, bb_norm: [0.7, 0.4, 0.1, 0.02], excerpt: '$142.50' }],
         }),
         field('/lines/0/sku'),
-        field('/lines/0/price', { confidence: 0.7, needs_review: true }),
+        field('/lines/0/price', { confidence: 0.7, disputed: true }),
     ];
     return {
         version: 2,
@@ -57,9 +56,9 @@ function extraction(extra: Partial<GroundedExtractionFile> = {}): GroundedExtrac
         object_id: 'doc-1',
         run_id: 'run-1',
         generated_at: '2026-12-27T00:00:00Z',
-        confidence_threshold: 0.8,
-        verdict: 'needs_review',
-        review_fields: ['/total', '/lines/0/price'],
+        confidence: 0.89,
+        min_confidence: 0.62,
+        disputed_count: 1,
         pages: { '1': { width: 612, height: 792 } },
         data: {
             vendor: 'Acme Corp',
@@ -109,7 +108,7 @@ describe('GroundedExtractionPanel', () => {
             properties: { ...stored.data, owner: 'Ana' },
             metadata: {
                 size: 12,
-                grounded: { verdict: 'needs_review', review_field_count: 2, model: 'opton-standard' },
+                grounded: { confidence: 0.89, min_confidence: 0.62, disputed_count: 1, model: 'opton-standard' },
             },
         };
         client.files.getDownloadUrl.mockImplementation((path: string) =>
@@ -161,8 +160,8 @@ describe('GroundedExtractionPanel', () => {
             size: 12,
             grounded: expect.objectContaining({
                 model: 'opton-standard',
-                verdict: 'needs_review',
-                review_field_count: 1,
+                min_confidence: 0.99,
+                disputed_count: 1,
             }),
         });
         // A person's edit goes through the same steps as an edit of the properties.
@@ -173,8 +172,8 @@ describe('GroundedExtractionPanel', () => {
             id: 'magic-pdf/doc-1/grounded-extraction.json',
             type: 'application/json',
         });
-        expect(stored).toMatchObject({ data: { total: 150 }, review_fields: ['/lines/0/price'] });
-        expect(stored.fields?.['/total']).toMatchObject({ provenance: 'human_edited', needs_review: false });
+        expect(stored).toMatchObject({ data: { total: 150 }, disputed_count: 1 });
+        expect(stored.fields?.['/total']).toMatchObject({ provenance: 'human_edited', confidence: 1 });
 
         expect(await screen.findByText('150')).not.toBeNull();
         expect(onPropertiesUpdated).toHaveBeenCalled();
@@ -203,29 +202,29 @@ describe('GroundedExtractionPanel', () => {
         expect(client.objects.update).not.toHaveBeenCalled();
     });
 
-    it('accepts the fields to review, and shows every field again once the queue is empty', async () => {
+    it('filters fields below the active UI threshold, accepts them, and adjusts live when switching threshold', async () => {
         await renderReview();
-        fireEvent.click(screen.getByRole('button', { name: 'Needs review (2)', pressed: false }));
+        fireEvent.click(screen.getByRole('button', { name: 'Below 80% (2)', pressed: false }));
         expect(screen.queryByText('Acme Corp')).toBeNull();
         expect(screen.getByText('142.5')).not.toBeNull();
 
         fireEvent.click(within(row('/total')).getByRole('button', { name: 'Accept this value' }));
-        await screen.findByRole('button', { name: 'Needs review (1)', pressed: true });
+        await screen.findByRole('button', { name: 'Below 80% (1)', pressed: true });
         expect(client.objects.update.mock.calls[0][1]).not.toHaveProperty('properties');
 
         fireEvent.click(within(row('/lines/0/price')).getByRole('button', { name: 'Accept this value' }));
         expect(await screen.findByText('Acme Corp')).not.toBeNull();
-        expect(screen.queryByRole('button', { name: /^Needs review/ })).toBeNull();
-        expect(screen.getByText('Good to go')).not.toBeNull();
-        expect(stored).toMatchObject({ verdict: 'good_to_go', review_fields: [] });
-        expect(object.metadata).toMatchObject({ grounded: { verdict: 'good_to_go', review_field_count: 0 } });
+        expect(screen.queryByRole('button', { name: /^Below 80%/ })).toBeNull();
+        expect(screen.getByText('All ≥ 80%')).not.toBeNull();
+        expect(stored).toMatchObject({ min_confidence: 0.99, disputed_count: 0 });
+        expect(object.metadata).toMatchObject({ grounded: { min_confidence: 0.99, disputed_count: 0 } });
     });
 
-    it('opens straight onto the review queue when initialOnlyNeedsReview is true', async () => {
+    it('opens straight onto the flagged filter when initialOnlyNeedsReview is true', async () => {
         renderWithProviders(<GroundedExtractionPanel objectId="doc-1" initialOnlyNeedsReview />);
         await screen.findByText('142.5');
         expect(screen.queryByText('Acme Corp')).toBeNull();
-        expect(screen.getByRole('button', { name: 'Needs review (2)', pressed: true })).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Below 80% (2)', pressed: true })).not.toBeNull();
     });
 
     it('keeps the value shown when the save fails', async () => {
@@ -264,7 +263,7 @@ describe('GroundedExtractionPanel', () => {
         fireEvent.click(vendor);
         expect(active()).toEqual(['20%']);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Next review field' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next flagged' }));
         expect(active()).toEqual(['40%']);
 
         // A click on a box selects that place of the field.

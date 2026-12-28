@@ -158,7 +158,7 @@ export function IntakePolicyForm({
                 title={t('intakePolicy.section.extraction')}
                 description={t('intakePolicy.help.section.extraction')}
             >
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid gap-4 md:grid-cols-2">
                     <TriStateField
                         label={t('intakePolicy.field.enabled')}
                         value={policy.extraction?.enabled}
@@ -170,16 +170,6 @@ export function IntakePolicyForm({
                         description={t('intakePolicy.help.grounding')}
                         value={grounding?.enabled}
                         onChange={(value) => setValue(['extraction', 'grounding', 'enabled'], value)}
-                        readonly={readonly}
-                    />
-                    <NumberField
-                        label={t('intakePolicy.field.confidenceThreshold')}
-                        description={t('intakePolicy.help.confidenceThreshold')}
-                        value={grounding?.confidence_threshold}
-                        min={0}
-                        max={1}
-                        step={0.05}
-                        onChange={(value) => setValue(['extraction', 'grounding', 'confidence_threshold'], value)}
                         readonly={readonly}
                     />
                 </div>

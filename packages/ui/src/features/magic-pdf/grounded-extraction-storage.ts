@@ -49,21 +49,20 @@ export type SaveDecisionResult =
     /** The document's own properties no longer match the extraction at this field. Nothing was saved. */
     | { status: 'conflict' };
 
-/** The verdict in `metadata.grounded`, which lists and filters read, brought up to date with the file. */
+/** Sync factual confidence aggregates in `metadata.grounded` after a human edit/accept. */
 function groundedMetadata(object: ContentObject, extraction: GroundedExtractionFile): JSONObject | undefined {
     const metadata = (object.metadata ?? {}) as JSONObject;
     const { grounded } = metadata;
-    if (!extraction.review_fields || !grounded || typeof grounded !== 'object' || Array.isArray(grounded)) {
+    if (!extraction.fields || !grounded || typeof grounded !== 'object' || Array.isArray(grounded)) {
         return undefined;
     }
     return {
         ...metadata,
         grounded: {
             ...grounded,
-            ...(extraction.verdict ? { verdict: extraction.verdict } : {}),
-            ...(extraction.verdict_reason ? { verdict_reason: extraction.verdict_reason } : {}),
             ...(extraction.confidence !== undefined ? { confidence: extraction.confidence } : {}),
-            review_field_count: extraction.review_fields.length,
+            ...(extraction.min_confidence !== undefined ? { min_confidence: extraction.min_confidence } : {}),
+            disputed_count: extraction.disputed_count ?? 0,
         },
     };
 }
@@ -80,6 +79,7 @@ export async function saveFieldDecision(
     objectId: string,
     shown: GroundedExtractionFile,
     decision: FieldDecision,
+    threshold?: number,
 ): Promise<SaveDecisionResult> {
     const [current, object] = await Promise.all([
         loadGroundedExtraction(client, objectId),
@@ -88,7 +88,7 @@ export async function saveFieldDecision(
     if (!current || current.run_id !== shown.run_id || current.generated_at !== shown.generated_at) {
         return { status: 'replaced', extraction: current };
     }
-    const extraction = applyFieldDecision(current, decision);
+    const extraction = applyFieldDecision(current, decision, threshold);
     if (!extraction) return { status: 'conflict' };
 
     let properties: Record<string, unknown> | undefined;

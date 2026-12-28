@@ -86,7 +86,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                 enabled: true,
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                 },
             },
             default_view: 'pdf',
@@ -107,7 +106,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                     'Extract required fields only. Ignore cover pages, appendices, legal boilerplate, and marketing content.',
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                 },
             },
             rendering_template: '# {{properties.title}}\n\n{{properties.summary}}',
@@ -136,7 +134,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                     'Use visual evidence when layout, charts, diagrams, or slide structure contain material information.',
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                 },
             },
             default_view: 'pdf',
@@ -198,7 +195,6 @@ const INTAKE_EXAMPLES: IntakeExample[] = [
                     'Amounts include currency. Dates use ISO 8601.',
                 grounding: {
                     enabled: true,
-                    confidence_threshold: 0.8,
                     update_properties: true,
                 },
             },
@@ -596,10 +592,7 @@ function IntakeSummary({ policy }: { policy: ContentTypeIntakePolicy }) {
         : policy.opton?.sovereign
           ? t('intakePolicy.field.sovereign')
           : t('intakePolicy.option.inherit');
-    const groundingLabel =
-        grounding?.enabled === true && grounding.confidence_threshold !== undefined
-            ? `${enabledLabel(t, true)} (≥${Math.round(grounding.confidence_threshold * 100)}%)`
-            : enabledLabel(t, grounding?.enabled);
+    const groundingLabel = enabledLabel(t, grounding?.enabled);
     const values = [
         [t('intakePolicy.summary.opton'), optonLabel],
         [t('intakePolicy.summary.mode'), optionLabel(t, policy.mode)],

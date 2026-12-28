@@ -445,8 +445,8 @@ export interface DocumentMetadata extends ContentMetadata {
         conversion_fingerprint?: string;
     };
     /**
-     * Grounded-extraction trust signal + key data. Written by the grounded pipeline
-     * (verdict, confidence, citation counts, review status, source etag, ...) and
+     * Grounded-extraction summary written by the Opton IDP pipeline
+     * (confidence, min_confidence, disputed_count, citation counts, source etag, ...) and
      * queryable for list/filter. Open-ended so more grounded key-data can be stored
      * without a type change.
      */
@@ -456,8 +456,11 @@ export interface DocumentMetadata extends ContentMetadata {
 
 /** Grounded-extraction summary stored on document metadata. Additional keys allowed. */
 interface GroundedMetadata {
+    /** @deprecated No longer written by Opton IDP. Apply review thresholds in UI or downstream processes. */
     verdict?: string;
     confidence?: number;
+    min_confidence?: number;
+    disputed_count?: number;
     citation_count?: number;
     verified_citations?: number;
     reviewed_at?: string;

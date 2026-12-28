@@ -32,9 +32,6 @@ function v2File(
         object_id: 'obj-1',
         run_id: 'run-1',
         generated_at: '2026-12-27T00:00:00Z',
-        confidence_threshold: 0.8,
-        verdict: 'good_to_go',
-        review_fields: [],
         pages: { '1': { width: 612, height: 792 } },
         data,
         fields: Object.fromEntries(fields.map((field) => [field.pointer, field])),
@@ -49,8 +46,6 @@ function v1File(extra: Partial<GroundedExtractionFile> = {}): GroundedExtraction
         object_id: 'obj-1',
         run_id: 'run-1',
         generated_at: '2026-01-01T00:00:00Z',
-        verdict: 'needs_review',
-        verdict_reason: 'The reviewer found missing rows.',
         pages: { '1': { width: 600, height: 800 } },
         data: { total: 100, lines: [{ price: 5 }] },
         citations: [
@@ -126,28 +121,23 @@ describe('confidence', () => {
 describe('buildGroundedViewModel', () => {
     it('reads v2 fields, and counts only the fields that hold a value', () => {
         const model = buildGroundedViewModel(
-            v2File(
-                { vendor: 'Acme', approved: true, notes: null, total: 142.5 },
-                [
-                    record('/vendor', {
-                        confidence: 0.999,
-                        evidence: [
-                            { page: 1, bb_norm: [0.1, 0.2, 0.25, 0.03], excerpt: 'Acme' },
-                            { page: 3, bb_norm: [0.1, 0.5, 0.25, 0.03], excerpt: 'ACME' },
-                        ],
-                    }),
-                    record('/approved', { provenance: 'image_read', reviewed: true }),
-                    record('/notes', { provenance: 'inferred' }),
-                    record('/total', {
-                        confidence: 0.64,
-                        provenance: 'ocr',
-                        disputed: true,
-                        needs_review: true,
-                        evidence: [{ page: 1, bb_norm: [0.7, 0.4, 0.1, 0.02] }],
-                    }),
-                ],
-                { review_fields: ['/total'] },
-            ),
+            v2File({ vendor: 'Acme', approved: true, notes: null, total: 142.5 }, [
+                record('/vendor', {
+                    confidence: 0.999,
+                    evidence: [
+                        { page: 1, bb_norm: [0.1, 0.2, 0.25, 0.03], excerpt: 'Acme' },
+                        { page: 3, bb_norm: [0.1, 0.5, 0.25, 0.03], excerpt: 'ACME' },
+                    ],
+                }),
+                record('/approved', { provenance: 'image_read', reviewed: true }),
+                record('/notes', { provenance: 'inferred', confidence: 0.5 }),
+                record('/total', {
+                    confidence: 0.64,
+                    provenance: 'ocr',
+                    disputed: true,
+                    evidence: [{ page: 1, bb_norm: [0.7, 0.4, 0.1, 0.02] }],
+                }),
+            ]),
         );
 
         expect(model.fields.get('/vendor')).toMatchObject({ provenance: 'exact_text', confidenceTier: 'high' });
@@ -156,30 +146,36 @@ describe('buildGroundedViewModel', () => {
             [3, 1],
         ]);
         expect(model.fields.get('/total')).toMatchObject({ needsReview: true, disputed: true, confidenceTier: 'low' });
+        // Blank optional fields are never flagged even when their confidence is below threshold.
+        expect(model.fields.get('/notes')?.needsReview).toBe(false);
         expect(model.evidenceByPage.get(1)?.map((ev) => ev.pointer)).toEqual(['/vendor', '/total']);
         expect(model.breakdown.groups).toMatchObject({ exactText: 1, ocr: 1, verifierConfirmed: 1, inferred: 0 });
         expect(model.breakdown).toMatchObject({ totalTracked: 3, totalVerified: 3, modelVerified: 1 });
         expect(model.breakdown.reviewFields.map((field) => field.pointer)).toEqual(['/total']);
     });
 
-    it('shows a required field the document did not give as an empty field to review', () => {
-        const model = buildGroundedViewModel(
-            v2File({ vendor: 'Acme' }, [record('/vendor')], {
-                verdict: 'needs_review',
-                review_fields: ['/address/city'],
-            }),
-        );
-        expect(model.displayData).toEqual({ vendor: 'Acme', address: { city: null } });
-        expect(model.fields.get('/address/city')).toMatchObject({ needsReview: true, path: 'address.city' });
-        expect([...model.reviewPointers]).toEqual(['/address', '/address/city']);
+    it('recomputes flagged fields dynamically when the UI threshold changes', () => {
+        const file = v2File({ vendor: 'Acme', total: 142.5, currency: 'USD' }, [
+            record('/vendor', { confidence: 0.97 }),
+            record('/total', { confidence: 0.85 }),
+            record('/currency', { confidence: 0.72 }),
+        ]);
+        expect(buildGroundedViewModel(file, 0.7).breakdown.reviewFields.map((f) => f.pointer)).toEqual([]);
+        expect(buildGroundedViewModel(file, 0.8).breakdown.reviewFields.map((f) => f.pointer)).toEqual(['/currency']);
+        expect(buildGroundedViewModel(file, 0.9).breakdown.reviewFields.map((f) => f.pointer)).toEqual([
+            '/total',
+            '/currency',
+        ]);
     });
 
-    it('keeps a list that needs a review in the queue, with its own pointer', () => {
+    it('flags cross-window conflict paths even when their confidence is high', () => {
         const model = buildGroundedViewModel(
-            v2File({ lines: [{ price: 1 }] }, [record('/lines/0/price')], { review_fields: ['/lines'] }),
+            v2File({ vendor: 'Acme' }, [record('/vendor', { confidence: 0.98 })], {
+                conflict_paths: ['/vendor'],
+            }),
         );
-        expect(model.breakdown.reviewFields.map((field) => field.pointer)).toEqual(['/lines']);
-        expect(model.displayData).toEqual({ lines: [{ price: 1 }] });
+        expect(model.breakdown.reviewFields.map((field) => field.pointer)).toEqual(['/vendor']);
+        expect([...model.reviewPointers]).toEqual(['/vendor']);
     });
 
     it('reads the citations of a v1 file, with its boxes in PDF points', () => {
@@ -252,14 +248,14 @@ describe('parseEditedValue', () => {
 });
 
 describe('applyFieldDecision', () => {
-    const toReview = (pointer: string, confidence = 0.6) =>
-        record(pointer, { confidence, needs_review: true, disputed: true, provenance: 'ocr' });
+    const lowField = (pointer: string, confidence = 0.6) =>
+        record(pointer, { confidence, disputed: true, provenance: 'ocr' });
 
-    it('records the edit, and promotes the verdict once nothing is left to review', () => {
-        const file = v2File({ total: 100, tax: 5 }, [toReview('/total'), toReview('/tax')], {
-            verdict: 'needs_review',
-            review_fields: ['/total', '/tax'],
+    it('records the edit and recomputes factual mean/min confidence and disputed_count', () => {
+        const file = v2File({ total: 100, tax: 5 }, [lowField('/total'), lowField('/tax')], {
             confidence: 0.6,
+            min_confidence: 0.6,
+            disputed_count: 2,
             citations: [
                 { path: 'total', pointer: '/total', page: 1, block_ids: [], verified: false, boxes: [], value: '100' },
             ],
@@ -270,55 +266,37 @@ describe('applyFieldDecision', () => {
         expect(first?.fields?.['/total']).toMatchObject({
             provenance: 'human_edited',
             confidence: 1,
-            needs_review: false,
             disputed: false,
         });
         expect(first?.citations[0]).toMatchObject({ value: '105', verified: true, provenance: 'human_edited' });
-        expect(first).toMatchObject({ verdict: 'needs_review', review_fields: ['/tax'], confidence: 0.8 });
-        expect(first?.verdict_reason).toBe('1 field(s) still need a review.');
+        expect(first).toMatchObject({ confidence: 0.8, min_confidence: 0.6, disputed_count: 1 });
 
         const second = first && applyFieldDecision(first, { pointer: '/tax', accept: true });
         expect(second?.data).toEqual({ total: 105, tax: 5 });
-        expect(second).toMatchObject({ verdict: 'good_to_go', review_fields: [], confidence: 1 });
+        expect(second).toMatchObject({ confidence: 1, min_confidence: 1, disputed_count: 0 });
     });
 
-    it('does not promote a document that was not read to its end', () => {
-        const file = v2File({ total: 100 }, [toReview('/total')], {
-            verdict: 'needs_review',
-            review_fields: ['/total'],
-            pages_failed: 2,
-        });
-        const next = applyFieldDecision(file, { pointer: '/total', accept: true });
-        expect(next).toMatchObject({ verdict: 'needs_review', review_fields: [] });
-        expect(next?.verdict_reason).toBe('2 page(s) failed to read.');
-    });
-
-    it('accepts what still needs a review in a list, and leaves the other fields as they were', () => {
-        const file = v2File({ lines: [{ price: 1, sku: 'a' }] }, [toReview('/lines/0/price'), record('/lines/0/sku')], {
-            verdict: 'needs_review',
-            review_fields: ['/lines', '/lines/0/price'],
-        });
-        const next = applyFieldDecision(file, { pointer: '/lines', accept: true });
-        expect(next).toMatchObject({ verdict: 'good_to_go', review_fields: [] });
+    it('accepts flagged fields inside a list at the active threshold and leaves high-confidence siblings untouched', () => {
+        const file = v2File({ lines: [{ price: 1, sku: 'a' }] }, [lowField('/lines/0/price'), record('/lines/0/sku')]);
+        const next = applyFieldDecision(file, { pointer: '/lines', accept: true }, 0.8);
         expect(next?.fields?.['/lines/0/price'].provenance).toBe('human_edited');
         expect(next?.fields?.['/lines/0/sku'].provenance).toBe('exact_text');
+        expect(next?.disputed_count).toBe(0);
     });
 
-    it('fills a required field the document did not give', () => {
-        const file = v2File({}, [], { verdict: 'needs_review', review_fields: ['/address/city'] });
+    it('fills a missing field and records human_edited provenance', () => {
+        const file = v2File({}, []);
         const next = applyFieldDecision(file, { pointer: '/address/city', value: 'Paris' });
         expect(next?.data).toEqual({ address: { city: 'Paris' } });
         expect(next?.fields?.['/address/city']).toMatchObject({ path: 'address.city', provenance: 'human_edited' });
-        expect(next?.verdict).toBe('good_to_go');
+        expect(next?.min_confidence).toBe(1);
     });
 
-    it('keeps the verdict of a v1 file: it does not say what the verdict rests on', () => {
+    it('updates v1 citation value and provenance without creating v2 fields', () => {
         const next = applyFieldDecision(v1File(), { pointer: '/total', value: 120 });
         expect(next?.data).toMatchObject({ total: 120 });
         expect(next?.citations[0]).toMatchObject({ verified: true, value: '120', provenance: 'human_edited' });
-        expect(next).toMatchObject({ verdict: 'needs_review', verdict_reason: 'The reviewer found missing rows.' });
         expect(next).not.toHaveProperty('fields');
-        expect(next).not.toHaveProperty('review_fields');
     });
 });
 
@@ -352,13 +330,29 @@ describe('propertyPatchForEdit', () => {
 });
 
 describe('groundedSummaryOf', () => {
-    it('reads the verdict from the metadata of the document', () => {
+    it('reads factual confidence summary from metadata.grounded and tolerates legacy objects', () => {
         expect(
             groundedSummaryOf({
-                grounded: { verdict: 'needs_review', verdict_reason: 'Low.', review_field_count: 2 },
+                grounded: {
+                    confidence: 0.94,
+                    min_confidence: 0.72,
+                    disputed_count: 1,
+                    citation_count: 12,
+                    verified_citations: 11,
+                    tier: 'plus',
+                },
             }),
-        ).toEqual({ verdict: 'needs_review', verdictReason: 'Low.', reviewCount: 2 });
-        expect(groundedSummaryOf({ grounded: { verdict: 'good_to_go' } })).toEqual({ verdict: 'good_to_go' });
+        ).toEqual({
+            confidence: 0.94,
+            minConfidence: 0.72,
+            disputedCount: 1,
+            citationCount: 12,
+            verifiedCitations: 11,
+            tier: 'plus',
+        });
+        expect(groundedSummaryOf({ grounded: { verdict: 'good_to_go', confidence: 0.97 } })).toEqual({
+            confidence: 0.97,
+        });
         expect(groundedSummaryOf({ grounded: {} })).toBeUndefined();
         expect(groundedSummaryOf(undefined)).toBeUndefined();
     });
