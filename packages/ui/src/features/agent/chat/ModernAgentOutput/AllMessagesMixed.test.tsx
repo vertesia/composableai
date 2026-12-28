@@ -3306,6 +3306,48 @@ describe('AllMessagesMixed model reasoning', () => {
         expect(screen.getByText('Compare both options')).toBeTruthy();
     });
 
+    it('keeps live reasoning open when the user writes meanwhile, unless they closed it', () => {
+        const followUp = makeMessage({ timestamp: 2500, type: AgentMessageType.QUESTION, message: 'And the price?' });
+        const streaming = live({ reasoning: 'Compare both options' });
+        const { rerenderSummary } = renderSummary([question], false, streaming);
+
+        rerenderSummary([question, followUp], false, streaming);
+
+        expect(screen.getByText('Compare both options')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Thinking...' }));
+        rerenderSummary([question, followUp], false, live({ reasoning: 'Compare both options again' }));
+        expect(screen.getByRole('button', { name: 'Thinking...' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it.each([
+        ['is complete', { isComplete: true }, []],
+        ['has its answer', { text: 'The first' }, []],
+        [
+            'was cut off in a turn that ended',
+            {},
+            [makeMessage({ timestamp: 2200, type: AgentMessageType.IDLE, message: 'Stopped.' })],
+        ],
+    ])('shows no thinking for an older stream that %s', (_state, data, ended) => {
+        const followUp = makeMessage({ timestamp: 2500, type: AgentMessageType.QUESTION, message: 'And the price?' });
+
+        renderSummary([question, ...ended, followUp], false, live({ reasoning: 'Compare both options', ...data }));
+
+        expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('shows the text before a tool call that repeats the reasoning', () => {
+        const preamble = makeMessage({
+            timestamp: 2050,
+            message: reasoning.message,
+            details: { display_role: 'tool_preamble', activity_group_id: 'group-1' },
+        });
+
+        renderSummary([question, reasoning, preamble, tool]);
+
+        expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
+        expect(screen.getAllByText('Compare both options')).toHaveLength(1);
+    });
+
     it('shows live reasoning in the details view', () => {
         renderStacked([question], false, { streamingMessages: live({ reasoning: 'Compare both options' }) });
 

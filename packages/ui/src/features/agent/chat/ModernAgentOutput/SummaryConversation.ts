@@ -8,6 +8,8 @@ import {
 } from '../workstreams.js';
 import { isToolApprovalRequestInput } from './requestInputMessages';
 import {
+    DONE_STATES,
+    getWorkstreamId,
     isReasoningMessage,
     isStreamReplacedByMessage,
     isToolActivityMessage,
@@ -528,6 +530,16 @@ export function buildSummaryDisplayMessages(
     completeStreaming.forEach((data, streamingId) => {
         const reasoning = data.reasoning?.trim();
         if (reasoning) {
+            // The user can write while the model reasons. A stream cut off before its last chunk ended with its turn.
+            const isThinking =
+                !data.text.trim() &&
+                !data.isComplete &&
+                !messages.some(
+                    (message) =>
+                        DONE_STATES.includes(message.type) &&
+                        getTimestampMs(message.timestamp) >= data.startTimestamp &&
+                        getWorkstreamId(message) === (data.workstreamId || 'main'),
+                );
             streamingMessages.push({
                 timestamp: data.startTimestamp,
                 workflow_run_id: workflowRunId,
@@ -539,6 +551,7 @@ export function buildSummaryDisplayMessages(
                     display_role: 'reasoning',
                     source: 'streaming_summary',
                     streamed: true,
+                    is_final: !isThinking,
                     streaming_id: streamingId,
                 },
             });

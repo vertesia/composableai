@@ -635,7 +635,12 @@ const SummaryMessage = React.memo(function SummaryMessage({
     if (isReasoningMessage(message)) {
         return (
             <div className="mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
-                <ThinkingBlock text={content} streamingId={getReasoningStreamingId(message)} artifactRunId={runId} />
+                <ThinkingBlock
+                    text={content}
+                    streamingId={getReasoningStreamingId(message)}
+                    isThinking={message.details?.is_final === false}
+                    artifactRunId={runId}
+                />
             </div>
         );
     }
@@ -934,6 +939,7 @@ interface SummaryToolDetailItem {
     title: string;
     isPreamble?: boolean;
     isReasoning?: boolean;
+    isThinking?: boolean;
     streamingId?: string;
     command?: string;
     text?: string;
@@ -1381,6 +1387,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         title,
         isPreamble,
         isReasoning: isReasoningMessage(message),
+        isThinking: message.details?.is_final === false,
         streamingId: getReasoningStreamingId(message),
         command,
         text: shouldShowText ? normalizedText : undefined,
@@ -1570,7 +1577,7 @@ function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetai
     mergeSummaryToolMessages(messages).forEach((message, index) => {
         const item = buildSummaryToolDetailItem(message, index);
         if (!item) return;
-        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
+        const signature = `${item.kind}:${item.isReasoning}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);
@@ -2007,6 +2014,7 @@ function SummaryToolTimeline({
                             key={item.key}
                             text={item.title}
                             streamingId={item.streamingId}
+                            isThinking={item.isThinking}
                             artifactRunId={artifactRunId}
                         />
                     ) : item.isPreamble || item.kind === 'think' ? (
