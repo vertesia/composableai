@@ -42,10 +42,14 @@ import {
 import { MagicPdfView } from '../../../magic-pdf';
 import {
     GroundedExtractionView,
+    GroundedSummaryLabel,
     useGroundedExtractionAvailable,
-    VerdictLabel,
 } from '../../../magic-pdf/GroundedExtractionView.js';
-import { groundedSummaryOf } from '../../../magic-pdf/grounded-extraction-model.js';
+import {
+    DEFAULT_CONFIDENCE_THRESHOLD,
+    formatConfidencePercent,
+    groundedSummaryOf,
+} from '../../../magic-pdf/grounded-extraction-model.js';
 import { AudioPanel, ImagePanel, VideoPanel } from '../../../media-viewer';
 import { SimplePdfViewer } from '../../../pdf-viewer/SimplePdfViewer.js';
 import { SecureButton } from '../../../permissions/SecureButton.js';
@@ -481,7 +485,15 @@ function PropertiesPanel({
                     <div className="flex items-center gap-2">
                         {groundedSummary && (
                             <VTooltip
-                                description={groundedSummary.verdictReason ?? t('grounded.title')}
+                                description={
+                                    groundedSummary.confidence !== undefined &&
+                                    groundedSummary.minConfidence !== undefined
+                                        ? t('grounded.confidenceBadgeDetails', {
+                                              mean: formatConfidencePercent(groundedSummary.confidence),
+                                              min: formatConfidencePercent(groundedSummary.minConfidence),
+                                          })
+                                        : t('grounded.detailsHint')
+                                }
                                 placement="bottom"
                                 size="xs"
                                 asChild
@@ -492,13 +504,16 @@ function PropertiesPanel({
                                     onClick={() => setGroundedOpen(true)}
                                 >
                                     <Badge
-                                        variant={groundedSummary.verdict === 'needs_review' ? 'attention' : 'success'}
+                                        variant={
+                                            (groundedSummary.disputedCount ?? 0) > 0 ||
+                                            (groundedSummary.minConfidence !== undefined &&
+                                                groundedSummary.minConfidence < DEFAULT_CONFIDENCE_THRESHOLD)
+                                                ? 'attention'
+                                                : 'success'
+                                        }
                                         className="gap-1 text-nowrap"
                                     >
-                                        <VerdictLabel
-                                            verdict={groundedSummary.verdict}
-                                            reviewCount={groundedSummary.reviewCount}
-                                        />
+                                        <GroundedSummaryLabel summary={groundedSummary} />
                                     </Badge>
                                 </button>
                             </VTooltip>
@@ -550,9 +565,6 @@ function PropertiesPanel({
                 <GroundedReview
                     objectId={object.id}
                     canEdit={canEditProperties}
-                    initialOnlyNeedsReview={
-                        groundedSummary?.verdict === 'needs_review' && (groundedSummary.reviewCount ?? 0) > 0
-                    }
                     refetch={refetch}
                     onClose={() => setGroundedOpen(false)}
                 />

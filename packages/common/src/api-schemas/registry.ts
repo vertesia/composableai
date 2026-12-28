@@ -471,7 +471,6 @@ import {
     GroundedExtractionFieldSchema,
     GroundedExtractionRequestSchema,
     GroundedExtractionResultResponseSchema,
-    GroundedExtractionVerdictSchema,
     GroundedFieldEvidenceSchema,
     GroundedFieldProvenanceSchema,
     GroundedVerificationBreakdownSchema,
@@ -1898,7 +1897,6 @@ const BULK_CONTENT_OPERATION_SCHEMAS = {
 const DOCUMENT_PROCESSING_SCHEMAS = {
     GroundedExtractionRequest: GroundedExtractionRequestSchema,
     GroundedVerificationBreakdown: GroundedVerificationBreakdownSchema,
-    GroundedExtractionVerdict: GroundedExtractionVerdictSchema,
     GroundedFieldProvenance: GroundedFieldProvenanceSchema,
     GroundedFieldEvidence: GroundedFieldEvidenceSchema,
     GroundedExtractionField: GroundedExtractionFieldSchema,

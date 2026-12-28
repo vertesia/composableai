@@ -4342,10 +4342,6 @@ interface Checks {
         W.WorkflowDefinitionRef,
         z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowDefinitionRefSchema>
     >;
-    GroundedExtractionVerdict: Same<
-        W.GroundedExtractionVerdict,
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
-    >;
     GroundedFieldProvenance: Same<
         W.GroundedFieldProvenance,
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedFieldProvenanceSchema>
@@ -9144,10 +9140,6 @@ interface Checks {
     'component:GroundedVerificationBreakdown': Same<
         W.ApiComponentTypes['GroundedVerificationBreakdown'],
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedVerificationBreakdownSchema>
-    >;
-    'component:GroundedExtractionVerdict': Same<
-        W.ApiComponentTypes['GroundedExtractionVerdict'],
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
     >;
     'component:GroundedFieldProvenance': Same<
         W.ApiComponentTypes['GroundedFieldProvenance'],
@@ -14251,7 +14243,6 @@ const checks: Checks = {
     DSLRetryPolicy: true,
     ActivityFetchSpec: true,
     WorkflowDefinitionRef: true,
-    GroundedExtractionVerdict: true,
     GroundedFieldProvenance: true,
     GroundedFieldEvidence: true,
     GroundedExtractionField: true,
@@ -15512,7 +15503,6 @@ const checks: Checks = {
     'component:BulkOperationResponse': true,
     'component:GroundedExtractionRequest': true,
     'component:GroundedVerificationBreakdown': true,
-    'component:GroundedExtractionVerdict': true,
     'component:GroundedFieldProvenance': true,
     'component:GroundedFieldEvidence': true,
     'component:GroundedExtractionField': true,
@@ -16500,6 +16490,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3414);
+        expect(Object.keys(checks)).toHaveLength(3412);
     });
 });
