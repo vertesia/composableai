@@ -81,6 +81,8 @@ export interface ResponseContentError {
 
 const ROOT_KEYWORDS = ['type', 'properties', 'required', 'title', 'description', 'additionalProperties', '$schema'];
 const FIELD_KEYWORDS = ['type', 'title', 'description', 'default'];
+/** Names an object treats specially, so that a value under them is dropped on its way to the agent. */
+const RESERVED_FIELD_NAMES = ['__proto__', 'constructor', 'prototype'];
 const TEXT_FORMATS: readonly string[] = ['email', 'uri', 'date', 'date-time'] satisfies ResponseTextFormat[];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -150,6 +152,14 @@ function readOptionalNumber(value: Record<string, unknown>, key: string, path: s
     return undefined;
 }
 
+/** A length or a number of choices. */
+function readOptionalCount(value: Record<string, unknown>, key: string, path: string, fail: Fail): number | undefined {
+    const count = readOptionalNumber(value, key, path, fail);
+    if (count === undefined || (Number.isInteger(count) && count >= 0)) return count;
+    fail(childPath(path, key), 'must be a whole number, 0 or more');
+    return undefined;
+}
+
 function readStringArray(value: Record<string, unknown>, key: string, path: string, fail: Fail): string[] | undefined {
     const items = value[key];
     if (items === undefined) return undefined;
@@ -160,6 +170,10 @@ function readStringArray(value: Record<string, unknown>, key: string, path: stri
 
 function readField(name: string, required: boolean, value: unknown, fail: Fail): ResponseField | undefined {
     const path = `properties.${name}`;
+    if (!name || RESERVED_FIELD_NAMES.includes(name)) {
+        fail(path, 'cannot be the name of a field');
+        return undefined;
+    }
     if (!isRecord(value)) {
         fail(path, 'must be an object');
         return undefined;
@@ -199,24 +213,28 @@ function readFieldType(
             if (format !== undefined && !TEXT_FORMATS.includes(format)) {
                 fail(`${path}.format`, `must be one of ${TEXT_FORMATS.join(', ')}`);
             }
-            return {
-                ...base,
-                kind: 'text',
-                minLength: readOptionalNumber(value, 'minLength', path, fail),
-                maxLength: readOptionalNumber(value, 'maxLength', path, fail),
-                format: format as ResponseTextFormat | undefined,
-            };
+            const minLength = readOptionalCount(value, 'minLength', path, fail);
+            const maxLength = readOptionalCount(value, 'maxLength', path, fail);
+            if (minLength !== undefined && maxLength !== undefined && minLength > maxLength) {
+                fail(`${path}.maxLength`, 'must not be less than minLength');
+            }
+            return { ...base, kind: 'text', minLength, maxLength, format: format as ResponseTextFormat | undefined };
         }
         case 'number':
-        case 'integer':
+        case 'integer': {
             known('minimum', 'maximum');
-            return {
-                ...base,
-                kind: 'number',
-                integer: value.type === 'integer',
-                minimum: readOptionalNumber(value, 'minimum', path, fail),
-                maximum: readOptionalNumber(value, 'maximum', path, fail),
-            };
+            const integer = value.type === 'integer';
+            const minimum = readOptionalNumber(value, 'minimum', path, fail);
+            const maximum = readOptionalNumber(value, 'maximum', path, fail);
+            if (minimum !== undefined && maximum !== undefined) {
+                if (minimum > maximum) {
+                    fail(`${path}.maximum`, 'must not be less than minimum');
+                } else if (integer && Math.ceil(minimum) > maximum) {
+                    fail(`${path}.maximum`, 'must leave a whole number to answer with');
+                }
+            }
+            return { ...base, kind: 'number', integer, minimum, maximum };
+        }
         case 'boolean':
             known();
             return { ...base, kind: 'boolean' };
@@ -231,15 +249,15 @@ function readFieldType(
                 fail(`${path}.items.type`, "must be 'string'");
             }
             const options = readOptions(value.items, 'anyOf', `${path}.items`, fail);
-            return (
-                options && {
-                    ...base,
-                    kind: 'multi_select',
-                    options,
-                    minItems: readOptionalNumber(value, 'minItems', path, fail),
-                    maxItems: readOptionalNumber(value, 'maxItems', path, fail),
-                }
-            );
+            const minItems = readOptionalCount(value, 'minItems', path, fail);
+            const maxItems = readOptionalCount(value, 'maxItems', path, fail);
+            if (minItems !== undefined && maxItems !== undefined && minItems > maxItems) {
+                fail(`${path}.maxItems`, 'must not be less than minItems');
+            }
+            if (options && minItems !== undefined && minItems > options.length) {
+                fail(`${path}.minItems`, 'must not be more than the number of options');
+            }
+            return options && { ...base, kind: 'multi_select', options, minItems, maxItems };
         }
         default:
             fail(`${path}.type`, 'must be one of string, number, integer, boolean, array');
@@ -257,7 +275,10 @@ function readOptions(
     const titled = value[titledKeyword];
     if (titled === undefined) {
         const values = readStringArray(value, 'enum', path, fail);
-        if (values?.length) return values.map((option) => ({ value: option, label: option }));
+        if (values?.length) {
+            rejectDuplicates(values, childPath(path, 'enum'), fail);
+            return values.map((option) => ({ value: option, label: option }));
+        }
         fail(childPath(path, 'enum'), `must list at least one option, or use ${titledKeyword}`);
         return undefined;
     }
@@ -279,7 +300,17 @@ function readOptions(
         rejectUnknownKeywords(option, ['const', 'title'], `${titledPath}.${index}`, fail);
         options.push({ value: option.const, label: option.title });
     });
+    rejectDuplicates(
+        options.map((option) => option.value),
+        titledPath,
+        fail,
+    );
     return options;
+}
+
+function rejectDuplicates(values: string[], path: string, fail: Fail): void {
+    const repeated = values.find((value, index) => values.indexOf(value) !== index);
+    if (repeated !== undefined) fail(path, `lists '${repeated}' more than once`);
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+$/;
@@ -445,11 +476,17 @@ function describeRange(unit: string, minimum: number | undefined, maximum: numbe
     return maximum === undefined ? [] : [`at most ${maximum}${suffix}`];
 }
 
-/** A valid answer as text, for readers that take no structure. An answer to a single field is its value alone. */
+/**
+ * A valid answer as text, for readers that take no structure. An answer to a single field is its value alone, unless
+ * nothing of it would show: a message of only spaces is never sent.
+ */
 export function describeResponseContent(fields: readonly ResponseField[], content: Record<string, unknown>): string {
-    const answered = fields.filter((field) => content[field.name] !== undefined);
+    const answered = fields.filter((field) => Object.hasOwn(content, field.name) && content[field.name] !== undefined);
     if (answered.length === 0) return 'No field was filled in.';
-    if (answered.length === 1 && fields.length === 1) return describeValue(answered[0], content[answered[0].name]);
+    if (fields.length === 1) {
+        const value = describeValue(fields[0], content[fields[0].name]);
+        if (value.trim()) return value;
+    }
     return answered.map((field) => `${fieldLabel(field)}: ${describeValue(field, content[field.name])}`).join('\n');
 }
 
