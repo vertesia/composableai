@@ -34,7 +34,8 @@ const TooltipContent: React.ForwardRefExoticComponent<
                 className={cn(
                     'max-w-[90vw]',
                     // rtl-ok: Radix data-side values are physical popper sides; slide direction follows the side.
-                    'z-50 overflow-hidden rounded-md bg-tooltips border border-border px-3 py-1.5 text-xs animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+                    // A caption on a dark grey, slightly see-through surface: small, light text, no border.
+                    'z-50 overflow-hidden rounded-sm bg-tooltips/90 text-tooltips px-2 py-1 text-xs leading-4 font-normal animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
                     className,
                 )}
                 {...props}
@@ -345,6 +346,8 @@ export function VTooltip({
 
     return (
         <>
+            {/* A tooltip alone does not make its trigger clickable: a trigger of its own (not `asChild`) keeps the
+                cursor around it (a pointer in a clickable row, the arrow elsewhere). */}
             {asChild ? (
                 <Slot
                     ref={triggerRef}
@@ -359,7 +362,7 @@ export function VTooltip({
                 <button
                     ref={triggerRef as React.RefObject<HTMLButtonElement | null>}
                     type="button"
-                    className="cursor-pointer"
+                    className="cursor-[inherit]"
                     data-state={triggerState}
                     aria-label={!ownTriggerHasText && hasStringDescription ? description : undefined}
                     {...triggerHandlers}

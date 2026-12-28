@@ -44,6 +44,7 @@ const PAIRS: Pair[] = [
     { fg: '--info', bg: '--info-background' },
     { fg: '--done', bg: '--done-background' },
     { fg: '--popover-foreground', bg: '--popover' },
+    { fg: '--tooltips-foreground', bg: '--tooltips' },
     { fg: '--card-foreground', bg: '--card' },
     { fg: '--sidebar-foreground', bg: '--sidebar' },
     { fg: '--topnav-foreground', bg: '--topnav-background' },
