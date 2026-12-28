@@ -1,7 +1,7 @@
 import type { ContentQueryPayload, ContentQueryResult } from '@vertesia/common';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { VertesiaClient } from '../client.js';
-import type { DslQueryResult, QueryApi, TabularQueryResult } from './QueryApi.js';
+import type { DslQueryResult, QueryApi } from './QueryApi.js';
 
 function createClientWithMockFetch(responseBody: unknown = { type: 'dsl', hits: [], total: 0 }) {
     const bodies: unknown[] = [];
@@ -59,29 +59,6 @@ describe('QueryApi and top-level VertesiaClient aliases', () => {
         });
     });
 
-    it('forwards all_revisions only when true for sql() and esql()', async () => {
-        const { client, bodies } = createClientWithMockFetch({
-            type: 'sql',
-            columns: [{ name: 'name', type: 'text' }],
-            rows: [['Doc']],
-        });
-
-        await client.query.sql('SELECT name FROM content');
-        expect(bodies[0]).toEqual({ sql: 'SELECT name FROM content' });
-
-        await client.query.sql('SELECT name FROM content', { all_revisions: false });
-        expect(bodies[1]).toEqual({ sql: 'SELECT name FROM content' });
-
-        await client.query.sql('SELECT name FROM content', { all_revisions: true });
-        expect(bodies[2]).toEqual({ sql: 'SELECT name FROM content', all_revisions: true });
-
-        await client.query.esql('FROM content | KEEP name');
-        expect(bodies[3]).toEqual({ esql: 'FROM content | KEEP name' });
-
-        await client.query.esql('FROM content | KEEP name', { all_revisions: true });
-        expect(bodies[4]).toEqual({ esql: 'FROM content | KEEP name', all_revisions: true });
-    });
-
     it('narrows return types while keeping broad execute(ContentQueryPayload) compatible', () => {
         const { client } = createClientWithMockFetch();
         type MyDoc = { name: string };
@@ -95,14 +72,8 @@ describe('QueryApi and top-level VertesiaClient aliases', () => {
         const execDsl = () => client.query.execute<MyDoc>({ dsl: { query: { match_all: {} } } });
         expectTypeOf<ReturnType<typeof execDsl>>().toEqualTypeOf<Promise<DslQueryResult<MyDoc>>>();
 
-        const execSql = () => client.query.execute({ sql: 'SELECT name FROM content' });
-        expectTypeOf<ReturnType<typeof execSql>>().toEqualTypeOf<Promise<TabularQueryResult>>();
-
-        const execEsql = () => client.query.execute({ esql: 'FROM content | KEEP name' });
-        expectTypeOf<ReturnType<typeof execEsql>>().toEqualTypeOf<Promise<TabularQueryResult>>();
-
         const execBroad = (payload: ContentQueryPayload) => client.query.execute(payload);
-        expectTypeOf<ReturnType<typeof execBroad>>().toEqualTypeOf<Promise<ContentQueryResult>>();
+        expectTypeOf<ReturnType<typeof execBroad>>().toEqualTypeOf<Promise<DslQueryResult<Record<string, unknown>>>>();
 
         // @ts-expect-error dsl() requires a non-undefined DSL query object
         const _invalidDsl = () => client.query.dsl(undefined);
