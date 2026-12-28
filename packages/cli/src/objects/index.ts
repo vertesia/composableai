@@ -117,8 +117,9 @@ export function registerObjectsCommand(program: Command) {
         });
     store
         .command('query')
-        .description('Query indexed documents using raw Elasticsearch DSL')
-        .option('--dsl [json]', 'Raw Elasticsearch DSL as a JSON string')
+        .description('Query indexed documents using an Elasticsearch Query DSL subset')
+        .option('--dsl [json]', 'Elasticsearch Query DSL object as a JSON string')
+        .option('--all-revisions', 'Include superseded document revisions (defaults to head revisions only)')
         .option('--json', 'Print raw JSON')
         .action(async (options: Record<string, unknown>) => {
             await queryObjects(program, options);

@@ -2708,10 +2708,17 @@ export type ContentQueryPayload = {
               size?: number | undefined;
               from?: number | undefined;
               sort?: Record<string, unknown>[] | undefined;
+              _source?:
+                  | {
+                        includes?: string[] | undefined;
+                        excludes?: string[] | undefined;
+                    }
+                  | undefined;
           }
         | undefined;
     format?: 'json' | 'csv' | 'table' | undefined;
     collection_id?: string | undefined;
+    all_revisions?: boolean | undefined;
 };
 export type ContentQueryResult = {
     type: 'sql' | 'esql' | 'dsl';
@@ -2732,6 +2739,7 @@ export type ContentQueryResult = {
     total?: number | undefined;
     aggregations?: Record<string, unknown> | undefined;
     cursor?: string | undefined;
+    truncated?: boolean | undefined;
     took?: number | undefined;
 };
 /** A folder of an external content system whose files are synced into the project without copies. */
