@@ -211,3 +211,29 @@ describe('calls of one turn without a progress text', () => {
         expect(screen.getByText('Cancelled: another action was not approved')).not.toBeNull();
     });
 });
+
+describe('the arguments of a call', () => {
+    const NOTE = 'Some arguments are shortened or left out.';
+
+    function openRow(viewMode: AgentConversationViewMode) {
+        fireEvent.click(viewMode === 'sliding' ? getSlidingRow() : screen.getByText('Sending the invoice'));
+    }
+    const getSlidingRow = () => screen.getByRole('button', { name: /Sending the invoice/ });
+    const done = { tool_status: 'completed', tool_event: 'completed' };
+
+    it.each(['sliding', 'stacked'] as const)('says that some are missing, in the %s view', (viewMode) => {
+        renderCall(viewMode, done, { input: { to: 'finance' }, input_truncated: true });
+        openRow(viewMode);
+
+        expect(screen.getByText(NOTE)).not.toBeNull();
+    });
+
+    it.each(['sliding', 'stacked'] as const)('are those of the edited call, in the %s view', (viewMode) => {
+        renderCall(viewMode, { ...done, input: { to: 'legal' } }, { input: { to: 'finance' }, input_truncated: true });
+        openRow(viewMode);
+
+        expect(screen.getAllByText(/legal/).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/finance/)).toBeNull();
+        expect(screen.queryByText(NOTE)).toBeNull();
+    });
+});

@@ -64,6 +64,7 @@ import { withoutRepeatedClosingEvents } from './closingEventRows.js';
 import { LaunchedWorkstreamLink, LaunchedWorkstreamsContext } from './LaunchedWorkstreamLink.js';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
+import { mergeToolCallDetails } from './mergeToolCallDetails';
 import {
     findLatestAnswerMessage,
     getAgentMessageAcknowledgement,
@@ -933,6 +934,7 @@ interface SummaryToolDetailItem {
     /** The agent stopped waiting for the approval of a call, which then ran. */
     approvalReleased: boolean;
     outcomeUnknown: boolean;
+    inputTruncated: boolean;
     resources: AgentResourceReference[];
     workflowRunId?: string;
     sections: SummaryToolDetailSection[];
@@ -1377,6 +1379,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         notRunReason,
         approvalReleased,
         outcomeUnknown: isToolOutcomeUnknown(details),
+        inputTruncated: details.input_truncated === true,
         resources: getResourcesFromMessage(message),
         workflowRunId: message.workflow_run_id,
         sections: getToolDetailSections(message),
@@ -1505,10 +1508,7 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
                 (message.type === AgentMessageType.ERROR || message.type === AgentMessageType.WARNING) &&
                 getMessageText(message),
         );
-        const mergedDetails: Record<string, unknown> = {};
-        for (const message of sortedMessages) {
-            Object.assign(mergedDetails, getDetailsRecord(message));
-        }
+        const mergedDetails = mergeToolCallDetails(sortedMessages);
         if (latestStatusMessage && mergedDetails.error === undefined && mergedDetails.stderr === undefined) {
             mergedDetails.error = getMessageText(latestStatusMessage);
         }
@@ -1750,6 +1750,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
+    const { t } = useUITranslation();
     const commandText = item.kind === 'command' && item.command ? formatToolPrimaryText(item) : undefined;
     const fallbackText = !commandText && item.sections.length === 0 ? item.text : undefined;
     const hasDetailContent = Boolean(commandText || fallbackText || item.sections.length);
@@ -1809,6 +1810,9 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
                         ))}
                     </div>
                 ) : null}
+                {item.inputTruncated ? (
+                    <div className="mt-2 text-xs text-muted">{t('agent.toolArgumentsShortened')}</div>
+                ) : null}
             </div>
             {copyState === 'failed' && hasDetailContent ? (
                 <div className="mt-3 text-xs text-destructive">Copy failed</div>
@@ -1822,7 +1826,7 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
     const isDecision = item.notRunReason !== undefined;
     const isAttention = !isDecision && (item.status === 'error' || item.status === 'warning');
     const hasMetadata = getToolDetailMetadata(item).length > 0;
-    const hasDetails = Boolean(item.command || item.text || item.sections.length || hasMetadata);
+    const hasDetails = Boolean(item.command || item.text || item.sections.length || item.inputTruncated || hasMetadata);
     const hasResources = item.resources.length > 0;
     const [isExpanded, setIsExpanded] = useState(false);
     const iconStatus = isDecision ? undefined : item.status;

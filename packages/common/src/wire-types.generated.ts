@@ -7877,6 +7877,7 @@ export type ProjectConfiguration = {
 };
 export type AgentProjectConfiguration = {
     evaluation_policy?: 'disabled' | 'opt_in' | 'always_on' | undefined;
+    show_tool_arguments?: boolean | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
 };
@@ -9266,6 +9267,8 @@ export type PostAgentRunUpdateDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    input?: unknown | undefined;
+    input_truncated?: boolean | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;
@@ -11899,6 +11902,8 @@ export type AgentMessageDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    input?: unknown | undefined;
+    input_truncated?: boolean | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;

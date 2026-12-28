@@ -313,6 +313,7 @@
     "agent.toolApprovalEdit.response": "請使用我編輯後的參數執行此操作。",
     "agent.toolApprovalEdit.submit": "執行編輯後的呼叫",
     "agent.toolApprovalEdit.title": "編輯參數，然後執行",
+    "agent.toolArgumentsShortened": "部分引數已縮短或省略。",
     "agent.toolOutcome.approvalReleased": "未經詢問即核准",
     "agent.toolOutcome.cancelled": "已取消：另一項動作未獲核准",
     "agent.toolOutcome.declined": "已被使用者拒絕",

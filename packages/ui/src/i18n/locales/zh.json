@@ -313,6 +313,7 @@
     "agent.toolApprovalEdit.response": "请使用我编辑后的参数执行此操作。",
     "agent.toolApprovalEdit.submit": "运行编辑后的调用",
     "agent.toolApprovalEdit.title": "编辑参数，然后运行",
+    "agent.toolArgumentsShortened": "部分参数已缩短或省略。",
     "agent.toolOutcome.approvalReleased": "无需询问即已批准",
     "agent.toolOutcome.cancelled": "已取消：另一项操作未获批准",
     "agent.toolOutcome.declined": "已被用户拒绝",

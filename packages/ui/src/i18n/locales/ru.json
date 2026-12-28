@@ -327,6 +327,7 @@
     "agent.toolApprovalEdit.response": "Выполни это действие с моими изменёнными аргументами.",
     "agent.toolApprovalEdit.submit": "Выполнить изменённый вызов",
     "agent.toolApprovalEdit.title": "Измените аргументы и выполните",
+    "agent.toolArgumentsShortened": "Некоторые аргументы сокращены или пропущены.",
     "agent.toolOutcome.approvalReleased": "Одобрено без запроса",
     "agent.toolOutcome.cancelled": "Отменено: другое действие не было одобрено",
     "agent.toolOutcome.declined": "Отклонено пользователем",

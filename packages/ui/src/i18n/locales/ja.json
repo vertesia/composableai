@@ -313,6 +313,7 @@
     "agent.toolApprovalEdit.response": "編集した引数でこの操作を実行してください。",
     "agent.toolApprovalEdit.submit": "編集した呼び出しを実行",
     "agent.toolApprovalEdit.title": "引数を編集して実行",
+    "agent.toolArgumentsShortened": "一部の引数は短縮または省略されています。",
     "agent.toolOutcome.approvalReleased": "確認なしで承認",
     "agent.toolOutcome.cancelled": "キャンセル: 別の操作が承認されませんでした",
     "agent.toolOutcome.declined": "ユーザーが拒否",

@@ -315,6 +315,7 @@
     "agent.toolApprovalEdit.response": "Exécute cette action avec les arguments que j'ai modifiés.",
     "agent.toolApprovalEdit.submit": "Exécuter l'appel modifié",
     "agent.toolApprovalEdit.title": "Modifier les arguments, puis exécuter",
+    "agent.toolArgumentsShortened": "Certains arguments sont raccourcis ou omis.",
     "agent.toolOutcome.approvalReleased": "Approuvé sans demander",
     "agent.toolOutcome.cancelled": "Annulé : une autre action n'a pas été approuvée",
     "agent.toolOutcome.declined": "Refusé par l'utilisateur",

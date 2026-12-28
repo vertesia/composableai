@@ -313,6 +313,7 @@
     "agent.toolApprovalEdit.response": "편집한 인수로 이 작업을 실행해 주세요.",
     "agent.toolApprovalEdit.submit": "편집한 호출 실행",
     "agent.toolApprovalEdit.title": "인수를 편집한 후 실행",
+    "agent.toolArgumentsShortened": "일부 인수가 줄여지거나 생략되었습니다.",
     "agent.toolOutcome.approvalReleased": "묻지 않고 승인됨",
     "agent.toolOutcome.cancelled": "취소됨: 다른 작업이 승인되지 않음",
     "agent.toolOutcome.declined": "사용자가 거부함",
