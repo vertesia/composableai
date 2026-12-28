@@ -8,6 +8,7 @@ import {
 } from '../workstreams.js';
 import { isToolApprovalRequestInput } from './requestInputMessages';
 import {
+    isReasoningMessage,
     isStreamReplacedByMessage,
     isToolActivityMessage,
     isToolPreambleMessage,
@@ -128,6 +129,7 @@ function filterTransientWorkStatusMessages(
 
 export function isSummaryAssistantProseMessage(message: AgentMessage): boolean {
     if (isWorkstreamInternalResultMessage(message)) return false;
+    if (isReasoningMessage(message)) return false;
 
     const text = getMessageText(message);
     if (!text || isLowSignalSummaryText(text)) return false;
@@ -241,6 +243,7 @@ function isSummaryWorkMessage(message: AgentMessage): boolean {
     if (isToolScopedStatusMessage(message)) return true;
     if (isToolPreambleMessage(message)) return true;
     if (isToolActivityMessage(message)) return true;
+    if (isReasoningMessage(message)) return true;
     if (message.type === AgentMessageType.UPDATE || message.type === AgentMessageType.PLAN) return true;
 
     return message.type === AgentMessageType.THOUGHT && !message.details?.streamed;
@@ -316,7 +319,7 @@ function getFinalToolPreambleProseIndex(messages: AgentMessage[]): number {
  * A run that ends mid-task repeats its last tool preamble instead, which is progress, not a result.
  * Work rows render collapsed, so a preamble counts only for that reason: the text an agent writes
  * with a closing call (CLOSING_TOOLS) is its answer, and it is shown here even when the result
- * repeats it.
+ * repeats it. Reasoning never counts: it is folded away, and a result that repeats it is still the result.
  */
 function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConversationItem[]): boolean {
     if (message.type !== AgentMessageType.COMPLETE) return false;
@@ -332,6 +335,7 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
         if (item.type === 'work') {
             const repeatsProgress = item.messages.some(
                 (work) =>
+                    !isReasoningMessage(work) &&
                     getMessageText(work) === text &&
                     !getPreambleToolNames(work).some((tool) => CLOSING_TOOLS.has(tool)),
             );
@@ -340,10 +344,36 @@ function isUnansweredCompletionResult(message: AgentMessage, items: SummaryConve
             continue;
         }
         if (item.message.type === AgentMessageType.QUESTION) return true;
-        if (getMessageText(item.message) === text) return false;
+        if (!isReasoningMessage(item.message) && getMessageText(item.message) === text) return false;
         if (item.message.type === AgentMessageType.ANSWER && !workedSince) return false;
     }
     return true;
+}
+
+/**
+ * Takes the earlier messages of a call out of the work before the user's answer, when that answer edited the call: the
+ * work after it shows the call once, with the arguments it ran with.
+ */
+function takeEditedCallMessages(message: AgentMessage, items: SummaryConversationItem[]): AgentMessage[] {
+    const toolRunId = message.details?.tool_run_id;
+    if (message.details?.approval_decision !== 'edited' || !toolRunId) return [];
+    const isSameCall = (other: AgentMessage) => other.details?.tool_run_id === toolRunId;
+
+    const index = items.findLastIndex((item) => item.type === 'work' && item.messages.some(isSameCall));
+    const item = items[index];
+    if (item?.type !== 'work') return [];
+    const otherMessages = item.messages.filter((other) => !isSameCall(other));
+    if (otherMessages.length === 0) {
+        items.splice(index, 1);
+    } else {
+        items[index] = {
+            ...item,
+            messages: otherMessages,
+            status: getSummaryWorkStatus(otherMessages, item.isActive),
+            startTimestamp: otherMessages[0].timestamp,
+        };
+    }
+    return item.messages.filter(isSameCall);
 }
 
 export function buildSummaryConversationItems(
@@ -360,6 +390,13 @@ export function buildSummaryConversationItems(
 
         const visibleWork = filterTransientWorkStatusMessages(pendingWork, isActive, latestObservedTimestamp);
         if (visibleWork.length === 0) {
+            pendingWork = [];
+            return;
+        }
+
+        // Reasoning alone is not work to disclose: a turn answered without tools shows it above the answer.
+        if (visibleWork.every(isReasoningMessage)) {
+            items.push(...visibleWork.map((message) => ({ type: 'message' as const, message })));
             pendingWork = [];
             return;
         }
@@ -445,6 +482,8 @@ export function buildSummaryConversationItems(
                 }
             }
 
+            const editedCallMessages = takeEditedCallMessages(message, items);
+            if (editedCallMessages.length > 0) pendingWork = [...editedCallMessages, ...pendingWork];
             pendingWork.push(message);
             continue;
         }
@@ -515,6 +554,24 @@ export function buildSummaryDisplayMessages(
     const streamingMessages: AgentMessage[] = [];
 
     completeStreaming.forEach((data, streamingId) => {
+        const reasoning = data.reasoning?.trim();
+        if (reasoning) {
+            streamingMessages.push({
+                timestamp: data.startTimestamp,
+                workflow_run_id: workflowRunId,
+                type: AgentMessageType.THOUGHT,
+                message: reasoning,
+                workstream_id: data.workstreamId,
+                details: {
+                    activity_id: data.activityId,
+                    display_role: 'reasoning',
+                    source: 'streaming_summary',
+                    streamed: true,
+                    streaming_id: streamingId,
+                },
+            });
+        }
+
         const text = data.text.trim();
         if (!text || isStreamReplacedByMessage(data, messages)) return;
         if (isWorkstreamInternalResultText(text, data.workstreamId)) return;
@@ -595,9 +652,10 @@ export function shouldShowSummaryActivityFallback(
     if (latestItem.type === 'work') return true;
 
     // A user/request message means the client is waiting for the first
-    // persisted activity. Assistant or terminal messages mean the user-visible
-    // result already arrived; a delayed idle marker should not flash activity.
-    return latestItem.message.type === AgentMessageType.QUESTION;
+    // persisted activity, and reasoning that its answer or tool calls are still
+    // to come. Assistant or terminal messages mean the user-visible result
+    // already arrived; a delayed idle marker should not flash activity.
+    return latestItem.message.type === AgentMessageType.QUESTION || isReasoningMessage(latestItem.message);
 }
 
 export function isInitialSummaryActivityFallback(items: SummaryConversationItem[]): boolean {

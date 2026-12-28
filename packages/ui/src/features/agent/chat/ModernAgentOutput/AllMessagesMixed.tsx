@@ -65,6 +65,7 @@ import { withoutRepeatedClosingEvents } from './closingEventRows.js';
 import { LaunchedWorkstreamLink, LaunchedWorkstreamsContext } from './LaunchedWorkstreamLink.js';
 import { getMessageDeliveryStatus, MessageDeliveryStatus } from './MessageDeliveryStatus';
 import MessageItem, { type MessageItemClassNames, type MessageItemProps } from './MessageItem';
+import { mergeToolCallDetails } from './mergeToolCallDetails';
 import {
     findLatestAnswerMessage,
     getAgentMessageAcknowledgement,
@@ -112,6 +113,7 @@ import {
     shouldShowSummaryActivityFallback,
 } from './SummaryConversation';
 import { splitStreamingMarkdownBlocks } from './streamingMarkdownBlocks';
+import { ThinkingBlock, ThinkingChoicesContext } from './ThinkingBlock';
 import ToolCallGroup, { type ToolCallGroupClassNames } from './ToolCallGroup';
 import { getListedToolDetails } from './toolDetailFields.js';
 import {
@@ -124,9 +126,11 @@ import {
 import {
     DONE_STATES,
     filterMessagesForActiveWorkstream,
+    getReasoningStreamingId,
     getWorkstreamId,
     groupMessagesWithStreaming,
     isInProgress,
+    isReasoningMessage,
     isStreamingDataVisibleInWorkstream,
     isToolActivityMessage,
     isToolPreambleMessage,
@@ -633,6 +637,14 @@ const SummaryMessage = React.memo(function SummaryMessage({
         );
     }
 
+    if (isReasoningMessage(message)) {
+        return (
+            <div className="mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
+                <ThinkingBlock text={content} streamingId={getReasoningStreamingId(message)} artifactRunId={runId} />
+            </div>
+        );
+    }
+
     if (hasRequestInputUx(message)) {
         const uxConfig = message.details.ux ?? {};
         const form = requestInputFormFor(
@@ -926,6 +938,8 @@ interface SummaryToolDetailSection {
     label: string;
     value: unknown;
     tone?: 'default' | 'error';
+    /** The arguments of a call as the project shows them. The server bounds them, and says so when it shortened them. */
+    isShownInput?: boolean;
 }
 
 interface SummaryToolDetailItem {
@@ -934,6 +948,8 @@ interface SummaryToolDetailItem {
     label: string;
     title: string;
     isPreamble?: boolean;
+    isReasoning?: boolean;
+    streamingId?: string;
     command?: string;
     text?: string;
     toolName?: string;
@@ -945,6 +961,7 @@ interface SummaryToolDetailItem {
     /** The agent stopped waiting for the approval of a call, which then ran. */
     approvalReleased: boolean;
     outcomeUnknown: boolean;
+    inputTruncated: boolean;
     resources: AgentResourceReference[];
     workflowRunId?: string;
     sections: SummaryToolDetailSection[];
@@ -952,6 +969,7 @@ interface SummaryToolDetailItem {
 
 const SUMMARY_TOOL_STARTED_AT_DETAIL_KEY = '_summary_started_at';
 const SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY = '_summary_finished_at';
+const SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY = '_summary_input_shown';
 const SYNTHETIC_TOOL_APPROVAL_EVENT_SOURCE = 'synthetic_tool_approval_decision';
 
 /** Listed in the stacked view, but not in the details of the summary view, which shows them in its own way. */
@@ -1280,8 +1298,9 @@ function getPreviousRenderableGroupTimestamp(
     return undefined;
 }
 
-function formatToolSectionValue(value: unknown): string {
+function formatToolSectionValue({ value, isShownInput }: SummaryToolDetailSection): string {
     const text = stringifyRequestValue(value).trim();
+    if (isShownInput) return text;
     return text.length > 2400 ? `${text.slice(0, 2400)}\n...` : text;
 }
 
@@ -1326,6 +1345,8 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
 
     addSection('Query', ['query']);
     addSection('Input', ['input', 'params', 'arguments', 'args']);
+    const inputSection = sections.find((section) => section.key === 'input');
+    if (inputSection && details[SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY]) inputSection.isShownInput = true;
     addSection(
         'Output',
         ['output', 'stdout', 'result', 'results', 'content', 'result_summary', 'observation', 'display_message'],
@@ -1336,7 +1357,8 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
     if (targetEntry) consumedKeys.add(targetEntry.key);
 
     const remainingDetails = getRemainingDetailFields(details, consumedKeys);
-    if (sections.length === 0 && remainingDetails) {
+    // Shown arguments do not stand in for what the call did.
+    if (sections.every((section) => section.isShownInput) && remainingDetails) {
         sections.push({ key: 'details', label: 'Details', value: remainingDetails });
     }
 
@@ -1379,6 +1401,8 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         label: getToolDetailLabel(kind),
         title,
         isPreamble,
+        isReasoning: isReasoningMessage(message),
+        streamingId: getReasoningStreamingId(message),
         command,
         text: shouldShowText ? normalizedText : undefined,
         toolName: getUniqueToolName(details),
@@ -1389,6 +1413,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         notRunReason,
         approvalReleased,
         outcomeUnknown: isToolOutcomeUnknown(details),
+        inputTruncated: details.input_truncated === true,
         resources: getResourcesFromMessage(message),
         workflowRunId: message.workflow_run_id,
         sections: getToolDetailSections(message),
@@ -1471,6 +1496,10 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
 
     messages.forEach((message, index) => {
         const details = getDetailsRecord(message);
+        if (isReasoningMessage(message)) {
+            ungrouped.push({ index, message });
+            return;
+        }
         if (isToolPreambleMessage(message)) {
             ungrouped.push({ index, message });
             currentPlanGroupId = undefined;
@@ -1517,10 +1546,7 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
                 (message.type === AgentMessageType.ERROR || message.type === AgentMessageType.WARNING) &&
                 getMessageText(message),
         );
-        const mergedDetails: Record<string, unknown> = {};
-        for (const message of sortedMessages) {
-            Object.assign(mergedDetails, getDetailsRecord(message));
-        }
+        const mergedDetails = mergeToolCallDetails(sortedMessages);
         if (latestStatusMessage && mergedDetails.error === undefined && mergedDetails.stderr === undefined) {
             mergedDetails.error = getMessageText(latestStatusMessage);
         }
@@ -1535,6 +1561,11 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
         if (commandTextMessage && mergedDetails.command === undefined) {
             mergedDetails.command = getMessageText(commandTextMessage);
         }
+        // An approval message (`approval_request`) carries its arguments whatever the project shows, and unbounded.
+        mergedDetails[SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY] = sortedMessages.some(
+            ({ details }) =>
+                details?.input !== undefined && details.input === mergedDetails.input && !details.approval_request,
+        );
         mergedDetails[SUMMARY_TOOL_STARTED_AT_DETAIL_KEY] = sortedMessages[0]?.timestamp;
         mergedDetails[SUMMARY_TOOL_FINISHED_AT_DETAIL_KEY] = sortedMessages[sortedMessages.length - 1]?.timestamp;
         const messageToHuman =
@@ -1563,7 +1594,10 @@ function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetai
     mergeSummaryToolMessages(messages).forEach((message, index) => {
         const item = buildSummaryToolDetailItem(message, index);
         if (!item) return;
-        const signature = `${item.kind}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}`;
+        // Each call that shows its arguments keeps its row: calls with the same title can have other arguments.
+        const hasArguments = item.inputTruncated || item.sections.some((section) => section.isShownInput);
+        const callId = hasArguments ? item.toolUseId : undefined;
+        const signature = `${item.kind}:${item.isReasoning}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}:${callId ?? ''}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);
@@ -1688,7 +1722,7 @@ function ToolDetailSection({ section }: { section: SummaryToolDetailSection }) {
                         : 'bg-mixer-muted/10 text-foreground/75',
                 )}
             >
-                {formatToolSectionValue(value)}
+                {formatToolSectionValue(section)}
             </pre>
         );
 
@@ -1724,7 +1758,7 @@ function formatToolDetailCopyText(item: SummaryToolDetailItem): string {
     }
 
     for (const section of item.sections) {
-        parts.push(`${section.label}\n${formatToolSectionValue(section.value)}`);
+        parts.push(`${section.label}\n${formatToolSectionValue(section)}`);
     }
 
     return parts.filter(Boolean).join('\n\n');
@@ -1762,6 +1796,7 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
+    const { t } = useUITranslation();
     const commandText = item.kind === 'command' && item.command ? formatToolPrimaryText(item) : undefined;
     const fallbackText = !commandText && item.sections.length === 0 ? item.text : undefined;
     const hasDetailContent = Boolean(commandText || fallbackText || item.sections.length);
@@ -1821,6 +1856,9 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
                         ))}
                     </div>
                 ) : null}
+                {item.inputTruncated ? (
+                    <div className="mt-2 text-xs text-muted">{t('agent.toolArgumentsShortened')}</div>
+                ) : null}
             </div>
             {copyState === 'failed' && hasDetailContent ? (
                 <div className="mt-3 text-xs text-destructive">Copy failed</div>
@@ -1834,7 +1872,7 @@ function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
     const isDecision = item.notRunReason !== undefined;
     const isAttention = !isDecision && (item.status === 'error' || item.status === 'warning');
     const hasMetadata = getToolDetailMetadata(item).length > 0;
-    const hasDetails = Boolean(item.command || item.text || item.sections.length || hasMetadata);
+    const hasDetails = Boolean(item.command || item.text || item.sections.length || item.inputTruncated || hasMetadata);
     const hasResources = item.resources.length > 0;
     const [isExpanded, setIsExpanded] = useState(false);
     const iconStatus = isDecision ? undefined : item.status;
@@ -1995,7 +2033,14 @@ function SummaryToolTimeline({
         <div className="mt-3">
             <div className="space-y-3">
                 {items.map((item) =>
-                    item.isPreamble || item.kind === 'think' ? (
+                    item.isReasoning ? (
+                        <ThinkingBlock
+                            key={item.key}
+                            text={item.title}
+                            streamingId={item.streamingId}
+                            artifactRunId={artifactRunId}
+                        />
+                    ) : item.isPreamble || item.kind === 'think' ? (
                         <SummaryThoughtProseItem
                             key={item.key}
                             item={item}
@@ -2017,23 +2062,39 @@ const EMPTY_STREAMING_MAP = new Map<string, StreamingData>();
 
 const SummaryStreamingMessage = React.memo(function SummaryStreamingMessage({
     text,
+    reasoning,
+    streamingId,
+    isComplete,
     artifactRunId,
     workstreamId,
 }: {
     text: string;
+    reasoning?: string;
+    streamingId: string;
+    isComplete?: boolean;
     artifactRunId?: string;
     workstreamId?: string;
 }) {
     const blocks = useMemo(() => splitStreamingMarkdownBlocks(text), [text]);
     return (
         <div className="mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
-            <div className={SUMMARY_PROSE_CLASS} style={{ overflowWrap: 'anywhere' }}>
-                {blocks.map((block, index) => (
-                    <MarkdownRenderer key={index} artifactRunId={artifactRunId}>
-                        {block}
-                    </MarkdownRenderer>
-                ))}
-            </div>
+            {reasoning && (
+                <ThinkingBlock
+                    text={reasoning}
+                    streamingId={streamingId}
+                    isThinking={!text && !isComplete}
+                    artifactRunId={artifactRunId}
+                />
+            )}
+            {text && (
+                <div className={cn(SUMMARY_PROSE_CLASS, reasoning && 'mt-3')} style={{ overflowWrap: 'anywhere' }}>
+                    {blocks.map((block, index) => (
+                        <MarkdownRenderer key={index} artifactRunId={artifactRunId}>
+                            {block}
+                        </MarkdownRenderer>
+                    ))}
+                </div>
+            )}
         </div>
     );
 });
@@ -2504,6 +2565,7 @@ function AllMessagesMixedComponent({
     const streamingContentBucket = useMemo(() => {
         let total = 0;
         streamingMessages.forEach((data) => {
+            // Not the reasoning, which is folded away.
             total += data.text?.length || 0;
         });
         return Math.floor(total / 200); // Bucket by 200 chars
@@ -2810,7 +2872,7 @@ function AllMessagesMixedComponent({
                 // already exists — the streaming message is truly historical.
                 complete ??= new Map<string, StreamingData>();
                 complete.set(id, data);
-            } else if (data.text) {
+            } else if (data.text || data.reasoning) {
                 // Keep at the bottom (including isComplete streams) until
                 // the persisted ANSWER/THOUGHT arrives and replaces it.
                 incomplete.push({ id, data });
@@ -2855,7 +2917,7 @@ function AllMessagesMixedComponent({
     );
 
     const latestSummaryObservedTimestamp = useMemo(() => {
-        const hasVisibleLiveStream = incompleteStreaming.some(({ data }) => data.text.trim().length > 0);
+        const hasVisibleLiveStream = incompleteStreaming.some(({ data }) => (data.text || data.reasoning || '').trim());
         if (hasVisibleLiveStream) return Number.POSITIVE_INFINITY;
 
         const latestStreamingTimestamp = incompleteStreaming.reduce(
@@ -3061,18 +3123,28 @@ function AllMessagesMixedComponent({
                 // Render streaming message - no error boundary to avoid interrupting streaming
                 return (
                     <TimelineEntry key={getRenderableGroupKey(group)}>
-                        <StreamingMessage
-                            {...streamingMessageClassNames}
-                            text={group.text}
-                            workstreamId={group.workstreamId}
-                            isComplete={group.isComplete}
-                            timestamp={group.startTimestamp}
-                            artifactRunId={artifactRunId}
-                            cardClassName={cn(
-                                'rounded-lg border border-border bg-background/60 shadow-none',
-                                streamingMessageClassNames?.cardClassName,
-                            )}
-                        />
+                        {group.reasoning && (
+                            <ThinkingBlock
+                                text={group.reasoning}
+                                streamingId={group.streamingId}
+                                artifactRunId={artifactRunId}
+                                className="py-2"
+                            />
+                        )}
+                        {group.text && (
+                            <StreamingMessage
+                                {...streamingMessageClassNames}
+                                text={group.text}
+                                workstreamId={group.workstreamId}
+                                isComplete={group.isComplete}
+                                timestamp={group.startTimestamp}
+                                artifactRunId={artifactRunId}
+                                cardClassName={cn(
+                                    'rounded-lg border border-border bg-background/60 shadow-none',
+                                    streamingMessageClassNames?.cardClassName,
+                                )}
+                            />
+                        )}
                     </TimelineEntry>
                 );
             }
@@ -3089,6 +3161,18 @@ function AllMessagesMixedComponent({
                                 getPreviousRenderableGroupTimestamp(stackedRenderItems, groupIndex) ?? message.timestamp
                             }
                             endTimestamp={message.timestamp}
+                        />
+                    </TimelineEntry>
+                );
+            }
+            if (isReasoningMessage(message)) {
+                return (
+                    <TimelineEntry key={getAgentMessageRenderKey(message)} status="message">
+                        <ThinkingBlock
+                            text={getMessageText(message)}
+                            streamingId={getReasoningStreamingId(message)}
+                            artifactRunId={artifactRunId}
+                            className="py-2"
                         />
                     </TimelineEntry>
                 );
@@ -3379,18 +3463,29 @@ function AllMessagesMixedComponent({
                             {/* Incomplete streaming - no error boundary to avoid interrupting streaming */}
                             {incompleteStreaming.map(({ id, data }) => (
                                 <TimelineEntry key={`streaming-incomplete-${id}`}>
-                                    <StreamingMessage
-                                        {...streamingMessageClassNames}
-                                        text={data.text}
-                                        workstreamId={data.workstreamId}
-                                        isComplete={data.isComplete}
-                                        timestamp={data.startTimestamp}
-                                        artifactRunId={artifactRunId}
-                                        cardClassName={cn(
-                                            'rounded-lg border border-border bg-background/60 shadow-none',
-                                            streamingMessageClassNames?.cardClassName,
-                                        )}
-                                    />
+                                    {data.reasoning && (
+                                        <ThinkingBlock
+                                            text={data.reasoning}
+                                            streamingId={id}
+                                            isThinking={!data.text && !data.isComplete}
+                                            artifactRunId={artifactRunId}
+                                            className="py-2"
+                                        />
+                                    )}
+                                    {data.text && (
+                                        <StreamingMessage
+                                            {...streamingMessageClassNames}
+                                            text={data.text}
+                                            workstreamId={data.workstreamId}
+                                            isComplete={data.isComplete}
+                                            timestamp={data.startTimestamp}
+                                            artifactRunId={artifactRunId}
+                                            cardClassName={cn(
+                                                'rounded-lg border border-border bg-background/60 shadow-none',
+                                                streamingMessageClassNames?.cardClassName,
+                                            )}
+                                        />
+                                    )}
                                 </TimelineEntry>
                             ))}
                             {/* Working indicator - shows agent is actively processing */}
@@ -3417,6 +3512,9 @@ function AllMessagesMixedComponent({
                                 <SummaryStreamingMessage
                                     key={`streaming-incomplete-${id}`}
                                     text={data.text}
+                                    reasoning={data.reasoning}
+                                    streamingId={id}
+                                    isComplete={data.isComplete}
                                     workstreamId={data.workstreamId}
                                     artifactRunId={artifactRunId}
                                 />
@@ -3463,8 +3561,10 @@ const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, curren
     if (previous.type !== current.type) return false;
     if (previous.message !== current.message) return false;
 
-    const prevDetails = previous.details as { tool_status?: string } | undefined;
-    const currDetails = current.details as { tool_status?: string } | undefined;
+    const prevDetails = previous.details as { tool_status?: string; tool_run_id?: string } | undefined;
+    const currDetails = current.details as { tool_status?: string; tool_run_id?: string } | undefined;
+    // The ends of two calls, not one end sent twice.
+    if (prevDetails?.tool_run_id !== currDetails?.tool_run_id) return false;
     if (prevDetails?.tool_status !== 'completed' || currDetails?.tool_status !== 'completed') return false;
 
     const prevTs = typeof previous.timestamp === 'number' ? previous.timestamp : new Date(previous.timestamp).getTime();
@@ -3472,6 +3572,13 @@ const shouldDedupeAdjacentCompletedToolMessage = (previous: AgentMessage, curren
     return currTs - prevTs < 2000;
 };
 
-const AllMessagesMixed = React.memo(AllMessagesMixedComponent);
+const AllMessagesMixed = React.memo(function AllMessagesMixed(props: AllMessagesMixedProps) {
+    const [thinkingChoices] = useState(() => new Map<string, boolean>());
+    return (
+        <ThinkingChoicesContext.Provider value={thinkingChoices}>
+            <AllMessagesMixedComponent {...props} />
+        </ThinkingChoicesContext.Provider>
+    );
+});
 
 export default AllMessagesMixed;

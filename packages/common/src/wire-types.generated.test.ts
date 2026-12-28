@@ -2268,6 +2268,10 @@ interface Checks {
         W.EnableEnvironmentModelPayload,
         z.infer<typeof import('./api-schemas/environment.js').EnableEnvironmentModelPayloadSchema>
     >;
+    EnvironmentSpendLimitMode: Same<
+        W.EnvironmentSpendLimitMode,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitModeSchema>
+    >;
     EnvironmentSpendLimitPayload: Same<
         W.EnvironmentSpendLimitPayload,
         z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
@@ -7203,6 +7207,10 @@ interface Checks {
     'component:ListEnvironmentsQuery': Same<
         W.ApiComponentTypes['ListEnvironmentsQuery'],
         z.infer<typeof import('./api-schemas/environment.js').ListEnvironmentsQuerySchema>
+    >;
+    'component:EnvironmentSpendLimitMode': Same<
+        W.ApiComponentTypes['EnvironmentSpendLimitMode'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitModeSchema>
     >;
     'component:EnvironmentSpendLimitPayload': Same<
         W.ApiComponentTypes['EnvironmentSpendLimitPayload'],
@@ -13686,6 +13694,7 @@ const checks: Checks = {
     ExecutionEnvironmentUpdatePayload: true,
     ExecutionEnvironmentConfigUpdatePayload: true,
     EnableEnvironmentModelPayload: true,
+    EnvironmentSpendLimitMode: true,
     EnvironmentSpendLimitPayload: true,
     EnvironmentSpendLimitReason: true,
     EnvironmentVertesiaSpendLimit: true,
@@ -15018,6 +15027,7 @@ const checks: Checks = {
     'component:ExecutionEnvironmentConfigUpdatePayload': true,
     'component:EnableEnvironmentModelPayload': true,
     'component:ListEnvironmentsQuery': true,
+    'component:EnvironmentSpendLimitMode': true,
     'component:EnvironmentSpendLimitPayload': true,
     'component:EnvironmentSpendLimitReason': true,
     'component:EnvironmentVertesiaSpendLimit': true,
@@ -16490,6 +16500,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3412);
+        expect(Object.keys(checks)).toHaveLength(3414);
     });
 });

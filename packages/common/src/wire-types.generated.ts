@@ -5062,13 +5062,16 @@ export type ExecutionEnvironmentConfigUpdatePayload = {
 export type EnableEnvironmentModelPayload = {
     model_id: string;
 };
+export type EnvironmentSpendLimitMode = 'hard' | 'soft';
 export type EnvironmentSpendLimitPayload = {
     monthly_limit_usd: number;
+    mode?: EnvironmentSpendLimitMode | undefined;
 };
 export type EnvironmentSpendLimitReason = 'monthly' | 'vertesia' | 'expired';
 export type EnvironmentVertesiaSpendLimit = {
     limit_usd: number;
     spent_usd: number;
+    mode?: EnvironmentSpendLimitMode | undefined;
     expires_at?: string | undefined;
 };
 export type EnvironmentSpendStatus = {
@@ -5076,10 +5079,16 @@ export type EnvironmentSpendStatus = {
     month: string;
     month_spent_usd: number;
     monthly_limit_usd?: number | undefined;
+    monthly_limit_mode?: EnvironmentSpendLimitMode | undefined;
+    monthly_limit_exceeded?: boolean | undefined;
+    platform_monthly_limit_usd?: number | undefined;
+    platform_monthly_limit_mode?: EnvironmentSpendLimitMode | undefined;
+    platform_monthly_limit_exceeded?: boolean | undefined;
     vertesia_limit?: EnvironmentVertesiaSpendLimit | undefined;
     unpriced_calls: number;
     limit_reached: boolean;
     reached_limit?: EnvironmentSpendLimitReason | undefined;
+    soft_limit_reached?: boolean | undefined;
 };
 export type MigrateInteractionsPayload = {
     new_env_id: string;
@@ -7870,6 +7879,7 @@ export type ProjectConfiguration = {
 };
 export type AgentProjectConfiguration = {
     evaluation_policy?: 'disabled' | 'opt_in' | 'always_on' | undefined;
+    show_tool_arguments?: boolean | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
 };
@@ -9263,6 +9273,8 @@ export type PostAgentRunUpdateDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    input?: unknown | undefined;
+    input_truncated?: boolean | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;
@@ -9282,7 +9294,10 @@ export type PostAgentRunUpdateDetails = {
     reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    reasoning_streaming_id?: string | undefined;
     chunk_index?: number | undefined;
+    part_id?: string | undefined;
+    part_type?: string | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
@@ -11898,6 +11913,8 @@ export type AgentMessageDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    input?: unknown | undefined;
+    input_truncated?: boolean | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;
@@ -11917,7 +11934,10 @@ export type AgentMessageDetails = {
     reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    reasoning_streaming_id?: string | undefined;
     chunk_index?: number | undefined;
+    part_id?: string | undefined;
+    part_type?: string | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
@@ -14158,6 +14178,7 @@ export interface ApiComponentTypes {
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayload;
     EnableEnvironmentModelPayload: EnableEnvironmentModelPayload;
     ListEnvironmentsQuery: ListEnvironmentsQuery;
+    EnvironmentSpendLimitMode: EnvironmentSpendLimitMode;
     EnvironmentSpendLimitPayload: EnvironmentSpendLimitPayload;
     EnvironmentSpendLimitReason: EnvironmentSpendLimitReason;
     EnvironmentVertesiaSpendLimit: EnvironmentVertesiaSpendLimit;
