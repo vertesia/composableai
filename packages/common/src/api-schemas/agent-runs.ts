@@ -1686,7 +1686,27 @@ export const AgentMessageDetailsSchema = z
             }),
         streaming_id: z.string().optional(),
         streaming_id_scope: z.enum(['workflow_run', 'workstream']).optional(),
-        chunk_index: z.number().optional(),
+        chunk_index: z
+            .number()
+            .meta({
+                description:
+                    'On a streaming chunk: its position among the chunks of its streaming_id, from 0. A chunk at or below the last position received was already delivered.',
+            })
+            .optional(),
+        part_id: z
+            .string()
+            .meta({
+                description:
+                    'On a streaming chunk: the part of the generated message it extends, unique within its streaming_id. Absent from servers that do not separate the parts.',
+            })
+            .optional(),
+        part_type: z
+            .string()
+            .meta({
+                description:
+                    'On a streaming chunk: what its part holds. `text` is the answer, `reasoning` is what the model thinks before or between it. Ignore a part whose type you do not know.',
+            })
+            .optional(),
         is_final: z.boolean().optional(),
         is_discarded: z
             .boolean()
