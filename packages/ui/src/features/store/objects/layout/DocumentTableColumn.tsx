@@ -1,7 +1,8 @@
 import type { ColumnLayout, ContentObjectItem } from '@vertesia/common';
+import { CopyButton, DataTableCell, type DataTableColumnWidth } from '@vertesia/ui/core';
 import type React from 'react';
-
-import { DocumentCellActions } from '../DocumentQuickFilter';
+import { ContentNatureIcon, objectContentType } from '../components/ContentNatureIcon';
+import { ObjectStatusBadge } from '../components/ObjectStatusBadge';
 import renderers from './renderers';
 
 const defaultRenderer = renderers.string();
@@ -44,7 +45,8 @@ export interface ExtendedColumnLayout extends Omit<ColumnLayout, 'field'> {
 }
 
 export class DocumentTableColumn {
-    renderer: (value: unknown, index: number, actions?: React.ReactNode) => React.ReactNode = defaultRenderer;
+    renderer: (value: unknown, index: number, actions?: React.ReactNode, author?: React.ReactNode) => React.ReactNode =
+        defaultRenderer;
     path: string[];
     fallbackPath?: string[];
     previewObject?: (objectId: string) => void;
@@ -77,6 +79,55 @@ export class DocumentTableColumn {
         return this.layout.name;
     }
 
+    /** How wide the column is, by what it shows: a date, a status, or a short label (the rest). */
+    get width(): DataTableColumnWidth {
+        const field = this.layout.field ?? '';
+        const type = this.layout.type || 'string';
+        if (field === 'status') return 'status';
+        if (type.startsWith('date') || field.endsWith('_at')) return 'date';
+        return 'label';
+    }
+
+    /**
+     * The field naming who made the change this column dates (the last change's or the creation's author): a table
+     * shows it in a "By" column right after this one.
+     */
+    get authorField(): 'updated_by' | 'created_by' | undefined {
+        const field = this.layout.field;
+        // Only a column shown as a date (the date renderer is the one that places the avatar).
+        if (!(this.layout.type || 'string').startsWith('date')) return undefined;
+        return field === 'updated_at' ? 'updated_by' : field === 'created_at' ? 'created_by' : undefined;
+    }
+
+    /**
+     * The search-index field this column sorts on, or undefined when it cannot be sorted (the server sorts
+     * on keyword, number and date fields only).
+     */
+    get sortField(): string | undefined {
+        const field = this.layout.field;
+        if (field === 'type.name' || field === 'type') return 'type.name';
+        if (field === 'status' || field === 'created_at' || field === 'updated_at') return field;
+        return undefined;
+    }
+
+    /**
+     * A column showing the object's id, name or title: the object cell already shows them, so a table of
+     * objects skips it (content type layouts usually declare both).
+     */
+    get isIdentity(): boolean {
+        const type = this.layout.type || 'string';
+        const baseType = type.indexOf('?') > 0 ? type.substring(0, type.indexOf('?')) : type;
+        const field = this.layout.field;
+        return (
+            baseType === 'objectId' ||
+            baseType === 'objectLink' ||
+            baseType === 'objectName' ||
+            field === 'id' ||
+            field === 'name' ||
+            field === 'properties.title'
+        );
+    }
+
     resolveValue(object: ContentObjectItem) {
         let value = resolveField(object, this.path);
         if (value === undefined && this.fallbackPath) {
@@ -91,10 +142,33 @@ export class DocumentTableColumn {
     render(object: ContentObjectItem, index: number) {
         // If there's a custom render function, wrap its result in a td
         if (this.layout.render) {
+            return <DataTableCell key={index}>{this.layout.render(object)}</DataTableCell>;
+        }
+
+        // The type, with an icon of what the content is (video, image, document…).
+        if (this.layout.field === 'type.name' || this.layout.field === 'type') {
+            const name = object.type?.name;
             return (
-                <td key={index} className="whitespace-nowrap px-3 py-4 text-sm group">
-                    {this.layout.render(object)}
-                </td>
+                <DataTableCell key={index}>
+                    <div className="flex min-w-0 items-center gap-2">
+                        <ContentNatureIcon
+                            contentType={objectContentType(object)}
+                            className="size-4 shrink-0 text-muted"
+                        />
+                        <span className="truncate" title={name}>
+                            {name ?? '—'}
+                        </span>
+                    </div>
+                </DataTableCell>
+            );
+        }
+
+        // The status is a closed list: shown as a coloured pill rather than the raw value.
+        if (this.layout.field === 'status') {
+            return (
+                <DataTableCell key={index}>
+                    <ObjectStatusBadge status={object.status} />
+                </DataTableCell>
             );
         }
 
@@ -111,29 +185,22 @@ export class DocumentTableColumn {
             return renderer(object, index, actions);
         }
 
-        // Otherwise use the type-based renderer with the resolved value
+        // Otherwise use the type-based renderer with the resolved value (its author is in the "By" column).
         return this.renderer(this.resolveValue(object), index, actions);
     }
 
     /**
-     * Per-cell quick-filter/copy actions, derived from the column's field/type. Returns undefined for
-     * columns that aren't backed by a filterable facet field. The filter handler itself is read from
-     * {@link DocumentQuickFilterProvider} context by {@link DocumentCellActions}.
+     * The id cell's copy button, shown on hover of the cell: the column shows a shortened id, and a search
+     * by id needs the full one. Other cells have no actions (the toolbar filters cover status and type).
      */
     private buildActions(object: ContentObjectItem, baseType: string): React.ReactNode {
-        const field = this.layout.field;
-        if (baseType === 'objectId' || baseType === 'objectLink' || field === 'id') {
-            return <DocumentCellActions field="id" value={object.id} label={object.id} copyContent={object.id} />;
-        }
-        if (baseType === 'objectName' || field === 'name') {
-            return <DocumentCellActions field="name" value={object.name} label={object.name ?? object.id} />;
-        }
-        if (baseType === 'typeLink' || field === 'type.name' || field === 'type') {
-            const typeId = object.type?.id;
-            return <DocumentCellActions field="type" value={typeId} label={object.type?.name ?? typeId ?? 'type'} />;
-        }
-        if (field === 'status') {
-            return <DocumentCellActions field="status" value={object.status} label={object.status} />;
+        if (baseType === 'objectId' || baseType === 'objectLink' || this.layout.field === 'id') {
+            return (
+                <CopyButton
+                    content={object.id}
+                    className="size-6 shrink-0 p-0 text-muted opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/field:opacity-100"
+                />
+            );
         }
         return undefined;
     }

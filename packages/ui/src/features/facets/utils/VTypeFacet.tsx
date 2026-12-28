@@ -57,7 +57,7 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
 
     const customFilterGroups: FilterGroup = {
         name: 'types',
-        placeholder: 'Types',
+        placeholder: 'Type',
         type: type,
         multiple: multiple,
         options: options,
@@ -69,11 +69,15 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
             }
 
             return (
-                <div className="w-full flex items-center">
-                    <span className="text-sm truncate" title={typeData.unknown ? typeId : undefined}>
+                // The rest of the line next to the menu's checkbox: the name is cut, the count always shows. The
+                // full name on hover, or the id of a type that is not known.
+                <div className="flex min-w-0 flex-1 items-center">
+                    <span className="truncate text-sm" title={typeData.unknown ? typeId : typeData.name}>
                         {typeData.name}
                     </span>
-                    <span className="ms-2 text-xs">({typeData.count})</span>
+                    <span className="ms-2 shrink-0 text-xs" data-facet-count="">
+                        ({typeData.count})
+                    </span>
                 </div>
             );
         },

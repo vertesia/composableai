@@ -1,6 +1,6 @@
-import { Button, Modal, ModalBody, ModalTitle, SelectBox, Spinner } from '@vertesia/ui/core';
+import { Button, Modal, ModalBody, ModalFooter, ModalTitle } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 export enum ExportTypes {
     CSV = 'CSV',
@@ -10,92 +10,154 @@ export enum ExportTypes {
 interface ExportPropertiesModalProps {
     isExporting: boolean;
     isOpen: boolean;
+    /** Called with the format and whether to export all objects; with nothing when cancelled. */
     onClose: (exportType?: string | null | undefined, exportAll?: boolean) => void;
-    /** Hide the all-objects option when the caller can only export an explicit selection. */
+    /** Hide the choice of objects when the caller can only export an explicit selection. */
     allowExportAll?: boolean;
+    /**
+     * Where it opens, which says what "all" exports: an object's page (the object, or it and its child objects) or a
+     * list (its selected objects, or all the objects its search finds). A list by default.
+     */
+    scope?: 'object' | 'list';
+    /** How many objects are selected in a list; with none, only "all" is offered. */
+    selectedCount?: number;
 }
+
+/**
+ * Exports the properties of objects: which ones, named for where it opens, and the format, both chosen by default
+ * (the selection or the object, CSV), then Export in the footer, which shows the export running.
+ */
 export function ExportPropertiesModal({
     isExporting,
     isOpen,
     onClose,
     allowExportAll = true,
+    scope = 'list',
+    selectedCount,
 }: ExportPropertiesModalProps) {
-    const title = 'Export Object Properties';
-
+    const { t } = useUITranslation();
     return (
         <Modal onClose={() => onClose(undefined)} isOpen={isOpen}>
-            <ModalTitle>{title}</ModalTitle>
-            <ModalBody>
-                {!isExporting && <SelectPanel onClose={onClose} allowExportAll={allowExportAll} />}
-                {isExporting && <WaitingPanel />}
-            </ModalBody>
+            <ModalTitle>{t('store.actions.exportProperties')}</ModalTitle>
+            {/* Inside the modal, so each opening starts from the defaults. */}
+            <ExportPropertiesForm
+                isExporting={isExporting}
+                onClose={onClose}
+                allowExportAll={allowExportAll}
+                scope={scope}
+                selectedCount={selectedCount}
+            />
         </Modal>
     );
 }
 
-interface SelectPanelProps {
-    onClose: (exportType?: string | null, exportAll?: boolean) => void;
-    allowExportAll: boolean;
-}
-function SelectPanel({ onClose, allowExportAll }: SelectPanelProps) {
+type Subject = 'selected' | 'all';
+
+function ExportPropertiesForm({
+    isExporting,
+    onClose,
+    allowExportAll,
+    scope,
+    selectedCount,
+}: Omit<ExportPropertiesModalProps, 'isOpen'> & { allowExportAll: boolean; scope: 'object' | 'list' }) {
     const { t } = useUITranslation();
-    const [exportType, setExportType] = useState<string | undefined>(undefined);
-    const selectionOption: string[] = ['Export selected objects', 'Export all objects'];
-    const [exportAll, setExportAll] = useState<string | undefined>(allowExportAll ? undefined : selectionOption[0]);
+    // A list with nothing selected can only export all of it.
+    const canExportSelected = scope === 'object' || selectedCount !== 0;
+    const [subject, setSubject] = useState<Subject>(canExportSelected ? 'selected' : 'all');
+    const [format, setFormat] = useState<string>(ExportTypes.CSV);
 
-    const exportAllBoolean = (option: string | undefined) => {
-        return option === selectionOption[1];
-    };
-
-    const onSubmit = () => {
-        onClose(exportType, exportAllBoolean(exportAll));
-    };
+    const subjects: { value: Subject; label: string }[] =
+        scope === 'object'
+            ? [
+                  { value: 'selected', label: t('store.export.thisObject') },
+                  { value: 'all', label: t('store.export.thisObjectAndChildren') },
+              ]
+            : [
+                  ...(canExportSelected
+                      ? [
+                            {
+                                value: 'selected' as const,
+                                label: t('store.export.selectedObjects', { count: selectedCount ?? 0 }),
+                            },
+                        ]
+                      : []),
+                  { value: 'all', label: t('store.export.allMatchingObjects') },
+              ];
 
     return (
-        <ModalBody className="min-h-[104px] pt-0 flex flex-col gap-y-4">
-            {allowExportAll && (
-                <div className="h-1/3">
-                    <SelectBox
-                        options={selectionOption}
-                        value={exportAll}
-                        onChange={setExportAll}
-                        placeholder={t('store.chooseWhatToExport')}
-                        className="h-full w-full text-sm"
-                        filterBy="name"
-                        isClearable
-                    />
+        <>
+            <ModalBody>
+                <div className="flex flex-col gap-6">
+                    {allowExportAll && (
+                        <ChoiceGroup legend={t('store.export.objects')}>
+                            {subjects.map((option) => (
+                                <Choice
+                                    key={option.value}
+                                    name="export-objects"
+                                    checked={subject === option.value}
+                                    disabled={isExporting}
+                                    onChange={() => setSubject(option.value)}
+                                >
+                                    {option.label}
+                                </Choice>
+                            ))}
+                        </ChoiceGroup>
+                    )}
+                    <ChoiceGroup legend={t('store.export.format')}>
+                        {Object.values(ExportTypes).map((type) => (
+                            <Choice
+                                key={type}
+                                name="export-format"
+                                checked={format === type}
+                                disabled={isExporting}
+                                onChange={() => setFormat(type)}
+                            >
+                                {type}
+                            </Choice>
+                        ))}
+                    </ChoiceGroup>
                 </div>
-            )}
-            <div className="h-1/2 flex flex-col gap-y-8 content-between">
-                <SelectBox
-                    options={Object.values(ExportTypes)}
-                    value={exportType}
-                    onChange={setExportType}
-                    placeholder={t('store.chooseAFormat')}
-                    className="h-full w-full text-sm"
-                    filterBy="name"
-                    isClearable
-                />
-
-                <Button className="w-full" isDisabled={!exportType || !exportAll} onClick={onSubmit}>
+            </ModalBody>
+            <ModalFooter>
+                <Button variant="outline" onClick={() => onClose(undefined)} disabled={isExporting}>
+                    {t('modal.cancel')}
+                </Button>
+                <Button isLoading={isExporting} onClick={() => onClose(format, allowExportAll && subject === 'all')}>
                     {t('store.actions.exportProperties')}
                 </Button>
-            </div>
-        </ModalBody>
+            </ModalFooter>
+        </>
     );
 }
 
-function WaitingPanel() {
-    const { t } = useUITranslation();
+/** A group of choices under its legend. */
+function ChoiceGroup({ legend, children }: { legend: string; children: ReactNode }) {
     return (
-        <ModalBody className="min-h-[84px] pt-0">
-            <div className="h-full grid flex-col gap-y-2 content-between justify-items-center">
-                <div className="text-sm flex flex-col gap-x-2">
-                    <p>{t('store.exportInProgress')}</p>
-                    <p className="pt-2 grid justify-items-center">{t('store.pleaseWait')}</p>
-                </div>
-                <Spinner size="lg" />
-            </div>
-        </ModalBody>
+        <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">{legend}</legend>
+            {children}
+        </fieldset>
+    );
+}
+
+/** One choice: a radio button and its label. */
+function Choice({
+    name,
+    checked,
+    disabled,
+    onChange,
+    children,
+}: {
+    name: string;
+    checked: boolean;
+    disabled: boolean;
+    onChange: () => void;
+    children: ReactNode;
+}) {
+    return (
+        <label className="flex cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed">
+            <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onChange} />
+            {children}
+        </label>
     );
 }
