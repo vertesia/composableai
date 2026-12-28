@@ -110,12 +110,11 @@ export function SelectContentTypeModal({
                 )}
             </ModalBody>
             <ModalFooter>
-                <Button variant="ghost" onClick={handleClose} title={t('modal.cancel')}>
+                {/* No `title`: it would open a tooltip with the focus. */}
+                <Button variant="outline" onClick={handleClose}>
                     {t('modal.cancel')}
                 </Button>
-                <Button onClick={handleConfirm} title={t('store.confirmSelection')}>
-                    {t('modal.confirm')}
-                </Button>
+                <Button onClick={handleConfirm}>{t('modal.confirm')}</Button>
             </ModalFooter>
         </Modal>
     );

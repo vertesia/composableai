@@ -18,6 +18,8 @@ interface DateFilterProps {
     filters: Filter[];
     handleClose: () => void;
     filterGroups: FilterGroup[];
+    /** The range already applied, shown when the calendar opens. */
+    initialRange?: [Date | null, Date | null];
 }
 
 export default function DateFilter({
@@ -28,9 +30,10 @@ export default function DateFilter({
     filters,
     handleClose,
     filterGroups,
+    initialRange,
 }: DateFilterProps) {
     const { t } = useUITranslation();
-    const [dateRange, setDateRange] = useState<[Date | null, Date | null]>([null, null]);
+    const [dateRange, setDateRange] = useState<[Date | null, Date | null]>(initialRange ?? [null, null]);
     const [localDateRange, setLocalDateRange] = useState<[Date | null, Date | null]>([null, null]);
 
     const selectedGroup = filterGroups.find((g) => g.name === selectedView);

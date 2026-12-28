@@ -82,18 +82,22 @@ function DropdownMenuCheckboxItem({
             data-slot="dropdown-menu-checkbox-item"
             data-inset={inset}
             className={cn(
-                "focus:bg-muted focus:text-muted focus:**:text-muted gap-2 rounded-md py-1 pe-8 ps-1.5 text-sm data-inset:ps-7 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+                "focus:bg-muted gap-2 rounded-md py-1 px-1.5 text-sm [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
                 className,
             )}
             checked={checked}
             {...props}
         >
+            {/* A checkbox before the label, as a list of several choices shows them: it never overlaps a long
+                label. Drawn by the shared checkbox style (`css/base.css`). Its 2px top margin centres it on a
+                line of text, and keeps it on the first line of a label that wraps. */}
             <span
-                className="absolute inset-e-2 flex items-center justify-center pointer-events-none"
+                className="pointer-events-none mt-0.5 flex items-center justify-center self-start"
                 data-slot="dropdown-menu-checkbox-item-indicator"
             >
                 <DropdownMenuPrimitive.ItemIndicator>
-                    <CheckIcon />
+                    {/* White, the ink on the blue box. */}
+                    <CheckIcon className="size-3.5 text-primary" strokeWidth={3} />
                 </DropdownMenuPrimitive.ItemIndicator>
             </span>
             {children}
