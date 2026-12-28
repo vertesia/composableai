@@ -1234,6 +1234,7 @@
       "vertesia",
       "partner",
       "free",
+      "ondemand",
       "customer",
       "prospect",
       "unknown"
@@ -12450,6 +12451,14 @@
     },
     "additionalProperties": false
   },
+  "EnvironmentSpendLimitMode": {
+    "type": "string",
+    "enum": [
+      "hard",
+      "soft"
+    ],
+    "description": "Whether reaching the spend limit refuses inference with HTTP 402 (`hard`) or warns without blocking (`soft`)."
+  },
   "EnvironmentSpendLimitPayload": {
     "type": "object",
     "properties": {
@@ -12458,6 +12467,10 @@
         "exclusiveMinimum": 0,
         "maximum": 1000000,
         "description": "The most the environment may spend in a calendar month (UTC), in US dollars."
+      },
+      "mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode",
+        "description": "Enforcement mode: `hard` blocks inference (HTTP 402), `soft` warns without blocking. Defaults to `hard` when omitted."
       }
     },
     "required": [
@@ -12473,7 +12486,7 @@
       "vertesia",
       "expired"
     ],
-    "description": "Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia set on a managed environment; `expired`, the end date of that limit."
+    "description": "Which hard limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit or postpaid credit ceiling Vertesia set on a managed environment; `expired`, the end date of that limit."
   },
   "EnvironmentVertesiaSpendLimit": {
     "type": "object",
@@ -12485,6 +12498,9 @@
       "spent_usd": {
         "type": "number",
         "description": "What the environment spent against that limit."
+      },
+      "mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode"
       },
       "expires_at": {
         "type": "string",
@@ -12515,7 +12531,27 @@
       },
       "monthly_limit_usd": {
         "type": "number",
-        "description": "The monthly limit, when one is set."
+        "description": "The account's monthly limit, when one is set."
+      },
+      "monthly_limit_mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode",
+        "description": "Enforcement mode of the account's monthly limit (`hard` blocks, `soft` warns only)."
+      },
+      "monthly_limit_exceeded": {
+        "type": "boolean",
+        "description": "True when this month's spend has reached the account's monthly limit."
+      },
+      "platform_monthly_limit_usd": {
+        "type": "number",
+        "description": "Platform monthly postpaid credit ceiling on a Vertesia-managed Stripe environment, when active."
+      },
+      "platform_monthly_limit_mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode",
+        "description": "Enforcement mode of the platform monthly credit ceiling (`hard` blocks, `soft` warns only)."
+      },
+      "platform_monthly_limit_exceeded": {
+        "type": "boolean",
+        "description": "True when this month's spend has reached the platform monthly credit ceiling."
       },
       "vertesia_limit": {
         "$ref": "#/components/schemas/EnvironmentVertesiaSpendLimit"
@@ -12528,10 +12564,14 @@
       },
       "limit_reached": {
         "type": "boolean",
-        "description": "True when inference on the environment is refused."
+        "description": "True when a hard limit refuses inference on the environment."
       },
       "reached_limit": {
         "$ref": "#/components/schemas/EnvironmentSpendLimitReason"
+      },
+      "soft_limit_reached": {
+        "type": "boolean",
+        "description": "True when a soft spend limit has been exceeded while inference remains allowed."
       }
     },
     "required": [
@@ -62293,6 +62333,14 @@
           "size_bytes": {
             "type": "number",
             "description": "Index size in bytes"
+          },
+          "field_count": {
+            "type": "number",
+            "description": "Number of mapped fields currently defined in the index"
+          },
+          "field_limit": {
+            "type": "number",
+            "description": "Configured Elasticsearch total_fields limit for the index"
           }
         },
         "required": [

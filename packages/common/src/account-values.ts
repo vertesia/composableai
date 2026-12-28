@@ -26,6 +26,7 @@ export enum AccountType {
     vertesia = 'vertesia',
     partner = 'partner',
     free = 'free',
+    ondemand = 'ondemand',
     customer = 'customer',
     prospect = 'prospect',
     unknown = 'unknown',

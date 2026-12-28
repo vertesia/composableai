@@ -12,13 +12,11 @@ import {
     Popover,
     PopoverContent,
     PopoverTrigger,
-    useDebounce,
-    useFetch,
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useUserSession } from '@vertesia/ui/session';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useCollectionOptions } from './useCollectionOptions';
 
 /**
  * A component to select a collection from a list of collections.
@@ -47,50 +45,11 @@ export function SelectCollection({
     allowDynamic = true,
     multiple = false,
 }: SelectCollectionProps) {
-    const { client } = useUserSession();
     const { t } = useUITranslation();
     const resolvedPlaceholder = placeholder ?? t('store.selectACollection');
     const resolvedSearchPlaceholder = searchPlaceholder ?? t('store.searchCollections');
-
-    const [searchQuery, setSearchQuery] = useState('');
-    const [isSearching, setIsSearching] = useState(false);
-    const [useServerSearch, setUseServerSearch] = useState(false);
-
-    // Debounce the search query to avoid excessive API calls (only used for server-side search)
-    const debouncedSearchQuery = useDebounce(searchQuery, 300);
-
-    // Memoize the search function to prevent unnecessary re-renders
-    const searchCollections = useCallback(
-        async (query: string) => {
-            setIsSearching(true);
-            const trimmedQuery = query.trim();
-
-            const collections = await client.store.collections.search({
-                dynamic: allowDynamic ? undefined : false,
-                name: useServerSearch ? trimmedQuery || undefined : undefined,
-            });
-
-            setIsSearching(false);
-
-            // Check if we hit the maximum limit (1000 collections) - if so, enable server-side search
-            if (!useServerSearch && collections.length >= 1000) {
-                setUseServerSearch(true);
-            }
-
-            // Filter out collections if filterOut is provided
-            if (filterOut && filterOut.length > 0) {
-                return collections.filter((col) => !filterOut.includes(col.id));
-            }
-            return collections;
-        },
-        [client, allowDynamic, filterOut, useServerSearch],
-    );
-
-    // Fetch collections based on search mode
-    const { data: collections, error } = useFetch(
-        () => searchCollections(useServerSearch ? debouncedSearchQuery : ''),
-        [useServerSearch ? debouncedSearchQuery : '', searchCollections],
-    );
+    const { collections, filteredCollections, error, isSearching, searchQuery, setSearchQuery, hasSearchQuery } =
+        useCollectionOptions({ allowDynamic, filterOut });
 
     // Memoize the selected collection(s)
     const selectedCollection = useMemo(() => {
@@ -135,25 +94,12 @@ export function SelectCollection({
     }, [onChange]);
 
     // Handle search input change
-    const handleSearchChange = useCallback((query: string) => {
-        setSearchQuery(query);
-    }, []);
-
-    const hasSearchQuery = searchQuery.trim().length > 0;
-
-    // Client-side filtering when not using server search
-    const filteredCollections = useMemo(() => {
-        if (!collections) return [];
-
-        // If using server search, collections are already filtered by the server
-        if (useServerSearch) return collections;
-
-        // Otherwise, do client-side filtering
-        if (!hasSearchQuery) return collections;
-
-        const queryLower = searchQuery.toLowerCase();
-        return collections.filter((col) => col.name.toLowerCase().includes(queryLower));
-    }, [collections, useServerSearch, hasSearchQuery, searchQuery]);
+    const handleSearchChange = useCallback(
+        (query: string) => {
+            setSearchQuery(query);
+        },
+        [setSearchQuery],
+    );
 
     const showClearOption = multiple
         ? Array.isArray(selectedCollection) && selectedCollection.length > 0
