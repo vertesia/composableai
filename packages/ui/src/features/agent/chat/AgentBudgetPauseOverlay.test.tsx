@@ -227,3 +227,10 @@ it('offers USD when the dollar allowance is exhausted and tokens when fallback i
     fireEvent.click(await screen.findByRole('button', { name: 'Default token prompt' }));
     await waitFor(() => expect(allocateBudget).toHaveBeenLastCalledWith('run-1', { additional_tokens: 100_000 }));
 });
+
+it('offers USD when the amounts are hidden and the run still had tokens', async () => {
+    const { props, allocateBudget } = setup();
+    render(<AgentBudgetPauseOverlay {...props} pause={{ inDollars: true, limitTokens: 1000, usedUnits: 50 }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Default token prompt' }));
+    await waitFor(() => expect(allocateBudget).toHaveBeenCalledWith('run-1', { additional_usd: 1 }));
+});

@@ -62,8 +62,11 @@ export function AgentBudgetPauseOverlay({
     const allocationPending = useRef(false);
     const callbackInvoked = useRef(false);
     const active = useRef(false);
-    const dollarExhausted =
-        pause.limitUsd !== undefined && (pause.reportedUsd ?? 0) + (pause.estimatedUsd ?? 0) >= pause.limitUsd;
+    const amountsHidden = pause.inDollars === true && pause.limitUsd === undefined;
+    // With the amounts hidden, the run ran out of dollars unless it used up its tokens.
+    const dollarExhausted = amountsHidden
+        ? (pause.usedUnits ?? 0) < (pause.limitTokens ?? Number.POSITIVE_INFINITY)
+        : pause.limitUsd !== undefined && (pause.reportedUsd ?? 0) + (pause.estimatedUsd ?? 0) >= pause.limitUsd;
     const suggestedUsd = Math.max(1, Math.ceil((pause.limitUsd ?? 0) / 2));
     const suggested = dollarExhausted ? suggestedUsd : suggestedBudgetAllocation(pause);
     const overridden = Boolean(onBudgetRequest || renderBudgetRequest);
@@ -126,7 +129,7 @@ export function AgentBudgetPauseOverlay({
             agentRunId,
             pause,
             suggestedTokens: suggestedBudgetAllocation(pause),
-            ...(pause.limitUsd !== undefined && {
+            ...((pause.inDollars || pause.limitUsd !== undefined) && {
                 suggestedUsd,
                 allocateUsd: (amount: number) => allocate(amount, 'usd'),
             }),
@@ -170,15 +173,17 @@ export function AgentBudgetPauseOverlay({
 
     const used = pause.usedUnits !== undefined ? Math.round(pause.usedUnits).toLocaleString() : undefined;
     const limit = pause.limitTokens !== undefined ? Math.round(pause.limitTokens).toLocaleString() : undefined;
-    const description = dollarExhausted
-        ? t('agent.budgetPause.usdUsage', {
-              reported: (pause.reportedUsd ?? 0).toFixed(4),
-              estimated: (pause.estimatedUsd ?? 0).toFixed(4),
-              limit: pause.limitUsd,
-          })
-        : used && limit
-          ? t('agent.budgetPause.descriptionWithUsage', { used, limit })
-          : t('agent.budgetPause.description');
+    const description = amountsHidden
+        ? t('agent.budgetPause.description')
+        : dollarExhausted
+          ? t('agent.budgetPause.usdUsage', {
+                reported: (pause.reportedUsd ?? 0).toFixed(4),
+                estimated: (pause.estimatedUsd ?? 0).toFixed(4),
+                limit: pause.limitUsd,
+            })
+          : used && limit
+            ? t('agent.budgetPause.descriptionWithUsage', { used, limit })
+            : t('agent.budgetPause.description');
 
     const options: AskUserOption[] = [
         {
