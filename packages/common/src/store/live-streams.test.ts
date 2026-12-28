@@ -126,6 +126,16 @@ describe('LiveMessageStreams', () => {
         expect(texts(streams, 's2')).toEqual([['text', 'next']]);
     });
 
+    it('keeps a later stream with the same activity id, from the next workflow run', () => {
+        const streams = apply(
+            answer('first', 0),
+            chunk('next', { streaming_id: 's2', part_id: '0', part_type: 'text', chunk_index: 0 }),
+            stored(AgentMessageType.ANSWER),
+        );
+
+        expect([...streams.streams.keys()]).toEqual(['s2']);
+    });
+
     it('takes the text, but not the reasoning, delivered after the reasoning is stored', () => {
         const streams = apply(
             stored(AgentMessageType.THOUGHT, { display_role: 'reasoning' }),
