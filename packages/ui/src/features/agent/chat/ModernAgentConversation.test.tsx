@@ -814,7 +814,7 @@ describe('ModernAgentConversation send handling', () => {
             expect(within(screen.getByTestId('composer-notice')).getByText(reason)).not.toBeNull();
         });
 
-        it('no longer says so when a message that could not be sent has restarted the run', () => {
+        it('no longer says so when a message that could not be sent has restarted the run', async () => {
             mockFailedCompletion('RUNNING', {
                 ...createMessage(AgentMessageType.QUESTION, 'go on'),
                 details: { _optimistic: true, _deliveryStatus: 'failed' },
@@ -825,6 +825,7 @@ describe('ModernAgentConversation send handling', () => {
             expect(screen.getByTestId('composer-notice').textContent).toBe('');
             // The next message goes to the running run instead of restarting it again.
             fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+            await waitFor(() => expect(mocks.sendSignal).toHaveBeenCalledTimes(1));
             expect(mocks.restart).not.toHaveBeenCalled();
         });
 
