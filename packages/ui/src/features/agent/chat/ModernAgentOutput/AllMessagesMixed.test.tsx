@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import React from 'react';
@@ -3280,16 +3280,48 @@ describe('AllMessagesMixed model reasoning', () => {
         expect(screen.queryByText('Compare both options')).toBeNull();
     });
 
-    it('shows live reasoning until the answer starts, then the answer alone', () => {
-        const { rerenderSummary } = renderSummary([question], false, live({ reasoning: 'Compare both options' }));
-        expect(screen.getByRole('button', { name: 'Thinking...' })).toBeTruthy();
-        expect(screen.getByText('Compare both options')).toBeTruthy();
+    it.each([
+        [
+            'summary',
+            (messages: AgentMessage[], streams: Map<string, StreamingData>) => renderSummary(messages, false, streams),
+        ],
+        [
+            'details',
+            (messages: AgentMessage[], streams: Map<string, StreamingData>) =>
+                renderStacked(messages, false, { streamingMessages: streams }),
+        ],
+    ])('folds live reasoning away behind the one sign of activity in the %s view', (_view, renderView) => {
+        renderView([question], live({ reasoning: 'Compare both options' }));
 
-        rerenderSummary([question], false, live({ reasoning: 'Compare both options', text: 'The first' }));
+        const toggle = screen.getByRole('button', { name: 'Thinking...' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByText('Compare both options')).toBeNull();
+        expect(screen.queryByText(/^(Working|Preparing)/)).toBeNull();
+        fireEvent.click(toggle);
+        expect(screen.getByText('Compare both options')).toBeTruthy();
+    });
+
+    it('shows the answer below the folded reasoning once it starts', () => {
+        renderSummary([question], false, live({ reasoning: 'Compare both options', text: 'The first' }));
 
         expect(screen.getByText('The first')).toBeTruthy();
         expect(screen.queryByText('Compare both options')).toBeNull();
         expect(screen.getByRole('button', { name: 'Thinking' })).toBeTruthy();
+    });
+
+    it('does not scroll for reasoning that grows out of sight', async () => {
+        const { rerenderSummary } = renderSummary([question], false, live({ reasoning: 'Compare' }));
+        const scroll = vi.mocked(Element.prototype.scrollIntoView);
+        await waitFor(() => expect(scroll).toHaveBeenCalled());
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        scroll.mockClear();
+
+        rerenderSummary([question], false, live({ reasoning: 'Compare '.repeat(100) }));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(scroll).not.toHaveBeenCalled();
+
+        rerenderSummary([question], false, live({ reasoning: 'Compare', text: 'The first '.repeat(100) }));
+        await waitFor(() => expect(scroll).toHaveBeenCalled());
     });
 
     it.each([
@@ -3306,33 +3338,19 @@ describe('AllMessagesMixed model reasoning', () => {
         expect(screen.getByText('Compare both options')).toBeTruthy();
     });
 
-    it('keeps live reasoning open when the user writes meanwhile, unless they closed it', () => {
+    it.each([
+        ['summary', 'sliding' as const],
+        ['details', 'stacked' as const],
+    ])('leaves the activity to the working line when the user writes meanwhile in the %s view', (_view, viewMode) => {
         const followUp = makeMessage({ timestamp: 2500, type: AgentMessageType.QUESTION, message: 'And the price?' });
         const streaming = live({ reasoning: 'Compare both options' });
-        const { rerenderSummary } = renderSummary([question], false, streaming);
-
-        rerenderSummary([question, followUp], false, streaming);
-
-        expect(screen.getByText('Compare both options')).toBeTruthy();
+        const { rerenderSummary } = renderSummary([question], false, streaming, { viewMode });
         fireEvent.click(screen.getByRole('button', { name: 'Thinking...' }));
-        rerenderSummary([question, followUp], false, live({ reasoning: 'Compare both options again' }));
-        expect(screen.getByRole('button', { name: 'Thinking...' }).getAttribute('aria-expanded')).toBe('false');
-    });
 
-    it.each([
-        ['is complete', { isComplete: true }, []],
-        ['has its answer', { text: 'The first' }, []],
-        [
-            'was cut off in a turn that ended',
-            {},
-            [makeMessage({ timestamp: 2200, type: AgentMessageType.IDLE, message: 'Stopped.' })],
-        ],
-    ])('shows no thinking for an older stream that %s', (_state, data, ended) => {
-        const followUp = makeMessage({ timestamp: 2500, type: AgentMessageType.QUESTION, message: 'And the price?' });
+        rerenderSummary([question, followUp], false, streaming, { viewMode });
 
-        renderSummary([question, ...ended, followUp], false, live({ reasoning: 'Compare both options', ...data }));
-
-        expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
+        expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('true');
+        expect(screen.getAllByText(/^Working/)).toHaveLength(1);
     });
 
     it('shows the text before a tool call that repeats the reasoning', () => {
@@ -3346,11 +3364,5 @@ describe('AllMessagesMixed model reasoning', () => {
 
         expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
         expect(screen.getAllByText('Compare both options')).toHaveLength(1);
-    });
-
-    it('shows live reasoning in the details view', () => {
-        renderStacked([question], false, { streamingMessages: live({ reasoning: 'Compare both options' }) });
-
-        expect(screen.getByText('Compare both options')).toBeTruthy();
     });
 });

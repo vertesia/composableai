@@ -3,6 +3,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { MarkdownRenderer } from '@vertesia/ui/widgets';
 import { ChevronRight } from 'lucide-react';
 import { createContext, useContext, useMemo, useState } from 'react';
+import { PulsatingCircle } from '../AnimatedThinkingDots';
 import { AGENT_PROSE_CLASS } from './agentMarkdownStyles.js';
 import { splitStreamingMarkdownBlocks } from './streamingMarkdownBlocks.js';
 
@@ -17,18 +18,21 @@ interface ThinkingBlockProps {
     text: string;
     /** The stream the reasoning was shown in, which its live and its stored message share. */
     streamingId?: string;
-    /** The model is still reasoning: the block is open until the answer starts, unless the user closes it. */
+    /** The model is still reasoning: the label says so and pulses. It does not open the block. */
     isThinking?: boolean;
     artifactRunId?: string;
     className?: string;
 }
 
-/** The reasoning of the model behind a "Thinking" toggle, apart from the text it wrote for the user. */
+/**
+ * The reasoning of the model behind a "Thinking" toggle, apart from the text it wrote for the user. Closed until the
+ * user opens it, also while the model reasons.
+ */
 export function ThinkingBlock({ text, streamingId, isThinking = false, artifactRunId, className }: ThinkingBlockProps) {
     const { t } = useUITranslation();
     const choices = useContext(ThinkingChoicesContext);
     const [userExpanded, setUserExpanded] = useState(() => (streamingId ? choices?.get(streamingId) : undefined));
-    const isExpanded = userExpanded ?? isThinking;
+    const isExpanded = userExpanded ?? false;
     const blocks = useMemo(() => (isExpanded ? splitStreamingMarkdownBlocks(text) : []), [isExpanded, text]);
 
     const toggle = () => {
@@ -51,6 +55,7 @@ export function ThinkingBlock({ text, streamingId, isThinking = false, artifactR
                     aria-hidden="true"
                 />
                 {isThinking ? t('agent.thinking') : t('agent.thinkingTitle')}
+                {isThinking && <PulsatingCircle size="sm" color="blue" />}
             </Button>
             {isExpanded && (
                 <div

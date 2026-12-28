@@ -635,12 +635,7 @@ const SummaryMessage = React.memo(function SummaryMessage({
     if (isReasoningMessage(message)) {
         return (
             <div className="mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
-                <ThinkingBlock
-                    text={content}
-                    streamingId={getReasoningStreamingId(message)}
-                    isThinking={message.details?.is_final === false}
-                    artifactRunId={runId}
-                />
+                <ThinkingBlock text={content} streamingId={getReasoningStreamingId(message)} artifactRunId={runId} />
             </div>
         );
     }
@@ -939,7 +934,6 @@ interface SummaryToolDetailItem {
     title: string;
     isPreamble?: boolean;
     isReasoning?: boolean;
-    isThinking?: boolean;
     streamingId?: string;
     command?: string;
     text?: string;
@@ -1387,7 +1381,6 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
         title,
         isPreamble,
         isReasoning: isReasoningMessage(message),
-        isThinking: message.details?.is_final === false,
         streamingId: getReasoningStreamingId(message),
         command,
         text: shouldShowText ? normalizedText : undefined,
@@ -2014,7 +2007,6 @@ function SummaryToolTimeline({
                             key={item.key}
                             text={item.title}
                             streamingId={item.streamingId}
-                            isThinking={item.isThinking}
                             artifactRunId={artifactRunId}
                         />
                     ) : item.isPreamble || item.kind === 'think' ? (
@@ -2542,7 +2534,8 @@ function AllMessagesMixedComponent({
     const streamingContentBucket = useMemo(() => {
         let total = 0;
         streamingMessages.forEach((data) => {
-            total += (data.text?.length || 0) + (data.reasoning?.length || 0);
+            // Not the reasoning, which is folded away.
+            total += data.text?.length || 0;
         });
         return Math.floor(total / 200); // Bucket by 200 chars
     }, [streamingMessages]);
@@ -3103,7 +3096,6 @@ function AllMessagesMixedComponent({
                             <ThinkingBlock
                                 text={group.reasoning}
                                 streamingId={group.streamingId}
-                                isThinking={!group.text && !group.isComplete}
                                 artifactRunId={artifactRunId}
                                 className="py-2"
                             />

@@ -28,20 +28,21 @@ describe('ThinkingBlock', () => {
         expect((await axe(container)).violations).toEqual([]);
     });
 
-    it('is open while the model thinks and closes when the answer starts', () => {
-        const { rerender } = render(block(true));
-        expect(screen.getByRole('button', { name: 'Thinking...' }).getAttribute('aria-expanded')).toBe('true');
-        expect(screen.getByText('both')).not.toBeNull();
+    it('stays closed while the model thinks, and says that it does', async () => {
+        const { container, rerender } = render(block(true));
+        expect(screen.getByRole('button', { name: 'Thinking...' }).getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByText('both')).toBeNull();
+        expect(container.querySelector('.animate-pulse, .animate-ping')).not.toBeNull();
+        expect((await axe(container)).violations).toEqual([]);
 
         rerender(block(false));
 
-        expect(screen.queryByText('both')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Thinking' }).getAttribute('aria-expanded')).toBe('false');
+        expect(container.querySelector('.animate-pulse, .animate-ping')).toBeNull();
     });
 
-    it('keeps the choice of the user when the answer starts', () => {
+    it('stays open when the answer starts, once the user opened it', () => {
         const { rerender } = render(block(true));
-        fireEvent.click(screen.getByRole('button'));
-        expect(screen.queryByText('both')).toBeNull();
         fireEvent.click(screen.getByRole('button'));
 
         rerender(block(false));
