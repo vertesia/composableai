@@ -1624,6 +1624,18 @@ export const AgentMessageDetailsSchema = z
         tool_run_id: z.string().optional(),
         tool_use_id: z.string().optional(),
         tool_status: z.enum(['running', 'completed', 'error', 'warning']).optional(),
+        input: z
+            .unknown()
+            .meta({
+                description:
+                    'The arguments of the tool call. Sent for a call that was refused, and for every call when the ' +
+                    'project setting `agent.show_tool_arguments` is on. Common secrets are redacted, not all of them.',
+            })
+            .optional(),
+        input_truncated: z
+            .boolean()
+            .meta({ description: 'Some arguments are shortened in `input`, or `input` is left out as too large.' })
+            .optional(),
         tool_iteration: z.number().optional(),
         message_to_human: z.string().optional(),
         duration_ms: z.number().optional(),
@@ -1686,7 +1698,34 @@ export const AgentMessageDetailsSchema = z
             }),
         streaming_id: z.string().optional(),
         streaming_id_scope: z.enum(['workflow_run', 'workstream']).optional(),
-        chunk_index: z.number().optional(),
+        reasoning_streaming_id: z
+            .string()
+            .meta({
+                description:
+                    'On the stored reasoning of an answer: the streaming_id its chunks had. It replaces only the `reasoning` parts of that stream, whose text stays until the answer itself is stored.',
+            })
+            .optional(),
+        chunk_index: z
+            .number()
+            .meta({
+                description:
+                    'On a streaming chunk: its position among the chunks of its streaming_id, from 0. A chunk at or below the last position received was already delivered.',
+            })
+            .optional(),
+        part_id: z
+            .string()
+            .meta({
+                description:
+                    'On a streaming chunk: the part of the generated message it extends, unique within its streaming_id. Absent from servers that do not separate the parts.',
+            })
+            .optional(),
+        part_type: z
+            .string()
+            .meta({
+                description:
+                    'On a streaming chunk: what its part holds. `text` is the answer, `reasoning` is what the model thinks before or between it. Ignore a part whose type you do not know.',
+            })
+            .optional(),
         is_final: z.boolean().optional(),
         is_discarded: z
             .boolean()
