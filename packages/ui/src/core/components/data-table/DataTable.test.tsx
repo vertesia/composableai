@@ -77,6 +77,38 @@ describe('DataTable', () => {
         }
     });
 
+    it.each([
+        ['at its full share, sets no minimum of its own', 400, ''],
+        ['squeezed below its share, grows the minimum width', 100, 'max(54rem, 600px + 16rem)'],
+    ])('a main column of at most 40%%: %s', (_, mainWidth, minWidth) => {
+        // jsdom lays nothing out: the table and its headers are given their widths by hand.
+        const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            if (this.tagName === 'TABLE') return 1000;
+            return this.dataset.fill === undefined ? 300 : mainWidth;
+        });
+        try {
+            const { container } = render(
+                <DataTable>
+                    <DataTableHeader>
+                        <DataTableRow>
+                            <DataTableHead fill percent={40}>
+                                Name
+                            </DataTableHead>
+                            <DataTableHead>Model</DataTableHead>
+                            <DataTableHead width="date">Updated</DataTableHead>
+                        </DataTableRow>
+                    </DataTableHeader>
+                </DataTable>,
+            );
+            expect(screen.getByRole('columnheader', { name: 'Name' }).style.width).toBe('40%');
+            expect(container.querySelector<HTMLElement>('[data-slot=data-table]')?.style.minWidth).toBe(minWidth);
+        } finally {
+            offsetWidth.mockRestore();
+        }
+    });
+
     it('passes the shift key of a click on a row box, without clicking the row', () => {
         const onRowClick = vi.fn();
         const onChange = vi.fn((event: React.ChangeEvent<HTMLInputElement>) => {
