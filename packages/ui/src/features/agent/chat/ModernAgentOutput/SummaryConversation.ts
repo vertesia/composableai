@@ -471,7 +471,9 @@ export function buildSummaryConversationItems(
                 }
             }
 
-            pendingWork = [...takeEditedCallMessages(message, items), ...pendingWork, message];
+            const editedCallMessages = takeEditedCallMessages(message, items);
+            if (editedCallMessages.length > 0) pendingWork = [...editedCallMessages, ...pendingWork];
+            pendingWork.push(message);
             continue;
         }
 
