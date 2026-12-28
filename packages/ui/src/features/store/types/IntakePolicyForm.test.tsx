@@ -5,7 +5,7 @@ import type { ContentTypeIntakePolicy } from '@vertesia/common';
 import { I18nProvider } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { IntakePolicyForm, type IntakePolicyFormSection } from './IntakePolicyForm.js';
+import { IntakePolicyForm } from './IntakePolicyForm.js';
 
 vi.mock('@vertesia/ui/core', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@vertesia/ui/core')>();
@@ -82,8 +82,6 @@ vi.mock('../../environment/SelectEnvironment.js', () => ({
     ),
 }));
 
-vi.mock('./IntakeModelOptions.js', () => ({ IntakeModelOptions: () => <div>Model options</div> }));
-
 afterEach(cleanup);
 const profile = {
     id: 'a'.repeat(24),
@@ -96,24 +94,24 @@ const profile = {
 };
 
 function Form({
-    section = 'output',
     initial = {},
     readonly = false,
+    showIdentification = true,
     error = false,
 }: {
-    section?: IntakePolicyFormSection;
     initial?: ContentTypeIntakePolicy;
     readonly?: boolean;
+    showIdentification?: boolean;
     error?: boolean;
 }) {
     const [policy, setPolicy] = useState(initial);
     return (
         <I18nProvider lng="en">
             <IntakePolicyForm
-                section={section}
                 policy={policy}
                 onChange={setPolicy}
                 readonly={readonly}
+                showIdentification={showIdentification}
                 profileOptions={{ items: [profile], error }}
                 interactionOptions={{
                     items: [
@@ -135,26 +133,43 @@ function Form({
     );
 }
 
-describe('Opton-first intake policy form', () => {
-    it('configures Opton tier, sovereign mode, and IDP grounding toggle in the processing tab', async () => {
+describe('Single-screen Opton-first intake policy form', () => {
+    it('configures Opton tier, sovereign mode, IDP grounding, classification, and output on one screen', async () => {
         const user = userEvent.setup();
-        render(<Form section="processing" />);
+        render(<Form />);
 
         await user.selectOptions(screen.getByRole('combobox', { name: 'Opton tier' }), 'plus');
         await user.selectOptions(screen.getByRole('combobox', { name: 'Sovereign mode' }), 'enabled');
         await user.selectOptions(screen.getByRole('combobox', { name: 'Grounding & confidence' }), 'enabled');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Default view' }), 'pdf');
+        await user.selectOptions(screen.getByRole('combobox', { name: 'Text embedding' }), 'enabled');
+
+        // Confirmed examples is omitted from the simplified form.
+        expect(screen.queryByText('Confirmed examples')).toBeNull();
 
         expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({
             opton: { tier: 'plus', sovereign: true },
             extraction: { grounding: { enabled: true } },
+            default_view: 'pdf',
+            embeddings: { text: true },
         });
     });
 
-    it('keeps advanced conversion profile & ad-hoc routing inside the collapsible Advanced drawer', async () => {
+    it('hides per-type identification guidance on project default policies unless already set', () => {
+        const { unmount } = render(<Form showIdentification={false} />);
+        expect(screen.queryByText('Identification guidance')).toBeNull();
+        unmount();
+
+        render(<Form showIdentification={false} initial={{ identification: { guidance: 'Invoices only' } }} />);
+        expect(screen.getByText('Identification guidance')).not.toBeNull();
+    });
+
+    it('keeps conversion, extraction, and media model routing inside collapsible Advanced settings without raw model options', async () => {
         const user = userEvent.setup();
-        render(<Form section="processing" />);
+        render(<Form />);
 
         expect(screen.queryByRole('combobox', { name: 'Conversion model: Inference profile' })).toBeNull();
+        expect(screen.queryByRole('combobox', { name: 'Audio analysis: Inference profile' })).toBeNull();
         await user.click(screen.getByRole('button', { name: /Advanced settings/i }));
 
         const select = screen.getByRole('combobox', { name: 'Conversion model: Inference profile' });
@@ -172,6 +187,8 @@ describe('Opton-first intake policy form', () => {
         await user.type(environment, 'custom-env');
         expect(model.disabled).toBe(false);
         await user.type(model, 'custom-model');
+        // Detailed model options are intentionally omitted; users configure them in an Inference Profile.
+        expect(screen.queryByText('Model options')).toBeNull();
         expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').text_conversion.config).toEqual({
             inference_profile: null,
             environment: 'custom-env',
@@ -182,9 +199,9 @@ describe('Opton-first intake policy form', () => {
         expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}')).toEqual({});
     });
 
-    it('writes audio/video media profiles and preserves legacy image override when present', async () => {
+    it('auto-opens Advanced when media overrides exist and preserves legacy image override', async () => {
         const user = userEvent.setup();
-        render(<Form section="output" initial={{ media_analysis: { image: { interaction: 'Extractor@stable' } } }} />);
+        render(<Form initial={{ media_analysis: { image: { interaction: 'Extractor@stable' } } }} />);
         for (const label of ['Audio analysis', 'Video analysis', 'Image analysis']) {
             await user.selectOptions(screen.getByRole('combobox', { name: `${label}: Inference profile` }), profile.id);
         }
@@ -201,7 +218,6 @@ describe('Opton-first intake policy form', () => {
         const existing = 'c'.repeat(24);
         render(
             <Form
-                section="output"
                 readonly
                 error
                 initial={{ media_analysis: { audio: { config: { inference_profile: existing } } } }}
@@ -213,12 +229,14 @@ describe('Opton-first intake policy form', () => {
         expect(
             (screen.getByRole('combobox', { name: 'Audio analysis: Inference profile' }) as HTMLSelectElement).disabled,
         ).toBe(true);
-        expect(screen.getAllByText(/Profiles could not be loaded/)).toHaveLength(2);
+        // Conversion, Extraction, Audio, and Video profile selectors all surface the load error.
+        expect(screen.getAllByText(/Profiles could not be loaded/)).toHaveLength(4);
     });
 
     it('selects code and versioned database interactions for audio/video analysis', async () => {
         const user = userEvent.setup();
-        render(<Form section="output" />);
+        render(<Form />);
+        await user.click(screen.getByRole('button', { name: /Advanced settings/i }));
         const select = screen.getByRole('combobox', { name: 'Audio analysis: Interaction' });
         await user.selectOptions(select, 'sys:AnalyzeAudio');
         expect(JSON.parse(screen.getByTestId('policy').textContent ?? '{}').media_analysis.audio.interaction).toBe(
