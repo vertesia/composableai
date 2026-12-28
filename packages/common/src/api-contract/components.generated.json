@@ -39484,6 +39484,57 @@
     ],
     "description": "What an agent message means. New types are added over time: ignore the ones you do not know."
   },
+  "AgentMessageOutcome": {
+    "type": "string",
+    "enum": [
+      "success",
+      "interrupted",
+      "cancelled",
+      "failed"
+    ],
+    "description": "How a turn or a run ended. `interrupted` means it waits for someone: an answer, an approval or more budget."
+  },
+  "AgentTokenUsage": {
+    "type": "object",
+    "properties": {
+      "provider": {
+        "type": "string"
+      },
+      "model": {
+        "type": "string"
+      },
+      "input_tokens": {
+        "type": "number",
+        "description": "All input tokens, including the cached and cache-write ones."
+      },
+      "output_tokens": {
+        "type": "number",
+        "description": "All output tokens, including reasoning."
+      },
+      "cached_input_tokens": {
+        "type": "number",
+        "description": "Part of `input_tokens` read from a cache."
+      },
+      "cache_write_input_tokens": {
+        "type": "number",
+        "description": "Part of `input_tokens` written to a cache."
+      },
+      "reasoning_tokens": {
+        "type": "number",
+        "description": "Part of `output_tokens` spent on reasoning."
+      },
+      "total_tokens": {
+        "type": "number",
+        "description": "`input_tokens` plus `output_tokens`."
+      },
+      "incomplete": {
+        "type": "boolean",
+        "description": "True when at least one call reported no usage, or only part of it."
+      }
+    },
+    "additionalProperties": true,
+    "description": "Tokens used with one model. A count that is absent is unknown, not zero."
+  },
   "AgentMessageDetails": {
     "type": "object",
     "properties": {
@@ -39640,6 +39691,33 @@
       "is_discarded": {
         "type": "boolean",
         "description": "True on the last chunk of an attempt that failed: drop every chunk received with this streaming_id."
+      },
+      "status_reason": {
+        "type": "string",
+        "description": "Why the run posted this status, such as `user_stopped` or `awaiting_budget`."
+      },
+      "outcome": {
+        "$ref": "#/components/schemas/AgentMessageOutcome",
+        "description": "How it ended. On IDLE and REQUEST_INPUT it describes the turn; on COMPLETE and TERMINATED, the run. Absent means unknown, not success."
+      },
+      "error_code": {
+        "type": "string",
+        "description": "Why the turn or run failed. An open list; expect new values. Known: `rate_limit`, `timeout`, `sandbox_unavailable`, `provider_unavailable`, `provider_rejected`, `permission`, `not_found`, `validation`, `contract_rejection`, `context_too_long`, `output_limit`, `max_iterations`, `budget_exhausted`, `tool_loop`, `invalid_tools`, `tool_failure_budget`, `content_filter`, `agent_failure`, `tool_runtime`, `unknown`."
+      },
+      "error_message": {
+        "type": "string",
+        "description": "A description of the failure that is safe to show to anyone. It never contains the raw cause, which `message`, `original_error` and `root_cause` may."
+      },
+      "retryable": {
+        "type": "boolean",
+        "description": "Whether the same request, sent again unchanged, may succeed. Absent when it is not known."
+      },
+      "turn_usage": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AgentTokenUsage"
+        },
+        "description": "Tokens used since the previous turn ended, one entry per provider and model. Work delegated to another workstream is reported there. `token_usage` is the last model call only."
       },
       "_optimistic": {
         "type": "boolean"
@@ -39826,6 +39904,33 @@
       "is_discarded": {
         "type": "boolean",
         "description": "True on the last chunk of an attempt that failed: drop every chunk received with this streaming_id."
+      },
+      "status_reason": {
+        "type": "string",
+        "description": "Why the run posted this status, such as `user_stopped` or `awaiting_budget`."
+      },
+      "outcome": {
+        "type": "string",
+        "description": "How the turn or the run ended; see `AgentMessageOutcome` for the known values."
+      },
+      "error_code": {
+        "type": "string",
+        "description": "Why the turn or run failed. An open list; expect new values. Known: `rate_limit`, `timeout`, `sandbox_unavailable`, `provider_unavailable`, `provider_rejected`, `permission`, `not_found`, `validation`, `contract_rejection`, `context_too_long`, `output_limit`, `max_iterations`, `budget_exhausted`, `tool_loop`, `invalid_tools`, `tool_failure_budget`, `content_filter`, `agent_failure`, `tool_runtime`, `unknown`."
+      },
+      "error_message": {
+        "type": "string",
+        "description": "A description of the failure that is safe to show to anyone. It never contains the raw cause, which `message`, `original_error` and `root_cause` may."
+      },
+      "retryable": {
+        "type": "boolean",
+        "description": "Whether the same request, sent again unchanged, may succeed. Absent when it is not known."
+      },
+      "turn_usage": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/AgentTokenUsage"
+        },
+        "description": "Tokens used since the previous turn ended, one entry per provider and model. Work delegated to another workstream is reported there. `token_usage` is the last model call only."
       },
       "_optimistic": {
         "type": "boolean"
