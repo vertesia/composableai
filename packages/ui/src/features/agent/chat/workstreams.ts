@@ -1,4 +1,4 @@
-import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { type AgentMessage, AgentMessageType, endsAgentRun, getMessageOutcome } from '@vertesia/common';
 
 export type WorkstreamKind = 'agent' | 'process';
 
@@ -33,6 +33,8 @@ export interface WorkstreamInfo {
     resume_count?: number;
     /** Whether its end is streamed when it happens (`live`), or only once the agent reads it (`late`). */
     end_reporting?: 'live' | 'late';
+    /** Its own COMPLETE message said that it failed. An end that is only reported as completed does not contradict it. */
+    completed_in_failure?: boolean;
 }
 
 export interface WorkstreamLaunchDetails {
@@ -171,14 +173,6 @@ function isEndMessage(message: AgentMessage): boolean {
     return message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
 }
 
-/** Whether the message ends the run itself, rather than a sub-agent's workstream or a child process run. */
-export function endsMainRun(message: AgentMessage, runId?: string): boolean {
-    if (!isEndMessage(message)) return false;
-    if ((message.workstream_id ?? 'main') !== 'main') return false;
-    const processRunId = message.details?.process_run_id;
-    return typeof processRunId !== 'string' || processRunId === runId;
-}
-
 export function getWorkstreamKind(message: AgentMessage): WorkstreamKind | undefined {
     const kind = message.details?.kind;
     return kind === 'agent' || kind === 'process' ? kind : undefined;
@@ -221,6 +215,8 @@ export function getWorkstreamStatuses(
     const statuses = new Map<string, WorkstreamStatus>();
     const kinds = new Map<string, WorkstreamKind>();
     const launched = new Set<string>();
+    /** The workstreams whose own COMPLETE message said that they failed. */
+    const completedInFailure = new Set<string>();
     const closeOpenWorkstreams = () => {
         for (const [id, status] of statuses) {
             if (id !== 'main') statuses.set(id, getStatusAtRunEnd(status, kinds.get(id)));
@@ -232,7 +228,7 @@ export function getWorkstreamStatuses(
         const kind = getWorkstreamKind(message);
         if (kind) kinds.set(workstreamId, kind);
 
-        const isMainEnd = endsMainRun(message, runId);
+        const isMainEnd = endsAgentRun(message, runId);
         if (isMainEnd) closeOpenWorkstreams();
 
         // An end on the main workstream that is not the run's own is the end of a child process run.
@@ -240,7 +236,19 @@ export function getWorkstreamStatuses(
         if (message.details?.workstream_event === 'launched') launched.add(workstreamId);
         // A launch that failed says nothing about a running workstream that has the same ID.
         const isFailedLaunch = !launched.has(workstreamId) && isWorkstreamLaunchFailure(message);
-        const status = isChildEnd ? undefined : isFailedLaunch ? 'failed' : getWorkstreamMessageStatus(message);
+        let status = isChildEnd ? undefined : isFailedLaunch ? 'failed' : getWorkstreamMessageStatus(message);
+        if (status === 'running') completedInFailure.delete(workstreamId);
+        else if (status && message.type === AgentMessageType.COMPLETE) {
+            if (status === 'failed') completedInFailure.add(workstreamId);
+            else completedInFailure.delete(workstreamId);
+        } else if (
+            status === 'completed' &&
+            message.details?.workstream_event === 'completed' &&
+            completedInFailure.has(workstreamId)
+        ) {
+            // An end that only says the workstream is over does not contradict that.
+            status = 'failed';
+        }
         if (status) statuses.set(workstreamId, status);
         else if (!statuses.has(workstreamId)) statuses.set(workstreamId, 'running');
     }
@@ -253,6 +261,11 @@ export function getWorkstreamStatuses(
     return statuses;
 }
 
+/** The status of a workstream that ended with a COMPLETE message, which a failed one can post too. */
+export function getCompletionStatus(message: AgentMessage): WorkstreamStatus {
+    return getMessageOutcome(message) === 'failed' ? 'failed' : 'completed';
+}
+
 function isWorkstreamLaunchFailure(message: AgentMessage): boolean {
     return getFailedLaunchToolUseId(message) !== undefined || isWorkstreamActivityFailureMessage(message);
 }
@@ -260,6 +273,7 @@ function isWorkstreamLaunchFailure(message: AgentMessage): boolean {
 function getWorkstreamMessageStatus(message: AgentMessage): WorkstreamStatus | undefined {
     switch (message.type) {
         case AgentMessageType.COMPLETE:
+            return getCompletionStatus(message);
         case AgentMessageType.IDLE:
             return 'completed';
         case AgentMessageType.REQUEST_INPUT:

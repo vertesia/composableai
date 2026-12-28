@@ -1998,6 +1998,8 @@ const AGENT_MESSAGE_SCHEMAS = {
     FilesUpdatedEvent: AgentRunSchemas.FilesUpdatedEventSchema,
     WorkstreamCancelingEvent: AgentRunSchemas.WorkstreamCancelingEventSchema,
     AgentMessageEvent: AgentRunSchemas.AgentMessageEventSchema,
+    AgentMessageOutcome: AgentRunSchemas.AgentMessageOutcomeSchema,
+    AgentTokenUsage: AgentRunSchemas.AgentTokenUsageSchema,
     AgentMessageDetails: AgentRunSchemas.AgentMessageDetailsSchema,
     PostAgentRunUpdateDetails: AgentRunSchemas.PostAgentRunUpdateDetailsSchema,
     CompactMessage: AgentRunSchemas.CompactMessageSchema,

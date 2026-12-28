@@ -489,6 +489,8 @@ export enum AgentMessageType {
 }
 
 export type AgentMessageDetails = Wire.AgentMessageDetails;
+export type AgentMessageOutcome = Wire.AgentMessageOutcome;
+export type AgentTokenUsage = Wire.AgentTokenUsage;
 
 // ============================================
 // AGENT MESSAGE DETAIL TYPES & TYPE GUARDS

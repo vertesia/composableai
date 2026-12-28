@@ -2,6 +2,7 @@ import {
     type AgentMessage,
     AgentMessageType,
     type AskUserMessageDetails,
+    getMessageOutcome,
     MarkdownRenditionFormat,
 } from '@vertesia/common';
 import { Badge, Button, cn, Dropdown, MenuItem, useToast } from '@vertesia/ui/core';
@@ -106,6 +107,7 @@ function mergeClassNames(
 const SENDER_I18N_KEYS: Record<string, string> = {
     Ready: 'agent.ready',
     Error: 'agent.error',
+    Failed: 'agent.failed',
 };
 
 /** Per-message-type visual config (border, bg, icon color, sender label, icon component, optional className overrides). */
@@ -266,12 +268,17 @@ function MessageItemComponent({
     urlCacheRef.current = urlCache;
     const { renderContent: exportContent, isDownloading: isExportingFile } = useDownloadFile({ client, toast });
 
+    // A run can end with its COMPLETE message and still have failed: it is shown as an error, not as a success.
+    const isFailedEnd = message.type === AgentMessageType.COMPLETE && getMessageOutcome(message) === 'failed';
+
     // Unified style resolution: merge MESSAGE_STYLES base, flat className props, and per-type overrides.
     // Priority (lowest → highest): base MESSAGE_STYLES → flat props → overrides.default → overrides[type]
     const resolvedStyle = useMemo(() => {
-        const base = MESSAGE_STYLES[message.type] || MESSAGE_STYLES.default;
+        const base = isFailedEnd
+            ? { ...MESSAGE_STYLES[AgentMessageType.ERROR], sender: 'Failed' }
+            : MESSAGE_STYLES[message.type] || MESSAGE_STYLES.default;
         const defaultOverrides = messageStyleOverrides?.default;
-        const typeOverrides = messageStyleOverrides?.[message.type];
+        const typeOverrides = messageStyleOverrides?.[isFailedEnd ? AgentMessageType.ERROR : message.type];
 
         return {
             ...base,
@@ -297,6 +304,7 @@ function MessageItemComponent({
         };
     }, [
         message.type,
+        isFailedEnd,
         messageStyleOverrides,
         className,
         cardClassName,

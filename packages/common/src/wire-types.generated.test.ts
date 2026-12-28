@@ -5129,6 +5129,14 @@ interface Checks {
         W.AgentMessageDetails,
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageDetailsSchema>
     >;
+    AgentMessageOutcome: Same<
+        W.AgentMessageOutcome,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageOutcomeSchema>
+    >;
+    AgentTokenUsage: Same<
+        W.AgentTokenUsage,
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentTokenUsageSchema>
+    >;
     CompactMessage: Same<W.CompactMessage, z.infer<typeof import('./api-schemas/agent-runs.js').CompactMessageSchema>>;
     ConversationFile: Same<
         W.ConversationFile,
@@ -9472,6 +9480,14 @@ interface Checks {
     'component:AgentMessageEvent': Same<
         W.ApiComponentTypes['AgentMessageEvent'],
         z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageEventSchema>
+    >;
+    'component:AgentMessageOutcome': Same<
+        W.ApiComponentTypes['AgentMessageOutcome'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentMessageOutcomeSchema>
+    >;
+    'component:AgentTokenUsage': Same<
+        W.ApiComponentTypes['AgentTokenUsage'],
+        z.infer<typeof import('./api-schemas/agent-runs.js').AgentTokenUsageSchema>
     >;
     'component:AgentMessageDetails': Same<
         W.ApiComponentTypes['AgentMessageDetails'],
@@ -14442,6 +14458,8 @@ const checks: Checks = {
     WorkflowInteractionVars: true,
     WorkflowExecutionStatus: true,
     AgentMessageDetails: true,
+    AgentMessageOutcome: true,
+    AgentTokenUsage: true,
     CompactMessage: true,
     ConversationFile: true,
     PlanTask: true,
@@ -15562,6 +15580,8 @@ const checks: Checks = {
     'component:FilesUpdatedEvent': true,
     'component:WorkstreamCancelingEvent': true,
     'component:AgentMessageEvent': true,
+    'component:AgentMessageOutcome': true,
+    'component:AgentTokenUsage': true,
     'component:AgentMessageDetails': true,
     'component:PostAgentRunUpdateDetails': true,
     'component:CompactMessage': true,
@@ -16460,6 +16480,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3406);
+        expect(Object.keys(checks)).toHaveLength(3410);
     });
 });

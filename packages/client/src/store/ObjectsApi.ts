@@ -90,6 +90,17 @@ type ContentObjectUpdateWritePayload = Omit<UpdateContentObjectPayload, 'content
     content?: ContentSource | File | StreamSource;
 };
 
+function indexingStatusReader(onIndexingStatus?: (status: 'degraded' | 'failed') => void) {
+    if (!onIndexingStatus) return undefined;
+    return async (response: Response) => {
+        const header = response.headers.get('x-indexing-status');
+        if (header === 'degraded' || header === 'failed') {
+            onIndexingStatus(header);
+        }
+        return response.json();
+    };
+}
+
 export class ObjectsApi extends ApiTopic {
     declare client: ZenoClient;
 
@@ -331,6 +342,7 @@ export class ObjectsApi extends ApiTopic {
         options?: {
             collection_id?: string;
             processing_priority?: ContentObjectProcessingPriority;
+            onIndexingStatus?: (status: 'degraded' | 'failed') => void;
         },
     ): Promise<ContentObject> {
         const { content, ...payloadWithoutContent } = payload;
@@ -355,6 +367,7 @@ export class ObjectsApi extends ApiTopic {
         return await this.post('/', {
             payload: createPayload,
             headers: headers,
+            reader: indexingStatusReader(options?.onIndexingStatus),
         });
     }
 
@@ -423,6 +436,7 @@ export class ObjectsApi extends ApiTopic {
             suppressWorkflows?: boolean;
             /** If provided, the server will reject the update with 412 if the document's content etag no longer matches. */
             ifMatch?: string;
+            onIndexingStatus?: (status: 'degraded' | 'failed') => void;
         },
     ): Promise<ContentObject> {
         const { content, ...payloadWithoutContent } = payload;
@@ -459,6 +473,7 @@ export class ObjectsApi extends ApiTopic {
                     ? { revision_label: options.revisionLabel }
                     : undefined,
             headers,
+            reader: indexingStatusReader(options?.onIndexingStatus),
         });
     }
 
