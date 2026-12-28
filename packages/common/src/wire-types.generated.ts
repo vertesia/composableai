@@ -5062,13 +5062,16 @@ export type ExecutionEnvironmentConfigUpdatePayload = {
 export type EnableEnvironmentModelPayload = {
     model_id: string;
 };
+export type EnvironmentSpendLimitMode = 'hard' | 'soft';
 export type EnvironmentSpendLimitPayload = {
     monthly_limit_usd: number;
+    mode?: EnvironmentSpendLimitMode | undefined;
 };
 export type EnvironmentSpendLimitReason = 'monthly' | 'vertesia' | 'expired';
 export type EnvironmentVertesiaSpendLimit = {
     limit_usd: number;
     spent_usd: number;
+    mode?: EnvironmentSpendLimitMode | undefined;
     expires_at?: string | undefined;
 };
 export type EnvironmentSpendStatus = {
@@ -5076,10 +5079,16 @@ export type EnvironmentSpendStatus = {
     month: string;
     month_spent_usd: number;
     monthly_limit_usd?: number | undefined;
+    monthly_limit_mode?: EnvironmentSpendLimitMode | undefined;
+    monthly_limit_exceeded?: boolean | undefined;
+    platform_monthly_limit_usd?: number | undefined;
+    platform_monthly_limit_mode?: EnvironmentSpendLimitMode | undefined;
+    platform_monthly_limit_exceeded?: boolean | undefined;
     vertesia_limit?: EnvironmentVertesiaSpendLimit | undefined;
     unpriced_calls: number;
     limit_reached: boolean;
     reached_limit?: EnvironmentSpendLimitReason | undefined;
+    soft_limit_reached?: boolean | undefined;
 };
 export type MigrateInteractionsPayload = {
     new_env_id: string;
@@ -7206,6 +7215,7 @@ export type RegisterPendingAskRequest = {
     timeoutHours?: number | undefined;
     userChannels: UserChannel[];
     taskFields?: TaskField[] | undefined;
+    responseSchema?: JSONSchema | undefined;
     requestId?: string | undefined;
 };
 export type RegisterPendingAskResponse = {
@@ -7216,6 +7226,12 @@ export type RegisterPendingAskResponse = {
 };
 export type ResolvePendingAskRequest = {
     response: string;
+    action?: ResponseAction | undefined;
+    content?:
+        | {
+              [k: string]: unknown;
+          }
+        | undefined;
     delivery?: PendingAskDelivery | undefined;
 };
 export type ResolvePendingAskResponse = {
@@ -7863,6 +7879,7 @@ export type ProjectConfiguration = {
 };
 export type AgentProjectConfiguration = {
     evaluation_policy?: 'disabled' | 'opt_in' | 'always_on' | undefined;
+    show_tool_arguments?: boolean | undefined;
     checkpoint?: AgentCheckpointConfiguration | undefined;
     budget?: AgentBudgetConfiguration | undefined;
 };
@@ -8379,6 +8396,8 @@ export type ResourceRef = {
     tags?: string[] | undefined;
     endpoint?: string | undefined;
 };
+/** What a person does with a question: answers it, or says they will not. */
+export type ResponseAction = 'accept' | 'decline';
 /**
  * Kind of object a ResourceSet's `resource_props` matches at query time. Used
  * in `AceConditions.scope` (validated at runtime against this list) and as
@@ -9254,6 +9273,8 @@ export type PostAgentRunUpdateDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    input?: unknown | undefined;
+    input_truncated?: boolean | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;
@@ -9273,7 +9294,10 @@ export type PostAgentRunUpdateDetails = {
     reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    reasoning_streaming_id?: string | undefined;
     chunk_index?: number | undefined;
+    part_id?: string | undefined;
+    part_type?: string | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
@@ -9923,12 +9947,6 @@ export type WorkflowDefinitionRef = {
     created_at: string;
     updated_at: string;
 };
-/**
- * Document-level trust verdict for a grounded extraction. `good_to_go` means the
- * extracted content can be used without a human check; `needs_review` means a human
- * should verify it. One uncertain field is enough: the verdict is not an average.
- */
-export type GroundedExtractionVerdict = 'good_to_go' | 'needs_review';
 /** Where an extracted value comes from. */
 export type GroundedFieldProvenance =
     'exact_text' | 'ocr' | 'image_read' | 'page_only' | 'verifier_patched' | 'inferred' | 'human_edited';
@@ -9943,7 +9961,6 @@ export type GroundedExtractionField = {
     path: string;
     confidence: number;
     provenance: GroundedFieldProvenance;
-    needs_review?: boolean | undefined;
     disputed?: boolean | undefined;
     reviewed?: boolean | undefined;
     evidence: GroundedFieldEvidence[];
@@ -9982,7 +9999,6 @@ export type GroundedExtractionRequest = {
     user_prompt?: string | undefined;
     opton_tier?: 'auto' | 'eco' | 'standard' | 'plus' | 'mini' | 'small' | undefined;
     sovereign?: boolean | undefined;
-    confidence_threshold?: number | undefined;
 };
 /**
  * How each extracted value was verified. Two kinds, both trustworthy:
@@ -9997,21 +10013,19 @@ export type GroundedVerificationBreakdown = {
     unverified: number;
 };
 /**
- * Completed grounded extraction result: the extracted data with its trust verdict, the
- * confidence and places of each field, and a download URL for the full artifact.
+ * Completed grounded extraction result: the extracted data, per-field calibrated
+ * confidence and document places, and a download URL for the full artifact.
  */
 export type GroundedExtractionResultResponse = {
     object_id: string;
     data: {
         [k: string]: unknown;
     };
-    verdict?: GroundedExtractionVerdict | undefined;
-    verdict_reason?: string | undefined;
     confidence?: number | undefined;
-    confidence_threshold?: number | undefined;
+    min_confidence?: number | undefined;
+    disputed_count?: number | undefined;
     tier?: string | undefined;
     generated_at?: string | undefined;
-    review_fields?: string[] | undefined;
     fields?: Record<string, GroundedExtractionField> | undefined;
     verification: GroundedVerificationBreakdown;
     review?:
@@ -11482,6 +11496,7 @@ export type Task = {
     status: DurableTaskStatus;
     assignee?: string | undefined;
     fields: TaskField[];
+    response_schema?: JSONSchema | undefined;
     result?:
         | {
               [k: string]: unknown;
@@ -11515,6 +11530,7 @@ export type CompleteTaskPayload = {
     result: {
         [k: string]: unknown;
     };
+    action?: 'accept' | 'decline' | undefined;
 };
 export type ListTasksQuery = {
     status?: DurableTaskStatus | DurableTaskStatus[] | undefined;
@@ -11887,6 +11903,8 @@ export type AgentMessageDetails = {
     tool_run_id?: string | undefined;
     tool_use_id?: string | undefined;
     tool_status?: 'running' | 'completed' | 'error' | 'warning' | undefined;
+    input?: unknown | undefined;
+    input_truncated?: boolean | undefined;
     tool_iteration?: number | undefined;
     message_to_human?: string | undefined;
     duration_ms?: number | undefined;
@@ -11906,7 +11924,10 @@ export type AgentMessageDetails = {
     reports_end?: boolean | undefined;
     streaming_id?: string | undefined;
     streaming_id_scope?: 'workflow_run' | 'workstream' | undefined;
+    reasoning_streaming_id?: string | undefined;
     chunk_index?: number | undefined;
+    part_id?: string | undefined;
+    part_type?: string | undefined;
     is_final?: boolean | undefined;
     is_discarded?: boolean | undefined;
     status_reason?: string | undefined;
@@ -14147,6 +14168,7 @@ export interface ApiComponentTypes {
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayload;
     EnableEnvironmentModelPayload: EnableEnvironmentModelPayload;
     ListEnvironmentsQuery: ListEnvironmentsQuery;
+    EnvironmentSpendLimitMode: EnvironmentSpendLimitMode;
     EnvironmentSpendLimitPayload: EnvironmentSpendLimitPayload;
     EnvironmentSpendLimitReason: EnvironmentSpendLimitReason;
     EnvironmentVertesiaSpendLimit: EnvironmentVertesiaSpendLimit;
@@ -14651,7 +14673,6 @@ export interface ApiComponentTypes {
     BulkOperationResponse: BulkOperationResponse;
     GroundedExtractionRequest: GroundedExtractionRequest;
     GroundedVerificationBreakdown: GroundedVerificationBreakdown;
-    GroundedExtractionVerdict: GroundedExtractionVerdict;
     GroundedFieldProvenance: GroundedFieldProvenance;
     GroundedFieldEvidence: GroundedFieldEvidence;
     GroundedExtractionField: GroundedExtractionField;
@@ -15573,6 +15594,7 @@ export interface ApiComponentTypes {
     ForwardEmailResponse: ForwardEmailResponse;
     PendingAskStatus: PendingAskStatus;
     PendingAskDelivery: PendingAskDelivery;
+    ResponseAction: ResponseAction;
     PendingAskData: PendingAskData;
     RegisterPendingAskRequest: RegisterPendingAskRequest;
     RegisterPendingAskResponse: RegisterPendingAskResponse;

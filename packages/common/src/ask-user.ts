@@ -1,3 +1,5 @@
+import type { ResponseAction } from './response-schema.js';
+
 /**
  * Types for ask_user tool UX configuration.
  * These types enable the model to transmit structured UX parameters
@@ -65,12 +67,32 @@ export interface AskUserUxConfig {
 export interface AskUserMessageDetails extends Record<string, unknown> {
     /** Stable identifier used to correlate this prompt with the user's persisted response. */
     request_id?: string;
+    /**
+     * When the agent stops waiting for an answer (ISO 8601 date-time). Absent when the prompt does not expire, and on
+     * prompts from before this field.
+     */
+    expires_at?: string;
+    /**
+     * What the answer looks like: a JSON Schema of the subset `parseResponseSchema` reads. A client that shows the form
+     * answers with `content`; any other shows the message, which lists the fields, and answers with text.
+     */
+    response_schema?: Record<string, unknown>;
+    /** The question without that list of fields, to show above the form. */
+    prompt?: string;
     /** UX configuration for rendering the ask_user widget */
     ux?: AskUserUxConfig;
 }
 
+/** The structured side of an answer to a question. The answer's message always holds it as readable text too. */
+export interface StructuredResponse {
+    /** Left out by clients that only send text. */
+    action?: ResponseAction;
+    /** The answer as the question's `response_schema` describes it, with `action: 'accept'`. */
+    content?: Record<string, unknown>;
+}
+
 /** Metadata carried by a user response to a structured REQUEST_INPUT message. */
-export interface RequestInputResponseMetadata {
+export interface RequestInputResponseMetadata extends StructuredResponse {
     /** Stable identifier copied from the REQUEST_INPUT message. */
     request_id: string;
 }

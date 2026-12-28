@@ -2268,6 +2268,10 @@ interface Checks {
         W.EnableEnvironmentModelPayload,
         z.infer<typeof import('./api-schemas/environment.js').EnableEnvironmentModelPayloadSchema>
     >;
+    EnvironmentSpendLimitMode: Same<
+        W.EnvironmentSpendLimitMode,
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitModeSchema>
+    >;
     EnvironmentSpendLimitPayload: Same<
         W.EnvironmentSpendLimitPayload,
         z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
@@ -3664,6 +3668,10 @@ interface Checks {
         z.infer<typeof import('./api-schemas/quota.js').QuotaTierResponseSchema>
     >;
     ResourceRef: Same<W.ResourceRef, z.infer<typeof import('./api-schemas/agent-runs.js').ResourceRefSchema>>;
+    ResponseAction: Same<
+        W.ResponseAction,
+        z.infer<typeof import('./api-schemas/agent-communication.js').ResponseActionSchema>
+    >;
     AbacScope: Same<W.AbacScope, z.infer<typeof import('./api-schemas/access-control.js').AbacScopeSchema>>;
     RoleDomain: Same<W.RoleDomain, z.infer<typeof import('./api-schemas/access-control.js').RoleDomainSchema>>;
     RoleDefinition: Same<
@@ -4333,10 +4341,6 @@ interface Checks {
     WorkflowDefinitionRef: Same<
         W.WorkflowDefinitionRef,
         z.infer<typeof import('./api-schemas/workflow-runs.js').WorkflowDefinitionRefSchema>
-    >;
-    GroundedExtractionVerdict: Same<
-        W.GroundedExtractionVerdict,
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
     >;
     GroundedFieldProvenance: Same<
         W.GroundedFieldProvenance,
@@ -7200,6 +7204,10 @@ interface Checks {
         W.ApiComponentTypes['ListEnvironmentsQuery'],
         z.infer<typeof import('./api-schemas/environment.js').ListEnvironmentsQuerySchema>
     >;
+    'component:EnvironmentSpendLimitMode': Same<
+        W.ApiComponentTypes['EnvironmentSpendLimitMode'],
+        z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitModeSchema>
+    >;
     'component:EnvironmentSpendLimitPayload': Same<
         W.ApiComponentTypes['EnvironmentSpendLimitPayload'],
         z.infer<typeof import('./api-schemas/environment.js').EnvironmentSpendLimitPayloadSchema>
@@ -9132,10 +9140,6 @@ interface Checks {
     'component:GroundedVerificationBreakdown': Same<
         W.ApiComponentTypes['GroundedVerificationBreakdown'],
         z.infer<typeof import('./api-schemas/document-processing.js').GroundedVerificationBreakdownSchema>
-    >;
-    'component:GroundedExtractionVerdict': Same<
-        W.ApiComponentTypes['GroundedExtractionVerdict'],
-        z.infer<typeof import('./api-schemas/document-processing.js').GroundedExtractionVerdictSchema>
     >;
     'component:GroundedFieldProvenance': Same<
         W.ApiComponentTypes['GroundedFieldProvenance'],
@@ -12821,6 +12825,10 @@ interface Checks {
         W.ApiComponentTypes['PendingAskDelivery'],
         z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskDeliverySchema>
     >;
+    'component:ResponseAction': Same<
+        W.ApiComponentTypes['ResponseAction'],
+        z.infer<typeof import('./api-schemas/agent-communication.js').ResponseActionSchema>
+    >;
     'component:PendingAskData': Same<
         W.ApiComponentTypes['PendingAskData'],
         z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskDataSchema>
@@ -13678,6 +13686,7 @@ const checks: Checks = {
     ExecutionEnvironmentUpdatePayload: true,
     ExecutionEnvironmentConfigUpdatePayload: true,
     EnableEnvironmentModelPayload: true,
+    EnvironmentSpendLimitMode: true,
     EnvironmentSpendLimitPayload: true,
     EnvironmentSpendLimitReason: true,
     EnvironmentVertesiaSpendLimit: true,
@@ -14054,6 +14063,7 @@ const checks: Checks = {
     QuotaStandingResponse: true,
     QuotaTierResponse: true,
     ResourceRef: true,
+    ResponseAction: true,
     AbacScope: true,
     RoleDomain: true,
     RoleDefinition: true,
@@ -14233,7 +14243,6 @@ const checks: Checks = {
     DSLRetryPolicy: true,
     ActivityFetchSpec: true,
     WorkflowDefinitionRef: true,
-    GroundedExtractionVerdict: true,
     GroundedFieldProvenance: true,
     GroundedFieldEvidence: true,
     GroundedExtractionField: true,
@@ -15009,6 +15018,7 @@ const checks: Checks = {
     'component:ExecutionEnvironmentConfigUpdatePayload': true,
     'component:EnableEnvironmentModelPayload': true,
     'component:ListEnvironmentsQuery': true,
+    'component:EnvironmentSpendLimitMode': true,
     'component:EnvironmentSpendLimitPayload': true,
     'component:EnvironmentSpendLimitReason': true,
     'component:EnvironmentVertesiaSpendLimit': true,
@@ -15493,7 +15503,6 @@ const checks: Checks = {
     'component:BulkOperationResponse': true,
     'component:GroundedExtractionRequest': true,
     'component:GroundedVerificationBreakdown': true,
-    'component:GroundedExtractionVerdict': true,
     'component:GroundedFieldProvenance': true,
     'component:GroundedFieldEvidence': true,
     'component:GroundedExtractionField': true,
@@ -16415,6 +16424,7 @@ const checks: Checks = {
     'component:ForwardEmailResponse': true,
     'component:PendingAskStatus': true,
     'component:PendingAskDelivery': true,
+    'component:ResponseAction': true,
     'component:PendingAskData': true,
     'component:RegisterPendingAskRequest': true,
     'component:RegisterPendingAskResponse': true,
@@ -16480,6 +16490,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3410);
+        expect(Object.keys(checks)).toHaveLength(3412);
     });
 });

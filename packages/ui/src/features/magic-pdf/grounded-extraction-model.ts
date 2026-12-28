@@ -46,6 +46,9 @@ export interface GroundedFieldEvidenceV2 {
     source?: 'exact_text' | 'ocr' | 'page_only' | 'layout';
 }
 
+export const DEFAULT_CONFIDENCE_THRESHOLD = 0.8;
+export const CONFIDENCE_THRESHOLD_OPTIONS = [0.7, 0.8, 0.9, 0.95] as const;
+
 export interface GroundedFieldRecordV2 {
     pointer: string;
     path: string;
@@ -54,7 +57,6 @@ export interface GroundedFieldRecordV2 {
     /** The model that checked the page confirmed the value. */
     reviewed?: boolean;
     disputed?: boolean;
-    needs_review?: boolean;
     evidence: GroundedFieldEvidenceV2[];
 }
 
@@ -78,31 +80,28 @@ export interface GroundedExtractionFile {
     citations: GroundedCitation[];
     /** v2: every leaf of `data`, keyed by RFC 6901 pointer. */
     fields?: Record<string, GroundedFieldRecordV2>;
-    /** v2: pointers a person must look at. One can name a container, or a required field that `data` does not have. */
-    review_fields?: string[];
-    confidence_threshold?: number;
+    /** v2: pointers where multiple page windows gave different values. */
+    conflict_paths?: string[];
     layout_path?: string;
     pages_path?: string;
-    /** v2: pages the extraction could not read. Checking the fields does not make up for them. */
+    /** v2: pages the extraction could not read. */
     pages_failed?: number;
     /** v2: the extraction stopped before the end of the document. */
     truncated?: boolean;
     /** Mean confidence of the fields in [0,1]. */
     confidence?: number;
+    /** Lowest confidence across populated (non-blank) fields in [0,1]. */
+    min_confidence?: number;
+    /** Number of fields flagged as disputed by dual-draft / verifier disagreement. */
+    disputed_count?: number;
     /** Content hardness: 0 = clean digital text, 1 = unreadable */
     hardness?: { score: number; escalated?: boolean };
     conflicts?: { path: string; kept: unknown; dropped: unknown }[];
-    /** Doc-level trust verdict: whether the content can be used without a human check */
-    verdict?: 'good_to_go' | 'needs_review';
-    /** One-sentence rationale for `verdict` */
-    verdict_reason?: string;
-    /** v1: post-extraction review result, when a review ran */
+    /** v1: post-extraction review result, when a legacy review ran */
     review?: {
         assessment: 'complete' | 'issues_found';
         summary?: string;
         corrections_applied?: number;
-        verdict?: 'good_to_go' | 'needs_review';
-        verdict_reason?: string;
     };
 }
 
@@ -157,12 +156,13 @@ export interface GroundedBreakdown {
 }
 
 export interface GroundedViewModel {
+    threshold: number;
     fields: Map<string, NormalizedFieldInfo>;
     evidenceByPage: Map<number, NormalizedFieldEvidence[]>;
     breakdown: GroundedBreakdown;
-    /** The extracted data, with an empty value at each field to review that the document did not give. */
+    /** The extracted data shown in the field tree. */
     displayData: Record<string, unknown>;
-    /** Pointers that lead to a field to review: the fields themselves and their containers. */
+    /** Pointers that lead to a flagged field: the fields themselves and their containers. */
     reviewPointers: Set<string>;
 }
 
@@ -270,8 +270,8 @@ export function citationPathToPointer(path: string): string {
     return pointer;
 }
 
-/** v2 files say which fields a person must check. v1 files do not. */
-function hasReviewQueue(extraction: GroundedExtractionFile): boolean {
+/** v2 files carry per-field records keyed by RFC 6901 pointer. v1 files carry citations only. */
+function isV2Extraction(extraction: GroundedExtractionFile): boolean {
     return extraction.version >= 2 && !!extraction.fields;
 }
 
@@ -316,22 +316,34 @@ function citationBoxes(citation: GroundedCitation, dims: GroundedPageDims | unde
 
 const DIGITAL_PROVENANCE: readonly GroundedFieldProvenance[] = ['exact_text', 'ocr', 'snapped', 'human_edited'];
 
+function isFieldFlaggedAtThreshold(
+    record: GroundedFieldRecordV2,
+    value: unknown,
+    threshold: number,
+    conflictSet: ReadonlySet<string>,
+): boolean {
+    if (record.provenance === 'human_edited') return false;
+    if (record.disputed === true || conflictSet.has(record.pointer)) return true;
+    return !isBlank(value) && Number.isFinite(record.confidence) && record.confidence < threshold;
+}
+
 function fieldsOfV2(
     extraction: GroundedExtractionFile,
     records: Record<string, GroundedFieldRecordV2>,
     threshold: number,
 ): Map<string, NormalizedFieldInfo> {
-    const review = new Set(extraction.review_fields ?? []);
+    const conflictSet = new Set(extraction.conflict_paths ?? []);
     const fields = new Map<string, NormalizedFieldInfo>();
     for (const [pointer, record] of Object.entries(records)) {
         const path = record.path || pointerToDisplayPath(pointer, extraction.data);
+        const value = getValueAtPointer(extraction.data, pointer);
         fields.set(pointer, {
             pointer,
             path,
             confidence: record.confidence,
             confidenceTier: getConfidenceTier(record.confidence, threshold),
             provenance: record.provenance,
-            needsReview: record.needs_review === true || review.has(pointer),
+            needsReview: isFieldFlaggedAtThreshold(record, value, threshold, conflictSet),
             disputed: record.disputed === true,
             evidence: record.evidence.map((ev, index) => ({
                 pointer,
@@ -345,19 +357,6 @@ function fieldsOfV2(
             })),
         });
     }
-    // A container, or a required field the document did not give.
-    for (const pointer of review) {
-        if (fields.has(pointer)) continue;
-        fields.set(pointer, {
-            pointer,
-            path: pointerToDisplayPath(pointer, extraction.data),
-            confidenceTier: 'unknown',
-            provenance: 'inferred',
-            needsReview: true,
-            disputed: false,
-            evidence: [],
-        });
-    }
     return fields;
 }
 
@@ -367,13 +366,19 @@ function fieldsOfV1(extraction: GroundedExtractionFile, threshold: number): Map<
         const pointer = citation.pointer || citationPathToPointer(citation.path);
         let info = fields.get(pointer);
         if (!info) {
+            const provenance = legacyCitationProvenance(citation);
+            const lowConf =
+                provenance !== 'human_edited' &&
+                typeof citation.confidence === 'number' &&
+                Number.isFinite(citation.confidence) &&
+                citation.confidence < threshold;
             info = {
                 pointer,
                 path: pointerToDisplayPath(pointer, extraction.data),
                 confidence: citation.confidence,
                 confidenceTier: getConfidenceTier(citation.confidence, threshold),
-                provenance: legacyCitationProvenance(citation),
-                needsReview: !citation.verified && !citation.reviewed,
+                provenance,
+                needsReview: (!citation.verified && !citation.reviewed) || lowConf || citation.disputed === true,
                 disputed: citation.disputed === true,
                 evidence: [],
             };
@@ -442,16 +447,18 @@ function buildBreakdown(
     };
 }
 
-/** What the review screen shows, for a v2 or a v1 file. */
-export function buildGroundedViewModel(extraction: GroundedExtractionFile): GroundedViewModel {
-    const threshold = extraction.confidence_threshold ?? 0.8;
+/** What the extraction review screen shows, for a v2 or v1 file, filtered at the active UI threshold. */
+export function buildGroundedViewModel(
+    extraction: GroundedExtractionFile,
+    threshold = DEFAULT_CONFIDENCE_THRESHOLD,
+): GroundedViewModel {
     const fields = extraction.fields
         ? fieldsOfV2(extraction, extraction.fields, threshold)
         : fieldsOfV1(extraction, threshold);
 
     const evidenceByPage = new Map<number, NormalizedFieldEvidence[]>();
     const reviewPointers = new Set<string>();
-    let displayData = extraction.data;
+    const displayData = extraction.data;
     for (const info of fields.values()) {
         for (const evidence of info.evidence) {
             if (evidence.page === null || evidence.page < 1) continue;
@@ -460,9 +467,6 @@ export function buildGroundedViewModel(extraction: GroundedExtractionFile): Grou
             else evidenceByPage.set(evidence.page, [evidence]);
         }
         if (!info.needsReview) continue;
-        if (getValueAtPointer(displayData, info.pointer) === undefined) {
-            displayData = setValueAtPointer(displayData, info.pointer, null) ?? displayData;
-        }
         let ancestor = '';
         for (const segment of pointerSegments(info.pointer)) {
             ancestor = childPointer(ancestor, segment);
@@ -471,6 +475,7 @@ export function buildGroundedViewModel(extraction: GroundedExtractionFile): Grou
     }
 
     return {
+        threshold,
         fields,
         evidenceByPage,
         breakdown: buildBreakdown(extraction, fields),
@@ -591,48 +596,57 @@ export function parseEditedValue(
 /** What a person decided about a field: a new value, or that what is there is right. */
 export type FieldDecision = { pointer: string; value: unknown } | { pointer: string; accept: true };
 
-function meanConfidence(fields: Record<string, GroundedFieldRecordV2>): number | undefined {
-    const values = Object.values(fields)
-        .map((field) => field.confidence)
-        .filter(Number.isFinite);
-    if (values.length === 0) return undefined;
-    return Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 1000) / 1000;
-}
-
-/** The verdict of a v2 file after a decision. Checking fields cannot make up for pages that were never read. */
-function verdictAfterDecision(
-    extraction: GroundedExtractionFile,
-    reviewFields: string[],
-): Pick<GroundedExtractionFile, 'verdict' | 'verdict_reason'> {
-    const reasons: string[] = [];
-    if (extraction.truncated) reasons.push('Extraction truncated before completing all pages');
-    if (extraction.pages_failed) reasons.push(`${extraction.pages_failed} page(s) failed to read`);
-    if (reviewFields.length > 0) reasons.push(`${reviewFields.length} field(s) still need a review`);
-    return reasons.length > 0
-        ? { verdict: 'needs_review', verdict_reason: `${reasons.join('; ')}.` }
-        : { verdict: 'good_to_go', verdict_reason: 'A person checked every field that needed a review.' };
+function summarizeConfidence(
+    fields: Record<string, GroundedFieldRecordV2>,
+    data: Record<string, unknown>,
+): { confidence?: number; min_confidence?: number; disputed_count: number } {
+    let sum = 0;
+    let count = 0;
+    let minNonBlank: number | undefined;
+    let disputedCount = 0;
+    for (const [pointer, field] of Object.entries(fields)) {
+        if (Number.isFinite(field.confidence)) {
+            sum += field.confidence;
+            count += 1;
+            if (!isBlank(getValueAtPointer(data, pointer))) {
+                minNonBlank = minNonBlank === undefined ? field.confidence : Math.min(minNonBlank, field.confidence);
+            }
+        }
+        if (field.provenance !== 'human_edited' && field.disputed === true) {
+            disputedCount += 1;
+        }
+    }
+    return {
+        ...(count > 0 ? { confidence: Math.round((sum / count) * 1000) / 1000 } : {}),
+        ...(minNonBlank !== undefined ? { min_confidence: Math.round(minNonBlank * 1000) / 1000 } : {}),
+        disputed_count: disputedCount,
+    };
 }
 
 /**
- * A copy of the file with a person's decision in it: the field, and what is inside it when it is a container, no
- * longer needs a review. Returns undefined when the file has no place for the value.
+ * A copy of the file with a person's decision in it: sets provenance to `human_edited`, confidence to `1`,
+ * clears `disputed`, and recomputes factual confidence aggregates. Returns undefined when the file has no place
+ * for the value.
  */
 export function applyFieldDecision(
     extraction: GroundedExtractionFile,
     decision: FieldDecision,
+    threshold = DEFAULT_CONFIDENCE_THRESHOLD,
 ): GroundedExtractionFile | undefined {
     const { pointer } = decision;
     const data = 'accept' in decision ? extraction.data : setValueAtPointer(extraction.data, pointer, decision.value);
     if (!data) return undefined;
 
-    // Accepting a container accepts what still needs a review in it. The other fields keep how they were verified.
+    // Accepting a container accepts the flagged fields inside it. The other fields keep how they were verified.
+    const conflictSet = new Set(extraction.conflict_paths ?? []);
     const decidedPointers = new Set([pointer]);
     if ('accept' in decision) {
-        const inReview = Object.values(extraction.fields ?? {})
-            .filter((record) => record.needs_review)
-            .map((record) => record.pointer);
-        for (const field of [...(extraction.review_fields ?? []), ...inReview]) {
-            if (isSameOrInside(field, pointer)) decidedPointers.add(field);
+        for (const [key, record] of Object.entries(extraction.fields ?? {})) {
+            if (!isSameOrInside(key, pointer)) continue;
+            const val = getValueAtPointer(extraction.data, key);
+            if (isFieldFlaggedAtThreshold(record, val, threshold, conflictSet)) {
+                decidedPointers.add(key);
+            }
         }
     }
     const decided = {
@@ -646,33 +660,37 @@ export function applyFieldDecision(
         const value = getValueAtPointer(data, citationPointer);
         return { ...citation, ...decided, verified: true, value: isBlank(value) ? '' : String(value) };
     });
-    // A v1 file has no list of what its verdict rests on, so its verdict stays as the reviewer model gave it.
-    if (!hasReviewQueue(extraction)) return { ...extraction, data, citations };
+    if (!isV2Extraction(extraction)) return { ...extraction, data, citations };
 
     const fields = { ...extraction.fields };
     for (const [key, record] of Object.entries(fields)) {
-        if (decidedPointers.has(key)) fields[key] = { ...record, ...decided, needs_review: false };
+        if (decidedPointers.has(key)) fields[key] = { ...record, ...decided };
     }
     if (!fields[pointer] && !isContainer(getValueAtPointer(data, pointer)) && !('accept' in decision)) {
         fields[pointer] = {
             ...decided,
             pointer,
             path: pointerToDisplayPath(pointer, data),
-            needs_review: false,
             evidence: [],
         };
     }
-    const reviewFields = (extraction.review_fields ?? []).filter((field) => !decidedPointers.has(field));
-    const confidence = meanConfidence(fields);
-    return {
+    const remainingConflicts = (extraction.conflict_paths ?? []).filter((p) => !decidedPointers.has(p));
+    const summary = summarizeConfidence(fields, data);
+    const next: GroundedExtractionFile = {
         ...extraction,
         data,
         fields,
         citations,
-        review_fields: reviewFields,
-        ...(confidence !== undefined ? { confidence } : {}),
-        ...verdictAfterDecision(extraction, reviewFields),
+        ...(summary.confidence !== undefined ? { confidence: summary.confidence } : {}),
+        ...(summary.min_confidence !== undefined ? { min_confidence: summary.min_confidence } : {}),
+        disputed_count: summary.disputed_count,
     };
+    if (remainingConflicts.length > 0) {
+        next.conflict_paths = remainingConflicts;
+    } else {
+        delete next.conflict_paths;
+    }
+    return next;
 }
 
 /** JSON equality, whatever the order of the keys. */
@@ -715,22 +733,52 @@ export function propertyPatchForEdit(
 }
 
 export interface GroundedSummary {
-    verdict: 'good_to_go' | 'needs_review';
-    verdictReason?: string;
-    /** Fields a person must look at. Absent for a v1 extraction, which does not list them. */
-    reviewCount?: number;
+    confidence?: number;
+    minConfidence?: number;
+    disputedCount?: number;
+    citationCount?: number;
+    verifiedCitations?: number;
+    tier?: string;
 }
 
-/** The verdict of the last grounded extraction of a document, from its own `metadata.grounded`. */
+/** Factual summary of the last grounded extraction of a document, from its own `metadata.grounded`. */
 export function groundedSummaryOf(metadata: unknown): GroundedSummary | undefined {
     const grounded = childOf(metadata, 'grounded');
-    const verdict = childOf(grounded, 'verdict');
-    if (verdict !== 'good_to_go' && verdict !== 'needs_review') return undefined;
-    const reason = childOf(grounded, 'verdict_reason');
-    const reviewCount = childOf(grounded, 'review_field_count');
+    if (!isRecord(grounded)) return undefined;
+    const confidence =
+        typeof grounded.confidence === 'number' && Number.isFinite(grounded.confidence)
+            ? grounded.confidence
+            : undefined;
+    const minConfidence =
+        typeof grounded.min_confidence === 'number' && Number.isFinite(grounded.min_confidence)
+            ? grounded.min_confidence
+            : undefined;
+    const disputedCount =
+        typeof grounded.disputed_count === 'number' && Number.isFinite(grounded.disputed_count)
+            ? grounded.disputed_count
+            : undefined;
+    const citationCount =
+        typeof grounded.citation_count === 'number' && Number.isFinite(grounded.citation_count)
+            ? grounded.citation_count
+            : undefined;
+    const verifiedCitations =
+        typeof grounded.verified_citations === 'number' && Number.isFinite(grounded.verified_citations)
+            ? grounded.verified_citations
+            : undefined;
+    const tier = typeof grounded.tier === 'string' && grounded.tier ? grounded.tier : undefined;
+    const hasResult =
+        confidence !== undefined ||
+        minConfidence !== undefined ||
+        citationCount !== undefined ||
+        typeof grounded.result_path === 'string' ||
+        typeof grounded.verdict === 'string';
+    if (!hasResult) return undefined;
     return {
-        verdict,
-        ...(typeof reason === 'string' ? { verdictReason: reason } : {}),
-        ...(typeof reviewCount === 'number' ? { reviewCount } : {}),
+        ...(confidence !== undefined ? { confidence } : {}),
+        ...(minConfidence !== undefined ? { minConfidence } : {}),
+        ...(disputedCount !== undefined ? { disputedCount } : {}),
+        ...(citationCount !== undefined ? { citationCount } : {}),
+        ...(verifiedCitations !== undefined ? { verifiedCitations } : {}),
+        ...(tier ? { tier } : {}),
     };
 }

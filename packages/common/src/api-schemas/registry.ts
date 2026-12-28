@@ -471,7 +471,6 @@ import {
     GroundedExtractionFieldSchema,
     GroundedExtractionRequestSchema,
     GroundedExtractionResultResponseSchema,
-    GroundedExtractionVerdictSchema,
     GroundedFieldEvidenceSchema,
     GroundedFieldProvenanceSchema,
     GroundedVerificationBreakdownSchema,
@@ -514,6 +513,7 @@ import {
 import { emitJsonSchema } from './emit-json-schema.js';
 import {
     EnableEnvironmentModelPayloadSchema,
+    EnvironmentSpendLimitModeSchema,
     EnvironmentSpendLimitPayloadSchema,
     EnvironmentSpendLimitReasonSchema,
     EnvironmentSpendStatusSchema,
@@ -1277,6 +1277,7 @@ const ENVIRONMENT_SCHEMAS = {
     ExecutionEnvironmentConfigUpdatePayload: ExecutionEnvironmentConfigUpdatePayloadSchema,
     EnableEnvironmentModelPayload: EnableEnvironmentModelPayloadSchema,
     ListEnvironmentsQuery: ListEnvironmentsQuerySchema,
+    EnvironmentSpendLimitMode: EnvironmentSpendLimitModeSchema,
     EnvironmentSpendLimitPayload: EnvironmentSpendLimitPayloadSchema,
     EnvironmentSpendLimitReason: EnvironmentSpendLimitReasonSchema,
     EnvironmentVertesiaSpendLimit: EnvironmentVertesiaSpendLimitSchema,
@@ -1896,7 +1897,6 @@ const BULK_CONTENT_OPERATION_SCHEMAS = {
 const DOCUMENT_PROCESSING_SCHEMAS = {
     GroundedExtractionRequest: GroundedExtractionRequestSchema,
     GroundedVerificationBreakdown: GroundedVerificationBreakdownSchema,
-    GroundedExtractionVerdict: GroundedExtractionVerdictSchema,
     GroundedFieldProvenance: GroundedFieldProvenanceSchema,
     GroundedFieldEvidence: GroundedFieldEvidenceSchema,
     GroundedExtractionField: GroundedExtractionFieldSchema,
@@ -2970,6 +2970,7 @@ const AGENT_COMMUNICATION_SCHEMAS = {
     ForwardEmailResponse: AgentCommunicationSchemas.ForwardEmailResponseSchema,
     PendingAskStatus: AgentCommunicationSchemas.PendingAskStatusSchema,
     PendingAskDelivery: AgentCommunicationSchemas.PendingAskDeliverySchema,
+    ResponseAction: AgentCommunicationSchemas.ResponseActionSchema,
     PendingAskData: AgentCommunicationSchemas.PendingAskDataSchema,
     RegisterPendingAskRequest: AgentCommunicationSchemas.RegisterPendingAskRequestSchema,
     RegisterPendingAskResponse: AgentCommunicationSchemas.RegisterPendingAskResponseSchema,

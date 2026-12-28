@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../../i18n/index.js';
 import { SelectDocument } from './SelectDocument';
 
@@ -45,12 +45,6 @@ vi.mock('./ContentDispositionButton', () => ({
     ContentDispositionButton: () => <button type="button">Toggle view</button>,
 }));
 
-class IntersectionObserverMock {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-}
-
 function renderSelectDocument() {
     return render(
         <I18nProvider lng="en">
@@ -60,12 +54,7 @@ function renderSelectDocument() {
 }
 
 describe('SelectDocument', () => {
-    beforeEach(() => {
-        vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
-    });
-
     afterEach(() => {
-        vi.unstubAllGlobals();
         vi.clearAllMocks();
     });
 

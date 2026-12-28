@@ -1234,6 +1234,7 @@
       "vertesia",
       "partner",
       "free",
+      "ondemand",
       "customer",
       "prospect",
       "unknown"
@@ -6216,10 +6217,11 @@
         "description": "Require sovereign in-region execution for Opton IDP extraction (inherits top-level policy opton.sovereign when omitted)."
       },
       "confidence_threshold": {
+        "deprecated": true,
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Per-field calibrated confidence floor (0..1, default 0.8). Any required or non-null field below this threshold sets the document verdict to needs_review."
+        "description": "Deprecated and ignored by Opton IDP. Opton emits calibrated per-field confidence; apply thresholds in your UI, ProcessDefinition, or Event Bus rules."
       },
       "interaction": {
         "deprecated": true,
@@ -6328,14 +6330,14 @@
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Deprecated. Legacy hardness threshold (ignored by Opton IDP; use grounding.confidence_threshold)."
+        "description": "Deprecated. Legacy hardness threshold (ignored by Opton IDP)."
       },
       "coverage_threshold": {
         "deprecated": true,
         "type": "number",
         "minimum": 0,
         "maximum": 1,
-        "description": "Deprecated. Legacy page citation coverage floor (ignored by Opton IDP; use grounding.confidence_threshold)."
+        "description": "Deprecated. Legacy page citation coverage floor (ignored by Opton IDP)."
       },
       "force": {
         "deprecated": true,
@@ -6650,11 +6652,11 @@
               }
             },
             "additionalProperties": false,
-            "description": "Deprecated. Reserved verification configuration (not executed by Standard Intake; use Opton IDP grounding.confidence_threshold)."
+            "description": "Deprecated. Reserved verification configuration (not executed by Standard Intake)."
           },
           "grounding": {
             "$ref": "#/components/schemas/ContentTypeExtractionGroundingPolicy",
-            "description": "Extracts with Opton IDP: every value gets its place in the document and a confidence, and the document a verdict."
+            "description": "Extracts with Opton IDP: every value gets its place in the document and a calibrated confidence score."
           }
         },
         "additionalProperties": false,
@@ -6824,6 +6826,10 @@
           "always_on"
         ],
         "description": "LLM evaluation policy. Defaults to always_on when omitted. disabled prevents evaluation even when requested; opt_in requires evaluate=true on the run; always_on evaluates every eligible run without sampling. Deterministic diagnostics are unaffected."
+      },
+      "show_tool_arguments": {
+        "type": "boolean",
+        "description": "Show the arguments of every tool call to everyone who can read the conversation. Off when omitted: arguments can hold personal data and document text, and only common secrets are redacted. Applies to runs started after the change."
       },
       "checkpoint": {
         "$ref": "#/components/schemas/AgentCheckpointConfiguration",
@@ -12450,6 +12456,14 @@
     },
     "additionalProperties": false
   },
+  "EnvironmentSpendLimitMode": {
+    "type": "string",
+    "enum": [
+      "hard",
+      "soft"
+    ],
+    "description": "Whether reaching the spend limit refuses inference with HTTP 402 (`hard`) or warns without blocking (`soft`)."
+  },
   "EnvironmentSpendLimitPayload": {
     "type": "object",
     "properties": {
@@ -12458,6 +12472,10 @@
         "exclusiveMinimum": 0,
         "maximum": 1000000,
         "description": "The most the environment may spend in a calendar month (UTC), in US dollars."
+      },
+      "mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode",
+        "description": "Enforcement mode: `hard` blocks inference (HTTP 402), `soft` warns without blocking. Defaults to `hard` when omitted."
       }
     },
     "required": [
@@ -12473,7 +12491,7 @@
       "vertesia",
       "expired"
     ],
-    "description": "Which limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit Vertesia set on a managed environment; `expired`, the end date of that limit."
+    "description": "Which hard limit stops inference: `monthly`, the limit set by the account; `vertesia`, the limit or postpaid credit ceiling Vertesia set on a managed environment; `expired`, the end date of that limit."
   },
   "EnvironmentVertesiaSpendLimit": {
     "type": "object",
@@ -12485,6 +12503,9 @@
       "spent_usd": {
         "type": "number",
         "description": "What the environment spent against that limit."
+      },
+      "mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode"
       },
       "expires_at": {
         "type": "string",
@@ -12515,7 +12536,27 @@
       },
       "monthly_limit_usd": {
         "type": "number",
-        "description": "The monthly limit, when one is set."
+        "description": "The account's monthly limit, when one is set."
+      },
+      "monthly_limit_mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode",
+        "description": "Enforcement mode of the account's monthly limit (`hard` blocks, `soft` warns only)."
+      },
+      "monthly_limit_exceeded": {
+        "type": "boolean",
+        "description": "True when this month's spend has reached the account's monthly limit."
+      },
+      "platform_monthly_limit_usd": {
+        "type": "number",
+        "description": "Platform monthly postpaid credit ceiling on a Vertesia-managed Stripe environment, when active."
+      },
+      "platform_monthly_limit_mode": {
+        "$ref": "#/components/schemas/EnvironmentSpendLimitMode",
+        "description": "Enforcement mode of the platform monthly credit ceiling (`hard` blocks, `soft` warns only)."
+      },
+      "platform_monthly_limit_exceeded": {
+        "type": "boolean",
+        "description": "True when this month's spend has reached the platform monthly credit ceiling."
       },
       "vertesia_limit": {
         "$ref": "#/components/schemas/EnvironmentVertesiaSpendLimit"
@@ -12528,10 +12569,14 @@
       },
       "limit_reached": {
         "type": "boolean",
-        "description": "True when inference on the environment is refused."
+        "description": "True when a hard limit refuses inference on the environment."
       },
       "reached_limit": {
         "$ref": "#/components/schemas/EnvironmentSpendLimitReason"
+      },
+      "soft_limit_reached": {
+        "type": "boolean",
+        "description": "True when a soft spend limit has been exceeded while inference remains allowed."
       }
     },
     "required": [
@@ -34722,6 +34767,14 @@
     ],
     "description": "What the server does with the response. `deliver` sends it to the waiting agent, which then records the resolution itself. `already_delivered` states that the agent has the response, so the server records the resolution and closes the task that backs the question. When omitted, the server only records the resolution: the agent keeps waiting and the task stays open."
   },
+  "ResponseAction": {
+    "type": "string",
+    "enum": [
+      "accept",
+      "decline"
+    ],
+    "description": "Whether the person answered the question or refused to."
+  },
   "PendingAskData": {
     "type": "object",
     "properties": {
@@ -34832,6 +34885,10 @@
           "$ref": "#/components/schemas/TaskField"
         }
       },
+      "responseSchema": {
+        "$ref": "#/components/schemas/JSONSchema",
+        "description": "The form that describes the answer: a JSON Schema for one flat object, with the keywords of an MCP elicitation form. Each property is a string (`minLength`, `maxLength`, `format` of email, uri, date or date-time), a number or integer (`minimum`, `maximum`), a boolean, one choice (`enum`, or `oneOf` of `{const, title}`) or several (an array whose `items` have `enum` or `anyOf`, with `minItems` and `maxItems`). Any other keyword is refused."
+      },
       "requestId": {
         "type": "string"
       }
@@ -34870,7 +34927,16 @@
     "type": "object",
     "properties": {
       "response": {
-        "type": "string"
+        "type": "string",
+        "description": "The answer as text. With `content` or a declined question it can be empty: the server then writes the text itself."
+      },
+      "action": {
+        "$ref": "#/components/schemas/ResponseAction"
+      },
+      "content": {
+        "type": "object",
+        "additionalProperties": true,
+        "description": "The answer as the response schema of the question describes it. Refused for a question without one."
       },
       "delivery": {
         "$ref": "#/components/schemas/PendingAskDelivery"
@@ -36352,6 +36418,10 @@
           "$ref": "#/components/schemas/TaskField"
         }
       },
+      "response_schema": {
+        "$ref": "#/components/schemas/JSONSchema",
+        "description": "The JSON Schema the result must match, for the question of an agent that described its answer. `fields` holds the closest field list, for clients that do not read it."
+      },
       "result": {
         "type": "object",
         "additionalProperties": true
@@ -36705,6 +36775,14 @@
       "result": {
         "type": "object",
         "additionalProperties": true
+      },
+      "action": {
+        "type": "string",
+        "enum": [
+          "accept",
+          "decline"
+        ],
+        "description": "For a task with a `response_schema`: `decline` tells the agent that the person refuses to answer, and `result` is then ignored. Defaults to `accept`."
       }
     },
     "required": [
@@ -39454,6 +39532,13 @@
           "warning"
         ]
       },
+      "input": {
+        "description": "The arguments of the tool call. Sent for a call that was refused, and for every call when the project setting `agent.show_tool_arguments` is on. Common secrets are redacted, not all of them."
+      },
+      "input_truncated": {
+        "type": "boolean",
+        "description": "Some arguments are shortened in `input`, or `input` is left out as too large."
+      },
       "tool_iteration": {
         "type": "number"
       },
@@ -39541,8 +39626,21 @@
           "workstream"
         ]
       },
+      "reasoning_streaming_id": {
+        "type": "string",
+        "description": "On the stored reasoning of an answer: the streaming_id its chunks had. It replaces only the `reasoning` parts of that stream, whose text stays until the answer itself is stored."
+      },
       "chunk_index": {
-        "type": "number"
+        "type": "number",
+        "description": "On a streaming chunk: its position among the chunks of its streaming_id, from 0. A chunk at or below the last position received was already delivered."
+      },
+      "part_id": {
+        "type": "string",
+        "description": "On a streaming chunk: the part of the generated message it extends, unique within its streaming_id. Absent from servers that do not separate the parts."
+      },
+      "part_type": {
+        "type": "string",
+        "description": "On a streaming chunk: what its part holds. `text` is the answer, `reasoning` is what the model thinks before or between it. Ignore a part whose type you do not know."
       },
       "is_final": {
         "type": "boolean"
@@ -39667,6 +39765,13 @@
           "warning"
         ]
       },
+      "input": {
+        "description": "The arguments of the tool call. Sent for a call that was refused, and for every call when the project setting `agent.show_tool_arguments` is on. Common secrets are redacted, not all of them."
+      },
+      "input_truncated": {
+        "type": "boolean",
+        "description": "Some arguments are shortened in `input`, or `input` is left out as too large."
+      },
       "tool_iteration": {
         "type": "number"
       },
@@ -39754,8 +39859,21 @@
           "workstream"
         ]
       },
+      "reasoning_streaming_id": {
+        "type": "string",
+        "description": "On the stored reasoning of an answer: the streaming_id its chunks had. It replaces only the `reasoning` parts of that stream, whose text stays until the answer itself is stored."
+      },
       "chunk_index": {
-        "type": "number"
+        "type": "number",
+        "description": "On a streaming chunk: its position among the chunks of its streaming_id, from 0. A chunk at or below the last position received was already delivered."
+      },
+      "part_id": {
+        "type": "string",
+        "description": "On a streaming chunk: the part of the generated message it extends, unique within its streaming_id. Absent from servers that do not separate the parts."
+      },
+      "part_type": {
+        "type": "string",
+        "description": "On a streaming chunk: what its part holds. `text` is the answer, `reasoning` is what the model thinks before or between it. Ignore a part whose type you do not know."
       },
       "is_final": {
         "type": "boolean"
@@ -61501,7 +61619,7 @@
       "hardness_threshold": {
         "type": "number",
         "deprecated": true,
-        "description": "Deprecated and ignored: use confidence_threshold."
+        "description": "Deprecated and ignored: Opton IDP routes models automatically."
       },
       "review_config": {
         "deprecated": true,
@@ -61511,12 +61629,12 @@
       "review_threshold": {
         "type": "number",
         "deprecated": true,
-        "description": "Deprecated and ignored: use confidence_threshold."
+        "description": "Deprecated and ignored: apply confidence thresholds in your app or UI."
       },
       "coverage_review_threshold": {
         "type": "number",
         "deprecated": true,
-        "description": "Deprecated and ignored: use confidence_threshold."
+        "description": "Deprecated and ignored: apply confidence thresholds in your app or UI."
       },
       "force_review": {
         "type": "boolean",
@@ -61547,12 +61665,6 @@
       "sovereign": {
         "type": "boolean",
         "description": "Require sovereign in-region execution, with no fallback outside the region."
-      },
-      "confidence_threshold": {
-        "type": "number",
-        "minimum": 0,
-        "maximum": 1,
-        "description": "Per-field calibrated confidence floor (0..1, default 0.8) below which the document verdict becomes needs_review."
       }
     },
     "additionalProperties": false,
@@ -61586,14 +61698,6 @@
     ],
     "additionalProperties": false,
     "description": "How each extracted value was verified. Two kinds, both trustworthy: digitally verified (matched the document's text — digital layer or OCR) and AI verified (a second model confirmed it against the page image — the primary signal for scanned or handwritten content, which has no text layer to match)."
-  },
-  "GroundedExtractionVerdict": {
-    "type": "string",
-    "enum": [
-      "good_to_go",
-      "needs_review"
-    ],
-    "description": "Document-level trust verdict for a grounded extraction. `good_to_go` means the extracted content can be used without a human check; `needs_review` means a human should verify it, for example because one field is below the confidence threshold. One uncertain field is enough: the verdict is not an average."
   },
   "GroundedFieldProvenance": {
     "type": "string",
@@ -61647,10 +61751,6 @@
       },
       "provenance": {
         "$ref": "#/components/schemas/GroundedFieldProvenance"
-      },
-      "needs_review": {
-        "type": "boolean",
-        "description": "True when a person should check this field."
       },
       "disputed": {
         "type": "boolean",
@@ -61829,21 +61929,19 @@
         "additionalProperties": true,
         "description": "The extracted data, shaped by the requested schema."
       },
-      "verdict": {
-        "$ref": "#/components/schemas/GroundedExtractionVerdict",
-        "description": "Document-level trust verdict."
-      },
-      "verdict_reason": {
-        "type": "string",
-        "description": "One-sentence rationale for the verdict."
-      },
       "confidence": {
         "type": "number",
-        "description": "Mean confidence of the fields in [0,1]."
+        "description": "Mean calibrated confidence of the fields in [0,1]."
       },
-      "confidence_threshold": {
+      "min_confidence": {
         "type": "number",
-        "description": "Confidence below which a field needs a review."
+        "description": "Lowest calibrated confidence across populated (non-blank) fields in [0,1]."
+      },
+      "disputed_count": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647,
+        "description": "Number of fields where dual-draft or verifier readings disagreed."
       },
       "tier": {
         "type": "string",
@@ -61853,13 +61951,6 @@
         "type": "string",
         "format": "date-time",
         "description": "When the document was extracted."
-      },
-      "review_fields": {
-        "type": "array",
-        "items": {
-          "type": "string"
-        },
-        "description": "JSON pointers (RFC 6901) of the fields to review, including required fields the document did not give."
       },
       "fields": {
         "type": "object",
@@ -61910,7 +62001,7 @@
       "verification"
     ],
     "additionalProperties": false,
-    "description": "Completed grounded extraction result: the extracted data with its trust verdict, the confidence and places of each field, and a download URL for the full artifact."
+    "description": "Completed grounded extraction result: the extracted data, per-field calibrated confidence and document places, and a download URL for the full artifact."
   },
   "DocAnalyzerProgress": {
     "type": "object",

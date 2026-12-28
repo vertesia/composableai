@@ -542,6 +542,10 @@ export interface StreamingChunkDetails {
     streaming_id: string;
     /** Order of this chunk within the stream (0-indexed) */
     chunk_index?: number;
+    /** The part of the generated message this chunk extends, unique within `streaming_id` */
+    part_id?: string;
+    /** What the part holds: `text` (the answer) or `reasoning`. A reader ignores a type it does not know. */
+    part_type?: string;
     /** True if this is the final chunk of the stream */
     is_final: boolean;
     /** Activity ID for deduplication with final THOUGHT/ANSWER message */
@@ -670,7 +674,7 @@ export function toCompactMessage(legacy: LegacyAgentMessage): CompactMessage {
     if (compact.t === AgentMessageType.STREAMING_CHUNK && legacy.details) {
         const d = legacy.details as StreamingChunkDetails;
         if (d.is_final) compact.f = 1;
-        // streaming_id and chunk_index are no longer needed
+        // The other chunk details are not kept: producers of the legacy format send no parts
     } else if (legacy.details) {
         compact.d = legacy.details;
     }

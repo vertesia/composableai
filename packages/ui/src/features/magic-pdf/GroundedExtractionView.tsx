@@ -24,10 +24,13 @@ import { type EvidenceTarget, type FieldSelection, GroundedDocumentPane } from '
 import { confidenceColor, GroundedFieldTree } from './GroundedFieldTree.js';
 import {
     buildGroundedViewModel,
+    CONFIDENCE_THRESHOLD_OPTIONS,
+    DEFAULT_CONFIDENCE_THRESHOLD,
     type FieldDecision,
     formatConfidencePercent,
     type GroundedBreakdown,
     type GroundedExtractionFile,
+    type GroundedSummary,
     type NormalizedFieldEvidence,
 } from './grounded-extraction-model.js';
 import {
@@ -42,8 +45,10 @@ interface GroundedExtractionViewProps {
     onClose?: () => void;
     /** Whether the fields can be corrected and accepted. Default: true, and the server refuses who may not. */
     canEdit?: boolean;
-    /** Start with the "Needs review" filter active when flagged fields exist. */
+    /** Start with the low-confidence / disputed UI filter active when flagged fields exist. */
     initialOnlyNeedsReview?: boolean;
+    /** Initial UI confidence threshold in [0, 1] for client-side filtering (default 0.80). */
+    initialThreshold?: number;
     /** Called after an attempt to save a field, which may have changed the properties of the document. */
     onPropertiesUpdated?: () => void;
 }
@@ -136,6 +141,7 @@ function GroundedExtractionReview({
     onClose,
     canEdit = true,
     initialOnlyNeedsReview = false,
+    initialThreshold = DEFAULT_CONFIDENCE_THRESHOLD,
     onPropertiesUpdated,
 }: GroundedExtractionViewProps & { initialExtraction: GroundedExtractionFile }) {
     const { t } = useUITranslation();
@@ -145,14 +151,15 @@ function GroundedExtractionReview({
     const [selection, setSelection] = useState<FieldSelection>();
     const [target, setTarget] = useState<EvidenceTarget>();
     const [showDetails, setShowDetails] = useState(false);
-    const [onlyNeedsReview, setOnlyNeedsReview] = useState(initialOnlyNeedsReview);
+    const [threshold, setThreshold] = useState(initialThreshold);
+    const [onlyFlagged, setOnlyFlagged] = useState(initialOnlyNeedsReview);
     const [editingPointer, setEditingPointer] = useState<string>();
     const [isSaving, setIsSaving] = useState(false);
     const fieldsContainer = useRef<HTMLDivElement>(null);
 
-    const model = useMemo(() => buildGroundedViewModel(extraction), [extraction]);
+    const model = useMemo(() => buildGroundedViewModel(extraction, threshold), [extraction, threshold]);
     const { breakdown, fields } = model;
-    const reviewCount = breakdown.reviewFields.length;
+    const flaggedCount = breakdown.reviewFields.length;
 
     // The document to draw, and the schema that gives the type of a field with no value.
     const { data: object, isLoading: isLoadingObject } = useFetch<ContentObject | undefined>(
@@ -195,9 +202,9 @@ function GroundedExtractionReview({
             ?.scrollIntoView({ block: 'nearest' });
     }, [selection]);
 
-    const selectNextReviewField = () => {
+    const selectNextFlaggedField = () => {
         const current = breakdown.reviewFields.findIndex((field) => field.pointer === selection?.pointer);
-        const next = breakdown.reviewFields[(current + 1) % reviewCount];
+        const next = breakdown.reviewFields[(current + 1) % flaggedCount];
         if (next) selectField(next.pointer);
     };
 
@@ -205,7 +212,7 @@ function GroundedExtractionReview({
         if (isSaving) return;
         setIsSaving(true);
         try {
-            const result = await saveFieldDecision(client, objectId, extraction, decision);
+            const result = await saveFieldDecision(client, objectId, extraction, decision, threshold);
             if (result.status === 'conflict') {
                 toast({ status: 'error', title: t('grounded.valueChangedElsewhere'), duration: 6000 });
                 return;
@@ -234,8 +241,9 @@ function GroundedExtractionReview({
     const { downloadFromContentSource } = useDownloadFile({ client, toast });
     const download = (path: string) => void downloadFromContentSource(path, path.split('/').pop());
 
-    const verdict = extraction.verdict ?? (reviewCount === 0 ? 'good_to_go' : 'needs_review');
-    const isGoodToGo = verdict === 'good_to_go';
+    const meanConf = extraction.confidence;
+    const hasFlags = flaggedCount > 0 || (extraction.pages_failed ?? 0) > 0 || extraction.truncated === true;
+    const thresholdPercent = formatConfidencePercent(threshold);
 
     return (
         <ResizablePanelGroup direction="horizontal" className="absolute inset-0">
@@ -261,15 +269,22 @@ function GroundedExtractionReview({
                         )}
                     </div>
                     <div className="flex items-center gap-1.5">
-                        <VTooltip description={t('grounded.verdictHint')} placement="bottom" size="xs" asChild>
+                        <VTooltip description={t('grounded.detailsHint')} placement="bottom" size="xs" asChild>
                             <button
                                 type="button"
                                 className="inline-flex cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                 onClick={() => setShowDetails((shown) => !shown)}
                                 aria-expanded={showDetails}
                             >
-                                <Badge variant={isGoodToGo ? 'success' : 'attention'} className="gap-1 text-nowrap">
-                                    <VerdictLabel verdict={verdict} reviewCount={reviewCount} />
+                                <Badge variant={hasFlags ? 'attention' : 'success'} className="gap-1 text-nowrap">
+                                    {hasFlags ? (
+                                        <AlertCircle className="size-3.5" />
+                                    ) : (
+                                        <CheckCircle2 className="size-3.5" />
+                                    )}
+                                    {meanConf !== undefined
+                                        ? t('grounded.meanConfidence', { percent: formatConfidencePercent(meanConf) })
+                                        : t('grounded.title')}
                                 </Badge>
                             </button>
                         </VTooltip>
@@ -311,26 +326,60 @@ function GroundedExtractionReview({
                     </div>
                 </div>
 
-                {reviewCount > 0 && (
-                    <div className="flex items-center justify-between gap-2 shrink-0 border-b border-border px-3 py-1.5 text-xs">
-                        <Button
-                            variant={onlyNeedsReview ? 'outline' : 'ghost'}
-                            size="xs"
-                            onClick={() => setOnlyNeedsReview((only) => !only)}
-                            aria-pressed={onlyNeedsReview}
-                        >
-                            <Filter className="size-3" />
-                            {t('grounded.needsReviewFilter', { count: reviewCount })}
-                        </Button>
-                        <Button variant="outline" size="xs" onClick={selectNextReviewField}>
-                            {t('grounded.nextReviewField')}
-                            <ChevronRight className="size-3 cn-rtl-flip" />
-                        </Button>
+                {fields.size > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 shrink-0 border-b border-border px-3 py-1.5 text-xs">
+                        <div className="flex items-center gap-2">
+                            {flaggedCount > 0 ? (
+                                <Button
+                                    variant={onlyFlagged ? 'outline' : 'ghost'}
+                                    size="xs"
+                                    onClick={() => setOnlyFlagged((only) => !only)}
+                                    aria-pressed={onlyFlagged}
+                                >
+                                    <Filter className="size-3" />
+                                    {t('grounded.filterBelowThreshold', {
+                                        percent: thresholdPercent,
+                                        count: flaggedCount,
+                                    })}
+                                </Button>
+                            ) : (
+                                <span className="inline-flex items-center gap-1 text-muted">
+                                    <CheckCircle2 className="size-3 text-success" />
+                                    {t('grounded.allAboveThreshold', { percent: thresholdPercent })}
+                                </span>
+                            )}
+                            <fieldset
+                                className="inline-flex items-center rounded border border-border bg-background p-0.5"
+                                aria-label={t('grounded.thresholdLabel')}
+                            >
+                                {CONFIDENCE_THRESHOLD_OPTIONS.map((opt) => (
+                                    <button
+                                        key={opt}
+                                        type="button"
+                                        onClick={() => setThreshold(opt)}
+                                        aria-pressed={threshold === opt}
+                                        className={`cursor-pointer rounded px-1.5 py-0.5 text-[11px] tabular-nums transition-colors ${
+                                            threshold === opt
+                                                ? 'bg-muted font-medium text-foreground'
+                                                : 'text-muted hover:text-foreground'
+                                        }`}
+                                    >
+                                        {formatConfidencePercent(opt)}
+                                    </button>
+                                ))}
+                            </fieldset>
+                        </div>
+                        {flaggedCount > 0 && (
+                            <Button variant="outline" size="xs" onClick={selectNextFlaggedField}>
+                                {t('grounded.nextFlaggedField')}
+                                <ChevronRight className="size-3 cn-rtl-flip" />
+                            </Button>
+                        )}
                     </div>
                 )}
 
                 {showDetails && (
-                    <VerdictDetails
+                    <ExtractionDetails
                         extraction={extraction}
                         breakdown={breakdown}
                         onSelect={(pointer) => {
@@ -345,8 +394,8 @@ function GroundedExtractionReview({
                         model={model}
                         schema={type?.object_schema}
                         selection={selection}
-                        // The filter ends with the queue: its button is gone, and it would hide every field.
-                        onlyNeedsReview={onlyNeedsReview && reviewCount > 0}
+                        // The filter ends when no fields are flagged at the active threshold.
+                        onlyNeedsReview={onlyFlagged && flaggedCount > 0}
                         canEdit={canEdit}
                         editingPointer={editingPointer}
                         isSaving={isSaving}
@@ -367,34 +416,24 @@ function GroundedExtractionReview({
     );
 }
 
-/** "Good to go", or "Needs review" with the number of fields to check when it is known. */
-export function VerdictLabel({
-    verdict,
-    reviewCount = 0,
-}: {
-    verdict: 'good_to_go' | 'needs_review';
-    reviewCount?: number;
-}) {
+/** Compact factual confidence summary label for ContentOverview and document headers. */
+export function GroundedSummaryLabel({ summary }: { summary: GroundedSummary }) {
     const { t } = useUITranslation();
-    if (verdict === 'good_to_go') {
-        return (
-            <>
-                <CheckCircle2 className="size-3.5" />
-                {t('grounded.verdictGoodToGo')}
-            </>
-        );
-    }
+    const flagged =
+        (summary.disputedCount ?? 0) > 0 ||
+        (summary.minConfidence !== undefined && summary.minConfidence < DEFAULT_CONFIDENCE_THRESHOLD);
+    const Icon = flagged ? AlertCircle : CheckCircle2;
     return (
         <>
-            <AlertCircle className="size-3.5" />
-            {reviewCount > 0
-                ? t('grounded.verdictNeedsReviewCount', { count: reviewCount })
-                : t('grounded.verdictNeedsReview')}
+            <Icon className="size-3.5" />
+            {summary.confidence !== undefined
+                ? t('grounded.confidenceBadge', { percent: formatConfidencePercent(summary.confidence) })
+                : t('grounded.title')}
         </>
     );
 }
 
-function VerdictDetails({
+function ExtractionDetails({
     extraction,
     breakdown,
     onSelect,
@@ -406,11 +445,38 @@ function VerdictDetails({
     const { t } = useUITranslation();
     const { groups, totalTracked } = breakdown;
     const unverified = totalTracked - breakdown.totalVerified;
-    const verdictReason = extraction.verdict_reason ?? extraction.review?.verdict_reason;
     const corrections = extraction.review?.corrections_applied ?? 0;
     return (
-        <div className="shrink-0 border-b border-border bg-background px-3 py-2 text-sm max-h-72 overflow-auto">
-            {verdictReason && <p className="mb-2 text-xs">{verdictReason}</p>}
+        <div className="shrink-0 border-b border-border bg-background px-3 py-2 text-sm max-h-80 overflow-auto">
+            {(extraction.confidence !== undefined ||
+                extraction.min_confidence !== undefined ||
+                (extraction.disputed_count ?? 0) > 0) && (
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                    {extraction.confidence !== undefined && (
+                        <span className="font-medium">
+                            {t('grounded.meanConfidence', { percent: formatConfidencePercent(extraction.confidence) })}
+                        </span>
+                    )}
+                    {extraction.min_confidence !== undefined && (
+                        <span className="text-muted">
+                            {t('grounded.minConfidence', {
+                                percent: formatConfidencePercent(extraction.min_confidence),
+                            })}
+                        </span>
+                    )}
+                    {(extraction.disputed_count ?? 0) > 0 && (
+                        <span className="text-attention">
+                            {t('grounded.disputedCount', { count: extraction.disputed_count })}
+                        </span>
+                    )}
+                </div>
+            )}
+            {(extraction.pages_failed ?? 0) > 0 && (
+                <p className="mb-1 text-xs text-attention">
+                    {t('grounded.pagesFailed', { count: extraction.pages_failed })}
+                </p>
+            )}
+            {extraction.truncated && <p className="mb-1 text-xs text-attention">{t('grounded.truncatedNotice')}</p>}
             <div className="mb-1 flex items-center gap-1">
                 <span className="font-medium">{t('grounded.breakdownTitle')}</span>
                 <VTooltip description={t('grounded.breakdownVerificationHelp')} size="xs">
@@ -445,6 +511,10 @@ function VerdictDetails({
                 <BreakdownRow label={t('grounded.breakdownPageOnly')} count={groups.pageOnly} color="text-attention" />
                 <BreakdownRow label={t('grounded.breakdownInferred')} count={groups.inferred} color="text-attention" />
             </div>
+            <div className="mt-2.5 border-t border-border/60 pt-2 text-xs">
+                <div className="mb-0.5 font-medium text-foreground">{t('grounded.scoreDetailsTitle')}</div>
+                <p className="text-muted leading-relaxed">{t('grounded.scoreDetails')}</p>
+            </div>
             {typeof extraction.hardness?.score === 'number' && (
                 <p className="mt-2 text-xs text-muted" title={t('grounded.hardnessHint')}>
                     {t('grounded.hardness', { percent: Math.round(extraction.hardness.score * 100) })}
@@ -462,7 +532,7 @@ function VerdictDetails({
             )}
             {breakdown.reviewFields.length > 0 && (
                 <div className="mt-2">
-                    <div className="mb-1 text-xs font-medium text-muted">{t('grounded.breakdownUnverifiedList')}</div>
+                    <div className="mb-1 text-xs font-medium text-muted">{t('grounded.flaggedFieldsList')}</div>
                     <ul className="space-y-0.5">
                         {breakdown.reviewFields.map((field) => (
                             <li key={field.pointer}>
