@@ -74,6 +74,8 @@ interface MessageInputProps {
     activeWorkstreams?: WorkstreamInfo[];
     onSelectWorkstream?: (workstreamId: string) => void;
     placeholder?: string;
+    /** Shown above the input. This component covers what is around it on narrow screens, where its position is fixed. */
+    notice?: React.ReactNode;
 
     // File upload props
     /** Called when files are dropped/pasted/selected */
@@ -127,6 +129,7 @@ interface MessageInputProps {
 
 export default function MessageInput({
     onSend,
+    notice,
     value: controlledValue,
     onValueChange,
     onStop,
@@ -494,6 +497,8 @@ export default function MessageInput({
                     className="hidden"
                 />
             )}
+
+            {notice}
 
             <ActiveWorkstreamsSummary activeWorkstreams={activeWorkstreams} onSelectWorkstream={onSelectWorkstream} />
 

@@ -1575,6 +1575,39 @@ export const AgentMessageEventSchema = z
         description: 'What an agent message means. New types are added over time: ignore the ones you do not know.',
     });
 
+export const AgentMessageOutcomeSchema = z.enum(['success', 'interrupted', 'cancelled', 'failed']).meta({
+    id: 'AgentMessageOutcome',
+    description:
+        'How a turn or a run ended. `interrupted` means it waits for someone: an answer, an approval or more budget.',
+});
+
+// Loose, so a count added later is accepted by a server that does not know it yet.
+export const AgentTokenUsageSchema = z
+    .looseObject({
+        provider: z.string().optional(),
+        model: z.string().optional(),
+        input_tokens: z
+            .number()
+            .meta({ description: 'All input tokens, including the cached and cache-write ones.' })
+            .optional(),
+        output_tokens: z.number().meta({ description: 'All output tokens, including reasoning.' }).optional(),
+        cached_input_tokens: z.number().meta({ description: 'Part of `input_tokens` read from a cache.' }).optional(),
+        cache_write_input_tokens: z
+            .number()
+            .meta({ description: 'Part of `input_tokens` written to a cache.' })
+            .optional(),
+        reasoning_tokens: z.number().meta({ description: 'Part of `output_tokens` spent on reasoning.' }).optional(),
+        total_tokens: z.number().meta({ description: '`input_tokens` plus `output_tokens`.' }).optional(),
+        incomplete: z
+            .boolean()
+            .meta({ description: 'True when at least one call reported no usage, or only part of it.' })
+            .optional(),
+    })
+    .meta({
+        id: 'AgentTokenUsage',
+        description: 'Tokens used with one model. A count that is absent is unknown, not zero.',
+    });
+
 export const AgentMessageDetailsSchema = z
     .looseObject({
         event: AgentMessageEventSchema.optional(),
@@ -1662,18 +1695,65 @@ export const AgentMessageDetailsSchema = z
                     'True on the last chunk of an attempt that failed: drop every chunk received with this streaming_id.',
             })
             .optional(),
+        status_reason: z
+            .string()
+            .meta({ description: 'Why the run posted this status, such as `user_stopped` or `awaiting_budget`.' })
+            .optional(),
+        outcome: AgentMessageOutcomeSchema.meta({
+            description:
+                'How it ended. On IDLE and REQUEST_INPUT it describes the turn; on COMPLETE and TERMINATED, the run. ' +
+                'Absent means unknown, not success.',
+        }).optional(),
+        error_code: z
+            .string()
+            .meta({
+                description:
+                    'Why the turn or run failed. An open list; expect new values. Known: `rate_limit`, `timeout`, ' +
+                    '`sandbox_unavailable`, `provider_unavailable`, `provider_rejected`, `permission`, `not_found`, ' +
+                    '`validation`, `contract_rejection`, `context_too_long`, `output_limit`, `max_iterations`, ' +
+                    '`budget_exhausted`, `tool_loop`, `invalid_tools`, `tool_failure_budget`, `content_filter`, ' +
+                    '`agent_failure`, `tool_runtime`, `unknown`.',
+            })
+            .optional(),
+        error_message: z
+            .string()
+            .meta({
+                description:
+                    'A description of the failure that is safe to show to anyone. It never contains the raw cause, ' +
+                    'which `message`, `original_error` and `root_cause` may.',
+            })
+            .optional(),
+        retryable: z
+            .boolean()
+            .meta({
+                description:
+                    'Whether the same request, sent again unchanged, may succeed. Absent when it is not known.',
+            })
+            .optional(),
+        turn_usage: z
+            .array(AgentTokenUsageSchema)
+            .meta({
+                description:
+                    'Tokens used since the previous turn ended, one entry per provider and model. Work delegated ' +
+                    'to another workstream is reported there. `token_usage` is the last model call only.',
+            })
+            .optional(),
         _optimistic: z.boolean().optional(),
         _messageId: z.string().optional(),
         _deliveryStatus: z.enum(['sending', 'received', 'consumed', 'failed']).optional(),
     })
     .meta({ id: 'AgentMessageDetails' });
 
-/** The details a producer posts: the same fields, with any `event.type`. */
+/** The details a producer posts: the same fields, with any `event.type` and any `outcome`. */
 export const PostAgentRunUpdateDetailsSchema = AgentMessageDetailsSchema.extend({
     event: z
         .looseObject({ type: z.string().min(1) })
         .optional()
         .meta({ description: 'What the message means; see `AgentMessageEvent` for the known types.' }),
+    outcome: z
+        .string()
+        .optional()
+        .meta({ description: 'How the turn or the run ended; see `AgentMessageOutcome` for the known values.' }),
 }).meta({ id: 'PostAgentRunUpdateDetails', description: 'Details of a message posted to the stream of an agent run.' });
 
 export const CompactMessageSchema = z

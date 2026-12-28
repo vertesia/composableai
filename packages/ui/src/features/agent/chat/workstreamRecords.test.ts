@@ -66,6 +66,26 @@ const finished = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('deriveWorkstreamsFromMessages', () => {
+    it('shows a sub-agent as failed when its own COMPLETE message says it failed', () => {
+        const complete = (outcome: 'failed' | 'success') =>
+            message({ type: AgentMessageType.COMPLETE, workstream_id: 'research', details: { outcome } });
+
+        expect(statuses(derive(event('launched'), complete('failed')))).toEqual([['launch-research', 'failed']]);
+        expect(statuses(derive(event('launched'), complete('success')))).toEqual([['launch-research', 'completed']]);
+    });
+
+    it('keeps that failure when the workstream is then reported as completed, until it is resumed', () => {
+        const failed = [
+            event('launched'),
+            message({ type: AgentMessageType.COMPLETE, workstream_id: 'research', details: { outcome: 'failed' } }),
+        ];
+        const end = event('completed', { status: 'completed' });
+        expect(statuses(derive(...failed, end))).toEqual([['launch-research', 'failed']]);
+
+        const resumed = [event('launched', { resume_count: 1 }), event('completed', { resume_count: 1 })];
+        expect(statuses(derive(...failed, end, ...resumed))).toEqual([['launch-research', 'completed']]);
+    });
+
     it('takes timing and phase from the messages', () => {
         const launch = event('launched', { deadline_ms: 60_000 });
         const [open] = derive(
@@ -190,6 +210,21 @@ describe('needsWorkstreamPolling', () => {
 });
 
 describe('mergeWorkstreamQuery', () => {
+    it('keeps the failure a COMPLETE message told of, until the workstream is resumed', () => {
+        const failed = derive(
+            event('launched'),
+            message({ type: AgentMessageType.COMPLETE, workstream_id: 'research', details: { outcome: 'failed' } }),
+        );
+        const merge = (answer: ReturnType<typeof finished>) =>
+            mergeWorkstreamQuery(failed, { running: [], completed: [answer], known: [] })[0];
+
+        expect(merge(finished())).toMatchObject({ status: 'failed', completed_in_failure: true });
+        expect(merge(finished({ resume_count: 1 }))).toMatchObject({
+            status: 'completed',
+            completed_in_failure: false,
+        });
+    });
+
     it('does not let an older answer change what later messages told', () => {
         const ended = derive(event('launched'), event('completed', { status: 'terminated' }));
         expect(statuses(mergeWorkstreamQuery(ended, { running: [running()], completed: [], known: [] }))).toEqual([

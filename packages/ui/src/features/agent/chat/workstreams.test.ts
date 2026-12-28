@@ -113,6 +113,27 @@ describe('getWorkstreamStatuses', () => {
         });
     });
 
+    it('does not show a failed run or workstream that ended with a COMPLETE message as completed', () => {
+        const failed = { outcome: 'failed' } as const;
+        const statuses = getWorkstreamStatuses([
+            message(AgentMessageType.COMPLETE, 'research', failed),
+            message(AgentMessageType.COMPLETE, 'main', failed),
+        ]);
+        expect(Object.fromEntries(statuses)).toEqual({ research: 'failed', main: 'failed' });
+    });
+
+    it('keeps the failure a COMPLETE message told of when the workstream is then reported as completed', () => {
+        const failed = message(AgentMessageType.COMPLETE, 'research', { outcome: 'failed' });
+        const succeeded = message(AgentMessageType.COMPLETE, 'research', { outcome: 'success' });
+        const relaunched = message(AgentMessageType.UPDATE, 'research', { workstream_event: 'launched' });
+        const statusOf = (...messages: AgentMessage[]) => getWorkstreamStatuses(messages).get('research');
+
+        expect(statusOf(failed, completed('research', 'completed'))).toBe('failed');
+        expect(statusOf(failed, completed('research', 'terminated'))).toBe('terminated');
+        expect(statusOf(failed, relaunched, succeeded, completed('research', 'completed'))).toBe('completed');
+        expect(statusOf(failed, relaunched, completed('research', 'completed'))).toBe('completed');
+    });
+
     it('closes what is still open when only the status of the run tells that it ended', () => {
         const messages = [message(AgentMessageType.THOUGHT, 'main'), message(AgentMessageType.THOUGHT, 'research')];
         expect(Object.fromEntries(getWorkstreamStatuses(messages, { isRunEnded: true }))).toEqual({

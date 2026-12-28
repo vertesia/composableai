@@ -5,6 +5,14 @@ import { renderWithProviders } from '../../../../__tests__/test-utils.js';
 import MessageInput from './MessageInput';
 
 describe('MessageInput', () => {
+    it('shows the notice above the input', () => {
+        renderWithProviders(<MessageInput onSend={vi.fn()} notice={<p>The run failed</p>} />);
+
+        const notice = screen.getByText('The run failed');
+        const input = screen.getByPlaceholderText(/Type your message/);
+        expect(notice.compareDocumentPosition(input)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
     it('keeps document search and shortcut help inside the compact composer', async () => {
         const renderDocumentSearch = vi.fn(() => null);
 

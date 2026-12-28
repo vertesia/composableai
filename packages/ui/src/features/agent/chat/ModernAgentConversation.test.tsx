@@ -1,9 +1,10 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     type AgentMessage,
     AgentMessageType,
     type AuthTokenPayload,
+    agentErrorDetails,
     type ConversationFile,
     FileProcessingStatus,
     Permission,
@@ -84,6 +85,7 @@ vi.mock('./ModernAgentOutput/Header', () => ({
 
 vi.mock('./ModernAgentOutput/MessageInput', () => ({
     default: (props: {
+        notice?: React.ReactNode;
         onSend: (message: string) => void;
         value?: string;
         onValueChange?: (value: string) => void;
@@ -106,6 +108,7 @@ vi.mock('./ModernAgentOutput/MessageInput', () => ({
         mocks.messageInputProps(props);
         return (
             <div>
+                <div data-testid="composer-notice">{props.notice}</div>
                 {props.approvalModeSlot}
                 <textarea
                     aria-label="composer draft"
@@ -639,17 +642,202 @@ describe('ModernAgentConversation send handling', () => {
         await waitFor(() => expect(onAgentWorkingChange).toHaveBeenLastCalledWith(false));
     });
 
-    it('shows the latest main-workstream error in the failed workflow box', () => {
+    it('does not show the raw cause in the failed box to a reader whose permissions are not known', () => {
+        const cause = 'connect ECONNREFUSED 10.0.0.1:443';
         mockStreamState({
-            messages: [createMessage(AgentMessageType.ERROR, 'Workflow failed: provider request timed out')],
+            messages: [
+                {
+                    ...createMessage(AgentMessageType.ERROR, cause),
+                    details: { ...agentErrorDetails('provider_unavailable'), root_cause: cause },
+                },
+            ],
             agentRunStatus: 'FAILED',
         });
 
         renderConversation({ hideMessageInput: false });
 
         expect(screen.getByText('Failed')).not.toBeNull();
-        expect(screen.getByText('Workflow failed: provider request timed out')).not.toBeNull();
+        expect(screen.getByText('The model provider is not available right now.')).not.toBeNull();
         expect(screen.queryByText('This Workflow is FAILED')).toBeNull();
+        const [transcript] = mocks.allMessagesMixedProps.mock.lastCall ?? [];
+        expect(JSON.stringify(transcript.messages)).not.toContain('ECONNREFUSED');
+    });
+
+    it.each(['RUNNING', 'COMPLETED'])(
+        'shows a run that failed with a COMPLETE message as failed when its status is %s',
+        (agentRunStatus) => {
+            mockStreamState({
+                messages: [
+                    {
+                        ...createMessage(AgentMessageType.COMPLETE, 'Two of three files are done.'),
+                        details: { outcome: 'failed', ...agentErrorDetails('max_iterations') },
+                    },
+                ],
+                isCompleted: true,
+                agentRunStatus,
+            });
+
+            renderConversation({ hideMessageInput: false, viewMode: 'sliding' });
+
+            expect(screen.queryByText('Workflow completed')).toBeNull();
+            expect(screen.getByText('Failed')).not.toBeNull();
+            expect(screen.queryByRole('button', { name: 'composer send' })).toBeNull();
+            expect(screen.getByText('The agent reached its maximum number of steps.')).not.toBeNull();
+        },
+    );
+
+    it.each([
+        { reader: 'someone who only uses the agent', permissions: [], seesCause: false },
+        { reader: 'someone who may debug the agent', permissions: [Permission.studio_access], seesCause: true },
+    ])(
+        'explains a failure by its code, and shows the raw cause to $reader: $seesCause',
+        ({ permissions, seesCause }) => {
+            const cause = 'connect ECONNREFUSED 10.0.0.1:443';
+            mockStreamState({
+                messages: [
+                    {
+                        ...createMessage(AgentMessageType.ERROR, cause),
+                        details: agentErrorDetails('provider_unavailable'),
+                    },
+                ],
+                agentRunStatus: 'FAILED',
+            });
+            const token = {
+                permissions: [Permission.workflow_run, ...permissions],
+                account_permissions: [],
+                account_roles: [],
+                project_roles: [],
+            } as unknown as AuthTokenPayload;
+
+            renderWithProviders(
+                <UserPermissionsContext.Provider value={new UserPermissions(token)}>
+                    <ModernAgentConversation
+                        agentRunId="agent-run-1"
+                        title="Agent"
+                        hideHeader
+                        hideMessageInput={false}
+                        showRightPanel={false}
+                        onRestart={vi.fn()}
+                    />
+                </UserPermissionsContext.Provider>,
+            );
+
+            expect(screen.getByText('The model provider is not available right now.')).not.toBeNull();
+            expect(screen.getByText('Restarting may work.')).not.toBeNull();
+            expect(screen.queryByText(cause) !== null).toBe(seesCause);
+            // The transcript has the same error, just above the box.
+            const [transcript] = mocks.allMessagesMixedProps.mock.lastCall ?? [];
+            expect(transcript.messages.at(-1).message).toBe(
+                seesCause ? cause : 'The model provider is not available right now.',
+            );
+        },
+    );
+
+    describe('a run that failed with a COMPLETE message', () => {
+        const reason = 'The agent reached its maximum number of steps.';
+        const failedAction = <div>Start a new session</div>;
+
+        function mockFailedCompletion(agentRunStatus: string | undefined, ...later: AgentMessage[]) {
+            mockStreamState({
+                messages: [
+                    {
+                        ...createMessage(AgentMessageType.COMPLETE, 'Two of three files are done.'),
+                        details: { outcome: 'failed', ...agentErrorDetails('max_iterations') },
+                    },
+                    ...later,
+                ],
+                isCompleted: true,
+                agentRunStatus,
+            });
+        }
+
+        it.each([
+            { agentRunStatus: 'COMPLETED', action: undefined },
+            { agentRunStatus: 'COMPLETED', action: failedAction },
+            // The message can arrive before the status of the run.
+            { agentRunStatus: 'RUNNING', action: failedAction },
+            { agentRunStatus: undefined, action: failedAction },
+        ])(
+            'says why, and restarts on the next message ($agentRunStatus, failedAction: $action)',
+            async ({ agentRunStatus, action }) => {
+                mockFailedCompletion(agentRunStatus);
+                const onShowInputChange = vi.fn();
+
+                renderConversation({
+                    hideMessageInput: false,
+                    onRestart: vi.fn(),
+                    failedAction: action,
+                    onShowInputChange,
+                });
+
+                expect(screen.getByText('Failed')).not.toBeNull();
+                expect(screen.getByText(reason)).not.toBeNull();
+                expect(screen.queryByText('Start a new session')).toBeNull();
+                expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+                expect(onShowInputChange).toHaveBeenLastCalledWith(true);
+
+                fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+
+                await waitFor(() => expect(mocks.sendSignal).toHaveBeenCalledTimes(1));
+                expect(mocks.restart).toHaveBeenCalledWith('agent-run-1');
+            },
+        );
+
+        it.each<{ later: string; message: AgentMessage }>([
+            {
+                later: 'a message that could not be sent',
+                message: {
+                    ...createMessage(AgentMessageType.QUESTION, 'go on'),
+                    details: { _optimistic: true, _deliveryStatus: 'failed' },
+                },
+            },
+            {
+                later: 'an edit of an artifact by the reader',
+                message: {
+                    ...createMessage(AgentMessageType.UPDATE, 'Artifact updated'),
+                    details: { event_class: 'artifact_updated' },
+                },
+            },
+            {
+                later: 'the end of a child process run',
+                message: {
+                    ...createMessage(AgentMessageType.COMPLETE, 'process end'),
+                    details: { process_run_id: 'another-run' },
+                },
+            },
+        ])('still says why after $later', ({ message }) => {
+            mockFailedCompletion('COMPLETED', message);
+
+            renderConversation({ hideMessageInput: false, onRestart: vi.fn() });
+
+            // Inside the composer, which covers what is around it on narrow screens.
+            expect(within(screen.getByTestId('composer-notice')).getByText(reason)).not.toBeNull();
+        });
+
+        it('no longer says so when a message that could not be sent has restarted the run', async () => {
+            mockFailedCompletion('RUNNING', {
+                ...createMessage(AgentMessageType.QUESTION, 'go on'),
+                details: { _optimistic: true, _deliveryStatus: 'failed' },
+            });
+
+            renderConversation({ hideMessageInput: false, onRestart: vi.fn() });
+
+            expect(screen.getByTestId('composer-notice').textContent).toBe('');
+            // The next message goes to the running run instead of restarting it again.
+            fireEvent.click(screen.getByRole('button', { name: 'composer send' }));
+            await waitFor(() => expect(mocks.sendSignal).toHaveBeenCalledTimes(1));
+            expect(mocks.restart).not.toHaveBeenCalled();
+        });
+
+        it('shows no composer when the stored status is FAILED', () => {
+            mockFailedCompletion('FAILED');
+
+            renderConversation({ hideMessageInput: false, onRestart: vi.fn(), failedAction });
+
+            expect(screen.getByText('Start a new session')).not.toBeNull();
+            expect(screen.queryByText(reason)).toBeNull();
+            expect(screen.queryByRole('button', { name: 'composer send' })).toBeNull();
+        });
     });
 
     describe('restarting a failed run', () => {
@@ -674,7 +862,7 @@ describe('ModernAgentConversation send handling', () => {
 
                 renderConversation({ hideMessageInput, onRestart });
 
-                expect(screen.getByText('Workflow failed: provider request timed out')).not.toBeNull();
+                expect(screen.getByText('Something went wrong.')).not.toBeNull();
                 expect(screen.queryByRole('button', { name: 'composer send' })).toBeNull();
 
                 const restartButton = screen.getByRole('button', { name: 'Restart' });
@@ -798,7 +986,9 @@ describe('ModernAgentConversation send handling', () => {
                 </UserPermissionsContext.Provider>,
             );
 
-            expect(screen.getByText('Workflow failed: provider request timed out')).not.toBeNull();
+            // Without the permission to debug, the raw cause is not shown.
+            expect(screen.queryByText('Workflow failed: provider request timed out')).toBeNull();
+            expect(screen.getByText('Something went wrong.')).not.toBeNull();
             expect(screen.queryByRole('button', { name: 'Restart' }) !== null).toBe(offered);
         });
 

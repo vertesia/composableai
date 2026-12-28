@@ -10,6 +10,7 @@ import logUpdate from 'log-update';
 import ora from 'ora';
 import { getClient } from '../client.js';
 import { type CliOptions, getStringOption, isRecord } from '../utils/options.js';
+import { runEndLine } from '../utils/run-end.js';
 
 // Define emoji icons for different message types (using integer enum keys)
 const typeIcons: Partial<Record<AgentMessageType, string>> = {
@@ -216,13 +217,16 @@ export async function streamRun(workflowId: string, runId: string, program: Comm
             const content = formatMessageContent(message.message);
 
             // Special message formatting based on type
+            const endLine = runEndLine(message, workflowId.replace(/^AgentRun:/, ''));
             if (
+                endLine ||
                 messageType === AgentMessageType.ERROR ||
                 messageType === AgentMessageType.WARNING ||
                 messageType === AgentMessageType.COMPLETE
             ) {
-                const boxStyle = boxStyles[messageType];
-                const formattedContent = `${time}\n[${typeDisplay}]:\n\n${content}`;
+                // A run can end with its COMPLETE message and still have failed: it is not shown in green.
+                const boxStyle = boxStyles[endLine ? AgentMessageType.ERROR : messageType];
+                const formattedContent = `${time}\n[${typeDisplay}]:\n\n${content}${endLine ? `\n\n${endLine}` : ''}`;
                 console.log(boxen(formattedContent, boxStyle));
                 return Promise.resolve();
             } else {
