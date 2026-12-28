@@ -73,6 +73,18 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
         ResizeObserverPolyfill;
 }
 
+// jsdom lacks IntersectionObserver too. Tests that stub their own remove it before the component unmounts, and an effect
+// that runs in between must still find one.
+if (typeof globalThis.IntersectionObserver === 'undefined') {
+    class IntersectionObserverPolyfill {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+    }
+    (globalThis as unknown as { IntersectionObserver: typeof IntersectionObserverPolyfill }).IntersectionObserver =
+        IntersectionObserverPolyfill;
+}
+
 // Chart and Mermaid modules probe canvas support during import. jsdom's default
 // implementation only logs a noisy "not implemented" error, so return the same
 // unsupported value without polluting otherwise successful UI test output.
