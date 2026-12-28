@@ -1,3 +1,5 @@
+import type { ResponseAction } from './response-schema.js';
+
 /**
  * Types for ask_user tool UX configuration.
  * These types enable the model to transmit structured UX parameters
@@ -69,8 +71,16 @@ export interface AskUserMessageDetails extends Record<string, unknown> {
     ux?: AskUserUxConfig;
 }
 
+/** The structured side of an answer to a question. The answer's message always holds it as readable text too. */
+export interface StructuredResponse {
+    /** Left out by clients that only send text. */
+    action?: ResponseAction;
+    /** The answer as the question's `response_schema` describes it, with `action: 'accept'`. */
+    content?: Record<string, unknown>;
+}
+
 /** Metadata carried by a user response to a structured REQUEST_INPUT message. */
-export interface RequestInputResponseMetadata {
+export interface RequestInputResponseMetadata extends StructuredResponse {
     /** Stable identifier copied from the REQUEST_INPUT message. */
     request_id: string;
 }

@@ -1,3 +1,4 @@
+import { JSONSchemaSchema } from '@llumiverse/common/schemas';
 import { z } from 'zod';
 import { UserChannelSchema } from './interaction.js';
 import { TaskFieldSchema } from './task.js';
@@ -118,6 +119,11 @@ export const ForwardEmailResponseSchema = z
 
 export const PendingAskStatusSchema = z.enum(['pending', 'resolved', 'expired']).meta({ id: 'PendingAskStatus' });
 
+export const ResponseActionSchema = z.enum(['accept', 'decline']).meta({
+    id: 'ResponseAction',
+    description: 'Whether the person answered the question or refused to.',
+});
+
 export const PendingAskDataSchema = z
     .strictObject({
         askId: z.string(),
@@ -151,6 +157,14 @@ export const RegisterPendingAskRequestSchema = z
             .meta({ description: 'Hours before the question expires; more than 0. Defaults to 48.' }),
         userChannels: z.array(UserChannelSchema),
         taskFields: z.array(TaskFieldSchema).optional(),
+        responseSchema: JSONSchemaSchema.optional().meta({
+            description:
+                'The form that describes the answer: a JSON Schema for one flat object, with the keywords of an MCP ' +
+                'elicitation form. Each property is a string (`minLength`, `maxLength`, `format` of email, uri, date ' +
+                'or date-time), a number or integer (`minimum`, `maximum`), a boolean, one choice (`enum`, or `oneOf` ' +
+                'of `{const, title}`) or several (an array whose `items` have `enum` or `anyOf`, with `minItems` and ' +
+                '`maxItems`). Any other keyword is refused.',
+        }),
         /**
          * Id of the REQUEST_INPUT message carrying this ask (the `ask_user` tool-use id), so a
          * notified client can open the exact prompt. Optional: workers built before this field
@@ -177,7 +191,19 @@ export const PendingAskDeliverySchema = z.enum(['deliver', 'already_delivered'])
 
 export const ResolvePendingAskRequestSchema = z
     .strictObject({
-        response: z.string(),
+        response: z.string().meta({
+            description:
+                'The answer as text. With `content` or a declined question it can be empty: the server then writes ' +
+                'the text itself.',
+        }),
+        action: ResponseActionSchema.optional(),
+        content: z
+            .looseObject({})
+            .meta({
+                description:
+                    'The answer as the response schema of the question describes it. Refused for a question without one.',
+            })
+            .optional(),
         delivery: PendingAskDeliverySchema.optional(),
     })
     .meta({ id: 'ResolvePendingAskRequest' });

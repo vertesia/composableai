@@ -1,3 +1,4 @@
+import type { ResponseAction } from './response-schema.js';
 import type * as Wire from './wire-types.generated.js';
 
 // ================= Pending Ask Data ====================
@@ -59,8 +60,14 @@ export interface AskUserWebhookEvent {
     questions: string[];
     /** Communication channels available */
     userChannels: WebhookChannelInfo[];
+    /** The form that describes the answer, when the question has one (JSON Schema, only for requested events) */
+    responseSchema?: Record<string, unknown>;
     /** User's response (only for resolved events) */
     response?: string;
+    /** Whether the user answered or declined (only for resolved events, when known) */
+    action?: ResponseAction;
+    /** The answer as the question's `responseSchema` describes it (only for resolved events) */
+    content?: Record<string, unknown>;
     /** Timestamp when resolved (only for resolved events) */
     resolvedAt?: number;
     /** How long the agent waited for response in ms (only for resolved events) */

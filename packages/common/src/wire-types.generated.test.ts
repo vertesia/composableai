@@ -3668,6 +3668,10 @@ interface Checks {
         z.infer<typeof import('./api-schemas/quota.js').QuotaTierResponseSchema>
     >;
     ResourceRef: Same<W.ResourceRef, z.infer<typeof import('./api-schemas/agent-runs.js').ResourceRefSchema>>;
+    ResponseAction: Same<
+        W.ResponseAction,
+        z.infer<typeof import('./api-schemas/agent-communication.js').ResponseActionSchema>
+    >;
     AbacScope: Same<W.AbacScope, z.infer<typeof import('./api-schemas/access-control.js').AbacScopeSchema>>;
     RoleDomain: Same<W.RoleDomain, z.infer<typeof import('./api-schemas/access-control.js').RoleDomainSchema>>;
     RoleDefinition: Same<
@@ -12821,6 +12825,10 @@ interface Checks {
         W.ApiComponentTypes['PendingAskDelivery'],
         z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskDeliverySchema>
     >;
+    'component:ResponseAction': Same<
+        W.ApiComponentTypes['ResponseAction'],
+        z.infer<typeof import('./api-schemas/agent-communication.js').ResponseActionSchema>
+    >;
     'component:PendingAskData': Same<
         W.ApiComponentTypes['PendingAskData'],
         z.infer<typeof import('./api-schemas/agent-communication.js').PendingAskDataSchema>
@@ -14055,6 +14063,7 @@ const checks: Checks = {
     QuotaStandingResponse: true,
     QuotaTierResponse: true,
     ResourceRef: true,
+    ResponseAction: true,
     AbacScope: true,
     RoleDomain: true,
     RoleDefinition: true,
@@ -16415,6 +16424,7 @@ const checks: Checks = {
     'component:ForwardEmailResponse': true,
     'component:PendingAskStatus': true,
     'component:PendingAskDelivery': true,
+    'component:ResponseAction': true,
     'component:PendingAskData': true,
     'component:RegisterPendingAskRequest': true,
     'component:RegisterPendingAskResponse': true,
@@ -16480,6 +16490,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3410);
+        expect(Object.keys(checks)).toHaveLength(3412);
     });
 });
