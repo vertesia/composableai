@@ -1,10 +1,11 @@
 import { ContentNature, type ContentObject, POSTER_RENDITION_NAME, type VideoMetadata } from '@vertesia/common';
-import { Spinner } from '@vertesia/ui/core';
+import { cn, Spinner } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { WEB_SUPPORTED_VIDEO_FORMATS } from './formats.js';
+import { useStableMediaObject } from './useStableMediaObject.js';
 
 interface VideoPanelProps {
     /** Direct signed URL — used as-is, no resolution. */
@@ -21,7 +22,9 @@ interface VideoPanelProps {
  * Renders a video from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`. Poster image only resolves in object mode.
  */
-export function VideoPanel({ url, source, object, className }: VideoPanelProps) {
+export function VideoPanel({ url, source, object: givenObject, className }: VideoPanelProps) {
+    // Not reloaded when the page reloads the same object (after an edit): a playing video goes on.
+    const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
     const { client } = useUserSession();
     const browserFileUrl = useBrowserFileUrl(client.files, source ?? object?.content?.source ?? url);
@@ -99,7 +102,7 @@ export function VideoPanel({ url, source, object, className }: VideoPanelProps) 
 
     if (showsObjectFallbackEmpty) {
         return (
-            <div className={`flex justify-center items-center h-[400px] text-muted ${className ?? ''}`.trim()}>
+            <div className={cn('flex h-[400px] items-center justify-center text-muted', className)}>
                 <div className="text-center">
                     <p>{t('store.noVideoRendition')}</p>
                     <p className="text-sm mt-2">{t('store.videoFormatRequired')}</p>
@@ -110,7 +113,7 @@ export function VideoPanel({ url, source, object, className }: VideoPanelProps) 
 
     if (isLoading) {
         return (
-            <div className={`flex justify-center items-center h-[400px] ${className ?? ''}`.trim()}>
+            <div className={cn('flex h-[400px] items-center justify-center', className)}>
                 <Spinner size="md" />
             </div>
         );
@@ -118,7 +121,7 @@ export function VideoPanel({ url, source, object, className }: VideoPanelProps) 
 
     if (!videoUrl) {
         return (
-            <div className={`flex justify-center items-center h-[400px] text-muted ${className ?? ''}`.trim()}>
+            <div className={cn('flex h-[400px] items-center justify-center text-muted', className)}>
                 Failed to load video
             </div>
         );

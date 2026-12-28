@@ -25,7 +25,7 @@ describe('useWorkflowExecutionsFilterHandler', () => {
                 status: [{ _id: 'running', count: 1 }],
                 initiated_by: [{ _id: 'user-1', count: 1 }],
             }).map((group) => group.name),
-        ).toEqual(['search_term', 'status', 'initiated_by', 'start', 'end', 'has_reported_errors']);
+        ).toEqual(['search_term', 'status', 'initiated_by', 'date', 'has_reported_errors']);
     });
 
     it('maps the workflow name or run ID filter directly to search_term', () => {
@@ -53,5 +53,13 @@ describe('useWorkflowExecutionsFilterHandler', () => {
 
         expect(search.query).toEqual({});
         expect(search.search).toHaveBeenCalledOnce();
+    });
+
+    it('turns the date range into the payload start and end', () => {
+        const search = createSearch();
+        useWorkflowExecutionsFilterHandler(search)([
+            { name: 'date', type: 'date', multiple: true, value: [{ value: '2026-12-01T00:00:00.000Z' }] },
+        ]);
+        expect(search.query).toEqual({ start: '2026-12-01T00:00:00.000Z', end: '2026-12-01T23:59:59.999Z' });
     });
 });

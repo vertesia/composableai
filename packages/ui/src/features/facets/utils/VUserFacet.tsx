@@ -26,7 +26,11 @@ export function createUserFilterGroup({ buckets, name, placeholder }: UserFacetP
             if (isUnknownUser) {
                 // Find the count for this user from buckets
                 const bucket = buckets.find((b) => b._id === userRef);
-                return `Unknown User (${bucket?.count || 0})`;
+                return (
+                    <span>
+                        Unknown User <span data-facet-count="">({bucket?.count || 0})</span>
+                    </span>
+                );
             }
 
             // For known users, render UserInfo with count
@@ -36,7 +40,9 @@ export function createUserFilterGroup({ buckets, name, placeholder }: UserFacetP
                     <div className="flex-1 min-w-0 flex items-center truncate">
                         <UserInfo userRef={userRef} showTitle={true} size="sm" />
                     </div>
-                    <span className="text-muted shrink-0">({bucket?.count || 0})</span>
+                    <span className="text-muted shrink-0" data-facet-count="">
+                        ({bucket?.count || 0})
+                    </span>
                 </div>
             );
         },

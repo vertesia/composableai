@@ -13,6 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '../../popover';
 import { AnimateChangeInHeight } from '../animateChangeInHeight';
 import { DynamicLabel } from '../DynamicLabel';
+import { HIDE_FACET_COUNT, withoutFacetCount } from '../filterLabel';
 import type { FilterGroupOption, FilterOption } from '../types';
 
 export const SelectionCombobox = ({
@@ -57,11 +58,14 @@ export const SelectionCombobox = ({
                         ? (() => {
                               const option = filterValues[0];
                               return (
-                                  <DynamicLabel
-                                      value={option.value || ''}
-                                      labelRenderer={labelRenderer}
-                                      fallbackLabel={option.label}
-                                  />
+                                  // The chip says the value; the facet's count is in the list.
+                                  <span className={HIDE_FACET_COUNT}>
+                                      <DynamicLabel
+                                          value={option.value || ''}
+                                          labelRenderer={labelRenderer}
+                                          fallbackLabel={withoutFacetCount(option.label)}
+                                      />
+                                  </span>
                               );
                           })()
                         : `${filterValues?.length} selected`}
