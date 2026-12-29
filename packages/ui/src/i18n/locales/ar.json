@@ -62,6 +62,7 @@
     "agent.budgetPause.description": "المهمة متوقفة مؤقتًا وتم حفظ عملها. أضف ميزانية للمتابعة أو أوقف المهمة.",
     "agent.budgetPause.descriptionWithUsage": "استخدمت المهمة {{used}} من أصل {{limit}} رمزًا. المهمة متوقفة مؤقتًا وتم حفظ عملها. أضف ميزانية للمتابعة أو أوقف المهمة.",
     "agent.budgetPause.invalidAmount": "أدخل عددًا صحيحًا من الرموز أكبر من صفر",
+    "agent.budgetPause.invalidUsdAmount": "أدخل مبلغًا بالدولار الأمريكي أكبر من صفر، بدون فواصل الآلاف، مثل 1.50",
     "agent.budgetPause.readOnlyDescription": "المهمة متوقفة مؤقتًا وتم حفظ عملها. ستستمر عندما يضيف شخص يمكنه التحكم بها ميزانية.",
     "agent.budgetPause.stop": "إيقاف المهمة",
     "agent.budgetPause.title": "نفدت ميزانية الرموز",

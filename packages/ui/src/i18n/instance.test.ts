@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { i18nInstance } from './instance.js';
+import { i18nInstance, NAMESPACE } from './instance.js';
 
 const KEY = 'abac_perms.collection.content_manager';
 
@@ -26,5 +26,11 @@ describe('i18n instance', () => {
     it('falls back to English for an unsupported language', async () => {
         await i18nInstance.changeLanguage('nl');
         expect(i18nInstance.t(KEY)).toBe('Collection Manager');
+    });
+
+    it('loads a locale through the UI namespace alone', async () => {
+        const clone = i18nInstance.cloneInstance({ ns: [NAMESPACE] });
+        await clone.changeLanguage('it');
+        expect(clone.t(KEY)).toBe('Gestore raccolta');
     });
 });

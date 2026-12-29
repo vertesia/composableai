@@ -59,6 +59,7 @@
     "agent.budgetPause.description": "L’attività è in pausa e il suo lavoro è salvato. Aggiungi budget per continuare oppure interrompi l’attività.",
     "agent.budgetPause.descriptionWithUsage": "L’attività ha usato {{used}} dei suoi {{limit}} token. È in pausa e il suo lavoro è salvato. Aggiungi budget per continuare oppure interrompi l’attività.",
     "agent.budgetPause.invalidAmount": "Inserisci un numero intero di token maggiore di zero",
+    "agent.budgetPause.invalidUsdAmount": "Inserisci un importo in USD maggiore di zero, senza separatori delle migliaia, ad esempio 1,50",
     "agent.budgetPause.readOnlyDescription": "L’attività è in pausa e il suo lavoro è salvato. Riprenderà quando qualcuno che può controllarla aggiungerà budget.",
     "agent.budgetPause.stop": "Interrompi attività",
     "agent.budgetPause.title": "Budget di token esaurito",

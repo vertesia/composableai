@@ -59,6 +59,7 @@
     "agent.budgetPause.description": "La tâche est en pause et son travail est enregistré. Ajoutez du budget pour continuer, ou arrêtez la tâche.",
     "agent.budgetPause.descriptionWithUsage": "La tâche a utilisé {{used}} de ses {{limit}} jetons. Elle est en pause et son travail est enregistré. Ajoutez du budget pour continuer, ou arrêtez la tâche.",
     "agent.budgetPause.invalidAmount": "Saisissez un nombre entier de jetons supérieur à zéro",
+    "agent.budgetPause.invalidUsdAmount": "Saisissez un montant en USD supérieur à zéro, sans séparateur de milliers, par exemple 1,50",
     "agent.budgetPause.readOnlyDescription": "La tâche est en pause et son travail est enregistré. Elle reprendra quand une personne pouvant la contrôler ajoutera du budget.",
     "agent.budgetPause.stop": "Arrêter la tâche",
     "agent.budgetPause.title": "Budget de jetons épuisé",

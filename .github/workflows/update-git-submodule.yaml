@@ -82,7 +82,7 @@ jobs:
 
       - name: Generate authenticated checkout token
         id: checkout-app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.APP_VERTESIA_SUBMODULE_SYNC_CLIENT_ID }}
           private-key: ${{ secrets.APP_VERTESIA_SUBMODULE_SYNC_PEM }}
@@ -279,7 +279,7 @@ jobs:
       - name: Generate composableai write token
         id: sync-app-token
         if: ${{ steps.precheck.outputs.skip != 'true' }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.APP_VERTESIA_SUBMODULE_SYNC_CLIENT_ID }}
           private-key: ${{ secrets.APP_VERTESIA_SUBMODULE_SYNC_PEM }}
@@ -406,7 +406,7 @@ jobs:
       - name: Generate Studio dispatch token
         id: studio-dispatch-token
         if: ${{ steps.precheck.outputs.skip != 'true' && steps.update-submodule.outputs.author_login }}
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.APP_VERTESIA_SUBMODULE_SYNC_CLIENT_ID }}
           private-key: ${{ secrets.APP_VERTESIA_SUBMODULE_SYNC_PEM }}

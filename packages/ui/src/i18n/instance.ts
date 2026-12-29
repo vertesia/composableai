@@ -4,6 +4,13 @@ import en from './locales/en.json';
 
 export const NAMESPACE = 'vertesia.ui';
 
+/**
+ * Tracks whether this library's own strings are loaded for a language; it holds no strings itself.
+ * i18next never fetches a namespace that already has a bundle, so an app that registers its own strings
+ * under `NAMESPACE` would otherwise stop this library's from loading. No app writes to this one.
+ */
+const LIBRARY_LOCALE_NAMESPACE = `${NAMESPACE}.library-locale`;
+
 type LocaleLoader = () => Promise<{ default: Record<string, unknown> }>;
 
 /**
@@ -34,7 +41,7 @@ const lazyLocaleBackend: BackendModule = {
     init: () => {
         // no configuration: the locale set is fixed at build time
     },
-    read(language: string, _namespace: string, callback: ReadCallback) {
+    read(language: string, namespace: string, callback: ReadCallback) {
         const load = LOCALE_LOADERS[language];
         if (!load) {
             // Unsupported language: report an empty bundle so i18next falls back to `en`
@@ -42,7 +49,15 @@ const lazyLocaleBackend: BackendModule = {
             return;
         }
         load().then(
-            (locale) => callback(null, locale.default),
+            (locale) => {
+                if (namespace !== LIBRARY_LOCALE_NAMESPACE) {
+                    callback(null, locale.default);
+                    return;
+                }
+                // Complete the strings already there, which may be the app's, without replacing any
+                i18nInstance.addResourceBundle(language, NAMESPACE, locale.default, true, false);
+                callback(null, {});
+            },
             (err: unknown) => callback(err instanceof Error ? err : new Error(String(err)), false),
         );
     },
@@ -50,6 +65,16 @@ const lazyLocaleBackend: BackendModule = {
 
 // Scoped instance — does NOT touch the global i18next singleton
 const i18nInstance: i18n = i18next.createInstance();
+
+let requested: string | undefined;
+i18nInstance.on('languageChanging', (language: string | undefined) => {
+    requested = language;
+});
+
+/** The language last asked for. `i18nInstance.language` stays the previous one until the locale is loaded. */
+export function requestedLanguage(): string | undefined {
+    return requested;
+}
 
 void i18nInstance
     .use(lazyLocaleBackend)
@@ -63,7 +88,7 @@ void i18nInstance
         partialBundledLanguages: true,
         fallbackLng: 'en',
         returnEmptyString: false,
-        ns: [NAMESPACE],
+        ns: [NAMESPACE, LIBRARY_LOCALE_NAMESPACE],
         defaultNS: NAMESPACE,
         interpolation: {
             escapeValue: false, // React already escapes

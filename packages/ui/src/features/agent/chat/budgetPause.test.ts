@@ -1,6 +1,12 @@
 import { type AgentMessage, type AgentMessageDetails, AgentMessageType } from '@vertesia/common';
 import { describe, expect, it } from 'vitest';
-import { findBudgetPause, findRunBudgetRemaining, parseBudgetAmount, suggestedBudgetAllocation } from './budgetPause';
+import {
+    findBudgetPause,
+    findRunBudgetRemaining,
+    parseBudgetAmount,
+    parseUsdAmount,
+    suggestedBudgetAllocation,
+} from './budgetPause';
 
 function message(type: AgentMessageType, details?: Record<string, unknown>): AgentMessage {
     return {
@@ -72,6 +78,37 @@ describe('parseBudgetAmount', () => {
         for (const value of ['0', '-5', '1.5', '10k', '', 'more']) {
             expect(parseBudgetAmount(value)).toBeUndefined();
         }
+    });
+});
+
+describe('parseUsdAmount', () => {
+    it.each([
+        ['5', 5],
+        [' 1.50 ', 1.5],
+        ['1,50', 1.5],
+        ['0,5', 0.5],
+        ['0,125', 0.125],
+        ['1,2345', 1.2345],
+        ['0.000000001', 0.000000001],
+    ])('should read %j as %d', (value, expected) => {
+        expect(parseUsdAmount(value)).toBe(expected);
+    });
+
+    it.each([
+        '1,500',
+        '1,500.00',
+        '1.500,00',
+        '1 500',
+        '1,',
+        ',5',
+        '0',
+        '0,00',
+        '-5',
+        '5 USD',
+        '',
+        '10000000,000000000',
+    ])('should reject %j', (value) => {
+        expect(parseUsdAmount(value)).toBeUndefined();
     });
 });
 

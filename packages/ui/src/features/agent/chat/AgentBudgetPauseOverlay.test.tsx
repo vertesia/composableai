@@ -14,6 +14,7 @@ vi.mock('./ComposerOverlay', () => ({
         options: { id: string; label: string }[];
         allowFreeResponse: boolean;
         onSelect: (id: string) => void;
+        onSubmit: (value: string) => void;
         isLoading: boolean;
     }) => (
         <>
@@ -23,7 +24,7 @@ vi.mock('./ComposerOverlay', () => ({
                     {id === 'allocate' ? 'Default token prompt' : label}
                 </button>
             ))}
-            {props.allowFreeResponse && <input />}
+            {props.allowFreeResponse && <input onChange={(event) => props.onSubmit(event.target.value)} />}
         </>
     ),
 }));
@@ -264,6 +265,16 @@ it('offers USD when the dollar allowance is exhausted and tokens when fallback i
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Default token prompt' }));
     await waitFor(() => expect(allocateBudget).toHaveBeenLastCalledWith('run-1', { additional_tokens: 100_000 }));
+});
+
+it('sends a typed decimal comma as cents, and refuses an ambiguous dollar amount', async () => {
+    const { props, allocateBudget } = setup();
+    render(<AgentBudgetPauseOverlay {...props} pause={{ limitUsd: 10, reportedUsd: 10, estimatedUsd: 0 }} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '1,500' } });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'agent.budgetPause.invalidUsdAmount' }));
+    expect(allocateBudget).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '1,50' } });
+    await waitFor(() => expect(allocateBudget).toHaveBeenCalledWith('run-1', { additional_usd: 1.5 }));
 });
 
 it.each([
