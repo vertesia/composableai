@@ -1,3 +1,4 @@
+import { cn } from '@vertesia/ui/core';
 import type { Element } from 'hast';
 import React from 'react';
 import Markdown, { type Components, defaultUrlTransform } from 'react-markdown';
@@ -318,7 +319,8 @@ function MarkdownRendererComponent({
                 <MarkdownLink
                     node={node}
                     href={href}
-                    className={linkClassName}
+                    // Underlined also in an app without the typography plugin: color alone does not tell a link from text.
+                    className={cn('underline', linkClassName)}
                     artifactRunId={artifactRunId}
                     onArtifactOpen={onArtifactOpen}
                     ExistingLink={

@@ -349,7 +349,7 @@ export function SignInCallout({ icon: Icon, title, meta }: SignInCalloutProps) {
             <Icon className="size-5 text-destructive shrink-0" />
             <div className="flex-1 min-w-0 text-sm">
                 <div className="font-semibold text-destructive">{title}</div>
-                <div className="text-xs text-destructive/80">{meta}</div>
+                <div className="text-xs text-destructive">{meta}</div>
             </div>
         </div>
     );
@@ -406,16 +406,14 @@ export function SignInEmailField({
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 aria-invalid={invalid}
-                autoComplete="off"
+                aria-describedby={error ? 'vt-login-email-error' : undefined}
+                autoComplete="username"
                 autoCorrect="off"
                 autoCapitalize="off"
                 spellCheck={false}
-                data-1p-ignore
-                data-lpignore="true"
-                data-form-type="other"
             />
             {error && (
-                <div role="alert" className="text-xs text-destructive">
+                <div id="vt-login-email-error" role="alert" className="text-xs text-destructive">
                     {error}
                 </div>
             )}
@@ -433,8 +431,8 @@ interface SignInPasswordFieldProps {
 }
 
 /**
- * Labeled password input with an inline error. Unlike the email field it leaves password managers
- * enabled: a password account's credential is issued once and is expected to be stored in one.
+ * Labeled password input with an inline error. A password account's credential is issued once and is
+ * expected to be stored in a password manager.
  */
 export function SignInPasswordField({
     inputRef,

@@ -526,6 +526,7 @@ export default function MessageInput({
                         ref={ref}
                         value={value}
                         onKeyDown={keyDown}
+                        data-handles-escape={isStreaming && onStop ? true : undefined}
                         onChange={(e) => setValue(e.target.value)}
                         onPaste={handlePaste}
                         disabled={disabled}

@@ -1,3 +1,4 @@
+import { useCloseOnEscape } from '@vertesia/ui/core';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { PanelContext } from './PanelContext.js';
 import { maxPanelWidthFor, PanelResizeHandle } from './PanelResizeHandle.js';
@@ -19,7 +20,7 @@ interface PagePanelProps {
  * - Resized by dragging its left edge, or with the arrow keys on that edge (`PanelResizeHandle`). The width is
  *   kept: the next panel, on any page and visit, opens at it (`usePagePanelWidth`).
  * - Opening it leaves the focus where it is (the list that opened it keeps the keyboard).
- * - Escape closes it from anywhere on the page, except from a menu, a list box or a dialog, which
+ * - Escape closes it from anywhere on the page, a field included, except from a menu, a list box or a dialog, which
  *   close themselves first. If the focus was inside, it goes back to where it was before entering.
  *
  * Made of `PanelHeader` (with `PanelTitle`, actions and the close button) and `PanelBody`.
@@ -48,19 +49,7 @@ export function PagePanel({ children, onClose }: PagePanelProps) {
         };
     }, []);
 
-    // Escape closes the panel from anywhere, unless a menu, a list box or a dialog has it (they close first).
-    const onCloseRef = useRef(onClose);
-    onCloseRef.current = onClose;
-    useEffect(() => {
-        const onKeyDown = (event: globalThis.KeyboardEvent) => {
-            if (event.key !== 'Escape' || event.defaultPrevented) return;
-            const target = event.target instanceof HTMLElement ? event.target : null;
-            if (target?.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]')) return;
-            onCloseRef.current();
-        };
-        document.addEventListener('keydown', onKeyDown);
-        return () => document.removeEventListener('keydown', onKeyDown);
-    }, []);
+    useCloseOnEscape(panelRef, onClose, { closesWhileTyping: true });
 
     return (
         <PanelContext.Provider value={{ onClose }}>

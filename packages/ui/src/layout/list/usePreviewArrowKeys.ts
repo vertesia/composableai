@@ -45,6 +45,7 @@ export function previewNeighbors<T extends { id: string }>(
 /**
  * An element that uses the arrow keys itself: a field, a media player, the docked preview, a menu, a list box,
  * a slider, tabs… The list leaves the keys to it.
+ * A side panel is a dialog too, but the list may be in it, or be what it previews.
  */
 function isArrowKeyOwner(target: EventTarget | null): boolean {
     if (!(target instanceof HTMLElement)) return false;
@@ -53,6 +54,6 @@ function isArrowKeyOwner(target: EventTarget | null): boolean {
     // Inside the docked preview's content, the arrows scroll it (its header buttons leave them to the list).
     if (target.closest('[data-slot="panel-body"]')) return true;
     return !!target.closest(
-        '[role="menu"], [role="menubar"], [role="listbox"], [role="combobox"], [role="slider"], [role="separator"], [role="tablist"], [role="radiogroup"], [role="tree"], [role="grid"], [role="dialog"]',
+        '[role="menu"], [role="menubar"], [role="listbox"], [role="combobox"], [role="slider"], [role="separator"], [role="tablist"], [role="radiogroup"], [role="tree"], [role="grid"], [role="dialog"]:not([data-slot="side-panel"])',
     );
 }

@@ -135,7 +135,7 @@ describe('custom sign-in presentation', () => {
             });
         session.authError = choiceOf('First');
         const view = render(<SigninScreen preservePath />);
-        expect(await screen.findByRole('button', { name: 'Project: First project' })).toBeTruthy();
+        expect((await screen.findByRole('button', { name: 'Project' })).textContent).toContain('First project');
 
         session.authError = choiceOf('Second');
         view.rerender(<SigninScreen preservePath />);
@@ -150,7 +150,7 @@ describe('custom sign-in presentation', () => {
         session.authError = new RequestedScopeUnavailableError('https://sts.example.test', 'a1', 'gone');
         render(<SigninScreen preservePath />);
         expect(await screen.findByRole('alert')).toBeTruthy();
-        expect(screen.queryByRole('button', { name: /^Project: / })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Project' })).toBeNull();
     });
 
     it('loads the page again when the user continues without the refused project, also with a hash', async () => {

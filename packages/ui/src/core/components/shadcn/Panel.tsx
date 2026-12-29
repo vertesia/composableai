@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { InfoTip } from '../InfoTip';
 import { Button } from './button';
 
@@ -31,6 +31,7 @@ export function Panel({
     clickableHeader = false,
 }: PanelProps) {
     const [isCollapsed, setIsCollapsed] = useState(defaultCollapsed);
+    const titleId = useId();
     const useClickableHeader = collapsible && clickableHeader;
     const isSmall = size === 'sm';
     // When compact or using a clickable header, manage padding per-section so
@@ -46,7 +47,9 @@ export function Panel({
     const headerInner = (
         <>
             <div className="flex items-center gap-2">
-                <div className={`font-semibold ${isSmall ? 'text-sm' : 'text-lg'}`}>{title}</div>
+                <div id={titleId} className={`font-semibold ${isSmall ? 'text-sm' : 'text-lg'}`}>
+                    {title}
+                </div>
                 <InfoTip description={description} size="md" />
             </div>
             <div className="flex gap-2 items-center">
@@ -55,7 +58,13 @@ export function Panel({
                     (useClickableHeader ? (
                         chevron
                     ) : (
-                        <Button variant="ghost" size="icon" onClick={() => setIsCollapsed(!isCollapsed)}>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-labelledby={titleId}
+                            aria-expanded={!isCollapsed}
+                            onClick={() => setIsCollapsed(!isCollapsed)}
+                        >
                             {chevron}
                         </Button>
                     ))}
@@ -74,6 +83,7 @@ export function Panel({
             {useClickableHeader ? (
                 <button
                     type="button"
+                    aria-expanded={!isCollapsed}
                     className={`w-full flex items-center justify-between ${headerPadding} hover:bg-muted/50 transition-colors`}
                     onClick={() => setIsCollapsed(!isCollapsed)}
                 >

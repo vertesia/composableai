@@ -2,6 +2,7 @@ import { Env } from '@vertesia/ui/env';
 import clsx from 'clsx';
 import { Children, cloneElement, Fragment, isValidElement, type ReactNode, useId, useRef } from 'react';
 import { InfoTip } from './InfoTip';
+import { labelIdOf } from './libs/fieldLabel';
 
 interface FormItemProps {
     label: ReactNode;
@@ -121,6 +122,7 @@ export function FormItem({
         >
             <div className={clsx('flex items-center gap-1 mb-1', fullWidthLabel && 'w-full')}>
                 <label
+                    id={labelHtmlFor && labelIdOf(labelHtmlFor)}
                     htmlFor={labelHtmlFor}
                     className={`text-sm font-medium ${disabled ? 'text-muted' : ''} ${fullWidthLabel && 'flex-1'}`}
                 >

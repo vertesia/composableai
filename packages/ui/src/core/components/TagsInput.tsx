@@ -1,9 +1,10 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { onActivateKey } from '../utils/a11y.js';
-import { Button } from './shadcn/button';
-import { Popover, PopoverContent, PopoverContext, PopoverTrigger } from './shadcn/popover';
+import { fieldLabelId } from './libs/fieldLabel';
+import { Popover, PopoverAnchor, PopoverContent, PopoverContext } from './shadcn/popover';
 
 interface TagsInputProps {
     options: string[];
@@ -17,6 +18,12 @@ interface TagsInputProps {
     creatable?: boolean;
     createText?: string;
     maxDropdownHeight?: number;
+    id?: string;
+    /** Accessible name of the field. Defaults to the placeholder, which is not shown once there is a value. */
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean | 'true' | 'false';
 }
 
 function TagsInputContent({
@@ -31,10 +38,17 @@ function TagsInputContent({
     creatable = false,
     createText = 'Create "%value%"',
     maxDropdownHeight = 200,
+    id,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+    ...ariaProps
 }: TagsInputProps) {
+    const { t } = useUITranslation();
+    const listId = useId();
+    const optionId = (index: number) => `${listId}-${index}`;
     const popoverContext = useContext(PopoverContext);
     const [searchTerm, setSearchTerm] = useState('');
-    const [highlightedIndex, setHighlightedIndex] = useState(0);
+    const [askedIndex, setHighlightedIndex] = useState(0);
     const [width, setWidth] = useState<number>(0);
     const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -78,6 +92,9 @@ function TagsInputContent({
     // Total number of items (filtered options + create option if shown)
     const totalItems = filteredOptions.length + (showCreateOption ? 1 : 0);
 
+    // The list may have become shorter since the user moved in it.
+    const highlightedIndex = Math.max(0, Math.min(askedIndex, totalItems - 1));
+
     // Clear pending delete when user starts typing
     useEffect(() => {
         if (searchTerm !== '') {
@@ -99,6 +116,7 @@ function TagsInputContent({
     useEffect(() => {
         if (!isOpen) {
             setSearchTerm('');
+            setHighlightedIndex(0);
         } else {
             // Ensure input stays focused when popover opens
             inputRef.current?.focus();
@@ -189,7 +207,7 @@ function TagsInputContent({
             if (!isOpen) {
                 setIsOpen(true);
             } else {
-                setHighlightedIndex((prev) => (prev < totalItems - 1 ? prev + 1 : prev));
+                setHighlightedIndex(Math.min(highlightedIndex + 1, totalItems - 1));
             }
             return;
         }
@@ -200,7 +218,7 @@ function TagsInputContent({
             if (!isOpen) {
                 setIsOpen(true);
             } else {
-                setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
+                setHighlightedIndex(Math.max(highlightedIndex - 1, 0));
             }
             return;
         }
@@ -250,14 +268,15 @@ function TagsInputContent({
     const handleContainerClick = () => {
         if (!disabled) {
             inputRef.current?.focus();
+            setIsOpen(true);
         }
     };
 
     return (
         <div className={clsx('relative', className)}>
-            <PopoverTrigger asChild>
-                {/* biome-ignore lint/a11y/noStaticElementInteractions: PopoverTrigger asChild forwards button semantics + keyboard to this div; container click is a focus delegation pattern. */}
-                {/* biome-ignore lint/a11y/useKeyWithClickEvents: same — keyboard is handled by the input and PopoverTrigger. */}
+            <PopoverAnchor asChild>
+                {/* biome-ignore lint/a11y/noStaticElementInteractions: a click beside the input goes to the input. */}
+                {/* biome-ignore lint/a11y/useKeyWithClickEvents: same — the keyboard is on the input. */}
                 <div
                     ref={triggerRef}
                     className={clsx(
@@ -287,6 +306,7 @@ function TagsInputContent({
                                         type="button"
                                         onClick={(e) => handleRemove(item, e)}
                                         disabled={disabled}
+                                        aria-label={t('input.removeItem', { item })}
                                         className="hover:bg-info rounded-sm transition-colors shrink-0"
                                     >
                                         <X className="h-3 w-3" />
@@ -311,6 +331,7 @@ function TagsInputContent({
                                     type="button"
                                     onClick={(e) => handleRemove(item, e)}
                                     disabled={disabled}
+                                    aria-label={t('input.removeItem', { item })}
                                     className="hover:bg-info rounded-sm transition-colors"
                                 >
                                     <X className="h-3 w-3" />
@@ -322,6 +343,15 @@ function TagsInputContent({
                     <input
                         ref={inputRef}
                         type="text"
+                        id={id}
+                        role="combobox"
+                        aria-label={ariaLabel ?? (id || ariaLabelledBy ? undefined : placeholder)}
+                        aria-labelledby={ariaLabelledBy}
+                        {...ariaProps}
+                        aria-autocomplete="list"
+                        aria-expanded={isOpen && totalItems > 0}
+                        aria-controls={isOpen && totalItems > 0 ? listId : undefined}
+                        aria-activedescendant={isOpen && totalItems > 0 ? optionId(highlightedIndex) : undefined}
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);
@@ -340,9 +370,11 @@ function TagsInputContent({
                         )}
                     />
                 </div>
-            </PopoverTrigger>
+            </PopoverAnchor>
 
             <PopoverContent
+                // Only the list in it counts: the focus stays in the field.
+                role="presentation"
                 style={{ width: `${width}px` }}
                 className="p-0 bg-popover border border-border shadow-lg"
                 align="start"
@@ -351,68 +383,71 @@ function TagsInputContent({
                     // Prevent the popover from stealing focus from the input
                     e.preventDefault();
                 }}
+                onInteractOutside={(e) => {
+                    // The field is outside the popover, and in use with it.
+                    if (e.target instanceof Node && triggerRef.current?.contains(e.target)) e.preventDefault();
+                }}
             >
                 <div ref={dropdownRef} className="overflow-y-auto" style={{ maxHeight: `${maxDropdownHeight}px` }}>
                     {filteredOptions.length === 0 && !showCreateOption ? (
-                        <div className="px-3 py-2 text-sm text-muted">
+                        <div role="status" className="px-3 py-2 text-sm text-muted">
                             {searchTerm ? 'No options found' : 'No more options available'}
                         </div>
                     ) : (
-                        <>
-                            {filteredOptions.length > 0 && (
-                                <ul className="py-1">
-                                    {filteredOptions.map((option, index) => (
-                                        <li
-                                            key={option}
-                                            ref={(el) => {
-                                                if (index === highlightedIndex) {
-                                                    highlightedItemRef.current = el;
-                                                }
-                                            }}
-                                            // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: ARIA listbox pattern uses <li role="option"> for combobox suggestions
-                                            role="option"
-                                            aria-selected={index === highlightedIndex}
-                                            tabIndex={0}
-                                            onClick={() => handleSelect(option)}
-                                            onKeyDown={onActivateKey(() => handleSelect(option))}
-                                            onMouseEnter={() => setHighlightedIndex(index)}
-                                            className={clsx(
-                                                'px-3 py-2 text-sm cursor-pointer transition-colors',
-                                                index === highlightedIndex
-                                                    ? 'bg-info text-foreground'
-                                                    : 'hover:bg-muted/50',
-                                            )}
-                                        >
-                                            {option}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                        <div
+                            id={listId}
+                            role="listbox"
+                            aria-label={ariaLabel ?? placeholder}
+                            aria-labelledby={ariaLabelledBy ?? fieldLabelId(id, ariaLabel)}
+                            className="py-1"
+                        >
+                            {filteredOptions.map((option, index) => (
+                                <div
+                                    key={option}
+                                    id={optionId(index)}
+                                    ref={(el) => {
+                                        if (index === highlightedIndex) {
+                                            highlightedItemRef.current = el;
+                                        }
+                                    }}
+                                    role="option"
+                                    aria-selected={index === highlightedIndex}
+                                    tabIndex={-1}
+                                    onClick={() => handleSelect(option)}
+                                    onKeyDown={onActivateKey(() => handleSelect(option))}
+                                    onMouseEnter={() => setHighlightedIndex(index)}
+                                    className={clsx(
+                                        'px-3 py-2 text-sm cursor-pointer transition-colors',
+                                        index === highlightedIndex ? 'bg-info text-foreground' : 'hover:bg-muted/50',
+                                    )}
+                                >
+                                    {option}
+                                </div>
+                            ))}
                             {showCreateOption && (
-                                <>
-                                    {filteredOptions.length > 0 && <div className="border-t border-border" />}
-                                    <Button
-                                        ref={(el) => {
-                                            if (highlightedIndex === filteredOptions.length) {
-                                                highlightedItemRef.current = el;
-                                            }
-                                        }}
-                                        variant="unstyled"
-                                        size="none"
-                                        onClick={() => handleCreate(searchTerm)}
-                                        onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
-                                        className={clsx(
-                                            '!flex w-full justify-start px-3 py-2 text-sm cursor-pointer transition-colors text-info',
-                                            highlightedIndex === filteredOptions.length
-                                                ? 'bg-info'
-                                                : 'hover:bg-muted/50',
-                                        )}
-                                    >
-                                        {createText.replace('%value%', searchTerm)}
-                                    </Button>
-                                </>
+                                <div
+                                    id={optionId(filteredOptions.length)}
+                                    ref={(el) => {
+                                        if (highlightedIndex === filteredOptions.length) {
+                                            highlightedItemRef.current = el;
+                                        }
+                                    }}
+                                    role="option"
+                                    aria-selected={highlightedIndex === filteredOptions.length}
+                                    tabIndex={-1}
+                                    onClick={() => handleCreate(searchTerm)}
+                                    onKeyDown={onActivateKey(() => handleCreate(searchTerm))}
+                                    onMouseEnter={() => setHighlightedIndex(filteredOptions.length)}
+                                    className={clsx(
+                                        'px-3 py-2 text-sm cursor-pointer transition-colors text-info',
+                                        filteredOptions.length > 0 && 'border-t border-border',
+                                        highlightedIndex === filteredOptions.length ? 'bg-info' : 'hover:bg-muted/50',
+                                    )}
+                                >
+                                    {createText.replace('%value%', searchTerm)}
+                                </div>
                             )}
-                        </>
+                        </div>
                     )}
                 </div>
             </PopoverContent>

@@ -135,7 +135,7 @@ export default function SignInRecoveryStep({
                 {(kind === 'noAccessibleAccount' || kind === 'service') && (
                     <p className="text-center text-xs text-muted">
                         {t('auth.recovery.supportPrefix')}{' '}
-                        <a className="text-info" href="mailto:support@vertesiahq.com">
+                        <a className="text-info underline" href="mailto:support@vertesiahq.com">
                             support@vertesiahq.com
                         </a>
                     </p>

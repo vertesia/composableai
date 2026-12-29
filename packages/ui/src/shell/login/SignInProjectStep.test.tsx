@@ -25,8 +25,7 @@ function show(selection: Partial<ProjectSelection> = {}, props: Partial<Paramete
     return { ...view, onChoose, onUseDifferentAccount };
 }
 
-const dropdown = (name: 'Account' | 'Project') =>
-    screen.getByRole<HTMLButtonElement>('button', { name: new RegExp(`^${name}: `) });
+const dropdown = (name: 'Account' | 'Project') => screen.getByRole<HTMLButtonElement>('button', { name });
 const proceed = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Continue/ });
 
 async function select(name: 'Account' | 'Project', option: string) {
@@ -91,7 +90,7 @@ describe('SignInProjectStep', () => {
     it('asks only for the account when none has a project', async () => {
         const { onChoose } = show({ accounts: accounts.map((account) => ({ ...account, projects: [] })) });
         expect(screen.getByText('Which account do you want to open?')).toBeTruthy();
-        expect(screen.queryByRole('button', { name: /^Project: / })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Project' })).toBeNull();
         expect(proceed().disabled).toBe(true);
         await select('Account', 'Globex');
         fireEvent.click(proceed());

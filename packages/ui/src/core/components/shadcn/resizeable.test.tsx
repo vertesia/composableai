@@ -1,6 +1,6 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Capture the props the wrapper forwards to the underlying react-resizable-panels
 // primitive, and stub out its layout machinery so the assertions run in jsdom.
@@ -12,10 +12,20 @@ vi.mock('react-resizable-panels', () => ({
         mocks.panelProps(props);
         return <div data-testid="panel" />;
     },
-    Separator: ({ children }: { children?: React.ReactNode }) => <div data-testid="separator">{children}</div>,
+    Separator: (props: React.ComponentProps<'div'>) => (
+        // biome-ignore lint/a11y/useSemanticElements: as the library renders it
+        <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-valuenow={50}
+            aria-valuemax={80}
+            {...props}
+        />
+    ),
 }));
 
-import { ResizablePanel, ResizablePanelGroup } from './resizeable';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './resizeable';
 
 function forwardedPanelProps() {
     return mocks.panelProps.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -73,5 +83,70 @@ describe('ResizablePanel size coercion', () => {
         expect(props.defaultSize).toBeUndefined();
         expect(props.minSize).toBeUndefined();
         expect(props.maxSize).toBeUndefined();
+    });
+});
+
+describe('ResizableHandle', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+    const waitForDoubleClick = () => act(() => void vi.runAllTimers());
+
+    function renderHandle(props: React.ComponentProps<typeof ResizableHandle> = {}) {
+        const onKeyDown = vi.fn((event: React.KeyboardEvent) => event.key);
+        render(<ResizableHandle onKeyDown={onKeyDown} {...props} />);
+        return { handle: screen.getByRole('separator'), pressed: () => onKeyDown.mock.results.map((r) => r.value) };
+    }
+
+    const press = (handle: HTMLElement, { to = 100, back = false } = {}) => {
+        fireEvent.pointerDown(handle, { button: 0, clientX: 100, clientY: 10 });
+        // The library stops the click that follows once the pointer has moved.
+        fireEvent.pointerMove(document, { clientX: to, clientY: 10 });
+        if (back) fireEvent.pointerMove(document, { clientX: 100, clientY: 10 });
+        fireEvent.pointerUp(document);
+    };
+
+    it.each([100, 101, 103])(
+        'does by a click what an arrow key does, for whoever cannot drag (from 100 to %s)',
+        (to) => {
+            const { handle, pressed } = renderHandle();
+            press(handle, { to });
+            waitForDoubleClick();
+            expect(pressed()).toEqual(['ArrowRight']);
+        },
+    );
+
+    it('does the same for a click without a pointer', () => {
+        const { handle, pressed } = renderHandle();
+        fireEvent.click(handle, { detail: 0 });
+        expect(pressed()).toEqual(['ArrowRight']);
+    });
+
+    it('starts over from the smallest size', () => {
+        const { handle, pressed } = renderHandle({ 'aria-valuenow': 80 });
+        press(handle);
+        waitForDoubleClick();
+        expect(pressed()).toEqual(['Home']);
+    });
+
+    it.each([false, true])('does nothing after a drag (back to the start: %s)', (back) => {
+        const { handle, pressed } = renderHandle();
+        press(handle, { to: 160, back });
+        waitForDoubleClick();
+        expect(pressed()).toEqual([]);
+    });
+
+    it('does nothing after a double click, or when a drag starts right after a click', () => {
+        const onDoubleClick = vi.fn();
+        const { handle, pressed } = renderHandle({ onDoubleClick });
+        press(handle);
+        press(handle);
+        fireEvent.doubleClick(handle);
+        expect(onDoubleClick).toHaveBeenCalledOnce();
+        waitForDoubleClick();
+        expect(pressed()).toEqual([]);
+        press(handle);
+        fireEvent.pointerDown(handle, { button: 0, clientX: 100, clientY: 10 });
+        waitForDoubleClick();
+        expect(pressed()).toEqual([]);
     });
 });

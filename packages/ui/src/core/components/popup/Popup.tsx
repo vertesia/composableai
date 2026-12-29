@@ -99,6 +99,8 @@ export function DOMPopup({
                             visibility: 'hidden',
                             position: position || 'absolute',
                             zIndex: zIndex || 100,
+                            // A modal dialog takes the pointer events off the page, where this is.
+                            pointerEvents: 'auto',
                         }}
                         ref={popupRef}
                         className={className}

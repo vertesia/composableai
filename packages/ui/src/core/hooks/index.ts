@@ -14,3 +14,4 @@ export { type Polling, type PollingOptions, usePolling } from './usePolling.js';
 export * from './useSafeLayoutEffect.js';
 export * from './useScrollableSearch.js';
 export * from './useSharedValue.js';
+export * from './useSingleClick.js';

@@ -91,6 +91,7 @@ export function EditableTags({ value, label, onSave }: EditableTagsProps) {
                         value={draft}
                         onChange={(event) => setDraft(event.target.value)}
                         onKeyDown={onKeyDown}
+                        data-handles-escape
                         onBlur={() => {
                             void add().then(() => setIsAdding(false));
                         }}

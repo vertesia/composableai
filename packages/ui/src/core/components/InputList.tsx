@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import type React from 'react';
 import { useState } from 'react';
@@ -14,6 +15,12 @@ interface InputListProps {
     placeholder?: string;
     autoFocus?: boolean;
     disabled?: boolean;
+    id?: string;
+    /** Accessible name of the field. Defaults to the placeholder, which is not shown once there is a value. */
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean | 'true' | 'false';
 }
 export function InputList({
     value = [],
@@ -23,7 +30,12 @@ export function InputList({
     placeholder,
     autoFocus,
     disabled = false,
+    id,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+    ...ariaProps
 }: InputListProps) {
+    const { t } = useUITranslation();
     const [text, setText] = useState<string>('');
 
     const onBlur = (ev: React.FocusEvent<HTMLInputElement>) => {
@@ -81,7 +93,6 @@ export function InputList({
     };
 
     const _onClick = (index: number): void => {
-        if (disabled) return;
         if (value && value.length > 0) {
             value.splice(index, 1);
             onChange([...value]);
@@ -99,26 +110,32 @@ export function InputList({
         >
             {value &&
                 value.length > 0 &&
-                value.map((v, index) => (
-                    <VTooltip description={'click to remove'} key={`item-${index}`}>
-                        <Badge
-                            variant={'secondary'}
-                            onClick={() => _onClick(index)}
-                            className={clsx(
-                                'shrink-0 transition-colors',
-                                disabled
-                                    ? 'cursor-not-allowed'
-                                    : 'cursor-pointer hover:bg-destructive hover:text-destructive',
-                            )}
-                            title={v}
-                        >
+                value.map((v, index) =>
+                    disabled ? (
+                        // Without a tooltip, which would make a button of the badge.
+                        <Badge variant="secondary" key={`item-${index}`} className="shrink-0 cursor-not-allowed">
                             <span className="break-all">{v}</span>
                         </Badge>
-                    </VTooltip>
-                ))}
+                    ) : (
+                        <VTooltip description={t('input.removeItem', { item: v })} key={`item-${index}`} asChild>
+                            <Badge
+                                variant="secondary"
+                                onClick={() => _onClick(index)}
+                                aria-label={t('input.removeItem', { item: v })}
+                                className="shrink-0 cursor-pointer transition-colors hover:bg-destructive hover:text-destructive"
+                            >
+                                <span className="break-all">{v}</span>
+                            </Badge>
+                        </VTooltip>
+                    ),
+                )}
             <input
                 className="flex-1 min-w-[80px] m-0 p-0 px-1 border-0 bg-transparent text-sm placeholder:text-muted focus:outline-none focus:ring-0 disabled:cursor-not-allowed"
                 type="text"
+                id={id}
+                aria-label={ariaLabel ?? (id || ariaLabelledBy ? undefined : placeholder)}
+                aria-labelledby={ariaLabelledBy}
+                {...ariaProps}
                 value={text}
                 onBlur={onBlur}
                 onKeyDown={onKeyDown}

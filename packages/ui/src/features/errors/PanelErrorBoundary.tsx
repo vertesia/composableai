@@ -14,7 +14,7 @@ function PanelErrorFallback({ error }: ErrorFallbackComponentProps) {
         <MessageBox status="error" title={t('errors.somethingWentWrong')}>
             <div className="mb-4">
                 {t('errors.teamNotifiedLine1')} {t('errors.teamNotifiedLine2')}&nbsp;
-                <a className="text-info" href="mailto:support@vertesiahq.com">
+                <a className="text-info underline" href="mailto:support@vertesiahq.com">
                     support@vertesiahq.com
                 </a>
                 .

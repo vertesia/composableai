@@ -1,11 +1,12 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
+import { Command as CommandPrimitive } from 'cmdk';
 import { isEqual } from 'lodash-es';
 import { AlertTriangle, Check, ChevronsUpDown, LoaderCircle, SearchIcon, SquarePlus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from './button';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from './command';
-import { Input } from './input';
-import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from './popover';
+import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { VTooltip } from './tooltip';
 
 export interface SelectBoxBaseProps<T> {
@@ -96,11 +97,23 @@ export function SelectBox<T = unknown>({
     'aria-invalid': ariaInvalidProp,
 }: Readonly<SelectBoxProps<T>>) {
     const wrapperRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement | null>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const { t } = useUITranslation();
+    const triggerId = useId();
+    const listName = ariaLabelProp ?? label ?? placeholder;
+    // With an `id`, the label is elsewhere (FormItem) and names the trigger: the list takes its name, as it does when
+    // nothing else names it.
+    const listLabelledBy =
+        ariaLabelProp || label
+            ? undefined
+            : (ariaLabelledByProp ?? idProp ?? (placeholder || inline ? undefined : triggerId));
     const [open, setOpen] = useState(false);
     const [width, setWidth] = useState<number>(0);
     const [filterValue, setFilterValue] = useState('');
     const popupId = useId();
-    const labelId = useId();
+    const placeholderId = useId();
+    const valueId = useId();
 
     // Check if value is in options list (for single select only)
     const isMissingValue = useMemo(() => {
@@ -155,9 +168,8 @@ export function SelectBox<T = unknown>({
             }
             // Don't close the popover in multiple mode
         } else {
-            // Single-select non-inline: PopoverClose (in the rendered CommandItem) dispatches
-            // the close to Radix, which calls onOpenChange and updates our `open` mirror.
             (onChange as (option: T) => void)(opt);
+            setOpen(false);
         }
     };
 
@@ -245,22 +257,19 @@ export function SelectBox<T = unknown>({
               : false;
 
         return (
-            <CommandItem key={`option-${key}`} onSelect={() => _onClick(opt)} className="w-full">
-                {multiple || inline ? (
-                    <div className="w-full flex justify-between items-center cursor-pointer">
-                        <div className="w-full truncate text-start">
-                            {optionLabel ? optionLabel(opt) : (opt as string)}
-                        </div>
-                        {isSelected && <Check className="size-4" />}
-                    </div>
-                ) : (
-                    <PopoverClose className="w-full flex justify-between items-center">
-                        <div className="w-full truncate text-start">
-                            {optionLabel ? optionLabel(opt) : (opt as string)}
-                        </div>
-                        {isSelected && <Check className="size-4" />}
-                    </PopoverClose>
-                )}
+            <CommandItem
+                key={`option-${key}`}
+                // What tells the options apart for the keyboard: two of them may show the same text.
+                value={String(key)}
+                onSelect={() => _onClick(opt)}
+                // `aria-selected` is the highlighted option, which cmdk sets.
+                aria-checked={isSelected}
+                className="w-full"
+            >
+                <div className="w-full flex justify-between items-center cursor-pointer">
+                    <div className="w-full truncate text-start">{optionLabel ? optionLabel(opt) : (opt as string)}</div>
+                    {isSelected && <Check className="size-4" />}
+                </div>
             </CommandItem>
         );
     };
@@ -286,23 +295,70 @@ export function SelectBox<T = unknown>({
     // Render the options list content
     const renderOptionsContent = () => (
         <>
-            {filterBy && (
-                <div className="flex justify-start items-center mb-1 shrink-0">
-                    <div className="mx-2">
-                        <SearchIcon className="size-4" />
+            {/* The options are filtered here, by `filterBy`. The field is in the Command, which handles its arrow keys. */}
+            {/* Its label names the search field: the popup and the list say what is chosen. */}
+            <Command
+                shouldFilter={false}
+                label={filterBy && t('layout.search')}
+                className={inline ? 'min-h-0 flex-1' : 'overflow-hidden'}
+            >
+                {filterBy && (
+                    <div className="flex justify-start items-center mb-1 shrink-0">
+                        <div className="mx-2">
+                            <SearchIcon className="size-4" />
+                        </div>
+                        <CommandPrimitive.Input
+                            ref={searchRef}
+                            value={filterValue}
+                            onValueChange={setFilterValue}
+                            // They move the cursor in the text. The Command would take them for the list.
+                            onKeyDown={(event) => {
+                                if (event.key === 'Home' || event.key === 'End') event.stopPropagation();
+                            }}
+                            className="m-0 block w-full rounded-md border-0 bg-transparent p-1 text-sm placeholder:text-muted focus:outline-hidden focus:ring-0"
+                            placeholder={t('layout.searchPlaceholder')}
+                        />
+                        {filterValue && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-[24px] shrink-0 p-0"
+                                aria-label={t('input.clearSearch')}
+                                // Enter is for this button: the Command would choose the highlighted option.
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') event.stopPropagation();
+                                }}
+                                onClick={() => {
+                                    setFilterValue('');
+                                    // This button goes away with the text.
+                                    searchRef.current?.focus();
+                                }}
+                            >
+                                <X className="size-4" />
+                            </Button>
+                        )}
                     </div>
-                    <Input
-                        variant="unstyled"
-                        value={filterValue}
-                        onChange={setFilterValue}
-                        className="w-full p-1 rounded-md"
-                        placeholder="Search..."
-                    />
-                </div>
-            )}
-            <Command className={inline ? 'min-h-0 flex-1' : 'overflow-hidden'}>
+                )}
                 <CommandList
-                    className={inline ? 'min-h-0 flex-1 overflow-y-auto' : 'max-h-[200px] overflow-y-auto'}
+                    label={listName}
+                    aria-labelledby={listLabelledBy}
+                    aria-multiselectable={multiple || undefined}
+                    // Enter chooses too: the Command handles it.
+                    onKeyDown={(event) => {
+                        if (event.key !== ' ' || event.target !== listRef.current) return;
+                        event.preventDefault();
+                        listRef.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.click();
+                    }}
+                    ref={(list) => {
+                        listRef.current = list;
+                        // Without a search field, the list itself has the focus, and says which option is highlighted.
+                        // Not a prop: cmdk replaces it.
+                        if (list && !filterBy) list.tabIndex = 0;
+                    }}
+                    className={clsx(
+                        'overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
+                        inline ? 'min-h-0 flex-1' : 'max-h-[200px]',
+                    )}
                     onWheel={(e) => {
                         e.currentTarget.scrollTop += e.deltaY;
                     }}
@@ -362,15 +418,19 @@ export function SelectBox<T = unknown>({
         );
     }
 
-    // Accessible name resolution: explicit aria-label > visual label text > none.
-    // When `label` is set we also expose it via aria-labelledby pointing at the
-    // visible label element rendered inside the trigger.
-    const hasVisualLabel = !!label;
-    const ariaLabel =
-        ariaLabelProp ?? (hasVisualLabel ? undefined : typeof placeholder === 'string' ? placeholder : undefined);
-    const ariaLabelledBy = ariaLabelledByProp ?? (hasVisualLabel ? labelId : undefined);
+    const hasValue = !!value && (!Array.isArray(value) || value.length > 0);
+    const showClear = !!isClearable && hasValue;
 
-    const showClear = !!isClearable && !!value && (Array.isArray(value) ? value.length > 0 : true);
+    // Accessible name: an explicit aria-label or aria-labelledby, else what the trigger shows: the label and the value.
+    // Without a label, the placeholder says what the value is for, also once there is a value. With an `id`, the label
+    // is elsewhere (FormItem).
+    const isNamedByPlaceholder =
+        !label && !ariaLabelProp && !ariaLabelledByProp && !idProp && !isLoading && hasValue && !!placeholder;
+    const ariaLabelledBy = ariaLabelledByProp ?? (isNamedByPlaceholder ? `${placeholderId} ${valueId}` : undefined);
+
+    // A name from elsewhere replaces the text of the trigger, so the value is its description.
+    const isValueInName = !ariaLabelProp && !ariaLabelledByProp && !idProp;
+    const describedBy = clsx(!isValueInName && !isLoading && valueId, ariaDescribedByProp) || undefined;
 
     // aria-invalid resolves to true if either the consumer set it or the
     // internal missing-value check fires. Either truthy yields "true".
@@ -382,9 +442,7 @@ export function SelectBox<T = unknown>({
               : undefined;
 
     return (
-        // The Vertesia Popover wrapper is uncontrolled; onOpenChange mirrors Radix's
-        // own open/close into our local `open` so we can drive aria-expanded correctly.
-        <Popover onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={setOpen}>
             {/* Consumer `className` is applied to the wrapper (the visible bounding box)
                 so width/spacing overrides size the popover correctly. The trigger button
                 is always w-full of the wrapper; the absolutely-positioned clear button
@@ -393,14 +451,16 @@ export function SelectBox<T = unknown>({
                 <PopoverTrigger asChild>
                     <button
                         type="button"
-                        id={idProp}
+                        id={idProp ?? triggerId}
                         disabled={disabled || isLoading}
                         aria-haspopup="dialog"
                         aria-expanded={open}
                         aria-controls={popupId}
-                        aria-label={ariaLabel}
+                        aria-label={
+                            ariaLabelProp ?? (isLoading && !ariaLabelledByProp ? (label ?? placeholder) : undefined)
+                        }
                         aria-labelledby={ariaLabelledBy}
-                        aria-describedby={ariaDescribedByProp}
+                        aria-describedby={describedBy}
                         aria-invalid={ariaInvalid}
                         className={clsx(
                             isLoading
@@ -427,12 +487,11 @@ export function SelectBox<T = unknown>({
                                         'flex flex-col w-full rounded-md text-sm min-h-6 items-center justify-center truncate',
                                     )}
                                 >
-                                    {label && (
-                                        <div id={labelId} className="w-full text-start text-xs font-semibold">
-                                            {label}
-                                        </div>
-                                    )}
-                                    <div className={clsx('w-full text-start ', isMissingValue && 'text-destructive')}>
+                                    {label && <div className="w-full text-start text-xs font-semibold">{label}</div>}
+                                    <div
+                                        id={valueId}
+                                        className={clsx('w-full text-start ', isMissingValue && 'text-destructive')}
+                                    >
                                         {isMissingValue && (
                                             <VTooltip description={missingValueWarning} placement="top" asChild>
                                                 <AlertTriangle className="inline-block size-4 me-1 -mt-0.5 cursor-help" />
@@ -448,6 +507,11 @@ export function SelectBox<T = unknown>({
                         )}
                     </button>
                 </PopoverTrigger>
+                {isNamedByPlaceholder && (
+                    <span id={placeholderId} hidden>
+                        {placeholder}
+                    </span>
+                )}
                 {showClear && !isLoading && (
                     // Clear is a sibling of the trigger button (not nested) to satisfy
                     // the no-nested-interactives rule. Pointer/keyboard events are
@@ -470,7 +534,7 @@ export function SelectBox<T = unknown>({
                                 e.stopPropagation();
                             }
                         }}
-                        className="absolute inset-e-2 top-1/2 -translate-y-1/2 hover:bg-muted/20 rounded p-1"
+                        className="absolute inset-e-2 top-1/2 size-[24px] -translate-y-1/2 hover:bg-muted/20 rounded p-1"
                     >
                         {clearIcon ? clearIcon : <X className="size-4" />}
                     </Button>
@@ -479,6 +543,13 @@ export function SelectBox<T = unknown>({
 
             <PopoverContent
                 id={popupId}
+                aria-label={listName}
+                aria-labelledby={listLabelledBy}
+                onOpenAutoFocus={(event) => {
+                    if (filterBy) return;
+                    event.preventDefault();
+                    listRef.current?.focus();
+                }}
                 style={{ width: `${width}px`, zIndex: 1000000 }}
                 className={clsx('min-w-[8rem] w-64 bg-popover p-1 border shadow', 'divide-y divide-border', popupClass)}
             >

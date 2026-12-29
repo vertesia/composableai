@@ -117,8 +117,6 @@ export default function SignInProjectStep({
                 <FormItem label={t('auth.chooseProject.account')}>
                     <SelectBox
                         by="id"
-                        // The name says the value too, which a screen reader would not read from a label alone.
-                        aria-label={`${t('auth.chooseProject.account')}: ${account?.name ?? t('auth.chooseProject.selectAccount')}`}
                         disabled={submitting}
                         options={accounts}
                         optionLabel={(option) => option.name}
@@ -131,7 +129,6 @@ export default function SignInProjectStep({
                     <FormItem label={t('auth.chooseProject.project')}>
                         <SelectBox
                             by="id"
-                            aria-label={`${t('auth.chooseProject.project')}: ${project?.name ?? t('auth.chooseProject.selectProject')}`}
                             disabled={submitting || !account?.projects.length}
                             options={account?.projects ?? []}
                             optionLabel={(option) => option.name}

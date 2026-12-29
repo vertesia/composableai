@@ -246,10 +246,10 @@ describe('@vertesia/ui accessibility (axe)', () => {
         // The visible <label htmlFor=…> in FormItem points at the trigger's id.
         const labelHtmlFor = container.querySelector('label')?.getAttribute('for');
         expect(labelHtmlFor).toBe(trigger?.getAttribute('id'));
-        // aria-describedby on the trigger contains the helpText + error ids.
+        // aria-describedby on the trigger contains the id of the value, then the helpText + error ids.
         const describedBy = trigger?.getAttribute('aria-describedby');
         expect(describedBy).toBeTruthy();
-        expect(describedBy?.split(' ').length).toBe(2);
+        expect(describedBy?.split(' ').length).toBe(3);
         // Error sets aria-invalid="true" on the trigger.
         expect(trigger?.getAttribute('aria-invalid')).toBe('true');
         expect(await axe(container)).toHaveNoViolations();
@@ -420,14 +420,14 @@ describe('@vertesia/ui accessibility (axe)', () => {
                 />
             );
         }
-        const { container } = renderWithProviders(<Harness />);
+        const { container, getByRole } = renderWithProviders(<Harness />);
         const trigger = container.querySelector('button');
         expect(trigger?.getAttribute('type')).toBe('button');
         expect(trigger?.getAttribute('aria-haspopup')).toBe('dialog');
         expect(trigger?.getAttribute('aria-expanded')).toBe('false');
         expect(trigger?.getAttribute('aria-controls')).toBeTruthy();
-        // When `label` is set, the trigger gets aria-labelledby pointing at the visual label.
-        expect(trigger?.getAttribute('aria-labelledby')).toBeTruthy();
+        // The name is what the trigger shows: the label, then the value or the placeholder.
+        expect(getByRole('button', { name: /^Country\s*Select a country$/ })).toBe(trigger);
         expect(await axe(container)).toHaveNoViolations();
     });
 

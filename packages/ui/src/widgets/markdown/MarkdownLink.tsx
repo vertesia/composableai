@@ -1,4 +1,4 @@
-import { Button } from '@vertesia/ui/core';
+import { Button, cn } from '@vertesia/ui/core';
 import type { Element } from 'hast';
 import type React from 'react';
 import { parseAgentResourceHref, useAgentResourceResolver } from './AgentResourceResolver';
@@ -128,7 +128,7 @@ function AgentResourceMarkdownLink({
         );
     }
 
-    return <span className={className}>{children}</span>;
+    return <span className={cn(className, 'no-underline')}>{children}</span>;
 }
 
 /**

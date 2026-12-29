@@ -260,6 +260,7 @@ export function TextDataEditor({ value, onChange, onCancel, onSave }: DataEditor
 
     return (
         <input
+            data-handles-escape
             onKeyUp={onKeyUp}
             ref={ref}
             value={value}

@@ -1,5 +1,5 @@
 import * as SwitchPrimitive from '@radix-ui/react-switch';
-import type * as React from 'react';
+import * as React from 'react';
 
 import { cn } from '../libs/utils';
 
@@ -28,12 +28,16 @@ function Switch({ className, size = 'md', value, onChange, children, disabled, .
     const [trackSize, thumbSize, thumbTranslate] = sizes[size];
     // ReactNode admits a Promise in React 19; Switch renders its label synchronously, so only truthiness counts.
     const hasLabel = Boolean(children);
+    const labelId = React.useId();
+    // An `id` is there for a label elsewhere (FormItem), which this name would hide.
+    const isNamed = Boolean(ariaProps['aria-label'] || ariaProps['aria-labelledby'] || ariaProps.id);
     const switchEl = (
         <SwitchPrimitive.Root
             data-slot="switch"
             checked={value}
             onCheckedChange={onChange}
             disabled={disabled}
+            aria-labelledby={hasLabel && !isNamed ? labelId : undefined}
             {...ariaProps}
             className={cn(
                 'data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 shrink-0 rounded-full border focus-visible:ring-3 aria-invalid:ring-3 peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
@@ -56,7 +60,9 @@ function Switch({ className, size = 'md', value, onChange, children, disabled, .
         return (
             <div className={cn('flex items-center', className)}>
                 {switchEl}
-                <span className="px-2">{children}</span>
+                <span id={labelId} className="px-2">
+                    {children}
+                </span>
             </div>
         );
     }

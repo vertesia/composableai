@@ -1,4 +1,5 @@
 import { useTheme } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import debounce from 'debounce';
 import type * as monaco from 'monaco-editor';
@@ -36,6 +37,10 @@ function getOverflowWidgetsNode(): HTMLElement | undefined {
         node.style.top = '0';
         node.style.left = '0';
         node.style.zIndex = '10000';
+        // A modal dialog turns pointer events off for the rest of the page, which includes this node.
+        node.style.pointerEvents = 'auto';
+        // A click in it does not close the dialog of the editor (`isInDialogPopup`).
+        node.setAttribute('data-dialog-popup', '');
         document.body.appendChild(node);
         overflowWidgetsNode = node;
     }
@@ -157,6 +162,9 @@ export function MonacoEditor({
     // Resource catalogs can update the schema during that wait.
     const schemaSettingsRef = useRef({ jsonSchema, modelPath, language });
     schemaSettingsRef.current = { jsonSchema, modelPath, language };
+    const { t } = useUITranslation();
+    const [isTabHintShown, setIsTabHintShown] = useState(false);
+    const isReadOnly = !!options?.readOnly;
     const { theme } = useTheme();
     const resolvedTheme =
         theme === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
@@ -354,7 +362,27 @@ export function MonacoEditor({
     };
 
     return (
-        <div className={clsx(className, 'w-full h-full!')}>
+        // biome-ignore lint/a11y/noStaticElementInteractions: only listens to the keys that the editor inside receives
+        <div
+            className={clsx(className, 'w-full h-full!')}
+            // Escape closes the suggestions, and by mistake would lose an edit. A text that is only read has neither.
+            data-handles-escape={isReadOnly ? undefined : true}
+            // Tab indents in the editor: tell whoever arrives with it, or tries to leave with it, how to get out.
+            onKeyUp={(event) => {
+                // In its search box, Tab goes on as usual.
+                if (event.key !== 'Tab' || isReadOnly || !editorInstanceRef.current?.hasTextFocus()) return;
+                const tabFocusMode = monacoInstanceRef.current?.editor.EditorOption.tabFocusMode;
+                // The user may have used the shortcut already: Tab then leaves.
+                const tabLeaves =
+                    tabFocusMode !== undefined && editorInstanceRef.current?.getOption(tabFocusMode) === true;
+                setIsTabHintShown(!tabLeaves);
+            }}
+            // It covers a line of the text: gone once the user goes on. While capturing: the editor stops the keys it uses.
+            onKeyDownCapture={(event) => {
+                if (!KEYS_THAT_KEEP_TAB_HINT.includes(event.key)) setIsTabHintShown(false);
+            }}
+            onBlur={() => setIsTabHintShown(false)}
+        >
             <Suspense fallback={<div className="h-full w-full" />}>
                 <Editor
                     className="h-full w-full"
@@ -375,6 +403,21 @@ export function MonacoEditor({
                     defaultValue={effectiveValue}
                 />
             </Suspense>
+            <div role="status" className="relative z-10">
+                {isTabHintShown && (
+                    <p className="pointer-events-none absolute bottom-2 inset-e-2 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md">
+                        {t('monaco.leaveHint', { shortcut: getTabFocusShortcut() })}
+                    </p>
+                )}
+            </div>
         </div>
     );
+}
+
+/** Tab itself, and the keys held for the shortcut. */
+const KEYS_THAT_KEEP_TAB_HINT = ['Tab', 'Shift', 'Control'];
+
+/** Monaco's own shortcut for "Toggle Tab Key Moves Focus". */
+function getTabFocusShortcut() {
+    return navigator.userAgent.includes('Macintosh') ? 'Ctrl+Shift+M' : 'Ctrl+M';
 }

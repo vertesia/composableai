@@ -232,6 +232,7 @@ function SelectionComment({
                             placeholder={t('agent.commentOnSelectionPlaceholder')}
                             rows={3}
                             autoFocus
+                            data-handles-escape
                             onKeyDown={(event) => {
                                 if (event.key === 'Escape') {
                                     event.preventDefault();
