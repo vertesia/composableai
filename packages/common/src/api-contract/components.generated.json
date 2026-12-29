@@ -1127,6 +1127,13 @@
       "agent_run:read",
       "task:read",
       "task:manage",
+      "records:propose",
+      "records:manage",
+      "records:classify",
+      "records:dispose",
+      "records:purge",
+      "records:export",
+      "hold:manage",
       "iam:impersonate",
       "studio:access"
     ]
@@ -1170,7 +1177,7 @@
         "description": "Roles whose permissions are inherited, in addition to permissions below. Use built-in system role names or c:<name> references in this account. Cycles and ABAC roles are not allowed. Changes to a base role apply to newly minted tokens."
       },
       "permissions": {
-        "maxItems": 50,
+        "maxItems": 57,
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Permission"
@@ -1213,7 +1220,7 @@
         "description": "Roles whose permissions are inherited, in addition to permissions below. Use built-in system role names or c:<name> references in this account. Cycles and ABAC roles are not allowed. Changes to a base role apply to newly minted tokens."
       },
       "permissions": {
-        "maxItems": 50,
+        "maxItems": 57,
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Permission"

@@ -1,5 +1,10 @@
-import { ACCOUNT_SCOPED_PERMISSIONS, Permission, SystemRoles } from '@vertesia/common';
+import { ACCOUNT_SCOPED_PERMISSIONS, Permission, RECORDS_PERMISSIONS, SystemRoles } from '@vertesia/common';
 import { type Role, type RolePartition, SystemRole } from './classes.js';
+
+/** What the broadest built-in roles start from. The records permissions are only granted by a custom role. */
+const BUILT_IN_PERMISSIONS = Object.values(Permission).filter(
+    (permission) => !RECORDS_PERMISSIONS.includes(permission),
+);
 
 class OrgMemberRole extends SystemRole {
     constructor(name: string, permissions: Permission[]) {
@@ -9,7 +14,7 @@ class OrgMemberRole extends SystemRole {
 
 class OwnerRole extends OrgMemberRole {
     constructor() {
-        super(SystemRoles.owner, Object.values(Permission));
+        super(SystemRoles.owner, BUILT_IN_PERMISSIONS);
     }
 }
 
@@ -19,7 +24,7 @@ class ProjectAdminRole extends OrgMemberRole {
     constructor() {
         super(
             SystemRoles.project_admin,
-            Object.values(Permission).filter((permission) => !ACCOUNT_SCOPED_PERMISSIONS.includes(permission)),
+            BUILT_IN_PERMISSIONS.filter((permission) => !ACCOUNT_SCOPED_PERMISSIONS.includes(permission)),
         );
     }
 }
@@ -57,7 +62,7 @@ class AppAdminRole extends ProjectAppAdminRole {
 
 class ManagerRole extends OrgMemberRole {
     constructor() {
-        super(SystemRoles.manager, Object.values(Permission));
+        super(SystemRoles.manager, BUILT_IN_PERMISSIONS);
         for (const permission of ACCOUNT_SCOPED_PERMISSIONS) this.permissions.delete(permission);
         this.permissions.delete(Permission.account_admin);
         this.permissions.delete(Permission.manage_billing);
@@ -71,7 +76,7 @@ class ManagerRole extends OrgMemberRole {
 
 class DeveloperRole extends OrgMemberRole {
     constructor() {
-        super(SystemRoles.developer, Object.values(Permission));
+        super(SystemRoles.developer, BUILT_IN_PERMISSIONS);
         this.permissions.delete(Permission.schedule_delegate);
         for (const permission of ACCOUNT_SCOPED_PERMISSIONS) this.permissions.delete(permission);
         this.permissions.delete(Permission.account_admin);
