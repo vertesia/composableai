@@ -1,5 +1,5 @@
 import { SidePanel } from '@vertesia/ui/core';
-import { useLanguage } from '@vertesia/ui/i18n';
+import { useLanguage, useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 // import { FullHeightLayout } from './FullHeightLayout.js'
@@ -36,6 +36,7 @@ export function AppLayout({
     const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(localStorage.getItem('desktopSidebarOpen') === 'true');
     const [isLargeScreen, setIsLargeScreen] = useState(window.innerWidth >= 1024);
 
+    const { t } = useUITranslation();
     useEffect(() => {
         const handleResize = () => {
             setIsLargeScreen(window.innerWidth >= 1024);
@@ -84,6 +85,7 @@ export function AppLayout({
                     ) : (
                         <SidePanel
                             className="bg-sidebar"
+                            aria-label={t('layout.navigation')}
                             isOpen={sidebarOpen}
                             onClose={() => setSidebarOpen(false)}
                             side={isRTL ? 'right' : 'left'}

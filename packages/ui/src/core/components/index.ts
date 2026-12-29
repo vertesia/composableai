@@ -12,6 +12,7 @@ export * from './Identifier.js';
 export * from './InfoTip.js';
 export * from './InputList.js';
 export * from './Link.js';
+export { useCloseOnEscape } from './libs/escapePanels.js';
 export * from './MenuList.js';
 export * from './NumberInput.js';
 export * from './Overlay.js';

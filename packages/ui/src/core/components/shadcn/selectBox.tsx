@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { Command as CommandPrimitive } from 'cmdk';
 import { isEqual } from 'lodash-es';
@@ -96,7 +97,17 @@ export function SelectBox<T = unknown>({
     'aria-invalid': ariaInvalidProp,
 }: Readonly<SelectBoxProps<T>>) {
     const wrapperRef = useRef<HTMLDivElement>(null);
-    const listRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement | null>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const { t } = useUITranslation();
+    const triggerId = useId();
+    const listName = ariaLabelProp ?? label ?? placeholder;
+    // With an `id`, the label is elsewhere (FormItem) and names the trigger: the list takes its name, as it does when
+    // nothing else names it.
+    const listLabelledBy =
+        ariaLabelProp || label
+            ? undefined
+            : (ariaLabelledByProp ?? idProp ?? (placeholder || inline ? undefined : triggerId));
     const [open, setOpen] = useState(false);
     const [width, setWidth] = useState<number>(0);
     const [filterValue, setFilterValue] = useState('');
@@ -246,7 +257,15 @@ export function SelectBox<T = unknown>({
               : false;
 
         return (
-            <CommandItem key={`option-${key}`} onSelect={() => _onClick(opt)} className="w-full">
+            <CommandItem
+                key={`option-${key}`}
+                // What tells the options apart for the keyboard: two of them may show the same text.
+                value={String(key)}
+                onSelect={() => _onClick(opt)}
+                // `aria-selected` is the highlighted option, which cmdk sets.
+                aria-checked={isSelected}
+                className="w-full"
+            >
                 <div className="w-full flex justify-between items-center cursor-pointer">
                     <div className="w-full truncate text-start">{optionLabel ? optionLabel(opt) : (opt as string)}</div>
                     {isSelected && <Check className="size-4" />}
@@ -277,29 +296,68 @@ export function SelectBox<T = unknown>({
     const renderOptionsContent = () => (
         <>
             {/* The options are filtered here, by `filterBy`. The field is in the Command, which handles its arrow keys. */}
-            <Command shouldFilter={false} className={inline ? 'min-h-0 flex-1' : 'overflow-hidden'}>
+            {/* Its label names the search field: the popup and the list say what is chosen. */}
+            <Command
+                shouldFilter={false}
+                label={filterBy && t('layout.search')}
+                className={inline ? 'min-h-0 flex-1' : 'overflow-hidden'}
+            >
                 {filterBy && (
                     <div className="flex justify-start items-center mb-1 shrink-0">
                         <div className="mx-2">
                             <SearchIcon className="size-4" />
                         </div>
                         <CommandPrimitive.Input
+                            ref={searchRef}
                             value={filterValue}
                             onValueChange={setFilterValue}
+                            // They move the cursor in the text. The Command would take them for the list.
+                            onKeyDown={(event) => {
+                                if (event.key === 'Home' || event.key === 'End') event.stopPropagation();
+                            }}
                             className="m-0 block w-full rounded-md border-0 bg-transparent p-1 text-sm placeholder:text-muted focus:outline-hidden focus:ring-0"
-                            placeholder="Search..."
+                            placeholder={t('layout.searchPlaceholder')}
                         />
+                        {filterValue && (
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-[24px] shrink-0 p-0"
+                                aria-label={t('input.clearSearch')}
+                                // Enter is for this button: the Command would choose the highlighted option.
+                                onKeyDown={(event) => {
+                                    if (event.key === 'Enter') event.stopPropagation();
+                                }}
+                                onClick={() => {
+                                    setFilterValue('');
+                                    // This button goes away with the text.
+                                    searchRef.current?.focus();
+                                }}
+                            >
+                                <X className="size-4" />
+                            </Button>
+                        )}
                     </div>
                 )}
                 <CommandList
-                    ref={listRef}
-                    // Without a search field, the list itself has the focus, and says which option is highlighted.
-                    tabIndex={inline && !filterBy ? 0 : -1}
+                    label={listName}
+                    aria-labelledby={listLabelledBy}
+                    aria-multiselectable={multiple || undefined}
+                    // Enter chooses too: the Command handles it.
+                    onKeyDown={(event) => {
+                        if (event.key !== ' ' || event.target !== listRef.current) return;
+                        event.preventDefault();
+                        listRef.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.click();
+                    }}
+                    ref={(list) => {
+                        listRef.current = list;
+                        // Without a search field, the list itself has the focus, and says which option is highlighted.
+                        // Not a prop: cmdk replaces it.
+                        if (list && !filterBy) list.tabIndex = 0;
+                    }}
                     className={clsx(
-                        'overflow-y-auto outline-none',
-                        inline
-                            ? 'min-h-0 flex-1 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring'
-                            : 'max-h-[200px]',
+                        'overflow-y-auto outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring',
+                        inline ? 'min-h-0 flex-1' : 'max-h-[200px]',
                     )}
                     onWheel={(e) => {
                         e.currentTarget.scrollTop += e.deltaY;
@@ -370,6 +428,10 @@ export function SelectBox<T = unknown>({
         !label && !ariaLabelProp && !ariaLabelledByProp && !idProp && !isLoading && hasValue && !!placeholder;
     const ariaLabelledBy = ariaLabelledByProp ?? (isNamedByPlaceholder ? `${placeholderId} ${valueId}` : undefined);
 
+    // A name from elsewhere replaces the text of the trigger, so the value is its description.
+    const isValueInName = !ariaLabelProp && !ariaLabelledByProp && !idProp;
+    const describedBy = clsx(!isValueInName && !isLoading && valueId, ariaDescribedByProp) || undefined;
+
     // aria-invalid resolves to true if either the consumer set it or the
     // internal missing-value check fires. Either truthy yields "true".
     const ariaInvalid =
@@ -389,7 +451,7 @@ export function SelectBox<T = unknown>({
                 <PopoverTrigger asChild>
                     <button
                         type="button"
-                        id={idProp}
+                        id={idProp ?? triggerId}
                         disabled={disabled || isLoading}
                         aria-haspopup="dialog"
                         aria-expanded={open}
@@ -398,7 +460,7 @@ export function SelectBox<T = unknown>({
                             ariaLabelProp ?? (isLoading && !ariaLabelledByProp ? (label ?? placeholder) : undefined)
                         }
                         aria-labelledby={ariaLabelledBy}
-                        aria-describedby={ariaDescribedByProp}
+                        aria-describedby={describedBy}
                         aria-invalid={ariaInvalid}
                         className={clsx(
                             isLoading
@@ -481,7 +543,8 @@ export function SelectBox<T = unknown>({
 
             <PopoverContent
                 id={popupId}
-                aria-label={ariaLabelProp ?? label ?? placeholder}
+                aria-label={listName}
+                aria-labelledby={listLabelledBy}
                 onOpenAutoFocus={(event) => {
                     if (filterBy) return;
                     event.preventDefault();

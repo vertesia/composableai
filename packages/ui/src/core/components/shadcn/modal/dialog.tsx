@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 import { createContext, useContext } from 'react';
 import { usePortalContainer } from '../../../hooks/PortalContainerProvider';
-import { isEscapeForContent, useReturnFocus } from '../../libs/dialogBehavior';
+import { isEscapeForContent, isInDialogPopup, useReturnFocus } from '../../libs/dialogBehavior';
 import { cn } from '../../libs/utils';
 import { VisuallyHidden } from '../../libs/visuallyHidden';
 import { Button, ButtonSizeProvider } from '../button';
@@ -75,14 +75,17 @@ export function Modal({
             {allowOverflow && <DialogOverlay className="z-50 fixed inset-0 bg-black/80" />}
             <DialogContent
                 overlayClassName={overlayClassName}
-                onCloseAutoFocus={returnFocus}
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    returnFocus();
+                }}
                 onEscapeKeyDown={(event) => {
                     if ((disableCloseOnClickOutside && noCloseButton) || isEscapeForContent(event)) {
                         event.preventDefault();
                     }
                 }}
                 onInteractOutside={(event) => {
-                    if (disableCloseOnClickOutside) event.preventDefault();
+                    if (disableCloseOnClickOutside || isInDialogPopup(event)) event.preventDefault();
                 }}
                 className={cn(
                     // The modal spaces its parts (title, body, footer): they bring no margin of their own.

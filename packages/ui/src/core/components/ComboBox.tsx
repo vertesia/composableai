@@ -2,6 +2,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from 'lucide-react';
 import React, { type ReactNode, useEffect, useRef, useState } from 'react';
+import { fieldLabelId } from './libs/fieldLabel';
 import { type AlignType, Popup, type PopupController } from './popup/index';
 
 const INPUT_UNSTYLED = 'block m-0 p-0 border-0 focus:outline-none focus:ring-0';
@@ -194,6 +195,7 @@ export function ComboBox<T>({
                 placeholder={placeholder}
                 clearable={clearable}
                 openOnFocus={openOnFocus}
+                isExpanded={showMenu}
                 fieldProps={{
                     id,
                     'aria-label': ariaLabel ?? (id || ariaLabelledBy ? undefined : placeholder),
@@ -225,6 +227,8 @@ export function ComboBox<T>({
                     layout={layout}
                     adapter={adapter}
                     noMatchMessage={noMatchMessage}
+                    aria-label={ariaLabel ?? placeholder}
+                    aria-labelledby={ariaLabelledBy ?? fieldLabelId(id, ariaLabel)}
                 />
             </Popup>
         </>
@@ -239,6 +243,8 @@ export interface ComboInputProps<T> {
     inputRef?: React.RefObject<HTMLInputElement | null>;
     clearable?: boolean;
     openOnFocus?: boolean;
+    /** Whether the menu shows: it does not when it has nothing to show. */
+    isExpanded?: boolean;
     /** The id and the ARIA attributes of the input. */
     fieldProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }
@@ -250,6 +256,7 @@ function ComboInput<T>({
     layout,
     clearable,
     openOnFocus,
+    isExpanded,
     fieldProps,
 }: ComboInputProps<T>) {
     const { t } = useUITranslation();
@@ -259,7 +266,8 @@ function ComboInput<T>({
     const style =
         buttonCount > 0 ? { paddingRight: `${layout.buttonWidth * buttonCount + layout.buttonRight}px` } : undefined;
     return (
-        <div className="relative" ref={boxRef}>
+        // Escape closes the menu, not the dialog around it.
+        <div className="relative" ref={boxRef} data-handles-escape={isExpanded || undefined}>
             <input
                 ref={inputRef}
                 placeholder={placeholder}
@@ -306,7 +314,7 @@ function ComboInput<T>({
                     <button
                         type="button"
                         aria-label={t('input.showOptions')}
-                        aria-expanded={ctrl.isMenuOpen}
+                        aria-expanded={isExpanded}
                         style={{
                             width: `${layout.buttonWidth}px`,
                             border: 'none',
@@ -342,8 +350,19 @@ export interface ComboMenuProps<T> {
     adapter: OptionAdapter<T>;
     fillWidth: boolean;
     noMatchMessage?: ReactNode;
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
 }
-function ComboMenu<T>({ fillWidth, items, layout, ctrl, adapter, noMatchMessage }: ComboMenuProps<T>) {
+function ComboMenu<T>({
+    fillWidth,
+    items,
+    layout,
+    ctrl,
+    adapter,
+    noMatchMessage,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+}: ComboMenuProps<T>) {
     const { highlightedIndex, selectedItem } = ctrl;
     if (items.length === 0) {
         return noMatchMessage ? (
@@ -359,6 +378,8 @@ function ComboMenu<T>({ fillWidth, items, layout, ctrl, adapter, noMatchMessage 
                 maxHeight: layout.maxMenuHeight ? `${layout.maxMenuHeight}px` : '240px',
             }}
             className={layout.menuClass}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
             {...ctrl.getMenuProps()}
         >
             {items.map((item, index) => (

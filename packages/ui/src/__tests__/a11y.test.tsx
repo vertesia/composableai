@@ -246,10 +246,10 @@ describe('@vertesia/ui accessibility (axe)', () => {
         // The visible <label htmlFor=…> in FormItem points at the trigger's id.
         const labelHtmlFor = container.querySelector('label')?.getAttribute('for');
         expect(labelHtmlFor).toBe(trigger?.getAttribute('id'));
-        // aria-describedby on the trigger contains the helpText + error ids.
+        // aria-describedby on the trigger contains the id of the value, then the helpText + error ids.
         const describedBy = trigger?.getAttribute('aria-describedby');
         expect(describedBy).toBeTruthy();
-        expect(describedBy?.split(' ').length).toBe(2);
+        expect(describedBy?.split(' ').length).toBe(3);
         // Error sets aria-invalid="true" on the trigger.
         expect(trigger?.getAttribute('aria-invalid')).toBe('true');
         expect(await axe(container)).toHaveNoViolations();

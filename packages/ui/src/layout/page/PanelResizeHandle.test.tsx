@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { useRef } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 import { PanelResizeHandle } from './PanelResizeHandle.js';
 import { DEFAULT_PANEL_WIDTH } from './panelWidth.js';
@@ -23,6 +23,7 @@ function Column() {
 
 describe('PanelResizeHandle', () => {
     afterEach(() => {
+        vi.useRealTimers();
         cleanup();
         window.localStorage.clear();
         resetPanelWidthForTests();
@@ -44,10 +45,40 @@ describe('PanelResizeHandle', () => {
         renderWithProviders(<Column />);
         const handle = screen.getByRole('separator');
 
-        // jsdom has no layout: a click starts from a width of 0, so from the smallest.
+        // jsdom has no layout: the width on screen, and that of the page.
+        const column = screen.getByRole('complementary');
+        vi.spyOn(column, 'getBoundingClientRect').mockImplementation(
+            () => new DOMRect(0, 0, Number(column.dataset.width), 100),
+        );
+        vi.spyOn(column.parentElement as HTMLElement, 'clientWidth', 'get').mockReturnValue(1600);
+        vi.useFakeTimers();
+
         fireEvent.click(handle, { detail: 1 });
-        expect(handle.getAttribute('aria-valuenow')).toBe('400');
+        act(() => void vi.runAllTimers());
+        expect(handle.getAttribute('aria-valuenow')).toBe('660');
+
+        // The first click of a double click must not move the handle away from the second one.
+        fireEvent.click(handle, { detail: 1 });
         fireEvent.click(handle, { detail: 2 });
-        expect(handle.getAttribute('aria-valuenow')).toBe('400');
+        act(() => void vi.runAllTimers());
+        expect(handle.getAttribute('aria-valuenow')).toBe('660');
+
+        // A drag that starts right after a click is not undone by that click.
+        handle.setPointerCapture = () => undefined;
+        fireEvent.click(handle, { detail: 1 });
+        fireEvent.pointerDown(handle);
+        act(() => void vi.runAllTimers());
+        expect(handle.getAttribute('aria-valuenow')).toBe('660');
+
+        // The click that ends a drag does nothing, but the next one does.
+        fireEvent.pointerDown(handle, { clientX: 100 });
+        fireEvent.pointerMove(handle, { clientX: 90 });
+        fireEvent.pointerUp(handle, { clientX: 90 });
+        fireEvent.click(handle, { detail: 1 });
+        act(() => void vi.runAllTimers());
+        expect(handle.getAttribute('aria-valuenow')).toBe('670');
+        fireEvent.click(handle, { detail: 0 });
+        act(() => void vi.runAllTimers());
+        expect(handle.getAttribute('aria-valuenow')).toBe('830');
     });
 });

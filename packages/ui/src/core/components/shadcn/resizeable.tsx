@@ -3,6 +3,7 @@ import { Minus } from 'lucide-react';
 import * as React from 'react';
 import * as ResizablePrimitive from 'react-resizable-panels';
 
+import { useSingleClick } from '../../hooks/useSingleClick';
 import { cn } from '../libs/utils';
 
 /** Pixels. A hand that trembles during a click does not drag. */
@@ -60,14 +61,16 @@ function ResizablePanel({
 /**
  * Makes a click do what an arrow key does, for whoever cannot drag: each click widens the panel before the handle by a
  * step, and starts over from its smallest size. It goes through the keyboard of the library, which applies the limits of
- * the panels.
+ * the panels. Read the key when the pointer goes down: a hand that trembles moves the handle a little before the click.
  */
-function resizeByClick(handle: HTMLElement) {
+function getClickKey(handle: HTMLElement) {
     const isAtMax = Number(handle.getAttribute('aria-valuenow')) >= Number(handle.getAttribute('aria-valuemax'));
-    const nextKey = handle.getAttribute('aria-orientation') === 'horizontal' ? 'ArrowDown' : 'ArrowRight';
-    handle.dispatchEvent(
-        new KeyboardEvent('keydown', { key: isAtMax ? 'Home' : nextKey, bubbles: true, cancelable: true }),
-    );
+    if (isAtMax) return 'Home';
+    return handle.getAttribute('aria-orientation') === 'horizontal' ? 'ArrowDown' : 'ArrowRight';
+}
+
+function pressKey(handle: HTMLElement, key: string) {
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 }
 
 function ResizableHandle({
@@ -75,33 +78,58 @@ function ResizableHandle({
     className,
     onPointerDownCapture,
     onClick,
+    onDoubleClick,
     ...props
 }: React.ComponentProps<typeof ResizablePrimitive.Separator> & {
     withHandle?: boolean;
 }) {
     const { t } = useUITranslation();
-    const pressedAt = React.useRef<{ x: number; y: number } | null>(null);
+    const singleClick = useSingleClick();
+    const stopListening = React.useRef<() => void>(undefined);
+    React.useEffect(() => () => stopListening.current?.(), []);
     return (
         <ResizablePrimitive.Separator
             data-slot="resizable-handle"
             aria-label={t('layout.resizePanel')}
             title={t('layout.resizeHint')}
             onPointerDownCapture={(event) => {
-                pressedAt.current = { x: event.clientX, y: event.clientY };
+                singleClick.cancel();
                 onPointerDownCapture?.(event);
+                stopListening.current?.();
+                if (event.button !== 0) return;
+                const handle = event.currentTarget;
+                const key = getClickKey(handle);
+                const start = { x: event.clientX, y: event.clientY };
+                const listeners = new AbortController();
+                stopListening.current = () => listeners.abort();
+                const options = { capture: true, signal: listeners.signal };
+                const onPointerMove = (move: PointerEvent) => {
+                    // A drag, even one that comes back.
+                    if (Math.hypot(move.clientX - start.x, move.clientY - start.y) >= DRAG_DISTANCE) listeners.abort();
+                };
+                // Not the click: the library stops it once the pointer has moved, by a single pixel.
+                const onPointerUp = () => {
+                    listeners.abort();
+                    singleClick.onClick({ detail: 1 }, () => pressKey(handle, key));
+                };
+                document.addEventListener('pointermove', onPointerMove, options);
+                document.addEventListener('pointerup', onPointerUp, options);
+                document.addEventListener('pointercancel', () => listeners.abort(), options);
             }}
             onClick={(event) => {
                 onClick?.(event);
-                const start = pressedAt.current;
-                const hasDragged =
-                    start !== null && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= DRAG_DISTANCE;
-                // The second click of a double click: the library puts the default size back.
-                if (event.defaultPrevented || hasDragged || event.detail > 1) return;
-                resizeByClick(event.currentTarget);
+                // A click without a pointer, as from assistive technology.
+                if (event.detail === 0) pressKey(event.currentTarget, getClickKey(event.currentTarget));
+            }}
+            onDoubleClick={(event) => {
+                // The library puts the default size back.
+                singleClick.cancel();
+                onDoubleClick?.(event);
             }}
             className={cn(
+                // 10 px wide (`after`), as the area where the library starts a drag with a mouse.
                 // rtl-ok: after:left-1/2 + after:-translate-x-1/2 is symmetric centering
-                'bg-muted focus-visible:ring-ring relative flex w-px items-center justify-center after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:ring-1 focus-visible:ring-offset-1 focus-visible:outline-hidden aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:inset-s-0 aria-[orientation=horizontal]:after:h-1 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2 [&[aria-orientation=horizontal]>div]:rotate-90',
+                'bg-muted focus-visible:ring-ring relative flex w-px items-center justify-center after:absolute after:inset-y-0 after:left-1/2 after:w-2.5 after:-translate-x-1/2 focus-visible:ring-1 focus-visible:ring-offset-1 focus-visible:outline-hidden aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:inset-s-0 aria-[orientation=horizontal]:after:h-2.5 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2 [&[aria-orientation=horizontal]>div]:rotate-90',
                 className,
             )}
             {...props}

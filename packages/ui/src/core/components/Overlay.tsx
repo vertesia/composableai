@@ -2,9 +2,10 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { isValidElement, type ReactNode, useState } from 'react';
+import { cloneElement, isValidElement, type ReactNode, useState } from 'react';
 
 import { isEscapeForContent } from './libs/dialogBehavior';
+import { cn } from './libs/utils';
 import { VisuallyHidden } from './libs/visuallyHidden';
 import { Button } from './shadcn/button';
 
@@ -50,7 +51,10 @@ export function Overlay({
 }: Readonly<OverlayProps>) {
     const { t } = useUITranslation();
     const [isOpen, setIsOpen] = useState(false);
-    const isButton = isValidElement(children) && (children.type === Button || children.type === 'button');
+    const button =
+        isValidElement<{ className?: string }>(children) && (children.type === Button || children.type === 'button')
+            ? children
+            : undefined;
 
     const handleOpenChange = (open: boolean) => {
         setIsOpen(open);
@@ -65,8 +69,8 @@ export function Overlay({
         <DialogPrimitive.Root open={isOpen} onOpenChange={handleOpenChange}>
             <div className={`flex items-center justify-center w-full ${className}`}>
                 <DialogPrimitive.Trigger asChild>
-                    {isButton ? (
-                        children
+                    {button ? (
+                        cloneElement(button, { className: cn(button.props.className, triggerClassName) })
                     ) : (
                         <Button
                             variant="unstyled"

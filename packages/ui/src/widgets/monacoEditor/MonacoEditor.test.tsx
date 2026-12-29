@@ -113,3 +113,13 @@ describe('Monaco JSON schema registration', () => {
         expect(latestSchemas()).toEqual([]);
     });
 });
+
+describe('Escape in a dialog', () => {
+    it.each([
+        [false, true],
+        [true, false],
+    ])('with readOnly: %s, the editor keeps the key: %s', (readOnly, keeps) => {
+        const { container } = render(<MonacoEditor language="json" options={{ readOnly }} />);
+        expect(container.querySelector('[data-handles-escape]') !== null).toBe(keeps);
+    });
+});

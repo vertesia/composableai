@@ -2,7 +2,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
+import { SimpleCombobox } from '../../ComboBox.js';
 import { Command, CommandInput } from '../command.js';
+import { Popover, PopoverContent, PopoverTrigger } from '../popover.js';
 import { ConfirmModal } from './ConfirmModal.js';
 import { Modal, ModalBody, ModalFooter, ModalTitle } from './dialog.js';
 
@@ -31,6 +33,38 @@ describe('Modal', () => {
         fireEvent.click(trigger);
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' })));
 
+        pressEscape();
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
+    it('gives the focus back to the button of the popover that opened it', async () => {
+        function Harness() {
+            const [open, setOpen] = useState<'popover' | 'modal'>();
+            return (
+                <>
+                    <Popover open={open === 'popover'} onOpenChange={(isOpen) => isOpen && setOpen('popover')}>
+                        <PopoverTrigger asChild>
+                            <button type="button">Notifications</button>
+                        </PopoverTrigger>
+                        <PopoverContent>
+                            <button type="button" onClick={() => setOpen('modal')}>
+                                Settings
+                            </button>
+                        </PopoverContent>
+                    </Popover>
+                    <Modal isOpen={open === 'modal'} onClose={() => setOpen(undefined)}>
+                        <ModalTitle>Notification settings</ModalTitle>
+                    </Modal>
+                </>
+            );
+        }
+        renderWithProviders(<Harness />);
+        const trigger = screen.getByRole('button', { name: 'Notifications' });
+        fireEvent.click(trigger);
+        const settings = await screen.findByRole('button', { name: 'Settings' });
+        settings.focus();
+        fireEvent.click(settings);
+        await screen.findByRole('dialog', { name: 'Notification settings' });
         pressEscape();
         await waitFor(() => expect(document.activeElement).toBe(trigger));
     });
@@ -71,7 +105,51 @@ describe('Modal', () => {
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More' })));
     });
 
-    it('with disableCloseOnClickOutside, closes on Escape and not on a click outside', async () => {
+    it.each([
+        [false, 1],
+        [true, 0],
+    ])('with disableCloseOnClickOutside: %s, a click outside closes it %s times', async (disabled, times) => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose} disableCloseOnClickOutside={disabled}>
+                <ModalTitle>Edit</ModalTitle>
+            </Modal>,
+        );
+        await screen.findByRole('dialog');
+        // Radix listens to clicks outside from the next task on, and handles them after the event.
+        await new Promise((resolve) => setTimeout(resolve));
+        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(onClose).toHaveBeenCalledTimes(times);
+    });
+
+    it.each(['a popup of an editor', 'the list of a ComboBox'])('stays open on a click in %s', async (popup) => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <>
+                {/* As the popups of an editor: React does not render it in the modal. */}
+                <div data-dialog-popup>Diagnostic</div>
+                <Modal isOpen onClose={onClose}>
+                    <ModalTitle>Edit</ModalTitle>
+                    <SimpleCombobox options={['Vue']} aria-label="Framework" />
+                </Modal>
+            </>,
+        );
+        await screen.findByRole('dialog');
+        await new Promise((resolve) => setTimeout(resolve));
+        const isList = popup === 'the list of a ComboBox';
+        if (isList) fireEvent.click(screen.getByRole('button', { name: 'Show options' }));
+        const target = isList ? await screen.findByRole('option', { hidden: true }) : screen.getByText('Diagnostic');
+        expect(target.isConnected).toBe(true);
+        fireEvent.pointerDown(target);
+        fireEvent.click(target);
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(onClose).not.toHaveBeenCalled();
+        if (isList) expect(screen.getByRole<HTMLInputElement>('combobox').value).toBe('Vue');
+    });
+
+    it('with disableCloseOnClickOutside, closes on Escape', async () => {
         const onClose = vi.fn();
         renderWithProviders(
             <Modal isOpen onClose={onClose} disableCloseOnClickOutside>
@@ -79,11 +157,6 @@ describe('Modal', () => {
             </Modal>,
         );
         await screen.findByRole('dialog');
-        // Radix listens to clicks outside from the next task on.
-        await new Promise((resolve) => setTimeout(resolve));
-        fireEvent.pointerDown(document.body);
-        fireEvent.click(document.body);
-        expect(onClose).not.toHaveBeenCalled();
 
         pressEscape();
         expect(onClose).toHaveBeenCalledTimes(1);
@@ -113,6 +186,26 @@ describe('Modal', () => {
         screen.getByRole('textbox', { name: 'Inline name' }).focus();
         pressEscape();
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['open', 0],
+        ['closed', 1],
+    ])('with the search box of a read-only editor %s, Escape closes it %s times', async (search, times) => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose}>
+                <ModalTitle>Source</ModalTitle>
+                {/* The classes of Monaco. */}
+                <div className="monaco-editor">
+                    <textarea aria-label="Code" readOnly />
+                    <div className={`find-widget ${search === 'open' ? 'visible' : ''}`} />
+                </div>
+            </Modal>,
+        );
+        (await screen.findByRole('textbox', { name: 'Code' })).focus();
+        pressEscape();
+        expect(onClose).toHaveBeenCalledTimes(times);
     });
 
     it('closes on Escape from the search field of a command list', async () => {

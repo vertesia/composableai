@@ -9,32 +9,44 @@ function getFocusedElement(): HTMLElement | null {
     return focused instanceof HTMLElement && focused !== document.body ? focused : null;
 }
 
-/** What opened the dialog. A menu item is gone once its menu closes, so the button of the menu stands for it. */
-function findOpener(): HTMLElement | null {
+/** What opened the dialog, then the button of the menu or popover it was in, which may be gone when the dialog closes. */
+function findOpeners(): HTMLElement[] {
     const focused = getFocusedElement();
-    const menuLabel = focused?.closest('[role="menu"]')?.getAttribute('aria-labelledby');
-    if (!focused || !menuLabel) return focused;
+    if (!focused) return [];
     const root = focused.getRootNode();
-    const trigger = root instanceof ShadowRoot || root instanceof Document ? root.getElementById(menuLabel) : null;
-    return trigger ?? focused;
+    if (!(root instanceof ShadowRoot || root instanceof Document)) return [focused];
+    // Radix names a menu after its button, and links the button of a popover to the popover.
+    const menuLabel = focused.closest('[role="menu"]')?.getAttribute('aria-labelledby');
+    const popoverId = focused.closest('[role="dialog"]')?.id;
+    const trigger = menuLabel
+        ? root.getElementById(menuLabel)
+        : popoverId && root.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(popoverId)}"]`);
+    return trigger ? [focused, trigger] : [focused];
 }
 
 /**
  * Gives the focus back to what opened a dialog. Radix does it only for a dialog with a `Trigger`, which a dialog opened
- * by a prop does not have. Returns the handler to pass as `onCloseAutoFocus`.
+ * by a prop does not have. Returns what to call once it is closed.
  */
 export function useReturnFocus(isOpen: boolean) {
-    const opener = useRef<HTMLElement | null>(null);
+    const openers = useRef<HTMLElement[]>([]);
     const wasOpen = useRef(false);
     // While rendering: by the first effect, a field with `autoFocus` in the dialog has already taken the focus.
-    if (isOpen && !wasOpen.current) opener.current = findOpener();
+    if (isOpen && !wasOpen.current) openers.current = findOpeners();
     wasOpen.current = isOpen;
 
-    return (event: Event) => {
-        event.preventDefault();
+    return () => {
         // The user may have moved on while the dialog was closing.
-        if (!getFocusedElement() && opener.current?.isConnected) opener.current.focus();
+        if (!getFocusedElement()) openers.current.find((opener) => opener.isConnected)?.focus();
     };
+}
+
+/**
+ * Whether a click or the focus outside a dialog went to a popup of its content. Radix knows the popups that React renders;
+ * another one (the hover of an editor) says so with `data-dialog-popup`.
+ */
+export function isInDialogPopup(event: Event) {
+    return event.target instanceof Element && event.target.closest('[data-dialog-popup]') !== null;
 }
 
 /**
@@ -44,11 +56,9 @@ export function useReturnFocus(isOpen: boolean) {
  */
 export function isEscapeForContent(event: KeyboardEvent) {
     const target = event.composedPath()[0];
+    if (!(target instanceof Element)) return false;
+    // The search box of an editor opens also in a text that is only read.
+    if (target.closest('.monaco-editor')?.querySelector('.find-widget.visible')) return true;
     // A cmdk search field always says that it is expanded: its list does not close on Escape.
-    return (
-        target instanceof Element &&
-        target.closest(
-            '[data-handles-escape], .monaco-editor, [role="combobox"][aria-expanded="true"]:not([cmdk-input])',
-        ) !== null
-    );
+    return target.closest('[data-handles-escape], [role="combobox"][aria-expanded="true"]:not([cmdk-input])') !== null;
 }

@@ -1,3 +1,4 @@
+import { useSingleClick } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     type KeyboardEvent,
@@ -38,9 +39,11 @@ interface PanelResizeHandleProps {
 export function PanelResizeHandle({ columnRef, width }: PanelResizeHandleProps) {
     const { t } = useUITranslation();
     const hasDragged = useRef(false);
+    const singleClick = useSingleClick();
 
     const onResizeStart = (event: ReactPointerEvent<HTMLDivElement>) => {
         event.preventDefault();
+        singleClick.cancel();
         const handle = event.currentTarget;
         handle.setPointerCapture(event.pointerId);
         const startX = event.clientX;
@@ -79,9 +82,15 @@ export function PanelResizeHandle({ columnRef, width }: PanelResizeHandleProps) 
     };
 
     const onResizeClick = (event: MouseEvent<HTMLDivElement>) => {
-        // The second click of a double click puts the default width back.
-        if (hasDragged.current || event.detail > 1) return;
-        setPanelWidth(panelWidthAfterClick(shownWidth(columnRef.current, width), maxPanelWidthFor(columnRef.current)));
+        // The click that ends a drag.
+        if (hasDragged.current) {
+            hasDragged.current = false;
+            return;
+        }
+        singleClick.onClick(event, () => {
+            const shown = shownWidth(columnRef.current, width);
+            setPanelWidth(panelWidthAfterClick(shown, maxPanelWidthFor(columnRef.current)));
+        });
     };
 
     // A focusable separator is the ARIA pattern for a resize handle (window splitter).

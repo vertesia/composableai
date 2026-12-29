@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { onActivateKey } from '../utils/a11y.js';
+import { fieldLabelId } from './libs/fieldLabel';
 import { Popover, PopoverAnchor, PopoverContent, PopoverContext } from './shadcn/popover';
 
 interface TagsInputProps {
@@ -47,7 +48,7 @@ function TagsInputContent({
     const optionId = (index: number) => `${listId}-${index}`;
     const popoverContext = useContext(PopoverContext);
     const [searchTerm, setSearchTerm] = useState('');
-    const [highlightedIndex, setHighlightedIndex] = useState(0);
+    const [askedIndex, setHighlightedIndex] = useState(0);
     const [width, setWidth] = useState<number>(0);
     const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -91,6 +92,9 @@ function TagsInputContent({
     // Total number of items (filtered options + create option if shown)
     const totalItems = filteredOptions.length + (showCreateOption ? 1 : 0);
 
+    // The list may have become shorter since the user moved in it.
+    const highlightedIndex = Math.max(0, Math.min(askedIndex, totalItems - 1));
+
     // Clear pending delete when user starts typing
     useEffect(() => {
         if (searchTerm !== '') {
@@ -112,6 +116,7 @@ function TagsInputContent({
     useEffect(() => {
         if (!isOpen) {
             setSearchTerm('');
+            setHighlightedIndex(0);
         } else {
             // Ensure input stays focused when popover opens
             inputRef.current?.focus();
@@ -202,7 +207,7 @@ function TagsInputContent({
             if (!isOpen) {
                 setIsOpen(true);
             } else {
-                setHighlightedIndex((prev) => (prev < totalItems - 1 ? prev + 1 : prev));
+                setHighlightedIndex(Math.min(highlightedIndex + 1, totalItems - 1));
             }
             return;
         }
@@ -213,7 +218,7 @@ function TagsInputContent({
             if (!isOpen) {
                 setIsOpen(true);
             } else {
-                setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : 0));
+                setHighlightedIndex(Math.max(highlightedIndex - 1, 0));
             }
             return;
         }
@@ -344,7 +349,7 @@ function TagsInputContent({
                         aria-labelledby={ariaLabelledBy}
                         {...ariaProps}
                         aria-autocomplete="list"
-                        aria-expanded={isOpen}
+                        aria-expanded={isOpen && totalItems > 0}
                         aria-controls={isOpen && totalItems > 0 ? listId : undefined}
                         aria-activedescendant={isOpen && totalItems > 0 ? optionId(highlightedIndex) : undefined}
                         value={searchTerm}
@@ -368,6 +373,8 @@ function TagsInputContent({
             </PopoverAnchor>
 
             <PopoverContent
+                // Only the list in it counts: the focus stays in the field.
+                role="presentation"
                 style={{ width: `${width}px` }}
                 className="p-0 bg-popover border border-border shadow-lg"
                 align="start"
@@ -383,11 +390,17 @@ function TagsInputContent({
             >
                 <div ref={dropdownRef} className="overflow-y-auto" style={{ maxHeight: `${maxDropdownHeight}px` }}>
                     {filteredOptions.length === 0 && !showCreateOption ? (
-                        <div className="px-3 py-2 text-sm text-muted">
+                        <div role="status" className="px-3 py-2 text-sm text-muted">
                             {searchTerm ? 'No options found' : 'No more options available'}
                         </div>
                     ) : (
-                        <div id={listId} role="listbox" aria-label={ariaLabel ?? placeholder} className="py-1">
+                        <div
+                            id={listId}
+                            role="listbox"
+                            aria-label={ariaLabel ?? placeholder}
+                            aria-labelledby={ariaLabelledBy ?? fieldLabelId(id, ariaLabel)}
+                            className="py-1"
+                        >
                             {filteredOptions.map((option, index) => (
                                 <div
                                     key={option}
