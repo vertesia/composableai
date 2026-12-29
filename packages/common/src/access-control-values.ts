@@ -74,6 +74,21 @@ export enum Permission {
     task_read = 'task:read',
     task_manage = 'task:manage',
 
+    /** Propose a records series, a start date or a hold. A proposal changes nothing by itself. */
+    records_propose = 'records:propose',
+    /** Manage retention schedules and records settings. */
+    records_manage = 'records:manage',
+    /** Approve records classification proposals. */
+    records_classify = 'records:classify',
+    /** Approve or stop the destruction of records whose retention has ended. */
+    records_dispose = 'records:dispose',
+    /** Purge records test data. Development databases only. */
+    records_purge = 'records:purge',
+    /** Export the documents of a legal matter. */
+    records_export = 'records:export',
+    /** Open and release legal matters, and hold documents. */
+    hold_manage = 'hold:manage',
+
     iam_impersonate = 'iam:impersonate',
 
     /** whether the user has access to Sutdio App. */
@@ -125,6 +140,20 @@ export const AbacScopes = ['document', 'collection', 'agent_run', 'shared_conten
  * `RoleDomain` type is inferred from it in `roles/types.ts`.
  */
 export const RoleDomains = ['system', 'content', 'agent_runs', 'shared_content', 'tasks'] as const;
+
+/**
+ * Records management permissions. No built-in role has them, owner and admin included: an account administrator grants
+ * them with a custom role.
+ */
+export const RECORDS_PERMISSIONS: readonly Permission[] = [
+    Permission.records_propose,
+    Permission.records_manage,
+    Permission.records_classify,
+    Permission.records_dispose,
+    Permission.records_purge,
+    Permission.records_export,
+    Permission.hold_manage,
+];
 
 /** These capabilities are granted only by account roles, never selected-project roles. */
 export const ACCOUNT_SCOPED_PERMISSIONS: readonly Permission[] = [

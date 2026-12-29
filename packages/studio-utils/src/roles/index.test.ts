@@ -1,4 +1,4 @@
-import { ACCOUNT_SCOPED_PERMISSIONS, Permission, SystemRoles } from '@vertesia/common';
+import { ACCOUNT_SCOPED_PERMISSIONS, Permission, RECORDS_PERMISSIONS, SystemRoles } from '@vertesia/common';
 import { describe, expect, it } from 'vitest';
 import { AgentRunRoleNames } from './agent-runs.js';
 import { ContentRoleNames } from './content.js';
@@ -232,12 +232,22 @@ describe('Role instances', () => {
     });
 
     it('preserves all existing owner/admin capabilities and app_admin exclusion of Studio access', () => {
-        const all = Object.values(Permission);
+        const all = Object.values(Permission).filter((permission) => !RECORDS_PERMISSIONS.includes(permission));
         expect(getRoleByName(SystemRoles.owner).permissions).toEqual(new Set(all));
         expect(getRoleByName(SystemRoles.admin).permissions).toEqual(new Set(all));
         expect(getRoleByName(SystemRoles.app_admin).permissions).toEqual(
             new Set(all.filter((permission) => permission !== Permission.studio_access)),
         );
+    });
+
+    it.each(listSystemRoles().map((role) => role.name))('%s has no records permission', (name) => {
+        const role = getRoleByName(name);
+        expect(RECORDS_PERMISSIONS.filter((permission) => role.hasPermission(permission))).toEqual([]);
+    });
+
+    it('lists every records permission', () => {
+        const named = Object.values(Permission).filter((permission) => /^(records|hold):/.test(permission));
+        expect([...RECORDS_PERMISSIONS].sort()).toEqual(named.sort());
     });
 
     it('SystemRole hasPermission for granted Permission', () => {
