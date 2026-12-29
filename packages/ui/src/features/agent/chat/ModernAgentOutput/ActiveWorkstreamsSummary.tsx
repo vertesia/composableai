@@ -86,7 +86,7 @@ export function ActiveWorkstreamsSummary({
                                         />
                                         <span className="truncate font-medium">{workstreamName}</span>
                                         {workstream.phase && (
-                                            <span className="truncate text-xs text-muted/75">
+                                            <span className="truncate text-xs text-muted">
                                                 {formatWorkstreamName(workstream.phase)}
                                             </span>
                                         )}

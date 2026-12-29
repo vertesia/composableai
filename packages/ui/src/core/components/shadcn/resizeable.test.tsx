@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,10 +12,20 @@ vi.mock('react-resizable-panels', () => ({
         mocks.panelProps(props);
         return <div data-testid="panel" />;
     },
-    Separator: ({ children }: { children?: React.ReactNode }) => <div data-testid="separator">{children}</div>,
+    Separator: (props: React.ComponentProps<'div'>) => (
+        // biome-ignore lint/a11y/useSemanticElements: as the library renders it
+        <div
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-valuenow={50}
+            aria-valuemax={80}
+            {...props}
+        />
+    ),
 }));
 
-import { ResizablePanel, ResizablePanelGroup } from './resizeable';
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './resizeable';
 
 function forwardedPanelProps() {
     return mocks.panelProps.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -73,5 +83,34 @@ describe('ResizablePanel size coercion', () => {
         expect(props.defaultSize).toBeUndefined();
         expect(props.minSize).toBeUndefined();
         expect(props.maxSize).toBeUndefined();
+    });
+});
+
+describe('ResizableHandle', () => {
+    function renderHandle(props: React.ComponentProps<typeof ResizableHandle> = {}) {
+        const onKeyDown = vi.fn((event: React.KeyboardEvent) => event.key);
+        render(<ResizableHandle onKeyDown={onKeyDown} {...props} />);
+        return { handle: screen.getByRole('separator'), pressed: () => onKeyDown.mock.results.map((r) => r.value) };
+    }
+
+    it('does by a click what an arrow key does, for whoever cannot drag', () => {
+        const { handle, pressed } = renderHandle();
+        fireEvent.click(handle);
+        expect(pressed()).toEqual(['ArrowRight']);
+    });
+
+    it('starts over from the smallest size', () => {
+        const { handle, pressed } = renderHandle({ 'aria-valuenow': 80 });
+        fireEvent.click(handle);
+        expect(pressed()).toEqual(['Home']);
+    });
+
+    it('does nothing for the click that ends a drag, or the second one of a double click', () => {
+        const { handle, pressed } = renderHandle();
+        fireEvent.pointerDown(handle, { clientX: 100, clientY: 10 });
+        fireEvent.click(handle, { clientX: 160, clientY: 10 });
+        fireEvent.pointerDown(handle, { clientX: 100, clientY: 10 });
+        fireEvent.click(handle, { clientX: 100, clientY: 10, detail: 2 });
+        expect(pressed()).toEqual([]);
     });
 });

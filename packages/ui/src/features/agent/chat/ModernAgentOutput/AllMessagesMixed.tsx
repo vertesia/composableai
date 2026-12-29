@@ -382,7 +382,7 @@ function SummaryWorkstreamLaunchMessage({
                         <span className="font-medium text-muted">{t('agent.workstreams')}</span>
                         <span className="min-w-0 truncate text-foreground/85">{workstreamName}</span>
                     </div>
-                    {secondaryName && <div className="mt-0.5 truncate text-xs text-muted/75">{secondaryName}</div>}
+                    {secondaryName && <div className="mt-0.5 truncate text-xs text-muted">{secondaryName}</div>}
                     <span className="sr-only">{getMessageText(message)}</span>
                 </div>
                 {/* rtl-ok: chevron points and nudges toward inline-end in both directions. */}
@@ -918,9 +918,9 @@ function InitialRequestWaitingCard({
                     <div className="min-w-0">
                         <div>
                             <span className="font-medium">{label}</span>
-                            <span className="ms-2 text-muted/75">for {formatDuration(elapsed)}</span>
+                            <span className="ms-2 text-muted">for {formatDuration(elapsed)}</span>
                         </div>
-                        <div className="mt-1 truncate text-muted/80">{ThinkingMessages[thinkingMessageIndex]}</div>
+                        <div className="mt-1 truncate text-muted">{ThinkingMessages[thinkingMessageIndex]}</div>
                     </div>
                 </div>
                 <div className="mt-3 ps-6">
@@ -2193,7 +2193,7 @@ const SummaryActivityRow = React.memo(function SummaryActivityRow({
                 >
                     <span className="min-w-0 truncate font-medium">{label}</span>
                     {shouldShowElapsed ? (
-                        <span className="shrink-0 text-muted/75">for {formatDuration(elapsed)}</span>
+                        <span className="shrink-0 text-muted">for {formatDuration(elapsed)}</span>
                     ) : null}
                     {canExpand ? (
                         isExpanded ? (
@@ -3359,7 +3359,7 @@ function AllMessagesMixedComponent({
             ref={containerRef}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: scrollable message log needs to accept keyboard focus for arrow-key navigation
             tabIndex={0}
-            className="flex-1 min-h-0 h-full w-full max-w-full overflow-y-auto overflow-x-hidden px-1.5 sm:px-2.5 lg:px-3 flex flex-col relative focus:outline-none"
+            className="flex-1 min-h-0 h-full w-full max-w-full overflow-y-auto overflow-x-hidden px-1.5 sm:px-2.5 lg:px-3 flex flex-col relative focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
             data-testid="all-messages-mixed"
             data-message-count={messages.length}
             data-streaming-count={streamingMessages.size}

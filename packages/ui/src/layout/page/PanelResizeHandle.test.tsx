@@ -38,4 +38,16 @@ describe('PanelResizeHandle', () => {
         expect(handle.getAttribute('aria-valuenow')).toBe(String(DEFAULT_PANEL_WIDTH));
         expect(window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY)).toBe(String(DEFAULT_PANEL_WIDTH));
     });
+
+    it('widens by a click, for whoever cannot drag', () => {
+        setPanelWidth(500);
+        renderWithProviders(<Column />);
+        const handle = screen.getByRole('separator');
+
+        // jsdom has no layout: a click starts from a width of 0, so from the smallest.
+        fireEvent.click(handle, { detail: 1 });
+        expect(handle.getAttribute('aria-valuenow')).toBe('400');
+        fireEvent.click(handle, { detail: 2 });
+        expect(handle.getAttribute('aria-valuenow')).toBe('400');
+    });
 });

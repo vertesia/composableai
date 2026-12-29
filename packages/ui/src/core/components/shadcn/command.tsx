@@ -1,5 +1,5 @@
 import type { DialogProps } from '@radix-ui/react-dialog';
-import { Command as CommandPrimitive } from 'cmdk';
+import { Command as CommandPrimitive, useCommandState } from 'cmdk';
 import { Search } from 'lucide-react';
 import * as React from 'react';
 
@@ -100,9 +100,13 @@ const CommandSeparator: React.ForwardRefExoticComponent<
     React.RefAttributes<HTMLDivElement> &
         React.PropsWithoutRef<React.ComponentPropsWithoutRef<typeof CommandPrimitive.Separator>>
 > = React.forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<typeof CommandPrimitive.Separator>>(
-    ({ className, ...props }, ref) => (
-        <CommandPrimitive.Separator ref={ref} className={cn('-mx-1 h-px bg-border', className)} {...props} />
-    ),
+    ({ className, alwaysRender, ...props }, ref) => {
+        // As in cmdk: the groups on both sides may not match the search. Not cmdk's own component: its role is
+        // `separator`, which a list box cannot contain.
+        const isSearching = useCommandState((state) => !!state.search);
+        if (isSearching && !alwaysRender) return null;
+        return <div ref={ref} aria-hidden="true" className={cn('-mx-1 h-px bg-border', className)} {...props} />;
+    },
 );
 
 CommandSeparator.displayName = CommandPrimitive.Separator.displayName;

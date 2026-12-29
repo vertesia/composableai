@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from 'lucide-react';
 import React, { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -68,7 +69,7 @@ export function getDefaultComboBoxLayout<T>(fullWidth?: boolean, unstyledInput?:
         buttonWidth: 24,
         maxMenuHeight: 240,
         menuClass: 'w-72 mt-1 border-popover bg-popover text-popover-foreground shadow-md overflow-auto p-0 z-10',
-        inputClass: clsx(unstyledInput ? INPUT_UNSTYLED : INPUT, fullWidth ? 'w-full' : '!w-auto'),
+        inputClass: clsx(unstyledInput ? INPUT_UNSTYLED : INPUT, 'max-w-full', fullWidth ? 'w-full' : '!w-auto'),
         optionClass:
             'py-2 px-3 shadow-sm flex flex-col [&.option-selected]:font-semibold [&.option-highlighted]:bg-info',
         Input: ComboInput<T>,
@@ -111,6 +112,12 @@ export interface ComboBoxProps<T> {
     noMatchMessage?: ReactNode;
     // open the menu when the input is focused
     openOnFocus?: boolean;
+    id?: string;
+    /** Accessible name of the field. Defaults to the placeholder. */
+    'aria-label'?: string;
+    'aria-labelledby'?: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: boolean | 'true' | 'false';
 }
 export function ComboBox<T>({
     menuAlign = 'fill',
@@ -129,6 +136,11 @@ export function ComboBox<T>({
     clearable,
     noMatchMessage,
     openOnFocus,
+    id,
+    'aria-label': ariaLabel,
+    'aria-labelledby': ariaLabelledBy,
+    'aria-describedby': ariaDescribedBy,
+    'aria-invalid': ariaInvalid,
 }: ComboBoxProps<T>) {
     const [popupId] = useState(genComboboxPopupId());
     const popupCtrl = useRef<PopupController | undefined>(undefined);
@@ -182,6 +194,13 @@ export function ComboBox<T>({
                 placeholder={placeholder}
                 clearable={clearable}
                 openOnFocus={openOnFocus}
+                fieldProps={{
+                    id,
+                    'aria-label': ariaLabel ?? (id || ariaLabelledBy ? undefined : placeholder),
+                    'aria-labelledby': ariaLabelledBy,
+                    'aria-describedby': ariaDescribedBy,
+                    'aria-invalid': ariaInvalid,
+                }}
             />
             <Popup
                 id={popupId}
@@ -220,8 +239,20 @@ export interface ComboInputProps<T> {
     inputRef?: React.RefObject<HTMLInputElement | null>;
     clearable?: boolean;
     openOnFocus?: boolean;
+    /** The id and the ARIA attributes of the input. */
+    fieldProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }
-function ComboInput<T>({ inputRef, placeholder, boxRef, ctrl, layout, clearable, openOnFocus }: ComboInputProps<T>) {
+function ComboInput<T>({
+    inputRef,
+    placeholder,
+    boxRef,
+    ctrl,
+    layout,
+    clearable,
+    openOnFocus,
+    fieldProps,
+}: ComboInputProps<T>) {
+    const { t } = useUITranslation();
     const Toggle = layout.Toggle;
     const showClear = clearable && ctrl.selectedItem != null;
     const buttonCount = (Toggle ? 1 : 0) + (showClear ? 1 : 0);
@@ -232,6 +263,7 @@ function ComboInput<T>({ inputRef, placeholder, boxRef, ctrl, layout, clearable,
             <input
                 ref={inputRef}
                 placeholder={placeholder}
+                {...fieldProps}
                 {...ctrl.getInputProps()}
                 onFocus={openOnFocus ? () => ctrl.openMenu() : undefined}
                 style={style}
@@ -251,6 +283,7 @@ function ComboInput<T>({ inputRef, placeholder, boxRef, ctrl, layout, clearable,
                 {showClear && (
                     <button
                         type="button"
+                        aria-label={t('input.clearSelection')}
                         style={{
                             border: 'none',
                             padding: 0,
@@ -272,6 +305,8 @@ function ComboInput<T>({ inputRef, placeholder, boxRef, ctrl, layout, clearable,
                     // Raw <button> — spreads ctrl.getToggleButtonProps() from downshift; props must attach to the DOM element directly.
                     <button
                         type="button"
+                        aria-label={t('input.showOptions')}
+                        aria-expanded={ctrl.isMenuOpen}
                         style={{
                             width: `${layout.buttonWidth}px`,
                             border: 'none',
@@ -507,7 +542,7 @@ class ComboboxController<ItemT> {
     }
 
     getMenuProps() {
-        return {};
+        return { id: `${this.popupId}-list`, role: 'listbox' };
     }
 
     getToggleButtonProps() {
@@ -521,6 +556,8 @@ class ComboboxController<ItemT> {
 
     getItemProps(item: ItemT, index: number): React.HTMLProps<HTMLLIElement> {
         return {
+            id: this.optionId(index),
+            role: 'option',
             'aria-selected': this._highlightedIndex === index,
             onClick: () => {
                 this.selectedItem = item;
@@ -539,9 +576,20 @@ class ComboboxController<ItemT> {
         };
     }
 
+    private optionId(index: number) {
+        return `${this.popupId}-option-${index}`;
+    }
+
     getInputProps() {
         const items = this._filteredItems;
+        const isListOpen = this._isMenuOpen && this.filteredItems.length > 0;
         return {
+            role: 'combobox',
+            'aria-autocomplete': 'list' as const,
+            'aria-expanded': isListOpen,
+            'aria-controls': isListOpen ? `${this.popupId}-list` : undefined,
+            'aria-activedescendant':
+                isListOpen && this._highlightedIndex !== null ? this.optionId(this._highlightedIndex) : undefined,
             onClick: () => {
                 this.openMenu();
             },

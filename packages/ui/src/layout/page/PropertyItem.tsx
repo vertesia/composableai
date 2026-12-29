@@ -103,7 +103,7 @@ export function PropertyItem({ label, children, wide = false, last = false, onEd
                     type="button"
                     onClick={open}
                     aria-label={t('layout.editField', { label })}
-                    className="max-w-full cursor-pointer truncate rounded-sm text-start focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    className="-my-0.5 min-h-[24px] min-w-[24px] max-w-full cursor-pointer truncate rounded-sm py-0.5 text-start focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
                     {label}
                 </button>

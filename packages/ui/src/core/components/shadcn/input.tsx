@@ -5,7 +5,7 @@ import * as React from 'react';
 import { cn } from '../libs/utils';
 import { Button } from './button';
 
-const variants = cva('', {
+const variants = cva('max-w-full', {
     variants: {
         size: {
             xs: 'rounded py-1 text-xs rounded-xs',

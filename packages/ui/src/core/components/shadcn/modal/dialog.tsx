@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 import { createContext, useContext } from 'react';
 import { usePortalContainer } from '../../../hooks/PortalContainerProvider';
+import { isEscapeForContent, useReturnFocus } from '../../libs/dialogBehavior';
 import { cn } from '../../libs/utils';
 import { VisuallyHidden } from '../../libs/visuallyHidden';
 import { Button, ButtonSizeProvider } from '../button';
@@ -14,10 +15,12 @@ interface ModalProps {
     isOpen: boolean;
     onClose: () => void;
     description?: string;
+    /** Without a close button, a modal with `disableCloseOnClickOutside` does not close on Escape either. */
     noCloseButton?: boolean;
     overlayClassName?: string;
     className?: string;
     allowOverflow?: boolean;
+    /** A click outside does not close the modal. Escape does what the close button does. */
     disableCloseOnClickOutside?: boolean;
     size?: 'sm' | 'md' | 'lg' | 'xl' | 'full';
     action?: React.ReactNode;
@@ -44,11 +47,7 @@ export function Modal({
     action,
 }: ModalProps) {
     const { t } = useUITranslation();
-    const handleOpenChange = (open: boolean) => {
-        if (!open) {
-            onClose();
-        }
-    };
+    const returnFocus = useReturnFocus(isOpen);
     function getSizeClasses() {
         switch (size) {
             case 'sm':
@@ -70,14 +69,21 @@ export function Modal({
         <Dialog
             open={isOpen}
             onOpenChange={(open) => {
-                if (!disableCloseOnClickOutside || open) {
-                    handleOpenChange(open);
-                }
+                if (!open) onClose();
             }}
         >
             {allowOverflow && <DialogOverlay className="z-50 fixed inset-0 bg-black/80" />}
             <DialogContent
                 overlayClassName={overlayClassName}
+                onCloseAutoFocus={returnFocus}
+                onEscapeKeyDown={(event) => {
+                    if ((disableCloseOnClickOutside && noCloseButton) || isEscapeForContent(event)) {
+                        event.preventDefault();
+                    }
+                }}
+                onInteractOutside={(event) => {
+                    if (disableCloseOnClickOutside) event.preventDefault();
+                }}
                 className={cn(
                     // The modal spaces its parts (title, body, footer): they bring no margin of their own.
                     'min-h-20 gap-6 p-6',
@@ -102,7 +108,7 @@ export function Modal({
                     <div className="flex gap-2">
                         {action && action}
                         {!noCloseButton && (
-                            <DialogClose onClick={() => handleOpenChange(false)} asChild>
+                            <DialogClose asChild>
                                 <Button variant="ghost" aria-label={t('modal.close')} className="aspect-square px-0">
                                     <X className="size-4" />
                                 </Button>

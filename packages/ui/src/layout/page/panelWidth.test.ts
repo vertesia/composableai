@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { clampPanelWidth, maxPanelWidth, panelWidthAfterDrag, panelWidthAfterKey } from './panelWidth.js';
+import {
+    clampPanelWidth,
+    maxPanelWidth,
+    panelWidthAfterClick,
+    panelWidthAfterDrag,
+    panelWidthAfterKey,
+} from './panelWidth.js';
 
 describe('maxPanelWidth', () => {
     it('leaves the page its room, but never goes under the minimum', () => {
@@ -13,6 +19,14 @@ describe('clampPanelWidth', () => {
         expect(clampPanelWidth(300, 900)).toBe(400);
         expect(clampPanelWidth(1200, 900)).toBe(900);
         expect(clampPanelWidth(600, 900)).toBe(600);
+    });
+});
+
+describe('panelWidthAfterClick', () => {
+    it('widens by steps up to the maximum, then starts over', () => {
+        expect(panelWidthAfterClick(560, 900)).toBe(720);
+        expect(panelWidthAfterClick(800, 900)).toBe(900);
+        expect(panelWidthAfterClick(900, 900)).toBe(400);
     });
 });
 

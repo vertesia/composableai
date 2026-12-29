@@ -6,6 +6,8 @@ export const MIN_PANEL_WIDTH = 400;
 const MIN_PAGE_WIDTH = 400;
 /** How much an arrow key widens or narrows the panel. */
 const KEYBOARD_STEP = 16;
+/** How much a click on the resize handle widens the panel. */
+const CLICK_STEP = 160;
 
 /** The widest the panel may be in a page layout this wide: the layout, minus the room the page keeps. */
 export function maxPanelWidth(layoutWidth: number): number {
@@ -26,6 +28,11 @@ export function panelWidthAfterKey(width: number, key: string, rightToLeft: bool
     if (key === widen) return clampPanelWidth(width + KEYBOARD_STEP, maxWidth);
     if (key === narrow) return clampPanelWidth(width - KEYBOARD_STEP, maxWidth);
     return undefined;
+}
+
+/** The width after a click on the resize handle: a step wider, or the smallest once it is at its widest. */
+export function panelWidthAfterClick(width: number, maxWidth: number): number {
+    return width >= maxWidth ? MIN_PANEL_WIDTH : clampPanelWidth(width + CLICK_STEP, maxWidth);
 }
 
 /** The width while dragging the handle from `startX` to `x`: towards the page's start widens the panel. */

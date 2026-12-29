@@ -420,14 +420,14 @@ describe('@vertesia/ui accessibility (axe)', () => {
                 />
             );
         }
-        const { container } = renderWithProviders(<Harness />);
+        const { container, getByRole } = renderWithProviders(<Harness />);
         const trigger = container.querySelector('button');
         expect(trigger?.getAttribute('type')).toBe('button');
         expect(trigger?.getAttribute('aria-haspopup')).toBe('dialog');
         expect(trigger?.getAttribute('aria-expanded')).toBe('false');
         expect(trigger?.getAttribute('aria-controls')).toBeTruthy();
-        // When `label` is set, the trigger gets aria-labelledby pointing at the visual label.
-        expect(trigger?.getAttribute('aria-labelledby')).toBeTruthy();
+        // The name is what the trigger shows: the label, then the value or the placeholder.
+        expect(getByRole('button', { name: /^Country\s*Select a country$/ })).toBe(trigger);
         expect(await axe(container)).toHaveNoViolations();
     });
 

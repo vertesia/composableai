@@ -111,6 +111,7 @@ export function InlineTextEditor({
         value: draft,
         onChange: (event: { target: { value: string } }) => setDraft(event.target.value),
         onKeyDown,
+        'data-handles-escape': true,
         onBlur: () => void save(),
         disabled: isSaving,
         'aria-label': label,

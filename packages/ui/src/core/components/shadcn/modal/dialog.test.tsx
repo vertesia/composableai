@@ -1,11 +1,146 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
+import { Command, CommandInput } from '../command.js';
 import { ConfirmModal } from './ConfirmModal.js';
 import { Modal, ModalBody, ModalFooter, ModalTitle } from './dialog.js';
 
 describe('Modal', () => {
+    const pressEscape = () => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+
+    it('gives the focus back to what opened it, also past a field that takes it at once', async () => {
+        function Harness() {
+            const [open, setOpen] = useState(false);
+            return (
+                <>
+                    <button type="button" onClick={() => setOpen(true)}>
+                        Rename
+                    </button>
+                    <Modal isOpen={open} onClose={() => setOpen(false)}>
+                        <ModalTitle>Rename the file</ModalTitle>
+                        {/* biome-ignore lint/a11y/noAutofocus: the case under test */}
+                        <input aria-label="Name" autoFocus />
+                    </Modal>
+                </>
+            );
+        }
+        renderWithProviders(<Harness />);
+        const trigger = screen.getByRole('button', { name: 'Rename' });
+        trigger.focus();
+        fireEvent.click(trigger);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' })));
+
+        pressEscape();
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
+    it('gives the focus back to the button of the menu that opened it', async () => {
+        const modal = (isOpen: boolean) => (
+            <>
+                <button type="button" id="more">
+                    More
+                </button>
+                {!isOpen && (
+                    <div role="menu" aria-labelledby="more">
+                        <button type="button" role="menuitem">
+                            Delete
+                        </button>
+                    </div>
+                )}
+                <Modal isOpen={isOpen} onClose={() => undefined}>
+                    <ModalTitle>Delete the file</ModalTitle>
+                </Modal>
+            </>
+        );
+        const { rerender } = renderWithProviders(modal(false));
+        screen.getByRole('menuitem').focus();
+        rerender(modal(true));
+        await screen.findByRole('dialog');
+
+        rerender(
+            <>
+                <button type="button" id="more">
+                    More
+                </button>
+                <Modal isOpen={false} onClose={() => undefined}>
+                    <ModalTitle>Delete the file</ModalTitle>
+                </Modal>
+            </>,
+        );
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'More' })));
+    });
+
+    it('with disableCloseOnClickOutside, closes on Escape and not on a click outside', async () => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose} disableCloseOnClickOutside>
+                <ModalTitle>Edit</ModalTitle>
+            </Modal>,
+        );
+        await screen.findByRole('dialog');
+        // Radix listens to clicks outside from the next task on.
+        await new Promise((resolve) => setTimeout(resolve));
+        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
+        expect(onClose).not.toHaveBeenCalled();
+
+        pressEscape();
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays open on Escape when it offers no way to close', async () => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose} disableCloseOnClickOutside noCloseButton>
+                <ModalTitle>Saving</ModalTitle>
+            </Modal>,
+        );
+        await screen.findByRole('dialog');
+        pressEscape();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('leaves Escape to a field that uses it', async () => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose}>
+                <ModalTitle>Edit</ModalTitle>
+                <input aria-label="Inline name" data-handles-escape />
+            </Modal>,
+        );
+        await screen.findByRole('dialog');
+        screen.getByRole('textbox', { name: 'Inline name' }).focus();
+        pressEscape();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes on Escape from the search field of a command list', async () => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose}>
+                <ModalTitle>Go to</ModalTitle>
+                <Command>
+                    <CommandInput placeholder="Search pages" />
+                </Command>
+            </Modal>,
+        );
+        (await screen.findByPlaceholderText('Search pages')).focus();
+        pressEscape();
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('calls onClose once from the close button', async () => {
+        const onClose = vi.fn();
+        renderWithProviders(
+            <Modal isOpen onClose={onClose}>
+                <ModalTitle>Edit</ModalTitle>
+            </Modal>,
+        );
+        fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+        expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
     it('moves focus into the dialog when it opens', async () => {
         function Harness() {
             const [open, setOpen] = useState(false);

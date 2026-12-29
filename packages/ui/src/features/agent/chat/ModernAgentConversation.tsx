@@ -307,7 +307,7 @@ function PendingStartConversation({ message, startedAt }: { message: string; sta
                     <div className="min-w-0">
                         <div>
                             <span className="font-medium">{t('agent.preparing')}</span>
-                            <span className="ms-2 text-muted/75">for {formatCompactDuration(elapsed)}</span>
+                            <span className="ms-2 text-muted">for {formatCompactDuration(elapsed)}</span>
                         </div>
                         <div className="mt-1 truncate text-muted/80">{ThinkingMessages[thinkingMessageIndex]}</div>
                     </div>

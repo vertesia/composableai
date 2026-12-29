@@ -432,7 +432,7 @@ export function SignInErrorNotice() {
                 {t('auth.signInError')}
                 <br />
                 {t('auth.signInErrorContact')}
-                <a className="text-info mx-1" href="mailto:support@vertesiahq.com">
+                <a className="text-info underline mx-1" href="mailto:support@vertesiahq.com">
                     support@vertesiahq.com
                 </a>
                 {t('auth.signInErrorPersists')}

@@ -1,4 +1,5 @@
 import { useTheme } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import debounce from 'debounce';
 import type * as monaco from 'monaco-editor';
@@ -157,6 +158,9 @@ export function MonacoEditor({
     // Resource catalogs can update the schema during that wait.
     const schemaSettingsRef = useRef({ jsonSchema, modelPath, language });
     schemaSettingsRef.current = { jsonSchema, modelPath, language };
+    const { t } = useUITranslation();
+    const [isTabHintShown, setIsTabHintShown] = useState(false);
+    const isReadOnly = !!options?.readOnly;
     const { theme } = useTheme();
     const resolvedTheme =
         theme === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme;
@@ -354,7 +358,15 @@ export function MonacoEditor({
     };
 
     return (
-        <div className={clsx(className, 'w-full h-full!')}>
+        // biome-ignore lint/a11y/noStaticElementInteractions: only listens to the keys that the editor inside receives
+        <div
+            className={clsx(className, 'w-full h-full!')}
+            // Tab indents in the editor: tell whoever arrives with it, or tries to leave with it, how to get out.
+            onKeyUp={(event) => {
+                if (event.key === 'Tab' && !isReadOnly) setIsTabHintShown(true);
+            }}
+            onBlur={() => setIsTabHintShown(false)}
+        >
             <Suspense fallback={<div className="h-full w-full" />}>
                 <Editor
                     className="h-full w-full"
@@ -375,6 +387,18 @@ export function MonacoEditor({
                     defaultValue={effectiveValue}
                 />
             </Suspense>
+            <div role="status" className="relative z-10">
+                {isTabHintShown && (
+                    <p className="pointer-events-none absolute bottom-2 inset-e-2 rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md">
+                        {t('monaco.leaveHint', { shortcut: getTabFocusShortcut() })}
+                    </p>
+                )}
+            </div>
         </div>
     );
+}
+
+/** Monaco's own shortcut for "Toggle Tab Key Moves Focus". */
+function getTabFocusShortcut() {
+    return navigator.userAgent.includes('Macintosh') ? 'Ctrl+Shift+M' : 'Ctrl+M';
 }

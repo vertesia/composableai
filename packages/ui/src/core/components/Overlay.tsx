@@ -1,11 +1,18 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { isValidElement, type ReactNode, useState } from 'react';
 
+import { isEscapeForContent } from './libs/dialogBehavior';
+import { VisuallyHidden } from './libs/visuallyHidden';
 import { Button } from './shadcn/button';
 
 interface OverlayProps {
+    /** Opens the overlay. A single button is the trigger itself; anything else is put in a button. */
     children: ReactNode;
+    /** The name of the overlay, for assistive technology. */
+    'aria-label'?: string;
     overlayContent: ReactNode;
     className?: string;
     overlayClassName?: string;
@@ -27,6 +34,7 @@ interface OverlayProps {
 }
 export function Overlay({
     children,
+    'aria-label': ariaLabel,
     overlayContent,
     className = '',
     overlayClassName = '',
@@ -40,50 +48,69 @@ export function Overlay({
     backdropClassName = '',
     animationConfig = { type: 'spring', stiffness: 300, damping: 30 },
 }: Readonly<OverlayProps>) {
+    const { t } = useUITranslation();
     const [isOpen, setIsOpen] = useState(false);
+    const isButton = isValidElement(children) && (children.type === Button || children.type === 'button');
 
-    const handleOpen = () => {
-        setIsOpen(true);
-        onOpen?.();
-    };
-
-    const handleClose = () => {
-        setIsOpen(false);
-        onClose?.();
+    const handleOpenChange = (open: boolean) => {
+        setIsOpen(open);
+        if (open) onOpen?.();
+        else onClose?.();
     };
 
     const animationProps = getAnimationProps(position);
     const positionClasses = getPositionClasses(position, width, height);
 
     return (
-        <div className={`flex items-center justify-center w-full ${className}`}>
-            <Button
-                variant="unstyled"
-                size="none"
-                onClick={handleOpen}
-                className={`w-full align-left cursor-pointer ${triggerClassName}`}
-            >
-                {children}
-            </Button>
-            {isOpen && (
-                <div className={`z-45 fixed inset-0 bg-black bg-opacity-50 ${backdropClassName}`}>
-                    <motion.div
-                        {...animationProps}
-                        transition={animationConfig}
-                        className={`${positionClasses} ${overlayClassName}`}
-                    >
-                        {showCloseButton && (
-                            <div className="absolute top-2 inset-e-2 z-10">
-                                <Button onClick={handleClose} variant="primary">
-                                    <X />
-                                </Button>
-                            </div>
-                        )}
-                        <div className={showCloseButton ? 'mt-8' : ''}>{overlayContent}</div>
-                    </motion.div>
-                </div>
-            )}
-        </div>
+        <DialogPrimitive.Root open={isOpen} onOpenChange={handleOpenChange}>
+            <div className={`flex items-center justify-center w-full ${className}`}>
+                <DialogPrimitive.Trigger asChild>
+                    {isButton ? (
+                        children
+                    ) : (
+                        <Button
+                            variant="unstyled"
+                            size="none"
+                            className={`w-full align-left cursor-pointer ${triggerClassName}`}
+                        >
+                            {children}
+                        </Button>
+                    )}
+                </DialogPrimitive.Trigger>
+                {isOpen && (
+                    <div className={`z-45 fixed inset-0 bg-black/50 ${backdropClassName}`}>
+                        <DialogPrimitive.Content
+                            asChild
+                            aria-describedby={undefined}
+                            onEscapeKeyDown={(event) => {
+                                if (isEscapeForContent(event)) event.preventDefault();
+                            }}
+                            onInteractOutside={(event) => event.preventDefault()}
+                        >
+                            <motion.div
+                                {...animationProps}
+                                transition={animationConfig}
+                                className={`${positionClasses} ${overlayClassName}`}
+                            >
+                                <VisuallyHidden>
+                                    <DialogPrimitive.Title>{ariaLabel ?? t('panel.label')}</DialogPrimitive.Title>
+                                </VisuallyHidden>
+                                {showCloseButton && (
+                                    <div className="absolute top-2 inset-e-2 z-10">
+                                        <DialogPrimitive.Close asChild>
+                                            <Button variant="primary" aria-label={t('panel.close')}>
+                                                <X />
+                                            </Button>
+                                        </DialogPrimitive.Close>
+                                    </div>
+                                )}
+                                <div className={showCloseButton ? 'mt-8' : ''}>{overlayContent}</div>
+                            </motion.div>
+                        </DialogPrimitive.Content>
+                    </div>
+                )}
+            </div>
+        </DialogPrimitive.Root>
     );
 }
 

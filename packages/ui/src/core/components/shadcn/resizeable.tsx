@@ -1,8 +1,12 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { Minus } from 'lucide-react';
-import type * as React from 'react';
+import * as React from 'react';
 import * as ResizablePrimitive from 'react-resizable-panels';
 
 import { cn } from '../libs/utils';
+
+/** Pixels. A hand that trembles during a click does not drag. */
+const DRAG_DISTANCE = 4;
 
 type ResizablePanelGroupProps = Omit<React.ComponentProps<typeof ResizablePrimitive.Group>, 'orientation'> & {
     direction?: 'horizontal' | 'vertical';
@@ -53,16 +57,48 @@ function ResizablePanel({
     );
 }
 
+/**
+ * Makes a click do what an arrow key does, for whoever cannot drag: each click widens the panel before the handle by a
+ * step, and starts over from its smallest size. It goes through the keyboard of the library, which applies the limits of
+ * the panels.
+ */
+function resizeByClick(handle: HTMLElement) {
+    const isAtMax = Number(handle.getAttribute('aria-valuenow')) >= Number(handle.getAttribute('aria-valuemax'));
+    const nextKey = handle.getAttribute('aria-orientation') === 'horizontal' ? 'ArrowDown' : 'ArrowRight';
+    handle.dispatchEvent(
+        new KeyboardEvent('keydown', { key: isAtMax ? 'Home' : nextKey, bubbles: true, cancelable: true }),
+    );
+}
+
 function ResizableHandle({
     withHandle,
     className,
+    onPointerDownCapture,
+    onClick,
     ...props
 }: React.ComponentProps<typeof ResizablePrimitive.Separator> & {
     withHandle?: boolean;
 }) {
+    const { t } = useUITranslation();
+    const pressedAt = React.useRef<{ x: number; y: number } | null>(null);
     return (
         <ResizablePrimitive.Separator
             data-slot="resizable-handle"
+            aria-label={t('layout.resizePanel')}
+            title={t('layout.resizeHint')}
+            onPointerDownCapture={(event) => {
+                pressedAt.current = { x: event.clientX, y: event.clientY };
+                onPointerDownCapture?.(event);
+            }}
+            onClick={(event) => {
+                onClick?.(event);
+                const start = pressedAt.current;
+                const hasDragged =
+                    start !== null && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= DRAG_DISTANCE;
+                // The second click of a double click: the library puts the default size back.
+                if (event.defaultPrevented || hasDragged || event.detail > 1) return;
+                resizeByClick(event.currentTarget);
+            }}
             className={cn(
                 // rtl-ok: after:left-1/2 + after:-translate-x-1/2 is symmetric centering
                 'bg-muted focus-visible:ring-ring relative flex w-px items-center justify-center after:absolute after:inset-y-0 after:left-1/2 after:w-1 after:-translate-x-1/2 focus-visible:ring-1 focus-visible:ring-offset-1 focus-visible:outline-hidden aria-[orientation=horizontal]:h-px aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:inset-s-0 aria-[orientation=horizontal]:after:h-1 aria-[orientation=horizontal]:after:w-full aria-[orientation=horizontal]:after:translate-x-0 aria-[orientation=horizontal]:after:-translate-y-1/2 [&[aria-orientation=horizontal]>div]:rotate-90',

@@ -89,6 +89,7 @@ export function PropertyNameEditor({ value, onChange, onCancel, onSave }: DataEd
 
     return (
         <input
+            data-handles-escape
             onKeyUp={onKeyUp}
             ref={ref}
             value={value}
