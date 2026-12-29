@@ -87,17 +87,29 @@ describe('parseUsdAmount', () => {
         [' 1.50 ', 1.5],
         ['1,50', 1.5],
         ['0,5', 0.5],
+        ['0,125', 0.125],
+        ['1,2345', 1.2345],
         ['0.000000001', 0.000000001],
     ])('should read %j as %d', (value, expected) => {
         expect(parseUsdAmount(value)).toBe(expected);
     });
 
-    it.each(['1,500', '1,500.00', '1.500,00', '1 500', '1,', ',5', '0', '0,00', '-5', '5 USD', ''])(
-        'should reject %j',
-        (value) => {
-            expect(parseUsdAmount(value)).toBeUndefined();
-        },
-    );
+    it.each([
+        '1,500',
+        '1,500.00',
+        '1.500,00',
+        '1 500',
+        '1,',
+        ',5',
+        '0',
+        '0,00',
+        '-5',
+        '5 USD',
+        '',
+        '10000000,000000000',
+    ])('should reject %j', (value) => {
+        expect(parseUsdAmount(value)).toBeUndefined();
+    });
 });
 
 it('tells a pause whose dollar amounts are hidden from one of a token budget', () => {

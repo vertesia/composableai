@@ -1,8 +1,9 @@
 import type { i18n } from 'i18next';
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react';
 import { I18nextProvider, Trans, useTranslation } from 'react-i18next';
-import { i18nInstance, NAMESPACE } from './instance.js';
+import { i18nInstance, NAMESPACE, requestedLanguage } from './instance.js';
 import { useLanguage } from './LanguageProvider.js';
+import { resolveLanguage } from './rtl.js';
 
 export { Trans };
 
@@ -13,20 +14,20 @@ export interface I18nProviderProps {
 }
 
 function detectLanguage(lng?: string): string {
-    return lng ?? navigator.language?.split('-')[0] ?? 'en';
+    return lng ?? resolveLanguage(navigator.language);
 }
 
 export function I18nProvider({ lng, children }: I18nProviderProps) {
     // Set language synchronously on first render to avoid flash of wrong language
     const language = detectLanguage(lng);
-    if (i18nInstance.language !== language) {
+    if (requestedLanguage() !== language) {
         void i18nInstance.changeLanguage(language);
     }
 
     // Also react to prop changes
     useEffect(() => {
         const lang = detectLanguage(lng);
-        if (i18nInstance.language !== lang) {
+        if (requestedLanguage() !== lang) {
             void i18nInstance.changeLanguage(lang);
         }
     }, [lng]);

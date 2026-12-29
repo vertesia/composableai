@@ -42,15 +42,19 @@ const lazyLocaleBackend: BackendModule = {
         // no configuration: the locale set is fixed at build time
     },
     read(language: string, namespace: string, callback: ReadCallback) {
-        const load = namespace === LIBRARY_LOCALE_NAMESPACE ? LOCALE_LOADERS[language] : undefined;
+        const load = LOCALE_LOADERS[language];
         if (!load) {
-            // Nothing to fetch: report an empty bundle so i18next falls back to `en`
+            // Unsupported language: report an empty bundle so i18next falls back to `en`
             callback(null, {});
             return;
         }
         load().then(
             (locale) => {
-                // Merge under the strings that the app already registered: on a shared key, the app's wins
+                if (namespace !== LIBRARY_LOCALE_NAMESPACE) {
+                    callback(null, locale.default);
+                    return;
+                }
+                // Complete the strings already there, which may be the app's, without replacing any
                 i18nInstance.addResourceBundle(language, NAMESPACE, locale.default, true, false);
                 callback(null, {});
             },
@@ -61,6 +65,16 @@ const lazyLocaleBackend: BackendModule = {
 
 // Scoped instance — does NOT touch the global i18next singleton
 const i18nInstance: i18n = i18next.createInstance();
+
+let requested: string | undefined;
+i18nInstance.on('languageChanging', (language: string | undefined) => {
+    requested = language;
+});
+
+/** The language last asked for. `i18nInstance.language` stays the previous one until the locale is loaded. */
+export function requestedLanguage(): string | undefined {
+    return requested;
+}
 
 void i18nInstance
     .use(lazyLocaleBackend)

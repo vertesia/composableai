@@ -64,13 +64,14 @@ export function parseBudgetAmount(value: string): number | undefined {
 
 /**
  * Reads a typed dollar amount above zero, with a decimal point or a decimal comma ("1.50", "1,50").
- * "1,500" is one and a half to some readers and fifteen hundred to others, so grouped digits are refused.
+ * "1,500" is one and a half to some readers and fifteen hundred to others, so it is refused.
  */
 export function parseUsdAmount(value: string): number | undefined {
-    const typed = value.trim();
-    if (!/^\d+(?:\.\d{1,9}|,\d{1,2})?$/.test(typed)) return undefined;
+    const [typed, whole, separator, decimals] = /^(\d+)(?:([.,])(\d{1,9}))?$/.exec(value.trim()) ?? [];
+    if (!typed || (separator === ',' && decimals.length === 3 && Number(whole) > 0)) return undefined;
     const amount = Number(typed.replace(',', '.'));
-    return Number.isFinite(amount) && amount > 0 ? amount : undefined;
+    // The budget is stored in nano-dollars, as an integer.
+    return amount > 0 && Number.isSafeInteger(Math.round(amount * 1e9)) ? amount : undefined;
 }
 
 export interface RunBudgetRemaining {
