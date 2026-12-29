@@ -58,6 +58,7 @@
     "agent.budgetPause.description": "작업이 일시 중지되었으며 작업 내용은 저장되었습니다. 계속하려면 예산을 추가하거나 작업을 중지하세요.",
     "agent.budgetPause.descriptionWithUsage": "작업이 토큰 {{limit}}개 중 {{used}}개를 사용했습니다. 일시 중지되었으며 작업 내용은 저장되었습니다. 계속하려면 예산을 추가하거나 작업을 중지하세요.",
     "agent.budgetPause.invalidAmount": "0보다 큰 정수 토큰 수를 입력하세요",
+    "agent.budgetPause.invalidUsdAmount": "0보다 큰 USD 금액을 천 단위 구분 기호 없이 입력하세요(예: 1.50)",
     "agent.budgetPause.readOnlyDescription": "작업이 일시 중지되었으며 작업 내용은 저장되었습니다. 작업을 제어할 수 있는 사용자가 예산을 추가하면 계속됩니다.",
     "agent.budgetPause.stop": "작업 중지",
     "agent.budgetPause.title": "토큰 예산 소진",
