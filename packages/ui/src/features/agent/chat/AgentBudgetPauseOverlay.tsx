@@ -4,7 +4,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { AlertTriangle } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AskUserOption } from './AskUserWidget';
-import { type BudgetPause, parseBudgetAmount, suggestedBudgetAllocation } from './budgetPause';
+import { type BudgetPause, parseBudgetAmount, parseUsdAmount, suggestedBudgetAllocation } from './budgetPause';
 import { ComposerOverlay, ComposerOverlayQuestion } from './ComposerOverlay';
 
 const ALLOCATE_OPTION = 'allocate';
@@ -163,12 +163,11 @@ export function AgentBudgetPauseOverlay({
     if (overridden) return renderBudgetRequest?.(request) ?? null;
 
     const handleCustomAmount = (value: string) => {
-        const amount =
-            dollarExhausted && /^\d+(?:\.\d{1,9})?$/.test(value.trim()) ? Number(value) : parseBudgetAmount(value);
+        const amount = dollarExhausted ? parseUsdAmount(value) : parseBudgetAmount(value);
         if (amount === undefined) {
             toast({
                 status: 'warning',
-                title: dollarExhausted ? t('agent.budgetPause.usdHelp') : t('agent.budgetPause.invalidAmount'),
+                title: dollarExhausted ? t('agent.budgetPause.invalidUsdAmount') : t('agent.budgetPause.invalidAmount'),
                 duration: 4000,
             });
             return;

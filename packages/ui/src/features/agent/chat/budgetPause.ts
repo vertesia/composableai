@@ -62,6 +62,17 @@ export function parseBudgetAmount(value: string): number | undefined {
     return Number.isSafeInteger(amount) && amount > 0 ? amount : undefined;
 }
 
+/**
+ * Reads a typed dollar amount above zero, with a decimal point or a decimal comma ("1.50", "1,50").
+ * "1,500" is one and a half to some readers and fifteen hundred to others, so grouped digits are refused.
+ */
+export function parseUsdAmount(value: string): number | undefined {
+    const typed = value.trim();
+    if (!/^\d+(?:\.\d{1,9}|,\d{1,2})?$/.test(typed)) return undefined;
+    const amount = Number(typed.replace(',', '.'));
+    return Number.isFinite(amount) && amount > 0 ? amount : undefined;
+}
+
 export interface RunBudgetRemaining {
     limitTokens: number;
     remainingTokens: number;

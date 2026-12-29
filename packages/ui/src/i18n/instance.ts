@@ -4,6 +4,13 @@ import en from './locales/en.json';
 
 export const NAMESPACE = 'vertesia.ui';
 
+/**
+ * Tracks whether this library's own strings are loaded for a language; it holds no strings itself.
+ * i18next never fetches a namespace that already has a bundle, so an app that registers its own strings
+ * under `NAMESPACE` would otherwise stop this library's from loading. No app writes to this one.
+ */
+const LIBRARY_LOCALE_NAMESPACE = `${NAMESPACE}.library-locale`;
+
 type LocaleLoader = () => Promise<{ default: Record<string, unknown> }>;
 
 /**
@@ -34,15 +41,19 @@ const lazyLocaleBackend: BackendModule = {
     init: () => {
         // no configuration: the locale set is fixed at build time
     },
-    read(language: string, _namespace: string, callback: ReadCallback) {
-        const load = LOCALE_LOADERS[language];
+    read(language: string, namespace: string, callback: ReadCallback) {
+        const load = namespace === LIBRARY_LOCALE_NAMESPACE ? LOCALE_LOADERS[language] : undefined;
         if (!load) {
-            // Unsupported language: report an empty bundle so i18next falls back to `en`
+            // Nothing to fetch: report an empty bundle so i18next falls back to `en`
             callback(null, {});
             return;
         }
         load().then(
-            (locale) => callback(null, locale.default),
+            (locale) => {
+                // Merge under the strings that the app already registered: on a shared key, the app's wins
+                i18nInstance.addResourceBundle(language, NAMESPACE, locale.default, true, false);
+                callback(null, {});
+            },
             (err: unknown) => callback(err instanceof Error ? err : new Error(String(err)), false),
         );
     },
@@ -63,7 +74,7 @@ void i18nInstance
         partialBundledLanguages: true,
         fallbackLng: 'en',
         returnEmptyString: false,
-        ns: [NAMESPACE],
+        ns: [NAMESPACE, LIBRARY_LOCALE_NAMESPACE],
         defaultNS: NAMESPACE,
         interpolation: {
             escapeValue: false, // React already escapes
