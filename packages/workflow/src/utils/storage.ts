@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import type { Readable } from 'node:stream';
-import { log } from '@temporalio/activity';
+import { CancelledFailure, Context, log } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/workflow';
 import type { VertesiaClient } from '@vertesia/client';
 import { NodeStreamSource } from '@vertesia/client/node';
@@ -40,6 +40,12 @@ export async function saveAgentArtifact(
         const source = new NodeStreamSource(fileContent, `${id}-${basename(filePath)}`, mimeType, filePath);
         return await client.files.uploadFile(source);
     } catch (err: unknown) {
+        // The activity was cancelled while the upload was in flight, and the client aborted the request: the upload
+        // did not fail. Throw the cancellation itself so callers and Temporal see it as one.
+        const cancellation = activityCancellation();
+        if (cancellation !== undefined) {
+            throw cancellation;
+        }
         log.error(`Failed to save agent artifact for run ${id}`, {
             err,
             file: filePath,
@@ -48,6 +54,17 @@ export async function saveAgentArtifact(
             error: err,
         });
     }
+}
+
+/** The current activity's cancellation (a `CancelledFailure`) once it is cancelled; undefined otherwise or outside an activity. */
+function activityCancellation(): unknown {
+    let signal: AbortSignal;
+    try {
+        signal = Context.current().cancellationSignal;
+    } catch {
+        return undefined;
+    }
+    return signal.aborted ? (signal.reason ?? new CancelledFailure('Activity cancelled')) : undefined;
 }
 
 export async function fetchAgentArtifact(client: VertesiaClient, name: string, storageId?: string) {
