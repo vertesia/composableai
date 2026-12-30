@@ -1,5 +1,6 @@
 import { WorkflowExecutionStatus } from '@vertesia/common';
 import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
+import type { TFunction } from 'i18next';
 
 /**
  * Get the semantic color class for a workflow execution status.
@@ -43,4 +44,23 @@ export function getWorkflowStatusName(status?: WorkflowExecutionStatus): string 
         default:
             return t('store.unknown');
     }
+}
+
+const STATUS_TEXTS: Record<string, string> = {
+    CREATED: 'store.objectStatus.created',
+    PROCESSING: 'store.objectStatus.processing',
+    RUNNING: 'agent.running',
+    COMPLETED: 'agent.completed',
+    FAILED: 'agent.failed',
+    CANCELED: 'agent.canceled',
+    CANCELLED: 'agent.canceled',
+    TERMINATED: 'agent.terminated',
+    TIMED_OUT: 'workflowStatus.timedOut',
+    CONTINUED_AS_NEW: 'workflowStatus.continuedAsNew',
+};
+
+/** The status of a run that the server names, such as `TIMED_OUT` or `completed`, for the reader. An unknown one stays as it is. */
+export function workflowStatusText(status: string, t: TFunction): string {
+    const key = STATUS_TEXTS[status.toUpperCase()];
+    return key ? t(key) : status;
 }

@@ -1,5 +1,5 @@
 import { Button } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { BarChart3, Code, Download, FileText, GitBranch, Image, Link, MessageSquare, Table } from 'lucide-react';
 import React from 'react';
 
@@ -154,7 +154,10 @@ export class CodeBlockErrorBoundary extends React.Component<CodeBlockErrorBounda
                 <div className="space-y-2">
                     <CodeBlockPlaceholder
                         type={type}
-                        error={this.state.error?.message || 'Rendering failed'}
+                        error={
+                            this.state.error?.message ||
+                            i18nInstance.getFixedT(null, NAMESPACE)('markdown.error.renderingFailed')
+                        }
                         onRetry={this.handleRetry}
                     />
                     {fallbackCode && <RawContent>{fallbackCode}</RawContent>}

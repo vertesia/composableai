@@ -11,6 +11,7 @@ import {
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ListCount, ListRefreshButton, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { workflowStatusText } from '../utils/workflowStatus';
 import {
     createSearchQueryKeyGuard,
     filterValueToQueryValue,
@@ -48,6 +49,9 @@ const agentRunnerFilterNames = [
     'evaluation',
     'feedback',
 ] as const satisfies readonly (keyof AgentRunnerFilterQuery)[];
+/** The values that this app names: kinds of runs, severities and ratings. */
+const KNOWN_VALUES = new Set(['agent', 'process', 'high', 'medium', 'low', 'none', 'unrated', 'up', 'down']);
+
 const isAgentRunnerFilterName = createSearchQueryKeyGuard<AgentRunnerFilterQuery>(agentRunnerFilterNames);
 
 interface AgentRunnerFacetsNavProps {
@@ -81,6 +85,8 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
     const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
+    const valueText = (value: string) => (KNOWN_VALUES.has(value) ? t(`facets.value.${value}`) : value);
+
     customFilterGroups.push({
         name: 'id',
         placeholder: t('facets.agentRunId'),
@@ -93,6 +99,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
             buckets: facets.kinds || [],
             name: 'run_kind',
             placeholder: t('facets.kind'),
+            valueText,
         }),
     );
 
@@ -109,6 +116,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
             buckets: facets.statuses || [],
             name: 'status',
             placeholder: t('store.status'),
+            valueText: (status) => workflowStatusText(status, t),
         }),
     );
 
@@ -125,6 +133,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
             buckets: facets.evaluation || [],
             name: 'evaluation',
             placeholder: t('facets.evaluation'),
+            valueText,
         }),
     );
 
@@ -133,6 +142,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
             buckets: facets.feedback || [],
             name: 'feedback',
             placeholder: t('facets.feedback'),
+            valueText,
         }),
     );
 

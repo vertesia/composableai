@@ -1,6 +1,6 @@
 import type { ContentObjectItem } from '@vertesia/common';
 import { Button, Card, CardContent, Separator, VTooltip } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { CheckIcon, Eye } from 'lucide-react';
 import { type ChangeEvent, useEffect, useState } from 'react';
@@ -60,6 +60,7 @@ export function DocumentIcon({
 }: Readonly<DocumentIconProps>) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
+    const { formatNumber } = useLocaleFormat();
 
     const [renditionUrl, setRenditionUrl] = useState<string | undefined>(undefined);
     const [renditionAlt, setRenditionAlt] = useState<string | undefined>(undefined);
@@ -154,7 +155,9 @@ export function DocumentIcon({
                 {/* A number check: a score of 0 must not render a stray "0". */}
                 {document.score ? (
                     <div className="text-xs text-muted w-full flex justify-end">
-                        {t('store.score', { score: document.score.toFixed(4) })}
+                        {t('store.score', {
+                            score: formatNumber(document.score, { minimumFractionDigits: 4, maximumFractionDigits: 4 }),
+                        })}
                     </div>
                 ) : null}
             </CardContent>

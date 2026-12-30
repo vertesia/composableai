@@ -9,6 +9,7 @@ import {
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import type { Dispatch, SetStateAction } from 'react';
+import { workflowStatusText } from '../utils/workflowStatus';
 import { VStringFacet } from './utils/VStringFacet';
 import { VUserFacet } from './utils/VUserFacet';
 
@@ -33,6 +34,7 @@ export function useProcessRunsFilterGroups(facets: ProcessRunsFacetsNavProps['fa
             buckets: facets.statuses || [],
             name: 'status',
             placeholder: t('store.status'),
+            valueText: (status) => workflowStatusText(status, t),
             multiple: true,
         }),
     );

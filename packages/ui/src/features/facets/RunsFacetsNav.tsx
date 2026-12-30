@@ -20,6 +20,7 @@ import {
     useSearchTargets,
 } from '@vertesia/ui/layout';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { workflowStatusText } from '../utils/workflowStatus';
 import {
     createSearchQueryKeyGuard,
     dateRangeBounds,
@@ -125,6 +126,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
             buckets: identifiedBuckets(facets.statuses),
             name: 'status',
             placeholder: t('store.status'),
+            valueText: (status) => workflowStatusText(status, t),
         });
         customFilterGroups.push(statusFilterGroup);
     }

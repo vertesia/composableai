@@ -35,6 +35,9 @@ const TEXT_PROPERTIES = new Set([
     'tooltip',
 ]);
 
+/** Attributes that a component shows, such as `buttonLabel` or `message`. */
+const TEXT_ATTRIBUTE = /^(?:error|message|text)$|[a-z](?:Label|Message|Placeholder|Text|Title|Tooltip)$/;
+
 /** Properties that hold the key of a text, such as `titleKey`. Not `dataKey` or `accessorKey`, which name a field. */
 const TEXT_KEY_PROPERTY =
     /(?:^(?:alt|description|guidance|help|hint|label|message|placeholder|text|title|tooltip)|(?:Alt|Description|Guidance|Help|Hint|Label|Message|Placeholder|Text|Title|Tooltip))Key$/;
@@ -99,6 +102,11 @@ function propertyName(node: SyntaxNode): string | undefined {
     return node.key.type === 'Identifier' ? node.key.name : String(node.key.value);
 }
 
+function isTextProperty(node: SyntaxNode): boolean {
+    const name = propertyName(node) ?? '';
+    return TEXT_PROPERTIES.has(name) || (node.type === 'JSXAttribute' && TEXT_ATTRIBUTE.test(name));
+}
+
 function isUntranslatedElement(node: SyntaxNode): boolean {
     const { name, attributes } = node.openingElement;
     return (
@@ -113,7 +121,7 @@ function isUntranslatedElement(node: SyntaxNode): boolean {
 }
 
 /**
- * Finds the text of a `.tsx` file that is written in the code, and so stays in one language. Text that is right as it
+ * Finds the text of a `.ts` or `.tsx` file that is written in the code, and so stays in one language. Text that is right as it
  * is, such as a name, is marked with `translate="no"` on its element or `// i18n-ok: <reason>` above it.
  */
 export function findHardCodedText(file: string, source: string, parse: ParseSource): Finding[] {
@@ -137,14 +145,14 @@ export function findHardCodedText(file: string, source: string, parse: ParseSour
             for (const child of node.children) {
                 if (child.type === 'JSXExpressionContainer') report(literals(child));
             }
-        } else if (TEXT_PROPERTIES.has(propertyName(node) ?? '')) {
+        } else if (isTextProperty(node)) {
             const texts = literals(node.value);
             // A value such as `{ title: 'asc' }` in the data of a request is not a text.
             report(node.type === 'Property' ? texts.filter(({ text }) => !/^[a-z][\w-]*$/.test(text)) : texts);
         }
         childNodes(node).forEach(visit);
     };
-    const program = parse(source, 'tsx');
+    const program = parse(source, file.endsWith('.tsx') ? 'tsx' : 'ts');
     if (isNode(program)) visit(program);
     return [...found.values()].map((entry) => {
         const separator = entry.indexOf(':');

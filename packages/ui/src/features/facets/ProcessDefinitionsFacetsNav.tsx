@@ -31,6 +31,10 @@ export function useProcessDefinitionsFilterGroups(facets: ProcessDefinitionsFace
             name: 'status',
             placeholder: t('store.status'),
             multiple: false,
+            valueText: (status) =>
+                status === 'draft' || status === 'published' || status === 'archived'
+                    ? t(`interaction.status.${status}`)
+                    : status,
         }),
     );
     customFilterGroups.push({ name: 'name', placeholder: t('store.name'), type: 'text', multiple: false });

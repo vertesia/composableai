@@ -92,6 +92,22 @@ describe('FilterBar chips', () => {
         expect(screen.getByRole('button', { name: 'Remove Name filter' })).toBeTruthy();
     });
 
+    it('has a value named in the language of the moment too', () => {
+        renderWithProviders(
+            <Harness
+                initial={[
+                    {
+                        name: 'status',
+                        placeholder: 'Statut',
+                        type: 'select',
+                        value: [{ value: 'failed', label: 'échoué' }],
+                    },
+                ]}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'failed' })).toBeTruthy();
+    });
+
     it('writes the value without the count of its facet', () => {
         renderWithProviders(
             <Harness

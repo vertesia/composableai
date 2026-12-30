@@ -233,7 +233,7 @@ describe('DataTableDateCell', () => {
         expect(await axe(container)).toHaveNoViolations();
         const line = screen.getByTestId('author').closest('td')?.firstElementChild;
         expect(line?.lastElementChild?.contains(screen.getByTestId('author'))).toBe(true);
-        expect(line?.textContent).toMatch(/^\S.*·AB$/);
+        expect(line?.textContent).toMatch(/ago·AB$/);
     });
 });
 

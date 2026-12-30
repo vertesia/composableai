@@ -1,6 +1,6 @@
 import type { ContentObject } from '@vertesia/common';
 import { Button, Spinner, useToast } from '@vertesia/ui/core';
-import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
+import { NUMERIC_DATE_TIME, useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { JSONDisplay, MarkdownRenderer } from '@vertesia/ui/widgets';
@@ -301,12 +301,16 @@ export function DocumentPreviewPanel({ objectId, isOpen, onClose }: DocumentPrev
 
                                             <div className="text-muted">{t('store.created')}</div>
                                             <div className="font-medium">
-                                                {object.created_at ? formatDateTime(object.created_at) : t('store.na')}
+                                                {object.created_at
+                                                    ? formatDateTime(object.created_at, NUMERIC_DATE_TIME)
+                                                    : t('store.na')}
                                             </div>
 
                                             <div className="text-muted">{t('store.updated')}</div>
                                             <div className="font-medium">
-                                                {object.updated_at ? formatDateTime(object.updated_at) : t('store.na')}
+                                                {object.updated_at
+                                                    ? formatDateTime(object.updated_at, NUMERIC_DATE_TIME)
+                                                    : t('store.na')}
                                             </div>
                                         </div>
                                     </div>

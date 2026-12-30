@@ -21,7 +21,7 @@ const parse = (source, lang) => parseAst(source, { lang });
 
 const findings = [
     ...locales.flatMap((folder) => findMissingTranslations(root, folder, SUPPORTED_LANGUAGES)),
-    ...listSourceFiles(resolve(root, 'packages/ui/src'), /\.tsx$/).flatMap((path) =>
+    ...listSourceFiles(resolve(root, 'packages/ui/src'), /\.tsx?$/).flatMap((path) =>
         findHardCodedText(relative(root, path), readFileSync(path, 'utf8'), parse),
     ),
     ...sources

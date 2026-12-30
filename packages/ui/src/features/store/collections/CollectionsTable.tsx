@@ -11,18 +11,19 @@ import {
     useToast,
     VTooltip,
 } from '@vertesia/ui/core';
-import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { NavLink } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { FolderClosed, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useDateText } from '../../../core/utils/useDateText.js';
 import { CreateCollectionModal } from './CreateCollection';
 
 export function CollectionsTable() {
     const { client } = useUserSession();
     const toast = useToast();
     const { t } = useUITranslation();
-    const { formatRelativeTime } = useLocaleFormat();
+    const { fromNow } = useDateText();
     const [collectionToDelete, setCollectionToDelete] = useState<string | undefined>();
     const [isLoading, setIsLoading] = useState(true);
     const [isOpen, setOpen] = useState(false);
@@ -88,7 +89,7 @@ export function CollectionsTable() {
                                             </div>
                                         </td>
                                         <td>{c.type?.name || '-'}</td>
-                                        <td>{formatRelativeTime(c.created_at)}</td>
+                                        <td>{fromNow(c.created_at)}</td>
                                         <td className="text-end">
                                             <Button
                                                 variant="destructive"

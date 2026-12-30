@@ -18,7 +18,7 @@ import type { FilterGroupOption, FilterOption } from '../types';
 
 export const SelectionCombobox = ({
     filterType,
-    filterValues,
+    filterValues: storedValues,
     setFilterValues,
     options,
     labelRenderer,
@@ -35,6 +35,10 @@ export const SelectionCombobox = ({
     const [commandInput, setCommandInput] = useState('');
     const commandInputRef = useRef<HTMLInputElement>(null);
     const { t } = useUITranslation();
+    // Named from the options, which follow the language: the filter keeps the name of the moment it was chosen.
+    const filterValues = storedValues.map(
+        (stored) => options.find((option) => option.value === stored.value && option.label) ?? stored,
+    );
     const nonSelectedFilterValues = options?.filter(
         (option) => !filterValues.some((filter) => filter.value === option.value),
     );

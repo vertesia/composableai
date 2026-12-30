@@ -862,7 +862,7 @@ describe('ModernAgentConversation send handling', () => {
 
         expect(screen.getByText('Failed')).not.toBeNull();
         expect(screen.getByText('The model provider is not available right now.')).not.toBeNull();
-        expect(screen.queryByText('This Workflow is FAILED')).toBeNull();
+        expect(screen.queryByText('This Workflow is Failed')).toBeNull();
         const [transcript] = mocks.allMessagesMixedProps.mock.lastCall ?? [];
         expect(JSON.stringify(transcript.messages)).not.toContain('ECONNREFUSED');
     });

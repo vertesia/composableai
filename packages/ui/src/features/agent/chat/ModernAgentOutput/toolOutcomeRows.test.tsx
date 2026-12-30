@@ -342,7 +342,7 @@ describe('the arguments of a call', () => {
 
     it('are shown and copied whole in the sliding view', async () => {
         const writeText = vi.fn(async () => undefined);
-        vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+        vi.stubGlobal('navigator', { languages: navigator.languages, clipboard: { writeText } });
         renderCall('sliding', done, { input: { body: `${'a'.repeat(5_000)}END` } });
         openRow('sliding');
 

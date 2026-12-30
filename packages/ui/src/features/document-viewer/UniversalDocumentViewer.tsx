@@ -1,5 +1,5 @@
 import { Badge, Button, cn } from '@vertesia/ui/core';
-import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
+import { type LocaleFormat, NUMERIC_DATE_TIME, useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer, type MarkdownRendererProps, XMLViewer } from '@vertesia/ui/widgets';
 import type { TFunction } from 'i18next';
@@ -17,7 +17,7 @@ import {
 import { SvgFrame } from '../media-viewer/SvgFrame.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
 import { toHtmlPreview } from './documentLanguage.js';
-import { BrowserFileScope, isInMemoryUrl } from './useBrowserFileUrl.js';
+import { BrowserFileScope, DownloadError, isInMemoryUrl } from './useBrowserFileUrl.js';
 
 export type UniversalDocumentRenditionTarget = 'pdf' | 'markdown' | 'text' | 'image';
 
@@ -244,6 +244,7 @@ function failureText(t: TFunction, { cause }: LoadFailure, fallback: string): st
     if (cause instanceof FileResponseError) {
         return t('documentViewer.failedToLoad', { fileName: cause.fileName, reason: cause.statusText });
     }
+    if (cause instanceof DownloadError) return t('documentViewer.downloadFailed', { status: cause.status });
     return cause instanceof Error ? cause.message : fallback;
 }
 
@@ -273,10 +274,11 @@ function asNumber(value: unknown): number | undefined {
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-function formatDuration(ms: number | undefined): string | undefined {
+function formatDuration(ms: number | undefined, { formatNumber }: LocaleFormat): string | undefined {
     if (ms === undefined) return undefined;
-    if (ms < 1000) return `${Math.round(ms)} ms`;
-    return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
+    if (ms < 1000) return `${formatNumber(Math.round(ms))} ms`;
+    const digits = ms < 10000 ? 1 : 0;
+    return `${formatNumber(ms / 1000, { minimumFractionDigits: digits, maximumFractionDigits: digits })} s`;
 }
 
 function countItems(value: unknown): number {
@@ -353,19 +355,9 @@ function resolveScreenshotPath({
     return sourceDir ? `${sourceDir}${fileNameFromPath(screenshotArtifact)}` : fallbackPath;
 }
 
-/** The date and time in digits, as `toLocaleString` writes them. */
-const RENDERED_AT_FORMAT: Intl.DateTimeFormatOptions = {
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-};
-
 function TsxRenderDetails({ metadata }: { metadata?: TsxRenderMetadata }) {
     const { t } = useUITranslation();
-    const { formatDateTime } = useLocaleFormat();
+    const format = useLocaleFormat();
     if (!metadata) return null;
 
     const totalMs = asNumber(metadata.timings_ms?.total_before_cleanup);
@@ -408,13 +400,13 @@ function TsxRenderDetails({ metadata }: { metadata?: TsxRenderMetadata }) {
                         })}
                     </div>
                 )}
-                {formatDuration(totalMs) && (
-                    <div>{t('documentViewer.renderDuration', { duration: formatDuration(totalMs) })}</div>
+                {totalMs !== undefined && (
+                    <div>{t('documentViewer.renderDuration', { duration: formatDuration(totalMs, format) })}</div>
                 )}
                 {metadata.rendered_at && (
                     <div>
                         {t('documentViewer.renderedAt', {
-                            date: formatDateTime(metadata.rendered_at, RENDERED_AT_FORMAT),
+                            date: format.formatDateTime(metadata.rendered_at, NUMERIC_DATE_TIME),
                         })}
                     </div>
                 )}
@@ -527,7 +519,7 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
                 )}
                 {state.metadata?.rendered_at && (
                     <span className="text-xs text-muted">
-                        {formatDateTime(state.metadata.rendered_at, RENDERED_AT_FORMAT)}
+                        {formatDateTime(state.metadata.rendered_at, NUMERIC_DATE_TIME)}
                     </span>
                 )}
             </div>

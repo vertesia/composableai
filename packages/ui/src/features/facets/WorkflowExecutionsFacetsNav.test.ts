@@ -35,6 +35,19 @@ describe('useWorkflowExecutionsFilterHandler', () => {
         ]);
     });
 
+    it('names the statuses, with their number, and keeps the value for the API', () => {
+        const status = [
+            { _id: 'TIMED_OUT', count: 2 },
+            { _id: 'SOMETHING_NEW', count: 1 },
+        ];
+        const { result } = renderHook(() => useWorkflowExecutionsFilterGroups({ status }));
+        const group = result.current.find(({ name }) => name === 'status');
+        expect(group?.options).toEqual([
+            { label: 'Timed Out (2)', value: 'TIMED_OUT' },
+            { label: 'SOMETHING_NEW (1)', value: 'SOMETHING_NEW' },
+        ]);
+    });
+
     it('maps the workflow name or run ID filter directly to search_term', () => {
         const search = createSearch();
         const handleFilters = useWorkflowExecutionsFilterHandler(search);

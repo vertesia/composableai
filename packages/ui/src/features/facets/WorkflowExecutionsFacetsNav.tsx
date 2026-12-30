@@ -9,6 +9,7 @@ import {
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
+import { workflowStatusText } from '../utils/workflowStatus';
 import {
     createSearchQueryKeyGuard,
     dateRangeBounds,
@@ -58,6 +59,7 @@ export function useWorkflowExecutionsFilterGroups(facets: WorkflowExecutionsFace
             buckets: facets.status || [],
             name: 'status',
             placeholder: t('store.status'),
+            valueText: (status) => workflowStatusText(status, t),
         });
         customFilterGroups.push({ ...statusFilterGroup, name: 'status' });
     }

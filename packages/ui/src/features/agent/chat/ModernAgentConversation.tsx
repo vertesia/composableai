@@ -48,6 +48,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import type { ResponseFormDrafts } from '../../../widgets/form/ResponseSchemaForm.js';
 import { McpConnectionsActionMenu } from '../../oauth/McpConnectionsButton.js';
 import { UserPermissionsContext } from '../../permissions/UserPermissionsProvider.js';
+import { workflowStatusText } from '../../utils/workflowStatus';
 import { AgentApprovalModeSelector } from './AgentApprovalModeSelector';
 import {
     AgentBudgetPauseOverlay,
@@ -2972,7 +2973,9 @@ function ModernAgentConversationInner({
                                     icon={null}
                                     className="m-2"
                                 >
-                                    {t('agent.workflowHasStatus', { status: effectiveWorkflowStatus })}
+                                    {t('agent.workflowHasStatus', {
+                                        status: workflowStatusText(effectiveWorkflowStatus, t),
+                                    })}
                                 </MessageBox>
                             )
                         ) : (

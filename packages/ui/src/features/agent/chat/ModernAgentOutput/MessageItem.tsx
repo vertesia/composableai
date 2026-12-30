@@ -241,6 +241,31 @@ export const MESSAGE_STYLES: Record<AgentMessageType | 'default', MessageStyleCo
     default: { borderColor: 'border-s-muted', iconColor: 'text-muted', sender: 'Agent', Icon: Bot },
 };
 
+interface MarkdownImageProps {
+    src?: string;
+    alt?: string;
+    onOpen: (src: string, alt?: string) => void;
+}
+/** Writes its own text: a renderer that changed with the language would mount the message again, and lose its forms. */
+function MarkdownImage({ onOpen, ...props }: MarkdownImageProps) {
+    const { t } = useUITranslation();
+    return (
+        <Button
+            variant="unstyled"
+            className="block p-0"
+            onClick={() => props.src && onOpen(props.src, props.alt)}
+            aria-label={props.alt || props.src || t('agent.unnamedImage')}
+        >
+            <img
+                {...props}
+                alt={props.alt ?? ''}
+                className="max-w-full h-auto rounded-lg shadow-md my-3 cursor-pointer hover:shadow-lg transition-shadow"
+                loading="lazy"
+            />
+        </Button>
+    );
+}
+
 function MessageItemComponent({
     message,
     showPulsatingCircle = false,
@@ -454,25 +479,11 @@ function MessageItemComponent({
         });
         return {
             a: withCitationChips(Anchor, answerCitations),
-            img: ({ node, ref, ...props }: { node?: unknown; ref?: unknown; src?: string; alt?: string }) => {
-                return (
-                    <Button
-                        variant="unstyled"
-                        className="block p-0"
-                        onClick={() => props.src && openImage(props.src, props.alt)}
-                        aria-label={props.alt || props.src || t('agent.unnamedImage')}
-                    >
-                        <img
-                            {...props}
-                            alt={props.alt ?? ''}
-                            className="max-w-full h-auto rounded-lg shadow-md my-3 cursor-pointer hover:shadow-lg transition-shadow"
-                            loading="lazy"
-                        />
-                    </Button>
-                );
-            },
+            img: ({ node, ref, ...props }: { node?: unknown; ref?: unknown; src?: string; alt?: string }) => (
+                <MarkdownImage {...props} onOpen={openImage} />
+            ),
         };
-    }, [openImage, StoreLinkComponent, CollectionLinkComponent, router, answerCitations, t]);
+    }, [openImage, StoreLinkComponent, CollectionLinkComponent, router, answerCitations]);
 
     // Render content with markdown support - all messages now rendered as markdown
     const renderContent = (content: string | object) => {
@@ -692,7 +703,7 @@ function MessageItemComponent({
                     {askUserUx ? (
                         <AskUserWidget
                             question={
-                                requestInputForm
+                                requestInputForm || isToolApprovalRequestInput(message)
                                     ? getRequestInputDisplayText(message, t)
                                     : typeof messageContent === 'string'
                                       ? messageContent

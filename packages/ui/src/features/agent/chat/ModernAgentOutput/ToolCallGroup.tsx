@@ -135,7 +135,11 @@ function ToolStatusBadge({ details }: { details: Record<string, unknown> | undef
     if (isToolOutcomeUnknown(details) || getToolNotRunReason(details)) return <ToolOutcomeBadge details={details} />;
     const status = details?.tool_status as ToolExecutionStatus | undefined;
     if (!status) return null;
-    return <span className={cn(STATUS_BADGE_CLASS, statusBadgeClass(status))}>{t(`agent.toolStatus.${status}`)}</span>;
+    return (
+        <span className={cn(STATUS_BADGE_CLASS, statusBadgeClass(status))}>
+            {t(`agent.toolStatus.${status}`, status)}
+        </span>
+    );
 }
 
 function ToolOutcomeHelp({ details }: { details: Record<string, unknown> | undefined }) {

@@ -123,6 +123,7 @@ export function DeleteObjectsActionComponent({ action, objectIds, children }: Ac
                 onCancel={() => setShowConfirm(false)}
                 confirmationValue="delete"
                 confirmationLabel={t('store.actions.typeToConfirmDelete')}
+                // i18n-ok: the word to type, the same in each language
                 confirmationPlaceholder="delete"
             />
         </>

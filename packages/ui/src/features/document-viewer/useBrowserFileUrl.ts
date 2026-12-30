@@ -10,12 +10,17 @@ type FileReader = Pick<ZenoClient['files'], 'fetchDownloadUrl'> &
 // A blob URL inherits the origin of Studio. Do not let an uploaded HTML or SVG run on that origin.
 const PASSIVE_MEDIA = /^(?:image\/(?:png|jpeg|gif|webp|avif|bmp)|(?:audio|video)\/[a-z0-9.+-]+)$/i;
 
+/** The server refused the file. A view that keeps the error writes it again from `status`, in its language. */
+export class DownloadError extends Error {
+    constructor(readonly status: number) {
+        super(i18nInstance.getFixedT(null, NAMESPACE)('documentViewer.downloadFailed', { status }));
+        this.name = 'DownloadError';
+    }
+}
+
 export async function fetchBrowserFile(files: FileReader, download: Download): Promise<Blob> {
     const response = await files.fetchDownloadUrl(download.url);
-    if (!response.ok) {
-        const t = i18nInstance.getFixedT(null, NAMESPACE);
-        throw new Error(t('documentViewer.downloadFailed', { status: response.status }));
-    }
+    if (!response.ok) throw new DownloadError(response.status);
     const blob = await response.blob();
     const type = download.mime_type?.split(';')[0] ?? blob.type;
     return blob.slice(0, blob.size, PASSIVE_MEDIA.test(type) ? type : 'application/octet-stream');

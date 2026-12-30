@@ -3,7 +3,7 @@
 
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LanguageProvider } from './LanguageProvider.js';
 import type { SupportedLanguage } from './rtl.js';
 import { type LocaleFormat, useLocaleFormat } from './useLocaleFormat.js';
@@ -172,5 +172,27 @@ describe('useLocaleFormat', () => {
             expect(en.formatList([])).toBe('');
             expect(en.formatList(['', 'x', ''])).toBe('x');
         });
+    });
+
+    it('keeps a day without a time on that day, west of UTC too', () => {
+        vi.stubEnv('TZ', 'America/Los_Angeles');
+        expect(mount('en').formatDate('2026-01-05')).toBe('January 5, 2026');
+        vi.unstubAllEnvs();
+    });
+
+    it('takes the region of the browser when it has the same language', () => {
+        const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR', 'en-GB', 'en']);
+        const date = new Date(2026, 0, 5, 15, 4);
+        expect(mount('en').formatDateTime(date, { dateStyle: 'short', timeStyle: 'short' })).toBe('05/01/2026, 15:04');
+        expect(mount('de').formatDate(date)).toBe('5. Januar 2026');
+        languages.mockRestore();
+    });
+
+    it('does not take a region that has another script or another calendar', () => {
+        const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-TW', 'zh-HK', 'ar-SA']);
+        const anHourAgo = new Date(Date.now() - 3600_000);
+        expect(mount('zh').formatRelativeTime(anHourAgo)).toBe('1小时前');
+        expect(mount('ar').formatDate(new Date(2026, 0, 5), { dateStyle: 'long' })).toMatch(/2026|٢٠٢٦/);
+        languages.mockRestore();
     });
 });

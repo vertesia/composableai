@@ -45,8 +45,9 @@ export default function SelectFilter({
 
         const filterLc = commandInput.toLowerCase();
         return filteredOptions.filter((option) => {
-            const optionValue = String(option.value || '').toLowerCase();
-            return optionValue.includes(filterLc);
+            return [option.value, option.label].some(
+                (text) => typeof text === 'string' && text.toLowerCase().includes(filterLc),
+            );
         });
     };
 

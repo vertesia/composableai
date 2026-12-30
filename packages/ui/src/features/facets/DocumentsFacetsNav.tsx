@@ -10,7 +10,7 @@ import {
 } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
-import { ObjectStatusBadge } from '../store/objects/components/ObjectStatusBadge';
+import { ObjectStatusBadge, objectStatusText } from '../store/objects/components/ObjectStatusBadge';
 import { useTypeRegistry } from '../store/types/TypeRegistryProvider.js';
 import {
     createSearchQueryKeyGuard,
@@ -84,6 +84,7 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
             placeholder: t('store.status'),
             type: 'select',
             multiple: true,
+            valueText: (status) => objectStatusText(status, t),
         });
         // Each status as the list shows it (its pill), with its count. Only the display: the stored label stays
         // text, since the filters are kept in the URL.

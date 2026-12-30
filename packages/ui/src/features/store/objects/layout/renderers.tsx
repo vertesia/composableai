@@ -1,8 +1,8 @@
 import { Button, DataTableCell, DataTableDateCell, Identifier } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE, useLocaleFormat } from '@vertesia/ui/i18n';
+import { i18nInstance, NAMESPACE, withRegion } from '@vertesia/ui/i18n';
 import { ExternalLink, Eye } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import dayjs from '../../../../core/utils/dayjs.js';
+import { type DateText, useDateText } from '../../../../core/utils/useDateText.js';
 import { shortId } from '../../../utils';
 import { ContentSourceIcon, externalSourceSystem } from '../components/ContentSourceIcon';
 import { formatFileSize } from '../components/fileSize';
@@ -29,14 +29,12 @@ const TRUNCATED_CELL_CLASS = 'flex items-center gap-2 min-w-0 max-w-md';
 /** Called when a cell renders: the table renders again on a change of language. */
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 
-interface RelativeDateCellProps extends ComponentProps<typeof DataTableDateCell> {
-    /** Seen from the date: "in 3 hours" for 3 hours ago. */
-    toNow?: boolean;
+interface FormattedDateCellProps extends ComponentProps<typeof DataTableDateCell> {
+    write: (text: DateText, date: string | number | Date) => string;
 }
-function RelativeDateCell({ date, toNow, ...props }: RelativeDateCellProps) {
-    const { formatRelativeTime } = useLocaleFormat();
-    const time = date === undefined ? undefined : new Date(date).getTime();
-    const text = time === undefined ? undefined : formatRelativeTime(toNow ? 2 * Date.now() - time : time);
+function FormattedDateCell({ date, write, ...props }: FormattedDateCellProps) {
+    const dateText = useDateText();
+    const text = date === undefined ? undefined : write(dateText, date);
     return <DataTableDateCell date={date} text={text} {...props} />;
 }
 
@@ -139,7 +137,7 @@ const renderers: Record<
             const numberValue = Number(value);
             if (!formatter || formatterLanguage !== i18nInstance.language) {
                 formatterLanguage = i18nInstance.language;
-                formatter = new Intl.NumberFormat(formatterLanguage, {
+                formatter = new Intl.NumberFormat(withRegion(formatterLanguage), {
                     style: currency ? 'currency' : 'decimal',
                     currency,
                     maximumFractionDigits: digits,
@@ -314,18 +312,18 @@ const renderers: Record<
         return (value: unknown, index: number, actions?: ReactNode, author?: ReactNode) => {
             const dateValue =
                 typeof value === 'string' || typeof value === 'number' || value instanceof Date ? value : undefined;
-            if (method === 'format') {
-                const text = dateValue === undefined ? undefined : dayjs(dateValue).format(arg);
-                return (
-                    <DataTableDateCell key={index} date={dateValue} text={text} author={author}>
-                        {actions}
-                    </DataTableDateCell>
-                );
-            }
             return (
-                <RelativeDateCell key={index} date={dateValue} toNow={method === 'toNow'} author={author}>
+                <FormattedDateCell
+                    key={index}
+                    date={dateValue}
+                    write={(text, date) => {
+                        if (method === 'format') return text.format(date, arg);
+                        return method === 'toNow' ? text.toNow(date) : text.fromNow(date);
+                    }}
+                    author={author}
+                >
                     {actions}
-                </RelativeDateCell>
+                </FormattedDateCell>
             );
         };
     },
