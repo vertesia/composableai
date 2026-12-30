@@ -213,6 +213,7 @@ function describeSchemaType(property: Record<string, unknown>): string | undefin
             if (name !== 'array') return name;
             const items = asRecord(property.items);
             const itemType = items ? describeSchemaType(items) : undefined;
+            // i18n-ok: the notation of a JSON Schema type, like the other names here
             return itemType ? `array of ${itemType}` : 'array';
         })
         .join(' | ');

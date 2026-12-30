@@ -1,10 +1,11 @@
 import { Button, DataTableCell, DataTableDateCell, Identifier } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
+import { i18nInstance, NAMESPACE, withRegion } from '@vertesia/ui/i18n';
 import { ExternalLink, Eye } from 'lucide-react';
-import type { ReactNode } from 'react';
-import dayjs from '../../../../core/utils/dayjs.js';
+import type { ComponentProps, ReactNode } from 'react';
+import { type DateText, useDateText } from '../../../../core/utils/useDateText.js';
 import { shortId } from '../../../utils';
 import { ContentSourceIcon, externalSourceSystem } from '../components/ContentSourceIcon';
+import { formatFileSize } from '../components/fileSize';
 import { MatchedLocationsBadges } from '../components/MatchedLocationsBadges';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -25,8 +26,16 @@ function getObjectId(value: unknown): string {
 /** Long names truncate at this width instead of widening the table past its container. */
 const TRUNCATED_CELL_CLASS = 'flex items-center gap-2 min-w-0 max-w-md';
 
-function previewObjectLabel(): string {
-    return i18nInstance.getFixedT(null, NAMESPACE)('store.previewObject');
+/** Called when a cell renders: the table renders again on a change of language. */
+const t = i18nInstance.getFixedT(null, NAMESPACE);
+
+interface FormattedDateCellProps extends ComponentProps<typeof DataTableDateCell> {
+    write: (text: DateText, date: string | number | Date) => string;
+}
+function FormattedDateCell({ date, write, ...props }: FormattedDateCellProps) {
+    const dateText = useDateText();
+    const text = date === undefined ? undefined : write(dateText, date);
+    return <DataTableDateCell date={date} text={text} {...props} />;
 }
 
 function renderableValue(value: unknown): React.ReactNode {
@@ -72,8 +81,8 @@ const renderers: Record<
             if (value) {
                 v = String(value);
                 if (transforms.length > 0) {
-                    for (const t of transforms) {
-                        v = t(v);
+                    for (const transform of transforms) {
+                        v = transform(v);
                     }
                 }
             } else {
@@ -103,13 +112,7 @@ const renderers: Record<
             if (value) {
                 const bytes = Number(value);
                 if (!Number.isNaN(bytes)) {
-                    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-                    if (bytes === 0) {
-                        fileSize = '0 Bytes';
-                    } else {
-                        const i = Math.floor(Math.log(bytes) / Math.log(1024));
-                        fileSize = `${(bytes / 1024 ** i).toFixed(2)} ${sizes[i]}`;
-                    }
+                    fileSize = formatFileSize(bytes, 2);
                 } else {
                     fileSize = String(value);
                 }
@@ -128,14 +131,18 @@ const renderers: Record<
 
         const digits = decimals ? parseInt(decimals, 10) : 2;
         let formatter: Intl.NumberFormat | undefined;
+        let formatterLanguage: string | undefined;
 
         return (value: unknown, index: number) => {
             const numberValue = Number(value);
-            formatter ??= new Intl.NumberFormat('en-US', {
-                style: currency ? 'currency' : 'decimal',
-                currency,
-                maximumFractionDigits: digits,
-            });
+            if (!formatter || formatterLanguage !== i18nInstance.language) {
+                formatterLanguage = i18nInstance.language;
+                formatter = new Intl.NumberFormat(withRegion(formatterLanguage), {
+                    style: currency ? 'currency' : 'decimal',
+                    currency,
+                    maximumFractionDigits: digits,
+                });
+            }
             const v = formatter.format(Number.isFinite(numberValue) ? numberValue : 0);
             return <DataTableCell key={index}>{v}</DataTableCell>;
         };
@@ -152,13 +159,13 @@ const renderers: Record<
         }
         return (value: unknown, index: number, actions?: ReactNode) => {
             const objectId = getObjectId(value);
-            const displayValue = transforms.reduce((v, t) => t(v), objectId);
+            const displayValue = transforms.reduce((v, transform) => transform(v), objectId);
             return (
                 <DataTableCell key={index}>
                     <div className="flex items-center justify-start gap-2">
                         <Button
                             variant="ghost"
-                            title={previewObjectLabel()}
+                            title={t('store.previewObject')}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onClick?.(objectId);
@@ -222,14 +229,14 @@ const renderers: Record<
 
         return (value: unknown, index: number) => {
             const objectId = getObjectId(value);
-            const displayValue = transforms.reduce((v, t) => t(v), objectId);
+            const displayValue = transforms.reduce((v, transform) => transform(v), objectId);
             return (
                 <DataTableCell key={index}>
                     <div className="flex max-w-48 items-center justify-between gap-2">
                         <Identifier>{`${hasSlice ? '~' : ''}${displayValue}`}</Identifier>
                         <Button
                             variant="ghost"
-                            title={previewObjectLabel()}
+                            title={t('store.previewObject')}
                             onClick={(e) => {
                                 e.stopPropagation();
                                 onClick?.(objectId);
@@ -244,7 +251,7 @@ const renderers: Record<
     },
     typeLink(_params?: URLSearchParams, _onClick?: (id: string) => void) {
         return (value: unknown, index: number, actions?: ReactNode) => {
-            const content = getStringProperty(value, 'name') || 'n/a';
+            const content = getStringProperty(value, 'name') || t('store.notAvailable');
             return (
                 <DataTableCell key={index}>
                     {actions ? (
@@ -270,13 +277,15 @@ const renderers: Record<
                     <div className="flex flex-col gap-0.5">
                         {root && (
                             <div className="flex items-center gap-1">
-                                <span className="text-xs text-muted font-mono">root: ~{root.slice(-7)}</span>
+                                <span className="text-xs text-muted font-mono">
+                                    {t('store.revisionRoot', { id: root.slice(-7) })}
+                                </span>
                                 <a href={`/store/objects/${root}`} onClick={(e) => e.stopPropagation()}>
                                     <ExternalLink className="size-3 text-muted" />
                                 </a>
                             </div>
                         )}
-                        {label && <span className="text-xs text-muted">label: {label}</span>}
+                        {label && <span className="text-xs text-muted">{t('store.revisionLabel', { label })}</span>}
                     </div>
                 </DataTableCell>
             );
@@ -303,18 +312,18 @@ const renderers: Record<
         return (value: unknown, index: number, actions?: ReactNode, author?: ReactNode) => {
             const dateValue =
                 typeof value === 'string' || typeof value === 'number' || value instanceof Date ? value : undefined;
-            const date = dateValue === undefined ? undefined : dayjs(dateValue);
-            const text = !date
-                ? undefined
-                : method === 'format'
-                  ? date.format(arg)
-                  : method === 'toNow'
-                    ? date.toNow()
-                    : date.fromNow();
             return (
-                <DataTableDateCell key={index} date={dateValue} text={text} author={author}>
+                <FormattedDateCell
+                    key={index}
+                    date={dateValue}
+                    write={(text, date) => {
+                        if (method === 'format') return text.format(date, arg);
+                        return method === 'toNow' ? text.toNow(date) : text.fromNow(date);
+                    }}
+                    author={author}
+                >
                     {actions}
-                </DataTableDateCell>
+                </FormattedDateCell>
             );
         };
     },

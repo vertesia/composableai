@@ -10,16 +10,14 @@ interface ImageLightboxContextValue {
 
 const ImageLightboxContext = createContext<ImageLightboxContextValue | null>(null);
 
+/** Without a provider, an image opens in a new tab. */
+const NEW_TAB: ImageLightboxContextValue = {
+    openImage: (src) => window.open(src, '_blank'),
+    closeImage: () => {},
+};
+
 export function useImageLightbox() {
-    const ctx = useContext(ImageLightboxContext);
-    if (!ctx) {
-        // Return a fallback that opens in new tab if no provider
-        return {
-            openImage: (src: string) => window.open(src, '_blank'),
-            closeImage: () => {},
-        };
-    }
-    return ctx;
+    return useContext(ImageLightboxContext) ?? NEW_TAB;
 }
 
 interface ImageLightboxProviderProps {

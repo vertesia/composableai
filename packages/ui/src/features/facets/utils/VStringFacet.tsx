@@ -8,6 +8,8 @@ interface StringFacetProps {
     placeholder?: string;
     type?: 'select';
     multiple?: boolean;
+    /** Names a value for the reader, in the language of the interface. */
+    valueText?: (value: string) => string;
 }
 
 export function createStringFilterGroup({
@@ -16,9 +18,10 @@ export function createStringFilterGroup({
     placeholder,
     type = 'select',
     multiple = false,
+    valueText = (value) => value,
 }: StringFacetProps): FilterGroup {
     const options = buckets.map((bucket) => ({
-        label: facetOptionLabel(bucket),
+        label: facetOptionLabel({ ...bucket, _id: valueText(bucket._id) }),
         value: bucket._id,
     }));
 
@@ -40,13 +43,7 @@ export function VStringFacet({
     placeholder,
     type,
     multiple,
-}: {
-    buckets: FacetBucket[];
-    name: string;
-    placeholder?: string;
-    className?: string;
-    type?: 'select';
-    multiple?: boolean;
-}) {
-    return createStringFilterGroup({ buckets, name, placeholder, type, multiple });
+    valueText,
+}: StringFacetProps & { className?: string }) {
+    return createStringFilterGroup({ buckets, name, placeholder, type, multiple, valueText });
 }

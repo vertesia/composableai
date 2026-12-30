@@ -1,9 +1,12 @@
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
+import type { TFunction } from 'i18next';
+
 /**
  * Print styles for markdown content export to PDF.
  * These styles ensure tables and other elements render properly in print mode,
- * using the active application theme.
+ * using the active application theme. The buttons to hide are found by their title, in the language of the page.
  */
-const PRINT_STYLES = `
+const printStyles = (t: TFunction) => `
 @media print {
   body {
     margin: 24px;
@@ -92,9 +95,9 @@ const PRINT_STYLES = `
   /* Hide interactive elements in agent conversation when printing */
   .print-hidden,
   [class*="print:hidden"],
-  button[title="Copy message"],
-  button[title="Copy to clipboard"],
-  button[title="Export as PNG"],
+  button[title=${JSON.stringify(t('agent.copyMessage'))}],
+  button[title=${JSON.stringify(t('agent.copyToClipboard'))}],
+  button[title=${JSON.stringify(t('agent.exportAsPng'))}],
   .message-actions {
     display: none !important;
   }
@@ -175,7 +178,7 @@ export function printElementToPdf(sourceElement: HTMLElement, title: string): bo
 
     // Add dedicated print styles
     const printStyle = doc.createElement('style');
-    printStyle.textContent = PRINT_STYLES;
+    printStyle.textContent = printStyles(i18nInstance.getFixedT(null, NAMESPACE));
     doc.head.appendChild(printStyle);
 
     doc.body.innerHTML = sourceElement.innerHTML;

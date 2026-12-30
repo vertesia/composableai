@@ -87,7 +87,7 @@ export function SelectBox<T = unknown>({
     inline = false,
     isLoading = false,
     warnOnMissingValue = true,
-    missingValueWarning = 'Value not in options list, may not be valid',
+    missingValueWarning,
     clearIcon,
     clearTitle,
     'aria-label': ariaLabelProp,
@@ -242,7 +242,7 @@ export function SelectBox<T = unknown>({
                 ))}
                 {arrayValue.length > 1 && (
                     <span className="inline-flex items-center px-2 py-1 text-xs bg-muted rounded">
-                        +{arrayValue.length - 1} more
+                        {t('layout.moreItems', { count: arrayValue.length - 1 })}
                     </span>
                 )}
             </div>
@@ -363,7 +363,7 @@ export function SelectBox<T = unknown>({
                         e.currentTarget.scrollTop += e.deltaY;
                     }}
                 >
-                    <CommandEmpty>No result found.</CommandEmpty>
+                    <CommandEmpty>{t('input.noResultFound')}</CommandEmpty>
                     {groupedOptions ? (
                         groupedOptions.map((group) => (
                             <CommandGroup
@@ -464,12 +464,12 @@ export function SelectBox<T = unknown>({
                         aria-invalid={ariaInvalid}
                         className={clsx(
                             isLoading
-                                ? 'flex w-full justify-center items-center gap-2 border border-border rounded-md p-2 text-muted text-sm bg-transparent'
+                                ? 'flex w-full justify-center items-center gap-2 border border-input rounded-md p-2 text-muted text-sm bg-transparent'
                                 : clsx(
                                       border &&
                                           (isMissingValue || ariaInvalid
                                               ? 'border border-destructive'
-                                              : 'border border-border'),
+                                              : 'border border-input'),
                                       'flex w-full flex-row gap-2 items-center justify-between p-2 rounded-md group bg-transparent text-inherit text-start',
                                       'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                                       !disabled ? 'cursor-pointer hover:bg-muted' : 'cursor-not-allowed text-muted',
@@ -493,7 +493,11 @@ export function SelectBox<T = unknown>({
                                         className={clsx('w-full text-start ', isMissingValue && 'text-destructive')}
                                     >
                                         {isMissingValue && (
-                                            <VTooltip description={missingValueWarning} placement="top" asChild>
+                                            <VTooltip
+                                                description={missingValueWarning ?? t('input.valueNotInOptions')}
+                                                placement="top"
+                                                asChild
+                                            >
                                                 <AlertTriangle className="inline-block size-4 me-1 -mt-0.5 cursor-help" />
                                             </VTooltip>
                                         )}
@@ -520,7 +524,7 @@ export function SelectBox<T = unknown>({
                         variant="link"
                         size="icon"
                         disabled={disabled}
-                        title={clearTitle || 'Clear selection'}
+                        title={clearTitle || t('input.clearSelection')}
                         onClick={(e) => {
                             e.stopPropagation();
                             if (multiple) {

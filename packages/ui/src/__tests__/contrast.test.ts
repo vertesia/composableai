@@ -12,7 +12,7 @@ import { rgb as wcagRgb } from 'wcag-contrast';
  * foreground/background pairs the design system declares. It is NOT a
  * full audit. Rendered states (hover, focus rings, disabled, text over
  * gradients/images, etc.) still require manual or visual-regression
- * checks. See the WCAG 2.1 AA criteria checklist in the PR description.
+ * checks. See "Accessibility" in the README.
  *
  * Threshold policy (WCAG 1.4.3 / 1.4.11):
  * - >= 4.5:1 for normal text (default)
@@ -48,6 +48,19 @@ const PAIRS: Pair[] = [
     { fg: '--card-foreground', bg: '--card' },
     { fg: '--sidebar-foreground', bg: '--sidebar' },
     { fg: '--topnav-foreground', bg: '--topnav-background' },
+    // The edge of a form control and the focus ring (1.4.11), on each surface that holds them.
+    { fg: '--input', bg: '--background', large: true },
+    { fg: '--input', bg: '--card', large: true },
+    { fg: '--input', bg: '--popover', large: true },
+    { fg: '--input', bg: '--sidebar', large: true },
+    { fg: '--input', bg: '--muted-background', large: true },
+    { fg: '--ring', bg: '--background', large: true },
+    { fg: '--ring', bg: '--card', large: true },
+    { fg: '--ring', bg: '--popover', large: true },
+    { fg: '--ring', bg: '--muted-background', large: true },
+    // The edge of the chosen card of a RadioGroup.
+    { fg: '--info', bg: '--muted-background', large: true },
+    { fg: '--sidebar-ring', bg: '--sidebar', large: true },
 ];
 
 let TOKENS: Record<Block, Record<string, string>>;

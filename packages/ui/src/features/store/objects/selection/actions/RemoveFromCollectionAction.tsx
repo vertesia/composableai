@@ -40,11 +40,10 @@ export function RemoveFromCollectionActionComponent({ action, objectIds, collect
         return client.store.collections
             .deleteMembers(collectionId, objectIds)
             .then(() => {
-                const plural = objectIds.length > 1 ? 's' : '';
                 toast({
                     status: 'success',
-                    title: `${objectIds.length} object${plural} removed from collection`,
-                    description: `Objects have been removed from the collection`,
+                    title: t('store.actions.removedFromCollection', { count: objectIds.length }),
+                    description: t('store.actions.removedFromCollectionDesc'),
                     duration: 2000,
                 });
 
@@ -79,14 +78,21 @@ export function RemoveFromCollectionActionComponent({ action, objectIds, collect
     );
 }
 
+// Read when shown, so the texts follow the language.
 const t_static = i18nInstance.getFixedT(null, NAMESPACE);
 export const RemoveFromCollectionAction: ObjectsActionSpec = {
     icon: FolderMinus,
     id: 'removeFromCollection',
-    name: t_static('store.actions.removeFromCollection'),
-    description: t_static('store.actions.removeFromCollectionDesc'),
+    get name() {
+        return t_static('store.actions.removeFromCollection');
+    },
+    get description() {
+        return t_static('store.actions.removeFromCollectionDesc');
+    },
     confirm: true,
-    confirmationText: t_static('store.actions.confirmRemoveFromCollection'),
+    get confirmationText() {
+        return t_static('store.actions.confirmRemoveFromCollection');
+    },
     component: RemoveFromCollectionActionComponent,
     destructive: true,
 };

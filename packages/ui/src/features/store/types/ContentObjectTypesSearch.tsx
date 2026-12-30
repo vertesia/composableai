@@ -237,7 +237,7 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
                         </>
                     )}
                     <CreateOrUpdateTypeModal
-                        okLabel="Create"
+                        okLabel={t('store.create')}
                         title={t('store.createType')}
                         isOpen={showCreateModal}
                         onClose={onCloseCreateModal}
@@ -266,6 +266,7 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
                         onCancel={() => setShowBulkDelete(false)}
                         confirmationValue="delete"
                         confirmationLabel={t('store.actions.typeToConfirmDelete')}
+                        // i18n-ok: the word to type, the same in each language
                         confirmationPlaceholder="delete"
                     />
                 </div>

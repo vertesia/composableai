@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '../../../i18n/index.js';
+import { I18nProvider, i18nInstance } from '../../../i18n/index.js';
 import { ReactRouterContext, type RouterContext } from '../../../router/index.js';
 import { UserSession, UserSessionContext } from '../../../session/index.js';
 import { CodeBlockHandlerProvider } from '../../../widgets/markdown/CodeBlockContext';
@@ -107,6 +107,22 @@ describe.each(['sliding', 'stacked'] as const)('a question in the text of the ag
     it('takes an answer when it was asked after a prompt that nobody answered', () => {
         show([approval, { ...asked, timestamp: 3000 }]);
         expect(option('Red').disabled).toBe(false);
+    });
+
+    it('keeps the answer being written when the language changes', async () => {
+        const question = fence({ ...color, allowFreeResponse: true });
+        const { rerender } = show([message(1000, AgentMessageType.ANSWER, question)]);
+        const field = screen.getByRole<HTMLInputElement>('textbox');
+        fireEvent.change(field, { target: { value: 'green' } });
+        await act(async () => {
+            await i18nInstance.changeLanguage('fr');
+        });
+        expect(screen.getByRole('textbox')).toBe(field);
+        expect(field.value).toBe('green');
+        await act(async () => {
+            await i18nInstance.changeLanguage('en');
+        });
+        rerender(<div />);
     });
 
     it('takes no answer in a conversation that cannot send one', () => {

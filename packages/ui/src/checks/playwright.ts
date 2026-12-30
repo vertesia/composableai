@@ -18,6 +18,10 @@ const NARROW_WIDTH = 320;
 /** Longer pages are checked up to there (chosen). */
 const MAX_TAB_STOPS = 200;
 
+/** In ms (chosen): the page is still once nothing was drawn for the first, and is checked as it is after the second. */
+const STILL_AFTER = 300;
+const STILL_LIMIT = 3000;
+
 interface CheckTools {
     findAll: (selector: string) => HTMLElement[];
     describe: (element: Element) => string;
@@ -68,6 +72,27 @@ function installTools() {
     };
     Object.assign(window, {
         appChecks: { describe, isVisible, parent, closest, modal, findAll: (selector: string) => findAll(selector) },
+    });
+}
+
+/** An app can draw parts of the page again for another width, and load their content again. */
+function waitUntilStill(quiet: number, limit: number): Promise<void> {
+    const { appChecks } = window as unknown as { appChecks: CheckTools };
+    return new Promise((done) => {
+        const finish = () => {
+            observer.disconnect();
+            clearTimeout(timer);
+            clearTimeout(last);
+            done();
+        };
+        let timer = setTimeout(finish, quiet);
+        const last = setTimeout(finish, limit);
+        const observer = new MutationObserver(() => {
+            clearTimeout(timer);
+            timer = setTimeout(finish, quiet);
+        });
+        const roots = appChecks.findAll('*').flatMap(({ shadowRoot }) => shadowRoot ?? []);
+        for (const root of [document, ...roots]) observer.observe(root, { childList: true, subtree: true });
     });
 }
 
@@ -324,10 +349,10 @@ export async function findAccessibilityProblems(page: CheckedPage): Promise<stri
     const size = page.viewportSize();
     if (size) {
         await page.setViewportSize({ width: NARROW_WIDTH, height: size.height });
-        // Two frames: the layout, then what the app changes for this width.
-        await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+        await run(waitUntilStill, STILL_AFTER, STILL_LIMIT);
         problems.push(...(await run(findCutOff)));
         await page.setViewportSize(size);
+        await run(waitUntilStill, STILL_AFTER, STILL_LIMIT);
     }
 
     // Last: it moves the focus, which closes a popup.

@@ -1,5 +1,6 @@
 import type { ZenoClient } from '@vertesia/client';
 import type { GetFileUrlResponse } from '@vertesia/common';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { useCallback, useEffect, useMemo } from 'react';
 
 type Download = Pick<GetFileUrlResponse, 'url' | 'authentication_required' | 'mime_type'>;
@@ -9,9 +10,17 @@ type FileReader = Pick<ZenoClient['files'], 'fetchDownloadUrl'> &
 // A blob URL inherits the origin of Studio. Do not let an uploaded HTML or SVG run on that origin.
 const PASSIVE_MEDIA = /^(?:image\/(?:png|jpeg|gif|webp|avif|bmp)|(?:audio|video)\/[a-z0-9.+-]+)$/i;
 
+/** The server refused the file. A view that keeps the error writes it again from `status`, in its language. */
+export class DownloadError extends Error {
+    constructor(readonly status: number) {
+        super(i18nInstance.getFixedT(null, NAMESPACE)('documentViewer.downloadFailed', { status }));
+        this.name = 'DownloadError';
+    }
+}
+
 export async function fetchBrowserFile(files: FileReader, download: Download): Promise<Blob> {
     const response = await files.fetchDownloadUrl(download.url);
-    if (!response.ok) throw new Error(`Could not download file (HTTP ${response.status})`);
+    if (!response.ok) throw new DownloadError(response.status);
     const blob = await response.blob();
     const type = download.mime_type?.split(';')[0] ?? blob.type;
     return blob.slice(0, blob.size, PASSIVE_MEDIA.test(type) ? type : 'application/octet-stream');

@@ -55,16 +55,17 @@ export function Editable<T>({
     onValidate,
 }: EditableProps<T>) {
     const { on, off, isOn } = useFlag(isEditing);
-    const [validationError, setValidationError] = useState<string | undefined>();
+    const [invalid, setInvalid] = useState<{ value: T }>();
+    // Not kept in the state: the message follows the language.
+    const validationError = invalid && onValidate?.(invalid.value);
 
     const _onChange = (value: T) => {
         if (onValidate) {
-            const err = onValidate(value);
-            if (err) {
-                setValidationError(err);
+            if (onValidate(value)) {
+                setInvalid({ value });
                 return; // don't save
             } else {
-                setValidationError(undefined);
+                setInvalid(undefined);
             }
         }
 
@@ -229,8 +230,9 @@ function DataEdit<T>({ editor: Editor, value, onSave, onCancel, skipClickOutside
 }
 
 export function TextDataViewer({ value, placeholder }: DataViewerProps<string>) {
+    const { t } = useUITranslation();
     if (!value) {
-        return <span className="text-muted">{placeholder || 'Missing value'}</span>;
+        return <span className="text-muted">{placeholder || t('widgets.schema.missingValue')}</span>;
     } else {
         return <span>{value == null ? '' : value.toString()}</span>;
     }

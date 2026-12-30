@@ -1,4 +1,5 @@
 import { Button, Modal, ModalBody, ModalFooter, ModalTitle } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import SignInWithProviderButton from './SignInWithProviderButton';
 
 interface SignInModalProps {
@@ -6,9 +7,10 @@ interface SignInModalProps {
     onClose: () => void;
 }
 export default function SignInModal({ isOpen, onClose }: SignInModalProps) {
+    const { t } = useUITranslation();
     return (
         <Modal isOpen={isOpen} onClose={onClose}>
-            <ModalTitle>Sign In</ModalTitle>
+            <ModalTitle>{t('login.signIn')}</ModalTitle>
             <ModalBody className="flex flex-col gap-2">
                 <SignInWithProviderButton provider="google" />
                 <SignInWithProviderButton provider="github" />
@@ -16,7 +18,7 @@ export default function SignInModal({ isOpen, onClose }: SignInModalProps) {
             </ModalBody>
             <ModalFooter align="right">
                 <Button variant="ghost" onClick={onClose}>
-                    Cancel
+                    {t('modal.cancel')}
                 </Button>
             </ModalFooter>
         </Modal>

@@ -77,7 +77,7 @@ export function GenericPageNavHeader({
         }
 
         const href = entry?.href || '';
-        if (!href) return 'Page';
+        if (!href) return t('pdf.page');
 
         const cleanHref = href.split('#')[0].split('?')[0];
         const pathSegments: string[] = (cleanHref as string).split('/').filter((segment: string) => segment.length > 0);
@@ -86,7 +86,7 @@ export function GenericPageNavHeader({
             return formatTitle(pathSegments[pathSegments.length - 1]);
         }
 
-        return 'Page';
+        return t('pdf.page');
     };
 
     // Build breadcrumb items from history chain and current breadcrumbs

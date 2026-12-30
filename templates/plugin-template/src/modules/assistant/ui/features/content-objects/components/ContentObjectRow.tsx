@@ -15,7 +15,7 @@ function ContentObjectRowImpl({ row, onAddFilter, onOpen }: ContentObjectRowProp
     const statusValue = row.statusValue;
 
     return (
-        <tr className="cursor-pointer hover:bg-muted/50" onClick={() => onOpen(row.id)}>
+        <tr className="cursor-pointer hover:bg-muted" onClick={() => onOpen(row.id)}>
             <td>
                 <div className="flex flex-col">
                     {/* The link is for the keyboard and to open a new tab; a click anywhere on the row does the same. */}

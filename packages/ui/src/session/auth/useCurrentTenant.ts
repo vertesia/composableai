@@ -1,5 +1,5 @@
-import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
-import { useEffect, useState } from 'react';
+import { useUITranslation } from '@vertesia/ui/i18n';
+import { useEffect, useMemo, useState } from 'react';
 import { useUserSession } from '../UserSession';
 
 interface TenantConfig {
@@ -13,14 +13,15 @@ interface TenantConfig {
 
 export function useCurrentTenant() {
     const { user } = useUserSession();
-    const [currentTenant, setCurrentTenant] = useState<TenantConfig | null>(null);
+    const { t } = useUITranslation();
+    const [tenant, setTenant] = useState<TenantConfig | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [hasFailed, setHasFailed] = useState(false);
 
     useEffect(() => {
         const loadCurrentTenant = async () => {
             if (!user?.email) {
-                setCurrentTenant(null);
+                setTenant(null);
                 setIsLoading(false);
                 return;
             }
@@ -40,24 +41,24 @@ export function useCurrentTenant() {
                     const tenantData = await response.json();
                     if (tenantData) {
                         // Convert the resolved tenant data to our TenantConfig format
-                        setCurrentTenant({
+                        setTenant({
                             tenantKey: tenantData.name || 'unknown',
-                            name: tenantData.label || tenantData.name || 'Unknown',
+                            name: tenantData.label || tenantData.name || '',
                             domain: tenantData.domain || [],
                             firebaseTenantId: tenantData.firebaseTenantId,
                             provider: tenantData.provider,
                             logo: tenantData.logo,
                         });
                     } else {
-                        setCurrentTenant(null);
+                        setTenant(null);
                     }
                 } else {
-                    setCurrentTenant(null);
+                    setTenant(null);
                 }
             } catch (error) {
                 console.error('Error loading current tenant:', error);
-                setError(i18nInstance.getFixedT(null, NAMESPACE)('errors.failedToLoadTenantConfig'));
-                setCurrentTenant(null);
+                setHasFailed(true);
+                setTenant(null);
             } finally {
                 setIsLoading(false);
             }
@@ -66,9 +67,11 @@ export function useCurrentTenant() {
         void loadCurrentTenant();
     }, [user?.email]);
 
+    const currentTenant = useMemo(() => tenant && { ...tenant, name: tenant.name || t('store.unknown') }, [tenant, t]);
+
     return {
         currentTenant,
         isLoading,
-        error,
+        error: hasFailed ? t('errors.failedToLoadTenantConfig') : null,
     };
 }

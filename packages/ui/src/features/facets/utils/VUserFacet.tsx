@@ -1,5 +1,6 @@
 import type { FacetBucket } from '@vertesia/common';
 import type { FilterGroup } from '@vertesia/ui/core';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { UserInfo } from '../../user/UserInfo';
 
 interface UserFacetProps {
@@ -28,7 +29,8 @@ export function createUserFilterGroup({ buckets, name, placeholder }: UserFacetP
                 const bucket = buckets.find((b) => b._id === userRef);
                 return (
                     <span>
-                        Unknown User <span data-facet-count="">({bucket?.count || 0})</span>
+                        {i18nInstance.getFixedT(null, NAMESPACE)('user.unknownUser')}{' '}
+                        <span data-facet-count="">({bucket?.count || 0})</span>
                     </span>
                 );
             }
