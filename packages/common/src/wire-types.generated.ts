@@ -10499,6 +10499,50 @@ export type RenderMarkdownStatusQuery = {
     workflow_id: string;
     workflow_run_id: string;
 };
+/** What a schedule starts. */
+export type ScheduleTarget = 'agent' | 'process';
+export type ScheduleRunAsCreator = {
+    mode: 'creator';
+};
+export type ScheduleRunAsUser = {
+    mode: 'user';
+    user_id: string;
+};
+/** Who the runs of a schedule act as. */
+export type ScheduleRunAs = ScheduleRunAsCreator | ScheduleRunAsUser;
+/** Summary information for listing schedules. */
+export type ScheduleListItem = {
+    id: string;
+    name: string;
+    description?: string | undefined;
+    target?: ScheduleTarget | undefined;
+    interaction?: string | undefined;
+    interaction_name?: string | undefined;
+    process?: string | undefined;
+    run_type?: ProcessRunType | undefined;
+    cron_expression: string;
+    timezone?: string | undefined;
+    enabled: boolean;
+    temporal_schedule_id?: string | undefined;
+    owner?: string | undefined;
+    run_as?: ScheduleRunAs | undefined;
+    delegation_grant_id?: string | undefined;
+    delegation_expires_at?: string | null | undefined;
+    created_by: string;
+    updated_at: string;
+    last_run_at?: string | undefined;
+    next_run_at?: string | undefined;
+};
+export type ScheduleListItemArray = ScheduleListItem[];
+/** Filters of the schedule list. A schedule must match all of the given ones. */
+export type ListSchedulesQuery = {
+    name?: string | undefined;
+    runs?: string | undefined;
+    target?: ScheduleTarget | undefined;
+    enabled?: boolean | undefined;
+    interaction?: string[] | undefined;
+    process?: string[] | undefined;
+};
 export type CreateContentObjectQuery = {
     collection_id?: string | undefined;
     processing_priority?: ContentObjectProcessingPriorityWire | undefined;
@@ -15618,6 +15662,13 @@ export interface ApiComponentTypes {
     CreateDelegationGrantPayload: CreateDelegationGrantPayload;
     DelegationGrant: DelegationGrant;
     DelegationGrantArray: DelegationGrantArray;
+    ScheduleTarget: ScheduleTarget;
+    ScheduleRunAsCreator: ScheduleRunAsCreator;
+    ScheduleRunAsUser: ScheduleRunAsUser;
+    ScheduleRunAs: ScheduleRunAs;
+    ScheduleListItem: ScheduleListItem;
+    ScheduleListItemArray: ScheduleListItemArray;
+    ListSchedulesQuery: ListSchedulesQuery;
     RunBudgetCapability: RunBudgetCapability;
     RunBudgetCapabilityQuery: RunBudgetCapabilityQuery;
     DashboardPathParams: DashboardPathParams;

@@ -890,6 +890,7 @@ import {
 } from './prompt.js';
 import { QuotaStandingResponseSchema, QuotaTierResponseSchema } from './quota.js';
 import * as RunBudgetSchemas from './run-budget.js';
+import * as ScheduleSchemas from './schedules.js';
 import * as SecretSchemas from './secrets.js';
 import * as SharePointLibrarySchemas from './sharepoint-libraries.js';
 import * as SharePointEntry from './sharepoint-onboarding.js';
@@ -3004,6 +3005,15 @@ const DELEGATION_SCHEMAS = {
     DelegationGrant: DelegationGrantSchema,
     DelegationGrantArray: DelegationGrantArraySchema,
 };
+const SCHEDULE_SCHEMAS = {
+    ScheduleTarget: ScheduleSchemas.ScheduleTargetSchema,
+    ScheduleRunAsCreator: ScheduleSchemas.ScheduleRunAsCreatorSchema,
+    ScheduleRunAsUser: ScheduleSchemas.ScheduleRunAsUserSchema,
+    ScheduleRunAs: ScheduleSchemas.ScheduleRunAsSchema,
+    ScheduleListItem: ScheduleSchemas.ScheduleListItemSchema,
+    ScheduleListItemArray: ScheduleSchemas.ScheduleListItemArraySchema,
+    ListSchedulesQuery: ScheduleSchemas.ListSchedulesQuerySchema,
+} as const satisfies Record<string, z.ZodType>;
 const RUN_BUDGET_SCHEMAS = {
     RunBudgetCapability: RunBudgetSchemas.RunBudgetCapabilitySchema,
     RunBudgetCapabilityQuery: RunBudgetSchemas.RunBudgetCapabilityQuerySchema,
@@ -3055,6 +3065,7 @@ const API_SCHEMA_GROUPS = [
     RUN_BUDGET_SCHEMAS,
     PATH_PARAMETER_SCHEMAS,
     DELEGATION_SCHEMAS,
+    SCHEDULE_SCHEMAS,
     IAM_AND_ACCOUNT_SCHEMAS,
     PROJECT_AND_APP_SCHEMAS,
     OAUTH_SCHEMAS,
