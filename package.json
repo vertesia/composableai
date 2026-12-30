@@ -28,8 +28,8 @@
     },
     "devDependencies": {
         "@biomejs/biome": "2.6.11",
-        "rimraf": "^6.1.5",
-        "turbo": "^2.11.15",
+        "rimraf": "^6.1.6",
+        "turbo": "^2.11.17",
         "typescript": "catalog:",
         "vite": "catalog:"
     },
