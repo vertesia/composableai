@@ -1,11 +1,15 @@
 import { Button, Input, Textarea } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { usePageTitle } from '../../../../ui/usePageTitle';
 import { FIELD_SUGGESTER_INTERACTION } from '../constants';
 import type { FieldSuggestionResult } from './content-types';
 
 export function IdeasPage() {
+    const { t } = useUITranslation();
+    usePageTitle(t('content.ideas.title'));
     const { client } = useUserSession();
     const [interest, setInterest] = useState('quiet alpine routes');
     const [region, setRegion] = useState('Pacific Northwest');
@@ -36,29 +40,29 @@ export function IdeasPage() {
     };
 
     return (
-        <main className="min-h-0 overflow-auto p-6">
+        <div className="min-h-0 overflow-auto p-6">
             <section className="grid gap-6 lg:grid-cols-[420px_minmax(0,1fr)]">
                 <div className="space-y-4">
                     <div>
-                        <h1 className="text-xl font-semibold">Topic Ideas</h1>
-                        <p className="text-sm text-muted">Runs the packaged field suggester interaction.</p>
+                        <h1 className="text-xl font-semibold">{t('content.ideas.title')}</h1>
+                        <p className="text-sm text-muted">{t('content.ideas.description')}</p>
                     </div>
                     <div className="space-y-3 rounded-md border border-border bg-card p-4">
                         <div className="block text-sm">
-                            <span className="mb-1 block font-medium">Interest</span>
-                            <Input value={interest} onChange={setInterest} aria-label="Interest" />
+                            <span className="mb-1 block font-medium">{t('content.ideas.interest')}</span>
+                            <Input value={interest} onChange={setInterest} aria-label={t('content.ideas.interest')} />
                         </div>
                         <div className="block text-sm">
-                            <span className="mb-1 block font-medium">Region</span>
-                            <Input value={region} onChange={setRegion} aria-label="Region" />
+                            <span className="mb-1 block font-medium">{t('content.ideas.region')}</span>
+                            <Input value={region} onChange={setRegion} aria-label={t('content.ideas.region')} />
                         </div>
                         <div className="block text-sm">
-                            <span className="mb-1 block font-medium">Season</span>
-                            <Input value={season} onChange={setSeason} aria-label="Season" />
+                            <span className="mb-1 block font-medium">{t('content.ideas.season')}</span>
+                            <Input value={season} onChange={setSeason} aria-label={t('content.ideas.season')} />
                         </div>
                         <div className="block text-sm">
                             <label htmlFor="idea-constraints" className="mb-1 block font-medium">
-                                Constraints
+                                {t('content.ideas.constraints')}
                             </label>
                             <Textarea
                                 id="idea-constraints"
@@ -69,14 +73,18 @@ export function IdeasPage() {
                         </div>
                         <Button onClick={() => void runInteraction()} disabled={isRunning}>
                             <Sparkles className="me-2 size-4" />
-                            Generate ideas
+                            {t('content.ideas.generate')}
                         </Button>
                     </div>
                 </div>
 
                 <div className="rounded-md border border-border bg-card p-4">
-                    <h2 className="text-sm font-semibold">Suggestions</h2>
-                    {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+                    <h2 className="text-sm font-semibold">{t('content.ideas.suggestions')}</h2>
+                    {error && (
+                        <p role="alert" className="mt-3 text-sm text-destructive">
+                            {error}
+                        </p>
+                    )}
                     {result ? (
                         <div className="mt-4 grid gap-3">
                             {result.suggestions.map((suggestion) => (
@@ -97,10 +105,10 @@ export function IdeasPage() {
                             ))}
                         </div>
                     ) : (
-                        <p className="mt-3 text-sm text-muted">No suggestions yet.</p>
+                        <p className="mt-3 text-sm text-muted">{t('content.ideas.empty')}</p>
                     )}
                 </div>
             </section>
-        </main>
+        </div>
     );
 }

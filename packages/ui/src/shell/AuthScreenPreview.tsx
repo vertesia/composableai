@@ -1,6 +1,6 @@
 /** Developer-only visual fixtures. Mount outside the authenticated application tree. */
 import type { ProjectSelection } from '@vertesia/common';
-import { I18nProvider, useUITranslation } from '@vertesia/ui/i18n';
+import { LanguageBoundI18nProvider, LanguageProvider, useUITranslation } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 import { type AppBranding, vertesiaBranding } from '../boot/branding.js';
 import {
@@ -218,41 +218,43 @@ export function AuthScreenPreview({
         );
     }
     return (
-        <I18nProvider>
-            <AppBrandingProvider branding={branding}>
-                {/* Inert fixtures cannot submit forms, redirect, or change the real session. */}
-                <div inert style={{ display: 'contents' }}>
-                    {page}
-                </div>
-                <details
-                    className="fixed top-2 inset-s-2 max-h-80 overflow-auto rounded border bg-background text-foreground p-3 text-sm"
-                    style={{ zIndex: 2147483647 }}
-                >
-                    <summary>Auth preview: {selected}</summary>
-                    <nav aria-label="Auth preview screens" className="flex flex-col gap-1 mt-2">
-                        {AUTH_PREVIEW_SCREENS.map((value) => {
-                            const params = new URLSearchParams(window.location.search);
-                            params.delete('__vertesia_boot');
-                            params.delete('__vertesia_auth');
-                            params.set(
-                                value === 'boot' ? '__vertesia_boot' : '__vertesia_auth',
-                                value === 'boot' ? 'slow' : value,
-                            );
-                            return (
-                                <a
-                                    key={value}
-                                    href={`?${params}`}
-                                    aria-current={value === selected ? 'page' : undefined}
-                                >
-                                    {value}
-                                </a>
-                            );
-                        })}
-                        <a href={window.location.pathname}>Exit preview</a>
-                    </nav>
-                </details>
-            </AppBrandingProvider>
-        </I18nProvider>
+        <LanguageProvider languages={branding.languages}>
+            <LanguageBoundI18nProvider>
+                <AppBrandingProvider branding={branding}>
+                    {/* Inert fixtures cannot submit forms, redirect, or change the real session. */}
+                    <div inert style={{ display: 'contents' }}>
+                        {page}
+                    </div>
+                    <details
+                        className="fixed top-2 inset-s-2 max-h-80 overflow-auto rounded border bg-background text-foreground p-3 text-sm"
+                        style={{ zIndex: 2147483647 }}
+                    >
+                        <summary>Auth preview: {selected}</summary>
+                        <nav aria-label="Auth preview screens" className="flex flex-col gap-1 mt-2">
+                            {AUTH_PREVIEW_SCREENS.map((value) => {
+                                const params = new URLSearchParams(window.location.search);
+                                params.delete('__vertesia_boot');
+                                params.delete('__vertesia_auth');
+                                params.set(
+                                    value === 'boot' ? '__vertesia_boot' : '__vertesia_auth',
+                                    value === 'boot' ? 'slow' : value,
+                                );
+                                return (
+                                    <a
+                                        key={value}
+                                        href={`?${params}`}
+                                        aria-current={value === selected ? 'page' : undefined}
+                                    >
+                                        {value}
+                                    </a>
+                                );
+                            })}
+                            <a href={window.location.pathname}>Exit preview</a>
+                        </nav>
+                    </details>
+                </AppBrandingProvider>
+            </LanguageBoundI18nProvider>
+        </LanguageProvider>
     );
 }
 

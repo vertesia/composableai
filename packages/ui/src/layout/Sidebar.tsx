@@ -129,6 +129,7 @@ export function SidebarItem({
                 <SidebarTooltip text={children as string}>
                     <a
                         href={resolvedHref}
+                        aria-current={current ? 'page' : undefined}
                         onClick={onClickWrapper}
                         className={clsx(
                             current

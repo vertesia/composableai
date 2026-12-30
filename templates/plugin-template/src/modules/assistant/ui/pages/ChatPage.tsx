@@ -5,9 +5,11 @@ import { NavLink, useNavigate, useParams } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { useCallback } from 'react';
 import { ASSISTANT_INTERACTION } from '../../../../ui/shell/constants';
+import { usePageTitle } from '../../../../ui/usePageTitle';
 
 export function ChatPage() {
     const { t } = useUITranslation();
+    usePageTitle(t('nav.pluginAssistant'));
     const { store } = useUserSession();
     const navigate = useNavigate();
     const params = useParams();

@@ -299,6 +299,51 @@ describe('boot screen language', () => {
         expect(reload).toBe('Refresh');
     });
 
+    it('uses only the languages of the app', () => {
+        const languages = ['en', 'fr'] as const;
+        browserLanguage('ja-JP');
+        expect(showLoader({ languages }).slowNotice).toBe(BOOT_TEXT.en.slowLoading);
+        expect(renderBootScreenRuntime({ languages })).not.toContain(BOOT_TEXT.ja.slowLoading);
+
+        document.getElementById('loading-indicator')?.remove();
+        browserLanguage('fr-CA');
+        expect(showLoader({ languages }).slowNotice).toBe(BOOT_TEXT.fr.slowLoading);
+    });
+
+    it('falls back to the first language of an app without English', () => {
+        browserLanguage('ja-JP');
+        const { slowNotice } = showLoader({ languages: ['de', 'fr'] });
+
+        expect(bootApi().language).toBe(resolveLanguage('ja-JP', ['de', 'fr']));
+        expect(slowNotice).toBe(BOOT_TEXT.de.slowLoading);
+    });
+
+    it('prefers the label an app supplies for the language', () => {
+        browserLanguage('fr-FR');
+        const { slowNotice, reload } = showLoader({
+            slowLoadingLabel: 'Warming up',
+            reloadLabel: 'Refresh',
+            labelsByLanguage: { fr: { slowLoading: 'Démarrage' } },
+        });
+
+        expect(slowNotice).toBe('Démarrage');
+        expect(reload).toBe('Refresh');
+    });
+
+    it('sets the language of the page only when asked to', () => {
+        browserLanguage('ar-EG');
+        const page = document.documentElement;
+        page.lang = 'en';
+        page.dir = 'ltr';
+        showLoader();
+        expect([page.lang, page.dir]).toEqual(['en', 'ltr']);
+
+        showLoader({ setDocumentLanguage: true });
+        expect([page.lang, page.dir]).toEqual(['ar', 'rtl']);
+        page.removeAttribute('lang');
+        page.removeAttribute('dir');
+    });
+
     it('keeps branded labels and the dark icon when injected through the Vite plugin', () => {
         const html = createBootScreenVitePlugin({
             darkIconSrc: '/dark-icon.svg',

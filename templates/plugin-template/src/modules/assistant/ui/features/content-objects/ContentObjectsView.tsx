@@ -30,6 +30,7 @@ import {
     useState,
 } from 'react';
 import { SortableHead } from '../../../../../ui/shell/components/SortableHead';
+import { usePageTitle } from '../../../../../ui/usePageTitle';
 import { useContentObjectsListState } from './ContentObjectsListStateContext';
 import { ContentObjectRow } from './components/ContentObjectRow';
 import { type ContentObjectRowModel, type FilterableField, type SortField, STATUS_VALUES } from './types';
@@ -74,6 +75,7 @@ function findScrollableElement(start: HTMLElement | null): HTMLElement | null {
 
 export function ContentObjectsView() {
     const { t } = useUITranslation();
+    usePageTitle(t('objects.title'));
     const { formatDateTime } = useLocaleFormat();
     const { client } = useUserSession();
     const navigate = useNavigate();
@@ -317,7 +319,12 @@ export function ContentObjectsView() {
                 <FilterProvider filters={filters} setFilters={setFilters} filterGroups={filterGroups}>
                     <div className="flex items-center gap-2">
                         <div className="flex-1 max-w-md">
-                            <Input value={query} onChange={setQuery} placeholder={t('objects.searchPlaceholder')} />
+                            <Input
+                                value={query}
+                                onChange={setQuery}
+                                placeholder={t('objects.searchPlaceholder')}
+                                aria-label={t('objects.searchPlaceholder')}
+                            />
                         </div>
                         <FilterBtn />
                         <FilterClear />

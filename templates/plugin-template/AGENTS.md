@@ -46,6 +46,7 @@ IMPORTANT: You MUST invoke the relevant skill using the Skill tool BEFORE starti
 {{PM_RUN}} start                 # Preview production build (build:server + vite preview)
 {{PM_RUN}} test:unit             # Vitest regression suite (must contain app-owned behavioral tests)
 PLAYWRIGHT_BASE_URL=<public-url> {{PM_RUN}} test:e2e  # Playwright primary-flow suite
+PLAYWRIGHT_BASE_URL=<public-url> {{PM_RUN}} test:a11y # Accessibility checks of the pages listed in tests/a11y
 ```
 
 Every generated app must keep at least one focused unit test and one app-owned Playwright test for its primary user-visible
@@ -78,6 +79,18 @@ before asserting it; do not require controls at opposite ends of the page to occ
 | `src/modules/app/ui/routes.tsx` | User app route definitions                      |
 | `src/modules/app/resources/`    | User app Vertesia resource definitions          |
 | `src/ui/index.css`              | Tailwind CSS 4 entry with shared styles import  |
+
+## Accessibility and Languages
+
+The app targets WCAG 2.2 AA. Follow "Accessibility" and "Languages" in `README.md`. In short:
+
+- Use the components of `@vertesia/ui`; give an icon-only button an `aria-label`, and a form control a label.
+- A row or card that opens something contains a `NavLink` or a `Button`, not only an `onClick`.
+- No hard-coded text: add a key to every `src/ui/i18n/locales/*.json` and render it with `useUITranslation()`.
+- The production build fails on text left in the code, a missing translation or an accessibility error, and says
+  where. If the app is meant for one language only, set `languages: ['en']` in `src/modules/app/branding/index.ts`.
+- Add each new page to `PAGES` in `tests/a11y/accessibility.spec.ts`, and run `test:a11y` after a change of the UI.
+- Format dates and numbers with `useLocaleFormat()`, and use logical classes (`ms-2`, not `ml-2`).
 
 ## UI Directory Structure
 

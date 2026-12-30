@@ -1,4 +1,5 @@
 import { Badge } from '@vertesia/ui/core';
+import { NavLink } from '@vertesia/ui/router';
 import { memo } from 'react';
 import { InlineFilterButton } from '../../../../../../ui/shell/components/InlineFilterButton';
 import type { ContentObjectRowModel, FilterableField } from '../types';
@@ -17,7 +18,10 @@ function ContentObjectRowImpl({ row, onAddFilter, onOpen }: ContentObjectRowProp
         <tr className="cursor-pointer hover:bg-muted/50" onClick={() => onOpen(row.id)}>
             <td>
                 <div className="flex flex-col">
-                    <span className="font-medium">{row.title}</span>
+                    {/* The link is for the keyboard and to open a new tab; a click anywhere on the row does the same. */}
+                    <NavLink href={`/objects/${row.id}`} className="font-medium">
+                        {row.title}
+                    </NavLink>
                     {row.description && <span className="text-xs text-muted line-clamp-1">{row.description}</span>}
                 </div>
             </td>
