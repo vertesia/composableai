@@ -21,10 +21,10 @@ function renderEnd(outcome: AgentMessageOutcome) {
     });
 }
 
-function renderMessage(message: AgentMessage, onSendMessage?: (message: string) => void) {
+function renderMessage(message: AgentMessage, onSendMessage?: (message: string) => void, lng = 'en') {
     const router = { router: { getTopRouter: vi.fn() } } as unknown as RouterContext;
     return render(
-        <I18nProvider lng="en">
+        <I18nProvider lng={lng}>
             <UserSessionContext.Provider value={new UserSession({} as VertesiaClient)}>
                 <ReactRouterContext.Provider value={router}>
                     <MessageItem message={message} onSendMessage={onSendMessage} />
@@ -47,6 +47,32 @@ describe('the message that ends a run', () => {
         const container = renderEnd('success');
         expect(screen.getByText('Completed')).not.toBeNull();
         expect(container.querySelector('.border-s-success')).not.toBeNull();
+    });
+});
+
+describe('the approval of a tool', () => {
+    it.each([
+        ['en', 'Approve Write Artifact: quotes.md?'],
+        ['fr', 'Approuver Write Artifact : quotes.md ?'],
+    ])('is asked in the language of the interface (%s)', async (lng, question) => {
+        const message = {
+            timestamp: 1,
+            workflow_run_id: 'run-1',
+            type: AgentMessageType.REQUEST_INPUT,
+            message: 'Approve Write Artifact: quotes.md?',
+            workstream_id: 'main',
+            details: {
+                tool_approval: {
+                    tool_name: 'write_artifact',
+                    tool_title: 'Write Artifact',
+                    target: 'name:quotes.md',
+                    approval_key: 'write_artifact:name:quotes.md',
+                },
+                ux: { options: [{ id: 'deny', label: 'Deny' }] },
+            },
+        } as AgentMessage;
+        renderMessage(message, undefined, lng);
+        expect(await screen.findByText(question)).not.toBeNull();
     });
 });
 

@@ -38,12 +38,14 @@ describe('useWorkflowExecutionsFilterHandler', () => {
     it('names the statuses, with their number, and keeps the value for the API', () => {
         const status = [
             { _id: 'TIMED_OUT', count: 2 },
+            { _id: 'processing', count: 3 },
             { _id: 'SOMETHING_NEW', count: 1 },
         ];
         const { result } = renderHook(() => useWorkflowExecutionsFilterGroups({ status }));
         const group = result.current.find(({ name }) => name === 'status');
         expect(group?.options).toEqual([
             { label: 'Timed Out (2)', value: 'TIMED_OUT' },
+            { label: 'Processing (3)', value: 'processing' },
             { label: 'SOMETHING_NEW (1)', value: 'SOMETHING_NEW' },
         ]);
     });
