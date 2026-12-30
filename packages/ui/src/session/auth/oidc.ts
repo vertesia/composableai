@@ -1,5 +1,6 @@
 import { Env } from '@vertesia/ui/env';
 import { jwtDecode } from 'jwt-decode';
+import { setUiLocales } from './uiLocales';
 import { isLoopbackHostname } from './vertesiaHosts';
 
 /**
@@ -158,6 +159,7 @@ export async function startOidcSignIn(options: { loginHint?: string; returnTo?: 
     authorize.searchParams.set('code_challenge', base64url(new Uint8Array(digest)));
     authorize.searchParams.set('code_challenge_method', 'S256');
     if (options.loginHint) authorize.searchParams.set('login_hint', options.loginHint);
+    setUiLocales(authorize);
 
     sessionStorage.setItem(TRANSACTION_KEY, JSON.stringify(transaction));
     window.location.assign(authorize.toString());

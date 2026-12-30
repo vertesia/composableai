@@ -127,6 +127,8 @@ afterEach(() => {
 
 it('uses CIMD and PKCE, exchanges the callback once and restores the app deep link', async () => {
     const oauth = await setup();
+    // The language that the user chose in the app.
+    Object.assign(window, { localStorage: { getItem: () => 'fr' } });
     expect(oauth.usesAppOAuth()).toBe(true);
     void oauth.getAppOAuthToken();
     await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
@@ -137,6 +139,7 @@ it('uses CIMD and PKCE, exchanges the callback once and restores the app deep li
     expect(authorize.searchParams.get('scope')).toBe('openid profile content:read');
     expect(authorize.searchParams.get('project_id')).toBe('p');
     expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(authorize.searchParams.get('ui_locales')).toBe('fr');
     const txn = JSON.parse(storage.get('vertesia.oauth.transaction') ?? '{}');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txn.verifier));
     expect(authorize.searchParams.get('code_challenge')).toBe(Buffer.from(digest).toString('base64url'));

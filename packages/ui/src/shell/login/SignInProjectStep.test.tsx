@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ProjectSelection } from '@vertesia/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -31,6 +31,8 @@ const proceed = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Co
 async function select(name: 'Account' | 'Project', option: string) {
     fireEvent.click(dropdown(name));
     fireEvent.click(await screen.findByRole('option', { name: option }));
+    // The list gives the focus back when it is gone, which would close the next one.
+    await waitFor(() => expect(document.activeElement).toBe(dropdown(name)));
 }
 
 describe('SignInProjectStep', () => {
