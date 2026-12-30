@@ -1,31 +1,43 @@
-import { act, waitFor } from '@testing-library/react';
-import { useEffect } from 'react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useEffect, useMemo } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 
 const A4 = 210 / 297;
+const reported: { onLayoutChange?: (layout: PdfPageLayout) => void } = {};
 
-// Reports its item height from its props after each render, as the real list does once the PDF has loaded (by
-// then the slider has measured its width).
+// Reports its layout from its props after each render, as the real list does once the PDF has loaded (by then the slider
+// has measured its width).
 vi.mock('./PdfPageRenderer', () => ({
     PdfThumbnailList: ({
         thumbnailWidth,
+        pageCount,
+        rotation,
         calculateItemHeight,
-        onItemHeightChange,
+        onLayoutChange,
     }: {
         thumbnailWidth?: number;
+        pageCount: number;
+        rotation: number;
         calculateItemHeight: (placeholderHeight: number) => number;
-        onItemHeightChange: (height: number) => void;
+        onLayoutChange: (layout: PdfPageLayout) => void;
     }) => {
-        const itemHeight = thumbnailWidth ? calculateItemHeight(Math.round(thumbnailWidth / A4)) : 0;
+        const layout = useMemo(() => {
+            if (!thumbnailWidth) return undefined;
+            const ratio = rotation % 180 === 0 ? A4 : 1 / A4;
+            const height = calculateItemHeight(Math.round(thumbnailWidth / ratio));
+            return createPageLayout(Array.from({ length: pageCount }, () => height));
+        }, [thumbnailWidth, pageCount, rotation, calculateItemHeight]);
         useEffect(() => {
-            if (itemHeight) onItemHeightChange(itemHeight);
-        }, [itemHeight, onItemHeightChange]);
+            if (layout) onLayoutChange(layout);
+            reported.onLayoutChange = onLayoutChange;
+        }, [layout, onLayoutChange]);
         return null;
     },
 }));
 
 import { PdfPageSlider } from './PdfPageSlider';
+import { createPageLayout, type PdfPageLayout } from './pageLayout';
 
 describe('PdfPageSlider', () => {
     const originalScrollTo = Element.prototype.scrollTo;
@@ -62,8 +74,8 @@ describe('PdfPageSlider', () => {
     it('keeps the current page in view when compact mode changes', async () => {
         const props = { pdfUrl: 'blob:contract', pageCount: 40, currentPage: 20, onChange: vi.fn() };
         const view = renderWithProviders(<PdfPageSlider {...props} compact />);
-        // Compact: width 336 - 36 = 300, page height round(300 / A4) = 424, plus 28 of padding and label.
-        await waitFor(() => expect(scrollTop).toBe(19 * (424 + 28)));
+        // Compact: width 336 - 36 = 300, page height round(300 / A4) = 424, plus 34 of padding, border, label and gap.
+        await waitFor(() => expect(scrollTop).toBe(19 * (424 + 34)));
 
         // Fullscreen: the container grows and the padding changes in the same step.
         containerWidth = 1036;
@@ -71,8 +83,33 @@ describe('PdfPageSlider', () => {
             view.rerender(<PdfPageSlider {...props} compact={false} />);
         });
 
-        // Width 1000, page height round(1000 / A4) = 1414, plus 48 of padding and label.
-        await waitFor(() => expect(scrollTop).toBe(19 * (1414 + 48)));
+        // Width 1000, page height round(1000 / A4) = 1414, plus 52 of padding, border, label and gap.
+        await waitFor(() => expect(scrollTop).toBe(19 * (1414 + 52)));
         expect(props.onChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps the current page in view when the pages are turned', async () => {
+        const props = { pdfUrl: 'blob:contract', pageCount: 40, currentPage: 20, onChange: vi.fn() };
+        renderWithProviders(<PdfPageSlider {...props} compact />);
+        await waitFor(() => expect(scrollTop).toBe(19 * (424 + 34)));
+        scrollTop += 100;
+
+        fireEvent.click(screen.getByRole('button', { name: 'Rotate' }));
+
+        // The same width, 300, and a page height of round(300 * A4) = 212.
+        await waitFor(() => expect(scrollTop).toBe(19 * (212 + 34)));
+        expect(props.onChange).not.toHaveBeenCalled();
+    });
+
+    it('stays at the same place of the same page once every page is measured', async () => {
+        const props = { pdfUrl: 'blob:contract', pageCount: 40, currentPage: 20, onChange: vi.fn() };
+        renderWithProviders(<PdfPageSlider {...props} compact />);
+        await waitFor(() => expect(scrollTop).toBe(19 * 458));
+        scrollTop += 229;
+
+        // Every page is as expected, except the first one, which is twice as high.
+        act(() => reported.onLayoutChange?.(createPageLayout([916, ...Array.from({ length: 39 }, () => 458)])));
+
+        await waitFor(() => expect(scrollTop).toBe(20 * 458 + 229));
     });
 });

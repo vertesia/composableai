@@ -925,6 +925,7 @@
     "pdf.page": "页",
     "pdf.pageOf": "第 {{pageNumber}} 页 / 共 {{totalPages}} 页",
     "pdf.previousPage": "上一页",
+    "pdf.rotate": "旋转",
     "pdf.zoomIn": "放大",
     "pdf.zoomOut": "缩小",
     "permissions.accessDenied": "您没有访问此工作区的权限。",

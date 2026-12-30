@@ -951,6 +951,7 @@
     "pdf.page": "Страница",
     "pdf.pageOf": "Страница {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "Предыдущая страница",
+    "pdf.rotate": "Повернуть",
     "pdf.zoomIn": "Увеличить",
     "pdf.zoomOut": "Уменьшить",
     "permissions.accessDenied": "У вас нет разрешения на доступ к этому рабочему пространству.",

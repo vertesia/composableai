@@ -927,6 +927,7 @@
     "pdf.page": "Página",
     "pdf.pageOf": "Página {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "Página anterior",
+    "pdf.rotate": "Girar",
     "pdf.zoomIn": "Ampliar",
     "pdf.zoomOut": "Reduzir",
     "permissions.accessDenied": "Você não tem permissão para acessar este espaço de trabalho.",

@@ -23,6 +23,7 @@
 @import "./custom-tooltips.css" layer(utilities);
 @import "./utilities.css";
 @import "./base.css";
+@import "./pdf.css";
 
 @custom-variant dark (&:is(.dark *));
 /* A short screen (a laptop): the root font size already shrinks there (base.css); `short:` tightens what takes
