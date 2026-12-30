@@ -7,7 +7,8 @@ overrides:
   "minimatch@>=3.0.0 <4.0.0": "legacy-v3"
   # GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and GHSA-3924-r96c-gp9w: no 9.x release is patched. Nothing
   # here installs minimatch 4 to 11, so the floor joins the 11.x line.
-  "minimatch@>=4.0.0 <11.0.10": "^11.0.10"
+  # GHSA-p9q2-3w37-w9wr: superlinear compile time in mergeRows, fixed in 11.0.25.
+  "minimatch@>=4.0.0 <11.0.25": "^11.0.25"
   "ajv@>=7.0.0 <8.18.0": "^8.20.0"
   "flatted@<3.4.2": "^3.4.4"
   "yaml@>=2.0.0 <2.8.3": "^2.9.1"
