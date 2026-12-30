@@ -5,6 +5,7 @@ import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer } from '@vertesia/ui/widgets';
 import { ArrowLeftIcon, ExternalLinkIcon, FileTextIcon, Loader2Icon } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
+import { getDocumentLanguage } from '../../document-viewer/documentLanguage.js';
 import { CitationDocumentView } from './CitationDocumentView.js';
 import type { DocumentCitations } from './types/document.js';
 
@@ -37,6 +38,7 @@ function DocumentPanelComponent({
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [docName, setDocName] = useState<string | null>(null);
+    const [language, setLanguage] = useState<string>();
 
     const fetchContent = useCallback(
         async (docId: string) => {
@@ -50,6 +52,7 @@ function DocumentPanelComponent({
                 setContent(textResult.text ?? null);
                 const name = obj.name;
                 setDocName(name);
+                setLanguage(getDocumentLanguage(obj));
                 if (name) onUpdateDocumentTitle?.(docId, name);
             } catch (err: unknown) {
                 const message = err instanceof Error ? err.message : t('agent.failedToLoadDocument');
@@ -112,7 +115,7 @@ function DocumentPanelComponent({
                 ) : error ? (
                     <div className="p-4 rounded-md bg-destructive/10 text-destructive text-sm">{error}</div>
                 ) : content ? (
-                    <div className="vprose prose prose-sm max-w-none">
+                    <div className="vprose prose prose-sm max-w-none" lang={language}>
                         <MarkdownRenderer artifactRunId={runId}>{content}</MarkdownRenderer>
                     </div>
                 ) : (

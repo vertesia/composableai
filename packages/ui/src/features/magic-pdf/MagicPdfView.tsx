@@ -7,11 +7,13 @@ import {
     ResizablePanel,
     ResizablePanelGroup,
     useFetch,
+    useFullscreenLayer,
 } from '@vertesia/ui/core';
 import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { X } from 'lucide-react';
-import { Component, type ErrorInfo, type ReactNode, useState } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useRef, useState } from 'react';
+import { getDocumentLanguage } from '../document-viewer/documentLanguage.js';
 import { PdfPageSlider } from '../pdf-viewer/PdfPageSlider';
 import { DownloadPopover } from './DownloadPopover';
 import { ExtractedContentView } from './ExtractedContentView';
@@ -43,7 +45,7 @@ class PdfViewErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     render() {
         if (this.state.hasError) {
             return (
-                <div className="fixed inset-0 bg-background z-50 flex items-center justify-center">
+                <div className="absolute inset-0 flex items-center justify-center">
                     <div className="flex flex-col items-center gap-4 p-8 max-w-md">
                         <ErrorBox title={i18nInstance.t('pdf.failedToLoadViewer', { ns: NAMESPACE })}>
                             {this.state.error?.message || 'An unexpected error occurred'}
@@ -66,7 +68,23 @@ interface MagicPdfViewProps {
     objectId: string;
     onClose?: () => void;
 }
-export function MagicPdfView({ objectId, onClose }: MagicPdfViewProps) {
+export function MagicPdfView(props: MagicPdfViewProps) {
+    const { t } = useUITranslation();
+    const layerRef = useRef<HTMLDivElement>(null);
+    // Without `onClose` it is the page of a route, not a dialog over one.
+    const layerProps = useFullscreenLayer(layerRef, {
+        label: t('pdf.viewer'),
+        isOpen: Boolean(props.onClose),
+        onClose: props.onClose,
+    });
+    return (
+        <div ref={layerRef} {...layerProps} className="fixed inset-0 bg-background z-50 outline-none">
+            <MagicPdfContent {...props} />
+        </div>
+    );
+}
+
+function MagicPdfContent({ objectId, onClose }: MagicPdfViewProps) {
     const { t } = useUITranslation();
     const { client } = useUserSession();
 
@@ -74,7 +92,7 @@ export function MagicPdfView({ objectId, onClose }: MagicPdfViewProps) {
 
     if (error) {
         return (
-            <div className="fixed inset-0 bg-background z-50 flex items-center justify-center">
+            <div className="flex h-full items-center justify-center">
                 <div className="flex flex-col items-center gap-4 p-8 max-w-md">
                     <ErrorBox title={t('pdf.fetchingDocumentFailed')}>{errorMessage(error)}</ErrorBox>
                     {onClose && (
@@ -89,7 +107,7 @@ export function MagicPdfView({ objectId, onClose }: MagicPdfViewProps) {
 
     if (!object) {
         return (
-            <div className="fixed inset-0 bg-background z-50 flex flex-col">
+            <div className="flex h-full flex-col">
                 {/* Header matching the main view layout */}
                 <div className="flex h-9 items-center justify-end shrink-0 bg-sidebar px-2 border-b border-sidebar-border">
                     {onClose && (
@@ -110,11 +128,9 @@ export function MagicPdfView({ objectId, onClose }: MagicPdfViewProps) {
 
     return (
         <PdfViewErrorBoundary onClose={onClose}>
-            <div className="fixed inset-0 bg-background z-50 flex items-center justify-center">
-                <MagicPdfProvider object={object}>
-                    <MagicPdfViewImpl object={object} onClose={onClose} />
-                </MagicPdfProvider>
-            </div>
+            <MagicPdfProvider object={object}>
+                <MagicPdfViewImpl object={object} onClose={onClose} />
+            </MagicPdfProvider>
         </PdfViewErrorBoundary>
     );
 }
@@ -138,6 +154,7 @@ function MagicPdfViewImpl({ object, onClose }: _MagicPdfViewProps) {
                     className="h-full"
                     currentPage={pageNumber}
                     onChange={setPageNumber}
+                    language={getDocumentLanguage(object)}
                 />
             </ResizablePanel>
             <ResizableHandle className="w-[4px] bg-border cursor-ew-resize" />
@@ -158,7 +175,11 @@ function MagicPdfViewImpl({ object, onClose }: _MagicPdfViewProps) {
                 </div>
                 {/* Content */}
                 <div className="flex-1 overflow-auto px-2">
-                    <ExtractedContentView pageNumber={pageNumber} viewType="markdown" />
+                    <ExtractedContentView
+                        pageNumber={pageNumber}
+                        viewType="markdown"
+                        language={getDocumentLanguage(object)}
+                    />
                 </div>
             </ResizablePanel>
         </ResizablePanelGroup>

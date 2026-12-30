@@ -36,7 +36,7 @@
 
     /*
      * Checkboxes, native and Radix (`Checkbox`): drawn here rather than by the browser, so every one has the
-     * same light border, slightly rounded corners, and the primary buttons' blue when checked. Size, margin
+     * same border as the other form controls, slightly rounded corners, and the primary buttons' blue when checked. Size, margin
      * and visibility stay with the utilities, which outrank this layer.
      *
      * The app's `@tailwindcss/forms` styles native boxes too, with more specific selectors: a checked box
@@ -52,7 +52,7 @@
         height: 1rem;
         margin: 0;
         padding: 0;
-        border: 1px solid color-mix(in oklab, var(--color-muted) 60%, var(--color-background));
+        border: 1px solid var(--color-input);
         border-radius: 4px;
         background-color: var(--color-background);
         background-position: center;

@@ -15,15 +15,17 @@ function LoadingSpinner({ className }: { className?: string }) {
 interface ExtractedContentViewProps {
     pageNumber: number;
     viewType: ViewType;
+    /** The language of the document. */
+    language?: string;
 }
-export function ExtractedContentView({ viewType, pageNumber }: ExtractedContentViewProps) {
+export function ExtractedContentView({ viewType, pageNumber, language }: ExtractedContentViewProps) {
     switch (viewType) {
         case 'json':
             return <JsonPageLayoutView pageNumber={pageNumber} />;
         case 'markdown':
-            return <MarkdownPageView pageNumber={pageNumber} />;
+            return <MarkdownPageView pageNumber={pageNumber} language={language} />;
         default:
-            return <MarkdownPageView pageNumber={pageNumber} />;
+            return <MarkdownPageView pageNumber={pageNumber} language={language} />;
     }
 }
 
@@ -69,8 +71,9 @@ function JsonPageLayoutView({ pageNumber }: JsonPageLayoutViewProps) {
 
 interface MarkdownPageViewProps {
     pageNumber: number;
+    language?: string;
 }
-function MarkdownPageView({ pageNumber }: MarkdownPageViewProps) {
+function MarkdownPageView({ pageNumber, language }: MarkdownPageViewProps) {
     const [content, setContent] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -107,7 +110,13 @@ function MarkdownPageView({ pageNumber }: MarkdownPageViewProps) {
 
     return (
         <div className="px-4 py-2 vprose prose prose-sm max-w-none">
-            {content ? <MarkdownRenderer>{content}</MarkdownRenderer> : <div>No markdown content available</div>}
+            {content ? (
+                <div lang={language}>
+                    <MarkdownRenderer>{content}</MarkdownRenderer>
+                </div>
+            ) : (
+                <div>No markdown content available</div>
+            )}
         </div>
     );
 }

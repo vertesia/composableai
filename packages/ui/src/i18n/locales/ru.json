@@ -383,6 +383,10 @@
     "agent.startNewConversation": "Начать новый разговор",
     "agent.startingAgent": "Запуск агента...",
     "agent.startingAgentUploading": "Запуск агента и загрузка файлов...",
+    "agent.status.failed": "Агент остановился из-за ошибки",
+    "agent.status.finished": "Агент закончил работу",
+    "agent.status.needsAnswer": "Агент ждёт ответа",
+    "agent.status.working": "Агент работает",
     "agent.stepByStepPlan": "Пошаговый план",
     "agent.stopTooltip": "Нажмите или Esc Esc для остановки",
     "agent.submitSelection": "Отправить выбор",
@@ -1569,5 +1573,9 @@
     "grounded.filterBelowThreshold_one": "Ниже {{percent}} ({{count}})",
     "grounded.filterBelowThreshold_few": "Ниже {{percent}} ({{count}})",
     "grounded.filterBelowThreshold_many": "Ниже {{percent}} ({{count}})",
-    "grounded.filterBelowThreshold_other": "Ниже {{percent}} ({{count}})"
+    "grounded.filterBelowThreshold_other": "Ниже {{percent}} ({{count}})",
+    "pdf.pageNumber": "Страница {{pageNumber}}",
+    "pdf.viewer": "Просмотр PDF",
+    "store.captions": "Субтитры",
+    "store.captionSpeaker": "Говорящий {{number}}"
 }

@@ -100,7 +100,7 @@ This package requires React 18+ and is designed to work with Tailwind CSS.
 - **`vitest-axe` suite** in `src/__tests__/a11y.test.tsx` runs axe-core over representative renders of every primitive (`pnpm test`). Catches regressions in accessible names, ARIA wiring, and DOM semantics.
 - **Color contrast regression test** in `src/__tests__/contrast.test.ts` validates the canonical foreground/background token pairs in `src/css/color.css` against WCAG 1.4.3 (≥ 4.5:1 normal text, ≥ 3:1 large text), with alpha compositing against the underlying surface for transparent tokens.
 
-Vertesia also checks the components in a browser every day. The checks are not a gate of this package. They run in Chromium, in light and dark mode and in Arabic: axe with the WCAG 2.2 A and AA rules, that the Tab key reaches each control, shows where it is and does not get trapped, that nothing is cut off at a width of 320 pixels, and the keyboard use of the main widgets.
+Vertesia also checks the components in a browser every day. The checks are not a gate of this package. They run in Chromium, in light and dark mode and in Arabic: axe with the WCAG 2.2 A and AA rules, that the focus shows at each stop of the Tab key and does not get trapped, that nothing is cut off at a width of 320 pixels, and the keyboard use of the main widgets.
 
 An app runs the same kind of checks on its own pages: `createAppChecksPlugin` (`@vertesia/ui/checks/vite`) stops its production build, and `findAccessibilityProblems` (`@vertesia/ui/checks/playwright`) checks a page that is open in a Playwright test. The plugin template uses both.
 
