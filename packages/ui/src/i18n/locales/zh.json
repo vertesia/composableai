@@ -793,6 +793,7 @@
     "intakePolicy.toast.updateFailed": "无法更新采集策略",
     "intakePolicy.toast.updated": "采集策略已更新",
     "intakePolicy.toast.valid": "有效的采集策略",
+    "layout.loading": "正在加载",
     "language.label": "语言",
     "language.placeholder": "选择语言",
     "layout.aboutThisPage": "关于此页面",

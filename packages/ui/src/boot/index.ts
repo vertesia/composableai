@@ -1,5 +1,11 @@
-import { isRTL, LANGUAGE_STORAGE_KEY, SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n/rtl.js';
-import { vertesiaBranding } from './branding.js';
+import {
+    isRTL,
+    LANGUAGE_STORAGE_KEY,
+    resolveLanguage,
+    SUPPORTED_LANGUAGES,
+    type SupportedLanguage,
+} from '../i18n/rtl.js';
+import { type BrandCopy, vertesiaBranding } from './branding.js';
 import { LOADING_ICON_SIZE, LOADING_INDICATOR_STYLES } from './loading.js';
 import { BOOT_TEXT, type BootText } from './text.js';
 
@@ -10,12 +16,18 @@ export interface BootScreenOptions {
     slowLoadingLabel?: string;
     reloadLabel?: string;
     loadingLabel?: string;
+    /** Labels for one language, in place of the ones above. */
+    labelsByLanguage?: Partial<Record<SupportedLanguage, Pick<BrandCopy, 'loading' | 'slowLoading' | 'reload'>>>;
     /**
      * Language of the boot copy. `'auto'` (the default) resolves it the way `LanguageProvider` does:
      * the saved choice, then the browser language, then English. Pin a language when the app's
      * React tree pins one, so the boot screen and the app agree.
      */
     language?: SupportedLanguage | 'auto';
+    /** The languages of the app, as `LanguageProvider` has them. Every supported language by default. */
+    languages?: readonly SupportedLanguage[];
+    /** Also set the language and direction of the page, before the app loads. Off by default. */
+    setDocumentLanguage?: boolean;
     autoStart?: boolean;
     /** Trusted, app-authored HTML inside the loading container. Never pass user content. */
     html?: string;
@@ -120,28 +132,31 @@ function normalizedOptions(options: BootScreenOptions) {
         storageKey: options.storageKey ?? DEFAULT_STORAGE_KEY,
         iconSrc: options.iconSrc ?? DEFAULT_ICON_SRC,
         language: options.language ?? 'auto',
+        languages: options.languages?.length ? options.languages : SUPPORTED_LANGUAGES,
         autoStart: options.autoStart ?? true,
     };
 }
 
-/** An app-supplied label wins in every language. */
+/** An app-supplied label wins: the one for this language, else the one for every language. */
 function bootText(options: BootScreenOptions, language: SupportedLanguage): BootText {
+    const labels = options.labelsByLanguage?.[language];
     return {
-        loading: options.loadingLabel ?? BOOT_TEXT[language].loading,
-        slowLoading: options.slowLoadingLabel ?? BOOT_TEXT[language].slowLoading,
-        reload: options.reloadLabel ?? BOOT_TEXT[language].reload,
+        loading: labels?.loading ?? options.loadingLabel ?? BOOT_TEXT[language].loading,
+        slowLoading: labels?.slowLoading ?? options.slowLoadingLabel ?? BOOT_TEXT[language].slowLoading,
+        reload: labels?.reload ?? options.reloadLabel ?? BOOT_TEXT[language].reload,
     };
 }
 
-/** The copy of every language the runtime may pick: only the pinned one, or all of them. */
+/** The copy of every language the runtime may pick: only the pinned one, or those of the app. */
 function bootTexts(options: BootScreenOptions): Partial<Record<SupportedLanguage, BootText>> {
-    const languages = options.language && options.language !== 'auto' ? [options.language] : SUPPORTED_LANGUAGES;
+    const { language: chosen, languages: offered } = normalizedOptions(options);
+    const languages = chosen === 'auto' ? offered : [chosen];
     return Object.fromEntries(languages.map((language) => [language, bootText(options, language)]));
 }
 
 /**
  * Default markup shared by Studio and configurable applications. It carries the copy of the pinned
- * language (English under `'auto'`); `data-boot-text` and `data-boot-alt` let the runtime swap in
+ * language (the fallback one under `'auto'`); `data-boot-text` and `data-boot-alt` let the runtime swap in
  * the language it resolves at page load. Custom `html` may use the same attributes.
  */
 export function renderDefaultBootContent(options: BootScreenOptions = {}): string {
@@ -150,8 +165,8 @@ export function renderDefaultBootContent(options: BootScreenOptions = {}): strin
             /[&<>"']/g,
             (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char,
         );
-    const { iconSrc, language } = normalizedOptions(options);
-    const text = bootText(options, language === 'auto' ? 'en' : language);
+    const { iconSrc, language, languages } = normalizedOptions(options);
+    const text = bootText(options, language === 'auto' ? resolveLanguage(undefined, languages) : language);
     const icon = (src: string, className = '') =>
         `<img class="vboot-spinner vertesia-loading-icon vertesia-loading-motion ${className}" width="${LOADING_ICON_SIZE}" height="${LOADING_ICON_SIZE}" src="${escapeMarkup(src)}" alt="${escapeMarkup(text.loading)}" data-boot-alt="loading" />`;
     return `<div class="vboot-overlay" role="status" aria-live="polite">${options.darkIconSrc ? icon(iconSrc, 'vboot-icon-light') + icon(options.darkIconSrc, 'vboot-icon-dark') : icon(iconSrc)}
@@ -161,7 +176,7 @@ export function renderDefaultBootContent(options: BootScreenOptions = {}): strin
 }
 
 export function renderBootScreenRuntime(options: BootScreenOptions = {}): string {
-    const { storageKey, html, language } = normalizedOptions(options);
+    const { storageKey, html, language, languages, setDocumentLanguage } = normalizedOptions(options);
     const defaultHtml = renderDefaultBootContent(options);
     return `(() => {
   const storageKey = ${inlineJson(storageKey)};
@@ -170,11 +185,12 @@ export function renderBootScreenRuntime(options: BootScreenOptions = {}): string
   const bootText = ${inlineJson(bootTexts(options))};
   // Mirrors resolveLanguage and LanguageProvider's initial read (i18n/rtl.ts, i18n/LanguageProvider.tsx).
   const hasText = (code) => Object.prototype.hasOwnProperty.call(bootText, code);
+  const fallback = ${inlineJson(resolveLanguage(undefined, languages))};
   const resolveLanguage = (raw) => {
-    if (!raw) return 'en';
+    if (!raw) return fallback;
     if (hasText(raw)) return raw;
     const base = String(raw).split('-')[0];
-    return hasText(base) ? base : 'en';
+    return hasText(base) ? base : fallback;
   };
   const language = (() => {
     const pinned = ${inlineJson(language)};
@@ -188,6 +204,10 @@ export function renderBootScreenRuntime(options: BootScreenOptions = {}): string
     return resolveLanguage(window.navigator && window.navigator.language);
   })();
   const direction = ${inlineJson(SUPPORTED_LANGUAGES.filter((code) => isRTL(code)))}.includes(language) ? 'rtl' : 'ltr';
+  if (${inlineJson(setDocumentLanguage ?? false)}) {
+    document.documentElement.lang = language;
+    document.documentElement.dir = direction;
+  }
   const localize = (container) => {
     const text = bootText[language];
     container.querySelectorAll('[data-boot-text]').forEach((node) => {

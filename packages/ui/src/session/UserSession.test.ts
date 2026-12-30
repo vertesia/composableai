@@ -2,6 +2,7 @@ import type { VertesiaClient } from '@vertesia/client';
 import { type AuthTokenPayload, PrincipalType } from '@vertesia/common';
 import { Env } from '@vertesia/ui/env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LANGUAGE_STORAGE_KEY } from '../i18n/rtl.js';
 import * as composable from './auth/composable';
 import * as domainRouting from './auth/domainRouting';
 import {
@@ -293,11 +294,27 @@ describe('UserSession when the user of the page changes', () => {
         vi.spyOn(domainRouting, 'shouldRedirectToCentralAuth').mockReturnValue(true);
         vi.spyOn(domainRouting, 'centralAuthUrl').mockReturnValue('https://auth.example.com');
         const { session, location } = sessionAt(projectPicker);
+        vi.stubGlobal('localStorage', { getItem: (key: string) => (key === LANGUAGE_STORAGE_KEY ? 'fr' : null) });
 
         session.logout();
         const target = new URL(location.replace.mock.lastCall?.[0]);
         expect(target.pathname).toBe('/logout');
+        expect(target.searchParams.get('ui_locales')).toBe('fr');
         expect(target.searchParams.get('redirect_uri')).toBe(expected);
+    });
+
+    it('asks the central sign-out page for the chosen language after an app sign-in', async () => {
+        vi.spyOn(domainRouting, 'centralAuthUrl').mockReturnValue('https://auth.example.com');
+        vi.spyOn(oauth, 'revokeAppOAuthSession').mockResolvedValue(undefined);
+        const { session, location } = sessionAt(false);
+        await session.login(encodeToken(projectToken), { loadOnboardingStatus: false, authMethod: 'oauth' });
+        vi.stubGlobal('localStorage', { getItem: (key: string) => (key === LANGUAGE_STORAGE_KEY ? 'fr' : null) });
+
+        session.logout();
+        await vi.waitFor(() => expect(location.replace).toHaveBeenCalledOnce());
+        const target = new URL(location.replace.mock.lastCall?.[0]);
+        expect(target.pathname).toBe('/logout');
+        expect(target.searchParams.get('ui_locales')).toBe('fr');
     });
 
     it("reloads for another user without the previous user's project", async () => {

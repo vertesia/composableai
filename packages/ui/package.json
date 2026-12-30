@@ -11,6 +11,7 @@
     "files": [
         "lib",
         "src",
+        "biome-a11y.json",
         "!src/**/*.test.*",
         "!src/**/__tests__",
         "tsconfig.dist.json",
@@ -31,9 +32,7 @@
         "build": "pnpm run clean:lib && tsc --checkers 1 -p tsconfig.json && pnpm exec rolldown -c rolldown.config.js",
         "lint": "biome lint src && pnpm run check",
         "lint:fix": "biome lint --write src",
-        "check": "pnpm run check:locales && pnpm run check:rtl-classes",
-        "check:locales": "node scripts/check-locales.mjs",
-        "check:rtl-classes": "node scripts/check-rtl-classes.mjs --mode=strict",
+        "check": "node scripts/check-source.mjs",
         "test": "pnpm run check && vitest run",
         "test:watch": "vitest",
         "typecheck:test": "tsc --checkers 1 -p tsconfig.test.json --noEmit"
@@ -113,6 +112,14 @@
         "vega": "^6.4.2",
         "vega-embed": "^7.5.0",
         "vega-lite": "^6.5.0"
+    },
+    "peerDependencies": {
+        "axe-core": "^4.5.0"
+    },
+    "peerDependenciesMeta": {
+        "axe-core": {
+            "optional": true
+        }
     },
     "devDependencies": {
         "@testing-library/react": "^16.3.3",
@@ -200,6 +207,15 @@
             "types": "./lib/boot/vite.d.ts",
             "default": "./lib/boot/vite.js"
         },
+        "./checks/playwright": {
+            "types": "./lib/checks/playwright.d.ts",
+            "default": "./lib/checks/playwright.js"
+        },
+        "./checks/vite": {
+            "types": "./lib/checks/vite.d.ts",
+            "default": "./lib/checks/vite.js"
+        },
+        "./biome-a11y": "./biome-a11y.json",
         "./chart-frame": {
             "types": "./lib/chart-frame/index.d.ts",
             "default": "./lib/vertesia-ui-chart-frame.js"

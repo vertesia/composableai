@@ -13,6 +13,7 @@ const STORAGE_KEY = 'vertesia-ui-language';
 
 type LanguageSnapshot = {
     language: SupportedLanguage;
+    languages: readonly SupportedLanguage[];
     preferredLanguage: SupportedLanguage;
     isRTL: boolean;
     setLanguage: (next: SupportedLanguage) => void;
@@ -237,5 +238,42 @@ describe('LanguageProvider', () => {
         );
         expect(snap.language).toBe('ko');
         expect(snap.preferredLanguage).toBe('ko');
+    });
+
+    it('renders one of the languages of the app, and keeps the one the user prefers', () => {
+        localStorage.setItem(STORAGE_KEY, 'ja');
+        let snap!: LanguageSnapshot;
+        function Probe() {
+            snap = useLanguage();
+            return null;
+        }
+        mount(
+            <LanguageProvider languages={['en', 'fr']}>
+                <Probe />
+            </LanguageProvider>,
+        );
+        expect(snap.language).toBe('en');
+        expect(snap.languages).toEqual(['en', 'fr']);
+        expect(snap.preferredLanguage).toBe('ja');
+        expect(document.documentElement.lang).toBe('en');
+
+        void act(() => {
+            snap.setLanguage('fr');
+        });
+        expect(snap.language).toBe('fr');
+    });
+
+    it('offers only the pinned language', () => {
+        let snap!: LanguageSnapshot;
+        function Probe() {
+            snap = useLanguage();
+            return null;
+        }
+        mount(
+            <LanguageProvider language="en">
+                <Probe />
+            </LanguageProvider>,
+        );
+        expect(snap.languages).toEqual(['en']);
     });
 });

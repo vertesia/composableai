@@ -26,6 +26,7 @@
     "api/**/*.ts",
     "vite.config.ts",
     "playwright.config.ts",
-    "tests/e2e/**/*.ts"
+    "playwright.a11y.config.ts",
+    "tests/**/*.ts"
   ]
 }

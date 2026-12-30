@@ -1,12 +1,15 @@
 import { Button, Spinner } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate, useParams } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { usePageTitle } from '../../../../ui/usePageTitle';
 import { GUIDE_SUMMARIZER_INTERACTION } from '../constants';
 import { type GuideObject, type GuideSummaryResult, statusClass } from './content-types';
 
 export function GuideDetailPage() {
+    const { t } = useUITranslation();
     const { client } = useUserSession();
     const navigate = useNavigate();
     const params = useParams() as { id?: string };
@@ -59,23 +62,25 @@ export function GuideDetailPage() {
         }
     };
 
+    usePageTitle(guide?.properties.title ?? t('content.library.title'));
+
     if (isLoading) {
         return (
-            <main className="flex h-full items-center justify-center">
+            <div className="flex h-full items-center justify-center">
                 <Spinner />
-            </main>
+            </div>
         );
     }
 
     if (!guide) {
-        return <main className="p-6 text-destructive">{error ?? 'Guide not found.'}</main>;
+        return <div className="p-6 text-destructive">{error ?? t('content.guide.notFound')}</div>;
     }
 
     return (
-        <main className="min-h-0 overflow-auto p-6">
+        <div className="min-h-0 overflow-auto p-6">
             <Button variant="ghost" size="sm" onClick={() => navigate('/content/library')}>
-                <ArrowLeft className="me-2 size-4" />
-                Library
+                <ArrowLeft className="me-2 size-4 rtl:rotate-180" />
+                {t('content.library.title')}
             </Button>
 
             <section className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -87,7 +92,7 @@ export function GuideDetailPage() {
                                     guide.properties.status,
                                 )}`}
                             >
-                                {guide.properties.status}
+                                {t(`content.status.${guide.properties.status}`)}
                             </span>
                             <span className="text-sm text-muted">{guide.properties.category}</span>
                         </div>
@@ -101,27 +106,31 @@ export function GuideDetailPage() {
 
                 <aside className="space-y-4">
                     <div className="rounded-md border border-border bg-card p-4">
-                        <h2 className="text-sm font-semibold">Metadata</h2>
+                        <h2 className="text-sm font-semibold">{t('content.guide.metadata')}</h2>
                         <dl className="mt-3 grid grid-cols-[110px_1fr] gap-2 text-sm">
-                            <dt className="text-muted">Owner</dt>
+                            <dt className="text-muted">{t('content.owner')}</dt>
                             <dd>{guide.properties.owner}</dd>
-                            <dt className="text-muted">Audience</dt>
+                            <dt className="text-muted">{t('content.guide.audience')}</dt>
                             <dd>{guide.properties.audience}</dd>
-                            <dt className="text-muted">Location</dt>
+                            <dt className="text-muted">{t('content.location')}</dt>
                             <dd>{guide.properties.location_slug}</dd>
-                            <dt className="text-muted">Slug</dt>
+                            <dt className="text-muted">{t('content.guide.slug')}</dt>
                             <dd>{guide.properties.slug}</dd>
                         </dl>
                     </div>
                     <div className="rounded-md border border-border bg-card p-4">
                         <div className="flex items-center justify-between gap-3">
-                            <h2 className="text-sm font-semibold">AI Summary</h2>
+                            <h2 className="text-sm font-semibold">{t('content.guide.summary')}</h2>
                             <Button size="sm" onClick={() => void summarize()} disabled={isSummarizing}>
                                 <Sparkles className="me-2 size-4" />
-                                Run
+                                {t('content.guide.summarize')}
                             </Button>
                         </div>
-                        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+                        {error && (
+                            <p role="alert" className="mt-3 text-sm text-destructive">
+                                {error}
+                            </p>
+                        )}
                         {summary ? (
                             <div className="mt-3 space-y-3 text-sm">
                                 <p>{summary.summary}</p>
@@ -130,14 +139,18 @@ export function GuideDetailPage() {
                                         <li key={bullet}>{bullet}</li>
                                     ))}
                                 </ul>
-                                <p className="text-muted">Recommended: {summary.recommended_status}</p>
+                                <p className="text-muted">
+                                    {t('content.guide.recommended', {
+                                        status: t(`content.status.${summary.recommended_status}`),
+                                    })}
+                                </p>
                             </div>
                         ) : (
-                            <p className="mt-3 text-sm text-muted">Run the packaged guide summarizer interaction.</p>
+                            <p className="mt-3 text-sm text-muted">{t('content.guide.summaryHint')}</p>
                         )}
                     </div>
                 </aside>
             </section>
-        </main>
+        </div>
     );
 }

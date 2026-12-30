@@ -73,7 +73,8 @@ export default function SignInTenantStep({
                     onClick={onProviderClicked}
                     onPasswordRequired={() => onPasswordRequired(email)}
                 />
-                <SignInStepButton variant="ghost" onClick={onBack}>
+                {/* A long name takes more than one line. */}
+                <SignInStepButton variant="ghost" className="!h-auto min-h-9 !whitespace-normal" onClick={onBack}>
                     {t('auth.tenant.notPartOf', { name: tenantName })}
                 </SignInStepButton>
             </div>

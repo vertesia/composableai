@@ -12,13 +12,13 @@ export type PluginRoute = Route & {
 export const routes: PluginRoute[] = [
     {
         path: '/content',
-        label: 'Content',
+        label: 'content.nav.content',
         icon: HomeIcon,
         LazyComponent: () => import('./pages/HomePage').then((m) => ({ default: m.HomePage })),
     },
     {
         path: '/content/library',
-        label: 'Library',
+        label: 'content.nav.library',
         icon: BookOpen,
         LazyComponent: () => import('./pages/LibraryPage').then((m) => ({ default: m.LibraryPage })),
     },
@@ -29,19 +29,19 @@ export const routes: PluginRoute[] = [
     },
     {
         path: '/content/reviews',
-        label: 'Reviews',
+        label: 'content.nav.reviews',
         icon: CheckSquare,
         LazyComponent: () => import('./pages/ReviewQueuePage').then((m) => ({ default: m.ReviewQueuePage })),
     },
     {
         path: '/content/ideas',
-        label: 'Ideas',
+        label: 'content.nav.ideas',
         icon: Lightbulb,
         LazyComponent: () => import('./pages/IdeasPage').then((m) => ({ default: m.IdeasPage })),
     },
     {
         path: '/content/process',
-        label: 'Process',
+        label: 'content.nav.process',
         icon: GitBranch,
         LazyComponent: () => import('./pages/ProcessPage').then((m) => ({ default: m.ProcessPage })),
     },

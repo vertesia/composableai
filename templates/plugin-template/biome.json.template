@@ -1,5 +1,6 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
+  "extends": ["@vertesia/ui/biome-a11y"],
   "vcs": {
     "enabled": true,
     "clientKind": "git"
@@ -43,25 +44,6 @@
             "allowConstantExport": true
           }
         }
-      },
-      "a11y": {
-        "useAltText": "error",
-        "useAriaPropsForRole": "error",
-        "useValidAriaProps": "error",
-        "useValidAriaValues": "error",
-        "useHeadingContent": "error",
-        "useHtmlLang": "error",
-        "useIframeTitle": "error",
-        "noPositiveTabindex": "error",
-        "useAnchorContent": "error",
-        "useButtonType": "error",
-        "useFocusableInteractive": "error",
-        "useSemanticElements": "error",
-        "useKeyWithClickEvents": "error",
-        "useKeyWithMouseEvents": "error",
-        "noStaticElementInteractions": "error",
-        "useAriaActivedescendantWithTabindex": "error",
-        "noLabelWithoutControl": "error"
       }
     }
   },

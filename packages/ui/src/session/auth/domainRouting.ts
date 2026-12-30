@@ -8,6 +8,7 @@ import { gatewayLoginUrl, usesGatewaySession } from './gateway';
 import { stashInviteLinkSecret } from './inviteLink';
 import { getAppOAuthToken, usesAppOAuth } from './oauth';
 import { usesOidcSignIn } from './oidc';
+import { setUiLocales } from './uiLocales';
 
 declare global {
     interface Window {
@@ -107,6 +108,7 @@ export function buildCentralAuthRedirectUrl(
     url.searchParams.set('sts', stsUrl);
     url.searchParams.set('redirect_uri', selectedReturnUrl.toString());
     url.searchParams.set('state', state);
+    setUiLocales(url);
     return url;
 }
 

@@ -793,6 +793,7 @@
     "intakePolicy.toast.updateFailed": "取り込みポリシーを更新できませんでした",
     "intakePolicy.toast.updated": "取り込みポリシーを更新しました",
     "intakePolicy.toast.valid": "有効な取り込みポリシー",
+    "layout.loading": "読み込み中",
     "language.label": "言語",
     "language.placeholder": "言語を選択",
     "layout.aboutThisPage": "このページについて",

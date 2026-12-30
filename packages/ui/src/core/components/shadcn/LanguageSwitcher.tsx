@@ -4,7 +4,7 @@
 // module (including LanguageProviderContext) into vertesia-ui-core.js,
 // creating a private context separate from the one the shell mounts.
 // setLanguage would then no-op.
-import { SUPPORTED_LANGUAGES, type SupportedLanguage, useLanguage, useUITranslation } from '@vertesia/ui/i18n';
+import { type SupportedLanguage, useLanguage, useUITranslation } from '@vertesia/ui/i18n';
 import { SelectBox } from './selectBox';
 
 /**
@@ -34,10 +34,13 @@ interface LanguageSwitcherProps {
     className?: string;
 }
 
+/** Lets the user choose among the languages of the app (`LanguageProvider`). Renders nothing when there is only one. */
 export function LanguageSwitcher({ label, className }: LanguageSwitcherProps = {}) {
-    const { language, setLanguage } = useLanguage();
+    const { language, languages, setLanguage } = useLanguage();
     const { t } = useUITranslation();
     const resolvedLabel = label === false ? false : (label ?? t('language.label'));
+
+    if (languages.length < 2) return null;
 
     return (
         <div
@@ -47,7 +50,7 @@ export function LanguageSwitcher({ label, className }: LanguageSwitcherProps = {
         >
             {resolvedLabel && <p className="text-sm font-semibold">{resolvedLabel}</p>}
             <SelectBox<SupportedLanguage>
-                options={SUPPORTED_LANGUAGES as readonly SupportedLanguage[] as SupportedLanguage[]}
+                options={[...languages]}
                 value={language}
                 onChange={(next) => setLanguage(next)}
                 optionLabel={(option) => ENDONYMS[option]}
