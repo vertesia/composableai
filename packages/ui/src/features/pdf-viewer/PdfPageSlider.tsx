@@ -14,6 +14,11 @@ import {
     useState,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { AnnotationLayer } from './annotations/AnnotationLayer.js';
+import { AnnotationList } from './annotations/AnnotationList.js';
+import { AnnotationToolbar } from './annotations/AnnotationToolbar.js';
+import type { PdfAnnotations } from './annotations/types.js';
+import { useAnnotationEditor } from './annotations/useAnnotationEditor.js';
 import { PdfThumbnailList } from './PdfPageRenderer';
 import type { PdfPageLayout, PdfViewRotation } from './pageLayout';
 
@@ -51,6 +56,8 @@ interface PdfPageSliderProps {
      * `pointer-events-auto`.
      */
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
+    /** The annotations of the document, with the tools to change them. */
+    annotations?: PdfAnnotations;
     /** The language of the document, as a BCP 47 tag, for screen readers. */
     language?: string;
 }
@@ -83,11 +90,13 @@ export function PdfPageSlider({
     compact = false,
     headerExtra,
     renderPageOverlay,
+    annotations,
     language,
 }: PdfPageSliderProps) {
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const editor = useAnnotationEditor(annotations, ref, scrollContainerRef);
     const [baseWidth, setBaseWidth] = useState<number | undefined>(undefined);
     const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
     const [rotation, setRotation] = useState<PdfViewRotation>(0);
@@ -337,102 +346,140 @@ export function PdfPageSlider({
                     <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
                 </div>
             </div>
-            <div
-                ref={scrollContainerRef}
-                className={clsx(
-                    'flex flex-col items-center-safe flex-1 overflow-y-auto px-2 [overflow-anchor:none]',
-                    compact ? 'gap-1' : 'gap-2',
-                )}
-            >
-                <PdfThumbnailList
-                    pdfUrl={pdfUrl}
-                    urlLoading={pdfUrlLoading}
-                    pageCount={pageCount}
-                    currentPage={currentPage}
-                    thumbnailWidth={thumbnailWidth}
-                    onPageSelect={onChange}
-                    onPageCountChange={onPageCountChange}
-                    onLoadError={onLoadError}
-                    scrollContainerRef={scrollContainerRef}
-                    onLayoutChange={handleLayoutChange}
-                    calculateItemHeight={calculateItemHeight}
-                    rotation={rotation}
-                    renderThumbnail={({ pageNumber, isSelected, pageElement, pageHeight, onSelect }) => (
-                        // biome-ignore lint/a11y/useSemanticElements: a page is a group of content, not of form fields
-                        <div
-                            key={pageNumber}
-                            role="group"
-                            tabIndex={-1}
-                            aria-label={t('pdf.pageNumber', { pageNumber })}
+            {annotations && <AnnotationToolbar editor={editor} />}
+            <div className={clsx('flex min-h-0 flex-1 flex-col', annotations && '@container')}>
+                <div className="flex min-h-0 flex-1 flex-col @2xl:flex-row">
+                    {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
+                    {annotations && (editor.isListOpen || editor.isWriting) && (
+                        <AnnotationList
+                            editor={editor}
+                            onShowPage={(page) => {
+                                // Scrolled to right here: the annotation is brought into view next.
+                                prevPageRef.current = page;
+                                onChange(page);
+                                scrollToPage(page);
+                            }}
                             className={clsx(
-                                'hover:bg-muted rounded-md w-full outline-none',
-                                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                                compact ? 'p-1' : 'p-2',
+                                'order-last max-h-1/2 shrink-0 border-t border-border @2xl:max-h-none @2xl:w-72 @2xl:border-s @2xl:border-t-0',
+                                !editor.isListOpen && 'hidden',
                             )}
-                        >
-                            {/* Above the page: the keyboard reaches it where the page starts, whatever the height of the page */}
-                            <Center
-                                className={clsx(
-                                    'text-muted font-semibold',
-                                    compact ? 'text-xs pb-0.5' : 'text-sm pb-1',
-                                )}
-                            >
-                                <Button
-                                    variant="unstyled"
-                                    size="none"
-                                    aria-current={isSelected ? 'page' : undefined}
+                        />
+                    )}
+                    <div
+                        ref={scrollContainerRef}
+                        className={clsx(
+                            'flex flex-col items-center-safe flex-1 overflow-y-auto px-2 [overflow-anchor:none]',
+                            compact ? 'gap-1' : 'gap-2',
+                        )}
+                    >
+                        <PdfThumbnailList
+                            pdfUrl={pdfUrl}
+                            urlLoading={pdfUrlLoading}
+                            pageCount={pageCount}
+                            currentPage={currentPage}
+                            thumbnailWidth={thumbnailWidth}
+                            onPageSelect={onChange}
+                            onPageCountChange={onPageCountChange}
+                            onLoadError={onLoadError}
+                            scrollContainerRef={scrollContainerRef}
+                            onLayoutChange={handleLayoutChange}
+                            calculateItemHeight={calculateItemHeight}
+                            rotation={rotation}
+                            renderThumbnail={({
+                                pageNumber,
+                                isSelected,
+                                pageElement,
+                                pageHeight,
+                                geometry,
+                                onSelect,
+                            }) => (
+                                // biome-ignore lint/a11y/useSemanticElements: a page is a group of content, not of form fields
+                                <div
+                                    key={pageNumber}
+                                    role="group"
+                                    tabIndex={-1}
                                     aria-label={t('pdf.pageNumber', { pageNumber })}
-                                    className="min-w-6 text-inherit [font-size:inherit] [font-weight:inherit]"
-                                    onClick={(event) => {
-                                        onSelect();
-                                        // The page comes to the top, also when it is the current one.
-                                        scrollToPage(pageNumber);
-                                        event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
-                                    }}
+                                    className={clsx(
+                                        'hover:bg-muted rounded-md w-full outline-none',
+                                        'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                                        compact ? 'p-1' : 'p-2',
+                                    )}
                                 >
-                                    {pageNumber}
-                                </Button>
-                            </Center>
-                            {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the button with the page number does the same */}
-                            {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
-                            <div
-                                className={clsx(
-                                    'relative w-fit border-[2px] overflow-hidden',
-                                    'cursor-pointer',
-                                    isSelected ? 'border-primary' : 'border-border',
-                                )}
-                                onPointerDown={(event) => {
-                                    pressedAt.current = { x: event.clientX, y: event.clientY };
-                                }}
-                                onClick={(event) => {
-                                    // The end of a selection of text is a click too.
-                                    const { x, y } = pressedAt.current;
-                                    const distance = Math.hypot(event.clientX - x, event.clientY - y);
-                                    if (distance > MAX_CLICK_DISTANCE) return;
-                                    // The page is in view: it stays there, for a second click that selects a word.
-                                    prevPageRef.current = pageNumber;
-                                    cancelReport();
-                                    selectedPageRef.current = pageNumber;
-                                    topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
-                                    onSelect();
-                                }}
-                            >
-                                <div lang={language}>{pageElement}</div>
-                                {thumbnailWidth !== undefined && (
-                                    <div
-                                        className="pointer-events-none absolute inset-0"
-                                        style={overlayStyle(rotation, thumbnailWidth, pageHeight)}
+                                    {/* Above the page: the keyboard reaches it where the page starts, whatever the height of the page */}
+                                    <Center
+                                        className={clsx(
+                                            'text-muted font-semibold',
+                                            compact ? 'text-xs pb-0.5' : 'text-sm pb-1',
+                                        )}
                                     >
-                                        {renderPageOverlay?.(
-                                            pageNumber,
-                                            rotation % 180 === 0 ? thumbnailWidth : pageHeight,
+                                        <Button
+                                            variant="unstyled"
+                                            size="none"
+                                            aria-current={isSelected ? 'page' : undefined}
+                                            aria-label={t('pdf.pageNumber', { pageNumber })}
+                                            className="min-w-6 text-inherit [font-size:inherit] [font-weight:inherit]"
+                                            onClick={(event) => {
+                                                onSelect();
+                                                // The page comes to the top, also when it is the current one.
+                                                scrollToPage(pageNumber);
+                                                event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
+                                            }}
+                                        >
+                                            {pageNumber}
+                                        </Button>
+                                    </Center>
+                                    {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the button with the page number does the same */}
+                                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
+                                    <div
+                                        className={clsx(
+                                            'relative w-fit border-[2px] overflow-hidden',
+                                            'cursor-pointer',
+                                            isSelected ? 'border-primary' : 'border-border',
+                                        )}
+                                        onPointerDown={(event) => {
+                                            pressedAt.current = { x: event.clientX, y: event.clientY };
+                                        }}
+                                        onClick={(event) => {
+                                            // The end of a selection of text is a click too.
+                                            const { x, y } = pressedAt.current;
+                                            const distance = Math.hypot(event.clientX - x, event.clientY - y);
+                                            if (distance > MAX_CLICK_DISTANCE) return;
+                                            // The page is in view: it stays there, for a second click that selects a word.
+                                            prevPageRef.current = pageNumber;
+                                            cancelReport();
+                                            selectedPageRef.current = pageNumber;
+                                            topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
+                                            onSelect();
+                                            editor.clickPage(pageNumber, event.clientX, event.clientY);
+                                        }}
+                                    >
+                                        <div lang={language}>{pageElement}</div>
+                                        {thumbnailWidth !== undefined && (
+                                            <div
+                                                className="pointer-events-none absolute inset-0"
+                                                style={overlayStyle(rotation, thumbnailWidth, pageHeight)}
+                                            >
+                                                {renderPageOverlay?.(
+                                                    pageNumber,
+                                                    rotation % 180 === 0 ? thumbnailWidth : pageHeight,
+                                                )}
+                                            </div>
+                                        )}
+                                        {annotations && geometry && thumbnailWidth !== undefined && (
+                                            <AnnotationLayer
+                                                editor={editor}
+                                                pageNumber={pageNumber}
+                                                geometry={geometry}
+                                                rotation={rotation}
+                                                pageWidth={thumbnailWidth}
+                                            />
                                         )}
                                     </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-                />
+                                </div>
+                            )}
+                        />
+                    </div>
+                </div>
             </div>
             <div className={clsx('flex items-center justify-center', compact ? 'h-7' : 'h-9')}>
                 <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>

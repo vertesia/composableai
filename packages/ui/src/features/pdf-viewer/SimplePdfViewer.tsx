@@ -6,6 +6,7 @@ import { Maximize2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getDocumentLanguage } from '../document-viewer/documentLanguage.js';
 import { BrowserFileScope } from '../document-viewer/useBrowserFileUrl.js';
+import type { PdfAnnotations } from './annotations/types.js';
 import { PdfPageSlider } from './PdfPageSlider';
 
 interface SimplePdfViewerProps {
@@ -21,6 +22,8 @@ interface SimplePdfViewerProps {
     className?: string;
     /** Content drawn over a page (e.g., highlights), in a box the size of the page drawn `width` wide. */
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
+    /** The annotations of the document, with the tools to change them. */
+    annotations?: PdfAnnotations;
     /** Shows this page; every new object moves to its page again, even the page already shown. */
     goTo?: { page: number };
     /** Called when the PDF cannot be opened, for example when its signed URL has expired. */
@@ -39,6 +42,7 @@ export function SimplePdfViewer({
     language = getDocumentLanguage(object),
     className,
     renderPageOverlay,
+    annotations,
     goTo,
     onLoadError,
 }: SimplePdfViewerProps) {
@@ -170,6 +174,7 @@ export function SimplePdfViewer({
                 className={isFullscreen ? 'flex-1 min-h-0' : className}
                 compact={!isFullscreen}
                 renderPageOverlay={renderPageOverlay}
+                annotations={annotations}
                 language={language}
                 headerExtra={
                     isFullscreen ? undefined : (

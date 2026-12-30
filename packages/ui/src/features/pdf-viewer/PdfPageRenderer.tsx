@@ -1,7 +1,9 @@
+import type { PdfPageGeometry } from '@vertesia/common';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { Loader2 } from 'lucide-react';
 import {
     type ComponentProps,
+    type CSSProperties,
     createContext,
     Suspense,
     useCallback,
@@ -151,6 +153,8 @@ interface PDFDocumentProxy {
     numPages: number;
     getPage: (pageNum: number) => Promise<{
         rotate: number;
+        view: number[];
+        userUnit: number;
         getViewport: (options: { scale: number }) => { width: number; height: number };
     }>;
 }
@@ -319,6 +323,8 @@ interface PdfThumbnailListProps {
         pageElement: React.ReactNode;
         /** Height the page is drawn at, in CSS pixels. */
         pageHeight: number;
+        /** Where the page is in its own space, before the user turns it. Absent until the page has been read. */
+        geometry?: PdfPageGeometry;
         onSelect: () => void;
     }) => React.ReactNode;
     /** Turns the pages clockwise, on top of the rotation each one has in the file. */
@@ -354,6 +360,7 @@ function VirtualizedThumbnail({
     renderThumbnail,
     aspectRatio = A4_ASPECT_RATIO,
     rotate,
+    geometry,
     canDraw,
     rootMargin = '200px 0px',
 }: {
@@ -364,6 +371,7 @@ function VirtualizedThumbnail({
     renderThumbnail: PdfThumbnailListProps['renderThumbnail'];
     aspectRatio?: number;
     rotate?: number;
+    geometry?: PdfPageGeometry;
     /** False until it is known how to draw the page. */
     canDraw: boolean;
     rootMargin?: string;
@@ -396,7 +404,7 @@ function VirtualizedThumbnail({
     // Once rendered, keep it rendered to preserve the canvas
     const shouldRenderPage = hasBeenVisible && canDraw;
 
-    const pageElement = shouldRenderPage ? (
+    const page = shouldRenderPage && (
         <IsolatedPage
             pageNumber={pageNumber}
             width={width}
@@ -409,6 +417,20 @@ function VirtualizedThumbnail({
                 </div>
             }
         />
+    );
+    const userUnit = geometry?.user_unit ?? 1;
+    const pageElement = page ? (
+        userUnit === 1 ? (
+            page
+        ) : (
+            // react-pdf leaves the unit of the page out of the size of its text, which then is not over the image.
+            <div
+                className="[&_.textLayer]:[--total-scale-factor:calc(var(--scale-factor)*var(--user-unit)*var(--pdf-page-unit))]"
+                style={{ '--pdf-page-unit': userUnit } as CSSProperties}
+            >
+                {page}
+            </div>
+        )
     ) : (
         <div
             className="flex items-center justify-center bg-muted"
@@ -425,6 +447,7 @@ function VirtualizedThumbnail({
                 isSelected,
                 pageElement,
                 pageHeight: placeholderHeight,
+                geometry,
                 onSelect,
             })}
         </div>
@@ -635,6 +658,7 @@ export function PdfThumbnailList({
                                             aspectRatio={turnedAspectRatio(size, rotation)}
                                             // Its own rotation applies without one, also while its size is not read yet.
                                             rotate={rotation === 0 ? undefined : (size.rotation + rotation) % 360}
+                                            geometry={sizes?.[pageNumber - 1]?.geometry}
                                             canDraw={rotation === 0 || sizes?.[pageNumber - 1] !== undefined}
                                         />
                                     </div>
