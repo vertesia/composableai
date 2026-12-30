@@ -4,6 +4,7 @@ import {
     FilterBar,
     FilterBtn,
     FilterClear,
+    FilterDateButton,
     type FilterGroup,
     FilterGroupButton,
     FilterProvider,
@@ -279,7 +280,7 @@ export function AgentRunnerFacetsNav({
                 {/* The main filters shown directly, as the runs list's; the others stay in Filter. */}
                 <FilterGroupButton name="interaction" />
                 <FilterGroupButton name="status" />
-                <FilterGroupButton name="initiated_by" />
+                <FilterDateButton />
                 <FilterBtn />
                 <FilterClear />
                 <FilterBar />

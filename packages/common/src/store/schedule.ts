@@ -1,17 +1,16 @@
-/**
- * Schedule Types
- *
- * Defines types for scheduling agents or processes to run on a recurring basis using cron expressions.
- * Schedules are stored in MongoDB with execution handled by Temporal.
- */
-
+import type * as Wire from '../wire-types.generated.js';
 import type { ProcessRunType } from './agent-run.js';
+
+/** What a schedule starts. */
+export type ScheduleTarget = Wire.ScheduleTarget;
+export type ScheduleRunAsCreator = Wire.ScheduleRunAsCreator;
+export type ScheduleRunAsUser = Wire.ScheduleRunAsUser;
+/** Who the runs of a schedule act as. */
+export type ScheduleRunAs = Wire.ScheduleRunAs;
 
 /**
  * Represents a scheduled agent execution configuration.
  */
-export type ScheduleRunAs = { mode: 'creator' } | { mode: 'user'; user_id: string };
-
 export interface AgentSchedule {
     owner?: string;
     run_as?: ScheduleRunAs;
@@ -191,31 +190,12 @@ export interface UpdateSchedulePayload {
     enabled?: boolean;
 }
 
-/**
- * Summary information for listing schedules.
- */
-export type ScheduleListItem = Pick<
-    AgentSchedule,
-    | 'owner'
-    | 'run_as'
-    | 'delegation_grant_id'
-    | 'delegation_expires_at'
-    | 'id'
-    | 'name'
-    | 'description'
-    | 'target'
-    | 'process'
-    | 'run_type'
-    | 'interaction'
-    | 'interaction_name'
-    | 'cron_expression'
-    | 'timezone'
-    | 'enabled'
-    | 'last_run_at'
-    | 'next_run_at'
-    | 'created_by'
-    | 'updated_at'
->;
+/** Summary information for listing schedules. */
+export type ScheduleListItem = Wire.ScheduleListItem;
+export type ScheduleListItemArray = Wire.ScheduleListItemArray;
+
+/** Filters of the schedule list. A schedule must match all of the given ones. */
+export type ListSchedulesQuery = Wire.ListSchedulesQuery;
 
 /**
  * Extended schedule information including Temporal execution details.
