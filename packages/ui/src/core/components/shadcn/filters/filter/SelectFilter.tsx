@@ -1,8 +1,10 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { useState } from 'react';
 import { Button } from '../../button';
 import { CommandItem } from '../../command';
 import { DynamicLabel } from '../DynamicLabel';
+import { matchesOption } from '../filterLabel';
 import type { Filter, FilterGroup, FilterGroupOption, FilterOption } from '../types';
 
 interface SelectFilterProps {
@@ -20,6 +22,7 @@ export default function SelectFilter({
     handleClose,
     filterGroups,
 }: Readonly<SelectFilterProps>) {
+    const { t, i18n } = useUITranslation();
     const [selectedOptions, setSelectedOptions] = useState<FilterOption[]>([]);
     const getFilteredOptions = (groupName: string) => {
         const group = filterGroups.find((g) => g.name === groupName);
@@ -41,11 +44,7 @@ export default function SelectFilter({
             return results;
         }
 
-        const filterLc = commandInput.toLowerCase();
-        return filteredOptions.filter((option) => {
-            const optionValue = String(option.value || '').toLowerCase();
-            return optionValue.includes(filterLc);
-        });
+        return filteredOptions.filter((option) => matchesOption(option, commandInput, i18n.language));
     };
 
     if (!selectedView) {
@@ -152,10 +151,10 @@ export default function SelectFilter({
                 <div className="p-2 border-t shrink-0">
                     <div className="flex gap-2 justify-end">
                         <Button variant="ghost" size="sm" onClick={handleClose}>
-                            Cancel
+                            {t('modal.cancel')}
                         </Button>
                         <Button size="sm" onClick={handleApply} disabled={selectedOptions.length === 0}>
-                            Apply
+                            {t('filter.apply')}
                         </Button>
                     </div>
                 </div>

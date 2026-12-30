@@ -59,13 +59,20 @@ export function RunIntakeActionComponent({ action, objectIds }: ActionComponentT
     return <ConfirmAction action={action} callback={callback} />;
 }
 
+// Read when shown, so the texts follow the language.
 const t_static = i18nInstance.getFixedT(null, NAMESPACE);
 export const RunIntakeAction: ObjectsActionSpec = {
     icon: Play,
     id: 'runIntake',
-    name: t_static('store.actions.runIntake'),
-    description: t_static('store.actions.runIntakeDesc'),
+    get name() {
+        return t_static('store.actions.runIntake');
+    },
+    get description() {
+        return t_static('store.actions.runIntakeDesc');
+    },
     confirm: true,
-    confirmationText: t_static('store.actions.confirmRunIntake'),
+    get confirmationText() {
+        return t_static('store.actions.confirmRunIntake');
+    },
     component: RunIntakeActionComponent,
 };

@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import { useTypeRegistry } from '../store/types/TypeRegistryProvider.js';
 import {
@@ -39,6 +40,7 @@ interface CollectionsFacetsNavProps {
 // Hook to create filter groups for collections
 export function useCollectionsFilterGroups(facets: CollectionsFacetsNavProps['facets']): FilterGroup[] {
     void facets;
+    const { t } = useUITranslation();
     const { registry: typeRegistry } = useTypeRegistry();
 
     const customFilterGroups: FilterGroup[] = [];
@@ -46,7 +48,7 @@ export function useCollectionsFilterGroups(facets: CollectionsFacetsNavProps['fa
     // Add name filter as text type
     const nameFilterGroup = {
         name: 'name',
-        placeholder: 'Name',
+        placeholder: t('store.name'),
         type: 'text' as const,
         multiple: false,
     };
@@ -62,7 +64,7 @@ export function useCollectionsFilterGroups(facets: CollectionsFacetsNavProps['fa
         });
         const typeFilterGroup = {
             name: 'types',
-            placeholder: 'Type',
+            placeholder: t('type.type'),
             type: 'select' as const,
             multiple: true,
             options: typeOptions,

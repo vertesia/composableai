@@ -329,11 +329,19 @@ function FieldEditor({ pointer, value, name }: { pointer: string; value: unknown
     const [draft, setDraft] = useState(isBlank(value) ? '' : String(value));
     const [isInvalid, setIsInvalid] = useState(false);
     const errorId = useId();
-    const editor = useRef<HTMLDivElement>(null);
+    const editor = useRef<HTMLFieldSetElement>(null);
 
+    // Its controls are disabled during a save, and lose the focus: the editor keeps it, and with it the Escape key. After a
+    // save that failed, the user goes on with the value.
+    const isOpened = useRef(false);
     useEffect(() => {
-        editor.current?.querySelector<HTMLElement>('input, button')?.focus();
-    }, []);
+        const { activeElement, body } = document;
+        const hasMovedOn = activeElement !== body && !editor.current?.contains(activeElement);
+        if (isOpened.current && hasMovedOn) return;
+        isOpened.current = true;
+        const input = isSaving ? undefined : editor.current?.querySelector<HTMLElement>('input, button');
+        (input ?? editor.current)?.focus();
+    }, [isSaving]);
 
     const save = () => {
         if (isSaving) return;
@@ -342,18 +350,28 @@ function FieldEditor({ pointer, value, name }: { pointer: string; value: unknown
         else setIsInvalid(true);
     };
     const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            onCancelEdit();
-        } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
             e.preventDefault();
             save();
         }
     };
 
+    // From any control of the editor. An open list has used the key to close.
+    const cancelOnEscape = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!isSaving) onCancelEdit();
+    };
+
     return (
-        <div ref={editor} className="flex min-w-32 flex-1 flex-col gap-0.5">
+        <fieldset
+            ref={editor}
+            tabIndex={-1}
+            aria-label={name}
+            className="flex min-w-32 flex-1 flex-col gap-0.5"
+            onKeyDown={cancelOnEscape}
+        >
             <div className="flex items-center gap-1">
                 {options ? (
                     <SelectBox
@@ -405,7 +423,7 @@ function FieldEditor({ pointer, value, name }: { pointer: string; value: unknown
                     {type.kind === 'integer' ? t('grounded.invalidInteger') : t('grounded.invalidNumber')}
                 </span>
             )}
-        </div>
+        </fieldset>
     );
 }
 

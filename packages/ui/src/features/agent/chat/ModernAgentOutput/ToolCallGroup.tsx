@@ -21,6 +21,8 @@ import { getListedToolDetails } from './toolDetailFields.js';
 import { getToolNotRunLabel, getToolNotRunReason, isToolOutcomeUnknown, isToolRefused } from './toolOutcome.js';
 import type { ToolExecutionStatus } from './utils';
 
+type Translate = ReturnType<typeof useUITranslation>['t'];
+
 interface ToolProgressDetail {
     message: string;
     status?: ToolExecutionStatus;
@@ -70,7 +72,7 @@ function getToolMessageKey(message: AgentMessage): string {
         message.workstream_id ?? 'main',
         message.type,
         message.timestamp,
-        getMessageActivityLabel(message),
+        getMessageActivity(message),
     ].join(':');
 }
 
@@ -129,10 +131,15 @@ function ToolOutcomeBadge({ details }: { details: Record<string, unknown> | unde
 
 /** The outcome of a call when it has one to tell, else its status. */
 function ToolStatusBadge({ details }: { details: Record<string, unknown> | undefined }) {
+    const { t } = useUITranslation();
     if (isToolOutcomeUnknown(details) || getToolNotRunReason(details)) return <ToolOutcomeBadge details={details} />;
     const status = details?.tool_status as ToolExecutionStatus | undefined;
     if (!status) return null;
-    return <span className={cn(STATUS_BADGE_CLASS, statusBadgeClass(status))}>{status}</span>;
+    return (
+        <span className={cn(STATUS_BADGE_CLASS, statusBadgeClass(status))}>
+            {t(`agent.toolStatus.${status}`, status)}
+        </span>
+    );
 }
 
 function ToolOutcomeHelp({ details }: { details: Record<string, unknown> | undefined }) {
@@ -285,7 +292,7 @@ function FileDisplay({ files, className: fileClassName }: { files: string[]; cla
     return (
         <div className={cn('mt-2 flex flex-wrap gap-2', fileClassName)}>
             {files.map((file) => {
-                const fileName = file.split('/').pop()?.split('?')[0] || 'file';
+                const fileName = file.split('/').pop()?.split('?')[0] || t('agent.unnamedFile');
                 if (isImageUrl(file)) {
                     return (
                         <Button
@@ -338,7 +345,8 @@ const isToolPreambleMessage = (message: AgentMessage): boolean => {
     return message.type === AgentMessageType.THOUGHT && details?.display_role === 'tool_preamble';
 };
 
-const getMessageActivityLabel = (message: AgentMessage): string => {
+/** The tool of the message, or the kind of the message. The same in every language. */
+const getMessageActivity = (message: AgentMessage): string => {
     const details = message.details as { tool?: string } | undefined;
     if (isToolPreambleMessage(message)) return 'assistant';
     if (details?.tool) return details.tool;
@@ -355,6 +363,21 @@ const getMessageActivityLabel = (message: AgentMessage): string => {
         default:
             return 'activity';
     }
+};
+
+const ACTIVITY_LABEL_KEYS: Record<string, string> = {
+    assistant: 'agent.activityLabel.assistant',
+    update: 'agent.activityLabel.update',
+    warning: 'agent.toolStatus.warning',
+    error: 'agent.toolStatus.error',
+    system: 'agent.activityLabel.system',
+    activity: 'agent.activityLabel.activity',
+};
+
+const getMessageActivityLabel = (message: AgentMessage, t: Translate): string => {
+    const activity = getMessageActivity(message);
+    const isTool = !isToolPreambleMessage(message) && Boolean(message.details?.tool);
+    return isTool ? activity : t(ACTIVITY_LABEL_KEYS[activity]);
 };
 
 const getMessageBadgeClass = (message: AgentMessage): string => {
@@ -376,7 +399,7 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
     const details = message.details as
         | { tool?: string; files?: string[]; outputFiles?: string[]; [key: string]: unknown }
         | undefined;
-    const toolName = getMessageActivityLabel(message);
+    const toolName = getMessageActivityLabel(message, t);
     const badgeClass = getMessageBadgeClass(message);
     const files = getFilesFromDetails(details);
     const messageContent = typeof message.message === 'string' ? message.message : '';
@@ -446,7 +469,10 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
     const nonImageFiles = resolvedFiles.filter((f) => !isImageUrl(f));
 
     const copyToClipboard = () => {
-        const textToCopy = [messageContent, details ? `\n\nDetails:\n${JSON.stringify(details, null, 2)}` : '']
+        const textToCopy = [
+            messageContent,
+            details ? `\n\n${t('agent.copiedDetails')}\n${JSON.stringify(details, null, 2)}` : '',
+        ]
             .join('')
             .trim();
 
@@ -486,7 +512,9 @@ function ToolCallItem({ message, isExpanded, onToggle, artifactRunId, classNames
                         {messageContent ? (
                             <span className="text-xs text-foreground line-clamp-2">{messageContent}</span>
                         ) : (
-                            <span className="text-xs text-muted italic">Activity: {toolName}</span>
+                            <span className="text-xs text-muted italic">
+                                {t('agent.activityWithName', { name: toolName })}
+                            </span>
                         )}
                     </div>
                 </div>
@@ -875,11 +903,13 @@ function ToolCallGroupComponent({
     const lastTimestamp = lastMessage.timestamp;
 
     // Get tool names for summary
-    const toolNames = messages.map((m) => getMessageActivityLabel(m));
+    const toolNames = messages.map((m) => getMessageActivityLabel(m, t));
 
     const uniqueToolCount = new Set(toolNames).size;
     const toolSummary =
-        uniqueToolCount === 1 ? `${messages.length}× ${toolNames[0]}` : `${messages.length} activity updates`;
+        uniqueToolCount === 1
+            ? `${messages.length}× ${toolNames[0]}`
+            : t('agent.activityUpdateCount', { count: messages.length });
 
     const toggleItem = (itemKey: string) => {
         setExpandedItems((prev) => {
@@ -897,7 +927,7 @@ function ToolCallGroupComponent({
         const allContent = messages
             .map((m) => {
                 const details = m.details as { tool?: string; [key: string]: unknown } | undefined;
-                return `[${getMessageActivityLabel(m)}] ${m.message || ''}\n${details ? JSON.stringify(details, null, 2) : ''}`;
+                return `[${getMessageActivityLabel(m, t)}] ${m.message || ''}\n${details ? JSON.stringify(details, null, 2) : ''}`;
             })
             .join('\n\n---\n\n');
 
@@ -941,7 +971,9 @@ function ToolCallGroupComponent({
                         </span>
                     ) : (
                         <>
-                            <span className={cn('text-xs font-medium text-muted', senderClassName)}>Agent</span>
+                            <span className={cn('text-xs font-medium text-muted', senderClassName)}>
+                                {t('agent.sender.agent')}
+                            </span>
                             <span className={cn('text-xs text-done font-medium', toolSummaryClassName)}>
                                 {toolSummary}
                             </span>
@@ -1004,7 +1036,7 @@ function ToolCallGroupComponent({
                                   input_truncated?: boolean;
                               }
                             | undefined;
-                        const toolName = getMessageActivityLabel(m);
+                        const toolName = getMessageActivityLabel(m, t);
                         const badgeClass = getMessageBadgeClass(m);
                         const fullMessage = typeof m.message === 'string' ? m.message : '';
                         const isAnimating = animatingItems.has(itemKey);
@@ -1050,7 +1082,9 @@ function ToolCallGroupComponent({
                                         {fullMessage ? (
                                             <span className="text-foreground line-clamp-2">{fullMessage}</span>
                                         ) : (
-                                            <span className="text-muted italic">Activity: {toolName}</span>
+                                            <span className="text-muted italic">
+                                                {t('agent.activityWithName', { name: toolName })}
+                                            </span>
                                         )}
                                     </div>
                                     {/* Tool name badge on the right */}

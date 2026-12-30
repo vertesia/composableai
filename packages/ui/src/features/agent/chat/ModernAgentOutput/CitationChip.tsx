@@ -3,6 +3,7 @@ import { Button, Modal, ModalBody, ModalTitle } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { type ComponentProps, type ComponentType, createContext, useContext, useEffect, useState } from 'react';
+import { getDocumentLanguage } from '../../../document-viewer/documentLanguage.js';
 import { useBrowserFileUrl } from '../../../document-viewer/useBrowserFileUrl.js';
 import { PdfPageRenderer } from '../../../pdf-viewer/PdfPageRenderer.js';
 import { citationOfHref } from './citationMarkers';
@@ -80,10 +81,10 @@ export function withCitationChips<P extends ComponentProps<'a'>>(
 }
 
 /**
- * The URL of the PDF a citation's regions are drawn on: undefined while loading, null when there is none (the document
- * cannot be read, has changed since the citation was resolved, or has no PDF).
+ * The PDF a citation's regions are drawn on, and the language of the document. The URL is undefined while loading, null
+ * when there is none (the document cannot be read, has changed since the citation was resolved, or has no PDF).
  */
-export function useCitationPdfUrl(citation: AnswerCitation): string | null | undefined {
+export function useCitationPdf(citation: AnswerCitation): { url: string | null | undefined; language?: string } {
     const { client } = useUserSession();
     // Each state is keyed by what it was read for, so a citation of another document, or of another revision of the
     // same one, never shows the previous one's PDF while its own loads.
@@ -128,7 +129,7 @@ export function useCitationPdfUrl(citation: AnswerCitation): string | null | und
         };
     }, [client, key, object, source, browserUrl]);
 
-    return object === null ? null : pdfUrl;
+    return { url: object === null ? null : pdfUrl, language: getDocumentLanguage(object ?? undefined) };
 }
 
 /** The regions of citations over a page drawn `width` pixels wide; `focused` ones stand out. */
@@ -170,7 +171,7 @@ export function CitationRegions({
  */
 export function CitationPageView({ citation }: { citation: AnswerCitation }) {
     const { t } = useUITranslation();
-    const pdfUrl = useCitationPdfUrl(citation);
+    const { url: pdfUrl, language } = useCitationPdf(citation);
 
     if (pdfUrl === null || !citation.page) {
         return <div className="p-4 text-sm text-muted">{t('agent.citation.unavailable')}</div>;
@@ -181,7 +182,9 @@ export function CitationPageView({ citation }: { citation: AnswerCitation }) {
     return (
         <div className="flex flex-col gap-3">
             <div className="relative mx-auto" style={{ width: PAGE_WIDTH }}>
-                <PdfPageRenderer pdfUrl={pdfUrl} pageNumber={citation.page} width={PAGE_WIDTH} />
+                <div lang={language}>
+                    <PdfPageRenderer pdfUrl={pdfUrl} pageNumber={citation.page} width={PAGE_WIDTH} />
+                </div>
                 <CitationRegions citations={[citation]} width={PAGE_WIDTH} />
             </div>
         </div>

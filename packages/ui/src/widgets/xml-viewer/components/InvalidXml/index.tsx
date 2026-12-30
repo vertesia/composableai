@@ -1,3 +1,6 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
+
 export function InvalidXml() {
-    return <div>Invalid XML!</div>;
+    const { t } = useUITranslation();
+    return <div>{t('widgets.xml.invalid')}</div>;
 }

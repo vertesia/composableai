@@ -1119,6 +1119,11 @@
       "content:delete",
       "content:admin",
       "content:superadmin",
+      "content:annotate",
+      "content:redact",
+      "content:read_unredacted",
+      "content:print",
+      "content:download",
       "content_source:manage",
       "workflow:read",
       "workflow:run",
@@ -1177,7 +1182,7 @@
         "description": "Roles whose permissions are inherited, in addition to permissions below. Use built-in system role names or c:<name> references in this account. Cycles and ABAC roles are not allowed. Changes to a base role apply to newly minted tokens."
       },
       "permissions": {
-        "maxItems": 57,
+        "maxItems": 62,
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Permission"
@@ -1220,7 +1225,7 @@
         "description": "Roles whose permissions are inherited, in addition to permissions below. Use built-in system role names or c:<name> references in this account. Cycles and ABAC roles are not allowed. Changes to a base role apply to newly minted tokens."
       },
       "permissions": {
-        "maxItems": 57,
+        "maxItems": 62,
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Permission"
@@ -15901,7 +15906,10 @@
         "type": "string"
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "version": {
         "type": "number"
@@ -15996,7 +16004,10 @@
         "$ref": "#/components/schemas/InteractionStatus"
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "version": {
         "type": "number"
@@ -16122,7 +16133,10 @@
         "$ref": "#/components/schemas/InteractionStatus"
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "version": {
         "type": "number"
@@ -16216,7 +16230,10 @@
         "$ref": "#/components/schemas/InteractionStatus"
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "version": {
         "type": "number"
@@ -16279,7 +16296,10 @@
         "$ref": "#/components/schemas/InteractionStatus"
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "version": {
         "type": "number"
@@ -16413,7 +16433,10 @@
         "description": "Deprecated: This is deprecated. Use CompletionResult.type information instead."
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "tags": {
         "type": "array",
@@ -16439,7 +16462,10 @@
         "description": "Edit revision returned by the last read. Stale revisions are rejected with HTTP 409. Omit for legacy last-write-wins behavior."
       },
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "test_data": {
         "$ref": "#/components/schemas/JSONObject"
@@ -16539,7 +16565,10 @@
     "type": "object",
     "properties": {
       "visibility": {
-        "$ref": "#/components/schemas/InteractionVisibility"
+        "deprecated": true,
+        "x-deprecated-message": "Interaction visibility is deprecated; all interactions are private to their project.",
+        "$ref": "#/components/schemas/InteractionVisibility",
+        "description": "Deprecated: Interaction visibility is deprecated; all interactions are private to their project."
       },
       "tags": {
         "type": "array",

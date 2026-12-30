@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { StreamSource } from '@vertesia/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
-import { GroundedExtractionPanel } from './GroundedExtractionView.js';
+import { GroundedExtractionPanel, GroundedExtractionView } from './GroundedExtractionView.js';
 import type { GroundedExtractionFile, GroundedFieldRecordV2 } from './grounded-extraction-model.js';
 
 const { client, toast } = vi.hoisted(() => ({
@@ -200,6 +200,60 @@ describe('GroundedExtractionPanel', () => {
         expect(screen.queryByRole('textbox')).toBeNull();
         expect(screen.getByText('142.5')).not.toBeNull();
         expect(client.objects.update).not.toHaveBeenCalled();
+        const editButton = within(row('/total')).getByRole('button', { name: 'Edit field' });
+        expect(document.activeElement).toBe(editButton);
+    });
+
+    it('cancels an edit with Escape on its buttons too, and does not leave the page', async () => {
+        const onClose = vi.fn();
+        renderWithProviders(<GroundedExtractionView objectId="doc-1" onClose={onClose} />);
+        await screen.findByText('Acme Corp');
+        await act(async () => {});
+        edit('/total', '150');
+        fireEvent.keyDown(within(row('/total')).getByRole('button', { name: 'Save' }), { key: 'Escape' });
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('keeps the edit and its focus when a save fails, and does not leave the page before', async () => {
+        const onClose = vi.fn();
+        let fail = () => {};
+        client.objects.update.mockReturnValueOnce(
+            new Promise((_, reject) => {
+                fail = () => reject(new Error('offline'));
+            }),
+        );
+        renderWithProviders(<GroundedExtractionView objectId="doc-1" onClose={onClose} />);
+        await screen.findByText('Acme Corp');
+        await act(async () => {});
+        const input = edit('/total', '150');
+        fireEvent.keyDown(input, { key: 'Enter' });
+        const editor = within(row('/total')).getByRole('group');
+        expect(document.activeElement).toBe(editor);
+        fireEvent.keyDown(editor, { key: 'Escape' });
+
+        await waitFor(() => expect(client.objects.update).toHaveBeenCalled());
+        await act(async () => fail());
+        expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('150');
+        expect(document.activeElement).toBe(screen.getByRole('textbox'));
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('gives the focus to a field that is still shown when the changed one leaves the filter', async () => {
+        await renderReview();
+        fireEvent.click(screen.getByRole('button', { name: 'Below 80% (2)' }));
+        fireEvent.keyDown(edit('/total', '150'), { key: 'Enter' });
+        await waitFor(() => expect(document.querySelector('[data-grounded-field="/total"]')).toBeNull());
+        await waitFor(() => expect(document.activeElement?.closest('[data-grounded-field]')).not.toBeNull());
+    });
+
+    it('leaves the focus where the user moved it during a save', async () => {
+        await renderReview();
+        fireEvent.keyDown(edit('/total', '150'), { key: 'Enter' });
+        const other = within(row('/vendor')).getAllByRole('button')[0];
+        act(() => other.focus());
+        await screen.findByText('150');
+        expect(document.activeElement).toBe(other);
     });
 
     it('filters fields below the active UI threshold, accepts them, and adjusts live when switching threshold', async () => {

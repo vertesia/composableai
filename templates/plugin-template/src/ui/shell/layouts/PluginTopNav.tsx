@@ -21,7 +21,7 @@ export function PluginTopNav() {
                 {user && (
                     <>
                         <li>
-                            <Avatar size="sm" name={user.name} color="bg-primary" />
+                            <Avatar size="sm" name={user.name} color="bg-primary text-primary" />
                         </li>
                         <li>
                             <Button variant="outline" size="xs" onClick={() => logout()} aria-label={t('nav.signOut')}>

@@ -1,5 +1,5 @@
 import { Button, errorMessage, Switch, useToast } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { ManagedSchema, SchemaNode } from '../ManagedSchema.js';
@@ -68,6 +68,7 @@ interface ParentItemProps {
     readonly: boolean;
 }
 function ParentItem({ property, readonly }: ParentItemProps) {
+    const { t } = useUITranslation();
     const [isOpen, setOpen] = useState(true);
     const Icon = isOpen ? ChevronDown : ChevronRight;
 
@@ -81,7 +82,11 @@ function ParentItem({ property, readonly }: ParentItemProps) {
                     variant="ghost"
                     size="icon"
                     onClick={() => setOpen(!isOpen)}
-                    aria-label={isOpen ? `Collapse ${property.name}` : `Expand ${property.name}`}
+                    aria-label={
+                        isOpen
+                            ? t('widgets.schema.collapse', { name: property.name })
+                            : t('widgets.schema.expand', { name: property.name })
+                    }
                     aria-expanded={isOpen}
                     className="shrink-0"
                 >
@@ -99,13 +104,14 @@ function ParentItem({ property, readonly }: ParentItemProps) {
 }
 
 export function validatePropertyName(propertyName: string): string | undefined {
+    const t = i18nInstance.getFixedT(null, NAMESPACE);
     if (!propertyName) {
-        return 'Name is required';
+        return t('type.nameRequired');
     }
     if (/^[a-zA-Z0-9_]+[?]?$/.test(propertyName)) {
         return undefined; // valid
     }
-    return 'Only letters, numbers, underscores or question mark are allowed (a-zA-Z0-9_?)';
+    return t('widgets.schema.nameCharacters');
 }
 
 interface PropertyTitleBarProps {
@@ -201,6 +207,7 @@ interface AddPropertyButtonProps {
     parent: SchemaNode;
 }
 function AddPropertyButton({ parent }: AddPropertyButtonProps) {
+    const { t } = useUITranslation();
     const add = () => {
         const name = parent.findAvailableChildName('new_property_');
         const child = parent.addChild(
@@ -214,7 +221,7 @@ function AddPropertyButton({ parent }: AddPropertyButtonProps) {
     return (
         <Button variant="ghost" onClick={add}>
             <Plus className="size-4" />
-            Add property
+            {t('widgets.schema.addProperty')}
         </Button>
     );
 }

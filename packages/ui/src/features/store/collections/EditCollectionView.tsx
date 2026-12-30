@@ -168,6 +168,11 @@ export function EditCollectionView({ refetch, collection }: EditCollectionViewPr
             });
     };
 
+    const securityLevelName = (level: number) => {
+        const label = SecurityLevelLabels[level];
+        return label ? t(`store.securityLevel.${label.toLowerCase()}`, { defaultValue: label }) : t('store.unknown');
+    };
+
     const setField = (name: string, value: unknown) => {
         setMetadata({
             ...metadata,
@@ -190,14 +195,22 @@ export function EditCollectionView({ refetch, collection }: EditCollectionViewPr
                         <div className="text-sm font-medium mb-1">{t('store.createdBy')}</div>
                         <div className="gap-2 flex items-center">
                             <UserInfo userRef={collection.created_by} showTitle />
-                            <span>at {dayjs(collection.created_at).format('YYYY-MM-DD HH:mm:ss')}</span>
+                            <span>
+                                {t('store.atDate', {
+                                    date: dayjs(collection.created_at).format('YYYY-MM-DD HH:mm:ss'),
+                                })}
+                            </span>
                         </div>
                     </div>
                     <div className="w-1/2 gap-2 flex flex-col">
                         <div className="text-sm font-medium mb-1">{t('store.updatedBy')}</div>
                         <div className="gap-2 flex items-center">
                             <UserInfo userRef={collection.updated_by} showTitle />
-                            <span>at {dayjs(collection.updated_at).format('YYYY-MM-DD HH:mm:ss')}</span>
+                            <span>
+                                {t('store.atDate', {
+                                    date: dayjs(collection.updated_at).format('YYYY-MM-DD HH:mm:ss'),
+                                })}
+                            </span>
                         </div>
                     </div>
                 </div>
@@ -266,19 +279,16 @@ export function EditCollectionView({ refetch, collection }: EditCollectionViewPr
                         isClearable
                     />
                 </FormItem>
-                <FormItem
-                    label="Sensitivity"
-                    description="BLP sensitivity level — propagated to member documents (max across collections)"
-                >
+                <FormItem label={t('store.sensitivity')} description={t('store.sensitivityDescription')}>
                     <SelectBox
-                        options={SecurityLevelLabels.map((label, index) => ({
-                            label: `${index} — ${label}`,
+                        options={SecurityLevelLabels.map((_label, index) => ({
+                            label: `${index} — ${securityLevelName(index)}`,
                             value: index,
                         }))}
                         value={
                             metadata.sensitivity !== undefined
                                 ? {
-                                      label: `${metadata.sensitivity} — ${SecurityLevelLabels[metadata.sensitivity] ?? 'Unknown'}`,
+                                      label: `${metadata.sensitivity} — ${securityLevelName(metadata.sensitivity)}`,
                                       value: metadata.sensitivity,
                                   }
                                 : undefined
@@ -286,18 +296,15 @@ export function EditCollectionView({ refetch, collection }: EditCollectionViewPr
                         onChange={(opt: { label: string; value: number }) => setField('sensitivity', opt.value)}
                         optionLabel={(opt: { label: string }) => opt.label}
                         by="value"
-                        placeholder="Not set"
+                        placeholder={t('store.notSet')}
                     />
                 </FormItem>
-                <FormItem
-                    label="Compartments"
-                    description="Security compartments — propagated to member documents (union across collections)"
-                >
+                <FormItem label={t('store.compartments')} description={t('store.compartmentsDescription')}>
                     <div className="flex gap-2">
                         <Input
                             value={compartmentInput}
                             onChange={setCompartmentInput}
-                            placeholder="Add a compartment"
+                            placeholder={t('store.addCompartment')}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                     e.preventDefault();
@@ -320,7 +327,7 @@ export function EditCollectionView({ refetch, collection }: EditCollectionViewPr
                                 }
                             }}
                         >
-                            Add
+                            {t('layout.add')}
                         </Button>
                     </div>
                     <div className="flex gap-1 flex-wrap mt-2">

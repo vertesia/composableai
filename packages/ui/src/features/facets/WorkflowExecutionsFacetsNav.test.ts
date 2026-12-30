@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react';
 import type { ListWorkflowRunsPayload } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { SearchInterface } from './utils/SearchInterface.js';
@@ -20,12 +21,33 @@ function createSearch(): SearchInterface<ListWorkflowRunsPayload> {
 
 describe('useWorkflowExecutionsFilterHandler', () => {
     it('uses API payload keys for every filter group', () => {
-        expect(
-            useWorkflowExecutionsFilterGroups({
-                status: [{ _id: 'running', count: 1 }],
-                initiated_by: [{ _id: 'user-1', count: 1 }],
-            }).map((group) => group.name),
-        ).toEqual(['search_term', 'status', 'initiated_by', 'date', 'has_reported_errors']);
+        const facets = {
+            status: [{ _id: 'running', count: 1 }],
+            initiated_by: [{ _id: 'user-1', count: 1 }],
+        };
+        const { result } = renderHook(() => useWorkflowExecutionsFilterGroups(facets));
+        expect(result.current.map((group) => group.name)).toEqual([
+            'search_term',
+            'status',
+            'initiated_by',
+            'date',
+            'has_reported_errors',
+        ]);
+    });
+
+    it('names the statuses, with their number, and keeps the value for the API', () => {
+        const status = [
+            { _id: 'TIMED_OUT', count: 2 },
+            { _id: 'processing', count: 3 },
+            { _id: 'SOMETHING_NEW', count: 1 },
+        ];
+        const { result } = renderHook(() => useWorkflowExecutionsFilterGroups({ status }));
+        const group = result.current.find(({ name }) => name === 'status');
+        expect(group?.options).toEqual([
+            { label: 'Timed Out (2)', value: 'TIMED_OUT' },
+            { label: 'Processing (3)', value: 'processing' },
+            { label: 'SOMETHING_NEW (1)', value: 'SOMETHING_NEW' },
+        ]);
     });
 
     it('maps the workflow name or run ID filter directly to search_term', () => {

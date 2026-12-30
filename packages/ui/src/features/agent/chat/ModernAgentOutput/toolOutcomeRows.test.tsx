@@ -342,7 +342,7 @@ describe('the arguments of a call', () => {
 
     it('are shown and copied whole in the sliding view', async () => {
         const writeText = vi.fn(async () => undefined);
-        vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+        vi.stubGlobal('navigator', { languages: navigator.languages, clipboard: { writeText } });
         renderCall('sliding', done, { input: { body: `${'a'.repeat(5_000)}END` } });
         openRow('sliding');
 
@@ -405,4 +405,32 @@ describe('the arguments of a call', () => {
             expect(screen.getAllByText('Declined by user')).toHaveLength(1);
         });
     });
+});
+
+it('labels the details of a call in the language of the user, and still shows its output without a label', async () => {
+    render(
+        <I18nProvider lng="de">
+            <UserSessionContext.Provider value={new UserSession({ files: {} } as unknown as VertesiaClient)}>
+                <AllMessagesMixed
+                    messages={[
+                        call(1_000, 'Sending the invoice', {
+                            tool_status: 'completed',
+                            query: 'invoice 42',
+                            output: 'sent',
+                        }),
+                    ]}
+                    bottomRef={React.createRef<HTMLDivElement>() as React.RefObject<HTMLDivElement>}
+                    viewMode="sliding"
+                    isCompleted
+                    artifactRunId="run-1"
+                />
+            </UserSessionContext.Provider>
+        </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /^Hat gearbeitet/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Sending the invoice|invoice 42/ }));
+
+    expect(screen.getByText('Abfrage')).not.toBeNull();
+    expect(screen.getByText('sent')).not.toBeNull();
+    expect(screen.queryByText('Ausgabe')).toBeNull();
 });

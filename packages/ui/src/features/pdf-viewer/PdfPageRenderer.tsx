@@ -1,6 +1,18 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { Loader2 } from 'lucide-react';
-import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+    type ComponentProps,
+    createContext,
+    Suspense,
+    useCallback,
+    useContext,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+} from 'react';
 import { Document, Page } from './lazyReactPdf';
+import { PdfTextLayerStyles } from './PdfTextLayerStyles';
 
 // Every Document below sets `suspense={false}`, which its pages inherit, so that the `loading` and
 // `onLoadError` props apply. With react-pdf's default Suspense, a page that loads for the first time
@@ -21,11 +33,37 @@ function LoadingSpinner({ className, size = 'md' }: { className?: string; size?:
     );
 }
 
+/**
+ * A page whose tagged structure (headings, tables) takes its text from this copy of the page only. The ids that link the
+ * two come from the file, so a second viewer of the same PDF would have the same ones.
+ */
+function IsolatedPage(props: ComponentProps<typeof Page>) {
+    const page = useRef<HTMLDivElement>(null);
+    const prefix = `${useId()}-`;
+    // Either part may be drawn first, or again with another zoom.
+    // The same function on each render: react-pdf draws the text again for another one, and a selection in it is lost.
+    const isolateIds = useCallback(() => {
+        for (const [selector, attribute] of [
+            ['.markedContent[id]', 'id'],
+            ['.structTree [aria-owns]', 'aria-owns'],
+        ]) {
+            for (const element of page.current?.querySelectorAll(selector) ?? []) {
+                const id = element.getAttribute(attribute) ?? '';
+                if (!id.startsWith(prefix)) element.setAttribute(attribute, prefix + id);
+            }
+        }
+    }, [prefix]);
+    return (
+        <Page {...props} inputRef={page} onGetStructTreeSuccess={isolateIds} onRenderTextLayerSuccess={isolateIds} />
+    );
+}
+
 interface PdfPageRendererProps {
     pdfUrl: string;
     pageNumber: number;
     width?: number;
     className?: string;
+    /** Lays the text of the page over its image, for screen readers and to select it. On by default. */
     renderTextLayer?: boolean;
     renderAnnotationLayer?: boolean;
     onLoadSuccess?: (numPages: number) => void;
@@ -37,11 +75,12 @@ export function PdfPageRenderer({
     pageNumber,
     width,
     className,
-    renderTextLayer = false,
+    renderTextLayer = true,
     renderAnnotationLayer = false,
     onLoadSuccess,
     onError,
 }: PdfPageRendererProps) {
+    const { t } = useUITranslation();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
 
@@ -59,7 +98,7 @@ export function PdfPageRenderer({
     if (error) {
         return (
             <div className={`flex items-center justify-center text-destructive text-sm ${className || ''}`}>
-                Failed to load PDF
+                {t('pdf.failedToLoad')}
             </div>
         );
     }
@@ -68,6 +107,7 @@ export function PdfPageRenderer({
         <div className={className}>
             {loading && <LoadingSpinner className="py-4" size="md" />}
             <Suspense fallback={null}>
+                <PdfTextLayerStyles />
                 <Document
                     file={pdfUrl}
                     onLoadSuccess={handleLoadSuccess}
@@ -75,7 +115,7 @@ export function PdfPageRenderer({
                     loading={null}
                     suspense={false}
                 >
-                    <Page
+                    <IsolatedPage
                         pageNumber={pageNumber}
                         width={width}
                         renderTextLayer={renderTextLayer}
@@ -126,6 +166,7 @@ interface SharedPdfProviderProps {
  * Children receive a renderPage function to render pages inside the Document.
  */
 export function SharedPdfProvider({ pdfUrl, urlLoading = false, children, onLoadSuccess }: SharedPdfProviderProps) {
+    const { t } = useUITranslation();
     const [numPages, setNumPages] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
@@ -167,24 +208,29 @@ export function SharedPdfProvider({ pdfUrl, urlLoading = false, children, onLoad
 
     // Render function that children use to render pages
     const renderPage = (pageNumber: number, width?: number) => (
-        <Page
+        <IsolatedPage
             key={pageNumber}
             pageNumber={pageNumber}
             width={width}
-            renderTextLayer={false}
+            renderTextLayer
             renderAnnotationLayer={false}
             loading={<LoadingSpinner className="py-4" size="sm" />}
         />
     );
 
     if (error) {
-        return <div className="flex items-center justify-center text-destructive text-sm py-4">Failed to load PDF</div>;
+        return (
+            <div className="flex items-center justify-center text-destructive text-sm py-4">
+                {t('pdf.failedToLoad')}
+            </div>
+        );
     }
 
     return (
         <SharedPdfContext.Provider value={value}>
             {pdfUrl ? (
                 <Suspense fallback={<LoadingSpinner className="py-4" size="md" />}>
+                    <PdfTextLayerStyles />
                     <Document
                         file={pdfUrl}
                         onLoadSuccess={handleLoadSuccess}
@@ -237,10 +283,10 @@ export function SimplePdfPage({ pageNumber, width, className }: SimplePdfPagePro
 
     return (
         <div className={className}>
-            <Page
+            <IsolatedPage
                 pageNumber={pageNumber}
                 width={width}
-                renderTextLayer={false}
+                renderTextLayer
                 renderAnnotationLayer={false}
                 loading={<LoadingSpinner className="py-4" size="sm" />}
             />
@@ -325,10 +371,10 @@ function VirtualizedThumbnail({
     const shouldRenderPage = hasBeenVisible;
 
     const pageElement = shouldRenderPage ? (
-        <Page
+        <IsolatedPage
             pageNumber={pageNumber}
             width={width}
-            renderTextLayer={false}
+            renderTextLayer
             renderAnnotationLayer={false}
             loading={
                 <div className="flex items-center justify-center bg-muted" style={{ height: placeholderHeight }}>
@@ -393,6 +439,7 @@ export function PdfThumbnailList({
     onPageCountChange,
     onLoadError,
 }: PdfThumbnailListProps) {
+    const { t } = useUITranslation();
     // The failure of one URL: a new URL for the same viewer, such as a signed URL resolved again, is tried.
     const [failure, setFailure] = useState<{ url: string; error: Error } | null>(null);
     const error = failure?.url === pdfUrl ? failure.error : null;
@@ -485,7 +532,11 @@ export function PdfThumbnailList({
     }, [itemHeight, pageCount, scrollContainerRef]);
 
     if (error) {
-        return <div className="flex items-center justify-center text-destructive text-sm py-4">Failed to load PDF</div>;
+        return (
+            <div className="flex items-center justify-center text-destructive text-sm py-4">
+                {t('pdf.failedToLoad')}
+            </div>
+        );
     }
 
     if (urlLoading || !pdfUrl) {
@@ -503,6 +554,7 @@ export function PdfThumbnailList({
     return (
         <div ref={containerRef}>
             <Suspense fallback={<LoadingSpinner className="py-4" size="md" />}>
+                <PdfTextLayerStyles />
                 <Document
                     file={pdfUrl}
                     onLoadSuccess={handleLoadSuccess}
@@ -554,6 +606,7 @@ interface PdfDocumentRendererProps {
     width?: number;
     height?: number;
     className?: string;
+    /** Lays the text of the page over its image, for screen readers and to select it. On by default. */
     renderTextLayer?: boolean;
     renderAnnotationLayer?: boolean;
     onPageChange?: (pageNumber: number, totalPages: number) => void;
@@ -565,10 +618,11 @@ export function PdfDocumentRenderer({
     width,
     height,
     className,
-    renderTextLayer = false,
+    renderTextLayer = true,
     renderAnnotationLayer = false,
     onPageChange,
 }: PdfDocumentRendererProps) {
+    const { t } = useUITranslation();
     const [numPages, setNumPages] = useState<number>(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
@@ -592,7 +646,7 @@ export function PdfDocumentRenderer({
     if (error) {
         return (
             <div className={`flex items-center justify-center text-destructive ${className || ''}`}>
-                <span>Failed to load PDF: {error.message}</span>
+                <span>{t('pdf.failedToLoadReason', { reason: error.message })}</span>
             </div>
         );
     }
@@ -601,6 +655,7 @@ export function PdfDocumentRenderer({
         <div className={className}>
             {loading && <LoadingSpinner className="py-8" size="lg" />}
             <Suspense fallback={null}>
+                <PdfTextLayerStyles />
                 <Document
                     file={pdfUrl}
                     onLoadSuccess={handleLoadSuccess}
@@ -608,7 +663,7 @@ export function PdfDocumentRenderer({
                     loading={null}
                     suspense={false}
                 >
-                    <Page
+                    <IsolatedPage
                         pageNumber={Math.min(pageNumber, numPages || 1)}
                         width={width}
                         height={height}

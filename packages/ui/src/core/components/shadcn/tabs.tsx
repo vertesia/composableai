@@ -395,6 +395,7 @@ interface TabsBarProps {
 }
 
 const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
+    const { t } = useUITranslation();
     const {
         tabs,
         size,
@@ -468,7 +469,7 @@ const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
             {responsive && (
                 <div className="px-2 block lg:hidden">
                     <SelectBox
-                        label="Tab"
+                        label={t('layout.tab')}
                         className={cn(sticky && 'sticky top-0 bg-background z-10', className)}
                         options={tabs}
                         optionLabel={(tab: Tab) => (typeof tab.label === 'string' ? tab.label : String(tab.label))}
@@ -1032,7 +1033,7 @@ const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefA
                       )
                     : cn(
                           'px-3 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer rounded-sm transition-colors',
-                          'border border-input bg-muted shadow-xs hover:bg-muted ring-inset',
+                          'border border-border bg-muted shadow-xs hover:bg-muted ring-inset',
                           'data-[state=active]:bg-primary data-[state=active]:text-primary data-[state=active]:shadow-sm',
                           'disabled:pointer-events-none disabled:opacity-50',
                       ),

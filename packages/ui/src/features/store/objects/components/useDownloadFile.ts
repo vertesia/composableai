@@ -122,10 +122,10 @@ export function useDownloadFile({ client, toast }: UseDownloadFileOptions): UseD
                 });
                 await downloadResult(client, result, filename);
             } else {
-                throw new Error('No download URL or file URI in response');
+                throw new Error(t('store.noDownloadUrl'));
             }
         },
-        [client],
+        [client, t],
     );
 
     /**

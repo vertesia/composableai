@@ -1,3 +1,5 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
+import type { TFunction } from 'i18next';
 import type { JSX } from 'react';
 
 type JSONTableProps = {
@@ -14,9 +16,9 @@ function formatCamelCaseKey(key: string): string {
         .replace(/^./, (s) => s.toUpperCase());
 }
 
-function formatValue(value: unknown): JSX.Element | string {
+function formatValue(value: unknown, t: TFunction): JSX.Element | string {
     if (value === undefined || value === null) {
-        return 'Failed to query';
+        return t('widgets.json.failedToQuery');
     }
 
     if (typeof value === 'string') {
@@ -25,7 +27,7 @@ function formatValue(value: unknown): JSX.Element | string {
 
     if (Array.isArray(value)) {
         if (value.length === 0) {
-            return 'None';
+            return t('store.none');
         }
 
         const hasObjectItem = value.some((item) => item && typeof item === 'object');
@@ -38,7 +40,7 @@ function formatValue(value: unknown): JSX.Element | string {
                 {value.map((item, index) => (
                     <div className="flex gap-1" key={`item-${index}`}>
                         <span className="text-xs align-top pe-2 font-medium">{index + 1}:</span>
-                        <span className="text-xs">{formatValue(item)}</span>
+                        <span className="text-xs">{formatValue(item, t)}</span>
                     </div>
                 ))}
             </>
@@ -51,7 +53,7 @@ function formatValue(value: unknown): JSX.Element | string {
                 {Object.entries(value as Record<string, unknown>).map(([subKey, subValue]) => (
                     <div className="flex gap-1" key={subKey}>
                         <span className="text-xs align-top pe-2 font-medium">{formatCamelCaseKey(subKey)}:</span>
-                        <span className="text-xs">{formatValue(subValue)}</span>
+                        <span className="text-xs">{formatValue(subValue, t)}</span>
                     </div>
                 ))}
             </>
@@ -62,6 +64,7 @@ function formatValue(value: unknown): JSX.Element | string {
 }
 
 export function JSONTable({ data, className }: JSONTableProps): JSX.Element {
+    const { t } = useUITranslation();
     const entries = data ? Object.entries(data) : [];
 
     return (
@@ -70,7 +73,7 @@ export function JSONTable({ data, className }: JSONTableProps): JSX.Element {
                 {entries.map(([key, value]) => (
                     <tr key={key} className="align-top hover:bg-background border-y">
                         <td className="align-top pe-4 p-2">{formatCamelCaseKey(key)}</td>
-                        <td className="p-2">{formatValue(value)}</td>
+                        <td className="p-2">{formatValue(value, t)}</td>
                     </tr>
                 ))}
             </tbody>

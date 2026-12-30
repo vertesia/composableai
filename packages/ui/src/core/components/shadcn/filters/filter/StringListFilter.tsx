@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { type Dispatch, type SetStateAction, useState } from 'react';
 import { InputList } from '../../../InputList';
 import { Button } from '../../button';
@@ -16,6 +17,7 @@ export default function StringListFilter({
     handleClose,
     filterGroups,
 }: StringListFilterProps) {
+    const { t } = useUITranslation();
     const [tags, setTags] = useState<string[]>([]);
 
     const selectedGroup = filterGroups.find((g) => g.name === selectedView);
@@ -41,16 +43,16 @@ export default function StringListFilter({
                 <InputList
                     value={tags}
                     onChange={setTags}
-                    placeholder={selectedGroup?.placeholder || `Add ${selectedView}...`}
+                    placeholder={selectedGroup?.placeholder || t('filter.addValue', { name: selectedView })}
                     autoFocus
                 />
             </div>
             <div className="flex gap-2 justify-end">
                 <Button variant="ghost" size="sm" onClick={handleClose}>
-                    Cancel
+                    {t('modal.cancel')}
                 </Button>
                 <Button size="sm" onClick={handleApply} disabled={tags.length === 0}>
-                    Apply
+                    {t('filter.apply')}
                 </Button>
             </div>
         </div>

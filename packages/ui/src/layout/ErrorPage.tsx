@@ -1,4 +1,5 @@
 import { Button } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 
 type ErrorPageProps = {
     title?: string;
@@ -7,12 +8,8 @@ type ErrorPageProps = {
     onAction?: () => void;
 };
 
-export function ErrorPage({
-    title = 'Something went wrong',
-    message = 'An unexpected error occurred. Please try again.',
-    actionLabel = 'Try again',
-    onAction,
-}: ErrorPageProps) {
+export function ErrorPage({ title, message, actionLabel, onAction }: ErrorPageProps) {
+    const { t } = useUITranslation();
     return (
         <div className="flex min-h-screen items-center justify-center bg-background text-foreground px-6 py-12 text-center">
             <div className="max-w-md space-y-6">
@@ -21,11 +18,11 @@ export function ErrorPage({
                 </div>
 
                 <div className="space-y-2">
-                    <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-                    <p className="text-sm leading-6 text-muted">{message}</p>
+                    <h1 className="text-2xl font-semibold tracking-tight">{title ?? t('layout.errorTitle')}</h1>
+                    <p className="text-sm leading-6 text-muted">{message ?? t('layout.errorMessage')}</p>
                 </div>
 
-                {onAction ? <Button onClick={onAction}>{actionLabel}</Button> : null}
+                {onAction ? <Button onClick={onAction}>{actionLabel ?? t('mcpOAuth.stepUpRetry')}</Button> : null}
             </div>
         </div>
     );

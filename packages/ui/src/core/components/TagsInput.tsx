@@ -36,7 +36,7 @@ function TagsInputContent({
     disabled,
     layout = 'horizontal',
     creatable = false,
-    createText = 'Create "%value%"',
+    createText,
     maxDropdownHeight = 200,
     id,
     'aria-label': ariaLabel,
@@ -391,7 +391,7 @@ function TagsInputContent({
                 <div ref={dropdownRef} className="overflow-y-auto" style={{ maxHeight: `${maxDropdownHeight}px` }}>
                     {filteredOptions.length === 0 && !showCreateOption ? (
                         <div role="status" className="px-3 py-2 text-sm text-muted">
-                            {searchTerm ? 'No options found' : 'No more options available'}
+                            {searchTerm ? t('input.noOptionsFound') : t('input.noMoreOptions')}
                         </div>
                     ) : (
                         <div
@@ -444,7 +444,8 @@ function TagsInputContent({
                                         highlightedIndex === filteredOptions.length ? 'bg-info' : 'hover:bg-muted/50',
                                     )}
                                 >
-                                    {createText.replace('%value%', searchTerm)}
+                                    {createText?.replace('%value%', searchTerm) ??
+                                        t('input.createOption', { value: searchTerm })}
                                 </div>
                             )}
                         </div>

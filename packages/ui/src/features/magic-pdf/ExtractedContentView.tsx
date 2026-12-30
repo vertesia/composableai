@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { JSONCode, MarkdownRenderer } from '@vertesia/ui/widgets';
 import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -15,15 +16,17 @@ function LoadingSpinner({ className }: { className?: string }) {
 interface ExtractedContentViewProps {
     pageNumber: number;
     viewType: ViewType;
+    /** The language of the document. */
+    language?: string;
 }
-export function ExtractedContentView({ viewType, pageNumber }: ExtractedContentViewProps) {
+export function ExtractedContentView({ viewType, pageNumber, language }: ExtractedContentViewProps) {
     switch (viewType) {
         case 'json':
             return <JsonPageLayoutView pageNumber={pageNumber} />;
         case 'markdown':
-            return <MarkdownPageView pageNumber={pageNumber} />;
+            return <MarkdownPageView pageNumber={pageNumber} language={language} />;
         default:
-            return <MarkdownPageView pageNumber={pageNumber} />;
+            return <MarkdownPageView pageNumber={pageNumber} language={language} />;
     }
 }
 
@@ -31,9 +34,10 @@ interface JsonPageLayoutViewProps {
     pageNumber: number;
 }
 function JsonPageLayoutView({ pageNumber }: JsonPageLayoutViewProps) {
+    const { t } = useUITranslation();
     const [content, setContent] = useState<unknown>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<Error | null>(null);
     const { layoutProvider } = useMagicPdfContext();
 
     useEffect(() => {
@@ -47,7 +51,7 @@ function JsonPageLayoutView({ pageNumber }: JsonPageLayoutViewProps) {
             })
             .catch((err: Error) => {
                 console.error(err);
-                setError(err.message || 'Failed to load layout');
+                setError(err);
                 setLoading(false);
             });
     }, [pageNumber, layoutProvider]);
@@ -61,7 +65,7 @@ function JsonPageLayoutView({ pageNumber }: JsonPageLayoutViewProps) {
     }
 
     if (error) {
-        return <div className="px-4 py-2 text-destructive text-sm">{error}</div>;
+        return <div className="px-4 py-2 text-destructive text-sm">{error.message || t('pdf.failedToLoadLayout')}</div>;
     }
 
     return content ? <JSONCode className="w-full" data={content} /> : null;
@@ -69,11 +73,13 @@ function JsonPageLayoutView({ pageNumber }: JsonPageLayoutViewProps) {
 
 interface MarkdownPageViewProps {
     pageNumber: number;
+    language?: string;
 }
-function MarkdownPageView({ pageNumber }: MarkdownPageViewProps) {
+function MarkdownPageView({ pageNumber, language }: MarkdownPageViewProps) {
+    const { t } = useUITranslation();
     const [content, setContent] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<Error | null>(null);
     const { markdownProvider } = useMagicPdfContext();
 
     useEffect(() => {
@@ -87,7 +93,7 @@ function MarkdownPageView({ pageNumber }: MarkdownPageViewProps) {
             })
             .catch((err: Error) => {
                 console.error(err);
-                setError(err.message || 'Failed to load markdown');
+                setError(err);
                 setLoading(false);
             });
     }, [pageNumber, markdownProvider]);
@@ -96,18 +102,26 @@ function MarkdownPageView({ pageNumber }: MarkdownPageViewProps) {
         return (
             <div className="h-full flex flex-col items-center justify-center gap-2">
                 <LoadingSpinner />
-                <span className="text-sm text-muted">Loading...</span>
+                <span className="text-sm text-muted">{t('pdf.loadingPage')}</span>
             </div>
         );
     }
 
     if (error) {
-        return <div className="px-4 py-2 text-destructive text-sm">{error}</div>;
+        return (
+            <div className="px-4 py-2 text-destructive text-sm">{error.message || t('pdf.failedToLoadMarkdown')}</div>
+        );
     }
 
     return (
         <div className="px-4 py-2 vprose prose prose-sm max-w-none">
-            {content ? <MarkdownRenderer>{content}</MarkdownRenderer> : <div>No markdown content available</div>}
+            {content ? (
+                <div lang={language}>
+                    <MarkdownRenderer>{content}</MarkdownRenderer>
+                </div>
+            ) : (
+                <div>{t('pdf.noMarkdown')}</div>
+            )}
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { ACCOUNT_SCOPED_PERMISSIONS, Permission, RECORDS_PERMISSIONS } from './access-control-values.js';
+import { ACCOUNT_SCOPED_PERMISSIONS, CUSTOM_ROLE_ONLY_PERMISSIONS, Permission } from './access-control-values.js';
 
 export const OAUTH_SCOPE_OPENID = 'openid';
 export const OAUTH_SCOPE_PROFILE = 'profile';
@@ -32,8 +32,9 @@ const NON_OAUTH_PERMISSION_SCOPES = new Set<Permission>([
     // every client that requests all the advertised scopes. An OAuth client with `project:settings_write` already
     // manages content sources.
     Permission.content_source_manage,
-    // A connected assistant must not approve, release or destroy a record for the person who connected it.
-    ...RECORDS_PERMISSIONS,
+    // A connected assistant must not approve, release or destroy a record for the person who connected it, nor approve
+    // a redaction or open an original. The other markup permissions are not known to every token server yet.
+    ...CUSTOM_ROLE_ONLY_PERMISSIONS,
 ]);
 
 const OAUTH_PERMISSION_SCOPES = Object.values(Permission).filter((scope) => !NON_OAUTH_PERMISSION_SCOPES.has(scope));

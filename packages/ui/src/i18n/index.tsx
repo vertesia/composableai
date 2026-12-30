@@ -82,6 +82,7 @@ export {
     LanguageProviderContext,
     useLanguage,
 } from './LanguageProvider.js';
+export { withRegion } from './region.js';
 export {
     isRTL,
     RTL_LANGUAGES,
@@ -89,4 +90,4 @@ export {
     SUPPORTED_LANGUAGES,
     type SupportedLanguage,
 } from './rtl.js';
-export { type LocaleFormat, useLocaleFormat } from './useLocaleFormat.js';
+export { type LocaleFormat, NUMERIC_DATE_TIME, useLocaleFormat } from './useLocaleFormat.js';
