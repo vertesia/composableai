@@ -438,13 +438,14 @@ interface PageNavigatorProps {
 }
 function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps) {
     const { t } = useUITranslation();
-    const inputRef = useRef<HTMLInputElement>(null);
     const [inputValue, setInputValue] = useState(String(currentPage));
 
     // Sync input value when currentPage changes externally
     useEffect(() => {
         setInputValue(String(currentPage));
     }, [currentPage]);
+
+    const isEdited = inputValue !== String(currentPage);
 
     const handleSubmit = () => {
         const page = parseInt(inputValue, 10);
@@ -457,12 +458,11 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        // The focus stays here: without it, a viewer in full screen would not get the next key.
         if (e.key === 'Enter') {
             handleSubmit();
-            inputRef.current?.blur();
-        } else if (e.key === 'Escape') {
+        } else if (e.key === 'Escape' && isEdited) {
             setInputValue(String(currentPage));
-            inputRef.current?.blur();
         }
     };
 
@@ -472,9 +472,11 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
 
     return (
         <div className="flex items-center gap-1 text-xs text-muted">
-            <span>{t('pdf.page')}</span>
+            <span aria-hidden>{t('pdf.page')}</span>
             <input
-                ref={inputRef}
+                aria-label={t('pdf.page')}
+                // Escape cancels the edit; without one, it is for what is around.
+                data-handles-escape={isEdited || undefined}
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}

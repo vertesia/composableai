@@ -4,7 +4,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { keepPageTargetInView } from '../../pdf-viewer/pageTargetScroll.js';
 import { SimplePdfViewer } from '../../pdf-viewer/SimplePdfViewer.js';
-import { CitationRegions, useCitationPdfUrl } from './ModernAgentOutput/CitationChip.js';
+import { CitationRegions, useCitationPdf } from './ModernAgentOutput/CitationChip.js';
 import type { DocumentCitations } from './types/document.js';
 
 interface CitationDocumentViewProps {
@@ -20,7 +20,7 @@ interface CitationDocumentViewProps {
 export function CitationDocumentView({ view }: CitationDocumentViewProps) {
     const { citations, focused } = view;
     const { t } = useUITranslation();
-    const pdfUrl = useCitationPdfUrl(focused);
+    const { url: pdfUrl, language } = useCitationPdf(focused);
     const container = useRef<HTMLDivElement>(null);
     // The PDF whose view is in place: until then the viewer is drawn hidden, so it does not show page 1, then jump.
     const [placedUrl, setPlacedUrl] = useState<string>();
@@ -71,7 +71,13 @@ export function CitationDocumentView({ view }: CitationDocumentViewProps) {
     return (
         <div ref={container} className="relative h-full">
             <div className={placed ? 'h-full' : 'pointer-events-none h-full opacity-0'}>
-                <SimplePdfViewer url={pdfUrl} className="h-full" renderPageOverlay={renderPageOverlay} goTo={goTo} />
+                <SimplePdfViewer
+                    url={pdfUrl}
+                    language={language}
+                    className="h-full"
+                    renderPageOverlay={renderPageOverlay}
+                    goTo={goTo}
+                />
             </div>
             {!placed && (
                 <div className="absolute inset-0 flex items-center justify-center">

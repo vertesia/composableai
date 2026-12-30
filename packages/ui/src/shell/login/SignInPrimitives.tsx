@@ -371,7 +371,7 @@ export function SignInOrDivider({ children }: { children: ReactNode }) {
 }
 
 const SIGNIN_INPUT_CLASS =
-    'h-[42px] px-3.5 rounded-md border border-border bg-background text-sm text-foreground placeholder:text-muted ' +
+    'h-[42px] px-3.5 rounded-md border border-input bg-background text-sm text-foreground placeholder:text-muted ' +
     'outline-none transition focus:border-info focus:ring-4 focus:ring-info/15 ' +
     'aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/15';
 

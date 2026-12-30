@@ -45,13 +45,15 @@ const buttonVariants = cva(
             variant: {
                 destructive:
                     'bg-destructive text-destructive ring-1 ring-inset ring-destructive/50 shadow-xs hover:bg-destructive/50',
-                outline: 'border border-input bg-background shadow-xs hover:bg-muted ring-inset',
+                outline: 'border border-border bg-background shadow-xs hover:bg-muted ring-inset',
                 secondary: 'bg-info text-info shadow-xs hover:bg-mixer-info/10 ring-inset',
                 // bg-mixer-muted, not bg-muted/50: an opacity modifier skips the theme's muted surface and tints
                 // with the dark muted ink instead.
                 ghost: 'hover:bg-mixer-muted/50 ring-inset',
                 link: 'text-foreground underline-offset-4 hover:underline ring-inset',
-                primary: 'bg-primary text-primary shadow-xs hover:bg-primary/90 ring-inset',
+                // The ring is outside, with a gap: on the blue surface itself it would hardly show.
+                primary:
+                    'bg-primary text-primary shadow-xs hover:bg-primary/90 focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                 unstyled: '',
             },
             size: {

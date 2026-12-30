@@ -464,12 +464,12 @@ export function SelectBox<T = unknown>({
                         aria-invalid={ariaInvalid}
                         className={clsx(
                             isLoading
-                                ? 'flex w-full justify-center items-center gap-2 border border-border rounded-md p-2 text-muted text-sm bg-transparent'
+                                ? 'flex w-full justify-center items-center gap-2 border border-input rounded-md p-2 text-muted text-sm bg-transparent'
                                 : clsx(
                                       border &&
                                           (isMissingValue || ariaInvalid
                                               ? 'border border-destructive'
-                                              : 'border border-border'),
+                                              : 'border border-input'),
                                       'flex w-full flex-row gap-2 items-center justify-between p-2 rounded-md group bg-transparent text-inherit text-start',
                                       'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
                                       !disabled ? 'cursor-pointer hover:bg-muted' : 'cursor-not-allowed text-muted',

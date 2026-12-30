@@ -387,6 +387,10 @@
     "agent.startNewConversation": "بدء محادثة جديدة",
     "agent.startingAgent": "جارٍ بدء الوكيل...",
     "agent.startingAgentUploading": "جارٍ بدء الوكيل ورفع الملفات...",
+    "agent.status.failed": "توقف الوكيل بسبب خطأ",
+    "agent.status.finished": "أنهى الوكيل عمله",
+    "agent.status.needsAnswer": "الوكيل بانتظار إجابة",
+    "agent.status.working": "الوكيل يعمل",
     "agent.stepByStepPlan": "خطة خطوة بخطوة",
     "agent.stopTooltip": "انقر أو Esc Esc للإيقاف",
     "agent.submitSelection": "إرسال الاختيار",
@@ -1636,5 +1640,9 @@
     "grounded.filterBelowThreshold_two": "أقل من {{percent}} ({{count}})",
     "grounded.filterBelowThreshold_few": "أقل من {{percent}} ({{count}})",
     "grounded.filterBelowThreshold_many": "أقل من {{percent}} ({{count}})",
-    "grounded.filterBelowThreshold_other": "أقل من {{percent}} ({{count}})"
+    "grounded.filterBelowThreshold_other": "أقل من {{percent}} ({{count}})",
+    "pdf.pageNumber": "الصفحة {{pageNumber}}",
+    "pdf.viewer": "عارض PDF",
+    "store.captions": "التسميات التوضيحية",
+    "store.captionSpeaker": "المتحدث {{number}}"
 }

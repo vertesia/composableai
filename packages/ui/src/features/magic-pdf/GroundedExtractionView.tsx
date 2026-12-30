@@ -11,6 +11,7 @@ import {
     ResizablePanelGroup,
     Spinner,
     useFetch,
+    useFullscreenLayer,
     useToast,
     VTooltip,
 } from '@vertesia/ui/core';
@@ -128,8 +129,16 @@ export function GroundedExtractionPanel(props: GroundedExtractionViewProps) {
  * Full-screen route wrapper around GroundedExtractionPanel.
  */
 export function GroundedExtractionView(props: GroundedExtractionViewProps) {
+    const { t } = useUITranslation();
+    const layerRef = useRef<HTMLDivElement>(null);
+    // Without `onClose` there is nowhere to go back to: it is a page, not a dialog.
+    const layerProps = useFullscreenLayer(layerRef, {
+        label: t('grounded.title'),
+        isOpen: Boolean(props.onClose),
+        onClose: props.onClose,
+    });
     return (
-        <div className="fixed inset-0 bg-background z-50">
+        <div ref={layerRef} {...layerProps} className="fixed inset-0 bg-background z-50 outline-none">
             <GroundedExtractionPanel {...props} />
         </div>
     );
@@ -208,8 +217,30 @@ function GroundedExtractionReview({
         if (next) selectField(next.pointer);
     };
 
+    // An editor or a button that is gone takes the focus with it: it goes back to the field, or to the first one that is
+    // still shown. A user who has moved on keeps their place.
+    const changedPointer = useRef<string>(undefined);
+    useEffect(() => {
+        const pointer = changedPointer.current;
+        if (!pointer || editingPointer || isSaving) return;
+        changedPointer.current = undefined;
+        const container = fieldsContainer.current;
+        if (!container || document.activeElement !== document.body) return;
+        const rows = [...container.querySelectorAll<HTMLElement>('[data-grounded-field]')];
+        const changedRow = rows.find((row) => row.dataset.groundedField === pointer);
+        const button = [...(changedRow?.querySelectorAll('button') ?? [])].at(-1) ?? container.querySelector('button');
+        (button ?? container).focus();
+    }, [editingPointer, isSaving]);
+
+    const startEdit = (pointer: string) => {
+        changedPointer.current = pointer;
+        setEditingPointer(pointer);
+    };
+
     const saveDecision = async (decision: FieldDecision) => {
         if (isSaving) return;
+        // An editor that is open on another field keeps its place.
+        changedPointer.current = editingPointer ?? decision.pointer;
         setIsSaving(true);
         try {
             const result = await saveFieldDecision(client, objectId, extraction, decision, threshold);
@@ -389,7 +420,7 @@ function GroundedExtractionReview({
                     />
                 )}
 
-                <div ref={fieldsContainer} className="flex-1 overflow-auto p-3">
+                <div ref={fieldsContainer} tabIndex={-1} className="flex-1 overflow-auto p-3 outline-none">
                     <GroundedFieldTree
                         model={model}
                         schema={type?.object_schema}
@@ -400,7 +431,7 @@ function GroundedExtractionReview({
                         editingPointer={editingPointer}
                         isSaving={isSaving}
                         onSelect={selectField}
-                        onStartEdit={setEditingPointer}
+                        onStartEdit={startEdit}
                         onCancelEdit={() => setEditingPointer(undefined)}
                         onSave={(pointer, value) => void saveDecision({ pointer, value })}
                         onAccept={(pointer) => void saveDecision({ pointer, accept: true })}

@@ -35,8 +35,8 @@
     --info-background: oklch(97% 0.014 254.604); /* Light Blue */
 
     --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --input: oklch(0.64 0 0); /* Edge of a form control: 3:1 on every surface (WCAG 1.4.11) */
+    --ring: oklch(0.556 0 0);
 
     --chart-1: oklch(0.646 0.222 41.116);
     --chart-2: oklch(0.6 0.118 184.704);
@@ -51,7 +51,7 @@
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
     --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar-ring: oklch(0.556 0 0);
 
     --topnav-background: oklch(0.985 0 0);
     --topnav-foreground: oklch(0.145 0 0);
@@ -106,8 +106,8 @@
     --info-background: oklch(70.7% 0.165 254.624 / 0.2); /* Mid Blue */
 
     --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --input: oklch(0.556 0 0);
+    --ring: oklch(0.708 0 0);
 
     --chart-1: oklch(0.488 0.243 264.376);
     --chart-2: oklch(0.696 0.17 162.48);
@@ -122,7 +122,7 @@
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
 
     --topnav-background: oklch(0.205 0 0);
     --topnav-foreground: oklch(0.985 0 0);

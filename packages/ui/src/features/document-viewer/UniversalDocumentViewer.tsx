@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { SvgFrame } from '../media-viewer/SvgFrame.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
+import { toHtmlPreview } from './documentLanguage.js';
 import { BrowserFileScope, isInMemoryUrl } from './useBrowserFileUrl.js';
 
 export type UniversalDocumentRenditionTarget = 'pdf' | 'markdown' | 'text' | 'image';
@@ -27,6 +28,8 @@ export interface UniversalDocumentSource {
     url?: string;
     sourcePath?: string;
     content?: string;
+    /** The language of the document, as a BCP 47 tag, for screen readers. See `getDocumentLanguage`. */
+    language?: string;
     /**
      * The version of the file, such as its etag. A new value loads the file again, even at the same `url` or
      * `sourcePath`.
@@ -776,6 +779,8 @@ export function UniversalDocumentViewer({
     // the source and each reload instead.
     const bodyKey = nothingToLoad ? `${loadKey}:${refreshKey}` : `load:${loadCount}`;
     let body: ReactNode;
+    // Set where `body` is the document itself: a message, or the controls of a viewer, are in the language of the page.
+    let bodyLanguage: string | undefined;
     if (isLoading) {
         body = (
             <div className="flex h-full min-h-64 items-center justify-center gap-2 text-muted">
@@ -795,10 +800,19 @@ export function UniversalDocumentViewer({
         );
     } else if (selectedCustomRenderer) {
         body = renderWithCustomRenderer(selectedCustomRenderer, context);
+        bodyLanguage = source.language;
     } else if ((isPdf(context) || rendition?.contentType === 'application/pdf') && context.url) {
-        body = <SimplePdfViewer url={context.url} className="h-full" onLoadError={() => onRenderError(context.url)} />;
+        body = (
+            <SimplePdfViewer
+                url={context.url}
+                language={source.language}
+                className="h-full"
+                onLoadError={() => onRenderError(context.url)}
+            />
+        );
     } else if (isSvg(context) && context.content !== undefined) {
         body = <SvgDocumentPreview xml={context.content} fileName={fileName} />;
+        bodyLanguage = source.language;
     } else if (isImage(context) && context.url) {
         body = (
             <div className="flex h-full min-h-0 items-center justify-center overflow-auto bg-muted/10 p-3">
@@ -811,6 +825,7 @@ export function UniversalDocumentViewer({
             </div>
         );
     } else if (isMarkdown(context)) {
+        bodyLanguage = source.language;
         body = (
             <div className="vprose prose prose-sm max-w-none px-5 py-4">
                 <MarkdownRenderer artifactRunId={source.artifact?.runId} components={markdownComponents}>
@@ -824,10 +839,11 @@ export function UniversalDocumentViewer({
                 title={fileName}
                 className="h-full min-h-96 w-full bg-white"
                 sandbox=""
-                srcDoc={context.content || ''}
+                srcDoc={toHtmlPreview(context.content || '', source.language)}
             />
         );
     } else if (isXml(context)) {
+        bodyLanguage = source.language;
         body = (
             <div className="px-4 py-2">
                 <XMLViewer xml={context.content || ''} collapsible />
@@ -837,6 +853,7 @@ export function UniversalDocumentViewer({
         body = <TsxSandboxRenderPreview context={context} />;
     } else if (isCodeOrText(context)) {
         body = <CodeViewer content={context.content} extension={extension} />;
+        bodyLanguage = source.language;
     } else if (canUsePdfRendition(context) && plan.kind !== 'rendition') {
         body = <EmptyState message="This file needs a PDF rendition before it can be previewed." />;
     } else {
@@ -862,7 +879,7 @@ export function UniversalDocumentViewer({
                     )}
                 </div>
             )}
-            <div key={bodyKey} className={cn('min-h-0 flex-1 overflow-auto', bodyClassName)}>
+            <div key={bodyKey} lang={bodyLanguage} className={cn('min-h-0 flex-1 overflow-auto', bodyClassName)}>
                 {body}
             </div>
         </div>

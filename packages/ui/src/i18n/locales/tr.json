@@ -379,6 +379,10 @@
     "agent.startNewConversation": "Yeni konuşma başlat",
     "agent.startingAgent": "Ajan başlatılıyor...",
     "agent.startingAgentUploading": "Ajan başlatılıyor ve dosyalar yükleniyor...",
+    "agent.status.failed": "Ajan bir hata nedeniyle durdu",
+    "agent.status.finished": "Ajan işini bitirdi",
+    "agent.status.needsAnswer": "Ajan bir yanıt bekliyor",
+    "agent.status.working": "Ajan çalışıyor",
     "agent.stepByStepPlan": "Adım adım plan",
     "agent.stopTooltip": "Durdurmak için tıkla veya Esc Esc",
     "agent.submitSelection": "Seçimi gönder",
@@ -1500,5 +1504,9 @@
     "grounded.pagesFailed_one": "{{count}} sayfa okunamadı",
     "grounded.pagesFailed_other": "{{count}} sayfa okunamadı",
     "grounded.filterBelowThreshold_one": "{{percent}} altı ({{count}})",
-    "grounded.filterBelowThreshold_other": "{{percent}} altı ({{count}})"
+    "grounded.filterBelowThreshold_other": "{{percent}} altı ({{count}})",
+    "pdf.pageNumber": "Sayfa {{pageNumber}}",
+    "pdf.viewer": "PDF görüntüleyici",
+    "store.captions": "Altyazılar",
+    "store.captionSpeaker": "Konuşmacı {{number}}"
 }

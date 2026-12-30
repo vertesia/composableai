@@ -1032,7 +1032,7 @@ const TabsTrigger: React.ForwardRefExoticComponent<TabsTriggerProps & React.RefA
                       )
                     : cn(
                           'px-3 py-1.5 text-sm font-medium whitespace-nowrap cursor-pointer rounded-sm transition-colors',
-                          'border border-input bg-muted shadow-xs hover:bg-muted ring-inset',
+                          'border border-border bg-muted shadow-xs hover:bg-muted ring-inset',
                           'data-[state=active]:bg-primary data-[state=active]:text-primary data-[state=active]:shadow-sm',
                           'disabled:pointer-events-none disabled:opacity-50',
                       ),
