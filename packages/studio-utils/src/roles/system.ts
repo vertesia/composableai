@@ -1,9 +1,9 @@
-import { ACCOUNT_SCOPED_PERMISSIONS, Permission, RECORDS_PERMISSIONS, SystemRoles } from '@vertesia/common';
+import { ACCOUNT_SCOPED_PERMISSIONS, CUSTOM_ROLE_ONLY_PERMISSIONS, Permission, SystemRoles } from '@vertesia/common';
 import { type Role, type RolePartition, SystemRole } from './classes.js';
 
-/** What the broadest built-in roles start from. The records permissions are only granted by a custom role. */
+/** What the broadest built-in roles start from. The rest is only granted by a custom role. */
 const BUILT_IN_PERMISSIONS = Object.values(Permission).filter(
-    (permission) => !RECORDS_PERMISSIONS.includes(permission),
+    (permission) => !CUSTOM_ROLE_ONLY_PERMISSIONS.includes(permission),
 );
 
 class OrgMemberRole extends SystemRole {

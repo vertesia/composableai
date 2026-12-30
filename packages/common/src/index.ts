@@ -102,6 +102,7 @@ export * from './oauth-server.js';
 export * from './ontology.js';
 export * from './opton.js';
 export * from './payload.js';
+export * from './pdf-geometry.js';
 export * from './pending-asks.js';
 export * from './platform-event.js';
 export * from './principal-context.js';
