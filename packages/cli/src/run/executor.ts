@@ -105,7 +105,7 @@ export class ExecutionRequest {
 
     constructor(
         public readonly client: VertesiaClient,
-        public interactionSpec: string, // namespace:name@version
+        public interactionSpec: string, // name@version or sys:/app: ref
         public data: unknown,
         public options: CliOptions,
     ) {}

@@ -66,7 +66,6 @@ export const SYSTEM_INTERACTION_CATEGORIES: Record<string, SystemInteractionCate
     ReduceTextSections: SystemInteractionCategory.analysis,
     GenericAgent: SystemInteractionCategory.non_applicable,
     AdhocTaskAgent: SystemInteractionCategory.non_applicable,
-    Mediator: SystemInteractionCategory.non_applicable,
     AnalyzeConversation: SystemInteractionCategory.analysis,
     GetAgentConversationTopic: SystemInteractionCategory.analysis,
     ContentSearchAgent: SystemInteractionCategory.analysis,

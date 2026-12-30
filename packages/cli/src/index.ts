@@ -167,7 +167,7 @@ program
 program
     .command('run <interaction>')
     .description(
-        'Run an interaction by full name. The full name is composed by an optional namespace, a required endpoint name and an optional tag or version. Examples: name, namespace:name, namespace:name@version',
+        'Run an interaction by endpoint name, optional tag/version, or in-code ref. Examples: name, name@version, sys:name',
     )
     .option('-i, --input [file]', 'The input data if any. If no file path is specified it will read from stdin')
     .option('-o, --output [file]', 'The output file if any. If not specified it will print to stdout')
