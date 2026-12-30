@@ -379,6 +379,10 @@
     "agent.startNewConversation": "새 대화 시작",
     "agent.startingAgent": "에이전트 시작 중...",
     "agent.startingAgentUploading": "에이전트 시작 및 파일 업로드 중...",
+    "agent.status.failed": "에이전트가 오류로 중단되었습니다",
+    "agent.status.finished": "에이전트가 작업을 마쳤습니다",
+    "agent.status.needsAnswer": "에이전트가 답변을 기다리고 있습니다",
+    "agent.status.working": "에이전트가 작업 중입니다",
     "agent.stepByStepPlan": "단계별 계획",
     "agent.stopTooltip": "클릭하거나 Esc Esc로 중지",
     "agent.submitSelection": "선택 제출",
@@ -1500,5 +1504,9 @@
     "grounded.pagesFailed_one": "{{count}}개 페이지를 읽지 못했습니다",
     "grounded.pagesFailed_other": "{{count}}개 페이지를 읽지 못했습니다",
     "grounded.filterBelowThreshold_one": "{{percent}} 미만 ({{count}})",
-    "grounded.filterBelowThreshold_other": "{{percent}} 미만 ({{count}})"
+    "grounded.filterBelowThreshold_other": "{{percent}} 미만 ({{count}})",
+    "pdf.pageNumber": "{{pageNumber}}페이지",
+    "pdf.viewer": "PDF 뷰어",
+    "store.captions": "자막",
+    "store.captionSpeaker": "화자 {{number}}"
 }

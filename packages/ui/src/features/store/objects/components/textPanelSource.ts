@@ -1,4 +1,5 @@
 import type { ContentObject, DocumentMetadata } from '@vertesia/common';
+import { getDocumentLanguage } from '../../../document-viewer/documentLanguage.js';
 import type { UniversalDocumentSource } from '../../../document-viewer/UniversalDocumentViewer.js';
 import { isDocumentEditingContentType } from './documentEditingRun.js';
 
@@ -49,6 +50,7 @@ export function getTextPanelSource(object: ContentObject, text: string | undefin
 
     return {
         id: object.id,
+        language: getDocumentLanguage(object),
         title: object.name,
         fileName: content?.name || object.name,
         contentType,

@@ -12,6 +12,9 @@ const A4_ASPECT_RATIO = 210 / 297;
 const ZOOM_LEVELS = [50, 75, 100, 125, 150, 200, 300];
 const DEFAULT_ZOOM = 100;
 
+// How far the pointer may move in a click, in pixels: further, it selects text (chosen)
+const MAX_CLICK_DISTANCE = 4;
+
 interface PdfPageSliderProps {
     /** URL to the PDF file */
     pdfUrl: string;
@@ -35,6 +38,8 @@ interface PdfPageSliderProps {
     headerExtra?: ReactNode;
     /** Content drawn over a page (e.g., highlights), positioned in a box the size of the page drawn `width` wide. */
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
+    /** The language of the document, as a BCP 47 tag, for screen readers. */
+    language?: string;
 }
 
 /**
@@ -54,6 +59,7 @@ export function PdfPageSlider({
     compact = false,
     headerExtra,
     renderPageOverlay,
+    language,
 }: PdfPageSliderProps) {
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
@@ -100,7 +106,9 @@ export function PdfPageSlider({
     const calculateItemHeight = useCallback(
         (placeholderHeight: number) => {
             const extraHeight = compact ? 8 + 16 + 4 : 16 + 24 + 8;
-            return placeholderHeight + extraHeight;
+            // The layout is in `rem`: it grows with the text size of the browser.
+            const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+            return placeholderHeight + Math.ceil((extraHeight * rem) / 16);
         },
         [compact],
     );
@@ -237,6 +245,8 @@ export function PdfPageSlider({
         }
     }, [itemHeight]);
 
+    const pressedAt = useRef({ x: 0, y: 0 });
+
     // Track if we've done the initial scroll on mount
     const hasInitialScrolledRef = useRef(false);
 
@@ -338,7 +348,7 @@ export function PdfPageSlider({
 
     return (
         <div ref={ref} className={clsx('flex flex-col items-stretch', compact ? 'gap-y-1' : 'gap-y-2', className)}>
-            <div className={clsx('relative flex items-center justify-center px-2', compact ? 'h-6' : 'h-9')}>
+            <div className={clsx('relative flex items-center justify-center px-2', compact ? 'h-7' : 'h-9')}>
                 <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
                     <ChevronsUp className="size-4" />
                 </Button>
@@ -380,45 +390,81 @@ export function PdfPageSlider({
                     onItemHeightChange={setItemHeight}
                     calculateItemHeight={calculateItemHeight}
                     renderThumbnail={({ pageNumber, isSelected, pageElement, onSelect }) => (
+                        // biome-ignore lint/a11y/useSemanticElements: a page is a group of content, not of form fields
                         <div
                             key={pageNumber}
-                            className={clsx('hover:bg-muted rounded-md w-full', compact ? 'p-1' : 'p-2')}
+                            role="group"
+                            tabIndex={-1}
+                            aria-label={t('pdf.pageNumber', { pageNumber })}
+                            className={clsx(
+                                'hover:bg-muted rounded-md w-full outline-none',
+                                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                                compact ? 'p-1' : 'p-2',
+                            )}
                         >
-                            <div
+                            {/* Above the page: the keyboard reaches it where the page starts, whatever the height of the page */}
+                            <Center
                                 className={clsx(
-                                    'relative inline-block border-[2px] overflow-hidden',
-                                    isSelected ? 'border-primary' : 'border-border',
+                                    'text-muted font-semibold',
+                                    compact ? 'text-xs pb-0.5' : 'text-sm pb-1',
                                 )}
                             >
                                 <Button
                                     variant="unstyled"
                                     size="none"
-                                    aria-pressed={isSelected}
-                                    aria-label={`Page ${pageNumber}`}
-                                    className="block cursor-pointer"
-                                    onClick={onSelect}
+                                    aria-current={isSelected ? 'page' : undefined}
+                                    aria-label={t('pdf.pageNumber', { pageNumber })}
+                                    className="min-w-6 text-inherit [font-size:inherit] [font-weight:inherit]"
+                                    onClick={(event) => {
+                                        onSelect();
+                                        // The page comes to the top, also when it is the current one.
+                                        if (itemHeight) {
+                                            scrollContainerRef.current?.scrollTo({
+                                                top: (pageNumber - 1) * itemHeight,
+                                            });
+                                        }
+                                        event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
+                                    }}
                                 >
-                                    {pageElement}
+                                    {pageNumber}
                                 </Button>
+                            </Center>
+                            {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the button with the page number does the same */}
+                            {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
+                            <div
+                                className={clsx(
+                                    'relative inline-block border-[2px] overflow-hidden',
+                                    'cursor-pointer',
+                                    isSelected ? 'border-primary' : 'border-border',
+                                )}
+                                onPointerDown={(event) => {
+                                    pressedAt.current = { x: event.clientX, y: event.clientY };
+                                }}
+                                onClick={(event) => {
+                                    // The end of a selection of text is a click too.
+                                    const { x, y } = pressedAt.current;
+                                    const distance = Math.hypot(event.clientX - x, event.clientY - y);
+                                    if (distance > MAX_CLICK_DISTANCE) return;
+                                    // The page is in view: it stays there, for a second click that selects a word.
+                                    if (itemHeight) {
+                                        prevPageRef.current = pageNumber;
+                                        pinnedPageRef.current = null;
+                                    }
+                                    onSelect();
+                                }}
+                            >
+                                <div lang={language}>{pageElement}</div>
                                 {thumbnailWidth !== undefined && (
                                     <div className="pointer-events-none absolute inset-0">
                                         {renderPageOverlay?.(pageNumber, thumbnailWidth)}
                                     </div>
                                 )}
                             </div>
-                            <Center
-                                className={clsx(
-                                    'text-muted font-semibold',
-                                    compact ? 'text-xs pt-0.5' : 'text-sm pt-1',
-                                )}
-                            >
-                                {pageNumber}
-                            </Center>
                         </div>
                     )}
                 />
             </div>
-            <div className={clsx('flex items-center justify-center', compact ? 'h-6' : 'h-9')}>
+            <div className={clsx('flex items-center justify-center', compact ? 'h-7' : 'h-9')}>
                 <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
                     <ChevronsDown className="size-4" />
                 </Button>
@@ -434,7 +480,6 @@ interface PageNavigatorProps {
 }
 function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps) {
     const { t } = useUITranslation();
-    const inputRef = useRef<HTMLInputElement>(null);
     const inputId = useId();
     const [inputValue, setInputValue] = useState(String(currentPage));
 
@@ -442,6 +487,8 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
     useEffect(() => {
         setInputValue(String(currentPage));
     }, [currentPage]);
+
+    const isEdited = inputValue !== String(currentPage);
 
     const handleSubmit = () => {
         const page = parseInt(inputValue, 10);
@@ -454,12 +501,11 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        // The focus stays here: without it, a viewer in full screen would not get the next key.
         if (e.key === 'Enter') {
             handleSubmit();
-            inputRef.current?.blur();
-        } else if (e.key === 'Escape') {
+        } else if (e.key === 'Escape' && isEdited) {
             setInputValue(String(currentPage));
-            inputRef.current?.blur();
         }
     };
 
@@ -472,13 +518,14 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
             <label htmlFor={inputId}>{t('pdf.page')}</label>
             <input
                 id={inputId}
-                ref={inputRef}
+                // Escape cancels the edit; without one, it is for what is around.
+                data-handles-escape={isEdited || undefined}
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 onBlur={handleBlur}
-                className="w-8 h-5 text-center text-xs px-1 py-0 bg-background border border-border rounded focus:outline-none focus:border-primary"
+                className="w-8 h-5 text-center text-xs px-1 py-0 bg-background border border-input rounded focus:outline-none focus:border-info focus:ring-1 focus:ring-inset focus:ring-info"
             />
             <span>/ {totalPages}</span>
         </div>

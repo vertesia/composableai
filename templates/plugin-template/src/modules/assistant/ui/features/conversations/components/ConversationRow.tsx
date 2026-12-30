@@ -22,7 +22,7 @@ export function ConversationRow({ hit, t, onAddFilter, onOpen }: ConversationRow
     const status = hit.status;
 
     return (
-        <tr className="cursor-pointer hover:bg-muted/50" onClick={() => onOpen(hit.id)}>
+        <tr className="cursor-pointer hover:bg-muted" onClick={() => onOpen(hit.id)}>
             <td className="max-w-0">
                 {/* The link is for the keyboard and to open a new tab; a click anywhere on the row does the same. */}
                 <NavLink href={`/chat/${hit.id}`} className="font-medium line-clamp-2 pe-4">

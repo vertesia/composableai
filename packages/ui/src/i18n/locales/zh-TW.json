@@ -379,6 +379,10 @@
     "agent.startNewConversation": "開始新對話",
     "agent.startingAgent": "正在啟動代理...",
     "agent.startingAgentUploading": "正在啟動代理並上傳檔案...",
+    "agent.status.failed": "代理因錯誤而停止",
+    "agent.status.finished": "代理已完成工作",
+    "agent.status.needsAnswer": "代理正在等待回答",
+    "agent.status.working": "代理正在工作",
     "agent.stepByStepPlan": "逐步計劃",
     "agent.stopTooltip": "點擊或Esc Esc停止",
     "agent.submitSelection": "提交選擇",
@@ -1500,5 +1504,9 @@
     "grounded.pagesFailed_one": "{{count}} 頁讀取失敗",
     "grounded.pagesFailed_other": "{{count}} 頁讀取失敗",
     "grounded.filterBelowThreshold_one": "低於 {{percent}} ({{count}})",
-    "grounded.filterBelowThreshold_other": "低於 {{percent}} ({{count}})"
+    "grounded.filterBelowThreshold_other": "低於 {{percent}} ({{count}})",
+    "pdf.pageNumber": "第 {{pageNumber}} 頁",
+    "pdf.viewer": "PDF 檢視器",
+    "store.captions": "字幕",
+    "store.captionSpeaker": "發言者 {{number}}"
 }

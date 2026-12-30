@@ -1418,6 +1418,10 @@
     "agent.runBudgetRemainingFallback": "Fallback tokens remaining: {{remaining}} / {{limit}}",
     "agent.runBudgetRemainingTokens": "Run budget remaining: {{remaining}} / {{limit}} tokens",
     "agent.runBudgetIncomplete": "Accounting incomplete; remaining budget may be overstated.",
+    "agent.status.failed": "The agent has stopped on an error",
+    "agent.status.finished": "The agent has finished",
+    "agent.status.needsAnswer": "The agent is waiting for an answer",
+    "agent.status.working": "The agent is working",
     "modelOptions.min": "Min: {{value}}",
     "modelOptions.max": "Max: {{value}}",
     "modelOptions.default": "Default: {{value}}",
@@ -1500,5 +1504,9 @@
     "grounded.pagesFailed_one": "{{count}} page(s) failed to read",
     "grounded.pagesFailed_other": "{{count}} page(s) failed to read",
     "grounded.filterBelowThreshold_one": "Below {{percent}} ({{count}})",
-    "grounded.filterBelowThreshold_other": "Below {{percent}} ({{count}})"
+    "grounded.filterBelowThreshold_other": "Below {{percent}} ({{count}})",
+    "pdf.pageNumber": "Page {{pageNumber}}",
+    "pdf.viewer": "PDF viewer",
+    "store.captions": "Captions",
+    "store.captionSpeaker": "Speaker {{number}}"
 }

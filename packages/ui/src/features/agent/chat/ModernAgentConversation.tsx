@@ -68,6 +68,7 @@ import { useDocumentPanel } from './hooks/useDocumentPanel.js';
 import { useFileProcessing } from './hooks/useFileProcessing.js';
 import { ImageLightboxProvider } from './ImageLightbox';
 import { ActiveWorkstreamsSummary } from './ModernAgentOutput/ActiveWorkstreamsSummary';
+import { type AgentStatus, AgentStatusAnnouncer } from './ModernAgentOutput/AgentStatusAnnouncer';
 import type {
     AgentConversationViewMode,
     AgentInitialRequestTemplate,
@@ -87,6 +88,7 @@ import type { MessageItemClassNames } from './ModernAgentOutput/MessageItem';
 import {
     clearRequestInputIdAnsweredForSession,
     getAnsweredRequestInputKeys,
+    getPendingPromptTimestamp,
     getPendingRequestInputMessage,
     getRequestInputId,
     getRequestInputMessageKey,
@@ -1131,6 +1133,8 @@ function StartWorkflowView({
                     <div
                         className={cn(
                             'mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-border/70 bg-mixer-muted/15 p-3 shadow-lg shadow-black/5',
+                            // The field has no edge of its own to show the focus.
+                            'has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring',
                             isExpandedStartComposer && 'min-h-0 w-full flex-1',
                             inputContainerClassName,
                         )}
@@ -1418,19 +1422,24 @@ function ModernAgentConversationInner({
         updateDocumentTitle,
     } = useDocumentPanel(messages);
 
-    const { lastMainMessage, lastRunMessage } = useMemo(() => {
+    const { lastMainMessage, lastRunMessage, deliveredMessages, hasMessageOnItsWay } = useMemo(() => {
         const mainMessages = conversationMessages.filter((message) => {
             if (getWorkstreamId(message) !== 'main') return false;
             // The end of a child process run is also posted on the main workstream.
             const isEnd = message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
             return !isEnd || endsAgentRun(message, agentRunId);
         });
+        // Neither a message that could not be sent nor the reader's own edit of an artifact changes how the run ended.
+        const runMessages = mainMessages.filter(
+            (message) => !isUnsentMessage(message) && !isPassiveArtifactUpdate(message),
+        );
+        // A message on its way changes nothing until the agent has it: it can still fail.
+        const deliveredMessages = runMessages.filter((message) => !message.details?._optimistic);
         return {
             lastMainMessage: mainMessages.at(-1),
-            // Neither a message that could not be sent nor the reader's own edit of an artifact changes how the run ended.
-            lastRunMessage: mainMessages.findLast(
-                (message) => !isUnsentMessage(message) && !isPassiveArtifactUpdate(message),
-            ),
+            lastRunMessage: runMessages.at(-1),
+            deliveredMessages,
+            hasMessageOnItsWay: deliveredMessages.length < runMessages.length,
         };
     }, [conversationMessages, agentRunId]);
 
@@ -1818,6 +1827,37 @@ function ModernAgentConversationInner({
     // A host that hides the composer chose a read-only view: it shows that the run is paused, without controls.
     const isBudgetPauseActionable = hasBudgetOverride || shouldRenderMessageInputArea;
     const shouldRenderLiveMessageInputArea = shouldRenderMessageInputArea && !isViewingPlaybackHistory;
+    const agentStatus = useMemo((): AgentStatus | undefined => {
+        // What is on screen is not news.
+        if (!lastRunMessage || initialHistoryStatus === 'loading' || isViewingPlaybackHistory) return undefined;
+        if (shouldShowRequestInputOverlay || shouldShowBudgetPauseOverlay) return 'needsAnswer';
+        const last = deliveredMessages.at(-1) ?? lastRunMessage;
+        if (isFailed || getMessageOutcome(last) === 'failed') return 'failed';
+        if (isWorkflowTerminal) return 'finished';
+        // Also a question without choices, which is answered in the composer.
+        // The session remembers an answer as soon as the user gives it: that counts once it is not on its way any more.
+        const prompts = deliveredMessages.filter(
+            (message) => hasMessageOnItsWay || !isRequestInputAnsweredForSession(agentRunId, message),
+        );
+        if (getPendingPromptTimestamp(prompts) !== undefined) return 'needsAnswer';
+        // An agent that waits for the ones it started says that it is idle.
+        const isWaiting = last.type === AgentMessageType.IDLE && Boolean(last.details?.active_workstreams);
+        const hasEnded = [AgentMessageType.IDLE, AgentMessageType.COMPLETE, AgentMessageType.TERMINATED].includes(
+            last.type,
+        );
+        return hasEnded && !isWaiting ? 'finished' : 'working';
+    }, [
+        agentRunId,
+        lastRunMessage,
+        deliveredMessages,
+        hasMessageOnItsWay,
+        initialHistoryStatus,
+        isViewingPlaybackHistory,
+        shouldShowRequestInputOverlay,
+        shouldShowBudgetPauseOverlay,
+        isFailed,
+        isWorkflowTerminal,
+    ]);
     const contextWindowUsage = useMemo(() => toContextWindowUsage(messages), [messages]);
     // The run is still "alive" while it waits for user input (idle on ask_user), so keep the
     // context-usage indicator visible then — it's only truly hidden once the run terminates.
@@ -3021,6 +3061,8 @@ function ModernAgentConversationInner({
                         onDragLeave={canUploadFiles ? handleDragLeave : undefined}
                         onDrop={canUploadFiles ? handleDrop : undefined}
                     >
+                        {/* Outside the panels, which are replaced and can be behind a document in full screen. */}
+                        <AgentStatusAnnouncer status={agentStatus} />
                         {/* Drag overlay for full-panel file drop */}
                         {canUploadFiles && isDragOver && (
                             <div className="absolute inset-0 flex items-center justify-center bg-info/40 z-50 pointer-events-none rounded-lg">

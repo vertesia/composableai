@@ -379,6 +379,10 @@
     "agent.startNewConversation": "新しい会話を開始",
     "agent.startingAgent": "エージェントを起動中...",
     "agent.startingAgentUploading": "エージェントを起動してファイルをアップロード中...",
+    "agent.status.failed": "エージェントがエラーで停止しました",
+    "agent.status.finished": "エージェントの作業が終わりました",
+    "agent.status.needsAnswer": "エージェントが回答を待っています",
+    "agent.status.working": "エージェントが作業中です",
     "agent.stepByStepPlan": "ステップバイステッププラン",
     "agent.stopTooltip": "クリックまたはEsc Escで停止",
     "agent.submitSelection": "選択を送信",
@@ -1500,5 +1504,9 @@
     "grounded.pagesFailed_one": "{{count}} ページの読み取りに失敗しました",
     "grounded.pagesFailed_other": "{{count}} ページの読み取りに失敗しました",
     "grounded.filterBelowThreshold_one": "{{percent}} 未満 ({{count}})",
-    "grounded.filterBelowThreshold_other": "{{percent}} 未満 ({{count}})"
+    "grounded.filterBelowThreshold_other": "{{percent}} 未満 ({{count}})",
+    "pdf.pageNumber": "{{pageNumber}} ページ",
+    "pdf.viewer": "PDF ビューアー",
+    "store.captions": "字幕",
+    "store.captionSpeaker": "話者 {{number}}"
 }

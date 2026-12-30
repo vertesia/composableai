@@ -380,6 +380,10 @@
     "agent.startNewConversation": "Inizia nuova conversazione",
     "agent.startingAgent": "Avvio dell'agente...",
     "agent.startingAgentUploading": "Avvio dell'agente e caricamento dei file...",
+    "agent.status.failed": "L'agente si è interrotto per un errore",
+    "agent.status.finished": "L'agente ha finito",
+    "agent.status.needsAnswer": "L'agente attende una risposta",
+    "agent.status.working": "L'agente sta lavorando",
     "agent.stepByStepPlan": "Piano passo per passo",
     "agent.stopTooltip": "Clicca o Esc Esc per fermare",
     "agent.submitSelection": "Invia selezione",
@@ -1511,5 +1515,9 @@
     "grounded.pagesFailed_one": "{{count}} pagina/e non leggibile/i",
     "grounded.pagesFailed_other": "{{count}} pagina/e non leggibile/i",
     "grounded.filterBelowThreshold_one": "Sotto {{percent}} ({{count}})",
-    "grounded.filterBelowThreshold_other": "Sotto {{percent}} ({{count}})"
+    "grounded.filterBelowThreshold_other": "Sotto {{percent}} ({{count}})",
+    "pdf.pageNumber": "Pagina {{pageNumber}}",
+    "pdf.viewer": "Visualizzatore PDF",
+    "store.captions": "Sottotitoli",
+    "store.captionSpeaker": "Interlocutore {{number}}"
 }

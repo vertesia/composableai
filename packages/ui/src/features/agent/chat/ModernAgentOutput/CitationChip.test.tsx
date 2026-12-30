@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testin
 import type { AnswerCitation } from '@vertesia/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../../../i18n/index.js';
-import { CitationChip, CitationPanelContext, CitationRegions, useCitationPdfUrl } from './CitationChip';
+import { CitationChip, CitationPanelContext, CitationRegions, useCitationPdf } from './CitationChip';
 
 const { retrieve, getDownloadUrl, session } = vi.hoisted(() => {
     const retrieve = vi.fn((_id: string): Promise<unknown> => new Promise(() => undefined));
@@ -80,11 +80,11 @@ describe('CitationRegions', () => {
     });
 });
 
-describe('useCitationPdfUrl', () => {
+describe('useCitationPdf', () => {
     it('reads the document again when a citation names another revision of the same object', () => {
         retrieve.mockClear();
         const first = { ...citation(1, []), content_etag: 'etag-a' } as AnswerCitation;
-        const { rerender } = renderHook((c: AnswerCitation) => useCitationPdfUrl(c), { initialProps: first });
+        const { rerender } = renderHook((c: AnswerCitation) => useCitationPdf(c), { initialProps: first });
         rerender({ ...first, content_etag: 'etag-b' } as AnswerCitation);
         expect(retrieve).toHaveBeenCalledTimes(2);
         expect(retrieve).toHaveBeenLastCalledWith('6b1215d9bcc709370d6209f5');
@@ -102,12 +102,12 @@ describe('useCitationPdfUrl', () => {
             .mockResolvedValueOnce({ url: 'https://files/a.pdf' })
             .mockReturnValueOnce(new Promise(() => undefined));
         const first = { ...citation(1, []), content_etag: 'etag-a' } as AnswerCitation;
-        const { result, rerender } = renderHook((c: AnswerCitation) => useCitationPdfUrl(c), { initialProps: first });
-        await waitFor(() => expect(result.current).toBe('https://files/a.pdf'));
+        const { result, rerender } = renderHook((c: AnswerCitation) => useCitationPdf(c), { initialProps: first });
+        await waitFor(() => expect(result.current.url).toBe('https://files/a.pdf'));
 
         rerender({ ...first, content_etag: 'etag-b' } as AnswerCitation);
         await waitFor(() => expect(retrieve).toHaveBeenCalledTimes(2));
         await waitFor(() => expect(getDownloadUrl).toHaveBeenCalledTimes(2));
-        expect(result.current).toBeUndefined();
+        expect(result.current.url).toBeUndefined();
     });
 });
