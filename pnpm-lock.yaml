@@ -222,8 +222,7 @@ overrides:
   diff@>=6.0.0 <8.0.3: ^8.0.3
   dompurify@<3.5.0: ^3.5.0
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
-  '@grpc/grpc-js@<1.13.7': 1.13.7
-  '@grpc/grpc-js@>=1.14.0 <1.14.6': 1.14.6
+  '@grpc/grpc-js@<1.14.6': 1.14.6
   form-data@>=4.0.0 <4.0.6: ^4.0.6
   postcss@<8.5.23: 8.5.23
   js-yaml@>=4.0.0 <4.3.1: 4.3.2
@@ -2514,18 +2513,13 @@ packages:
     resolution: {integrity: sha512-SXUrekac9j8WhQgm3bQL8c/nkRhNd2mS37bUfdQwQ5z/Rgaw43zLA+S63Ko5OCE0YNxyfXETMbjfXjvtt279uw==}
     engines: {node: '>=22'}
 
-  '@grpc/grpc-js@1.13.7':
-    resolution: {integrity: sha512-Q6KuzM6QCvNbVWOxf9gHCedUUByhVWsfg6QTN/Jk0KJooG5WfJC3HkHDiVGjCmQFo6mhovEX+8B4phpIOaCr/A==}
+  '@grpc/grpc-js@1.14.6':
+    resolution: {integrity: sha512-SgC/B3/VZ8lTyOZ4Cwk6f1skWhmkNAaVfiX90qd5u1rRXGKk1//8FTUEN9GvOUq7rfWIqAYkA3CoyumYVpOS6g==}
     engines: {node: '>=12.10.0'}
 
   '@grpc/grpc-js@1.14.7':
     resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
     engines: {node: '>=12.10.0'}
-
-  '@grpc/proto-loader@0.7.15':
-    resolution: {integrity: sha512-tMXdRCfYVixjuFK+Hk0Q1s38gV9zDiDJfWL3h1rv4Qc39oILCu1TRTDt7+fGUI8K4G1Fj125Hx/ru3azECWTyQ==}
-    engines: {node: '>=6'}
-    hasBin: true
 
   '@grpc/proto-loader@0.8.1':
     resolution: {integrity: sha512-wtF6h+DY6M3YaDBPAmvuuA6jV8Sif9MjtOI5euKFWRgCDl5PeDpPsHR9u2l6St5ceY8AZgoNDww5+HvEsXFsGg==}
@@ -9331,22 +9325,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@grpc/grpc-js@1.13.7':
+  '@grpc/grpc-js@1.14.6':
     dependencies:
-      '@grpc/proto-loader': 0.7.15
+      '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
 
   '@grpc/grpc-js@1.14.7':
     dependencies:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
-
-  '@grpc/proto-loader@0.7.15':
-    dependencies:
-      lodash.camelcase: 4.3.0
-      long: 5.3.2
-      protobufjs: 7.6.6
-      yargs: 17.7.3
 
   '@grpc/proto-loader@0.8.1':
     dependencies:
@@ -10774,7 +10761,7 @@ snapshots:
 
   '@temporalio/client@1.28.0(long@5.3.2)(protobufjs@8.8.0)':
     dependencies:
-      '@grpc/grpc-js': 1.13.7
+      '@grpc/grpc-js': 1.14.6
       '@temporalio/common': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
       '@temporalio/proto': 1.28.0
       long: 5.3.2
@@ -10792,7 +10779,7 @@ snapshots:
 
   '@temporalio/core-bridge@1.28.0(long@5.3.2)(protobufjs@8.8.0)':
     dependencies:
-      '@grpc/grpc-js': 1.13.7
+      '@grpc/grpc-js': 1.14.6
       '@temporalio/common': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
       long: 5.3.2
       protobufjs: 8.8.0
@@ -10843,7 +10830,7 @@ snapshots:
 
   '@temporalio/worker@1.28.0(esbuild@0.28.2)(lightningcss@1.33.0)(long@5.3.2)(postcss@8.5.35)(protobufjs@8.8.0)(sharp@0.35.6(@types/node@24.19.5))(uglify-js@3.19.3)':
     dependencies:
-      '@grpc/grpc-js': 1.13.7
+      '@grpc/grpc-js': 1.14.6
       '@swc/core': 1.16.22
       '@temporalio/activity': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
       '@temporalio/client': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
