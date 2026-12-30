@@ -4,7 +4,13 @@ import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { AlertTriangle } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AskUserOption } from './AskUserWidget';
-import { type BudgetPause, parseBudgetAmount, parseUsdAmount, suggestedBudgetAllocation } from './budgetPause';
+import {
+    type BudgetPause,
+    parseBudgetAmount,
+    parseUsdAmount,
+    suggestedBudgetAllocation,
+    USD_AMOUNT,
+} from './budgetPause';
 import { ComposerOverlay, ComposerOverlayQuestion } from './ComposerOverlay';
 
 const ALLOCATE_OPTION = 'allocate';
@@ -180,9 +186,10 @@ export function AgentBudgetPauseOverlay({
     const limit = pause.limitTokens !== undefined ? formatNumber(Math.round(pause.limitTokens)) : undefined;
     const usage = dollarExhausted
         ? t('agent.budgetPause.usdUsage', {
-              reported: (pause.reportedUsd ?? 0).toFixed(4),
-              estimated: (pause.estimatedUsd ?? 0).toFixed(4),
-              limit: pause.limitUsd,
+              reported: formatNumber(pause.reportedUsd ?? 0, USD_AMOUNT),
+              estimated: formatNumber(pause.estimatedUsd ?? 0, USD_AMOUNT),
+              // The limit has the digits that its author gave, up to a billionth of a dollar.
+              limit: formatNumber(pause.limitUsd, { maximumFractionDigits: 9 }),
           })
         : undefined;
     const tokenDescription =

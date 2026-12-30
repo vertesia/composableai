@@ -188,6 +188,12 @@ describe('useLocaleFormat', () => {
         languages.mockRestore();
     });
 
+    it('writes the numbers of that region too', () => {
+        const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-IN']);
+        expect(mount('en').formatNumber(1234567)).toBe('12,34,567');
+        languages.mockRestore();
+    });
+
     it('does not take a region that has another script or another calendar', () => {
         const languages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-TW', 'zh-HK', 'ar-SA']);
         const anHourAgo = new Date(Date.now() - 3600_000);

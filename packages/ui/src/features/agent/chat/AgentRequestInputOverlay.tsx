@@ -17,6 +17,7 @@ import {
     getRequestInputMessageKey,
     getRequestInputResolutionKey,
     getRequestInputResponseMetadata,
+    getRequestInputUx,
     getToolApprovalResponseMetadata,
     type RequestInputMessageWithUx,
     sendRequestInputResponse,
@@ -142,7 +143,7 @@ function PendingRequestInputOverlay({
     const contentId = useId();
     const toggleLabel = isCollapsed ? t('agent.showQuestions') : t('agent.hideQuestions');
 
-    const uxConfig = message.details.ux ?? {};
+    const uxConfig = getRequestInputUx(message, t);
     const options = uxConfig.options ?? [];
     const mcpConnect = uxConfig.mcp_connect;
     const freeResponse = uxConfig.free_response;

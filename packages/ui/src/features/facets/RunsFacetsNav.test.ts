@@ -61,6 +61,17 @@ describe('useRunsFilterGroups', () => {
         }
     });
 
+    it('names the runs without a finish reason in that language, for the same value', async () => {
+        const { result } = renderHook(() => useRunsFilterGroups({ finish_reason: [{ _id: null, count: 4 }] }));
+        try {
+            await act(() => i18nInstance.changeLanguage('de'));
+            const group = result.current.find(({ name }) => name === 'finish_reason');
+            expect(group?.options).toEqual([{ label: 'keine (4)', value: 'none' }]);
+        } finally {
+            await act(() => i18nInstance.changeLanguage('en'));
+        }
+    });
+
     it('uses the singular API environment key and ignores unsupported names', () => {
         const search = createSearch();
 

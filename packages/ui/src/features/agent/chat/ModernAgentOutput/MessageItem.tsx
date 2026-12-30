@@ -42,6 +42,7 @@ import { processContentForMarkdown } from './processContentForMarkdown';
 import {
     getRequestInputDisplayText,
     getRequestInputFields,
+    getRequestInputUx,
     getToolApprovalResponseMetadata,
     hasRequestInputUx,
     isToolApprovalRequestInput,
@@ -458,7 +459,7 @@ function MessageItemComponent({
     const hasExportableContent = typeof messageContent === 'string' && messageContent.trim().length > 0;
 
     // UX config for REQUEST_INPUT messages (narrowed const so it stays typed inside the JSX closures below)
-    const askUserUx = hasRequestInputUx(message) ? (message.details.ux ?? {}) : undefined;
+    const askUserUx = hasRequestInputUx(message) ? getRequestInputUx(message, t) : undefined;
     const requestInputForm = requestInputFormFor(
         message,
         onSendMessage &&

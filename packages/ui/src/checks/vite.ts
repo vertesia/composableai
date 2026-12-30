@@ -46,7 +46,7 @@ export function checkApp(root: string, options: AppChecksOptions, parse: ParseSo
         // The widget of a skill is drawn in a chat, without the texts of the app.
         if (file.endsWith('.css') || /\/modules\/[^/]+\/resources\//.test(file)) continue;
         // The other `.ts` files are for the server: the titles of tools, types and interactions are not in the interface.
-        if (file.endsWith('.tsx') || /from '@vertesia\/ui\//.test(text)) {
+        if (file.endsWith('.tsx') || /from\s*['"]@vertesia\/ui\//.test(text)) {
             findings.push(...findHardCodedText(file, text, parse));
         }
         for (const { key, line } of findUsedKeys(file, text, parse, known)) {

@@ -24,6 +24,8 @@ interface ProcessRunsFacetsNavProps {
     setFilters: Dispatch<SetStateAction<BaseFilter[]>>;
 }
 
+const RUN_TYPES = new Set(['programmatic', 'supervised']);
+
 // Hook to create filter groups for process runs
 export function useProcessRunsFilterGroups(facets: ProcessRunsFacetsNavProps['facets']): FilterGroup[] {
     const { t } = useUITranslation();
@@ -46,6 +48,7 @@ export function useProcessRunsFilterGroups(facets: ProcessRunsFacetsNavProps['fa
             buckets: facets.run_type || [],
             name: 'run_type',
             placeholder: t('intakePolicy.summary.mode'),
+            valueText: (mode) => (RUN_TYPES.has(mode) ? t(`facets.value.${mode}`) : mode),
             multiple: true,
         }),
     );

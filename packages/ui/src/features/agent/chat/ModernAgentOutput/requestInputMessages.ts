@@ -2,6 +2,7 @@ import {
     type AgentMessage,
     AgentMessageType,
     type AskUserMessageDetails,
+    type AskUserUxConfig,
     closedAgentRequestId,
     parseResponseSchema,
     type ResponseField,
@@ -411,6 +412,32 @@ export function isToolApprovalRequestInput(message: AgentMessage): boolean {
 }
 
 const TOOL_APPROVAL_OPTION_DECISIONS = new Set(['allow_once', 'allow_for_run', 'deny']);
+
+/**
+ * The controls of a prompt. The decisions on a tool are the same for each tool, so they are in the language of the
+ * interface. The agent wrote the texts of the other prompts.
+ */
+export function getRequestInputUx(message: RequestInputMessageWithUx, t: Translate): AskUserUxConfig {
+    const ux = message.details.ux ?? {};
+    if (!isToolApprovalRequestInput(message)) return ux;
+    return {
+        ...ux,
+        options: ux.options?.map((option) =>
+            TOOL_APPROVAL_OPTION_DECISIONS.has(option.id)
+                ? {
+                      ...option,
+                      label: t(`agent.toolApproval.${option.id}`),
+                      description: option.description && t(`agent.toolApproval.${option.id}.description`),
+                  }
+                : option,
+        ),
+        free_response: ux.free_response && {
+            ...ux.free_response,
+            placeholder: t('agent.toolApproval.feedback'),
+            submit_label: t('responseForm.submit'),
+        },
+    };
+}
 
 /**
  * Metadata to attach when the user picks an option on a tool-approval prompt, so the workflow

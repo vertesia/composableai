@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
+import { i18nInstance } from '../../../../i18n/instance.js';
 import { FilterBar, FilterBtn, FilterProvider } from './filterBar';
 import type { Filter, FilterGroup } from './types';
 
@@ -19,10 +20,10 @@ const groups: FilterGroup[] = [
     { name: 'name', placeholder: 'Name', type: 'text' },
 ];
 
-function Harness({ initial = [] }: { initial?: Filter[] }) {
+function Harness({ initial = [], filterGroups = groups }: { initial?: Filter[]; filterGroups?: FilterGroup[] }) {
     const [filters, setFilters] = useState<Filter[]>(initial);
     return (
-        <FilterProvider filters={filters} setFilters={setFilters} filterGroups={groups} inModal>
+        <FilterProvider filters={filters} setFilters={setFilters} filterGroups={filterGroups} inModal>
             <FilterBtn />
             <FilterBar />
             <output data-testid="filters">{JSON.stringify(filters.map((f) => f.name))}</output>
@@ -64,6 +65,40 @@ describe('FilterBtn', () => {
 
         expect(screen.getByTestId('filters').textContent).toBe('["name"]');
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+});
+
+describe('the search in the values of a filter', () => {
+    const translated: FilterGroup[] = [
+        {
+            name: 'status',
+            placeholder: 'Durum',
+            type: 'select',
+            options: [
+                { value: 'FAILED', label: 'Başarısız (2)' },
+                { value: 'processing', label: 'İşleniyor (1)' },
+            ],
+        },
+    ];
+
+    it.each([
+        ['the value', 'failed', 'Başarısız (2)'],
+        ['the shown name', 'başarı', 'Başarısız (2)'],
+        ['the shown name, by the rules of its language', 'işleniyor', 'İşleniyor (1)'],
+    ])('finds %s', async (_what, text, found) => {
+        const user = userEvent.setup();
+        renderWithProviders(<Harness filterGroups={translated} />);
+        await act(() => i18nInstance.changeLanguage('tr'));
+        try {
+            await user.click(screen.getByRole('combobox'));
+            await user.click(await screen.findByRole('option', { name: 'Durum' }));
+            await user.keyboard(text);
+            await waitFor(() =>
+                expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([found]),
+            );
+        } finally {
+            await act(() => i18nInstance.changeLanguage('en'));
+        }
     });
 });
 

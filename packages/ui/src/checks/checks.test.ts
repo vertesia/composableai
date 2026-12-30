@@ -187,8 +187,13 @@ describe('checks of an app', () => {
         const hook =
             "import { useToast } from '@vertesia/ui/core';\nconst toast = useToast();\ntoast({ title: 'Saved' });";
         const tool = "export default { name: 'save', title: 'Save a document' };";
-        const found = messages({ ...strings, 'src/useSave.ts': hook, 'src/tools/save.ts': tool }, ['en', 'fr']);
-        expect(found).toEqual(['src/useSave.ts: "Saved" is not translated: use a key with t()']);
+        const quoted = hook.replace(/ '(@vertesia[^']*)'/, '"$1"');
+        const found = messages(
+            { ...strings, 'src/useSave.ts': hook, 'src/useQuoted.ts': quoted, 'src/tools/save.ts': tool },
+            ['en', 'fr'],
+        );
+        const problem = '"Saved" is not translated: use a key with t()';
+        expect(found.sort()).toEqual([`src/useQuoted.ts: ${problem}`, `src/useSave.ts: ${problem}`]);
     });
 
     it('tells a plural from an ordinary key that ends like one', () => {

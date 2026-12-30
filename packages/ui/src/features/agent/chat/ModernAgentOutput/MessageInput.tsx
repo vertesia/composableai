@@ -17,6 +17,7 @@ import { Activity, ArrowUpIcon, FileTextIcon, PaperclipIcon, PlusIcon, SquareIco
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SelectDocument } from '../../../store/objects/components/SelectDocument';
+import { USD_AMOUNT } from '../budgetPause';
 import type { RunBudgetRemaining } from '../budgetPause.js';
 import { extractFilesFromClipboard } from '../clipboardFiles.js';
 import type { WorkstreamInfo } from '../workstreams.js';
@@ -607,8 +608,11 @@ export default function MessageInput({
                                                 {remainingBudget.remainingUsd !== undefined && (
                                                     <span className="block">
                                                         {t('agent.runBudgetRemainingUsd', {
-                                                            remaining: remainingBudget.remainingUsd.toFixed(4),
-                                                            limit: remainingBudget.limitUsd?.toFixed(4),
+                                                            remaining: formatNumber(
+                                                                remainingBudget.remainingUsd,
+                                                                USD_AMOUNT,
+                                                            ),
+                                                            limit: formatNumber(remainingBudget.limitUsd, USD_AMOUNT),
                                                         })}
                                                     </span>
                                                 )}

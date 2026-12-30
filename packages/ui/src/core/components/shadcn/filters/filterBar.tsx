@@ -426,7 +426,8 @@ const FilterBtn = ({ className }: { className?: string }) => {
                     commandRef.current?.focus();
                 }}
             >
-                <Command ref={commandRef} tabIndex={-1} className="outline-none">
+                {/* `SelectFilter` filters: cmdk would filter again, on the shown text alone. */}
+                <Command ref={commandRef} tabIndex={-1} className="outline-none" shouldFilter={false}>
                     {filterGroups.find((group) => group.name === selectedView)?.type === 'select' && (
                         <CommandInput
                             placeholder={

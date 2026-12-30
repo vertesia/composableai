@@ -21,7 +21,7 @@ export default function SelectFilter({
     handleClose,
     filterGroups,
 }: Readonly<SelectFilterProps>) {
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     const [selectedOptions, setSelectedOptions] = useState<FilterOption[]>([]);
     const getFilteredOptions = (groupName: string) => {
         const group = filterGroups.find((g) => g.name === groupName);
@@ -43,12 +43,17 @@ export default function SelectFilter({
             return results;
         }
 
-        const filterLc = commandInput.toLowerCase();
-        return filteredOptions.filter((option) => {
-            return [option.value, option.label].some(
-                (text) => typeof text === 'string' && text.toLowerCase().includes(filterLc),
-            );
-        });
+        // By the rules of the language too: in Turkish, the small letter of "İ" is "i", and that of "I" is "ı".
+        const lowerCases = [
+            (text: string) => text.toLowerCase(),
+            (text: string) => text.toLocaleLowerCase(i18n.language),
+        ];
+        return filteredOptions.filter((option) =>
+            [option.value, option.label].some(
+                (text) =>
+                    typeof text === 'string' && lowerCases.some((lower) => lower(text).includes(lower(commandInput))),
+            ),
+        );
     };
 
     if (!selectedView) {
