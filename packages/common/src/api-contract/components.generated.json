@@ -1050,6 +1050,208 @@
       "$ref": "#/components/schemas/DelegationGrant"
     }
   },
+  "ScheduleTarget": {
+    "type": "string",
+    "enum": [
+      "agent",
+      "process"
+    ],
+    "description": "What a schedule starts."
+  },
+  "ScheduleRunAsCreator": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "const": "creator"
+      }
+    },
+    "required": [
+      "mode"
+    ]
+  },
+  "ScheduleRunAsUser": {
+    "type": "object",
+    "properties": {
+      "mode": {
+        "type": "string",
+        "const": "user"
+      },
+      "user_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "mode",
+      "user_id"
+    ]
+  },
+  "ScheduleRunAs": {
+    "oneOf": [
+      {
+        "$ref": "#/components/schemas/ScheduleRunAsCreator"
+      },
+      {
+        "$ref": "#/components/schemas/ScheduleRunAsUser"
+      }
+    ],
+    "discriminator": {
+      "propertyName": "mode",
+      "mapping": {
+        "creator": "#/components/schemas/ScheduleRunAsCreator",
+        "user": "#/components/schemas/ScheduleRunAsUser"
+      }
+    },
+    "type": "object",
+    "required": [
+      "mode"
+    ],
+    "description": "Who the runs of a schedule act as: its creator, or a named user."
+  },
+  "ProcessRunType": {
+    "type": "string",
+    "enum": [
+      "supervised",
+      "programmatic"
+    ]
+  },
+  "ScheduleListItem": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "target": {
+        "$ref": "#/components/schemas/ScheduleTarget",
+        "description": "What the schedule starts. Absent on older agent schedules."
+      },
+      "interaction": {
+        "type": "string",
+        "description": "Interaction ID or endpoint name of an agent schedule."
+      },
+      "interaction_name": {
+        "type": "string",
+        "description": "Interaction name, for display."
+      },
+      "process": {
+        "type": "string",
+        "description": "Process definition ID of a process schedule."
+      },
+      "process_name": {
+        "type": "string",
+        "description": "Current name of the process. Absent when it was deleted, or is not a stored process."
+      },
+      "run_type": {
+        "$ref": "#/components/schemas/ProcessRunType"
+      },
+      "cron_expression": {
+        "type": "string"
+      },
+      "timezone": {
+        "type": "string",
+        "description": "Time zone of the cron expression. UTC when absent."
+      },
+      "enabled": {
+        "type": "boolean",
+        "description": "False when the schedule is paused."
+      },
+      "temporal_schedule_id": {
+        "type": "string"
+      },
+      "owner": {
+        "type": "string"
+      },
+      "run_as": {
+        "$ref": "#/components/schemas/ScheduleRunAs"
+      },
+      "delegation_grant_id": {
+        "type": "string"
+      },
+      "delegation_expires_at": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "created_by": {
+        "type": "string"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "last_run_at": {
+        "format": "date-time",
+        "type": "string",
+        "description": "Time of the latest run."
+      },
+      "next_run_at": {
+        "format": "date-time",
+        "type": "string",
+        "description": "Time of the next planned run."
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "cron_expression",
+      "enabled",
+      "created_by",
+      "updated_at"
+    ],
+    "description": "Summary of a schedule, as listed."
+  },
+  "ScheduleListItemArray": {
+    "type": "array",
+    "items": {
+      "$ref": "#/components/schemas/ScheduleListItem"
+    }
+  },
+  "ListSchedulesQuery": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "description": "Only schedules whose name contains this text, ignoring case."
+      },
+      "runs": {
+        "type": "string",
+        "description": "Only schedules whose agent or process matches: its name or ID contains this text, ignoring case."
+      },
+      "target": {
+        "$ref": "#/components/schemas/ScheduleTarget",
+        "description": "Only schedules that start an agent, or only those that start a process."
+      },
+      "enabled": {
+        "type": "boolean",
+        "description": "True for active schedules only, false for paused ones only."
+      },
+      "interaction": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Only schedules that run one of these interactions, by the exact ID or endpoint name."
+      },
+      "process": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Only schedules that run one of these process definitions, by exact ID."
+      }
+    }
+  },
   "SystemRoles": {
     "type": "string",
     "enum": [
@@ -44345,13 +44547,6 @@
       "type"
     ],
     "additionalProperties": false
-  },
-  "ProcessRunType": {
-    "type": "string",
-    "enum": [
-      "supervised",
-      "programmatic"
-    ]
   },
   "EventDeliveryTargetInput": {
     "oneOf": [
