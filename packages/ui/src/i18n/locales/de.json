@@ -1167,6 +1167,7 @@
     "pdf.page": "Seite",
     "pdf.pageOf": "Seite {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "Vorherige Seite",
+    "pdf.rotate": "Drehen",
     "pdf.zoomIn": "Vergrößern",
     "pdf.zoomOut": "Verkleinern",
     "permissions.accessDenied": "Sie haben keine Berechtigung für diesen Arbeitsbereich.",

@@ -878,6 +878,7 @@
     "pdf.page": "Page",
     "pdf.pageOf": "Page {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "Previous page",
+    "pdf.rotate": "Rotate",
     "pdf.zoomIn": "Zoom in",
     "pdf.zoomOut": "Zoom out",
     "permissions.accessDenied": "You don’t have permission to access this workspace.",

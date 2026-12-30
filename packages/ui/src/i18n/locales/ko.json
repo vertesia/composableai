@@ -1167,6 +1167,7 @@
     "pdf.page": "페이지",
     "pdf.pageOf": "페이지 {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "이전 페이지",
+    "pdf.rotate": "회전",
     "pdf.zoomIn": "확대",
     "pdf.zoomOut": "축소",
     "permissions.accessDenied": "이 워크스페이스에 접근할 권한이 없습니다.",

@@ -21,7 +21,7 @@ function renderViewer({ boxTop }: { boxTop: () => number }) {
     const box = root.querySelector<HTMLElement>('[data-box]');
     if (!scroller || !box) throw new Error('viewer not rendered');
     Object.defineProperty(scroller, 'scrollHeight', { value: 5000 });
-    Object.defineProperty(scroller, 'clientHeight', { value: 600 });
+    Object.defineProperty(scroller, 'clientHeight', { value: 600, configurable: true });
     scroller.getBoundingClientRect = () => rect(0, 600);
     box.getBoundingClientRect = () => rect(boxTop(), 20);
     box.scrollIntoView = vi.fn();
@@ -68,6 +68,34 @@ describe('keepPageTargetInView', () => {
         expect(box.scrollIntoView).toHaveBeenCalledTimes(1);
     });
 
+    it('follows the box until the size of every page is known', () => {
+        let top = 290;
+        const { root, box, scroller } = renderViewer({ boxTop: () => top });
+        scroller.dataset.readingPages = 'true';
+        keepPageTargetInView(root, { page: 1, selector: '[data-box]' });
+        vi.advanceTimersByTime(2000);
+        top = 900;
+        vi.advanceTimersByTime(150);
+        expect(box.scrollIntoView).toHaveBeenCalledTimes(1);
+
+        top = 290;
+        delete scroller.dataset.readingPages;
+        vi.advanceTimersByTime(450);
+        top = 900;
+        vi.advanceTimersByTime(1000);
+        expect(box.scrollIntoView).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a box in place when the whole document is in view, with nothing to scroll', () => {
+        const { root, box, scroller } = renderViewer({ boxTop: () => 700 });
+        Object.defineProperty(scroller, 'clientHeight', { value: 5000 });
+        const onPlaced = vi.fn();
+        keepPageTargetInView(root, { page: 1, selector: '[data-box]', onPlaced });
+        vi.advanceTimersByTime(150);
+        expect(onPlaced).toHaveBeenCalled();
+        expect(box.scrollIntoView).not.toHaveBeenCalled();
+    });
+
     it('stops when the user takes over, and when it is cancelled', () => {
         const { root, box } = renderViewer({ boxTop: () => 3000 });
         keepPageTargetInView(root, { page: 1, selector: '[data-box]' });
@@ -86,5 +114,26 @@ describe('keepPageTargetInView', () => {
         keepPageTargetInView(root, { page: 4, selector: '[data-missing]' });
         vi.advanceTimersByTime(150);
         expect(scroller.scrollTop).toBe(2400);
+    });
+
+    it('moves on from the nearest page drawn, as pages can have different heights', () => {
+        const { root, scroller } = renderViewer({ boxTop: () => 0 });
+        const first = root.querySelector<HTMLElement>('[data-page-index]');
+        // Pages 6 and 7, of which the view shows the end of the first one.
+        for (const [index, top, height] of [
+            [5, -100, 300],
+            [6, 200, 1000],
+        ]) {
+            const page = document.createElement('div');
+            page.dataset.pageIndex = String(index);
+            page.getBoundingClientRect = () => rect(top, height);
+            Object.defineProperty(page, 'offsetHeight', { value: height });
+            scroller.append(page);
+        }
+        first?.remove();
+        scroller.scrollTop = 4000;
+        keepPageTargetInView(root, { page: 9, selector: '[data-missing]' });
+        vi.advanceTimersByTime(150);
+        expect(scroller.scrollTop).toBe(4000 + 200 + 2 * 1000);
     });
 });
