@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { Dispatch, SetStateAction } from 'react';
 import { VStringFacet } from './utils/VStringFacet';
 
@@ -20,13 +21,19 @@ interface ProcessDefinitionsFacetsNavProps {
 
 // Hook to create filter groups for process definitions
 export function useProcessDefinitionsFilterGroups(facets: ProcessDefinitionsFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     // Single-select: the /processes endpoint filters by a single status server-side.
     customFilterGroups.push(
-        VStringFacet({ buckets: facets.statuses || [], name: 'status', placeholder: 'Status', multiple: false }),
+        VStringFacet({
+            buckets: facets.statuses || [],
+            name: 'status',
+            placeholder: t('store.status'),
+            multiple: false,
+        }),
     );
-    customFilterGroups.push({ name: 'name', placeholder: 'Name', type: 'text', multiple: false });
+    customFilterGroups.push({ name: 'name', placeholder: t('store.name'), type: 'text', multiple: false });
 
     return customFilterGroups;
 }

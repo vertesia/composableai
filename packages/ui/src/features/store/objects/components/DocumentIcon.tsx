@@ -154,7 +154,7 @@ export function DocumentIcon({
                 {/* A number check: a score of 0 must not render a stray "0". */}
                 {document.score ? (
                     <div className="text-xs text-muted w-full flex justify-end">
-                        Score: {document.score.toFixed(4) ?? '-'}
+                        {t('store.score', { score: document.score.toFixed(4) })}
                     </div>
                 ) : null}
             </CardContent>

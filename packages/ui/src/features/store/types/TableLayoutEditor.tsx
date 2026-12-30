@@ -45,18 +45,15 @@ export function TableLayoutEditor({ objectType, onLayoutUpdate, readonly = false
             try {
                 table_layout = JSON.parse(value);
             } catch (err: unknown) {
-                return validationError('Invalid JSON', errorMessage(err));
+                return validationError(t('store.invalidJson'), errorMessage(err));
             }
         }
 
         if (!Array.isArray(table_layout)) {
-            return validationError('Invalid JSON', 'The table layout must be an array');
+            return validationError(t('store.invalidJson'), t('store.tableLayoutNotArray'));
         }
         if (table_layout.some((col) => !col?.name || !col.field)) {
-            return validationError(
-                'Invalid JSON',
-                'A table layout entry must contain the following properties:] {field, name, converter?}',
-            );
+            return validationError(t('store.invalidJson'), t('store.tableLayoutEntryInvalid'));
         }
 
         setUpdating(true);
@@ -90,7 +87,7 @@ export function TableLayoutEditor({ objectType, onLayoutUpdate, readonly = false
 
     return (
         <Panel
-            title="Table Layout Editor"
+            title={t('store.tableLayoutEditor')}
             className="bg-background! h-full"
             action={
                 !readonly ? (

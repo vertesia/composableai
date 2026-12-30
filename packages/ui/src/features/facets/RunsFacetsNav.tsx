@@ -74,11 +74,12 @@ function identifiedBuckets<T extends RunFacetBucket>(buckets: T[]): IdentifiedRu
 
 // Hook to create filter groups for runs
 export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     const runIdFilterGroup = {
         name: 'run_ids',
-        placeholder: 'Run ID',
+        placeholder: t('facets.runSearchRunId'),
         type: 'text' as const,
         multiple: false,
     };
@@ -88,7 +89,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
         const interactionFilterGroup = VInteractionFacet({
             buckets: identifiedBuckets(facets.interactions),
             name: 'interaction',
-            placeholder: 'Interactions',
+            placeholder: t('facets.interactions'),
         });
         customFilterGroups.push(interactionFilterGroup);
     }
@@ -96,7 +97,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
     if (facets.environments) {
         const environmentFilterGroup = VEnvironmentFacet({
             buckets: identifiedBuckets(facets.environments),
-            name: 'environment',
+            placeholder: t('intakePolicy.field.environment'),
         });
         customFilterGroups.push(environmentFilterGroup);
     }
@@ -104,7 +105,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
     // Add tags filter as stringList type (allows custom input)
     const tagsFilterGroup = {
         name: 'tags',
-        placeholder: 'Tags',
+        placeholder: t('facets.tags'),
         type: 'stringList' as const,
         multiple: true,
     };
@@ -114,6 +115,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
         const modelFilterGroup = VStringFacet({
             buckets: identifiedBuckets(facets.models),
             name: 'model',
+            placeholder: t('intakePolicy.field.model'),
         });
         customFilterGroups.push(modelFilterGroup);
     }
@@ -122,6 +124,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
         const statusFilterGroup = VStringFacet({
             buckets: identifiedBuckets(facets.statuses),
             name: 'status',
+            placeholder: t('store.status'),
         });
         customFilterGroups.push(statusFilterGroup);
     }
@@ -135,7 +138,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
         const finishReasonFilterGroup = VStringFacet({
             buckets: processedFinishReason,
             name: 'finish_reason',
-            placeholder: 'Finish Reason',
+            placeholder: t('facets.finishReason'),
         });
         customFilterGroups.push(finishReasonFilterGroup);
     }
@@ -143,14 +146,14 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
     // One date range, as the Objects list's (its own "Date" button): the search's start and end.
     customFilterGroups.push({
         name: 'date',
-        placeholder: 'Date',
+        placeholder: t('filter.date'),
         type: 'date' as const,
         multiple: true,
     });
 
     const workflowRunIdFilterGroup = {
         name: 'workflow_run_ids',
-        placeholder: 'Workflow Run ID',
+        placeholder: t('facets.workflowRunId'),
         type: 'text' as const,
         multiple: false,
     };
@@ -158,7 +161,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
 
     const workflowIdFilterGroup = {
         name: 'workflow_ids',
-        placeholder: 'Workflow ID',
+        placeholder: t('facets.workflowId'),
         type: 'text' as const,
         multiple: false,
     };

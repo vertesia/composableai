@@ -1,10 +1,11 @@
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useEffect, useState } from 'react';
 import ReactCalendar from 'react-calendar';
 import dayjs from '../../../../utils/dayjs.js';
 import { Button } from '../../button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../popover';
 import { calendarStyles } from '../filter-styles';
+import { calendarLocale, fullDate } from '../filterLabel';
 
 export const DateCombobox = ({
     filterValues,
@@ -18,6 +19,7 @@ export const DateCombobox = ({
     const [open, setOpen] = useState(false);
     const [localDateRange, setLocalDateRange] = useState<[Date | null, Date | null]>([null, null]);
     const { t } = useUITranslation();
+    const format = useLocaleFormat();
 
     // Parse with dayjs to interpret bare YYYY-MM-DD as local time (to match UI).
     const selectedDate = filterValues[0] ? dayjs(filterValues[0]).toDate() : undefined;
@@ -45,23 +47,23 @@ export const DateCombobox = ({
             if (dateRange[0] && dateRange[1]) {
                 return (
                     <span className="flex items-center gap-1.5">
-                        <span className="font-medium">{dayjs(dateRange[0]).format('MMMM DD, YYYY')}</span>
+                        <span className="font-medium">{fullDate(format, dateRange[0])}</span>
                         <span className="text-xs text-muted">-</span>
-                        <span className="font-medium">{dayjs(dateRange[1]).format('MMMM DD, YYYY')}</span>
+                        <span className="font-medium">{fullDate(format, dateRange[1])}</span>
                     </span>
                 );
             } else if (dateRange[0]) {
                 return (
                     <span className="flex items-center gap-1.5">
-                        <span className="font-medium">{dayjs(dateRange[0]).format('MMMM DD, YYYY')}</span>
-                        <span className="text-xs text-muted">- Select end</span>
+                        <span className="font-medium">{fullDate(format, dateRange[0])}</span>
+                        <span className="text-xs text-muted">{t('filter.selectEnd')}</span>
                     </span>
                 );
             } else {
                 return <span className="text-muted">{t('filter.selectRange')}</span>;
             }
         } else {
-            return selectedDate ? dayjs(selectedDate).format('MMMM DD, YYYY') : 'Pick a date';
+            return selectedDate ? fullDate(format, selectedDate) : t('filter.pickDate');
         }
     };
 
@@ -104,6 +106,7 @@ export const DateCombobox = ({
                             <div className="calendar-wrapper">
                                 <style>{calendarStyles}</style>
                                 <ReactCalendar
+                                    locale={calendarLocale(format.language)}
                                     value={dateRange}
                                     onChange={handleDateChange}
                                     selectRange={true}
@@ -158,10 +161,10 @@ export const DateCombobox = ({
                                 <div className="border-t pt-2">
                                     <div className="flex gap-2 justify-end">
                                         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-                                            Cancel
+                                            {t('modal.cancel')}
                                         </Button>
                                         <Button size="sm" onClick={() => setOpen(false)}>
-                                            Apply
+                                            {t('filter.apply')}
                                         </Button>
                                     </div>
                                 </div>
@@ -171,6 +174,7 @@ export const DateCombobox = ({
                         <div className="calendar-wrapper">
                             <style>{calendarStyles}</style>
                             <ReactCalendar
+                                locale={calendarLocale(format.language)}
                                 value={selectedDate}
                                 onChange={handleDateChange}
                                 selectRange={false}

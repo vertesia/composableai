@@ -1,6 +1,6 @@
 import type { AppInstallationWithManifest, ProjectRef } from '@vertesia/common';
 import { Center, SelectBox, useFetch } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { Trans, useUITranslation } from '@vertesia/ui/i18n';
 import { rememberScopeSelection, useUserSession } from '@vertesia/ui/session';
 import { LockIcon } from 'lucide-react';
 import { type ComponentType, type ReactNode, useEffect, useMemo, useState } from 'react';
@@ -73,7 +73,7 @@ interface AccessDeniedMessageProps {
 
 function AccessDeniedMessage({ name }: AccessDeniedMessageProps) {
     const { project, accounts, client } = useUserSession();
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     const [selectedAccountId, setSelectedAccountId] = useState<string | undefined>();
 
     // Fetch all projects where the app is installed across all organizations
@@ -123,13 +123,18 @@ function AccessDeniedMessage({ name }: AccessDeniedMessageProps) {
             <LockIcon className="w-10 h-10 mb-4 text-muted" />
             <div className="text-xl font-semibold">{t('shell.accessDenied')}</div>
             <div className="mt-2 text-sm text-muted">
-                You don&apos;t have permission to view the <span className="font-semibold">{name}</span> app in project:{' '}
-                <span className="font-semibold">&laquo;{project?.name}&raquo;</span>.
+                <Trans
+                    t={t}
+                    i18n={i18n}
+                    i18nKey="shell.noAppPermission"
+                    components={{
+                        app: <span className="font-semibold">{name}</span>,
+                        project: <span className="font-semibold">&laquo;{project?.name}&raquo;</span>,
+                    }}
+                />
             </div>
             {orgOptions.length === 0 && allProjects !== undefined && (
-                <div className="mt-4 text-sm text-muted">
-                    This app is not installed in any project you have access to.
-                </div>
+                <div className="mt-4 text-sm text-muted">{t('shell.appNotInstalled')}</div>
             )}
             {orgOptions.length > 0 && (
                 <div className="mt-4 flex flex-row gap-4 items-end">
@@ -166,17 +171,23 @@ function AccessDeniedMessage({ name }: AccessDeniedMessageProps) {
 }
 
 function UnknownAppName() {
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     return (
         <Center className="pt-10 flex flex-col items-center text-center text-foreground">
             <LockIcon className="w-10 h-10 mb-4 text-muted" />
             <div className="text-xl font-semibold">{t('shell.applicationNotRegistered')}</div>
             <div className="mt-2 text-sm text-muted">
-                Before starting to code a Vertesia application you must register an application manifest in Vertesia
-                Studio then install it in one or more projects.
+                {t('shell.registerApp')}
                 <p />
-                Then use the created app name as a parameter to{' '}
-                <code>&lt;StandaloneApp name=&quot;your-app-name&quot;&gt;</code> in the <code>src/main.tsx</code> file.
+                <Trans
+                    t={t}
+                    i18n={i18n}
+                    i18nKey="shell.useAppName"
+                    components={{
+                        component: <code>&lt;StandaloneApp name=&quot;your-app-name&quot;&gt;</code>,
+                        file: <code>src/main.tsx</code>,
+                    }}
+                />
             </div>
         </Center>
     );

@@ -1,3 +1,4 @@
+import { renderHook } from '@testing-library/react';
 import type { ListWorkflowRunsPayload } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { SearchInterface } from './utils/SearchInterface.js';
@@ -20,12 +21,18 @@ function createSearch(): SearchInterface<ListWorkflowRunsPayload> {
 
 describe('useWorkflowExecutionsFilterHandler', () => {
     it('uses API payload keys for every filter group', () => {
-        expect(
-            useWorkflowExecutionsFilterGroups({
-                status: [{ _id: 'running', count: 1 }],
-                initiated_by: [{ _id: 'user-1', count: 1 }],
-            }).map((group) => group.name),
-        ).toEqual(['search_term', 'status', 'initiated_by', 'date', 'has_reported_errors']);
+        const facets = {
+            status: [{ _id: 'running', count: 1 }],
+            initiated_by: [{ _id: 'user-1', count: 1 }],
+        };
+        const { result } = renderHook(() => useWorkflowExecutionsFilterGroups(facets));
+        expect(result.current.map((group) => group.name)).toEqual([
+            'search_term',
+            'status',
+            'initiated_by',
+            'date',
+            'has_reported_errors',
+        ]);
     });
 
     it('maps the workflow name or run ID filter directly to search_term', () => {

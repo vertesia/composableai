@@ -1,5 +1,5 @@
+import { useLocaleFormat } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
-import dayjs from '../../utils/dayjs.js';
 import { VTooltip } from '../shadcn/tooltip';
 import { DataTableCell } from './DataTableCell';
 
@@ -23,18 +23,18 @@ interface DataTableDateCellProps {
  * down, on the row's first line.
  */
 export function DataTableDateCell({ date, text, author, children }: DataTableDateCellProps) {
+    const { formatDateTime, formatRelativeTime } = useLocaleFormat();
     if (date === undefined && !author) return <DataTableCell>{children}</DataTableCell>;
-    const moment = date === undefined ? undefined : dayjs(date);
     return (
         <DataTableCell>
             <div className="flex items-center gap-2 text-xs leading-5">
-                {moment && (
-                    <VTooltip description={moment.format('LLL')}>
-                        <span className="truncate">{text ?? moment.fromNow()}</span>
+                {date !== undefined && (
+                    <VTooltip description={formatDateTime(date)}>
+                        <span className="truncate">{text ?? formatRelativeTime(date)}</span>
                     </VTooltip>
                 )}
                 {/* As on the object's page: "3 hours ago · (avatar)". */}
-                {moment && author && (
+                {date !== undefined && author && (
                     <span className="text-muted" aria-hidden="true">
                         ·
                     </span>

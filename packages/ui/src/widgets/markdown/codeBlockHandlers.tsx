@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { useMemo } from 'react';
 import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
@@ -128,7 +129,7 @@ export function VegaLiteCodeBlockHandler({ code }: CodeBlockRendererProps) {
 
     // Show loading placeholder for incomplete JSON (streaming)
     if (incomplete) {
-        return <CodeBlockPlaceholder type="chart" message="Loading chart..." />;
+        return <CodeBlockPlaceholder type="chart" />;
     }
 
     if (!chartSpec) {
@@ -177,7 +178,7 @@ export function ChartCodeBlockHandler({ code }: CodeBlockRendererProps) {
 
     // Show loading placeholder for incomplete JSON (streaming)
     if (incomplete) {
-        return <CodeBlockPlaceholder type="chart" message="Loading chart..." />;
+        return <CodeBlockPlaceholder type="chart" />;
     }
 
     if (!chartSpec) {
@@ -231,6 +232,7 @@ export function MockupCodeBlockHandler({ code }: CodeBlockRendererProps) {
  * ```
  */
 export function ExpandCodeBlockHandler({ code, language }: CodeBlockRendererProps) {
+    const { t } = useUITranslation();
     const { artifactRunId } = useCodeBlockContext();
     const artifactPath = code.trim();
 
@@ -266,7 +268,7 @@ export function ExpandCodeBlockHandler({ code, language }: CodeBlockRendererProp
     }
 
     if (isLoading) {
-        return <CodeBlockPlaceholder type="expand" message={`Loading ${artifactPath}...`} />;
+        return <CodeBlockPlaceholder type="expand" message={t('markdown.loadingNamed', { name: artifactPath })} />;
     }
 
     if (error) {

@@ -1,6 +1,6 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { useToast } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { AlertTriangle } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AskUserOption } from './AskUserWidget';
@@ -60,6 +60,7 @@ export function AgentBudgetPauseOverlay({
     renderBudgetRequest,
 }: AgentBudgetPauseOverlayProps) {
     const { t } = useUITranslation();
+    const { formatNumber } = useLocaleFormat();
     const toast = useToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<unknown>();
@@ -175,8 +176,8 @@ export function AgentBudgetPauseOverlay({
         void allocate(amount, dollarExhausted ? 'usd' : 'tokens');
     };
 
-    const used = pause.usedUnits !== undefined ? Math.round(pause.usedUnits).toLocaleString() : undefined;
-    const limit = pause.limitTokens !== undefined ? Math.round(pause.limitTokens).toLocaleString() : undefined;
+    const used = pause.usedUnits !== undefined ? formatNumber(Math.round(pause.usedUnits)) : undefined;
+    const limit = pause.limitTokens !== undefined ? formatNumber(Math.round(pause.limitTokens)) : undefined;
     const usage = dollarExhausted
         ? t('agent.budgetPause.usdUsage', {
               reported: (pause.reportedUsd ?? 0).toFixed(4),
@@ -199,7 +200,7 @@ export function AgentBudgetPauseOverlay({
                       id: ALLOCATE_OPTION,
                       label: dollarExhausted
                           ? t('agent.budgetPause.usdAdd', { amount: suggested })
-                          : t('agent.budgetPause.addOption', { amount: suggested.toLocaleString() }),
+                          : t('agent.budgetPause.addOption', { amount: formatNumber(suggested) }),
                       description: dollarExhausted ? t('agent.budgetPause.usdHelp') : t('agent.budgetPause.amountHelp'),
                   },
               ]

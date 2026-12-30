@@ -78,11 +78,12 @@ interface AgentRunnerFacetsNavProps {
 
 // Hook to create filter groups for agent runners
 export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     customFilterGroups.push({
         name: 'id',
-        placeholder: 'Agent Run ID',
+        placeholder: t('facets.agentRunId'),
         type: 'text',
         multiple: false,
     });
@@ -91,7 +92,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.kinds || [],
             name: 'run_kind',
-            placeholder: 'Kind',
+            placeholder: t('facets.kind'),
         }),
     );
 
@@ -99,7 +100,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VInteractionFacet({
             buckets: facets.interactions || [],
             name: 'interaction',
-            placeholder: 'Interaction',
+            placeholder: t('intakePolicy.field.interaction'),
         }),
     );
 
@@ -107,7 +108,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.statuses || [],
             name: 'status',
-            placeholder: 'Status',
+            placeholder: t('store.status'),
         }),
     );
 
@@ -115,7 +116,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VUserFacet({
             buckets: facets.initiated_by || [],
             name: 'initiated_by',
-            placeholder: 'Initiated By',
+            placeholder: t('facets.initiatedBy'),
         }),
     );
 
@@ -123,7 +124,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.evaluation || [],
             name: 'evaluation',
-            placeholder: 'Evaluation',
+            placeholder: t('facets.evaluation'),
         }),
     );
 
@@ -131,20 +132,20 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.feedback || [],
             name: 'feedback',
-            placeholder: 'Feedback',
+            placeholder: t('facets.feedback'),
         }),
     );
 
     customFilterGroups.push({
         name: 'start',
-        placeholder: 'Started After',
+        placeholder: t('facets.startedAfter'),
         type: 'date' as const,
         multiple: false,
     });
 
     customFilterGroups.push({
         name: 'end',
-        placeholder: 'Started Before',
+        placeholder: t('facets.startedBefore'),
         type: 'date' as const,
         multiple: false,
     });

@@ -1,4 +1,5 @@
 import { useTheme } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { type IEditorApi, MonacoEditor } from '../monacoEditor/MonacoEditor';
 
@@ -32,9 +33,10 @@ export function JSONEditor({
     placeholder,
     className,
 }: JSONEditorProps) {
+    const { t } = useUITranslation();
     const { theme } = useTheme();
     const editorRef = useRef<IEditorApi>(undefined);
-    const [error, setError] = useState<string | null>(null);
+    const [isInvalid, setIsInvalid] = useState(false);
 
     const jsonString = useMemo(() => {
         if (value === undefined || value === null) return placeholder ?? '{}';
@@ -51,10 +53,10 @@ export function JSONEditor({
         const text = editorRef.current.getValue();
         try {
             const parsed = JSON.parse(text);
-            setError(null);
+            setIsInvalid(false);
             onValidChange?.(parsed);
         } catch {
-            setError('Invalid JSON');
+            setIsInvalid(true);
         }
     }, [readonly, onValidChange]);
 
@@ -70,7 +72,7 @@ export function JSONEditor({
                     options={readonly ? { readOnly: true, domReadOnly: true } : undefined}
                 />
             </div>
-            {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+            {isInvalid && <p className="text-xs text-destructive mt-1">{t('store.invalidJson')}</p>}
         </div>
     );
 }

@@ -43,8 +43,8 @@ interface OptionInputItemProps {
 function OptionInputItem({ option, onChangeField, modelConfig, isClearable, disabled }: OptionInputItemProps) {
     const { t } = useUITranslation();
     const optionValue = modelConfig ? Reflect.get(modelConfig, option.name) : undefined;
-    const [jsonObjectError, setJsonObjectError] = useState<string>();
-    const [numericListError, setNumericListError] = useState<string>();
+    const [hasJsonObjectError, setHasJsonObjectError] = useState(false);
+    const [hasNumericListError, setHasNumericListError] = useState(false);
     const label = SentenceCaseName(option.name);
     const canReset =
         isClearable &&
@@ -106,10 +106,10 @@ function OptionInputItem({ option, onChangeField, modelConfig, isClearable, disa
                 onChange={(value) => {
                     const numbers = value.map(Number);
                     if (value.some((item) => !item.trim()) || numbers.some((item) => !Number.isFinite(item))) {
-                        setNumericListError(t('modelOptions.numericListError'));
+                        setHasNumericListError(true);
                         return;
                     }
-                    setNumericListError(undefined);
+                    setHasNumericListError(false);
                     onChangeField(option.name, numbers);
                 }}
             />
@@ -123,21 +123,27 @@ function OptionInputItem({ option, onChangeField, modelConfig, isClearable, disa
                     height="180px"
                     onValidChange={(value) => {
                         if (!isJSONObject(value)) {
-                            setJsonObjectError(t('modelOptions.jsonObjectError'));
+                            setHasJsonObjectError(true);
                             return;
                         }
-                        setJsonObjectError(undefined);
+                        setHasJsonObjectError(false);
                         onChangeField(option.name, value);
                     }}
                 />
-                {jsonObjectError && <p className="mt-1 text-xs text-destructive">{jsonObjectError}</p>}
+                {hasJsonObjectError && (
+                    <p className="mt-1 text-xs text-destructive">{t('modelOptions.jsonObjectError')}</p>
+                )}
             </div>
         );
     }
 
     return (
         <div className={`relative ${disabled ? 'opacity-50 pointer-events-none' : ''}`}>
-            <FormItem label={label} description={DescriptionWithLimits(option, t)} error={numericListError}>
+            <FormItem
+                label={label}
+                description={DescriptionWithLimits(option, t)}
+                error={hasNumericListError ? t('modelOptions.numericListError') : undefined}
+            >
                 {input_form}
             </FormItem>
             {canReset && (
@@ -146,8 +152,8 @@ function OptionInputItem({ option, onChangeField, modelConfig, isClearable, disa
                     size="xs"
                     aria-label={t('modelOptions.resetLabel', { label })}
                     onClick={() => {
-                        setNumericListError(undefined);
-                        setJsonObjectError(undefined);
+                        setHasNumericListError(false);
+                        setHasJsonObjectError(false);
                         onChangeField(option.name, undefined);
                     }}
                     className="absolute inset-e-0 top-0 h-5! py-0! text-[10px]!"

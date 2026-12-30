@@ -1,12 +1,13 @@
 import type { ContentObject } from '@vertesia/common';
 import { Button, Spinner, useToast } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { JSONDisplay, MarkdownRenderer } from '@vertesia/ui/widgets';
 import { ChevronRight, Download, FileText, Info, LayoutGrid, Maximize2, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../../document-viewer/useBrowserFileUrl.js';
+import { formatFileSize } from './components/fileSize';
 import { getContentObjectDownloadName, useDownloadFile } from './components/useDownloadFile.js';
 
 interface DocumentPreviewPanelProps {
@@ -25,6 +26,7 @@ export function DocumentPreviewPanel({ objectId, isOpen, onClose }: DocumentPrev
     const [imageUrl, setImageUrl] = useState<string | undefined>();
     const [currentTab, setCurrentTab] = useState('preview');
     const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
     const toast = useToast();
 
     const browserFileUrl = useBrowserFileUrl(client.files, isOpen ? (objectId ?? undefined) : undefined);
@@ -299,16 +301,12 @@ export function DocumentPreviewPanel({ objectId, isOpen, onClose }: DocumentPrev
 
                                             <div className="text-muted">{t('store.created')}</div>
                                             <div className="font-medium">
-                                                {object.created_at
-                                                    ? new Date(object.created_at).toLocaleString()
-                                                    : t('store.na')}
+                                                {object.created_at ? formatDateTime(object.created_at) : t('store.na')}
                                             </div>
 
                                             <div className="text-muted">{t('store.updated')}</div>
                                             <div className="font-medium">
-                                                {object.updated_at
-                                                    ? new Date(object.updated_at).toLocaleString()
-                                                    : t('store.na')}
+                                                {object.updated_at ? formatDateTime(object.updated_at) : t('store.na')}
                                             </div>
                                         </div>
                                     </div>
@@ -347,14 +345,4 @@ export function DocumentPreviewPanel({ objectId, isOpen, onClose }: DocumentPrev
             </div>
         </div>
     );
-}
-
-function formatFileSize(bytes: number): string {
-    if (bytes === 0) return '0 Bytes';
-
-    const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-    return `${parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`;
 }

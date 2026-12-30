@@ -1,7 +1,8 @@
 import { Badge, Button, cn } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { MarkdownRenderer, type MarkdownRendererProps, XMLViewer } from '@vertesia/ui/widgets';
+import type { TFunction } from 'i18next';
 import { AlertCircleIcon, FileIcon, ImageIcon, Loader2Icon } from 'lucide-react';
 import {
     type ComponentType,
@@ -103,13 +104,14 @@ export interface UniversalDocumentViewerProps {
     onDownload?: (source: UniversalDocumentSource) => void;
 }
 
+/** The name of the file, or an empty string when the source has none. */
 function getFileName(source: UniversalDocumentSource): string {
     return (
         source.fileName ||
         source.title ||
         source.artifact?.path.split('/').pop() ||
         source.sourcePath?.split('/').pop() ||
-        'Document'
+        ''
     );
 }
 
@@ -224,12 +226,33 @@ interface TsxRenderMetadata {
     error?: unknown;
 }
 
+/** What a load failed with. Its text is made where it is shown, in the language of the page. */
+interface LoadFailure {
+    cause: unknown;
+}
+
+class FileResponseError extends Error {
+    constructor(
+        readonly fileName: string,
+        readonly statusText: string,
+    ) {
+        super(`Failed to load ${fileName}: ${statusText}`);
+    }
+}
+
+function failureText(t: TFunction, { cause }: LoadFailure, fallback: string): string {
+    if (cause instanceof FileResponseError) {
+        return t('documentViewer.failedToLoad', { fileName: cause.fileName, reason: cause.statusText });
+    }
+    return cause instanceof Error ? cause.message : fallback;
+}
+
 interface TsxSandboxPreviewState {
     isLoading: boolean;
     imageUrl?: string;
     metadata?: TsxRenderMetadata;
-    previewError?: string;
-    metadataError?: string;
+    previewFailure?: LoadFailure;
+    metadataFailure?: LoadFailure;
 }
 
 function replaceExtension(path: string, nextExtension: string): string {
@@ -297,7 +320,7 @@ function parseTsxRenderMetadata(text: string): TsxRenderMetadata | undefined {
 async function fetchText(url: string, fileName: string): Promise<string> {
     const response = await fetch(url);
     if (!response.ok) {
-        throw new Error(`Failed to load ${fileName}: ${response.statusText}`);
+        throw new FileResponseError(fileName, response.statusText);
     }
     return response.text();
 }
@@ -330,7 +353,19 @@ function resolveScreenshotPath({
     return sourceDir ? `${sourceDir}${fileNameFromPath(screenshotArtifact)}` : fallbackPath;
 }
 
+/** The date and time in digits, as `toLocaleString` writes them. */
+const RENDERED_AT_FORMAT: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+};
+
 function TsxRenderDetails({ metadata }: { metadata?: TsxRenderMetadata }) {
+    const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
     if (!metadata) return null;
 
     const totalMs = asNumber(metadata.timings_ms?.total_before_cleanup);
@@ -345,26 +380,47 @@ function TsxRenderDetails({ metadata }: { metadata?: TsxRenderMetadata }) {
             <div className="flex flex-wrap items-center gap-2">
                 {metadata.ok !== undefined && (
                     <Badge variant={metadata.ok ? 'success' : 'destructive'}>
-                        {metadata.ok ? 'render ok' : 'render failed'}
+                        {metadata.ok ? t('documentViewer.renderOk') : t('documentViewer.renderFailed')}
                     </Badge>
                 )}
                 {metadata.dependencies_reused !== undefined && (
                     <Badge variant={metadata.dependencies_reused ? 'info' : 'secondary'}>
-                        deps {metadata.dependencies_reused ? 'reused' : 'installed'}
+                        {metadata.dependencies_reused
+                            ? t('documentViewer.depsReused')
+                            : t('documentViewer.depsInstalled')}
                     </Badge>
                 )}
-                {metadata.status && <Badge variant="secondary">HTTP {metadata.status}</Badge>}
-                {issueCount > 0 && <Badge variant="attention">{issueCount} browser issue(s)</Badge>}
+                {metadata.status && (
+                    <Badge variant="secondary" translate="no">
+                        HTTP {metadata.status}
+                    </Badge>
+                )}
+                {issueCount > 0 && (
+                    <Badge variant="attention">{t('documentViewer.browserIssues', { count: issueCount })}</Badge>
+                )}
             </div>
             <div className="grid gap-1 text-muted sm:grid-cols-2">
                 {metadata.viewport?.width && metadata.viewport.height && (
                     <div>
-                        Viewport {metadata.viewport.width} x {metadata.viewport.height}
+                        {t('documentViewer.viewport', {
+                            width: metadata.viewport.width,
+                            height: metadata.viewport.height,
+                        })}
                     </div>
                 )}
-                {formatDuration(totalMs) && <div>Total {formatDuration(totalMs)}</div>}
-                {metadata.rendered_at && <div>Rendered {new Date(metadata.rendered_at).toLocaleString()}</div>}
-                {metadata.title && <div className="truncate">Title {metadata.title}</div>}
+                {formatDuration(totalMs) && (
+                    <div>{t('documentViewer.renderDuration', { duration: formatDuration(totalMs) })}</div>
+                )}
+                {metadata.rendered_at && (
+                    <div>
+                        {t('documentViewer.renderedAt', {
+                            date: formatDateTime(metadata.rendered_at, RENDERED_AT_FORMAT),
+                        })}
+                    </div>
+                )}
+                {metadata.title && (
+                    <div className="truncate">{t('documentViewer.pageTitle', { title: metadata.title })}</div>
+                )}
             </div>
             {typeof metadata.error === 'string' && <div className="text-destructive">{metadata.error}</div>}
         </div>
@@ -372,6 +428,8 @@ function TsxRenderDetails({ metadata }: { metadata?: TsxRenderMetadata }) {
 }
 
 function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewerContext }) {
+    const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
     const { client } = useUserSession();
     const runId = context.source.artifact?.runId;
     const sourcePath = context.source.artifact?.path || context.source.sourcePath;
@@ -381,7 +439,7 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
     // Keyed on the run and path, not on the source object: a rerender of the viewer must not download them again.
     useEffect(() => {
         if (!sourcePath) {
-            setState({ isLoading: false, previewError: 'No source path is available for this TSX artifact.' });
+            setState({ isLoading: false });
             return;
         }
         const currentSourcePath: string = sourcePath;
@@ -402,7 +460,7 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
             setState({ isLoading: true });
 
             let metadata: TsxRenderMetadata | undefined;
-            let metadataError: string | undefined;
+            let metadataFailure: LoadFailure | undefined;
             let imagePath = pngPath;
 
             try {
@@ -415,15 +473,15 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
                     artifactMode: !!runId,
                 });
             } catch (err: unknown) {
-                metadataError = err instanceof Error ? err.message : 'Render metadata is not available';
+                metadataFailure = { cause: err };
             }
 
             let imageUrl: string | undefined;
-            let previewError: string | undefined;
+            let previewFailure: LoadFailure | undefined;
             try {
                 imageUrl = await getRelatedUrl(imagePath);
             } catch (err: unknown) {
-                previewError = err instanceof Error ? err.message : 'Sandbox render image is not available';
+                previewFailure = { cause: err };
             }
 
             if (!cancelled) {
@@ -431,8 +489,8 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
                     isLoading: false,
                     imageUrl,
                     metadata,
-                    metadataError,
-                    previewError,
+                    metadataFailure,
+                    previewFailure,
                 });
             }
         }
@@ -444,34 +502,47 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
         };
     }, [client, runId, sourcePath]);
 
+    let lookupError: string | undefined;
+    if (!sourcePath) {
+        lookupError = t('documentViewer.previewLookup', { reason: t('documentViewer.noSourcePath') });
+    } else if (state.previewFailure) {
+        const reason = failureText(t, state.previewFailure, t('documentViewer.renderImageUnavailable'));
+        lookupError = t('documentViewer.previewLookup', { reason });
+    } else if (state.metadataFailure) {
+        const reason = failureText(t, state.metadataFailure, t('documentViewer.renderMetadataUnavailable'));
+        lookupError = t('documentViewer.metadataLookup', { reason });
+    }
+
     return (
         <div className="flex h-full min-h-0 flex-col">
             <div className="flex min-h-10 flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
                 <ImageIcon className="size-4 text-info" />
-                <span className="font-medium">Sandbox render</span>
+                <span className="font-medium">{t('documentViewer.sandboxRender')}</span>
                 {state.isLoading ? (
-                    <Badge variant="secondary">loading</Badge>
+                    <Badge variant="secondary">{t('documentViewer.renderLoading')}</Badge>
                 ) : state.imageUrl ? (
-                    <Badge variant="success">PNG preview</Badge>
+                    <Badge variant="success">{t('documentViewer.pngPreview')}</Badge>
                 ) : (
-                    <Badge variant="attention">source only</Badge>
+                    <Badge variant="attention">{t('documentViewer.sourceOnly')}</Badge>
                 )}
                 {state.metadata?.rendered_at && (
-                    <span className="text-xs text-muted">{new Date(state.metadata.rendered_at).toLocaleString()}</span>
+                    <span className="text-xs text-muted">
+                        {formatDateTime(state.metadata.rendered_at, RENDERED_AT_FORMAT)}
+                    </span>
                 )}
             </div>
 
             {state.isLoading ? (
                 <div className="flex h-full min-h-64 items-center justify-center gap-2 text-muted">
                     <Loader2Icon className="size-5 animate-spin" />
-                    <span className="text-sm">Loading sandbox render...</span>
+                    <span className="text-sm">{t('documentViewer.loadingSandboxRender')}</span>
                 </div>
             ) : state.imageUrl ? (
                 <div className="grid min-h-0 flex-1 xl:grid-cols-[minmax(0,1fr)_minmax(24rem,0.7fr)]">
                     <div className="flex min-h-0 items-center justify-center overflow-auto bg-muted/10 p-3">
                         <img
                             src={state.imageUrl}
-                            alt={`${context.fileName} sandbox render`}
+                            alt={t('documentViewer.sandboxRenderAlt', { fileName: context.fileName })}
                             className="max-h-full max-w-full rounded-md object-contain"
                         />
                     </div>
@@ -485,12 +556,8 @@ function TsxSandboxRenderPreview({ context }: { context: UniversalDocumentViewer
             ) : (
                 <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)]">
                     <div className="border-b px-3 py-2 text-xs text-muted">
-                        No sandbox-rendered PNG was found for this TSX artifact. Showing the source without executing it
-                        in Studio.
-                        {state.previewError && <span className="ms-1">Preview lookup: {state.previewError}</span>}
-                        {!state.previewError && state.metadataError && (
-                            <span className="ms-1">Metadata lookup: {state.metadataError}</span>
-                        )}
+                        {t('documentViewer.noSandboxRender')}
+                        {lookupError && <span className="ms-1">{lookupError}</span>}
                     </div>
                     <div className="min-h-0 overflow-auto p-3">
                         <TsxRenderDetails metadata={state.metadata} />
@@ -584,7 +651,8 @@ export function UniversalDocumentViewer({
 }: UniversalDocumentViewerProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
-    const fileName = getFileName(source);
+    const sourceName = getFileName(source);
+    const fileName = sourceName || t('agent.document');
     const extension = getExtension(fileName);
     const [refreshKey, setRefreshKey] = useState(0);
     const reload = useCallback(() => setRefreshKey((key) => key + 1), []);
@@ -606,14 +674,15 @@ export function UniversalDocumentViewer({
         converters,
         !!createRendition,
     );
-    const loadKey = getLoadKey(source, fileName, plan);
+    // Not with the translated name of a file without one: a change of language does not load it again.
+    const loadKey = getLoadKey(source, sourceName, plan);
     // A URL to load is not shown before its load: it may be a download ticket, which an element would request
     // without the user's credential.
     const [url, setUrl] = useState(plan.kind === 'url' ? undefined : source.url);
     const [content, setContent] = useState(source.content);
     const [rendition, setRendition] = useState<UniversalDocumentRendition | null>(null);
     const [isLoading, setIsLoading] = useState(plan.kind !== 'none');
-    const [error, setError] = useState<string | null>(null);
+    const [failure, setFailure] = useState<LoadFailure | 'open' | null>(null);
     // Counts completed loads. A renderer starts again for each one, even when the new version has the same URL.
     const [loadCount, setLoadCount] = useState(0);
 
@@ -640,7 +709,7 @@ export function UniversalDocumentViewer({
         // Every file this load downloads is released when the next load replaces it, or when the viewer closes.
         const files = new BrowserFileScope(client.files);
         resolved.current = undefined;
-        setError(null);
+        setFailure(null);
         setUrl(currentPlan.kind === 'url' ? undefined : currentSource.url);
         setContent(currentSource.content);
         setRendition(null);
@@ -676,11 +745,7 @@ export function UniversalDocumentViewer({
             if (currentSource.content !== undefined) return currentSource.content;
             const resolvedUrl = await resolveDocumentUrl();
             if (!resolvedUrl) return '';
-            const response = await fetch(resolvedUrl);
-            if (!response.ok) {
-                throw new Error(`Failed to load ${getFileName(currentSource)}: ${response.statusText}`);
-            }
-            return response.text();
+            return fetchText(resolvedUrl, currentFileName);
         }
 
         function keepResolved(resolvedUrl: string, refreshable: boolean) {
@@ -723,7 +788,7 @@ export function UniversalDocumentViewer({
                 keepResolved(result, !!customResolveUrl || !currentSource.url);
                 setUrl(result);
             } catch (err: unknown) {
-                if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load document');
+                if (!cancelled) setFailure({ cause: err });
             } finally {
                 if (!cancelled) {
                     setIsLoading(false);
@@ -754,10 +819,14 @@ export function UniversalDocumentViewer({
                 !isInMemoryUrl(failedUrl) &&
                 Date.now() - current.at >= MIN_URL_AGE_FOR_REFRESH_MS;
             if (expired) reload();
-            else setError(t('documentViewer.failedToOpen', { fileName }));
+            else setFailure('open');
         },
-        [reload, fileName, t],
+        [reload],
     );
+
+    let error: string | null = null;
+    if (failure === 'open') error = t('documentViewer.failedToOpen', { fileName });
+    else if (failure) error = failureText(t, failure, t('store.failedToLoadDocument'));
 
     // With nothing to load, the source is what is shown, from the render where it changes: the state still holds the
     // previous source until the load effect runs, and a renderer mounting with it would open that one.
@@ -785,7 +854,7 @@ export function UniversalDocumentViewer({
         body = (
             <div className="flex h-full min-h-64 items-center justify-center gap-2 text-muted">
                 <Loader2Icon className="size-5 animate-spin" />
-                <span className="text-sm">Loading preview...</span>
+                <span className="text-sm">{t('documentViewer.loadingPreview')}</span>
             </div>
         );
     } else if (error) {
@@ -794,7 +863,7 @@ export function UniversalDocumentViewer({
                 <AlertCircleIcon className="size-7" />
                 <span className="max-w-xl text-center text-sm">{error}</span>
                 <Button variant="outline" size="sm" onClick={context.reload}>
-                    Retry
+                    {t('agent.retry')}
                 </Button>
             </div>
         );
@@ -855,9 +924,9 @@ export function UniversalDocumentViewer({
         body = <CodeViewer content={context.content} extension={extension} />;
         bodyLanguage = source.language;
     } else if (canUsePdfRendition(context) && plan.kind !== 'rendition') {
-        body = <EmptyState message="This file needs a PDF rendition before it can be previewed." />;
+        body = <EmptyState message={t('documentViewer.needsPdfRendition')} />;
     } else {
-        body = <EmptyState message="Preview is not available for this file type." />;
+        body = <EmptyState message={t('documentViewer.previewUnavailable')} />;
     }
 
     return (
@@ -874,7 +943,7 @@ export function UniversalDocumentViewer({
                     </div>
                     {onDownload && (
                         <Button variant="outline" size="sm" onClick={() => onDownload(source)}>
-                            Download
+                            {t('pdf.download')}
                         </Button>
                     )}
                 </div>

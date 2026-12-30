@@ -1,10 +1,10 @@
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { useState } from 'react';
 import Calendar from 'react-calendar';
-import dayjs from '../../../../utils/dayjs.js';
 import { Button } from '../../button';
 import { calendarStyles } from '../filter-styles';
+import { calendarLocale, fullDate } from '../filterLabel';
 import type { Filter, FilterGroup } from '../types';
 
 type ValuePiece = Date | null;
@@ -33,6 +33,7 @@ export default function DateFilter({
     initialRange,
 }: DateFilterProps) {
     const { t } = useUITranslation();
+    const format = useLocaleFormat();
     const [dateRange, setDateRange] = useState<[Date | null, Date | null]>(initialRange ?? [null, null]);
     const [localDateRange, setLocalDateRange] = useState<[Date | null, Date | null]>([null, null]);
 
@@ -79,7 +80,7 @@ export default function DateFilter({
                         value: [
                             {
                                 value: selectedDateStart.toISOString(),
-                                label: dayjs(selectedDateStart).format('LLL dd, y'),
+                                label: fullDate(format, selectedDateStart),
                             },
                         ],
                         type: selectedGroup?.type || 'date',
@@ -105,13 +106,13 @@ export default function DateFilter({
             const filterValue = [];
             filterValue.push({
                 value: startDate.toISOString(),
-                label: dayjs(startDate).format('LLL dd, y'),
+                label: fullDate(format, startDate),
             });
 
             if (dateRange[1] && dateRange[0].getTime() !== dateRange[1].getTime()) {
                 filterValue.push({
                     value: endDate.toISOString(),
-                    label: dayjs(endDate).format('LLL dd, y'),
+                    label: fullDate(format, endDate),
                 });
             }
 
@@ -136,34 +137,31 @@ export default function DateFilter({
                 return (
                     <span className="flex items-center gap-2">
                         <span className="text-xs text-muted">{t('filter.from')}</span>
-                        <span className="text-xs font-medium">
-                            {dayjs(effectiveDateRange[0]).format('MMMM DD, YYYY')}
-                        </span>
+                        <span className="text-xs font-medium">{fullDate(format, effectiveDateRange[0])}</span>
                         <span className="text-xs text-muted">{t('filter.to')}</span>
-                        <span className="text-xs font-medium">
-                            {dayjs(effectiveDateRange[1]).format('MMMM DD, YYYY')}
-                        </span>
+                        <span className="text-xs font-medium">{fullDate(format, effectiveDateRange[1])}</span>
                     </span>
                 );
             } else if (effectiveDateRange[0]) {
                 return (
                     <span className="flex items-center gap-2">
                         <span className="text-xs text-muted">{t('filter.from')}</span>
-                        <span className="text-xs font-medium">
-                            {dayjs(effectiveDateRange[0]).format('MMMM DD, YYYY')}
-                        </span>
-                        <span className="text-xs text-muted">→ Select end date</span>
+                        <span className="text-xs font-medium">{fullDate(format, effectiveDateRange[0])}</span>
+                        <span className="text-xs text-muted">{t('filter.selectEndDate')}</span>
                     </span>
                 );
             } else {
                 return (
                     <span className="text-muted text-xs">
-                        {selectedGroup?.placeholder || selectedGroup?.name || selectedView || 'Select date range'}
+                        {selectedGroup?.placeholder ||
+                            selectedGroup?.name ||
+                            selectedView ||
+                            t('filter.selectDateRange')}
                     </span>
                 );
             }
         } else {
-            return selectedDate ? dayjs(selectedDate).format('MMMM DD, YYYY') : 'Pick a date';
+            return selectedDate ? fullDate(format, selectedDate) : t('filter.pickDate');
         }
     };
 
@@ -175,6 +173,7 @@ export default function DateFilter({
                     <div className="calendar-wrapper">
                         <style>{calendarStyles}</style>
                         <Calendar
+                            locale={calendarLocale(format.language)}
                             key={`${effectiveDateRange[0]?.getTime()}-${effectiveDateRange[1]?.getTime()}`}
                             value={effectiveDateRange}
                             onChange={handleDateChange}
@@ -225,10 +224,10 @@ export default function DateFilter({
                     <div className="border-t pt-2">
                         <div className="flex gap-2 justify-end">
                             <Button variant="ghost" size="sm" onClick={handleClose}>
-                                Cancel
+                                {t('modal.cancel')}
                             </Button>
                             <Button size="sm" onClick={handleApplyDateRange} disabled={!effectiveDateRange[0]}>
-                                Apply
+                                {t('filter.apply')}
                             </Button>
                         </div>
                     </div>
@@ -237,6 +236,7 @@ export default function DateFilter({
                 <div className="calendar-wrapper">
                     <style>{calendarStyles}</style>
                     <Calendar
+                        locale={calendarLocale(format.language)}
                         value={selectedDate}
                         onChange={handleDateChange}
                         selectRange={false}

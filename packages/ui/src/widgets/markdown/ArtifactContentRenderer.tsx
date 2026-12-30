@@ -113,6 +113,7 @@ function toVegaLiteSpec(content: unknown): VegaLiteChartSpec | null {
  * Table renderer for array data or CSV
  */
 function TableRenderer({ content }: { content: unknown }): ReactElement {
+    const { t } = useUITranslation();
     const { headers, rows } = useMemo(() => {
         if (!Array.isArray(content) || content.length === 0) {
             return { headers: [], rows: [] };
@@ -165,7 +166,9 @@ function TableRenderer({ content }: { content: unknown }): ReactElement {
                     ))}
                 </tbody>
             </table>
-            {rows.length > 100 && <div className="text-sm text-muted py-2">Showing 100 of {rows.length} rows</div>}
+            {rows.length > 100 && (
+                <div className="text-sm text-muted py-2">{t('markdown.tableTruncated', { count: rows.length })}</div>
+            )}
         </div>
     );
 }
@@ -323,8 +326,9 @@ function ImageRenderer({
     path,
     contentType,
 }: Pick<ArtifactContentRendererProps, 'content' | 'path' | 'contentType'>): ReactElement {
+    const { t } = useUITranslation();
     const url = typeof content === 'string' ? content : '';
-    const alt = path.split('/').pop() || 'Artifact image';
+    const alt = path.split('/').pop() || t('markdown.artifactImage');
 
     const image = <img src={url} alt={alt} className="max-w-full h-auto rounded" loading="lazy" />;
     if (contentType === 'binary') return image;

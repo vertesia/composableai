@@ -68,7 +68,7 @@ export const SelectionCombobox = ({
                                   </span>
                               );
                           })()
-                        : `${filterValues?.length} selected`}
+                        : t('filter.selectedCount', { count: filterValues?.length })}
                 </button>
             </PopoverTrigger>
             <PopoverContent className="w-[300px] p-0">

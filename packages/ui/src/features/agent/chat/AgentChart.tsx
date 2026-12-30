@@ -1,3 +1,4 @@
+import { Trans, useUITranslation } from '@vertesia/ui/i18n';
 import { memo } from 'react';
 import { VegaLiteChart } from './VegaLiteChart';
 
@@ -54,6 +55,7 @@ function isNativeVegaLiteSpec(spec: AgentChartSpec): spec is Record<string, unkn
 
 export const AgentChart = memo(
     function AgentChart({ spec, artifactRunId }: AgentChartProps) {
+        const { t } = useUITranslation();
         if (isVegaLiteSpec(spec)) {
             return <VegaLiteChart spec={spec} artifactRunId={artifactRunId} />;
         }
@@ -64,8 +66,7 @@ export const AgentChart = memo(
 
         return (
             <div className="my-5 rounded-lg border border-attention bg-attention p-4 text-sm text-attention">
-                Recharts chart rendering has been retired. Use a Vega-Lite chart spec (
-                <code>library: &quot;vega-lite&quot;</code> with <code>spec</code>).
+                <Trans t={t} i18nKey="agent.rechartsRetired" components={{ library: <code />, spec: <code /> }} />
             </div>
         );
     },

@@ -8,8 +8,11 @@ import {
     readAgentMessageEvent,
     type StructuredResponse,
 } from '@vertesia/common';
+import type { useUITranslation } from '@vertesia/ui/i18n';
 import { isUnsentMessage } from '../runFailure.js';
 import { getWorkstreamId } from './utils';
+
+type Translate = ReturnType<typeof useUITranslation>['t'];
 
 /** A prompt with controls of its own: options, a connect button, or the form its response schema describes. */
 export type RequestInputMessageWithUx = AgentMessage & { details: AskUserMessageDetails };
@@ -26,7 +29,7 @@ export function getAgentMessageText(message: AgentMessage): string {
     return String(message.message).trim();
 }
 
-export function getRequestInputDisplayText(message: AgentMessage): string {
+export function getRequestInputDisplayText(message: AgentMessage, t: Translate): string {
     const toolApproval = getRecord((message.details as Record<string, unknown> | undefined)?.tool_approval);
     if (!toolApproval) {
         const prompt = getString((message.details as AskUserMessageDetails | undefined)?.prompt);
@@ -36,12 +39,14 @@ export function getRequestInputDisplayText(message: AgentMessage): string {
     const title = getString(toolApproval.tool_title) ?? getString(toolApproval.tool_name);
     // What the tool itself says the call will do, when it declares a summary.
     const summary = getString(toolApproval.summary);
-    if (title && summary) return `Approve ${title}: ${summary}?`;
-    const target = formatToolApprovalTargetForDisplay(getString(toolApproval.target));
-    if (title && target) return `Approve ${title}: ${target}?`;
+    if (title && summary) return t('agent.approveTool', { title, target: summary });
+    const target = formatToolApprovalTargetForDisplay(getString(toolApproval.target), t);
+    if (title && target) return t('agent.approveTool', { title, target });
 
     const actionSummary = getString(toolApproval.action_summary);
-    if (actionSummary) return `Approve ${formatToolApprovalActionSummaryForDisplay(actionSummary)}?`;
+    if (actionSummary) {
+        return t('agent.approveAction', { action: formatToolApprovalActionSummaryForDisplay(actionSummary) });
+    }
 
     return getAgentMessageText(message);
 }
@@ -59,7 +64,7 @@ function formatToolApprovalActionSummaryForDisplay(actionSummary: string): strin
     return actionSummary.replace(/:\s*name(?::|\s+)/i, ': ').replace(/:\s*tool action$/i, '');
 }
 
-function formatToolApprovalTargetForDisplay(target: string | undefined): string | undefined {
+function formatToolApprovalTargetForDisplay(target: string | undefined, t: Translate): string | undefined {
     if (!target) return undefined;
 
     const separatorIndex = target.indexOf(':');
@@ -71,25 +76,25 @@ function formatToolApprovalTargetForDisplay(target: string | undefined): string 
 
     switch (key) {
         case 'document_id':
-            return `document ${value}`;
+            return t('agent.approvalTarget.document', { id: value });
         case 'object_id':
-            return `object ${value}`;
+            return t('agent.approvalTarget.object', { id: value });
         case 'collection_id':
-            return `collection ${value}`;
+            return t('agent.approvalTarget.collection', { id: value });
         case 'process_id':
-            return `process ${value}`;
+            return t('agent.approvalTarget.process', { id: value });
         case 'process_definition_id':
-            return `process definition ${value}`;
+            return t('agent.approvalTarget.processDefinition', { id: value });
         case 'interaction_id':
-            return `interaction ${value}`;
+            return t('agent.approvalTarget.interaction', { id: value });
         case 'prompt_id':
-            return `prompt ${value}`;
+            return t('agent.approvalTarget.prompt', { id: value });
         case 'dashboard_id':
-            return `dashboard ${value}`;
+            return t('agent.approvalTarget.dashboard', { id: value });
         case 'database_id':
-            return `database ${value}`;
+            return t('agent.approvalTarget.database', { id: value });
         case 'table_id':
-            return `table ${value}`;
+            return t('agent.approvalTarget.table', { id: value });
         default:
             return value;
     }

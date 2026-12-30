@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import {
     createSearchQueryKeyGuard,
@@ -42,10 +43,11 @@ const isWorkflowExecutionFilterName = createSearchQueryKeyGuard<ListWorkflowRuns
 
 // Hook to create filter groups for workflow executions
 export function useWorkflowExecutionsFilterGroups(facets: WorkflowExecutionsFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: WorkflowExecutionFilterGroup[] = [];
 
     customFilterGroups.push({
-        placeholder: 'Workflow Name or Workflow Run ID',
+        placeholder: t('facets.workflowNameOrRunId'),
         name: 'search_term',
         type: 'text',
         options: [],
@@ -55,7 +57,7 @@ export function useWorkflowExecutionsFilterGroups(facets: WorkflowExecutionsFace
         const statusFilterGroup = VStringFacet({
             buckets: facets.status || [],
             name: 'status',
-            placeholder: 'Status',
+            placeholder: t('store.status'),
         });
         customFilterGroups.push({ ...statusFilterGroup, name: 'status' });
     }
@@ -64,22 +66,22 @@ export function useWorkflowExecutionsFilterGroups(facets: WorkflowExecutionsFace
         const initiatedByFilterGroup = VUserFacet({
             buckets: facets.initiated_by || [],
             name: 'initiated_by',
-            placeholder: 'Initiated By',
+            placeholder: t('facets.initiatedBy'),
         });
         customFilterGroups.push({ ...initiatedByFilterGroup, name: 'initiated_by' });
     }
 
     // One date range (its own "Date" button): the search's start and end.
-    customFilterGroups.push({ name: 'date', placeholder: 'Date', type: 'date', multiple: true });
+    customFilterGroups.push({ name: 'date', placeholder: t('filter.date'), type: 'date', multiple: true });
 
     const hasReportedErrorsFilterGroup = {
         name: 'has_reported_errors',
-        placeholder: 'Has Reported Errors',
+        placeholder: t('facets.hasReportedErrors'),
         type: 'select' as const,
         multiple: false,
         options: [
-            { label: 'Yes', value: 'true' },
-            { label: 'No', value: 'false' },
+            { label: t('agent.yes'), value: 'true' },
+            { label: t('agent.no'), value: 'false' },
         ],
     } satisfies WorkflowExecutionFilterGroup;
     customFilterGroups.push(hasReportedErrorsFilterGroup);

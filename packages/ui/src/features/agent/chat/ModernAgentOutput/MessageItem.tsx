@@ -32,7 +32,7 @@ import { requestInputFormFor } from '../RequestInputForm';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
-import { ThinkingMessages } from '../WaitingMessages';
+import { THINKING_MESSAGE_KEYS } from '../WaitingMessages';
 import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
 import { AttachmentPreviewList, parseUserMessageAttachments } from './AttachmentPreview';
 import { withCitationChips } from './CitationChip';
@@ -103,9 +103,20 @@ function mergeClassNames(
 
 /** Map sender labels from MESSAGE_STYLES to i18n keys where applicable. */
 const SENDER_I18N_KEYS: Record<string, string> = {
-    Ready: 'agent.ready',
+    Agent: 'agent.sender.agent',
+    Batch: 'agent.batch',
+    Completed: 'agent.completed',
     Error: 'agent.error',
     Failed: 'agent.failed',
+    Input: 'agent.sender.input',
+    Plan: 'agent.plan',
+    Ready: 'agent.ready',
+    Restarting: 'agent.sender.restarting',
+    System: 'theme.system',
+    Terminated: 'agent.terminated',
+    Update: 'agent.sender.update',
+    User: 'user.user',
+    Warning: 'markdown.callout.warning',
 };
 
 /** Per-message-type visual config (border, bg, icon color, sender label, icon component, optional className overrides). */
@@ -316,6 +327,9 @@ function MessageItemComponent({
         proseClassName,
     ]);
 
+    // We don't have access to thinkingMessageIndex here, so each message keeps a random one.
+    const [thinkingMessageIndex] = useState(() => Math.floor(Math.random() * THINKING_MESSAGE_KEYS.length));
+
     // PERFORMANCE: Memoize message content extraction - only recalculates when message changes
     const messageContent = useMemo(() => {
         let content = '';
@@ -335,13 +349,11 @@ function MessageItemComponent({
 
         // Replace %thinking_message% placeholder with a thinking message
         if (typeof content === 'string' && content.includes('%thinking_message%')) {
-            // Get a random thinking message since we don't have access to thinkingMessageIndex here
-            const randomIndex = Math.floor(Math.random() * ThinkingMessages.length);
-            content = content.replace(/%thinking_message%/g, ThinkingMessages[randomIndex]);
+            content = content.replace(/%thinking_message%/g, t(THINKING_MESSAGE_KEYS[thinkingMessageIndex]));
         }
 
         return content;
-    }, [message.message]);
+    }, [message.message, thinkingMessageIndex, t]);
 
     const parsedUserAttachments = useMemo(
         () => (message.type === AgentMessageType.QUESTION ? parseUserMessageAttachments(messageContent) : null),
@@ -383,7 +395,9 @@ function MessageItemComponent({
                   ? JSON.stringify(message.details, null, 2)
                   : '';
 
-        const textToCopy = [content, detailsContent ? `\n\nDetails:\n${detailsContent}` : ''].join('').trim();
+        const textToCopy = [content, detailsContent ? `\n\n${t('agent.copiedDetails')}\n${detailsContent}` : '']
+            .join('')
+            .trim();
 
         navigator.clipboard.writeText(textToCopy).then(() => {
             toast({
@@ -446,7 +460,7 @@ function MessageItemComponent({
                         variant="unstyled"
                         className="block p-0"
                         onClick={() => props.src && openImage(props.src, props.alt)}
-                        aria-label={props.alt || props.src || 'image'}
+                        aria-label={props.alt || props.src || t('agent.unnamedImage')}
                     >
                         <img
                             {...props}
@@ -458,7 +472,7 @@ function MessageItemComponent({
                 );
             },
         };
-    }, [openImage, StoreLinkComponent, CollectionLinkComponent, router, answerCitations]);
+    }, [openImage, StoreLinkComponent, CollectionLinkComponent, router, answerCitations, t]);
 
     // Render content with markdown support - all messages now rendered as markdown
     const renderContent = (content: string | object) => {
@@ -679,7 +693,7 @@ function MessageItemComponent({
                         <AskUserWidget
                             question={
                                 requestInputForm
-                                    ? getRequestInputDisplayText(message)
+                                    ? getRequestInputDisplayText(message, t)
                                     : typeof messageContent === 'string'
                                       ? messageContent
                                       : ''
@@ -763,7 +777,7 @@ function MessageItemComponent({
                     {/* Auto-surfaced artifacts from tool details (e.g. execute_shell.outputFiles) */}
                     {artifactLinks.length > 0 && (
                         <div className={cn('mt-3 text-xs', resolvedStyle.artifactsClassName)}>
-                            <div className="font-medium text-muted mb-1">Artifacts</div>
+                            <div className="font-medium text-muted mb-1">{t('agent.artifacts')}</div>
 
                             {/* Inline previews for image artifacts */}
                             {artifactLinks.some((a) => a.isImage) && (

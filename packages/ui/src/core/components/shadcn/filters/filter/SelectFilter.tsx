@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { useState } from 'react';
 import { Button } from '../../button';
@@ -20,6 +21,7 @@ export default function SelectFilter({
     handleClose,
     filterGroups,
 }: Readonly<SelectFilterProps>) {
+    const { t } = useUITranslation();
     const [selectedOptions, setSelectedOptions] = useState<FilterOption[]>([]);
     const getFilteredOptions = (groupName: string) => {
         const group = filterGroups.find((g) => g.name === groupName);
@@ -152,10 +154,10 @@ export default function SelectFilter({
                 <div className="p-2 border-t shrink-0">
                     <div className="flex gap-2 justify-end">
                         <Button variant="ghost" size="sm" onClick={handleClose}>
-                            Cancel
+                            {t('modal.cancel')}
                         </Button>
                         <Button size="sm" onClick={handleApply} disabled={selectedOptions.length === 0}>
-                            Apply
+                            {t('filter.apply')}
                         </Button>
                     </div>
                 </div>

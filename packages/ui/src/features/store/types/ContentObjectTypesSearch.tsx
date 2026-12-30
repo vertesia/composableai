@@ -237,7 +237,7 @@ export function ContentObjectTypesSearch({ isDirty = false, source }: ContentObj
                         </>
                     )}
                     <CreateOrUpdateTypeModal
-                        okLabel="Create"
+                        okLabel={t('store.create')}
                         title={t('store.createType')}
                         isOpen={showCreateModal}
                         onClose={onCloseCreateModal}

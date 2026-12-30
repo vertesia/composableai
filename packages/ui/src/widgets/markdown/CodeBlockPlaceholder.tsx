@@ -1,4 +1,5 @@
 import { Button } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { BarChart3, Code, Download, FileText, GitBranch, Image, Link, MessageSquare, Table } from 'lucide-react';
 import React from 'react';
 
@@ -18,17 +19,20 @@ export interface CodeBlockPlaceholderProps {
     height?: number;
 }
 
-const TYPE_CONFIG: Record<CodeBlockType, { icon: React.ElementType; label: string; defaultHeight: number }> = {
-    chart: { icon: BarChart3, label: 'chart', defaultHeight: 200 },
-    mermaid: { icon: GitBranch, label: 'diagram', defaultHeight: 150 },
-    proposal: { icon: MessageSquare, label: 'options', defaultHeight: 100 },
-    code: { icon: Code, label: 'code', defaultHeight: 80 },
-    image: { icon: Image, label: 'image', defaultHeight: 150 },
-    link: { icon: Link, label: 'link', defaultHeight: 24 },
-    expand: { icon: Download, label: 'content', defaultHeight: 100 },
-    table: { icon: Table, label: 'table', defaultHeight: 150 },
-    markdown: { icon: FileText, label: 'content', defaultHeight: 100 },
-    'fusion-fragment': { icon: Code, label: 'fragment', defaultHeight: 150 },
+/** What the placeholder calls the content: the end of its `markdown.loading` and `markdown.loadFailed` keys. */
+type ContentName = 'chart' | 'diagram' | 'options' | 'code' | 'image' | 'link' | 'content' | 'table' | 'fragment';
+
+const TYPE_CONFIG: Record<CodeBlockType, { icon: React.ElementType; name: ContentName; defaultHeight: number }> = {
+    chart: { icon: BarChart3, name: 'chart', defaultHeight: 200 },
+    mermaid: { icon: GitBranch, name: 'diagram', defaultHeight: 150 },
+    proposal: { icon: MessageSquare, name: 'options', defaultHeight: 100 },
+    code: { icon: Code, name: 'code', defaultHeight: 80 },
+    image: { icon: Image, name: 'image', defaultHeight: 150 },
+    link: { icon: Link, name: 'link', defaultHeight: 24 },
+    expand: { icon: Download, name: 'content', defaultHeight: 100 },
+    table: { icon: Table, name: 'table', defaultHeight: 150 },
+    markdown: { icon: FileText, name: 'content', defaultHeight: 100 },
+    'fusion-fragment': { icon: Code, name: 'fragment', defaultHeight: 150 },
 };
 
 /**
@@ -36,6 +40,7 @@ const TYPE_CONFIG: Record<CodeBlockType, { icon: React.ElementType; label: strin
  * Provides visual feedback and error states with retry capability.
  */
 export function CodeBlockPlaceholder({ type, error, onRetry, message, height }: CodeBlockPlaceholderProps) {
+    const { t } = useUITranslation();
     const config = TYPE_CONFIG[type];
     const displayHeight = height ?? config.defaultHeight;
     const isInline = type === 'link';
@@ -48,14 +53,14 @@ export function CodeBlockPlaceholder({ type, error, onRetry, message, height }: 
                 }`}
                 style={!isInline ? { minHeight: displayHeight } : undefined}
             >
-                <span className="text-destructive">Failed to load {config.label}</span>
+                <span className="text-destructive">{t(`markdown.loadFailed.${config.name}`)}</span>
                 {onRetry && (
                     <Button
                         variant="unstyled"
                         onClick={onRetry}
                         className="ms-2 rounded bg-destructive/10 px-2 py-1 text-xs hover:bg-destructive/20 transition-colors text-destructive"
                     >
-                        Retry
+                        {t('agent.retry')}
                     </Button>
                 )}
             </div>
@@ -68,7 +73,7 @@ export function CodeBlockPlaceholder({ type, error, onRetry, message, height }: 
         return (
             <span className="inline-flex items-center gap-1 text-muted animate-pulse">
                 <IconComponent className="h-3 w-3" />
-                <span>{message || `Loading ${config.label}...`}</span>
+                <span>{message || t(`markdown.loading.${config.name}`)}</span>
             </span>
         );
     }
@@ -79,7 +84,7 @@ export function CodeBlockPlaceholder({ type, error, onRetry, message, height }: 
             style={{ minHeight: displayHeight }}
         >
             <IconComponent className="h-8 w-8 text-muted" />
-            <span className="text-sm text-muted">{message || `Loading ${config.label}...`}</span>
+            <span className="text-sm text-muted">{message || t(`markdown.loading.${config.name}`)}</span>
             <div className="flex gap-1">
                 {[...Array(3)].map((_, i) => (
                     <div
@@ -90,6 +95,20 @@ export function CodeBlockPlaceholder({ type, error, onRetry, message, height }: 
                 ))}
             </div>
         </div>
+    );
+}
+
+function RawContent({ children }: { children: string }) {
+    const { t } = useUITranslation();
+    return (
+        <details className="text-sm">
+            <summary className="cursor-pointer text-muted hover:text-foreground">
+                {t('markdown.showRawContent')}
+            </summary>
+            <pre className="mt-2 overflow-x-auto rounded bg-muted/50 p-2 text-xs">
+                <code>{children}</code>
+            </pre>
+        </details>
     );
 }
 
@@ -138,16 +157,7 @@ export class CodeBlockErrorBoundary extends React.Component<CodeBlockErrorBounda
                         error={this.state.error?.message || 'Rendering failed'}
                         onRetry={this.handleRetry}
                     />
-                    {fallbackCode && (
-                        <details className="text-sm">
-                            <summary className="cursor-pointer text-muted hover:text-foreground">
-                                Show raw content
-                            </summary>
-                            <pre className="mt-2 overflow-x-auto rounded bg-muted/50 p-2 text-xs">
-                                <code>{fallbackCode}</code>
-                            </pre>
-                        </details>
-                    )}
+                    {fallbackCode && <RawContent>{fallbackCode}</RawContent>}
                 </div>
             );
         }

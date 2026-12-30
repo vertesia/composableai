@@ -85,6 +85,13 @@ describe('FilterBar chips', () => {
         await waitFor(() => expect(screen.getByTestId('filters').textContent).toBe('[]'));
     });
 
+    it('is named in the language of the moment, not in the one the filter was made in', () => {
+        renderWithProviders(
+            <Harness initial={[{ name: 'name', placeholder: 'Nom', type: 'text', value: [{ value: 'report' }] }]} />,
+        );
+        expect(screen.getByRole('button', { name: 'Remove Name filter' })).toBeTruthy();
+    });
+
     it('writes the value without the count of its facet', () => {
         renderWithProviders(
             <Harness

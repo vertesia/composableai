@@ -10,7 +10,7 @@ import {
     type Plan,
 } from '@vertesia/common';
 import { Badge, Button, cn, VTooltip } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
+import { i18nInstance, type LocaleFormat, NAMESPACE, useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useRouterContext } from '@vertesia/ui/router';
 import { MarkdownRenderer, type MarkdownRendererProps } from '@vertesia/ui/widgets';
 import {
@@ -39,7 +39,7 @@ import { requestInputFormFor } from '../RequestInputForm';
 import { isUnsentMessage } from '../runFailure.js';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
-import { ThinkingMessages } from '../WaitingMessages';
+import { THINKING_MESSAGE_KEYS } from '../WaitingMessages';
 import {
     formatWorkstreamName,
     getWorkstreamActivityDetails,
@@ -126,6 +126,7 @@ import {
 import {
     DONE_STATES,
     filterMessagesForActiveWorkstream,
+    formatDuration,
     getReasoningStreamingId,
     getWorkstreamId,
     groupMessagesWithStreaming,
@@ -142,6 +143,8 @@ import {
     type ToolExecutionStatus,
 } from './utils';
 import WorkstreamTabs, { extractWorkstreams, filterMessagesByWorkstream } from './WorkstreamTabs';
+
+type Translate = ReturnType<typeof useUITranslation>['t'];
 
 export type AgentConversationViewMode = 'stacked' | 'sliding';
 
@@ -174,32 +177,23 @@ function getDurationSeconds(start: number | string | undefined, end: number | st
     return Math.max(0, Math.round(elapsed / 1000));
 }
 
-function formatDuration(seconds: number): string {
-    if (seconds < 60) return `${seconds}s`;
-
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
-}
-
 function parseTimestampMs(timestamp: number | string | undefined): number | undefined {
     if (timestamp === undefined || timestamp === null || timestamp === '') return undefined;
     const value = typeof timestamp === 'number' ? timestamp : new Date(timestamp).getTime();
     return Number.isFinite(value) ? value : undefined;
 }
 
-function formatToolDetailTimestamp(timestamp: number | string | undefined): string | undefined {
+function formatToolDetailTimestamp(
+    timestamp: number | string | undefined,
+    formatTime: LocaleFormat['formatTime'],
+): string | undefined {
     const value = parseTimestampMs(timestamp);
     if (value === undefined) return undefined;
 
-    return new Intl.DateTimeFormat(undefined, {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-    }).format(new Date(value));
+    return formatTime(value, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-function getReadableToolLabel(message: AgentMessage): string {
+function getReadableToolLabel(message: AgentMessage, t: Translate): string {
     const details = message.details as
         | {
               display_role?: string;
@@ -217,30 +211,29 @@ function getReadableToolLabel(message: AgentMessage): string {
 
     if (details?.display_role === 'tool_preamble') {
         if (toolNames.includes('search') || toolNames.includes('web') || toolNames.includes('fetch')) {
-            return 'Preparing search';
+            return t('agent.toolActivity.preparingSearch');
         }
-        return relatedTools.length > 0 ? 'Preparing tools' : 'Thinking';
+        return relatedTools.length > 0 ? t('agent.toolActivity.preparingTools') : t('agent.thinkingTitle');
     }
 
-    if (tool.includes('search')) return 'Searching';
-    if (tool.includes('fetch') || tool.includes('web')) return 'Searching the web';
-    if (tool.includes('read') || tool.includes('document')) return 'Reading';
-    if (tool.includes('edit') || tool.includes('write') || tool.includes('create')) return 'Editing';
-    if (tool.includes('bash') || tool.includes('shell') || tool.includes('command')) return 'Running command';
+    if (tool.includes('search')) return t('agent.toolActivity.searching');
+    if (tool.includes('fetch') || tool.includes('web')) return t('agent.toolActivity.searchingWeb');
+    if (tool.includes('read') || tool.includes('document')) return t('agent.toolActivity.reading');
+    if (tool.includes('edit') || tool.includes('write') || tool.includes('create'))
+        return t('agent.toolActivity.editing');
+    if (tool.includes('bash') || tool.includes('shell') || tool.includes('command')) {
+        return t('agent.toolActivity.runningCommand');
+    }
     if (text) return text;
-    return 'Using tool';
-}
-
-function getSummaryWorkLabel(isActive: boolean): string {
-    return isActive ? 'Working' : 'Worked';
+    return t('agent.toolActivity.usingTool');
 }
 
 function isTransientThinkingWork(messages: AgentMessage[]): boolean {
     return messages.length > 0 && messages.every(isTransientWorkStatusMessage);
 }
 
-function getSummaryActivityLabel(isActive: boolean): string {
-    return getSummaryWorkLabel(isActive);
+function getSummaryActivityLabel(isActive: boolean, t: Translate): string {
+    return isActive ? t('agent.workLabel.active') : t('agent.workLabel.done');
 }
 
 function hasOpenUserTurn(messages: AgentMessage[]): boolean {
@@ -433,7 +426,7 @@ function useRotatingThinkingMessageIndex(enabled = true): number {
         if (!enabled) return;
 
         const intervalId = window.setInterval(() => {
-            setThinkingMessageIndex(() => Math.floor(Math.random() * ThinkingMessages.length));
+            setThinkingMessageIndex(() => Math.floor(Math.random() * THINKING_MESSAGE_KEYS.length));
         }, 4000);
         return () => window.clearInterval(intervalId);
     }, [enabled]);
@@ -554,7 +547,9 @@ const SummaryMessage = React.memo(function SummaryMessage({
         [onSendMessage, isProposalPaused, message],
     );
     const content =
-        message.type === AgentMessageType.REQUEST_INPUT ? getRequestInputDisplayText(message) : getMessageText(message);
+        message.type === AgentMessageType.REQUEST_INPUT
+            ? getRequestInputDisplayText(message, t)
+            : getMessageText(message);
     const workstreamLaunchDetails = getWorkstreamLaunchDetails(message) ?? getWorkstreamActivityDetails(message);
     const workstreamId = getWorkstreamId(message);
     const runId = (message as { workflow_run_id?: string }).workflow_run_id;
@@ -702,7 +697,7 @@ const SummaryMessage = React.memo(function SummaryMessage({
         <div className="group mx-auto w-full max-w-3xl px-1" data-workstream-id={workstreamId}>
             {isError && (
                 <div className="mb-2 text-xs font-medium text-destructive">
-                    {message.type === AgentMessageType.WARNING ? 'Warning' : 'Error'}
+                    {message.type === AgentMessageType.WARNING ? t('markdown.callout.warning') : t('agent.error')}
                 </div>
             )}
             {content && (
@@ -781,11 +776,11 @@ function stringifyRequestValue(value: unknown): string {
     }
 }
 
-function renderRequestValue(value: unknown): React.ReactNode {
+function renderRequestValue(value: unknown, t: Translate): React.ReactNode {
     if (value === null || value === undefined || value === '') {
-        return <span className="text-muted">Not provided</span>;
+        return <span className="text-muted">{t('agent.notProvided')}</span>;
     }
-    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'boolean') return value ? t('agent.yes') : t('agent.no');
     if (typeof value === 'number') return String(value);
     if (typeof value === 'string') return <span className="whitespace-pre-wrap">{value}</span>;
     if (Array.isArray(value) && value.every((item) => typeof item !== 'object' || item === null)) {
@@ -803,9 +798,10 @@ function renderDefaultInitialRequest(
     data: unknown,
     schema: JSONSchema | null | undefined,
     title: string | undefined,
+    t: Translate,
 ): React.ReactNode {
     if (!hasInitialRequestValue(data)) return null;
-    if (!isRecordValue(data)) return renderRequestValue(data);
+    if (!isRecordValue(data)) return renderRequestValue(data, t);
 
     const properties = getSchemaProperties(schema);
     const fieldKeys = [...Object.keys(properties), ...Object.keys(data).filter((key) => !(key in properties))];
@@ -827,7 +823,7 @@ function renderDefaultInitialRequest(
                     <div key={field.key} className="grid gap-1 sm:grid-cols-[minmax(7rem,32%)_1fr] sm:gap-3">
                         <dt className="text-xs font-medium text-muted">{field.label}</dt>
                         <dd className="min-w-0 wrap-break-word text-sm text-foreground">
-                            {renderRequestValue(field.value)}
+                            {renderRequestValue(field.value, t)}
                         </dd>
                     </div>
                 ))}
@@ -863,6 +859,7 @@ function InitialRequestMessage({
     StoreLinkComponent,
     CollectionLinkComponent,
 }: InitialRequestMessageProps) {
+    const { t } = useUITranslation();
     const plainText = prependFriendlyMessage?.trim() || (typeof data === 'string' ? data.trim() : '');
     const templateContent = template?.({
         data: data ?? prependFriendlyMessage,
@@ -892,7 +889,7 @@ function InitialRequestMessage({
 
     const content = isRenderableNode(templateContent)
         ? templateContent
-        : renderDefaultInitialRequest(data, schema, title);
+        : renderDefaultInitialRequest(data, schema, title, t);
     if (!isRenderableNode(content)) return null;
 
     return <SummaryUserBubble className="py-3">{content}</SummaryUserBubble>;
@@ -907,6 +904,7 @@ function InitialRequestWaitingCard({
     timestamp?: number | string;
     className?: string;
 }) {
+    const { t } = useUITranslation();
     const thinkingMessageIndex = useRotatingThinkingMessageIndex();
     const elapsed = useLiveElapsedSeconds(timestamp, true);
 
@@ -918,9 +916,11 @@ function InitialRequestWaitingCard({
                     <div className="min-w-0">
                         <div>
                             <span className="font-medium">{label}</span>
-                            <span className="ms-2 text-muted">for {formatDuration(elapsed)}</span>
+                            <span className="ms-2 text-muted">
+                                {t('agent.runningForDuration', { duration: formatDuration(elapsed, t) })}
+                            </span>
                         </div>
-                        <div className="mt-1 truncate text-muted">{ThinkingMessages[thinkingMessageIndex]}</div>
+                        <div className="mt-1 truncate text-muted">{t(THINKING_MESSAGE_KEYS[thinkingMessageIndex])}</div>
                     </div>
                 </div>
                 <div className="mt-3 ps-6">
@@ -933,9 +933,20 @@ function InitialRequestWaitingCard({
 
 type SummaryToolDetailKind = 'search' | 'read' | 'edit' | 'command' | 'skill' | 'discover' | 'think' | 'tool';
 
+type SummaryToolDetailSectionKind = 'query' | 'input' | 'output' | 'files' | 'error' | 'details';
+
+const TOOL_SECTION_LABEL_KEYS: Record<SummaryToolDetailSectionKind, string> = {
+    query: 'store.query',
+    input: 'agent.toolDetail.input',
+    output: 'agent.toolDetail.output',
+    files: 'agent.toolDetail.files',
+    error: 'agent.error',
+    details: 'agent.details',
+};
+
 interface SummaryToolDetailSection {
     key: string;
-    label: string;
+    kind: SummaryToolDetailSectionKind;
     value: unknown;
     tone?: 'default' | 'error';
     /** The arguments of a call as the project shows them. The server bounds them, and says so when it shortened them. */
@@ -945,7 +956,6 @@ interface SummaryToolDetailSection {
 interface SummaryToolDetailItem {
     key: string;
     kind: SummaryToolDetailKind;
-    label: string;
     title: string;
     isPreamble?: boolean;
     isReasoning?: boolean;
@@ -1081,27 +1091,6 @@ function getToolDetailKind(message: AgentMessage): SummaryToolDetailKind {
     return 'tool';
 }
 
-function getToolDetailLabel(kind: SummaryToolDetailKind): string {
-    switch (kind) {
-        case 'search':
-            return 'Search';
-        case 'read':
-            return 'Read';
-        case 'edit':
-            return 'Edit';
-        case 'command':
-            return 'Bash';
-        case 'skill':
-            return 'Skill';
-        case 'discover':
-            return 'Tool';
-        case 'think':
-            return 'Thought';
-        default:
-            return 'Tool';
-    }
-}
-
 function getToolTarget(details: Record<string, unknown>): string | undefined {
     const directTarget = getToolTargetEntry(details);
     if (directTarget) return directTarget.value;
@@ -1132,17 +1121,18 @@ function getToolApprovalResponse(message: AgentMessage): 'allow_once' | 'allow_f
     return undefined;
 }
 
-function getToolApprovalDisplayName(toolApproval: Record<string, unknown>): string {
+function getToolApprovalDisplayName(toolApproval: Record<string, unknown>): string | undefined {
     const title = toolApproval.tool_title;
     if (typeof title === 'string' && title.trim()) return title.trim();
     const name = toolApproval.tool_name;
     if (typeof name === 'string' && name.trim()) return humanizeIdentifier(name.trim());
-    return 'tool action';
+    return undefined;
 }
 
 function buildSyntheticToolApprovalDecisionMessages(
     messages: AgentMessage[],
     resolvedToolApprovalKeys: Set<string>,
+    t: Translate,
 ): AgentMessage[] {
     const syntheticMessages: AgentMessage[] = [];
 
@@ -1191,7 +1181,7 @@ function buildSyntheticToolApprovalDecisionMessages(
             timestamp: responseMessage.timestamp ?? message.timestamp,
             workflow_run_id: responseMessage.workflow_run_id || message.workflow_run_id,
             type: AgentMessageType.THOUGHT,
-            message: `User declined to use ${toolLabel}.`,
+            message: toolLabel ? t('agent.toolDeclined', { tool: toolLabel }) : t('agent.toolDeclinedUnnamed'),
             workstream_id: workstreamId,
             details: {
                 event_class: 'activity',
@@ -1205,7 +1195,7 @@ function buildSyntheticToolApprovalDecisionMessages(
                 approval_request: approvalRequest,
                 input: toolApproval.input,
                 target,
-                observation: 'The user declined this tool action.',
+                observation: t('agent.toolDeclinedObservation'),
                 source: SYNTHETIC_TOOL_APPROVAL_EVENT_SOURCE,
             },
         });
@@ -1306,14 +1296,14 @@ function formatToolSectionValue({ value, isShownInput }: SummaryToolDetailSectio
 
 function createToolSection(
     key: string,
-    label: string,
+    kind: SummaryToolDetailSectionKind,
     value: unknown,
     tone?: SummaryToolDetailSection['tone'],
 ): SummaryToolDetailSection | undefined {
     if (value === null || value === undefined || value === '') return undefined;
     if (Array.isArray(value) && value.length === 0) return undefined;
     if (isRecordValue(value) && Object.keys(value).length === 0) return undefined;
-    return { key, label, value, tone };
+    return { key, kind, value, tone };
 }
 
 function getRemainingDetailFields(
@@ -1332,9 +1322,13 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
     const sections: SummaryToolDetailSection[] = [];
     const targetEntry = getToolTargetEntry(details);
 
-    const addSection = (label: string, keys: string[], tone?: SummaryToolDetailSection['tone']) => {
+    const addSection = (
+        kind: SummaryToolDetailSectionKind,
+        keys: string[],
+        tone?: SummaryToolDetailSection['tone'],
+    ) => {
         for (const key of keys) {
-            const section = createToolSection(key, label, details[key], tone);
+            const section = createToolSection(key, kind, details[key], tone);
             if (section) {
                 consumedKeys.add(key);
                 sections.push(section);
@@ -1343,29 +1337,33 @@ function getToolDetailSections(message: AgentMessage): SummaryToolDetailSection[
         }
     };
 
-    addSection('Query', ['query']);
-    addSection('Input', ['input', 'params', 'arguments', 'args']);
+    addSection('query', ['query']);
+    addSection('input', ['input', 'params', 'arguments', 'args']);
     const inputSection = sections.find((section) => section.key === 'input');
     if (inputSection && details[SUMMARY_TOOL_INPUT_SHOWN_DETAIL_KEY]) inputSection.isShownInput = true;
     addSection(
-        'Output',
+        'output',
         ['output', 'stdout', 'result', 'results', 'content', 'result_summary', 'observation', 'display_message'],
         getToolNotRunReason(details) ? 'error' : undefined,
     );
-    addSection('Files', ['files', 'outputFiles']);
-    addSection('Error', ['error', 'stderr'], 'error');
+    addSection('files', ['files', 'outputFiles']);
+    addSection('error', ['error', 'stderr'], 'error');
     if (targetEntry) consumedKeys.add(targetEntry.key);
 
     const remainingDetails = getRemainingDetailFields(details, consumedKeys);
     // Shown arguments do not stand in for what the call did.
     if (sections.every((section) => section.isShownInput) && remainingDetails) {
-        sections.push({ key: 'details', label: 'Details', value: remainingDetails });
+        sections.push({ key: 'details', kind: 'details', value: remainingDetails });
     }
 
     return sections;
 }
 
-function buildSummaryToolDetailItem(message: AgentMessage, index: number): SummaryToolDetailItem | undefined {
+function buildSummaryToolDetailItem(
+    message: AgentMessage,
+    index: number,
+    t: Translate,
+): SummaryToolDetailItem | undefined {
     if (message.type === AgentMessageType.REQUEST_INPUT) return undefined;
 
     const text = getMessageText(message);
@@ -1375,7 +1373,7 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
     const toolNames = getToolNames(details);
     const target = getToolTarget(details);
     const command = typeof details.command === 'string' && details.command.trim() ? details.command.trim() : undefined;
-    const fallbackTitle = toolNames[0] ? humanizeIdentifier(toolNames[0]) : getReadableToolLabel(message);
+    const fallbackTitle = toolNames[0] ? humanizeIdentifier(toolNames[0]) : getReadableToolLabel(message, t);
     const notRunReason = getToolNotRunReason(details);
     const approvalReleased = details.approval_decision === 'auto_approved';
     // The badge says it all, except for a call that was not allowed: the text says why.
@@ -1398,7 +1396,6 @@ function buildSummaryToolDetailItem(message: AgentMessage, index: number): Summa
     return {
         key: `${message.timestamp}-${details.activity_id || details.tool_run_id || index}`,
         kind,
-        label: getToolDetailLabel(kind),
         title,
         isPreamble,
         isReasoning: isReasoningMessage(message),
@@ -1587,17 +1584,17 @@ function mergeSummaryToolMessages(messages: AgentMessage[]): AgentMessage[] {
     return [...ungrouped, ...grouped].sort((a, b) => a.index - b.index).map(({ message }) => message);
 }
 
-function buildSummaryToolDetailItems(messages: AgentMessage[]): SummaryToolDetailItem[] {
+function buildSummaryToolDetailItems(messages: AgentMessage[], t: Translate): SummaryToolDetailItem[] {
     const seen = new Set<string>();
     const items: SummaryToolDetailItem[] = [];
 
     mergeSummaryToolMessages(messages).forEach((message, index) => {
-        const item = buildSummaryToolDetailItem(message, index);
+        const item = buildSummaryToolDetailItem(message, index, t);
         if (!item) return;
         // Each call that shows its arguments keeps its row: calls with the same title can have other arguments.
         const hasArguments = item.inputTruncated || item.sections.some((section) => section.isShownInput);
         const callId = hasArguments ? item.toolUseId : undefined;
-        const signature = `${item.kind}:${item.isReasoning}:${item.label}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}:${callId ?? ''}`;
+        const signature = `${item.kind}:${item.isReasoning}:${item.title}:${item.text ?? ''}:${item.notRunReason ?? ''}:${item.outcomeUnknown}:${callId ?? ''}`;
         if (seen.has(signature)) return;
         seen.add(signature);
         items.push(item);
@@ -1636,30 +1633,39 @@ interface ToolDetailMetadataEntry {
     value: string;
 }
 
-function getToolDetailMetadata(item: SummaryToolDetailItem): ToolDetailMetadataEntry[] {
+function getToolDetailMetadata(
+    item: SummaryToolDetailItem,
+    t: Translate,
+    formatTime: LocaleFormat['formatTime'],
+): ToolDetailMetadataEntry[] {
     const entries: ToolDetailMetadataEntry[] = [];
     const startedMs = parseTimestampMs(item.startedAt);
     const finishedMs = parseTimestampMs(item.finishedAt);
-    const startedAt = formatToolDetailTimestamp(item.startedAt);
-    const finishedAt = formatToolDetailTimestamp(item.finishedAt);
+    const startedAt = formatToolDetailTimestamp(item.startedAt, formatTime);
+    const finishedAt = formatToolDetailTimestamp(item.finishedAt, formatTime);
 
     if (item.toolName) {
-        entries.push({ label: 'Tool', value: item.toolName });
+        entries.push({ label: t('agent.toolKind.tool'), value: item.toolName });
     }
 
     if (startedAt && finishedAt && startedMs !== undefined && finishedMs !== undefined && startedMs !== finishedMs) {
-        entries.push({ label: 'Started', value: startedAt });
-        entries.push({ label: 'Ended', value: finishedAt });
-        entries.push({ label: 'Duration', value: formatDuration(getDurationSeconds(item.startedAt, item.finishedAt)) });
+        entries.push({ label: t('agent.toolDetail.started'), value: startedAt });
+        entries.push({ label: t('agent.toolDetail.ended'), value: finishedAt });
+        entries.push({
+            label: t('agent.toolDetail.duration'),
+            value: formatDuration(getDurationSeconds(item.startedAt, item.finishedAt), t),
+        });
     } else if (startedAt || finishedAt) {
-        entries.push({ label: 'Time', value: startedAt ?? finishedAt ?? '' });
+        entries.push({ label: t('agent.toolDetail.time'), value: startedAt ?? finishedAt ?? '' });
     }
 
     return entries;
 }
 
 function ToolDetailMetadata({ hasDetailContent, item }: { hasDetailContent: boolean; item: SummaryToolDetailItem }) {
-    const entries = getToolDetailMetadata(item);
+    const { t } = useUITranslation();
+    const { formatTime } = useLocaleFormat();
+    const entries = getToolDetailMetadata(item, t, formatTime);
     if (entries.length === 0) return null;
 
     return (
@@ -1680,10 +1686,11 @@ function ToolDetailMetadata({ hasDetailContent, item }: { hasDetailContent: bool
 }
 
 function ToolDetailSection({ section }: { section: SummaryToolDetailSection }) {
+    const { t } = useUITranslation();
     const value = section.value;
     const isPrimitive = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
-    const isFileList = section.label === 'Files' && Array.isArray(value);
-    const hideLabel = section.label === 'Output';
+    const isFileList = section.kind === 'files' && Array.isArray(value);
+    const hideLabel = section.kind === 'output';
 
     if (isFileList) {
         const fileLabels = Array.from(new Set(value.map((file) => stringifyRequestValue(file))));
@@ -1728,14 +1735,32 @@ function ToolDetailSection({ section }: { section: SummaryToolDetailSection }) {
 
     return (
         <div className="mt-2">
-            {!hideLabel ? <div className={cn('mb-1', labelClassName)}>{section.label}</div> : null}
+            {!hideLabel ? (
+                <div className={cn('mb-1', labelClassName)}>{t(TOOL_SECTION_LABEL_KEYS[section.kind])}</div>
+            ) : null}
             {content}
         </div>
     );
 }
 
-function getToolPanelTitle(item: SummaryToolDetailItem): string {
-    return item.kind === 'command' ? 'Shell' : item.label;
+function getToolPanelTitle(kind: SummaryToolDetailKind, t: Translate): string {
+    switch (kind) {
+        case 'search':
+            return t('agent.toolKind.search');
+        case 'read':
+            return t('agent.toolKind.read');
+        case 'edit':
+            return t('agent.toolKind.edit');
+        case 'command':
+            // i18n-ok: the name of the program
+            return 'Shell';
+        case 'skill':
+            return t('agent.toolKind.skill');
+        case 'think':
+            return t('agent.toolKind.thought');
+        default:
+            return t('agent.toolKind.tool');
+    }
 }
 
 function formatToolPrimaryText(item: SummaryToolDetailItem): string {
@@ -1744,21 +1769,25 @@ function formatToolPrimaryText(item: SummaryToolDetailItem): string {
     return command.trim().startsWith('$') ? command : `$ ${command}`;
 }
 
-function formatToolDetailCopyText(item: SummaryToolDetailItem): string {
-    const parts = [getToolPanelTitle(item), formatToolPrimaryText(item)];
-    const metadata = getToolDetailMetadata(item).map((entry) => `${entry.label}: ${entry.value}`);
+function formatToolDetailCopyText(
+    item: SummaryToolDetailItem,
+    t: Translate,
+    formatTime: LocaleFormat['formatTime'],
+): string {
+    const parts = [getToolPanelTitle(item.kind, t), formatToolPrimaryText(item)];
+    const metadata = getToolDetailMetadata(item, t, formatTime).map((entry) => `${entry.label}: ${entry.value}`);
     if (metadata.length > 0) parts.push(metadata.join('\n'));
     if (item.text) parts.push(item.text);
     if (item.resources.length > 0) {
         parts.push(
-            `Resources\n${item.resources
+            `${t('agent.toolDetail.resources')}\n${item.resources
                 .map((resource) => `${resource.label} (${resource.type}:${resource.id}) — ${resource.action}`)
                 .join('\n')}`,
         );
     }
 
     for (const section of item.sections) {
-        parts.push(`${section.label}\n${formatToolSectionValue(section)}`);
+        parts.push(`${t(TOOL_SECTION_LABEL_KEYS[section.kind])}\n${formatToolSectionValue(section)}`);
     }
 
     return parts.filter(Boolean).join('\n\n');
@@ -1797,10 +1826,11 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 
 function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
     const { t } = useUITranslation();
+    const { formatTime } = useLocaleFormat();
     const commandText = item.kind === 'command' && item.command ? formatToolPrimaryText(item) : undefined;
     const fallbackText = !commandText && item.sections.length === 0 ? item.text : undefined;
     const hasDetailContent = Boolean(commandText || fallbackText || item.sections.length);
-    const copyText = formatToolDetailCopyText(item);
+    const copyText = formatToolDetailCopyText(item, t, formatTime);
     const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
     const copyResetRef = useRef<number | undefined>(undefined);
 
@@ -1831,8 +1861,8 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
                             copyState === 'failed' && 'text-destructive opacity-100',
                         )}
                         onClick={copyDetails}
-                        aria-label="Copy tool details"
-                        title="Copy tool details"
+                        aria-label={t('agent.copyToolDetails')}
+                        title={t('agent.copyToolDetails')}
                     >
                         {copyState === 'copied' ? <CheckCircle className="size-4" /> : <CopyIcon className="size-4" />}
                     </button>
@@ -1861,7 +1891,7 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
                 ) : null}
             </div>
             {copyState === 'failed' && hasDetailContent ? (
-                <div className="mt-3 text-xs text-destructive">Copy failed</div>
+                <div className="mt-3 text-xs text-destructive">{t('store.copyFailed')}</div>
             ) : null}
         </div>
     );
@@ -1869,9 +1899,10 @@ function SummaryToolDetailPanel({ item }: { item: SummaryToolDetailItem }) {
 
 function SummaryToolTimelineItem({ item }: { item: SummaryToolDetailItem }) {
     const { t } = useUITranslation();
+    const { formatTime } = useLocaleFormat();
     const isDecision = item.notRunReason !== undefined;
     const isAttention = !isDecision && (item.status === 'error' || item.status === 'warning');
-    const hasMetadata = getToolDetailMetadata(item).length > 0;
+    const hasMetadata = getToolDetailMetadata(item, t, formatTime).length > 0;
     const hasDetails = Boolean(item.command || item.text || item.sections.length || item.inputTruncated || hasMetadata);
     const hasResources = item.resources.length > 0;
     const [isExpanded, setIsExpanded] = useState(false);
@@ -2113,6 +2144,7 @@ const SummaryStoppedMessage = React.memo(function SummaryStoppedMessage({
     const { t } = useUITranslation();
     const duration = formatDuration(
         getDurationSeconds(startTimestamp ?? message.timestamp, endTimestamp ?? message.timestamp),
+        t,
     );
 
     return (
@@ -2156,12 +2188,13 @@ const SummaryActivityRow = React.memo(function SummaryActivityRow({
     answeredToolApprovalRequestInputKeys?: Set<string>;
     resolvedToolApprovalKeys?: Set<string>;
 }) {
+    const { t } = useUITranslation();
     const [isExpanded, setIsExpanded] = useState(defaultExpanded);
     const isLiveElapsed = showElapsed && durationSeconds === undefined;
     const liveElapsed = useLiveElapsedSeconds(timestamp, isLiveElapsed);
     const elapsed = durationSeconds ?? liveElapsed;
     const shouldShowElapsed = showElapsed && timestamp !== undefined;
-    const detailItems = useMemo(() => buildSummaryToolDetailItems(details ?? EMPTY_AGENT_MESSAGES), [details]);
+    const detailItems = useMemo(() => buildSummaryToolDetailItems(details ?? EMPTY_AGENT_MESSAGES, t), [details, t]);
     const requestInputMessages = useMemo(
         () =>
             (details ?? EMPTY_AGENT_MESSAGES).filter(
@@ -2193,7 +2226,11 @@ const SummaryActivityRow = React.memo(function SummaryActivityRow({
                 >
                     <span className="min-w-0 truncate font-medium">{label}</span>
                     {shouldShowElapsed ? (
-                        <span className="shrink-0 text-muted">for {formatDuration(elapsed)}</span>
+                        <span className="shrink-0 text-muted">
+                            {isLiveElapsed
+                                ? t('agent.runningForDuration', { duration: formatDuration(elapsed, t) })
+                                : t('agent.ranForDuration', { duration: formatDuration(elapsed, t) })}
+                        </span>
                     ) : null}
                     {canExpand ? (
                         isExpanded ? (
@@ -2222,7 +2259,7 @@ const SummaryActivityRow = React.memo(function SummaryActivityRow({
                                         return (
                                             <AskUserWidget
                                                 key={getAgentMessageRenderKey(message, 'work-request-input')}
-                                                question={getRequestInputDisplayText(message)}
+                                                question={getRequestInputDisplayText(message, t)}
                                                 options={hasSelectableOptions ? uxConfig.options : undefined}
                                                 variant={uxConfig.variant}
                                                 multiSelect={uxConfig.multiSelect}
@@ -2346,12 +2383,13 @@ class MessageErrorBoundary extends Component<{ children: ReactNode }, { hasError
 
     render() {
         if (this.state.hasError) {
+            const t = i18nInstance.getFixedT(null, NAMESPACE);
             return (
                 <div className="border-s-4 border-s-destructive bg-destructive/10 px-4 py-2 my-2 rounded-e">
-                    <p className="text-sm text-destructive font-medium">
-                        {i18nInstance.getFixedT(null, NAMESPACE)('agent.failedToRenderMessage')}
+                    <p className="text-sm text-destructive font-medium">{t('agent.failedToRenderMessage')}</p>
+                    <p className="text-xs text-muted mt-1 truncate">
+                        {this.state.error?.message || t('agent.unknownError')}
                     </p>
-                    <p className="text-xs text-muted mt-1 truncate">{this.state.error?.message || 'Unknown error'}</p>
                 </div>
             );
         }
@@ -2636,7 +2674,7 @@ function AllMessagesMixedComponent({
     );
 
     const workstreams = React.useMemo(() => {
-        const extractedWorkstreams = extractWorkstreams(workstreamSourceSorted);
+        const extractedWorkstreams = extractWorkstreams(workstreamSourceSorted, t);
 
         workstreamSourceSorted.forEach((message) => {
             const details = getWorkstreamLaunchDetails(message) ?? getWorkstreamActivityDetails(message);
@@ -2648,7 +2686,7 @@ function AllMessagesMixedComponent({
         });
 
         return extractedWorkstreams;
-    }, [workstreamSourceSorted]);
+    }, [workstreamSourceSorted, t]);
 
     const activeWorkstreamName = React.useMemo(() => {
         if (activeWorkstream === 'all') return undefined;
@@ -2905,8 +2943,9 @@ function AllMessagesMixedComponent({
             buildSyntheticToolApprovalDecisionMessages(
                 buildSummaryDisplayMessages(displayMessages, completeStreaming),
                 resolvedToolApprovalKeys,
+                t,
             ),
-        [displayMessages, completeStreaming, resolvedToolApprovalKeys],
+        [displayMessages, completeStreaming, resolvedToolApprovalKeys, t],
     );
     const visibleSummaryDisplayMessages = React.useMemo(
         () =>
@@ -3263,7 +3302,7 @@ function AllMessagesMixedComponent({
                 return (
                     <SummaryActivityRow
                         key={`work-${item.id}-${item.isActive ? 'active' : 'done'}-${item.status}`}
-                        label={getSummaryActivityLabel(item.isActive)}
+                        label={getSummaryActivityLabel(item.isActive, t)}
                         status={item.status}
                         timestamp={item.startTimestamp}
                         durationSeconds={
@@ -3344,6 +3383,7 @@ function AllMessagesMixedComponent({
         StoreLinkComponent,
         CollectionLinkComponent,
         agentRunId,
+        t,
     ]);
 
     const launchedWorkstreams = useMemo(

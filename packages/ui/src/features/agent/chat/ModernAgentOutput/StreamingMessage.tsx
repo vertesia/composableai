@@ -288,9 +288,11 @@ function StreamingMessageComponent({
                                 <Bot className="size-4 text-done" />
                             )}
                         </div>
-                        <span className={cn('text-xs font-medium text-muted', senderClassName)}>Agent</span>
+                        <span className={cn('text-xs font-medium text-muted', senderClassName)}>
+                            {t('agent.sender.agent')}
+                        </span>
                         {workstreamId && workstreamId !== 'main' && (
-                            <span className="text-xs text-muted">• Task {workstreamId}</span>
+                            <span className="text-xs text-muted">• {t('agent.taskWithId', { id: workstreamId })}</span>
                         )}
                     </div>
                     <div className="flex items-center gap-2 text-muted">

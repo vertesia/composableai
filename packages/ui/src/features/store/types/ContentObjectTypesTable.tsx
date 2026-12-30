@@ -1,6 +1,6 @@
 import type { ContentObjectTypeItem, ContentObjectTypeStatus } from '@vertesia/common';
 import { Badge, Button, CopyButton, Table, TBody, THead, VTooltip } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { NavLink, useNavigate } from '@vertesia/ui/router';
 import clsx from 'clsx';
 import { Filter } from 'lucide-react';
@@ -28,6 +28,7 @@ export function ContentObjectTypesTable({
     onToggleAll,
 }: ContentObjectTypesTableProps) {
     const { t } = useUITranslation();
+    const { formatRelativeTime } = useLocaleFormat();
     const navigate = useNavigate();
     const selectable = !!onToggleOne;
 
@@ -84,7 +85,7 @@ export function ContentObjectTypesTable({
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        title={`Filter by ${obj.name}`}
+                                        title={t('filter.filterBy', { view: obj.name })}
                                         className={ACTION_BTN_CLASS}
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -99,11 +100,11 @@ export function ContentObjectTypesTable({
                         <td>
                             <TypeStatusBadge status={obj.status} />
                         </td>
-                        <td>{obj.strict_mode ? 'Yes' : 'No'}</td>
-                        <td>{obj.is_chunkable ? 'Yes' : 'No'}</td>
+                        <td>{obj.strict_mode ? t('agent.yes') : t('agent.no')}</td>
+                        <td>{obj.is_chunkable ? t('agent.yes') : t('agent.no')}</td>
                         <td>
                             <VTooltip description={dayjs(obj.updated_at).format('YYYY-MM-DD HH:mm:ss')}>
-                                {dayjs(obj.updated_at).fromNow()}
+                                {formatRelativeTime(obj.updated_at)}
                             </VTooltip>
                         </td>
                     </tr>

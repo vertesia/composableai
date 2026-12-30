@@ -1,4 +1,5 @@
 import { WorkflowExecutionStatus } from '@vertesia/common';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 
 /**
  * Get the semantic color class for a workflow execution status.
@@ -23,22 +24,23 @@ export function getWorkflowStatusColor(status?: WorkflowExecutionStatus): string
  * Get a human-readable name for a workflow execution status.
  */
 export function getWorkflowStatusName(status?: WorkflowExecutionStatus): string {
+    const t = i18nInstance.getFixedT(null, NAMESPACE);
     switch (status) {
         case WorkflowExecutionStatus.RUNNING:
-            return 'Running';
+            return t('agent.running');
         case WorkflowExecutionStatus.COMPLETED:
-            return 'Completed';
+            return t('agent.completed');
         case WorkflowExecutionStatus.FAILED:
-            return 'Failed';
+            return t('agent.failed');
         case WorkflowExecutionStatus.CONTINUED_AS_NEW:
-            return 'Continued As New';
+            return t('workflowStatus.continuedAsNew');
         case WorkflowExecutionStatus.TERMINATED:
-            return 'Terminated';
+            return t('agent.terminated');
         case WorkflowExecutionStatus.TIMED_OUT:
-            return 'Timed Out';
+            return t('workflowStatus.timedOut');
         case WorkflowExecutionStatus.CANCELED:
-            return 'Canceled';
+            return t('agent.canceled');
         default:
-            return 'Unknown';
+            return t('store.unknown');
     }
 }

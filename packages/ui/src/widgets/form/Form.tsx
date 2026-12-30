@@ -1,5 +1,6 @@
 import type { JSONSchemaObject } from '@vertesia/common';
 import { Button, FormItem } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { Plus, Trash2 } from 'lucide-react';
 import { type ComponentType, type ReactNode, type SyntheticEvent, useRef, useState } from 'react';
@@ -131,6 +132,7 @@ interface ListFieldProps {
     object: ManagedListProperty;
 }
 function ListField({ object }: ListFieldProps) {
+    const { t } = useUITranslation();
     const { disabled } = useForm();
     // Assign each row a stable id on creation so React keys survive add/remove
     // without relying on the array index (which breaks input focus/state on edit).
@@ -166,7 +168,7 @@ function ListField({ object }: ListFieldProps) {
             })}
             <div>
                 <Button variant="outline" onClick={addItem} disabled={disabled}>
-                    <Plus className="size-6" /> Add
+                    <Plus className="size-6" /> {t('layout.add')}
                 </Button>
             </div>
         </div>
@@ -180,11 +182,12 @@ interface ListItemProps {
     disabled?: boolean;
 }
 function ListItem({ list, object, onDelete, disabled }: ListItemProps) {
+    const { t } = useUITranslation();
     const editor = typeof list.schema.arraySchema.editor === 'string' ? list.schema.arraySchema.editor : undefined;
     return (
         <div className="flex gap-2 w-full">
             <div className="flex-1">{renderItemProperty(object, editor)}</div>
-            <Button variant="ghost" onClick={onDelete} disabled={disabled} title="Delete">
+            <Button variant="ghost" onClick={onDelete} disabled={disabled} title={t('widgets.schema.delete')}>
                 <Trash2 className="size-4 text-destructive" />
             </Button>
         </div>

@@ -5,7 +5,7 @@ import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatedThinkingDots, PulsatingCircle, PulsingMessageLoader } from './AnimatedThinkingDots';
 import MessageItem from './ModernAgentOutput/MessageItem';
-import { ThinkingMessages } from './WaitingMessages';
+import { THINKING_MESSAGE_KEYS } from './WaitingMessages';
 
 interface SlidingThinkingIndicatorProps {
     messages: AgentMessage[];
@@ -237,13 +237,13 @@ export function SlidingThinkingIndicator({
 
     // Get the messageText with thinking message replacement
     const getMessageText = (message: AgentMessage | null): string => {
-        if (!message) return ThinkingMessages[thinkingMessageIndex];
+        if (!message) return t(THINKING_MESSAGE_KEYS[thinkingMessageIndex]);
 
-        let messageText = message.message || ThinkingMessages[thinkingMessageIndex];
+        let messageText = message.message || t(THINKING_MESSAGE_KEYS[thinkingMessageIndex]);
 
         // Replace %thinking_message% placeholder with a thinking message
         if (messageText.includes('%thinking_message%')) {
-            messageText = messageText.replace(/%thinking_message%/g, ThinkingMessages[thinkingMessageIndex]);
+            messageText = messageText.replace(/%thinking_message%/g, t(THINKING_MESSAGE_KEYS[thinkingMessageIndex]));
         }
 
         return messageText;

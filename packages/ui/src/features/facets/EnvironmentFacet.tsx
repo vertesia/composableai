@@ -1,9 +1,14 @@
 import type { FacetBucket, FacetNameBucket } from '@vertesia/common';
 import { SelectBox } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { useEffect, useState } from 'react';
 import type { SearchInterface } from './utils/SearchInterface';
 import { facetOptionNameLabel } from './utils/utils';
+
+interface EnvironmentOption extends FacetNameBucket {
+    deleted?: boolean;
+}
 
 interface EnvironmentFacetProps {
     search: SearchInterface;
@@ -11,15 +16,11 @@ interface EnvironmentFacetProps {
     placeholder?: string;
     className?: string;
 }
-export function EnvironmentFacet({
-    search,
-    buckets,
-    placeholder = 'All Environments',
-    className,
-}: EnvironmentFacetProps) {
+export function EnvironmentFacet({ search, buckets, placeholder, className }: EnvironmentFacetProps) {
+    const { t } = useUITranslation();
     const { client } = useUserSession();
 
-    const [options, setOptions] = useState<FacetNameBucket[]>([]);
+    const [environments, setEnvironments] = useState<EnvironmentOption[]>([]);
 
     const filterValue = search.getFilterValue('environment') as string;
     const onChange = (option: FacetBucket | undefined) => {
@@ -30,13 +31,14 @@ export function EnvironmentFacet({
         if (client) {
             const options = buckets.map(async (bucket) => {
                 let name: string | undefined;
+                let deleted = false;
                 await client.environments
                     .retrieve(bucket._id)
                     .then((environment) => {
                         name = environment.name;
                     })
                     .catch(() => {
-                        name = `${bucket._id} (deleted)`;
+                        deleted = true;
                     });
                 if (!name) {
                     name = bucket._id;
@@ -44,16 +46,22 @@ export function EnvironmentFacet({
                 return {
                     ...bucket,
                     name,
+                    deleted,
                 };
             });
             void Promise.all(options).then((resolvedOptions) => {
                 resolvedOptions.sort((a, b) => a.name.localeCompare(b.name));
-                setOptions(resolvedOptions);
+                setEnvironments(resolvedOptions);
             });
         }
     }, [buckets, client]);
 
-    const value = options?.find((option) => option._id === filterValue);
+    const options = environments.map((environment) =>
+        environment.deleted
+            ? { ...environment, name: t('facets.deletedEnvironment', { id: environment._id }) }
+            : environment,
+    );
+    const value = options.find((option) => option._id === filterValue);
 
     return (
         <SelectBox
@@ -65,7 +73,7 @@ export function EnvironmentFacet({
             value={value}
             onChange={onChange}
             by="_id"
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('facets.allEnvironments')}
         />
     );
 }

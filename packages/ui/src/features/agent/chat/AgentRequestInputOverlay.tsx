@@ -147,7 +147,7 @@ function PendingRequestInputOverlay({
     const mcpConnect = uxConfig.mcp_connect;
     const freeResponse = uxConfig.free_response;
     const isDisabled = disabled || isLoading || !onSendMessage;
-    const displayText = getRequestInputDisplayText(message);
+    const displayText = getRequestInputDisplayText(message, t);
     const send = (value: string, metadata?: Record<string, unknown>, response?: StructuredResponse) => {
         if (isDisabled) return;
         sendRequestInputResponse(onSendMessage, message, value, metadata, response);

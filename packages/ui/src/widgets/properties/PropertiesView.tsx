@@ -19,6 +19,7 @@ export function PropertiesView({ className, properties }: PropertiesViewProps) {
                                 </VTooltip>
                             )}
                         </td>
+                        {/* i18n-ok: the value as JavaScript writes it */}
                         <td className="w-2/3">{property.value ?? 'undefined'}</td>
                     </tr>
                 ))}

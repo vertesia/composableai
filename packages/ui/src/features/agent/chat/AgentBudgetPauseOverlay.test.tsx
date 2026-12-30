@@ -6,7 +6,10 @@ import { AgentBudgetPauseOverlay, type AgentBudgetRequestContext } from './Agent
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@vertesia/ui/core', () => ({ useToast: () => toast }));
-vi.mock('@vertesia/ui/i18n', () => ({ useUITranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@vertesia/ui/i18n', () => ({
+    useLocaleFormat: () => ({ formatNumber: String }),
+    useUITranslation: () => ({ t: (key: string) => key }),
+}));
 vi.mock('./ComposerOverlay', () => ({
     ComposerOverlay: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
     ComposerOverlayQuestion: (props: {

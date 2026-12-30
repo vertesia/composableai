@@ -87,7 +87,7 @@ export function SelectBox<T = unknown>({
     inline = false,
     isLoading = false,
     warnOnMissingValue = true,
-    missingValueWarning = 'Value not in options list, may not be valid',
+    missingValueWarning,
     clearIcon,
     clearTitle,
     'aria-label': ariaLabelProp,
@@ -242,7 +242,7 @@ export function SelectBox<T = unknown>({
                 ))}
                 {arrayValue.length > 1 && (
                     <span className="inline-flex items-center px-2 py-1 text-xs bg-muted rounded">
-                        +{arrayValue.length - 1} more
+                        {t('layout.moreItems', { count: arrayValue.length - 1 })}
                     </span>
                 )}
             </div>
@@ -363,7 +363,7 @@ export function SelectBox<T = unknown>({
                         e.currentTarget.scrollTop += e.deltaY;
                     }}
                 >
-                    <CommandEmpty>No result found.</CommandEmpty>
+                    <CommandEmpty>{t('input.noResultFound')}</CommandEmpty>
                     {groupedOptions ? (
                         groupedOptions.map((group) => (
                             <CommandGroup
@@ -493,7 +493,11 @@ export function SelectBox<T = unknown>({
                                         className={clsx('w-full text-start ', isMissingValue && 'text-destructive')}
                                     >
                                         {isMissingValue && (
-                                            <VTooltip description={missingValueWarning} placement="top" asChild>
+                                            <VTooltip
+                                                description={missingValueWarning ?? t('input.valueNotInOptions')}
+                                                placement="top"
+                                                asChild
+                                            >
                                                 <AlertTriangle className="inline-block size-4 me-1 -mt-0.5 cursor-help" />
                                             </VTooltip>
                                         )}
@@ -520,7 +524,7 @@ export function SelectBox<T = unknown>({
                         variant="link"
                         size="icon"
                         disabled={disabled}
-                        title={clearTitle || 'Clear selection'}
+                        title={clearTitle || t('input.clearSelection')}
                         onClick={(e) => {
                             e.stopPropagation();
                             if (multiple) {

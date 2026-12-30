@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { Dispatch, SetStateAction } from 'react';
 import { VStringFacet } from './utils/VStringFacet';
 import { VUserFacet } from './utils/VUserFacet';
@@ -24,22 +25,38 @@ interface ProcessRunsFacetsNavProps {
 
 // Hook to create filter groups for process runs
 export function useProcessRunsFilterGroups(facets: ProcessRunsFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     customFilterGroups.push(
-        VStringFacet({ buckets: facets.statuses || [], name: 'status', placeholder: 'Status', multiple: true }),
+        VStringFacet({
+            buckets: facets.statuses || [],
+            name: 'status',
+            placeholder: t('store.status'),
+            multiple: true,
+        }),
     );
     customFilterGroups.push(
-        VUserFacet({ buckets: facets.started_by || [], name: 'started_by', placeholder: 'Started By' }),
+        VUserFacet({ buckets: facets.started_by || [], name: 'started_by', placeholder: t('facets.startedBy') }),
     );
     customFilterGroups.push(
-        VStringFacet({ buckets: facets.run_type || [], name: 'run_type', placeholder: 'Mode', multiple: true }),
+        VStringFacet({
+            buckets: facets.run_type || [],
+            name: 'run_type',
+            placeholder: t('intakePolicy.summary.mode'),
+            multiple: true,
+        }),
     );
     customFilterGroups.push(
-        VStringFacet({ buckets: facets.processes || [], name: 'process', placeholder: 'Process', multiple: true }),
+        VStringFacet({
+            buckets: facets.processes || [],
+            name: 'process',
+            placeholder: t('facets.process'),
+            multiple: true,
+        }),
     );
-    customFilterGroups.push({ name: 'start', placeholder: 'Started After', type: 'date', multiple: false });
-    customFilterGroups.push({ name: 'end', placeholder: 'Started Before', type: 'date', multiple: false });
+    customFilterGroups.push({ name: 'start', placeholder: t('facets.startedAfter'), type: 'date', multiple: false });
+    customFilterGroups.push({ name: 'end', placeholder: t('facets.startedBefore'), type: 'date', multiple: false });
 
     return customFilterGroups;
 }

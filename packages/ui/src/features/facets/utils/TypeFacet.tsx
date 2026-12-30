@@ -1,5 +1,6 @@
 import type { FacetBucket } from '@vertesia/common';
 import { SelectBox } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useEffect, useState } from 'react';
 import { useTypeRegistry } from '../../store/types/TypeRegistryProvider.js';
 import type { SearchInterface } from './SearchInterface';
@@ -27,7 +28,8 @@ interface TypeFacetProps {
     placeholder?: string;
     className?: string;
 }
-export function TypeFacet({ search, buckets, placeholder = 'Filter by Type', className }: TypeFacetProps) {
+export function TypeFacet({ search, buckets, placeholder, className }: TypeFacetProps) {
+    const { t } = useUITranslation();
     const [options, setOptions] = useState<TypeFacetBucket[]>([]);
     const { registry: typeRegistry } = useTypeRegistry();
     const filterValue = search.getFilterValue('type') as string;
@@ -40,9 +42,10 @@ export function TypeFacet({ search, buckets, placeholder = 'Filter by Type', cla
             const options = buckets.map((bucket) => {
                 let name: string | undefined;
                 let unknown = false;
-                if (bucket._id == null) {
+                // The id is set on the bucket itself, so the next pass finds it there.
+                if (bucket._id == null || bucket._id === 'Document') {
                     bucket._id = 'Document';
-                    name = 'Document';
+                    name = t('agent.document');
                 } else {
                     name = typeRegistry.getTypeName(bucket._id);
                     if (!name) {
@@ -60,7 +63,7 @@ export function TypeFacet({ search, buckets, placeholder = 'Filter by Type', cla
             options.sort((a, b) => a.name.localeCompare(b.name));
             setOptions(options);
         }
-    }, [buckets, typeRegistry]);
+    }, [buckets, typeRegistry, t]);
 
     const value = options?.find((option) => option._id === filterValue);
 
@@ -74,7 +77,7 @@ export function TypeFacet({ search, buckets, placeholder = 'Filter by Type', cla
             value={value}
             onChange={onChange}
             by="_id"
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('facets.filterByType')}
         />
     );
 }
