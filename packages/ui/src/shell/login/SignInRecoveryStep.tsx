@@ -107,7 +107,7 @@ export default function SignInRecoveryStep({
                 <SignInAccountRow
                     badge={<SignInInitialsBadge initials={emailInitial(identity.email)} />}
                     title={identity.name || firstNameFromEmail(identity.email)}
-                    subtitle={identity.email}
+                    subtitle={<bdi>{identity.email}</bdi>}
                     actionLabel={t('auth.returning.notYou')}
                     onAction={onUseDifferentAccount}
                 />

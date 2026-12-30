@@ -17,6 +17,7 @@ import { verifyAuthState } from './authState';
 import { ProjectSelectionRequiredError, RequestedScopeUnavailableError } from './errors';
 import { usesGatewaySession } from './gateway';
 import { isStsTokenIssuer } from './tokenIssuer';
+import { setUiLocales } from './uiLocales';
 import { isLoopbackHostname } from './vertesiaHosts';
 
 const TRANSACTION_KEY = 'vertesia.oauth.transaction';
@@ -523,6 +524,7 @@ async function acquireToken(forceRefresh = false): Promise<string> {
     if (accountId) authorize.searchParams.set('account_id', accountId);
     if (projectId) authorize.searchParams.set('project_id', projectId);
     if (choosesProject) authorize.searchParams.set('project_selection', 'true');
+    setUiLocales(authorize);
     sessionStorage.setItem(TRANSACTION_KEY, JSON.stringify(next));
     markCentralAuthRoundTripStarted();
     window.location.replace(authorize.toString());

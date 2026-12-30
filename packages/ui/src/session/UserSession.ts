@@ -23,6 +23,7 @@ import {
 import { getAppOAuthToken, revokeAppOAuthSession } from './auth/oauth';
 import { clearOidcSession, usesOidcSignIn } from './auth/oidc';
 import { recordOidcSignOut } from './auth/oidcAutoStart';
+import { setUiLocales } from './auth/uiLocales';
 
 import { LastSelectedAccountId_KEY, LastSelectedProjectId_KEY } from './constants';
 import { forgetTabScopeSelection, ownsStoredDefaults, rememberScopeSelection } from './scopeSelection';
@@ -359,6 +360,7 @@ class UserSession {
                     const logoutUrl = new URL(centralAuthUrl());
                     logoutUrl.pathname = '/logout';
                     logoutUrl.searchParams.set('redirect_uri', signedOutReturnUrl().toString());
+                    setUiLocales(logoutUrl);
                     location.replace(logoutUrl.toString());
                 });
             this.client.withAuthCallback(undefined);
@@ -402,6 +404,7 @@ class UserSession {
             const logoutUrl = new URL(centralAuthUrl());
             logoutUrl.pathname = '/logout';
             logoutUrl.searchParams.set('redirect_uri', signedOutReturnUrl().toString());
+            setUiLocales(logoutUrl);
             location.replace(logoutUrl.toString());
         } else {
             // Use Firebase logout directly
