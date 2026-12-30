@@ -18,6 +18,7 @@ import { useNavigate } from '@vertesia/ui/router';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { SortableHead } from '../../../../../ui/shell/components/SortableHead';
+import { usePageTitle } from '../../../../../ui/usePageTitle';
 import { useConversationsListState } from './ConversationsListStateContext';
 import { ConversationRow } from './components/ConversationRow';
 import { type FilterableField, type SortField, STATUS_VALUES } from './types';
@@ -59,6 +60,7 @@ function findScrollableElement(start: HTMLElement | null): HTMLElement | null {
 
 export function ConversationsView() {
     const { t } = useUITranslation();
+    usePageTitle(t('conversations.title'));
     const navigate = useNavigate();
 
     const {
@@ -251,6 +253,7 @@ export function ConversationsView() {
                                 value={query}
                                 onChange={setQuery}
                                 placeholder={t('conversations.searchPlaceholder')}
+                                aria-label={t('conversations.searchPlaceholder')}
                             />
                         </div>
                         <FilterBtn />

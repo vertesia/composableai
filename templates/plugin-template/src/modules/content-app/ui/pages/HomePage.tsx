@@ -1,43 +1,44 @@
 import { Button } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { BookOpen, CheckSquare, GitBranch, Lightbulb } from 'lucide-react';
+import { usePageTitle } from '../../../../ui/usePageTitle';
 
 const cards = [
     {
-        title: 'Library',
-        description: 'Browse app-owned guide records backed by the Store.',
+        titleKey: 'content.library.title',
+        descriptionKey: 'content.home.library',
         to: '/content/library',
         icon: BookOpen,
     },
     {
-        title: 'Review Queue',
-        description: 'Inspect typed review tasks linked to guides.',
+        titleKey: 'content.reviews.title',
+        descriptionKey: 'content.home.reviews',
         to: '/content/reviews',
         icon: CheckSquare,
     },
     {
-        title: 'Process',
-        description: 'Start the packaged guide review process.',
+        titleKey: 'content.process.title',
+        descriptionKey: 'content.home.process',
         to: '/content/process',
         icon: GitBranch,
     },
 ];
 
 export function HomePage() {
+    const { t } = useUITranslation();
+    usePageTitle(t('content.home.title'));
     const navigate = useNavigate();
 
     return (
-        <main className="p-6 space-y-6">
+        <div className="p-6 space-y-6">
             <section className="space-y-2">
                 <div className="flex items-center gap-2 text-sm text-muted">
                     <Lightbulb className="size-4" />
-                    Content app preset
+                    {t('content.home.preset')}
                 </div>
-                <h1 className="text-2xl font-semibold">Field Guide Library</h1>
-                <p className="max-w-3xl text-muted">
-                    A service app scaffold with packaged content types, interactions, review process, and real Store
-                    object screens.
-                </p>
+                <h1 className="text-2xl font-semibold">{t('content.home.title')}</h1>
+                <p className="max-w-3xl text-muted">{t('content.home.description')}</p>
             </section>
 
             <section className="grid gap-3 md:grid-cols-3">
@@ -47,16 +48,22 @@ export function HomePage() {
                         <article key={card.to} className="rounded-md border border-border bg-card p-4">
                             <div className="mb-3 flex items-center gap-2">
                                 <Icon className="size-4 text-info" />
-                                <h2 className="text-base font-semibold">{card.title}</h2>
+                                <h2 className="text-base font-semibold">{t(card.titleKey)}</h2>
                             </div>
-                            <p className="min-h-12 text-sm text-muted">{card.description}</p>
-                            <Button className="mt-4" variant="outline" size="sm" onClick={() => navigate(card.to)}>
-                                Open
+                            <p className="min-h-12 text-sm text-muted">{t(card.descriptionKey)}</p>
+                            <Button
+                                className="mt-4"
+                                variant="outline"
+                                size="sm"
+                                aria-label={t('content.home.openCard', { title: t(card.titleKey) })}
+                                onClick={() => navigate(card.to)}
+                            >
+                                {t('content.home.open')}
                             </Button>
                         </article>
                     );
                 })}
             </section>
-        </main>
+        </div>
     );
 }

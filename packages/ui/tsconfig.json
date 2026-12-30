@@ -5,7 +5,9 @@
             "@vertesia/ui/*": ["./src/*"]
         },
         "rootDir": "./src",
-        "outDir": "./lib"
+        "outDir": "./lib",
+        // scripts/ runs src/checks from source, where Node needs the real extension of each file.
+        "rewriteRelativeImportExtensions": true
     },
     "include": ["src", "src/i18n/locales/*.json"],
     "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx", "src/__tests__/**", "lib", "test"],

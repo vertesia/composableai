@@ -422,7 +422,7 @@ function ViewExperienceRuntime({
                             {navigationWidgets}
                         </aside>
                     )}
-                    <main className={`min-w-0 space-y-4 p-4 ${isWorklist ? 'lg:order-1' : ''}`}>
+                    <div className={`min-w-0 space-y-4 p-4 ${isWorklist ? 'lg:order-1' : ''}`}>
                         {error && (
                             <ErrorBox
                                 title={t('store.searchFailed')}
@@ -554,7 +554,7 @@ function ViewExperienceRuntime({
                                 </Button>
                             </nav>
                         )}
-                    </main>
+                    </div>
                 </div>
             </FullHeightLayout.Body>
         </FullHeightLayout>

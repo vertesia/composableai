@@ -7,7 +7,7 @@ describe('createHomePageState', () => {
 
         expect(state).toEqual({
             appName: 'Example App',
-            guidance: 'Build UI in src/modules/app/ui and resources in src/modules/app/resources.',
+            guidanceKey: 'home.guidance',
         });
     });
 });

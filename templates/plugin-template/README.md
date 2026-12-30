@@ -457,15 +457,82 @@ The Vertesia Composite App can show sub-items for your plugin in its sidebar. Co
 
 ## Accessibility
 
-The scaffolded plugin targets a **WCAG 2.1 AA baseline** out of the box. The `biome.json.template` inherits the `a11y` rule group (`useButtonType`, `useAltText`, `useSemanticElements`, `useHtmlLang`, etc.) at `error` so violations break `{{PM_RUN}} build` before they ship. A few conventions to keep:
+The scaffolded plugin targets a **WCAG 2.2 AA baseline** out of the box. `biome.json` takes its accessibility rules from `@vertesia/ui/biome-a11y`, and every production build of the UI runs the same rules (see [Build checks](#build-checks)), so violations break the build before they ship. A few conventions to keep:
 
 - **Prefer `<Button>` over raw `<button>`.** `Button` from `@vertesia/ui/core` provides consistent focus rings, deprecation-safe ARIA forwarding, and disabled state. Use raw `<button type="button">` only inside primitives that spread hook props onto the DOM (e.g. a downshift-style toggle); add a one-line comment explaining why.
 - **Icon-only buttons require an accessible name.** Pass `aria-label`. Example: `<Button aria-label="Refresh" onClick={…}><RefreshIcon /></Button>`. The included `InlineFilterButton` follows this pattern. Avoid the deprecated `alt` prop — it is forwarded to `aria-label` for one release with a console warning.
 - **Sortable table headers use `<SortableTableHeaderCell>`** from `@vertesia/ui/core`. It renders a real `<button>` inside the `<th>`, sets `aria-sort`, and is keyboard-operable automatically. The bundled `SortableHead` example wraps this primitive.
 - **Form controls go through `<FormItem>`.** Use the `helpText` prop for persistent helper text and the `error` prop for validation messages — both auto-wire `aria-describedby` and `aria-invalid` on a single element child. The `description` prop is hover-only (renders as a tooltip on an Info icon) and is _not_ an accessible substitute for `helpText`.
-- **Headers and labels matter for screen readers.** Set the page title in `index.html`, keep `lang="en"` (or your locale) on `<html>`, and make sure every input has a `<label htmlFor>` (or use `FormItem`).
+- **Headers and labels matter for screen readers.** Set the page title in the branding configuration, and make sure every input has a `<label htmlFor>` (or use `FormItem`). The shell keeps `lang` and `dir` of `<html>` in step with the language of the app: don't set them yourself.
+- **A row that opens something contains a link.** Put a `NavLink` on its main text, as the conversation and document lists do: an `onClick` on the row alone cannot be reached with the keyboard.
+- **`AppLayout` provides the page landmarks.** It renders `<main>` around the page and `<nav>` around the sidebar, so a page adds neither. Give each page one `<h1>`.
+- **Announce what changes without a page load.** Use `role="alert"` for an error and `role="status"` for progress or a result.
 
 If you need to introduce a pattern the rules flag (a `role="separator"` resize handle, a `<div role="button">` wrapper around a render-prop child, etc.), use a `// biome-ignore lint/a11y/<rule>: <reason>` comment on the line immediately before the JSX element, with a real justification — not a blanket suppression.
+
+## Languages
+
+The template and the SDK screens (sign-in, loading, permissions) are translated into 13 languages: `ar`, `de`, `en`,
+`es`, `fr`, `it`, `ja`, `ko`, `pt`, `ru`, `tr`, `zh` and `zh-TW`. A user gets the language they chose, else the one of
+their browser, else English. `LanguageSwitcher`, in the sidebar, lets them change it, and Arabic is laid out from right
+to left.
+
+- **Choose the languages of your app.** Set `languages: ['en', 'fr']` in `src/modules/app/branding/index.ts`. The app
+  then uses no other one, from the loading screen on, and the switcher offers only these. List only the languages you
+  translate: with a single one, the switcher disappears.
+- **Write text through translation keys.** Add the key to each `src/ui/i18n/locales/<language>.json` you offer, and
+  render it with `const { t } = useUITranslation()` from `@vertesia/ui/i18n`. A key missing from a language shows in
+  English.
+- **Format dates and numbers with `useLocaleFormat()`** from `@vertesia/ui/i18n`, not with a fixed locale or format.
+- **Use logical classes** such as `ms-2`, `pe-4`, `start-0` and `text-start`, not `ml-2`, `pr-4`, `left-0` and
+  `text-left`, so that the layout follows the direction of the language.
+- **Translate the branding copy** with `copy.byLanguage` (see [Application branding](#application-branding)).
+
+- **Give each page a title** with `usePageTitle(t('…'))` from `src/ui/usePageTitle.ts`, which names the browser tab when the app
+  has it for itself.
+
+An app that its host opens in a frame switches to the language of the user there once the host sends it, or to the default
+of the app when it does not offer that language. An app mounted in the page of its host (library mode) follows the host, which owns the language
+and the title of the page: `languages` does not limit it, and a text the app does not have
+shows in English. For this mode, fill in `en.json` even when `languages` does not list `en`.
+
+### Build checks
+
+`createAppChecksPlugin`, in `vite.config.ts`, checks the app in each production build, and fails it with the file of
+each problem, and the line when it is in the code. The checks come with `@vertesia/ui`, so an upgrade brings the new ones.
+
+| Check         | Fails on                                                                                             | Deliberate exception                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Accessibility | What the rules of `@vertesia/ui/biome-a11y` find in the code                                         | `// biome-ignore lint/a11y/<rule>: <reason>`                        |
+| Text in code  | Text written in a `.tsx` file. It does not find all of it, such as text built in a `.ts` file        | `// i18n-ok: <reason>` above it, or `translate="no"` on the element |
+| Translations  | A language without a file, a text or a plural form, an empty text, and a key in `t()` without a text | `// i18n-ok: <reason>` above a value that only looks like a key     |
+| Direction     | Classes such as `ml-2`, when the app offers Arabic                                                   | `// rtl-ok: <reason>`                                               |
+
+The checks run on Biome and on the parser of Vite 8 or later: keep `@biomejs/biome` in the `devDependencies`.
+
+An app in one language (`languages: ['en']`) skips the checks of its text. The widgets of skills, under
+`src/modules/<module>/resources/`, are left out of them too: they are drawn in a chat, without the texts of the app.
+
+### Browser checks
+
+What only a running page shows is checked by `tests/a11y/accessibility.spec.ts`, in Chromium: the WCAG 2.2 A and AA rules
+of axe on the drawn page, contrast included; that Tab reaches each control, shows the focus and does not get trapped; and
+that nothing is cut off at a width of 320 pixels.
+
+```bash
+PLAYWRIGHT_BASE_URL=<address of the app> {{PM_RUN}} test:a11y
+```
+
+- **Add each page of your app** to `PAGES`, with its main heading: a mistyped path would otherwise pass on the "not found" page. For a state of a page, such as an open dialog, open it in a test and call
+  `findAccessibilityProblems(page)` there.
+- The checks open the app as a new visitor. If it asks for a sign-in at that address, sign in first: see
+  [Authentication](https://playwright.dev/docs/auth) in the documentation of Playwright.
+- Run it in CI for each change of the UI, or at least daily. `test:e2e` does not include it.
+- `findAccessibilityProblems` returns a list of messages, and can be wrong about an unusual page. Leave such a message
+  out in the test, with the reason: `problems.filter((problem) => !problem.includes('id="timeline"'))`. In a code editor,
+  where Tab indents, the check of Tab ends.
+- Automated checks find a part of what the criteria ask for. They do not replace a review of the app, for example of
+  whether a text alternative says the right thing.
 
 ## API Reference
 
@@ -740,6 +807,7 @@ export default defineAppBranding({
         emailPlaceholder: 'you@company.com',
         loading: 'Preparing your workspace…',
         footer: 'Your company',
+        byLanguage: { fr: { welcome: 'Bienvenue dans votre espace de travail' } },
     },
 });
 ```
@@ -756,7 +824,8 @@ the same data. The shell uses scoped CSS and scoped auth copy; it does not mutat
 when overriding button colors, and verify contrast in both themes.
 
 `copy.translations` optionally overrides additional `auth.*` and `signup.*` keys from the UI library.
-Those strings apply in every active language; use this for app-owned wording that is intentionally fixed.
+The strings of `copy` apply in every language. Put the wording of one language under `copy.byLanguage`, which takes the
+same fields and wins over the common ones.
 Unspecified strings retain the selected locale. Preserve interpolation placeholders such as `{{email}}`.
 
 ### Fully custom layouts

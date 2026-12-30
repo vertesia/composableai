@@ -4,7 +4,7 @@ import { LibraryIcon } from 'lucide-react';
 export const routes = [
     {
         path: '/views/document-library',
-        label: 'Document Library',
+        label: 'nav.documentLibrary',
         icon: LibraryIcon,
         LazyComponent: () => import('./pages/ViewExamplePage').then((m) => ({ default: m.ViewExamplePage })),
     },

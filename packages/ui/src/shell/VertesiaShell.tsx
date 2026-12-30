@@ -37,8 +37,11 @@ export interface VertesiaShellProps {
      * Embedded apps still receive the user's own language (`useLanguage().preferredLanguage`).
      */
     language?: SupportedLanguage;
+    /** The languages the app is translated into. Those of `branding` by default, else every one the shell supports. */
+    languages?: readonly SupportedLanguage[];
 }
 export function VertesiaShell({
+    branding,
     children,
     lightLogo,
     darkLogo,
@@ -50,14 +53,14 @@ export function VertesiaShell({
     authToken,
     defaultLanguage,
     language,
+    languages = branding?.languages,
     authScreens,
-    branding,
 }: VertesiaShellProps) {
     const screens = { ...(branding ? brandedAuthScreens : {}), ...authScreens };
     const brandedContent = (
         <TypeRegistryProvider>
             <ThemeProvider defaultTheme="system" storageKey="vite-ui-theme">
-                <LanguageProvider defaultLanguage={defaultLanguage} language={language}>
+                <LanguageProvider defaultLanguage={defaultLanguage} language={language} languages={languages}>
                     <LanguageBoundI18nProvider>
                         <AppBrandingBoundary branding={branding}>
                             <IframeAppContextSync />

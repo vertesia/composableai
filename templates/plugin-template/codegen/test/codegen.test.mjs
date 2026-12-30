@@ -144,7 +144,7 @@ test('default module codegen keeps only the app module', () => {
         assert.equal(fs.existsSync(path.join(tmpRoot, 'src/modules/assistant')), false);
         assert.equal(fs.existsSync(path.join(tmpRoot, 'src/modules/examples')), false);
         const appRoutes = fs.readFileSync(path.join(tmpRoot, 'src/modules/app/ui/routes.tsx'), 'utf8');
-        assert.doesNotMatch(appRoutes, /Document Library/);
+        assert.doesNotMatch(appRoutes, /nav\.documentLibrary/);
         assert.equal(fs.existsSync(path.join(tmpRoot, 'src/modules/app/resources/views/document-library.ts')), false);
     } finally {
         fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -206,7 +206,7 @@ test('appgen module selects the service entry and cleans inactive modules', () =
         // AppVersionScope is shared template infrastructure, not a generated module file. The
         // scaffold copies it unchanged before module codegen selects the service entry point.
         const versionScope = fs.readFileSync(path.join(templateRoot, 'src/ui/shell/AppVersionScope.tsx'), 'utf8');
-        assert.doesNotMatch(appRoutes, /Document Library/);
+        assert.doesNotMatch(appRoutes, /nav\.documentLibrary/);
         assert.match(serviceEntry, /<AppVersionScope>/);
         assert.match(versionScope, /runtimeAppVersionSelector\(\) \?\? import\.meta\.env\.VITE_APP_VERSION/);
         assert.match(versionScope, /client\.withAppVersion\(appVersionSelector\)/);
@@ -315,8 +315,8 @@ test('examples module contributes optional UI routes, views, hooks, and subscrip
 
         assert.match(uiModules, /modules\/examples\/ui\/routes/);
         assert.match(serverModules, /modules\/examples\/resources\/index\.js/);
-        assert.doesNotMatch(appRoutes, /Document Library/);
-        assert.match(exampleRoutes, /Document Library/);
+        assert.doesNotMatch(appRoutes, /nav\.documentLibrary/);
+        assert.match(exampleRoutes, /nav\.documentLibrary/);
         assert.match(exampleResources, /DocumentLibraryView/);
         assert.match(exampleHooks, /content-object-changed/);
         assert.match(exampleSubscriptions, /hook: 'content-object-changed'/);

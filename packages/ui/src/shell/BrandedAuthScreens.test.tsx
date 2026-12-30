@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { DefaultPermissionLoadingScreen } from '@vertesia/ui/features';
-import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
+import { i18nInstance, LanguageProvider, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     AppBrandingProvider,
@@ -84,6 +84,19 @@ describe('configuration-driven auth screens', () => {
         expect(screen.getByText('Welcome to Two')).toBeTruthy();
         expect(screen.getByText(original)).toBeTruthy();
         expect(i18nInstance.t('auth.email.title', { ns: NAMESPACE })).toBe(original);
+    });
+
+    it('takes the wording of the chosen language before its texts are loaded', () => {
+        const copy = { loading: 'Opening', byLanguage: { fr: { loading: 'Ouverture' } } };
+        render(
+            <LanguageProvider language="fr">
+                <AppBrandingProvider branding={{ name: 'Workspace', copy }}>
+                    <BrandedAuthLoadingScreen />
+                </AppBrandingProvider>
+            </LanguageProvider>,
+        );
+        expect(i18nInstance.language).toBe('en');
+        expect(screen.getByRole('status', { name: 'Ouverture' })).toBeTruthy();
     });
 
     it('brands the existing email form without replacing its validation', () => {

@@ -793,6 +793,7 @@
     "intakePolicy.toast.updateFailed": "Alım ilkesi güncellenemedi",
     "intakePolicy.toast.updated": "Alım ilkesi güncellendi",
     "intakePolicy.toast.valid": "Alım ilkesi geçerli",
+    "layout.loading": "Yükleniyor",
     "language.label": "Dil",
     "language.placeholder": "Dil seçin",
     "layout.aboutThisPage": "Bu sayfa hakkında",
