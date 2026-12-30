@@ -134,7 +134,9 @@ overrides:
   # 8.x is an API rewrite (web streams, no callbacks), so check each consumer before raising it:
   # the only consumer is @vercel/node > @vercel/nft > @mapbox/node-pre-gyp, and nft loads node-pre-gyp only
   # to locate binaries, never to install or package.
-  tar@<8.0.2: 8.0.2
+  # GHSA-qxp6-2fh7-hvwj, GHSA-q6pp-gp3x-fc7h, GHSA-4fq2-59rh-c7cw, GHSA-q375-c72j-q2hj, GHSA-h4px-73qx-fmc4 and the
+  # other node-tar 8.x advisories up to 8.2.1 are fixed in 8.2.2.
+  tar@<8.2.2: 8.2.2
   # GHSA-c83g-rgw3-j3cx + GHSA-73wf-gq98-2v4g (unbounded query cache and unsafe custom stats).
   "browserslist@<4.28.7": 4.28.8
   # GHSA-5r4p-p66f-jhc7 and earlier Hono advisories: prevent static-path middleware bypass.
@@ -155,8 +157,8 @@ overrides:
   # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp, and GHSA-xhq7-xmqj-769h.
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   # Floor vulnerable 1.x consumers on patched, range-compatible releases.
-  "@grpc/grpc-js@<1.13.6": 1.14.6
-  "@grpc/grpc-js@>=1.14.0 <1.14.5": 1.14.5
+  # GHSA-f596-whhp-79r4: fixed in 1.14.6 and 1.13.7. The floor is the 1.14 release, so that 1.13.x consumers join it.
+  "@grpc/grpc-js@<1.14.6": 1.14.6
   form-data@>=4.0.0 <4.0.6: ^4.0.6
   # GHSA-fxqj-rqcc-2cmp: incomplete fix of GHSA-6g55-p6wh-862q (attacker-controlled
   # sourceMappingURL reads arbitrary .map files when `from` is unset).
@@ -203,7 +205,8 @@ overrides:
   # minimatch 3 default export, but only from in-memory file system globbing, which @vercel/node
   # never uses (it reads one entrypoint from disk). Every @vercel/node release still pins ts-morph 12.
   # GHSA-3924-r96c-gp9w: a __proto__ pattern bypasses the shared matcher cache's weighting, fixed in 11.0.10.
-  "minimatch@<11.0.10": ^11.0.10
+  # GHSA-p9q2-3w37-w9wr: superlinear compile time in mergeRows, fixed in 11.0.25.
+  "minimatch@<11.0.25": ^11.0.25
   # GHSA-qxr8-q827-836c (ignore patterns skip the braceExpandMax limit) and GHSA-c6wh-w8c3-cv3g (absolute
   # ignore patterns are bypassed when root or cwd contains braces), both fixed in 14.0.6.
   "glob@>=9.0.0 <14.0.6": ^14.0.6

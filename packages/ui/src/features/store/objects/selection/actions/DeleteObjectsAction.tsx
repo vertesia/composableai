@@ -20,7 +20,7 @@ export function DeleteObjectsActionComponent({ action, objectIds, children }: Ac
     const [showConfirm, setShowConfirm] = useState(false);
 
     const count = objectIds?.length ?? 0;
-    const type = ctx.params?.type?.name ?? 'object';
+    const type = ctx.params?.type?.name;
 
     // Register the action trigger; opening the confirm modal is the action "callback".
     const openConfirm = useCallback(() => {
@@ -44,16 +44,15 @@ export function DeleteObjectsActionComponent({ action, objectIds, children }: Ac
         return client.store.objects
             .delete(objectIds)
             .then((result) => {
-                const plural = result.deleted > 1 ? 's' : '';
                 toast({
                     status: 'success',
-                    title: `${result.deleted} object${plural} deleted`,
+                    title: t('view.deletedObjects', { count: result.deleted }),
                     duration: 2000,
                 });
                 if (result.failed.length > 0) {
                     toast({
                         status: 'warning',
-                        title: `${result.failed.length} object(s) could not be deleted`,
+                        title: t('store.actions.objectsNotDeleted', { count: result.failed.length }),
                         duration: 3000,
                     });
                 }
@@ -103,37 +102,49 @@ export function DeleteObjectsActionComponent({ action, objectIds, children }: Ac
             {children}
             <ConfirmModal
                 isOpen={showConfirm}
-                title={count === 1 ? `Delete ${type}` : `Delete ${type}s`}
+                title={
+                    type
+                        ? t('store.actions.deleteTypedObjectsTitle', { count, type })
+                        : t('store.actions.deleteObjectsTitle', { count })
+                }
                 content={
                     <div>
                         <p>
-                            Delete {count} selected {type}
-                            {count === 1 ? '' : 's'}? {count === 1 ? `This ${type}` : `These ${type}s`} will be
-                            permanently removed.
+                            {type
+                                ? t('store.actions.deleteTypedObjectsConfirm', { count, type })
+                                : t('store.actions.deleteObjectsConfirm', { count })}
                         </p>
                         <p>
-                            <span className="text-destructive">This action cannot be undone.</span>
+                            <span className="text-destructive">{t('store.actions.cannotBeUndone')}</span>
                         </p>
                     </div>
                 }
                 onConfirm={handleDelete}
                 onCancel={() => setShowConfirm(false)}
                 confirmationValue="delete"
-                confirmationLabel='Type "delete" to confirm'
+                confirmationLabel={t('store.actions.typeToConfirmDelete')}
+                // i18n-ok: the word to type, the same in each language
                 confirmationPlaceholder="delete"
             />
         </>
     );
 }
 
+// Read when shown, so the texts follow the language.
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const DeleteObjectsAction: ObjectsActionSpec = {
     icon: Trash2,
     id: 'delete',
-    name: t('store.actions.delete'),
-    description: t('store.actions.deleteTheSelectedObjects'),
+    get name() {
+        return t('store.actions.delete');
+    },
+    get description() {
+        return t('store.actions.deleteTheSelectedObjects');
+    },
     confirm: true,
-    confirmationText: t('store.actions.confirmDeleteAll'),
+    get confirmationText() {
+        return t('store.actions.confirmDeleteAll');
+    },
     component: DeleteObjectsActionComponent,
     destructive: true,
 };
@@ -141,10 +152,16 @@ export const DeleteObjectsAction: ObjectsActionSpec = {
 export const DeleteObjectsFromCollectionsAction: ObjectsActionSpec = {
     icon: Trash2,
     id: 'deleteFromCollections',
-    name: t('store.actions.deleteObjects'),
-    description: t('store.actions.deleteTheSelectedObjects'),
+    get name() {
+        return t('store.actions.deleteObjects');
+    },
+    get description() {
+        return t('store.actions.deleteTheSelectedObjects');
+    },
     confirm: true,
-    confirmationText: t('store.actions.confirmDeleteSelected'),
+    get confirmationText() {
+        return t('store.actions.confirmDeleteSelected');
+    },
     component: DeleteObjectsActionComponent,
     destructive: true,
 };

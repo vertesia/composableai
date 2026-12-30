@@ -1,4 +1,5 @@
 import { Button } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { XIcon } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ export default function InlineSlideInPanel({
     children,
     width = '320px',
 }: InlineSlideInPanelProps) {
+    const { t } = useUITranslation();
     const [mounted, setMounted] = useState(false);
 
     // Debug logging
@@ -55,7 +57,7 @@ export default function InlineSlideInPanel({
                     variant="unstyled"
                     className="p-1 text-muted hover:text-foreground rounded-full"
                     onClick={onClose}
-                    aria-label="Close"
+                    aria-label={t('agent.close')}
                 >
                     <XIcon className="h-4 w-4" />
                 </Button>

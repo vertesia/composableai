@@ -1,3 +1,4 @@
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 
 /** A page the user went through to reach this one, as the router keeps it (`history.state.historyChain`). */
@@ -32,7 +33,7 @@ export function chainEntryLabel(entry: BreadcrumbChainEntry): string {
     if (entry.title?.trim()) return entry.title.trim();
     const segments = entry.href.split(/[?#]/)[0].split('/').filter(Boolean);
     const last = segments.at(-1);
-    if (!last) return 'Page';
+    if (!last) return i18nInstance.getFixedT(null, NAMESPACE)('pdf.page');
     return last
         .split(/[-_]/)
         .filter(Boolean)

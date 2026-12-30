@@ -5,6 +5,7 @@ import { useUserSession } from '@vertesia/ui/session';
 import { useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { WEB_SUPPORTED_VIDEO_FORMATS } from './formats.js';
+import { useCaptionTracks, type VideoCaptions } from './useCaptionTracks.js';
 import { useStableMediaObject } from './useStableMediaObject.js';
 
 interface VideoPanelProps {
@@ -12,8 +13,16 @@ interface VideoPanelProps {
     url?: string;
     /** Storage path; resolved via `client.files.getDownloadUrl`. */
     source?: string;
-    /** ContentObject — picks an mp4/webm rendition or falls back to the original if web-supported. */
+    /**
+     * ContentObject — picks an mp4/webm rendition or falls back to the original if web-supported. With `url` or `source`,
+     * only its transcript is used, for the captions.
+     */
     object?: ContentObject;
+    /**
+     * Captions, one WebVTT file per language. Without them, the captions come from the transcript of `object`, which
+     * nobody may have checked: WCAG 1.2.2 asks for captions that match what is said.
+     */
+    captions?: VideoCaptions[];
     /** Extra classes for the wrapper. */
     className?: string;
 }
@@ -22,12 +31,14 @@ interface VideoPanelProps {
  * Renders a video from a direct URL, a storage source path, or a Vertesia ContentObject.
  * Resolution priority: `url` > `source` > `object`. Poster image only resolves in object mode.
  */
-export function VideoPanel({ url, source, object: givenObject, className }: VideoPanelProps) {
+export function VideoPanel({ url, source, object: givenObject, captions, className }: VideoPanelProps) {
     // Not reloaded when the page reloads the same object (after an edit): a playing video goes on.
     const object = useStableMediaObject(givenObject);
     const { t } = useUITranslation();
     const { client } = useUserSession();
     const browserFileUrl = useBrowserFileUrl(client.files, source ?? object?.content?.source ?? url);
+    // From the object as given: its transcript may arrive after the video has started.
+    const captionTracks = useCaptionTracks(client.files, givenObject, captions);
     const [videoUrl, setVideoUrl] = useState<string | undefined>(url);
     const [posterUrl, setPosterUrl] = useState<string>();
     const [isLoading, setIsLoading] = useState<boolean>(!url && (!!source || !!object));
@@ -38,9 +49,14 @@ export function VideoPanel({ url, source, object: givenObject, className }: Vide
         renditions.find((r) => r.content.type === 'video/mp4') ||
         renditions.find((r) => r.content.type === 'video/webm');
     const isOriginalWebSupported = object?.content?.type && WEB_SUPPORTED_VIDEO_FORMATS.includes(object.content.type);
-    const poster = renditions.find((r) => r.name === POSTER_RENDITION_NAME);
+    const isFromObject = !url && !source;
+    const poster = isFromObject ? renditions.find((r) => r.name === POSTER_RENDITION_NAME) : undefined;
     const showsObjectFallbackEmpty =
-        !!object && object.metadata?.type === ContentNature.Video && !webRendition && !isOriginalWebSupported;
+        isFromObject &&
+        !!object &&
+        object.metadata?.type === ContentNature.Video &&
+        !webRendition &&
+        !isOriginalWebSupported;
 
     useEffect(() => {
         if (url && !client.files.isAuthenticatedDownloadUrl?.(url)) {
@@ -122,20 +138,23 @@ export function VideoPanel({ url, source, object: givenObject, className }: Vide
     if (!videoUrl) {
         return (
             <div className={cn('flex h-[400px] items-center justify-center text-muted', className)}>
-                Failed to load video
+                {t('media.failedToLoadVideo')}
             </div>
         );
     }
 
     return (
-        // biome-ignore lint/a11y/useMediaCaption: caption tracks are not authored for user-uploaded media; falls back to browser controls
+        // biome-ignore lint/a11y/useMediaCaption: a video without captions or a transcript has no track to show
         <video
             src={videoUrl}
             poster={posterUrl}
             controls
             className={`w-full h-full object-contain ${className ?? ''}`.trim()}
         >
-            Your browser does not support the video tag.
+            {captionTracks.map((track) => (
+                <track key={track.src} kind="captions" src={track.src} srcLang={track.language} label={track.label} />
+            ))}
+            {t('media.videoNotSupported')}
         </video>
     );
 }

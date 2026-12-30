@@ -137,7 +137,7 @@ function ServiceAccountAvatar({ accountId, showTitle = false, size = 'md' }: Ser
         <>
             <div>{t('user.serviceAccountDescription')}</div>
             <div className="break-all">
-                <span className="font-semibold">ID:</span> {accountId}
+                <span className="font-semibold">{t('user.id')}</span> {accountId}
             </div>
         </>
     );
@@ -166,17 +166,19 @@ function EmailAgentAvatar({ email, showTitle = false, size = 'md' }: EmailAgentA
         <>
             <div>{t('user.agentOnBehalfOf')}</div>
             <div className="break-all">
-                <span className="font-semibold">Email:</span> {email}
+                <span className="font-semibold">{t('user.email')}</span> {email}
             </div>
         </>
     );
     return (
-        <UserPopoverPanel title={'Email Agent'} description={description}>
+        <UserPopoverPanel title={t('user.emailAgent')} description={description}>
             <div className="flex items-center gap-2">
                 <AgentBadge size={size}>
                     <Avatar name={email} size={size} />
                 </AgentBadge>
-                {showTitle && <div className="text-sm font-semibold truncate">Agent&#8194;({email})</div>}
+                {showTitle && (
+                    <div className="text-sm font-semibold truncate">{t('user.agentFor', { name: email })}</div>
+                )}
             </div>
         </UserPopoverPanel>
     );
@@ -232,14 +234,14 @@ function AgentAvatar({
             {apiKey && (
                 <div>
                     <div className="font-medium">{apiKey.name}</div>
-                    <div className="break-all">Key ID: {apiKey.id}</div>
+                    <div className="break-all">{t('user.keyId', { id: apiKey.id })}</div>
                 </div>
             )}
             {!user && !apiKey && (
                 <>
                     <div>{t('user.serviceAccountDescription')}</div>
                     <div className="break-all">
-                        <span className="font-semibold">ID:</span> {agentId}
+                        <span className="font-semibold">{t('user.id')}</span> {agentId}
                     </div>
                 </>
             )}
@@ -264,9 +266,9 @@ function AgentAvatar({
                 {showTitle && (
                     <div className="text-sm font-semibold truncate">
                         {user
-                            ? `Agent${'\u2003'}(${user.name || user.email})`
+                            ? t('user.agentFor', { name: user.name || user.email })
                             : apiKey
-                              ? `Agent (${apiKey.name})`
+                              ? t('user.agentFor', { name: apiKey.name })
                               : title}
                     </div>
                 )}
@@ -276,10 +278,10 @@ function AgentAvatar({
 }
 
 interface ErrorInfoProps extends InfoProps {
-    title?: string;
+    title: string;
     error: unknown;
 }
-function ErrorAvatar({ title = 'Error', error, showTitle = false, size = 'md' }: ErrorInfoProps) {
+function ErrorAvatar({ title, error, showTitle = false, size = 'md' }: ErrorInfoProps) {
     return (
         <UnknownAvatar
             title={title}
@@ -422,7 +424,7 @@ export function UserInfo({ userRef, showTitle = false, size = 'md' }: UserInfoPr
             return (
                 <ErrorAvatar
                     title={t('user.unknownUser')}
-                    error={`Invalid user ref type: ${type}`}
+                    error={t('user.invalidRefType', { type })}
                     showTitle={showTitle}
                     size={size}
                 />

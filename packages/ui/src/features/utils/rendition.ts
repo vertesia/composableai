@@ -1,5 +1,6 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { type ContentObjectItem, ImageRenditionFormat } from '@vertesia/common';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { isImage, isPdf, isVideo } from './mimeType.js';
 
 //TODO we must use a setting in Env.
@@ -25,12 +26,13 @@ export async function retrieveRendition(
     /** The largest side of the rendition, in pixels: larger for a larger display. Defaults to 256. */
     maxHw: number = RENDITION_OPTIONS.max_hw,
 ) {
+    const t = i18nInstance.getFixedT(null, NAMESPACE);
     if (!doc?.content?.type || !(isImage(doc.content.type) || isVideo(doc.content.type) || isPdf(doc.content.type))) {
-        setRenditionStatus('No preview available');
+        setRenditionStatus(t('rendition.unavailable'));
         return;
     }
 
-    setRenditionStatus('Preparing preview...');
+    setRenditionStatus(t('rendition.preparing'));
     const currentTime = Date.now() / 1000;
 
     const savedId = localStorage.getItem(`${RENDITION_ID}_${doc.id}_${maxHw}`);
@@ -38,18 +40,18 @@ export async function retrieveRendition(
 
     if (savedId?.length && elapsedTime && Math.abs(currentTime - parseInt(elapsedTime, 10)) <= 900) {
         setRenditionUrl(savedId);
-        setRenditionAlt(`${doc.name} Rendition`);
+        setRenditionAlt(t('rendition.alt', { name: doc.name }));
         setRenditionStatus('ready');
         return savedId;
     }
 
-    setRenditionStatus('Preparing preview...');
+    setRenditionStatus(t('rendition.preparing'));
     client.objects
         .getRendition(doc.id, { ...RENDITION_OPTIONS, max_hw: maxHw })
         .then((response) => {
             if (signal?.aborted) return;
             if (response.status === 'generating') {
-                setRenditionStatus('Preparing preview...');
+                setRenditionStatus(t('rendition.preparing'));
                 setRenditionUrl('');
                 setRenditionAlt('');
                 // Check again in a minute. Once the caller has gone away, the check is skipped.
@@ -66,13 +68,13 @@ export async function retrieveRendition(
                     );
                 }, 60000);
             } else if (response.status === 'failed') {
-                setRenditionStatus('No preview available');
+                setRenditionStatus(t('rendition.unavailable'));
                 setRenditionUrl('');
                 setRenditionAlt('');
                 return;
             } else {
                 if (!response?.renditions?.length) {
-                    setRenditionStatus('No preview available');
+                    setRenditionStatus(t('rendition.unavailable'));
                     setRenditionUrl('');
                     setRenditionAlt('');
                     return;
@@ -82,14 +84,14 @@ export async function retrieveRendition(
                 localStorage.setItem(`${RENDITION_ID}_${doc.id}_${maxHw}`, rendition);
                 localStorage.setItem(`${RENDITION_ID}_${doc.id}_${maxHw}_time`, (Date.now() / 1000).toString());
                 setRenditionUrl(rendition);
-                setRenditionAlt(`${doc.name} Rendition`);
+                setRenditionAlt(t('rendition.alt', { name: doc.name }));
                 setRenditionStatus('ready');
                 console.log(`Rendition for document ${doc.id} retrieved successfully: ${rendition}`);
             }
         })
         .catch((error) => {
             if (signal?.aborted) return;
-            setRenditionStatus('No preview available');
+            setRenditionStatus(t('rendition.unavailable'));
             console.warn('Failed to retrieve rendition:', error);
             setRenditionUrl('');
             setRenditionAlt('');

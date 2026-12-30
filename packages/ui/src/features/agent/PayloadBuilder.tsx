@@ -12,6 +12,7 @@ import {
     type WorkflowInteractionVars,
 } from '@vertesia/common';
 import type { JSONObject } from '@vertesia/json';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import Ajv, { type ValidateFunction } from 'ajv';
 import type React from 'react';
@@ -469,9 +470,9 @@ export class PayloadBuilder {
     get inferenceProfileError(): string | undefined {
         if (!this._inference_profile) return undefined;
         if (!this._availableInferenceProfiles)
-            return 'Wait for inference profiles to load, or choose another configuration.';
+            return i18nInstance.getFixedT(null, NAMESPACE)('agent.waitForInferenceProfiles');
         if (!this._availableInferenceProfiles.includes(this._inference_profile)) {
-            return 'This inference profile is unavailable. Choose the default, Ad hoc, or another profile.';
+            return i18nInstance.getFixedT(null, NAMESPACE)('agent.inferenceProfileUnavailable');
         }
         return undefined;
     }
@@ -486,7 +487,7 @@ export class PayloadBuilder {
     /** Model options are sent only by an ad hoc configuration, so only it waits for their schema. */
     get modelOptionsError(): string | undefined {
         if (this._inference_profile !== null || !this._modelOptionsPending) return undefined;
-        return 'Model options are still loading for the selected profile. Try again in a moment.';
+        return i18nInstance.getFixedT(null, NAMESPACE)('agent.modelOptionsLoading');
     }
 
     get inferenceConfig() {
@@ -724,7 +725,7 @@ export class PayloadBuilder {
         if (!isValid) {
             const errorMessage: string = this._inputValidator.validate.errors
                 ? this._inputValidator.validate.errors.map((err) => `${err.instancePath}: ${err.message}`).join(', ')
-                : 'Invalid payload data';
+                : i18nInstance.getFixedT(null, NAMESPACE)('agent.invalidPayloadData');
             return { isValid: false, errorMessage };
         }
 

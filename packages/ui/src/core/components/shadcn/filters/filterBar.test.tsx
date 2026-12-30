@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderWithProviders } from '../../../../__tests__/test-utils.js';
+import { i18nInstance } from '../../../../i18n/instance.js';
 import { FilterBar, FilterBtn, FilterProvider } from './filterBar';
 import type { Filter, FilterGroup } from './types';
 
@@ -19,10 +20,10 @@ const groups: FilterGroup[] = [
     { name: 'name', placeholder: 'Name', type: 'text' },
 ];
 
-function Harness({ initial = [] }: { initial?: Filter[] }) {
+function Harness({ initial = [], filterGroups = groups }: { initial?: Filter[]; filterGroups?: FilterGroup[] }) {
     const [filters, setFilters] = useState<Filter[]>(initial);
     return (
-        <FilterProvider filters={filters} setFilters={setFilters} filterGroups={groups} inModal>
+        <FilterProvider filters={filters} setFilters={setFilters} filterGroups={filterGroups} inModal>
             <FilterBtn />
             <FilterBar />
             <output data-testid="filters">{JSON.stringify(filters.map((f) => f.name))}</output>
@@ -67,7 +68,82 @@ describe('FilterBtn', () => {
     });
 });
 
+describe('the search in the values of a filter', () => {
+    const translated: FilterGroup[] = [
+        {
+            name: 'status',
+            placeholder: 'Durum',
+            type: 'select',
+            options: [
+                { value: 'FAILED', label: 'Başarısız (2)' },
+                { value: 'processing', label: 'İşleniyor (1)' },
+            ],
+        },
+    ];
+
+    it.each([
+        ['the value', 'failed', 'Başarısız (2)'],
+        ['the shown name', 'başarı', 'Başarısız (2)'],
+        ['the shown name, by the rules of its language', 'işleniyor', 'İşleniyor (1)'],
+    ])('finds %s', async (_what, text, found) => {
+        const user = userEvent.setup();
+        renderWithProviders(<Harness filterGroups={translated} />);
+        await act(() => i18nInstance.changeLanguage('tr'));
+        try {
+            await user.click(screen.getByRole('combobox'));
+            await user.click(await screen.findByRole('option', { name: 'Durum' }));
+            await user.keyboard(text);
+            await waitFor(() =>
+                expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([found]),
+            );
+        } finally {
+            await act(() => i18nInstance.changeLanguage('en'));
+        }
+    });
+});
+
+describe('the count of a value', () => {
+    it('is not searched', async () => {
+        const user = userEvent.setup();
+        const options = [
+            { value: 'failed', label: 'failed (12)' },
+            { value: 'phase 1', label: 'phase 1 (3)' },
+        ];
+        renderWithProviders(<Harness filterGroups={[{ name: 'status', type: 'select', options }]} />);
+        await user.click(screen.getByRole('combobox'));
+        await user.click(await screen.findByRole('option'));
+        await user.keyboard('1');
+        await waitFor(() =>
+            expect(screen.getAllByRole('option').map(({ textContent }) => textContent)).toEqual(['phase 1 (3)']),
+        );
+    });
+});
+
 describe('FilterBar chips', () => {
+    it('finds another value by its shown name or its own', async () => {
+        const user = userEvent.setup();
+        const options = [
+            { value: 'programmatic', label: 'programmatisch (3)' },
+            { value: 'supervised', label: 'überwacht (1)' },
+        ];
+        renderWithProviders(
+            <Harness
+                filterGroups={[{ name: 'mode', type: 'select', multiple: true, options }]}
+                initial={[{ name: 'mode', type: 'select', multiple: true, value: [options[0]] }]}
+            />,
+        );
+        await user.click(screen.getByRole('button', { name: 'programmatisch' }));
+        const shown = () => screen.queryAllByRole('option').map(({ textContent }) => textContent);
+        const search = await screen.findByRole('combobox', { expanded: true });
+        await user.type(search, 'supervised');
+        await waitFor(() => expect(shown()).toEqual(['überwacht (1)']));
+        await user.clear(search);
+        await user.type(search, 'überw');
+        await waitFor(() => expect(shown()).toEqual(['überwacht (1)']));
+        await user.type(search, 'zzz');
+        expect(await screen.findByText('No results found.')).toBeTruthy();
+    });
+
     it('renders the value chip as a real button and names the remove button', async () => {
         renderWithProviders(
             <Harness
@@ -83,6 +159,29 @@ describe('FilterBar chips', () => {
 
         fireEvent.click(remove);
         await waitFor(() => expect(screen.getByTestId('filters').textContent).toBe('[]'));
+    });
+
+    it('is named in the language of the moment, not in the one the filter was made in', () => {
+        renderWithProviders(
+            <Harness initial={[{ name: 'name', placeholder: 'Nom', type: 'text', value: [{ value: 'report' }] }]} />,
+        );
+        expect(screen.getByRole('button', { name: 'Remove Name filter' })).toBeTruthy();
+    });
+
+    it('has a value named in the language of the moment too', () => {
+        renderWithProviders(
+            <Harness
+                initial={[
+                    {
+                        name: 'status',
+                        placeholder: 'Statut',
+                        type: 'select',
+                        value: [{ value: 'failed', label: 'échoué' }],
+                    },
+                ]}
+            />,
+        );
+        expect(screen.getByRole('button', { name: 'failed' })).toBeTruthy();
     });
 
     it('writes the value without the count of its facet', () => {

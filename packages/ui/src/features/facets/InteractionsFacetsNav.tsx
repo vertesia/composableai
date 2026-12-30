@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import {
     createSearchQueryKeyGuard,
@@ -41,12 +42,13 @@ interface InteractionsFacetsNavProps {
 // Hook to create filter groups for interactions
 export function useInteractionsFilterGroups(facets: InteractionsFacetsNavProps['facets']): FilterGroup[] {
     void facets;
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     // Add name filter as string type
     const nameFilterGroup = {
         name: 'name',
-        placeholder: 'Name',
+        placeholder: t('store.name'),
         type: 'text' as const,
         multiple: false,
     };
@@ -55,7 +57,7 @@ export function useInteractionsFilterGroups(facets: InteractionsFacetsNavProps['
     // Add prompt name filter as string type
     const promptNameFilterGroup = {
         name: 'prompt',
-        placeholder: 'Prompt Name',
+        placeholder: t('facets.promptName'),
         type: 'text' as const,
         multiple: false,
     };
@@ -63,7 +65,7 @@ export function useInteractionsFilterGroups(facets: InteractionsFacetsNavProps['
 
     const ModelFilterGroup = {
         name: 'model',
-        placeholder: 'Model',
+        placeholder: t('intakePolicy.field.model'),
         type: 'text' as const,
         multiple: false,
     };
@@ -72,7 +74,7 @@ export function useInteractionsFilterGroups(facets: InteractionsFacetsNavProps['
     // Add tags filter as stringList type (allows custom input)
     const tagsFilterGroup = {
         name: 'tags',
-        placeholder: 'Tags',
+        placeholder: t('facets.tags'),
         type: 'stringList' as const,
         multiple: true,
     };

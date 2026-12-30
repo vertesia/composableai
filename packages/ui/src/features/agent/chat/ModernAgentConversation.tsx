@@ -48,6 +48,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import type { ResponseFormDrafts } from '../../../widgets/form/ResponseSchemaForm.js';
 import { McpConnectionsActionMenu } from '../../oauth/McpConnectionsButton.js';
 import { UserPermissionsContext } from '../../permissions/UserPermissionsProvider.js';
+import { workflowStatusText } from '../../utils/workflowStatus';
 import { AgentApprovalModeSelector } from './AgentApprovalModeSelector';
 import {
     AgentBudgetPauseOverlay,
@@ -68,6 +69,7 @@ import { useDocumentPanel } from './hooks/useDocumentPanel.js';
 import { useFileProcessing } from './hooks/useFileProcessing.js';
 import { ImageLightboxProvider } from './ImageLightbox';
 import { ActiveWorkstreamsSummary } from './ModernAgentOutput/ActiveWorkstreamsSummary';
+import { type AgentStatus, AgentStatusAnnouncer } from './ModernAgentOutput/AgentStatusAnnouncer';
 import type {
     AgentConversationViewMode,
     AgentInitialRequestTemplate,
@@ -87,6 +89,7 @@ import type { MessageItemClassNames } from './ModernAgentOutput/MessageItem';
 import {
     clearRequestInputIdAnsweredForSession,
     getAnsweredRequestInputKeys,
+    getPendingPromptTimestamp,
     getPendingRequestInputMessage,
     getRequestInputId,
     getRequestInputMessageKey,
@@ -100,6 +103,7 @@ import type { ToolCallGroupClassNames } from './ModernAgentOutput/ToolCallGroup'
 import {
     debugAgentChat,
     filterMessagesForActiveWorkstream,
+    formatDuration,
     getConversationUrl,
     getWorkstreamId,
     isInProgress,
@@ -120,7 +124,7 @@ import { retrieveAgentRunShared } from './sharedReads';
 import type { SkillWidgetIsolationPolicy } from './skillWidgetSources';
 import { ArtifactUrlCacheProvider } from './useArtifactUrlCache.js';
 import { VegaLiteChart } from './VegaLiteChart';
-import { ThinkingMessages } from './WaitingMessages';
+import { THINKING_MESSAGE_KEYS } from './WaitingMessages';
 import {
     deriveWorkstreamsFromMessages,
     EMPTY_WORKSTREAM_QUERY,
@@ -242,13 +246,6 @@ function toContextWindowUsage(messages: AgentMessage[]): ContextWindowUsage | un
     return undefined;
 }
 
-function formatCompactDuration(seconds: number): string {
-    if (seconds < 60) return `${seconds}s`;
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
-    return remainingSeconds > 0 ? `${minutes}m ${remainingSeconds}s` : `${minutes}m`;
-}
-
 function useElapsedSeconds(timestamp?: number | string, enabled = true): number {
     const [elapsed, setElapsed] = useState(() =>
         Math.max(0, Math.floor((Date.now() - getTimestampMs(timestamp)) / 1000)),
@@ -276,7 +273,7 @@ function useThinkingMessageIndex(enabled = true): number {
         if (!enabled) return;
 
         const intervalId = window.setInterval(() => {
-            setThinkingMessageIndex(() => Math.floor(Math.random() * ThinkingMessages.length));
+            setThinkingMessageIndex(() => Math.floor(Math.random() * THINKING_MESSAGE_KEYS.length));
         }, 4000);
         return () => window.clearInterval(intervalId);
     }, [enabled]);
@@ -307,9 +304,13 @@ function PendingStartConversation({ message, startedAt }: { message: string; sta
                     <div className="min-w-0">
                         <div>
                             <span className="font-medium">{t('agent.preparing')}</span>
-                            <span className="ms-2 text-muted">for {formatCompactDuration(elapsed)}</span>
+                            <span className="ms-2 text-muted">
+                                {t('agent.runningForDuration', { duration: formatDuration(elapsed, t) })}
+                            </span>
                         </div>
-                        <div className="mt-1 truncate text-muted/80">{ThinkingMessages[thinkingMessageIndex]}</div>
+                        <div className="mt-1 truncate text-muted/80">
+                            {t(THINKING_MESSAGE_KEYS[thinkingMessageIndex])}
+                        </div>
                     </div>
                 </div>
                 <div className="mt-3 ps-6">
@@ -349,6 +350,8 @@ function printElementToPdf(sourceElement: HTMLElement, title: string): boolean {
     doc.write('<!doctype html><html><head><title></title></head><body></body></html>');
     doc.close();
     doc.title = title;
+    doc.documentElement.lang = document.documentElement.lang;
+    doc.documentElement.dir = document.documentElement.dir;
 
     const styles = document.querySelectorAll<HTMLLinkElement | HTMLStyleElement>('link[rel="stylesheet"], style');
     styles.forEach((node) => {
@@ -1056,7 +1059,7 @@ function StartWorkflowView({
                     <div className="absolute inset-0 flex items-center justify-center bg-info z-50 pointer-events-none rounded-lg">
                         <div className="text-info font-medium flex items-center gap-2 text-lg">
                             <UploadIcon className="size-6" />
-                            Drop files to stage for upload
+                            {t('agent.dropFilesToStage')}
                         </div>
                     </div>
                 )}
@@ -1131,6 +1134,8 @@ function StartWorkflowView({
                     <div
                         className={cn(
                             'mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-border/70 bg-mixer-muted/15 p-3 shadow-lg shadow-black/5',
+                            // The field has no edge of its own to show the focus.
+                            'has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring',
                             isExpandedStartComposer && 'min-h-0 w-full flex-1',
                             inputContainerClassName,
                         )}
@@ -1149,7 +1154,7 @@ function StartWorkflowView({
                                         <span className="text-xs opacity-70">{t('agent.staged')}</span>
                                         <Button
                                             variant="unstyled"
-                                            aria-label={`Remove staged file ${file.name}`}
+                                            aria-label={t('agent.removeStagedFile', { name: file.name })}
                                             onClick={() => removeStagedFile(index)}
                                             className="ms-1 rounded p-0.5 hover:bg-attention/20"
                                         >
@@ -1418,19 +1423,24 @@ function ModernAgentConversationInner({
         updateDocumentTitle,
     } = useDocumentPanel(messages);
 
-    const { lastMainMessage, lastRunMessage } = useMemo(() => {
+    const { lastMainMessage, lastRunMessage, deliveredMessages, hasMessageOnItsWay } = useMemo(() => {
         const mainMessages = conversationMessages.filter((message) => {
             if (getWorkstreamId(message) !== 'main') return false;
             // The end of a child process run is also posted on the main workstream.
             const isEnd = message.type === AgentMessageType.COMPLETE || message.type === AgentMessageType.TERMINATED;
             return !isEnd || endsAgentRun(message, agentRunId);
         });
+        // Neither a message that could not be sent nor the reader's own edit of an artifact changes how the run ended.
+        const runMessages = mainMessages.filter(
+            (message) => !isUnsentMessage(message) && !isPassiveArtifactUpdate(message),
+        );
+        // A message on its way changes nothing until the agent has it: it can still fail.
+        const deliveredMessages = runMessages.filter((message) => !message.details?._optimistic);
         return {
             lastMainMessage: mainMessages.at(-1),
-            // Neither a message that could not be sent nor the reader's own edit of an artifact changes how the run ended.
-            lastRunMessage: mainMessages.findLast(
-                (message) => !isUnsentMessage(message) && !isPassiveArtifactUpdate(message),
-            ),
+            lastRunMessage: runMessages.at(-1),
+            deliveredMessages,
+            hasMessageOnItsWay: deliveredMessages.length < runMessages.length,
         };
     }, [conversationMessages, agentRunId]);
 
@@ -1818,6 +1828,37 @@ function ModernAgentConversationInner({
     // A host that hides the composer chose a read-only view: it shows that the run is paused, without controls.
     const isBudgetPauseActionable = hasBudgetOverride || shouldRenderMessageInputArea;
     const shouldRenderLiveMessageInputArea = shouldRenderMessageInputArea && !isViewingPlaybackHistory;
+    const agentStatus = useMemo((): AgentStatus | undefined => {
+        // What is on screen is not news.
+        if (!lastRunMessage || initialHistoryStatus === 'loading' || isViewingPlaybackHistory) return undefined;
+        if (shouldShowRequestInputOverlay || shouldShowBudgetPauseOverlay) return 'needsAnswer';
+        const last = deliveredMessages.at(-1) ?? lastRunMessage;
+        if (isFailed || getMessageOutcome(last) === 'failed') return 'failed';
+        if (isWorkflowTerminal) return 'finished';
+        // Also a question without choices, which is answered in the composer.
+        // The session remembers an answer as soon as the user gives it: that counts once it is not on its way any more.
+        const prompts = deliveredMessages.filter(
+            (message) => hasMessageOnItsWay || !isRequestInputAnsweredForSession(agentRunId, message),
+        );
+        if (getPendingPromptTimestamp(prompts) !== undefined) return 'needsAnswer';
+        // An agent that waits for the ones it started says that it is idle.
+        const isWaiting = last.type === AgentMessageType.IDLE && Boolean(last.details?.active_workstreams);
+        const hasEnded = [AgentMessageType.IDLE, AgentMessageType.COMPLETE, AgentMessageType.TERMINATED].includes(
+            last.type,
+        );
+        return hasEnded && !isWaiting ? 'finished' : 'working';
+    }, [
+        agentRunId,
+        lastRunMessage,
+        deliveredMessages,
+        hasMessageOnItsWay,
+        initialHistoryStatus,
+        isViewingPlaybackHistory,
+        shouldShowRequestInputOverlay,
+        shouldShowBudgetPauseOverlay,
+        isFailed,
+        isWorkflowTerminal,
+    ]);
     const contextWindowUsage = useMemo(() => toContextWindowUsage(messages), [messages]);
     // The run is still "alive" while it waits for user input (idle on ask_user), so keep the
     // context-usage indicator visible then — it's only truly hidden once the run terminates.
@@ -2523,7 +2564,7 @@ function ModernAgentConversationInner({
             timestamp: Date.now(),
             workflow_run_id: agentRunId,
             type: AgentMessageType.IDLE,
-            message: 'Stopped. Waiting for your command...',
+            message: t('agent.stoppedWaiting'),
             workstream_id: 'main',
             details: {
                 _optimistic: true,
@@ -2923,7 +2964,7 @@ function ModernAgentConversationInner({
                                 <div className="mx-auto w-full max-w-3xl px-4 py-3 text-sm text-muted">
                                     <div className="flex items-center gap-2 border-t border-success/25 pt-3 text-success">
                                         <CheckCircle className="size-4" />
-                                        <span className="font-medium">Workflow completed</span>
+                                        <span className="font-medium">{t('agent.workflowCompleted')}</span>
                                     </div>
                                 </div>
                             ) : (
@@ -2932,7 +2973,9 @@ function ModernAgentConversationInner({
                                     icon={null}
                                     className="m-2"
                                 >
-                                    This Workflow is {effectiveWorkflowStatus}
+                                    {t('agent.workflowHasStatus', {
+                                        status: workflowStatusText(effectiveWorkflowStatus, t),
+                                    })}
                                 </MessageBox>
                             )
                         ) : (
@@ -3021,12 +3064,14 @@ function ModernAgentConversationInner({
                         onDragLeave={canUploadFiles ? handleDragLeave : undefined}
                         onDrop={canUploadFiles ? handleDrop : undefined}
                     >
+                        {/* Outside the panels, which are replaced and can be behind a document in full screen. */}
+                        <AgentStatusAnnouncer status={agentStatus} />
                         {/* Drag overlay for full-panel file drop */}
                         {canUploadFiles && isDragOver && (
                             <div className="absolute inset-0 flex items-center justify-center bg-info/40 z-50 pointer-events-none rounded-lg">
                                 <div className="text-info font-medium flex items-center gap-2 text-lg">
                                     <UploadIcon className="size-6" />
-                                    Drop files to upload
+                                    {t('agent.dropFilesToUpload')}
                                 </div>
                             </div>
                         )}
@@ -3047,10 +3092,10 @@ function ModernAgentConversationInner({
                                     <div
                                         role="separator"
                                         aria-orientation="vertical"
-                                        aria-label="Resize right panel"
+                                        aria-label={t('agent.resizeRightPanel')}
                                         aria-valuenow={Math.round(rightPanelWidth)}
                                         aria-valuemin={300}
-                                        aria-valuetext={`${Math.round(rightPanelWidth)} pixels`}
+                                        aria-valuetext={t('agent.pixelCount', { count: Math.round(rightPanelWidth) })}
                                         tabIndex={0}
                                         className="hidden lg:block lg:w-1 lg:shrink-0 cursor-col-resize bg-border/70 hover:bg-border transition-colors"
                                         onMouseDown={() => setIsRightPanelResizing(true)}
@@ -3132,22 +3177,17 @@ function ModernAgentConversationInner({
                             </>
                         )}
                         <Modal isOpen={isPdfModalOpen} onClose={() => setIsPdfModalOpen(false)}>
-                            <ModalTitle>Export conversation as PDF</ModalTitle>
+                            <ModalTitle>{t('agent.exportConversationPdf')}</ModalTitle>
                             <ModalBody>
-                                <p className="mb-2">
-                                    This will open your browser&apos;s print dialog with the current conversation.
-                                </p>
-                                <p className="text-sm text-muted">
-                                    To save a PDF, choose &quot;Save as PDF&quot; or a similar option in the print
-                                    dialog.
-                                </p>
+                                <p className="mb-2">{t('agent.exportPdfDescription')}</p>
+                                <p className="text-sm text-muted">{t('agent.exportPdfHelp')}</p>
                             </ModalBody>
                             <ModalFooter align="right">
                                 <Button variant="ghost" size="sm" onClick={() => setIsPdfModalOpen(false)}>
-                                    Cancel
+                                    {t('modal.cancel')}
                                 </Button>
                                 <Button size="sm" onClick={handleConfirmExportPdf}>
-                                    Open print dialog
+                                    {t('agent.openPrintDialog')}
                                 </Button>
                             </ModalFooter>
                         </Modal>

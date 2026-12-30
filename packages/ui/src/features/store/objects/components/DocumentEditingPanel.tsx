@@ -919,7 +919,9 @@ export function DocumentEditingWorkspace({
                             ·
                         </span>
                         <VTooltip description={`${t('agent.workingCopy')}: ${draftPath}`} asChild>
-                            <span className="min-w-0 truncate font-mono">drafts/{shortenRunId(documentRootId)}.md</span>
+                            <span className="min-w-0 truncate font-mono" translate="no">
+                                drafts/{shortenRunId(documentRootId)}.md
+                            </span>
                         </VTooltip>
                         <span aria-hidden className="text-mixer-muted/60">
                             ·
@@ -929,8 +931,7 @@ export function DocumentEditingWorkspace({
                             asChild
                         >
                             <span className="shrink-0 font-mono">
-                                {t('agent.originalDocument').toLowerCase()}{' '}
-                                {shortenRunId(originalDocumentRef.current.id)}
+                                {t('store.originalDocumentId', { id: shortenRunId(originalDocumentRef.current.id) })}
                             </span>
                         </VTooltip>
                     </div>

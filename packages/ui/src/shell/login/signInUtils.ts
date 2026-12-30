@@ -1,4 +1,5 @@
 import { Env } from '@vertesia/ui/env';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import {
     getFirebaseAuth,
     InviteRequiredError,
@@ -293,7 +294,7 @@ export function providerLabel(id: ProviderId): string {
     if (id === 'google') return 'Google';
     if (id === 'github') return 'GitHub';
     if (id === 'microsoft') return 'Microsoft';
-    return 'Sign In';
+    return i18nInstance.getFixedT(null, NAMESPACE)('login.signIn');
 }
 
 export function emailLocalPart(email: string): string {

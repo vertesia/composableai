@@ -1,6 +1,6 @@
 import type { ContentObject, JSONSchema } from '@vertesia/common';
 import { Button, errorMessage, Modal, ModalBody, ModalFooter, ModalTitle, useTheme, useToast } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { Trans, useUITranslation } from '@vertesia/ui/i18n';
 import { useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 // Import Monaco Editor wrapper
@@ -20,7 +20,7 @@ export interface PropertiesEditorModalProps {
 export function PropertiesEditorModal({ isOpen, onClose, object, refetch }: PropertiesEditorModalProps) {
     const { client, store } = useUserSession();
     const toast = useToast();
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     const { theme } = useTheme();
     const navigate = useNavigate();
     const [isLoading, setIsLoading] = useState(false);
@@ -199,13 +199,19 @@ export function PropertiesEditorModal({ isOpen, onClose, object, refetch }: Prop
                     <div className="mb-2 text-sm text-muted">
                         {object.type?.name ? (
                             <span>
-                                Editing properties for object type: <strong>{object.type.name}</strong>
+                                <Trans
+                                    i18n={i18n}
+                                    t={t}
+                                    i18nKey="store.editingPropertiesOfType"
+                                    values={{ type: object.type.name }}
+                                    components={{ strong: <strong /> }}
+                                />
                             </span>
                         ) : (
                             <span>{t('store.editingGenericDocument')}</span>
                         )}
                         {jsonSchema !== null && (
-                            <span className="ms-2 text-success">(JSON schema validation enabled)</span>
+                            <span className="ms-2 text-success">{t('store.jsonSchemaValidationEnabled')}</span>
                         )}
                     </div>
                     <div className="h-[75vh] border rounded-md overflow-hidden">
@@ -221,10 +227,10 @@ export function PropertiesEditorModal({ isOpen, onClose, object, refetch }: Prop
                 </ModalBody>
                 <ModalFooter>
                     <Button variant="secondary" onClick={onClose}>
-                        Cancel
+                        {t('modal.cancel')}
                     </Button>
                     <Button variant="primary" onClick={handleSave}>
-                        Save Changes
+                        {t('modal.saveChanges')}
                     </Button>
                 </ModalFooter>
             </Modal>

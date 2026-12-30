@@ -20,7 +20,13 @@ describe('findHardCodedText', () => {
         ['an attribute that is read out', '<button aria-label="Close" />', ['Close']],
         ['both sides of a choice', "<p>{busy ? 'Saving' : 'Save'}</p>", ['Saving', 'Save']],
         ['a default', "<Input placeholder={hint ?? 'Your name'} />", ['Your name']],
+        [
+            'the default of a property',
+            "function Page({ title = 'Not found', actionLabel = 'Go back', size = 'Large' }) {}",
+            ['Not found', 'Go back'],
+        ],
         ['a text with a value', '<p>{`Hello ${name}`}</p>', ['Hello']],
+        ['a text of a component', '<DropZone message="Drop files" buttonLabel="Select" />', ['Drop files', 'Select']],
         ['the options of a message', "toast({ title: 'Saved', status: 'success' })", ['Saved']],
     ])('finds %s', (_name, source, expected) => {
         expect(texts(source)).toEqual(expected);
@@ -38,6 +44,11 @@ describe('findHardCodedText', () => {
         ['a marked line', '<p>\n{/* i18n-ok: a name */}\nVertesia</p>'],
     ])('accepts %s', (_name, source) => {
         expect(texts(source)).toEqual([]);
+    });
+
+    it('reads the hooks and the functions of a .ts file too', () => {
+        const source = "const id = <T>(value: T) => value;\ntoast({ title: 'Saved' });";
+        expect(lines(findHardCodedText('a.ts', source, parse))).toEqual([2]);
     });
 
     it('gives the line of the text itself', () => {
@@ -174,6 +185,20 @@ describe('checks of an app', () => {
             'src/page.tsx: there is no text for the key "a.typo"',
             'src/page.tsx: there is no text for the key "z.*"',
         ]);
+    });
+
+    it('finds the text that a hook in a .ts file writes', () => {
+        const strings = { [locale('en')]: '{"a.b":"B"}', [locale('fr')]: '{"a.b":"B"}' };
+        const hook =
+            "import { useToast } from '@vertesia/ui/core';\nconst toast = useToast();\ntoast({ title: 'Saved' });";
+        const tool = "export default { name: 'save', title: 'Save a document' };";
+        const quoted = hook.replace(/ '(@vertesia[^']*)'/, '"$1"');
+        const found = messages(
+            { ...strings, 'src/useSave.ts': hook, 'src/useQuoted.ts': quoted, 'src/tools/save.ts': tool },
+            ['en', 'fr'],
+        );
+        const problem = '"Saved" is not translated: use a key with t()';
+        expect(found.sort()).toEqual([`src/useQuoted.ts: ${problem}`, `src/useSave.ts: ${problem}`]);
     });
 
     it('tells a plural from an ordinary key that ends like one', () => {

@@ -1,8 +1,19 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType, isRunBudgetUsageUpdate } from '@vertesia/common';
+import type { useUITranslation } from '@vertesia/ui/i18n';
 import dayjs from '../../../../core/utils/dayjs.js';
 import { getWorkstreamActivityDetails, getWorkstreamLaunchDetails } from '../workstreams.js';
 import { withoutCitationMarkers } from './citationMarkers.js';
+
+export function formatDuration(seconds: number, t: ReturnType<typeof useUITranslation>['t']): string {
+    if (seconds < 60) return t('agent.durationSeconds', { seconds });
+
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return remainingSeconds > 0
+        ? t('agent.durationMinutesSeconds', { minutes, seconds: remainingSeconds })
+        : t('agent.durationMinutes', { minutes });
+}
 
 function getAgentChatDebugParam(hash: string): string | null {
     const queryStart = hash.indexOf('?');

@@ -40,6 +40,7 @@ import { getContentObjectDownloadName, useDownloadFile } from './components/useD
 import { VectorSearchWidget } from './components/VectorSearchWidget';
 import { useOptionalDocumentSelection } from './DocumentSelectionProvider';
 import { DocumentTable } from './DocumentTable';
+import { defaultObjectsLayout } from './layout/defaultLayouts';
 import type { DocumentSort } from './layout/documentLayout';
 import { ObjectOriginContext } from './ObjectOriginContext';
 import { useObjectPreview } from './ObjectPreviewContext';
@@ -52,17 +53,9 @@ import {
 import { emptyListState } from './search/emptyListState';
 import { useDocumentUploadHandler } from './upload/useUploadHandler';
 
-const defaultLayout: ColumnLayout[] = [
-    { name: 'ID', field: 'id', type: 'objectId?slice=-7' },
-    { name: 'Name', field: '.', type: 'objectName' },
-    { name: 'Type', field: 'type.name', type: 'string' },
-    { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Updated', field: 'updated_at', type: 'date' },
-];
-
 function getTableLayout(registry: TypeRegistry, type: string | undefined): ColumnLayout[] {
-    const layout = type ? registry.getTypeLayout(type) : defaultLayout;
-    const result = layout ?? defaultLayout;
+    const layout = type ? registry.getTypeLayout(type) : defaultObjectsLayout;
+    const result = layout ?? defaultObjectsLayout;
     return result;
 }
 
@@ -192,7 +185,7 @@ export function DocumentSearchResults({
     const { registry: typeRegistry } = useTypeRegistry();
     const { search, isLoading, error, objects, hasMore } = useWatchDocumentSearchResult();
     const [actualLayout, setActualLayout] = useState<ColumnLayout[]>(
-        typeRegistry ? layout || getTableLayout(typeRegistry, search.query.type) : defaultLayout,
+        typeRegistry ? layout || getTableLayout(typeRegistry, search.query.type) : defaultObjectsLayout,
     );
 
     useEffect(() => {
@@ -578,6 +571,7 @@ interface OverviewDrawerProps {
     onClose: () => void;
 }
 function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
+    const { t } = useUITranslation();
     const { store } = useUserSession();
     const toast = useToast();
     const navigate = useNavigate();
@@ -592,14 +586,19 @@ function OverviewDrawer({ object, onClose }: OverviewDrawerProps) {
     return object ? (
         <SidePanel title={title} isOpen={true} onClose={onClose}>
             <div className="flex items-center gap-x-2">
-                <Button variant="ghost" size="sm" title="Open Object" onClick={() => navigate(`/objects/${object.id}`)}>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    title={t('store.openObject')}
+                    onClick={() => navigate(`/objects/${object.id}`)}
+                >
                     <ExternalLink className="size-4" />
                 </Button>
                 {contentSource && (
                     <Button
                         variant="ghost"
                         size="sm"
-                        title="Download"
+                        title={t('agent.download')}
                         onClick={() => downloadFromContentSource(contentSource, getContentObjectDownloadName(object))}
                     >
                         <Download className="size-4" />

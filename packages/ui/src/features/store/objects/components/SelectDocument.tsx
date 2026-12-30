@@ -1,10 +1,11 @@
-import type { ColumnLayout, ContentObjectItem } from '@vertesia/common';
+import type { ContentObjectItem } from '@vertesia/common';
 import { Button, ErrorBox, useIntersectionObserver } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DocumentsFacetsNav } from '../../../facets';
 import { DocumentTable } from '../DocumentTable';
+import { objectPickerLayout } from '../layout/defaultLayouts';
 import {
     useDocumentSearch,
     useWatchDocumentSearchFacets,
@@ -12,13 +13,6 @@ import {
 } from '../search/DocumentSearchContext';
 import { DocumentSearchProvider } from '../search/DocumentSearchProvider';
 import { ContentDispositionButton } from './ContentDispositionButton';
-
-const layout: ColumnLayout[] = [
-    { name: 'Name', field: 'properties.title', type: 'string', fallback: 'name' },
-    { name: 'Type', field: 'type.name', type: 'string' },
-    { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Created', field: 'created_at', type: 'date' },
-];
 
 const LAST_DISPLAYED_VIEW = 'vertesia.content_store.lastDisplayedView';
 
@@ -85,7 +79,7 @@ function SelectDocumentImpl({ onRowClick, selectedIds }: Readonly<SelectDocument
             <div className="flex justify-between items-center shrink-0">
                 <DocumentsFacetsNav facets={facets} search={facetSearch} />
                 <div className="flex items-center gap-2">
-                    <Button variant="outline" onClick={handleRefetch} aria-label="Refresh">
+                    <Button variant="outline" onClick={handleRefetch} aria-label={t('store.refresh')}>
                         <RefreshCw size={16} />
                     </Button>
                     <ContentDispositionButton onUpdate={setIsGridView} />
@@ -100,7 +94,7 @@ function SelectDocumentImpl({ onRowClick, selectedIds }: Readonly<SelectDocument
                         <DocumentTable
                             objects={objects || []}
                             isLoading={!objects.length && isLoading}
-                            layout={layout}
+                            layout={objectPickerLayout}
                             onRowClick={onRowClick}
                             highlightRow={selectedIds?.size ? highlightRow : undefined}
                             isGridView={isGridView}

@@ -27,6 +27,7 @@ interface InlineTextEditorProps {
 }
 
 const FIELD_CLASSES: Record<InlineTextEditorProps['variant'], string> = {
+    // i18n-ok: class names
     title: 'h-9 w-full rounded-md border border-info bg-background px-[7px] font-heading text-xl font-semibold outline-none',
     wrappingTitle:
         '-my-1 block w-full resize-none rounded-md border border-info bg-background px-[7px] py-[3px] font-heading text-xl font-semibold leading-7 outline-none field-sizing-content',

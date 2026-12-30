@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { CircleX } from 'lucide-react';
 import type { ChangeEvent } from 'react';
@@ -50,6 +51,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         { className, type, size = 'md', variant = 'default', clearable = true, onChange, value, invalid, ...props },
         ref,
     ) => {
+        const { t } = useUITranslation();
+
         const _onClear = () => {
             onChange?.('');
         };
@@ -80,7 +83,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                         data-action="clear"
                         onClick={_onClear}
                         className="absolute inset-e-1 top-1/2 size-7 -translate-y-1/2 p-0"
-                        aria-label="Clear input"
+                        aria-label={t('input.clear')}
                     >
                         <CircleX />
                     </Button>

@@ -4,6 +4,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { type EditorApi, MonacoEditor, SchemaEditor, useSchema } from '@vertesia/ui/widgets';
 import { Ajv } from 'ajv';
+import type { TFunction } from 'i18next';
 import { useMemo, useRef, useState } from 'react';
 
 interface ObjectSchemaEditorProps {
@@ -77,7 +78,7 @@ export function ObjectSchemaEditor({ objectType, onSchemaUpdate, readonly = fals
             const value = editorRef.current.getValue();
             try {
                 const newSchema = contentToJson(value);
-                validateSchema(newSchema);
+                validateSchema(newSchema, t);
                 schema.replaceSchema(newSchema);
             } catch (err: unknown) {
                 toast({
@@ -148,7 +149,7 @@ function contentToJson(content: string | undefined | null) {
     return JSON.parse(content.trim());
 }
 
-const validateSchema = (schema: Record<string, unknown>) => {
+const validateSchema = (schema: Record<string, unknown>, t: TFunction) => {
     try {
         const ajv = new Ajv({
             strict: false, // Enable strict mode to ensure all properties are validated
@@ -157,6 +158,6 @@ const validateSchema = (schema: Record<string, unknown>) => {
         // against the JSON Schema draft that ajv supports by default.
         ajv.compile(schema);
     } catch (error: unknown) {
-        throw new Error(`Invalid JSON Schema definition: ${errorMessage(error)}`, { cause: error });
+        throw new Error(t('store.invalidJsonSchemaDefinition', { message: errorMessage(error) }), { cause: error });
     }
 };

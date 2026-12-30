@@ -83,7 +83,7 @@ export function LibraryPage() {
                         className="overflow-x-auto rounded-md border border-border"
                     >
                         <table className="w-full min-w-3xl table-fixed text-start text-sm">
-                            <thead className="bg-muted/30 text-xs uppercase text-muted">
+                            <thead className="bg-muted text-xs uppercase text-muted">
                                 <tr>
                                     <th scope="col" className="w-[32%] px-3 py-2 font-medium">
                                         {t('content.title')}
@@ -106,7 +106,7 @@ export function LibraryPage() {
                                 {guides.map((guide) => (
                                     <tr
                                         key={guide.id}
-                                        className="cursor-pointer hover:bg-muted/20"
+                                        className="cursor-pointer hover:bg-muted"
                                         onClick={() => navigate(`/content/library/${guide.id}`)}
                                     >
                                         <td className="px-3 py-3">

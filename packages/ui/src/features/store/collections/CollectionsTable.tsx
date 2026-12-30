@@ -16,13 +16,14 @@ import { NavLink } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { FolderClosed, Search, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import dayjs from '../../../core/utils/dayjs.js';
+import { useDateText } from '../../../core/utils/useDateText.js';
 import { CreateCollectionModal } from './CreateCollection';
 
 export function CollectionsTable() {
     const { client } = useUserSession();
     const toast = useToast();
     const { t } = useUITranslation();
+    const { fromNow } = useDateText();
     const [collectionToDelete, setCollectionToDelete] = useState<string | undefined>();
     const [isLoading, setIsLoading] = useState(true);
     const [isOpen, setOpen] = useState(false);
@@ -88,7 +89,7 @@ export function CollectionsTable() {
                                             </div>
                                         </td>
                                         <td>{c.type?.name || '-'}</td>
-                                        <td>{dayjs(c.created_at).fromNow()}</td>
+                                        <td>{fromNow(c.created_at)}</td>
                                         <td className="text-end">
                                             <Button
                                                 variant="destructive"

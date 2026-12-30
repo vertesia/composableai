@@ -189,7 +189,7 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
     if (!audioUrl) {
         return (
             <div className={`flex justify-center items-center h-[200px] text-muted ${className ?? ''}`.trim()}>
-                Failed to load audio
+                {t('media.failedToLoadAudio')}
             </div>
         );
     }
@@ -198,10 +198,12 @@ export function AudioPanel({ url, source, object: givenObject, audio, className 
         <div className={`flex flex-col items-center gap-4 ${className ?? ''}`.trim()}>
             {/* biome-ignore lint/a11y/useMediaCaption: caption tracks are not authored for user-uploaded media; falls back to browser controls and transcript metadata */}
             <audio src={audioUrl} controls className="w-full max-w-2xl">
-                Your browser does not support the audio tag.
+                {t('media.audioNotSupported')}
             </audio>
             {metadata?.duration && (
-                <div className="text-sm text-muted">Duration: {formatDuration(metadata.duration)}</div>
+                <div className="text-sm text-muted">
+                    {t('media.duration', { duration: formatDuration(metadata.duration) })}
+                </div>
             )}
         </div>
     );

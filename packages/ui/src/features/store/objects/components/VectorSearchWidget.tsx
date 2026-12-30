@@ -117,7 +117,7 @@ export function VectorSearchWidget({ onChange, isLoading, refresh, searchTypes, 
         };
         onChange(query);
         activeSearchRef.current = true;
-        setStatus('Searching...');
+        setStatus(t('store.searching'));
     };
 
     const toggleType = (type: SearchType, checked: boolean) => {

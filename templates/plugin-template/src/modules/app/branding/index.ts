@@ -8,6 +8,7 @@ export default defineAppBranding({
     logo: {
         light: '@vertesia/ui/assets/logo-light.png',
         dark: '@vertesia/ui/assets/logo-dark.png',
+        // i18n-ok: a name
         alt: 'Vertesia',
     },
     favicon: '@vertesia/ui/assets/icon.svg',

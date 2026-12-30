@@ -7,10 +7,10 @@ interface EnrichedFacetBucket extends FacetBucket {
 
 interface EnvironmentFacetProps {
     buckets: EnrichedFacetBucket[];
-    name: string;
+    placeholder: string;
 }
 
-export function VEnvironmentFacet({ buckets, name }: EnvironmentFacetProps): FilterGroup {
+export function VEnvironmentFacet({ buckets, placeholder }: EnvironmentFacetProps): FilterGroup {
     const options = buckets.map((bucket) => ({
         label: `(${bucket.count})`,
         value: bucket._id,
@@ -18,7 +18,7 @@ export function VEnvironmentFacet({ buckets, name }: EnvironmentFacetProps): Fil
 
     const filterGroup: FilterGroup = {
         name: 'environment',
-        placeholder: name.charAt(0).toUpperCase() + name.slice(1),
+        placeholder,
         options: options,
         type: 'select',
         labelRenderer: (environmentId: string) => {

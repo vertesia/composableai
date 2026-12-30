@@ -26,10 +26,14 @@ const DEFAULT_DASHBOARD_HEIGHT = 500;
 
 // Error display component
 function VegaErrorDisplay({ error, chartTitle }: { error: string; chartTitle?: string }) {
+    const { t } = useUITranslation();
     return (
         <div className="flex items-center justify-center h-full bg-destructive text-destructive rounded-md p-4">
             <div className="text-center">
-                <p className="text-sm font-medium text-destructive">Cannot render {chartTitle || 'Vega-Lite'} chart</p>
+                <p className="text-sm font-medium text-destructive">
+                    {/* i18n-ok: Vega-Lite is a product name */}
+                    {t('agent.cannotRenderChart', { title: chartTitle || 'Vega-Lite' })}
+                </p>
                 <p className="text-xs text-destructive mt-1 max-w-xs truncate">{error}</p>
             </div>
         </div>
@@ -587,7 +591,7 @@ export const VegaLiteChart = memo(
         urlCacheRef.current = urlCache;
         const [resolvedSpec, setResolvedSpec] = useState<VegaSpecObject | null>(null);
         const [isLoadingArtifacts, setIsLoadingArtifacts] = useState(false);
-        const [artifactError, setArtifactError] = useState<string | null>(null);
+        const [failedArtifactPath, setFailedArtifactPath] = useState<string | null>(null);
 
         // Determine mode and settings
         const mode = options?.mode || 'chart';
@@ -605,7 +609,7 @@ export const VegaLiteChart = memo(
             if (references.length === 0) {
                 setResolvedSpec(vegaSpec);
                 setIsLoadingArtifacts(false);
-                setArtifactError(null);
+                setFailedArtifactPath(null);
                 return;
             }
 
@@ -624,7 +628,7 @@ export const VegaLiteChart = memo(
 
             let cancelled = false;
             setIsLoadingArtifacts(true);
-            setArtifactError(null);
+            setFailedArtifactPath(null);
 
             const resolveArtifacts = async () => {
                 const resolvedData = new Map<string, unknown[]>();
@@ -705,7 +709,7 @@ export const VegaLiteChart = memo(
                     } catch (err) {
                         console.error(`Failed to resolve artifact: ${ref.artifactPath}`, err);
                         if (!cancelled) {
-                            setArtifactError(`Failed to load data from artifact: ${ref.artifactPath}`);
+                            setFailedArtifactPath(ref.artifactPath);
                         }
                         return;
                     }
@@ -994,7 +998,9 @@ export const VegaLiteChart = memo(
                 <div className="bg-card text-card-foreground rounded-lg border border-border shadow-sm">
                     <div className="flex flex-col gap-2 p-3">
                         <div className="flex items-center justify-between">
-                            <span className="font-medium text-sm text-card-foreground">{title || 'Chart'}</span>
+                            <span className="font-medium text-sm text-card-foreground">
+                                {title || t('agent.chart')}
+                            </span>
                         </div>
                         <div
                             className="flex items-center justify-center bg-muted rounded"
@@ -1002,7 +1008,7 @@ export const VegaLiteChart = memo(
                         >
                             <div className="flex items-center gap-2 text-muted">
                                 <Loader2 className="w-5 h-5 animate-spin" />
-                                <span className="text-sm">Loading data from artifacts...</span>
+                                <span className="text-sm">{t('agent.loadingChartData')}</span>
                             </div>
                         </div>
                     </div>
@@ -1011,15 +1017,20 @@ export const VegaLiteChart = memo(
         }
 
         // Show artifact error state
-        if (artifactError) {
+        if (failedArtifactPath) {
             return (
                 <div className="bg-card text-card-foreground rounded-lg border border-border shadow-sm">
                     <div className="flex flex-col gap-2 p-3">
                         <div className="flex items-center justify-between">
-                            <span className="font-medium text-sm text-card-foreground">{title || 'Chart'}</span>
+                            <span className="font-medium text-sm text-card-foreground">
+                                {title || t('agent.chart')}
+                            </span>
                         </div>
                         <div style={{ width: '100%', height: baseHeight }}>
-                            <VegaErrorDisplay error={artifactError} chartTitle={title} />
+                            <VegaErrorDisplay
+                                error={t('agent.chartArtifactFailed', { path: failedArtifactPath })}
+                                chartTitle={title}
+                            />
                         </div>
                     </div>
                 </div>
@@ -1031,7 +1042,9 @@ export const VegaLiteChart = memo(
                 <div className="bg-card text-card-foreground rounded-lg border border-border shadow-sm">
                     <div className="flex flex-col gap-2 p-3">
                         <div className="flex items-center justify-between">
-                            <span className="font-medium text-sm text-card-foreground">{title || 'Chart'}</span>
+                            <span className="font-medium text-sm text-card-foreground">
+                                {title || t('agent.chart')}
+                            </span>
                         </div>
                         <div style={{ width: '100%', height: baseHeight }}>
                             <VegaErrorDisplay error={error} chartTitle={title} />
@@ -1072,11 +1085,11 @@ export const VegaLiteChart = memo(
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <span className="font-medium text-sm text-card-foreground">
-                                    {title || (isDashboard ? 'Dashboard' : 'Chart')}
+                                    {title || (isDashboard ? t('agent.dashboard') : t('agent.chart'))}
                                 </span>
                                 {isDashboard && (
                                     <span className="text-xs px-2 py-0.5 rounded-full bg-info text-info">
-                                        Interactive
+                                        {t('agent.interactive')}
                                     </span>
                                 )}
                             </div>
@@ -1093,7 +1106,7 @@ export const VegaLiteChart = memo(
                                 key={loads}
                                 ref={frameRef}
                                 spec={chartSpec}
-                                title={title || 'Chart'}
+                                title={title || t('agent.chart')}
                                 renderer={options?.renderer || 'canvas'}
                                 isDarkMode={isDarkMode}
                                 onError={handleError}
@@ -1109,7 +1122,7 @@ export const VegaLiteChart = memo(
                 <FullscreenDialog
                     isOpen={isFullscreen}
                     onClose={() => setIsFullscreen(false)}
-                    title={title || (isDashboard ? 'Dashboard' : 'Chart')}
+                    title={title || (isDashboard ? t('agent.dashboard') : t('agent.chart'))}
                     description={description}
                 >
                     <div className="relative w-full h-full min-h-[calc(100vh-200px)]">
@@ -1118,7 +1131,7 @@ export const VegaLiteChart = memo(
                                 key={loads}
                                 ref={fullscreenFrameRef}
                                 spec={fullscreenSpec}
-                                title={title || 'Chart'}
+                                title={title || t('agent.chart')}
                                 renderer={options?.renderer || 'canvas'}
                                 isDarkMode={isDarkMode}
                                 onError={handleError}

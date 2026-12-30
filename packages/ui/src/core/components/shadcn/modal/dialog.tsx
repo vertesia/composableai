@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 import { createContext, useContext } from 'react';
 import { usePortalContainer } from '../../../hooks/PortalContainerProvider';
-import { isEscapeForContent, isInDialogPopup, useReturnFocus } from '../../libs/dialogBehavior';
+import { isEscapeForContent, isInDialogPopup, leaveEscapeToContent, useReturnFocus } from '../../libs/dialogBehavior';
 import { cn } from '../../libs/utils';
 import { VisuallyHidden } from '../../libs/visuallyHidden';
 import { Button, ButtonSizeProvider } from '../button';
@@ -81,7 +81,7 @@ export function Modal({
                 }}
                 onEscapeKeyDown={(event) => {
                     if ((disableCloseOnClickOutside && noCloseButton) || isEscapeForContent(event)) {
-                        event.preventDefault();
+                        leaveEscapeToContent(event);
                     }
                 }}
                 onInteractOutside={(event) => {

@@ -309,7 +309,7 @@ export function AskUserWidget({
                                                         checked={selected}
                                                         onChange={() => toggleOption(option.id)}
                                                         disabled={isLoading}
-                                                        className="mt-1 size-4 rounded border-border bg-background text-info checked:bg-current focus:ring-info"
+                                                        className="mt-1 size-4 rounded border-input bg-background text-info checked:bg-current focus:ring-info"
                                                     />
                                                     <span className="min-w-0 flex-1">
                                                         <span className="flex items-center gap-2 text-sm font-medium leading-5 text-foreground">
@@ -388,7 +388,7 @@ export function AskUserWidget({
                                         placeholder={resolvedPlaceholder}
                                         disabled={isLoading}
                                         className={cn(
-                                            'min-w-0 flex-1 rounded-md border border-border bg-background/70 px-3 py-2 text-sm text-foreground focus:border-transparent focus:ring-2 focus:ring-ring',
+                                            'min-w-0 flex-1 rounded-md border border-input bg-background/70 px-3 py-2 text-sm text-foreground focus:border-transparent focus:ring-2 focus:ring-ring',
                                             inputClassName,
                                         )}
                                     />
@@ -462,7 +462,7 @@ export function AskUserWidget({
                                                 checked={selectedOptions.has(option.id)}
                                                 onChange={() => toggleOption(option.id)}
                                                 disabled={isLoading}
-                                                className="mt-0.5 w-4 h-4 rounded border-border text-info focus:ring-info bg-background checked:bg-current"
+                                                className="mt-0.5 w-4 h-4 rounded border-input text-info focus:ring-info bg-background checked:bg-current"
                                             />
                                             <div className="flex-1 overflow-hidden">
                                                 <div className="flex items-center gap-2 text-sm font-medium text-foreground wrap-break-word">
@@ -544,7 +544,7 @@ export function AskUserWidget({
                                     onKeyDown={handleKeyDown}
                                     placeholder={resolvedPlaceholder}
                                     disabled={isLoading}
-                                    className={`flex-1 px-3 py-2 text-sm border border-border rounded-md bg-card text-card-foreground focus:ring-2 focus:ring-info focus:border-transparent ${inputClassName || ''}`}
+                                    className={`flex-1 px-3 py-2 text-sm border border-input rounded-md bg-card text-card-foreground focus:ring-2 focus:ring-info focus:border-transparent ${inputClassName || ''}`}
                                 />
                                 <Button
                                     size="sm"

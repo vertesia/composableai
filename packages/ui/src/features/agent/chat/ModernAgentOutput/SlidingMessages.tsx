@@ -1,6 +1,7 @@
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import React from 'react';
-import { ThinkingMessages } from '../WaitingMessages';
+import { THINKING_MESSAGE_KEYS } from '../WaitingMessages';
 import MessageItem from './MessageItem';
 
 interface SlidingMessagesProps {
@@ -33,13 +34,14 @@ function isPermanentMessage(message: AgentMessage): boolean {
 }
 
 export default function SlidingMessages({ messages, isCompleted }: SlidingMessagesProps) {
+    const { t } = useUITranslation();
     const [thinkingMessageIndex, setThinkingMessageIndex] = React.useState(0);
 
     // Rotate thinking messages for the indicator
     React.useEffect(() => {
         if (!isCompleted) {
             const interval = setInterval(() => {
-                setThinkingMessageIndex(() => Math.floor(Math.random() * (ThinkingMessages.length - 1)));
+                setThinkingMessageIndex(() => Math.floor(Math.random() * (THINKING_MESSAGE_KEYS.length - 1)));
             }, 4000);
             return () => clearInterval(interval);
         }
@@ -83,7 +85,9 @@ export default function SlidingMessages({ messages, isCompleted }: SlidingMessag
             {messages.length === 0 && !isCompleted && (
                 <div className="flex items-center justify-center flex-1 text-center py-8">
                     <div className="flex items-center gap-3 bg-info rounded-lg border border-info px-4 py-3">
-                        <div className="text-sm text-info font-medium">{ThinkingMessages[thinkingMessageIndex]}</div>
+                        <div className="text-sm text-info font-medium">
+                            {t(THINKING_MESSAGE_KEYS[thinkingMessageIndex])}
+                        </div>
                     </div>
                 </div>
             )}

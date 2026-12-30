@@ -21,13 +21,13 @@ export function AddToCollectionActionComponent({ action, objectIds }: ActionComp
     const [open, setOpen] = useState(false);
     const [creating, setCreating] = useState(false);
     const [busyId, setBusyId] = useState<string>();
-    const [error, setError] = useState<string>();
+    const [failed, setFailed] = useState(false);
 
     const callback = useCallback(
         (params: ObjectsActionParams) => {
             if (objectIds.length > 0) {
                 setAnchor(params.anchor);
-                setError(undefined);
+                setFailed(false);
                 setOpen(true);
             }
             return Promise.resolve(true);
@@ -47,14 +47,14 @@ export function AddToCollectionActionComponent({ action, objectIds }: ActionComp
     const pick = async (collection: CollectionItem) => {
         if (busyId) return;
         setBusyId(collection.id);
-        setError(undefined);
+        setFailed(false);
         try {
             await client.store.collections.addMembers(collection.id, objectIds);
             added();
             setOpen(false);
         } catch (err: unknown) {
             console.error('Adding objects to the collection failed', err);
-            setError(t('store.actions.addToCollectionFailureDesc'));
+            setFailed(true);
         } finally {
             setBusyId(undefined);
         }
@@ -88,7 +88,7 @@ export function AddToCollectionActionComponent({ action, objectIds }: ActionComp
                     setCreating(true);
                 }}
                 busyId={busyId}
-                error={error}
+                error={failed ? t('store.actions.addToCollectionFailureDesc') : undefined}
             />
             {creating && (
                 <CreateCollectionModal
@@ -101,12 +101,17 @@ export function AddToCollectionActionComponent({ action, objectIds }: ActionComp
     );
 }
 
+// Read when shown, so the texts follow the language.
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const AddToCollectionAction: ObjectsActionSpec = {
     icon: FolderPlus,
     id: 'addToCollection',
-    name: t('store.actions.addToCollection'),
-    description: t('store.actions.addToCollectionDesc'),
+    get name() {
+        return t('store.actions.addToCollection');
+    },
+    get description() {
+        return t('store.actions.addToCollectionDesc');
+    },
     confirm: false,
     component: AddToCollectionActionComponent,
 };

@@ -22,13 +22,8 @@ const CALLOUT_TYPES: Record<string, string> = {
     caution: 'md-callout-destructive',
 };
 
-const CALLOUT_LABELS: Record<string, string> = {
-    note: 'Note',
-    tip: 'Tip',
-    warning: 'Warning',
-    important: 'Important',
-    caution: 'Caution',
-};
+/** The title of a callout, by its type. */
+export type CalloutLabels = Record<string, string>;
 
 interface DirectiveNode {
     type: string;
@@ -44,7 +39,7 @@ interface DirectiveNode {
 /** A plain CSS length or percentage. Anything else could add declarations, such as an image to load. */
 const COLUMN_WIDTH = /^\d+(\.\d+)?(%|[a-z]+)$/i;
 
-export function remarkDirectiveHandler() {
+export function remarkDirectiveHandler({ labels }: { labels: CalloutLabels }) {
     return (tree: RemarkTree, file: { toString(): string }) => {
         visit(tree, (node, index, parent): VisitorResult => {
             if (node.type === 'textDirective') {
@@ -107,7 +102,7 @@ export function remarkDirectiveHandler() {
                     'data-callout-type': name,
                 };
                 // Prepend a title paragraph
-                const label = CALLOUT_LABELS[name];
+                const label = labels[name];
                 if (label && d.children) {
                     const titleNode = {
                         type: 'paragraph',
@@ -132,6 +127,22 @@ export function remarkDirectiveHandler() {
             if (attrs.class) {
                 data.hProperties.className += ` ${attrs.class}`;
             }
+        });
+    };
+}
+
+/** Translates the titles that `remark-github-blockquote-alert` writes in English ("NOTE"), in capitals as it does. */
+export function remarkAlertTitles({ labels, language }: { labels: CalloutLabels; language: string }) {
+    return (tree: RemarkTree) => {
+        visit(tree, 'paragraph', (node) => {
+            const { data, children } = node as unknown as {
+                data?: DirectiveNode['data'];
+                children: { type: string; value?: string }[];
+            };
+            if (data?.hProperties?.className !== 'markdown-alert-title') return;
+            const title = children.find((child) => child.type === 'text');
+            const label = title?.value && labels[title.value.toLowerCase()];
+            if (title && label) title.value = label.toLocaleUpperCase(language);
         });
     };
 }

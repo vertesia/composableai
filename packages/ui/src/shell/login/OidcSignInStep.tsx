@@ -20,17 +20,17 @@ interface OidcSignInStepProps {
 export function OidcSignInStep({ hasError = false }: OidcSignInStepProps) {
     const { t } = useUITranslation();
     const [starting, setStarting] = useState(false);
-    const [error, setError] = useState<string>();
+    const [failure, setFailure] = useState<{ cause: unknown }>();
     const label = Env.oidc?.label || t('auth.oidc.defaultLabel');
 
     const signIn = useCallback(() => {
         setStarting(true);
-        setError(undefined);
+        setFailure(undefined);
         startOidcSignIn({ returnTo: window.location.href }).catch((err: unknown) => {
             setStarting(false);
-            setError(err instanceof Error ? err.message : t('auth.oidc.failed'));
+            setFailure({ cause: err });
         });
-    }, [t]);
+    }, []);
 
     useEffect(() => {
         if (claimOidcAutoStart(hasError)) signIn();
@@ -49,9 +49,9 @@ export function OidcSignInStep({ hasError = false }: OidcSignInStepProps) {
             >
                 {t('auth.continueWithProvider', { provider: label })}
             </SignInStepButton>
-            {error && (
+            {failure && (
                 <p role="alert" className="text-sm text-destructive">
-                    {error}
+                    {failure.cause instanceof Error ? failure.cause.message : t('auth.oidc.failed')}
                 </p>
             )}
         </SignInStepLayout>

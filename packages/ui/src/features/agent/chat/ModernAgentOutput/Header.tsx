@@ -295,7 +295,7 @@ export default function Header({
                         <span className="font-medium">{title}</span>
                     </div>
                     <span className="text-xs text-muted ms-1 flex items-center gap-1.5">
-                        (Agent Run ID: {agentRunId})
+                        {t('agent.agentRunId', { id: agentRunId })}
                         {/* Streaming chunk indicator - gray when idle, purple when receiving */}
                         <span
                             className={cn(
@@ -420,7 +420,7 @@ function MoreDropdown({
                 </Button>
             }
         >
-            <MenuGroup label="Actions">
+            <MenuGroup label={t('agent.menuActions')}>
                 <MenuItem onClick={copyAgentRunId}>
                     <CopyIcon className="size-3.5 text-muted" /> {t('agent.copyAgentRunId')}
                 </MenuItem>

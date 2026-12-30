@@ -24,6 +24,7 @@ const FIELD_PLACEHOLDER: Record<DataTableColumnWidth, string> = {
     person: 'size-6 rounded-full',
     keyword: 'h-4 w-14 rounded-xs',
     count: 'h-4 w-10 rounded-xs',
+    // i18n-ok: class names
     label: 'h-4 w-3/4 rounded-xs',
 };
 
