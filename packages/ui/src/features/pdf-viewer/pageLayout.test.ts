@@ -29,8 +29,10 @@ describe('readPageSizes', () => {
             return { rotate: page === 2 ? 90 : 0, getViewport: () => ({ width: page === 2 ? 800 : 600, height: 400 }) };
         });
         const first = { aspectRatio: 1.5, rotation: 0 };
-        const sizes = await readPageSizes({ numPages: 120, getPage }, first);
-        expect(sizes).toHaveLength(120);
+        const onRead = vi.fn();
+        await readPageSizes({ numPages: 120, getPage }, first, onRead);
+        expect(onRead.mock.calls.map(([read]) => read.length)).toEqual([51, 101, 120]);
+        const [sizes] = onRead.mock.lastCall ?? [];
         expect(sizes.slice(0, 3)).toEqual([first, { aspectRatio: 2, rotation: 90 }, first]);
         expect(getPage.mock.calls.map(([page]) => page)).toEqual(Array.from({ length: 119 }, (_, i) => i + 2));
     });

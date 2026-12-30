@@ -9,6 +9,7 @@ import {
     useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useRef,
     useState,
 } from 'react';
@@ -90,10 +91,6 @@ export function PdfPageSlider({
     const [baseWidth, setBaseWidth] = useState<number | undefined>(undefined);
     const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
     const [rotation, setRotation] = useState<PdfViewRotation>(0);
-    // Where PdfThumbnailList places the pages: none until the PDF has loaded.
-    const [layout, setLayout] = useState<PdfPageLayout | null>(null);
-    // Read by the resize handler, and to find where the view was when the layout changes.
-    const layoutRef = useRef<PdfPageLayout | null>(null);
 
     // Calculate thumbnail width based on zoom level
     const thumbnailWidth = baseWidth ? Math.round((baseWidth * zoom) / 100) : undefined;
@@ -136,31 +133,79 @@ export function PdfPageSlider({
         [compact],
     );
 
-    // Track whether we're programmatically scrolling to avoid feedback loops
-    const isProgrammaticScrollRef = useRef(false);
-    const scrollFrameRef = useRef<number>(undefined);
-    const scrollNow = useCallback((container: HTMLElement, top: number) => {
-        if (scrollFrameRef.current !== undefined) cancelAnimationFrame(scrollFrameRef.current);
-        isProgrammaticScrollRef.current = true;
-        container.scrollTo({ top, behavior: 'instant' });
-        // Reset after a short delay to allow the scroll event to fire
-        scrollFrameRef.current = requestAnimationFrame(() => {
-            isProgrammaticScrollRef.current = false;
-        });
+    // Where PdfThumbnailList places the pages: none until the PDF has loaded.
+    const layoutRef = useRef<PdfPageLayout | null>(null);
+    // Where the view is. Not read from the browser, which moves it by itself when the pages get shorter, and which does
+    // not bring the last page to the top.
+    const topRef = useRef(0);
+    // The scroll position that was set last: a scroll event there does not come from the user
+    const placedTopRef = useRef<number>(undefined);
+    // The page that is selected, or that the user scrolled to and is reported soon
+    const selectedPageRef = useRef(currentPage);
+    // Set while the page that the user scrolled to is not reported yet
+    const reportTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const cancelReport = useCallback(() => {
+        clearTimeout(reportTimerRef.current);
+        reportTimerRef.current = undefined;
     }, []);
-    // For a new layout: the next frame, once the DOM has it. A later scroll replaces it.
-    const scrollNextFrame = useCallback(
-        (container: HTMLElement, top: number) => {
-            if (scrollFrameRef.current !== undefined) cancelAnimationFrame(scrollFrameRef.current);
-            isProgrammaticScrollRef.current = true;
-            scrollFrameRef.current = requestAnimationFrame(() => scrollNow(container, top));
+
+    const scrollToTop = useCallback((top: number) => {
+        topRef.current = Math.max(0, top);
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        if (Math.abs(container.scrollTop - topRef.current) >= 1) {
+            container.scrollTo({ top: topRef.current, behavior: 'instant' });
+        }
+        placedTopRef.current = container.scrollTop;
+    }, []);
+    const scrollToPage = useCallback(
+        (page: number) => {
+            cancelReport();
+            selectedPageRef.current = page;
+            // Before the PDF has loaded, the first layout does it.
+            if (layoutRef.current) scrollToTop(layoutRef.current.topOf(page));
         },
-        [scrollNow],
+        [cancelReport, scrollToTop],
     );
 
-    // Track the page to show once the layout has updated after a zoom, a rotation or a resize (1-indexed, may be
-    // fractional), and how far below the top of the view that point goes (0: at the top)
-    const pendingZoomScrollRef = useRef<{ targetPage: number; offset?: number } | null>(null);
+    // Read by what must not run again for another page or another callback
+    const latestRef = useRef({ currentPage, pageCount, onChange });
+    useLayoutEffect(() => {
+        latestRef.current = { currentPage, pageCount, onChange };
+    });
+
+    // The list calls this once the pages have their new height, before the browser paints them. The selected page does
+    // not leave the view. After a zoom, a rotation or a compact change (fullscreen), it comes to the top. A compact change
+    // gives several layouts: the new padding, then the new width.
+    const viewRef = useRef({ zoom, rotation, compact, baseWidth });
+    const handleLayoutChange = useCallback(
+        (layout: PdfPageLayout) => {
+            const before = layoutRef.current;
+            const view = viewRef.current;
+            layoutRef.current = layout;
+            viewRef.current = { zoom, rotation, compact, baseWidth };
+            const page = selectedPageRef.current;
+            if (!before || view.zoom !== zoom || view.rotation !== rotation || view.compact !== compact) {
+                scrollToTop(layout.topOf(page));
+                return;
+            }
+            const top = topRef.current;
+            const viewHeight = scrollContainerRef.current?.clientHeight ?? 0;
+            // The point that stays in place: the first one in view. When the width of the pages changes, the middle of the
+            // view, unless the page is at the top.
+            const pageTop = before.topOf(page);
+            const pageEnd = pageTop + before.pageHeight(page);
+            const isAtTop = Math.abs(pageTop - top) < 1;
+            const wanted = view.baseWidth !== baseWidth && !isAtTop ? top + viewHeight / 2 : top;
+            // Moved to the page, when it is in view. Far into a high page, the selected one can be the next, below the view.
+            const isInView = pageTop < top + viewHeight && pageEnd > top;
+            const point = isInView ? Math.max(pageTop, Math.min(wanted, pageEnd)) : wanted;
+            const pointPage = isInView ? page : Math.floor(before.pageAt(point));
+            const part = (point - before.topOf(pointPage)) / (before.pageHeight(pointPage) || 1);
+            scrollToTop(layout.topOf(pointPage) + part * layout.pageHeight(pointPage) - (point - top));
+        },
+        [zoom, rotation, compact, baseWidth, scrollToTop],
+    );
 
     // Single ResizeObserver at parent level to measure thumbnail width
     // Debounced to avoid excessive re-renders during resize
@@ -179,24 +224,11 @@ export function PdfPageSlider({
         const updateWidth = () => {
             const newWidth = getAvailableWidth();
             if (newWidth <= 0) return;
-
-            // Keep the point in the middle of the view in the middle: scroll only once the pages have their new height,
-            // as zoom does. Scrolling right away would land on the old layout, before React commits the new heights.
-            // Before the pages are laid out there is no position to keep, and the first scroll goes to the current page.
-            if (layoutRef.current && newWidth !== measuredWidth) {
-                const offset = container.clientHeight / 2;
-                pendingZoomScrollRef.current = {
-                    targetPage: layoutRef.current.pageAt(container.scrollTop + offset),
-                    offset,
-                };
-                isProgrammaticScrollRef.current = true;
-            }
-            measuredWidth = newWidth;
             setBaseWidth(newWidth);
         };
 
         // Initial width update
-        let measuredWidth = getAvailableWidth();
+        const measuredWidth = getAvailableWidth();
         if (measuredWidth > 0) setBaseWidth(measuredWidth);
 
         const handleResize = () => {
@@ -214,118 +246,56 @@ export function PdfPageSlider({
         };
     }, [compact]);
 
-    // When the zoom or the rotation changes, mark that we need to scroll after the layout updates
-    const prevViewRef = useRef({ zoom, rotation });
-    useEffect(() => {
-        if (prevViewRef.current.zoom !== zoom || prevViewRef.current.rotation !== rotation) {
-            prevViewRef.current = { zoom, rotation };
-            // Mark that we need to scroll to current page after the layout updates
-            pendingZoomScrollRef.current = { targetPage: currentPage };
-            isProgrammaticScrollRef.current = true;
-        }
-    }, [zoom, rotation, currentPage]);
-
-    // Entering or leaving compact mode (fullscreen) changes the item height twice: once for the new padding, then once
-    // for the new width. Keep the current page at the top through every step, until the user scrolls or navigates.
-    const pinnedPageRef = useRef<number | null>(null);
-    const prevCompactRef = useRef(compact);
-    useEffect(() => {
-        if (prevCompactRef.current !== compact) {
-            prevCompactRef.current = compact;
-            pinnedPageRef.current = currentPage;
-            isProgrammaticScrollRef.current = true;
-        }
-    }, [compact, currentPage]);
-
-    // When the layout changes (after zoom, rotation, resize or a compact change, or once every page is measured), perform
-    // the pending scroll, or keep the view where it was
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        const previous = layoutRef.current;
-        layoutRef.current = layout;
-        if (!container || !layout || !previous || layout === previous) return;
-
-        const pinnedPage = pinnedPageRef.current;
-        const pendingScroll = pendingZoomScrollRef.current;
-        pendingZoomScrollRef.current = null;
-        if (pinnedPage !== null) {
-            scrollNextFrame(container, layout.topOf(pinnedPage));
-        } else if (pendingScroll) {
-            const top = layout.topOf(pendingScroll.targetPage) - (pendingScroll.offset ?? 0);
-            scrollNextFrame(container, Math.max(0, top));
-        } else if (container.scrollTop > 0) {
-            scrollNextFrame(container, layout.topOf(previous.pageAt(container.scrollTop)));
-        }
-    }, [layout, scrollNextFrame]);
-
     const pressedAt = useRef({ x: 0, y: 0 });
 
-    // Track if we've done the initial scroll on mount
-    const hasInitialScrolledRef = useRef(false);
-
-    // Initial scroll to current page when component mounts and the layout becomes available
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container || !layout || hasInitialScrolledRef.current) return;
-
-        hasInitialScrolledRef.current = true;
-        // Only do initial scroll if not on page 1
-        if (currentPage > 1) scrollNow(container, layout.topOf(currentPage));
-    }, [layout, currentPage, scrollNow]);
-
-    // Jump to current page when it changes (user navigation)
-    // Use a ref to track the previous page to avoid scrolling on resize
+    // Jump to current page when it changes (user navigation), and not when a scroll or a click in the view chose it
     const prevPageRef = useRef(currentPage);
     useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container || !layout) return;
-
-        // Only scroll if the page actually changed (user navigation)
-        if (prevPageRef.current !== currentPage) {
-            prevPageRef.current = currentPage;
-            pinnedPageRef.current = null;
-
-            // Calculated from the layout: more reliable than DOM queries since virtualization uses spacers
-            scrollNow(container, layout.topOf(currentPage));
-        }
-    }, [currentPage, layout, scrollNow]);
+        if (prevPageRef.current === currentPage) return;
+        prevPageRef.current = currentPage;
+        scrollToPage(currentPage);
+    }, [currentPage, scrollToPage]);
 
     // Update current page based on scroll position
     useEffect(() => {
         const container = scrollContainerRef.current;
-        if (!container || !layout) return;
+        if (!container) return;
 
-        let scrollDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+        const reportPage = () => {
+            reportTimerRef.current = undefined;
+            const { currentPage, onChange } = latestRef.current;
+            const page = selectedPageRef.current;
+            if (page !== currentPage) {
+                prevPageRef.current = page;
+                // Rendered right away: were the next page reported first, the effect above would take the late
+                // render of this one for a choice of the user, and move the view back to it.
+                flushSync(() => onChange(page));
+            }
+        };
 
         const handleScroll = () => {
-            // Skip if this is a programmatic scroll
-            if (isProgrammaticScrollRef.current) return;
-            pinnedPageRef.current = null;
+            const placedTop = placedTopRef.current;
+            if (!layoutRef.current) return;
+            if (placedTop !== undefined && Math.abs(container.scrollTop - placedTop) < 1) return;
+            placedTopRef.current = undefined;
 
-            // Debounce scroll updates
-            if (scrollDebounceTimer) clearTimeout(scrollDebounceTimer);
-            scrollDebounceTimer = setTimeout(() => {
-                // The page whose top is the nearest, from the layout: virtualization uses spacers, so the DOM lacks pages
-                const calculatedPage = Math.round(layout.pageAt(container.scrollTop));
+            topRef.current = container.scrollTop;
+            // The page whose top is the nearest, from the layout: virtualization uses spacers, so the DOM lacks pages
+            const nearest = Math.round(layoutRef.current.pageAt(container.scrollTop));
+            selectedPageRef.current = Math.max(1, Math.min(nearest, latestRef.current.pageCount));
 
-                // Clamp to valid range and update if different
-                const clampedPage = Math.max(1, Math.min(calculatedPage, pageCount));
-                if (clampedPage !== currentPage) {
-                    prevPageRef.current = clampedPage;
-                    // Rendered right away: were the next page reported first, the effect above would take the late
-                    // render of this one for a choice of the user, and move the view back to it.
-                    flushSync(() => onChange(clampedPage));
-                }
-            }, 50);
+            // Debounce page updates
+            clearTimeout(reportTimerRef.current);
+            reportTimerRef.current = setTimeout(reportPage, 50);
         };
 
         container.addEventListener('scroll', handleScroll, { passive: true });
 
         return () => {
-            if (scrollDebounceTimer) clearTimeout(scrollDebounceTimer);
+            cancelReport();
             container.removeEventListener('scroll', handleScroll);
         };
-    }, [layout, pageCount, currentPage, onChange]);
+    }, [cancelReport]);
 
     const goPrev = () => {
         if (currentPage > 1) {
@@ -340,7 +310,7 @@ export function PdfPageSlider({
 
     return (
         <div ref={ref} className={clsx('flex flex-col items-stretch', compact ? 'gap-y-1' : 'gap-y-2', className)}>
-            <div className={clsx('flex items-center px-2', compact ? 'h-7' : 'h-9')}>
+            <div className={clsx('flex flex-wrap items-center px-2', compact ? 'min-h-7' : 'min-h-9')}>
                 <div className="flex flex-1 items-center gap-x-1">
                     <ZoomControls
                         zoom={zoom}
@@ -384,7 +354,7 @@ export function PdfPageSlider({
                     onPageCountChange={onPageCountChange}
                     onLoadError={onLoadError}
                     scrollContainerRef={scrollContainerRef}
-                    onLayoutChange={setLayout}
+                    onLayoutChange={handleLayoutChange}
                     calculateItemHeight={calculateItemHeight}
                     rotation={rotation}
                     renderThumbnail={({ pageNumber, isSelected, pageElement, pageHeight, onSelect }) => (
@@ -416,8 +386,7 @@ export function PdfPageSlider({
                                     onClick={(event) => {
                                         onSelect();
                                         // The page comes to the top, also when it is the current one.
-                                        const container = scrollContainerRef.current;
-                                        if (container && layout) scrollNow(container, layout.topOf(pageNumber));
+                                        scrollToPage(pageNumber);
                                         event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
                                     }}
                                 >
@@ -441,10 +410,10 @@ export function PdfPageSlider({
                                     const distance = Math.hypot(event.clientX - x, event.clientY - y);
                                     if (distance > MAX_CLICK_DISTANCE) return;
                                     // The page is in view: it stays there, for a second click that selects a word.
-                                    if (layout) {
-                                        prevPageRef.current = pageNumber;
-                                        pinnedPageRef.current = null;
-                                    }
+                                    prevPageRef.current = pageNumber;
+                                    cancelReport();
+                                    selectedPageRef.current = pageNumber;
+                                    topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
                                     onSelect();
                                 }}
                             >

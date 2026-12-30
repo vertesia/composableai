@@ -70,14 +70,19 @@ export async function readPageSize(pdf: PdfDocument, page: number): Promise<PdfP
     return { aspectRatio: width / height, rotation: loaded.rotate };
 }
 
-/** The size of every page. A page that cannot be read gets the size of the first one. */
-export async function readPageSizes(pdf: PdfDocument, first: PdfPageSize): Promise<PdfPageSize[]> {
+/** Reads the size of every page. A page that cannot be read gets the size of the first one. */
+export async function readPageSizes(
+    pdf: PdfDocument,
+    first: PdfPageSize,
+    /** Called as they come, with the sizes from the first page on. */
+    onRead: (sizes: PdfPageSize[]) => void,
+): Promise<void> {
     const sizes = [first];
     while (sizes.length < pdf.numPages) {
         const start = sizes.length + 1;
         const count = Math.min(PAGES_PER_READ, pdf.numPages - sizes.length);
         const read = Array.from({ length: count }, (_, i) => readPageSize(pdf, start + i).catch(() => first));
         sizes.push(...(await Promise.all(read)));
+        onRead([...sizes]);
     }
-    return sizes;
 }

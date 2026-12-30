@@ -54,12 +54,14 @@ export function keepPageTargetInView(root: HTMLElement, { page, selector, onPlac
                 const top = nearest.element.getBoundingClientRect().top - pages.getBoundingClientRect().top;
                 pages.scrollTop += top + (page - 1 - nearest.index) * nearest.element.offsetHeight;
             }
-        } else if (scroller) {
-            if (isPlaced(target, scroller, pageOnly)) {
+        } else {
+            // Without anything to scroll, every page is in view.
+            if (!scroller || isPlaced(target, scroller, pageOnly)) {
                 // Shown once the page itself is drawn, not its placeholder.
                 const drawn = !!(pageOnly ? target : target.closest('[data-page-index]'))?.querySelector('canvas');
                 if (drawn) onPlaced?.();
-                stable += 1;
+                // While the list still reads the sizes of the pages, those above the target can grow and push it away.
+                stable = root.querySelector('[data-reading-pages]') ? 0 : stable + 1;
                 if (drawn && stable >= STABLE_CHECKS) return;
             } else {
                 stable = 0;

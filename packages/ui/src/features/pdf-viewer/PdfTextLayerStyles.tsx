@@ -3,9 +3,10 @@
  * this package: an app that imports only some of them would show the text of each page twice.
  *
  * Copyright 2014 Mozilla Foundation, licensed under the Apache License, Version 2.0
- * (http://www.apache.org/licenses/LICENSE-2.0). Changed: only the rules that are used here, without the search highlights,
- * and tagged content is not `display: contents`. The structure of the page (headings, tables) takes its text from it by
- * `aria-owns`, which Chrome ignores for an element without a box.
+ * (http://www.apache.org/licenses/LICENSE-2.0). Changed: only the rules that are used here, without the search highlights.
+ * The layer starts at the left also where the interface is written from right to left: it has its own size, which can be
+ * wider than a page that is turned. Tagged content is not `display: contents`: the structure of the page (headings,
+ * tables) takes its text from it by `aria-owns`, which Chrome ignores for an element without a box.
  */
 const PDF_TEXT_LAYER_CSS = `
 :root { --react-pdf-text-layer: 1; }
@@ -16,7 +17,7 @@ const PDF_TEXT_LAYER_CSS = `
     color-scheme: only light;
     position: absolute;
     text-align: initial;
-    inset: 0;
+    inset: 0 auto auto 0;
     overflow: clip;
     opacity: 1;
     line-height: 1;
