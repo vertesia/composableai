@@ -1632,6 +1632,7 @@
     "facets.feedback": "Feedback",
     "facets.filterByType": "Filter by Type",
     "facets.finishReason": "Finish Reason",
+    "facets.finishReasonNone": "none",
     "facets.hasReportedErrors": "Has Reported Errors",
     "facets.initiatedBy": "Initiated By",
     "facets.interactions": "Interactions",

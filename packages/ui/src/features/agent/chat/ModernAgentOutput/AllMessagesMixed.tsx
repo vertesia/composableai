@@ -84,6 +84,7 @@ import {
     getRequestInputDisplayText,
     getRequestInputFields,
     getRequestInputMessageKey,
+    getRequestInputUx,
     getResolvedToolApprovalKeys,
     getToolApprovalResponseMetadata,
     hasRequestInputUx,
@@ -641,7 +642,7 @@ const SummaryMessage = React.memo(function SummaryMessage({
     }
 
     if (hasRequestInputUx(message)) {
-        const uxConfig = message.details.ux ?? {};
+        const uxConfig = getRequestInputUx(message, t);
         const form = requestInputFormFor(
             message,
             onSendMessage &&
@@ -2253,7 +2254,7 @@ const SummaryActivityRow = React.memo(function SummaryActivityRow({
                             {requestInputMessages.length > 0 ? (
                                 <div className="mt-3 space-y-3">
                                     {requestInputMessages.map((message) => {
-                                        const uxConfig = message.details.ux ?? {};
+                                        const uxConfig = getRequestInputUx(message, t);
                                         const hasSelectableOptions =
                                             isAskUserOptions(uxConfig.options) && uxConfig.options.length > 0;
                                         return (

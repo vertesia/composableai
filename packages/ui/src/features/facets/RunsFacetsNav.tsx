@@ -141,7 +141,7 @@ export function useRunsFilterGroups(facets: RunsFacetsNavProps['facets']): Filte
             buckets: processedFinishReason,
             name: 'finish_reason',
             placeholder: t('facets.finishReason'),
-            valueText: (reason) => (reason === 'none' ? t('facets.value.none') : reason),
+            valueText: (reason) => (reason === 'none' ? t('facets.finishReasonNone') : reason),
         });
         customFilterGroups.push(finishReasonFilterGroup);
     }

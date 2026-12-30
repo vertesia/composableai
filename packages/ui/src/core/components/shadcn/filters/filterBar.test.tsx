@@ -102,7 +102,48 @@ describe('the search in the values of a filter', () => {
     });
 });
 
+describe('the count of a value', () => {
+    it('is not searched', async () => {
+        const user = userEvent.setup();
+        const options = [
+            { value: 'failed', label: 'failed (12)' },
+            { value: 'phase 1', label: 'phase 1 (3)' },
+        ];
+        renderWithProviders(<Harness filterGroups={[{ name: 'status', type: 'select', options }]} />);
+        await user.click(screen.getByRole('combobox'));
+        await user.click(await screen.findByRole('option'));
+        await user.keyboard('1');
+        await waitFor(() =>
+            expect(screen.getAllByRole('option').map(({ textContent }) => textContent)).toEqual(['phase 1 (3)']),
+        );
+    });
+});
+
 describe('FilterBar chips', () => {
+    it('finds another value by its shown name or its own', async () => {
+        const user = userEvent.setup();
+        const options = [
+            { value: 'programmatic', label: 'programmatisch (3)' },
+            { value: 'supervised', label: 'überwacht (1)' },
+        ];
+        renderWithProviders(
+            <Harness
+                filterGroups={[{ name: 'mode', type: 'select', multiple: true, options }]}
+                initial={[{ name: 'mode', type: 'select', multiple: true, value: [options[0]] }]}
+            />,
+        );
+        await user.click(screen.getByRole('button', { name: 'programmatisch' }));
+        const shown = () => screen.queryAllByRole('option').map(({ textContent }) => textContent);
+        const search = await screen.findByRole('combobox', { expanded: true });
+        await user.type(search, 'supervised');
+        await waitFor(() => expect(shown()).toEqual(['überwacht (1)']));
+        await user.clear(search);
+        await user.type(search, 'überw');
+        await waitFor(() => expect(shown()).toEqual(['überwacht (1)']));
+        await user.type(search, 'zzz');
+        expect(await screen.findByText('No results found.')).toBeTruthy();
+    });
+
     it('renders the value chip as a real button and names the remove button', async () => {
         renderWithProviders(
             <Harness

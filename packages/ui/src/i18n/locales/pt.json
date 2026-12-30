@@ -808,6 +808,7 @@
     "facets.feedback": "Feedback",
     "facets.filterByType": "Filtrar por tipo",
     "facets.finishReason": "Motivo de término",
+    "facets.finishReasonNone": "nenhum",
     "facets.hasReportedErrors": "Relatou erros",
     "facets.initiatedBy": "Iniciado por",
     "facets.interactions": "Interações",

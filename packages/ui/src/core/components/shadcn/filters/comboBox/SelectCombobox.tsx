@@ -13,7 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '../../popover';
 import { AnimateChangeInHeight } from '../animateChangeInHeight';
 import { DynamicLabel } from '../DynamicLabel';
-import { HIDE_FACET_COUNT, withoutFacetCount } from '../filterLabel';
+import { HIDE_FACET_COUNT, matchesOption, withoutFacetCount } from '../filterLabel';
 import type { FilterGroupOption, FilterOption } from '../types';
 
 export const SelectionCombobox = ({
@@ -34,14 +34,17 @@ export const SelectionCombobox = ({
     const [open, setOpen] = useState(false);
     const [commandInput, setCommandInput] = useState('');
     const commandInputRef = useRef<HTMLInputElement>(null);
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     // Named from the options, which follow the language: the filter keeps the name of the moment it was chosen.
     const filterValues = storedValues.map(
         (stored) => options.find((option) => option.value === stored.value && option.label) ?? stored,
     );
+    const isFound = (option: FilterGroupOption) => matchesOption(option, commandInput, i18n.language);
     const nonSelectedFilterValues = options?.filter(
-        (option) => !filterValues.some((filter) => filter.value === option.value),
+        (option) => !filterValues.some((filter) => filter.value === option.value) && isFound(option),
     );
+    // The name that a renderer writes is not known here.
+    const shownValues = labelRenderer ? filterValues : filterValues.filter(isFound);
 
     return (
         <Popover
@@ -77,7 +80,7 @@ export const SelectionCombobox = ({
             </PopoverTrigger>
             <PopoverContent className="w-[300px] p-0">
                 <AnimateChangeInHeight>
-                    <Command>
+                    <Command shouldFilter={false}>
                         <CommandInput
                             placeholder={filterType}
                             className="h-9"
@@ -90,7 +93,7 @@ export const SelectionCombobox = ({
                         <CommandList>
                             <CommandEmpty>{t('filter.noResultsFound')}</CommandEmpty>
                             <CommandGroup>
-                                {filterValues.map((value) => {
+                                {shownValues.map((value) => {
                                     return (
                                         <CommandItem
                                             key={value.value}
@@ -117,44 +120,38 @@ export const SelectionCombobox = ({
                                 <>
                                     <CommandSeparator />
                                     <CommandGroup>
-                                        {nonSelectedFilterValues
-                                            .filter((option) =>
-                                                String(option.label || option.value)
-                                                    .toLowerCase()
-                                                    .includes(commandInput.toLowerCase()),
-                                            )
-                                            .map((filter: FilterGroupOption) => (
-                                                <CommandItem
-                                                    className="group flex gap-2 items-center"
-                                                    key={filter.value}
-                                                    value={String(filter.label || filter.value)}
-                                                    onSelect={() => {
-                                                        const next = {
-                                                            value: filter.value,
-                                                            label: filter.label,
-                                                        };
-                                                        setFilterValues(multiple ? [...filterValues, next] : [next]);
-                                                        setTimeout(() => {
-                                                            setCommandInput('');
-                                                        }, 200);
-                                                        setOpen(false);
-                                                    }}
-                                                >
-                                                    {multiple && (
-                                                        <Checkbox
-                                                            checked={false}
-                                                            className="opacity-0 group-data-[selected=true]:opacity-100"
-                                                        />
-                                                    )}
-                                                    <span className="text-muted">
-                                                        <DynamicLabel
-                                                            value={filter.value || ''}
-                                                            labelRenderer={filter.labelRenderer || labelRenderer}
-                                                            fallbackLabel={filter.label}
-                                                        />
-                                                    </span>
-                                                </CommandItem>
-                                            ))}
+                                        {nonSelectedFilterValues.map((filter: FilterGroupOption) => (
+                                            <CommandItem
+                                                className="group flex gap-2 items-center"
+                                                key={filter.value}
+                                                value={String(filter.label || filter.value)}
+                                                onSelect={() => {
+                                                    const next = {
+                                                        value: filter.value,
+                                                        label: filter.label,
+                                                    };
+                                                    setFilterValues(multiple ? [...filterValues, next] : [next]);
+                                                    setTimeout(() => {
+                                                        setCommandInput('');
+                                                    }, 200);
+                                                    setOpen(false);
+                                                }}
+                                            >
+                                                {multiple && (
+                                                    <Checkbox
+                                                        checked={false}
+                                                        className="opacity-0 group-data-[selected=true]:opacity-100"
+                                                    />
+                                                )}
+                                                <span className="text-muted">
+                                                    <DynamicLabel
+                                                        value={filter.value || ''}
+                                                        labelRenderer={filter.labelRenderer || labelRenderer}
+                                                        fallbackLabel={filter.label}
+                                                    />
+                                                </span>
+                                            </CommandItem>
+                                        ))}
                                     </CommandGroup>
                                 </>
                             )}

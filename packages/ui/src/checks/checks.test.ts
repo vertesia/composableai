@@ -20,6 +20,11 @@ describe('findHardCodedText', () => {
         ['an attribute that is read out', '<button aria-label="Close" />', ['Close']],
         ['both sides of a choice', "<p>{busy ? 'Saving' : 'Save'}</p>", ['Saving', 'Save']],
         ['a default', "<Input placeholder={hint ?? 'Your name'} />", ['Your name']],
+        [
+            'the default of a property',
+            "function Page({ title = 'Not found', actionLabel = 'Go back', size = 'Large' }) {}",
+            ['Not found', 'Go back'],
+        ],
         ['a text with a value', '<p>{`Hello ${name}`}</p>', ['Hello']],
         ['a text of a component', '<DropZone message="Drop files" buttonLabel="Select" />', ['Drop files', 'Select']],
         ['the options of a message', "toast({ title: 'Saved', status: 'success' })", ['Saved']],

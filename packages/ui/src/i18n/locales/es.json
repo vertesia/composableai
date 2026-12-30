@@ -808,6 +808,7 @@
     "facets.feedback": "Comentarios",
     "facets.filterByType": "Filtrar por tipo",
     "facets.finishReason": "Motivo de finalización",
+    "facets.finishReasonNone": "ninguno",
     "facets.hasReportedErrors": "Ha notificado errores",
     "facets.initiatedBy": "Iniciado por",
     "facets.interactions": "Interacciones",

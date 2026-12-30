@@ -1,4 +1,5 @@
 import { type LocaleFormat, withRegion } from '@vertesia/ui/i18n';
+import type { FilterGroupOption } from './types';
 
 /**
  * Leaves out the count a facet's label renderer writes (marked `data-facet-count`): a button or a chip says the
@@ -22,4 +23,15 @@ export function fullDate({ language, formatDate }: LocaleFormat, date: Date): st
 /** A facet value's label as a button or a chip writes it: without the count of the facet ("completed (12)" → "completed"). */
 export function withoutFacetCount<T>(label: T): T | string {
     return typeof label === 'string' ? label.replace(/\(\d+\)$/, '').trim() : label;
+}
+
+/**
+ * Whether a search finds the option, by its value or by its shown name. The small letters are also those of the
+ * language: in Turkish, "İ" gives "i", and "I" gives "ı".
+ */
+export function matchesOption({ value, label }: FilterGroupOption, search: string, language: string): boolean {
+    const lowerCases = [(text: string) => text.toLowerCase(), (text: string) => text.toLocaleLowerCase(language)];
+    return [value, withoutFacetCount(label)].some(
+        (text) => typeof text === 'string' && lowerCases.some((lower) => lower(text).includes(lower(search))),
+    );
 }

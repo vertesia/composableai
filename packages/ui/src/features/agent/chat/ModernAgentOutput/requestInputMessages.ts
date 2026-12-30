@@ -10,6 +10,7 @@ import {
     type StructuredResponse,
 } from '@vertesia/common';
 import type { useUITranslation } from '@vertesia/ui/i18n';
+import { isAskUserOptions } from '../AskUserWidget.js';
 import { isUnsentMessage } from '../runFailure.js';
 import { getWorkstreamId } from './utils';
 
@@ -419,10 +420,10 @@ const TOOL_APPROVAL_OPTION_DECISIONS = new Set(['allow_once', 'allow_for_run', '
  */
 export function getRequestInputUx(message: RequestInputMessageWithUx, t: Translate): AskUserUxConfig {
     const ux = message.details.ux ?? {};
-    if (!isToolApprovalRequestInput(message)) return ux;
+    if (!isToolApprovalRequestInput(message) || !isAskUserOptions(ux.options)) return ux;
     return {
         ...ux,
-        options: ux.options?.map((option) =>
+        options: ux.options.map((option) =>
             TOOL_APPROVAL_OPTION_DECISIONS.has(option.id)
                 ? {
                       ...option,

@@ -73,6 +73,9 @@ function stringNodes(node: SyntaxNode | null | undefined): SyntaxNode[] {
             return [...stringNodes(node.consequent), ...stringNodes(node.alternate)];
         case 'LogicalExpression':
             return [...(node.operator === '&&' ? [] : stringNodes(node.left)), ...stringNodes(node.right)];
+        // The default of a property: `({ title = 'a' })`.
+        case 'AssignmentPattern':
+            return stringNodes(node.right);
         case 'JSXExpressionContainer':
         case 'ParenthesizedExpression':
         case 'TSAsExpression':
@@ -104,7 +107,8 @@ function propertyName(node: SyntaxNode): string | undefined {
 
 function isTextProperty(node: SyntaxNode): boolean {
     const name = propertyName(node) ?? '';
-    return TEXT_PROPERTIES.has(name) || (node.type === 'JSXAttribute' && TEXT_ATTRIBUTE.test(name));
+    const isComponentText = node.type === 'JSXAttribute' || node.value?.type === 'AssignmentPattern';
+    return TEXT_PROPERTIES.has(name) || (isComponentText && TEXT_ATTRIBUTE.test(name));
 }
 
 function isUntranslatedElement(node: SyntaxNode): boolean {

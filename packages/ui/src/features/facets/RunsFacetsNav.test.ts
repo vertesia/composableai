@@ -66,7 +66,7 @@ describe('useRunsFilterGroups', () => {
         try {
             await act(() => i18nInstance.changeLanguage('de'));
             const group = result.current.find(({ name }) => name === 'finish_reason');
-            expect(group?.options).toEqual([{ label: 'keine (4)', value: 'none' }]);
+            expect(group?.options).toEqual([{ label: 'keiner (4)', value: 'none' }]);
         } finally {
             await act(() => i18nInstance.changeLanguage('en'));
         }

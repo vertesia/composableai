@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Button } from '../../button';
 import { CommandItem } from '../../command';
 import { DynamicLabel } from '../DynamicLabel';
+import { matchesOption } from '../filterLabel';
 import type { Filter, FilterGroup, FilterGroupOption, FilterOption } from '../types';
 
 interface SelectFilterProps {
@@ -43,17 +44,7 @@ export default function SelectFilter({
             return results;
         }
 
-        // By the rules of the language too: in Turkish, the small letter of "İ" is "i", and that of "I" is "ı".
-        const lowerCases = [
-            (text: string) => text.toLowerCase(),
-            (text: string) => text.toLocaleLowerCase(i18n.language),
-        ];
-        return filteredOptions.filter((option) =>
-            [option.value, option.label].some(
-                (text) =>
-                    typeof text === 'string' && lowerCases.some((lower) => lower(text).includes(lower(commandInput))),
-            ),
-        );
+        return filteredOptions.filter((option) => matchesOption(option, commandInput, i18n.language));
     };
 
     if (!selectedView) {
