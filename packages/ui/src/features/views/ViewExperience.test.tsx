@@ -102,11 +102,12 @@ describe('ViewExperience', () => {
         );
 
         expect(await screen.findByText('Renewal Agreement')).not.toBeNull();
-        expect(document.querySelector('main')?.className).toContain('lg:order-1');
-        expect(document.querySelector('aside')?.className).toContain('lg:order-2');
-        expect(document.querySelector('main')?.parentElement?.className).toContain(
-            'lg:grid-cols-[minmax(0,1fr)_18rem]',
-        );
+        const navigation = document.querySelector('aside');
+        expect(navigation?.nextElementSibling?.className).toContain('lg:order-1');
+        expect(navigation?.className).toContain('lg:order-2');
+        // The app around the view has the main landmark.
+        expect(document.querySelector('main')).toBeNull();
+        expect(navigation?.parentElement?.className).toContain('lg:grid-cols-[minmax(0,1fr)_18rem]');
     });
 
     it('uses an app-provided resolver for content thumbnails', async () => {

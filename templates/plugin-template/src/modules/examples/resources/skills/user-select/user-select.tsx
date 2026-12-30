@@ -136,7 +136,7 @@ export default function UserSelectWidget(props: UserSelectWidgetProps) {
                             disabled={submitted}
                             aria-pressed={isSelected}
                             className={`
-                                relative border rounded-lg p-3 transition-all w-full text-left bg-transparent
+                                relative border rounded-lg p-3 transition-all w-full text-start bg-transparent
                                 ${
                                     submitted
                                         ? 'cursor-default'

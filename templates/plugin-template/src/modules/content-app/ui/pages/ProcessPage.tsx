@@ -1,11 +1,15 @@
 import { Button, Spinner } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { GitBranch, Play } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { usePageTitle } from '../../../../ui/usePageTitle';
 import { GUIDE_REVIEW_PROCESS, GUIDE_TYPE, SEED_MARKER } from '../constants';
 import type { GuideObject } from './content-types';
 
 export function ProcessPage() {
+    const { t } = useUITranslation();
+    usePageTitle(t('content.process.title'));
     const { client } = useUserSession();
     const [guides, setGuides] = useState<GuideObject[]>([]);
     const [selectedGuideId, setSelectedGuideId] = useState('');
@@ -67,17 +71,16 @@ export function ProcessPage() {
     };
 
     return (
-        <main className="p-6">
+        <div className="p-6">
             <section className="max-w-3xl space-y-4">
                 <div className="flex items-center gap-2 text-sm text-muted">
                     <GitBranch className="size-4" />
-                    Packaged process
+                    {t('content.process.packaged')}
                 </div>
                 <div>
-                    <h1 className="text-xl font-semibold">Guide Review Process</h1>
+                    <h1 className="text-xl font-semibold">{t('content.process.title')}</h1>
                     <p className="text-sm text-muted">
-                        Starts {GUIDE_REVIEW_PROCESS}, which runs two packaged interactions and then waits on a human
-                        task.
+                        {t('content.process.description', { process: GUIDE_REVIEW_PROCESS })}
                     </p>
                 </div>
 
@@ -89,7 +92,7 @@ export function ProcessPage() {
                     ) : (
                         <div className="space-y-4">
                             <label className="block text-sm">
-                                <span className="mb-1 block font-medium">Guide</span>
+                                <span className="mb-1 block font-medium">{t('content.process.guide')}</span>
                                 <select
                                     className="w-full rounded-md border border-border bg-background px-3 py-2"
                                     value={selectedGuideId}
@@ -105,18 +108,22 @@ export function ProcessPage() {
                             {selectedGuide && <p className="text-sm text-muted">{selectedGuide.properties.summary}</p>}
                             <Button onClick={() => void startProcess()} disabled={!selectedGuide || isStarting}>
                                 <Play className="me-2 size-4" />
-                                Start review
+                                {t('content.process.start')}
                             </Button>
                         </div>
                     )}
-                    {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+                    {error && (
+                        <p role="alert" className="mt-4 text-sm text-destructive">
+                            {error}
+                        </p>
+                    )}
                     {startedRunId && (
-                        <p className="mt-4 rounded-md border border-success p-3 text-sm text-success">
-                            Process run started: {startedRunId}
+                        <p role="status" className="mt-4 rounded-md border border-success p-3 text-sm text-success">
+                            {t('content.process.started', { id: startedRunId })}
                         </p>
                     )}
                 </div>
             </section>
-        </main>
+        </div>
     );
 }

@@ -1,6 +1,6 @@
 import { DirectionProvider } from '@radix-ui/react-direction';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { isRTL, LANGUAGE_STORAGE_KEY, resolveLanguage, type SupportedLanguage } from './rtl.js';
+import { isRTL, LANGUAGE_STORAGE_KEY, resolveLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from './rtl.js';
 
 type LanguageProviderProps = {
     children: React.ReactNode;
@@ -10,13 +10,20 @@ type LanguageProviderProps = {
      * user's own language is still tracked, and exposed as `preferredLanguage`.
      */
     language?: SupportedLanguage;
+    /**
+     * The languages this app is translated into: all of them by default. The app renders in one of these, wherever the
+     * user's language comes from, and `LanguageSwitcher` offers no other.
+     */
+    languages?: readonly SupportedLanguage[];
     storageKey?: string;
 };
 
 type LanguageProviderState = {
     /** The language the app renders in. */
     language: SupportedLanguage;
-    /** The user's own language (saved choice, then browser); equals `language` unless pinned. */
+    /** The languages the user can choose from: a single one when it is pinned. */
+    languages: readonly SupportedLanguage[];
+    /** The user's own language (saved choice, then browser), which the app may not offer. */
     preferredLanguage: SupportedLanguage;
     setLanguage: (language: SupportedLanguage, options?: { persist?: boolean }) => void;
     isRTL: boolean;
@@ -24,6 +31,7 @@ type LanguageProviderState = {
 
 const initialState: LanguageProviderState = {
     language: 'en',
+    languages: SUPPORTED_LANGUAGES,
     preferredLanguage: 'en',
     setLanguage: () => null,
     isRTL: false,
@@ -46,13 +54,19 @@ export function LanguageProvider({
     children,
     defaultLanguage = 'en',
     language: pinnedLanguage,
+    languages: configuredLanguages,
     storageKey = LANGUAGE_STORAGE_KEY,
     ...props
 }: LanguageProviderProps) {
     const [preferredLanguage, setLanguageState] = useState<SupportedLanguage>(() =>
         readInitialLanguage(storageKey, defaultLanguage),
     );
-    const language = pinnedLanguage ?? preferredLanguage;
+    const offeredLanguages = configuredLanguages?.length ? configuredLanguages : SUPPORTED_LANGUAGES;
+    const language = pinnedLanguage ?? resolveLanguage(preferredLanguage, offeredLanguages);
+    const languages = useMemo(
+        () => (pinnedLanguage ? [pinnedLanguage] : offeredLanguages),
+        [pinnedLanguage, offeredLanguages],
+    );
 
     const rtl = isRTL(language);
 
@@ -73,11 +87,12 @@ export function LanguageProvider({
     const value = useMemo<LanguageProviderState>(
         () => ({
             language,
+            languages,
             preferredLanguage,
             isRTL: rtl,
             setLanguage,
         }),
-        [language, preferredLanguage, rtl, setLanguage],
+        [language, languages, preferredLanguage, rtl, setLanguage],
     );
 
     return (

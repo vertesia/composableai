@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { apiServerPlugin } from '@vertesia/build-tools/vite';
 import { vertesiaPluginBuilder } from '@vertesia/plugin-builder';
 import { createAppBrandingPlugin } from '@vertesia/ui/boot/vite';
+import { createAppChecksPlugin } from '@vertesia/ui/checks/vite';
 import basicSsl from '@vitejs/plugin-basic-ssl';
 import react from '@vitejs/plugin-react';
 import { type ConfigEnv, defineConfig, loadEnv, type Plugin, type UserConfig } from 'vite';
@@ -178,6 +179,7 @@ function defineLibConfig({ command }: ConfigEnv): UserConfig {
             tailwindcss(),
             react(),
             createAppBrandingPlugin(branding, new URL('./src/modules/app/branding/index.ts', import.meta.url)),
+            createAppChecksPlugin({ languages: branding.languages }),
             vertesiaPluginBuilder({ inlineCss: CONFIG__inlineCss, input: 'src/ui/index.css' }),
         ],
         build: {
@@ -238,6 +240,7 @@ function defineAppConfig({ command, mode }: ConfigEnv): UserConfig {
             tailwindcss(),
             react(),
             createAppBrandingPlugin(branding, new URL('./src/modules/app/branding/index.ts', import.meta.url)),
+            createAppChecksPlugin({ languages: branding.languages }),
             {
                 // The app's permissions are declared on its app record in Vertesia, not in its code.
                 name: 'vertesia-app-package-summary',

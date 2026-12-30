@@ -1,5 +1,6 @@
 import { HomeIcon } from 'lucide-react';
 import { HomePage } from './pages/HomePage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 // To make another module the app home, use:
 // import { redirectTo } from '@vertesia/ui/router';
@@ -19,6 +20,6 @@ export const routes = [
     {
         path: '*',
         hideFromNav: true,
-        Component: () => <div className="p-4 text-destructive">Not found</div>,
+        Component: () => <NotFoundPage />,
     },
 ];

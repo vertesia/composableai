@@ -795,6 +795,7 @@
     "intakePolicy.toast.updateFailed": "Échec de la mise à jour de la politique d’ingestion",
     "intakePolicy.toast.updated": "Politique d’ingestion mise à jour",
     "intakePolicy.toast.valid": "Politique d’ingestion valide",
+    "layout.loading": "Chargement",
     "language.label": "Langue",
     "language.placeholder": "Choisir la langue",
     "layout.aboutThisPage": "À propos de cette page",

@@ -24,9 +24,9 @@ const routes: Route[] = [
             <StandaloneApp name={appName} AccessDenied={PluginAccessDenied}>
                 {isCompositeContent ? (
                     // The one scroll owner of the page, as the page area is in PluginLayout.
-                    <div className="h-dvh overflow-x-hidden overflow-y-auto">
+                    <main className="h-dvh overflow-x-hidden overflow-y-auto">
                         <App />
-                    </div>
+                    </main>
                 ) : (
                     <PluginLayout>
                         <App />

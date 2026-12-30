@@ -1,6 +1,14 @@
+import type { SupportedLanguage } from '../i18n/rtl.js';
+
 /** Data-only branding shared by the build-time boot screen and the React shell. */
 export interface AppBranding {
     name: string;
+    /**
+     * The languages the app is translated into, such as `['en', 'fr']`: every supported language by default. The
+     * loading screen, the sign-in and the app use one of these, and `LanguageSwitcher` offers no other. A user whose
+     * language is not among them gets English, or the first one when English is not.
+     */
+    languages?: readonly SupportedLanguage[];
     title?: string;
     logo?: { light: string; dark?: string; alt?: string };
     favicon?: string;
@@ -15,18 +23,21 @@ export interface AppBranding {
     };
     font?: { family: string; regular: string; bold?: string };
     colors?: { light?: BrandColors; dark?: BrandColors };
-    copy?: {
-        welcome?: string;
-        emailPlaceholder?: string;
-        loading?: string;
-        slowLoading?: string;
-        reload?: string;
-        footer?: string;
-        /** Optional auth./signup. translation overrides, local to this shell. */
-        translations?: Record<string, string>;
-    };
+    /** App-owned wording. It replaces ours in every language, except where `byLanguage` has its own. */
+    copy?: BrandCopy & { byLanguage?: Partial<Record<SupportedLanguage, BrandCopy>> };
     /** File paths in source configuration; trusted HTML/CSS content after build-time resolution. */
     boot?: { html?: string; styles?: string };
+}
+
+export interface BrandCopy {
+    welcome?: string;
+    emailPlaceholder?: string;
+    loading?: string;
+    slowLoading?: string;
+    reload?: string;
+    footer?: string;
+    /** Optional auth./signup. translation overrides, local to this shell. */
+    translations?: Record<string, string>;
 }
 
 export interface BrandColors {
@@ -40,6 +51,22 @@ export interface BrandColors {
 
 export function defineAppBranding(branding: AppBranding): AppBranding {
     return branding;
+}
+
+/** The wording of the app in one language. */
+/** The translations of one layer of the copy, with its short names for two texts of the sign-in page. */
+function signInTexts({ translations, welcome, emailPlaceholder }: Omit<BrandCopy, 'byLanguage'> = {}) {
+    return {
+        ...translations,
+        ...(welcome !== undefined && { 'auth.email.title': welcome }),
+        ...(emailPlaceholder !== undefined && { 'auth.email.placeholder': emailPlaceholder }),
+    };
+}
+
+export function brandCopy(branding: AppBranding, language: string): BrandCopy {
+    const { byLanguage, ...copy } = branding.copy ?? {};
+    const localized = byLanguage?.[language as SupportedLanguage];
+    return { ...copy, ...localized, translations: { ...signInTexts(copy), ...signInTexts(localized) } };
 }
 
 export function escapeBrandHtml(value: string): string {
@@ -96,9 +123,11 @@ export function brandedBootOptions(brand: AppBranding): import('./index.js').Boo
     return {
         iconSrc: brand.loadingIcon?.light,
         darkIconSrc: brand.loadingIcon?.dark,
+        languages: brand.languages,
         loadingLabel: brand.copy?.loading,
         slowLoadingLabel: brand.copy?.slowLoading,
         reloadLabel: brand.copy?.reload,
+        labelsByLanguage: brand.copy?.byLanguage,
         html: brand.boot?.html,
         styles: `${renderBrandStyles(brand, '#loading-indicator')}
 ${brand.colors?.light?.background ? `:root{--vertesia-boot-background:${brand.colors.light.background}}` : ''}

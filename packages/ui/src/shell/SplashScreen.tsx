@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import type { ComponentType, ReactNode } from 'react';
 import { LOADING_INDICATOR_STYLES } from '../boot/loading.js';
@@ -24,10 +25,11 @@ export function SplashScreen({ icon: Icon, Screen, Presentation = DefaultAuthLoa
 /** Presentation shared by the default shell and configured branding. */
 export function DefaultAuthLoadingScreen({
     loadingIcon,
-    loadingLabel = 'Loading',
+    loadingLabel,
 }: AuthLoadingScreenProps & { loadingLabel?: string }) {
+    const { t } = useUITranslation();
     return (
-        <div className="fixed inset-0 z-[999999]" role="status" aria-label={loadingLabel}>
+        <div className="fixed inset-0 z-[999999]" role="status" aria-label={loadingLabel ?? t('layout.loading')}>
             <div className="flex w-full h-full items-center justify-center">
                 <LoadingAnimation loadingIcon={loadingIcon} />
             </div>
@@ -45,8 +47,7 @@ function LoadingIcon() {
             className="w-8 h-8 text-info"
             viewBox="0 0 50 50"
             xmlns="http://www.w3.org/2000/svg"
-            role="img"
-            aria-label="Loading"
+            aria-hidden="true"
         >
             <title>Loading</title>
             <defs>

@@ -795,6 +795,7 @@
     "intakePolicy.toast.updateFailed": "Falha ao atualizar a política de ingestão",
     "intakePolicy.toast.updated": "Política de ingestão atualizada",
     "intakePolicy.toast.valid": "Política de ingestão válida",
+    "layout.loading": "Carregando",
     "language.label": "Idioma",
     "language.placeholder": "Escolher idioma",
     "layout.aboutThisPage": "Sobre esta página",

@@ -27,8 +27,8 @@
  *   clear-left/right  -> clear-start/end
  *
  * Audit categories (space-x, divide-x, translate-x, slide-in/out, fixed-edge)
- * are NOT rewritten — they require human judgment. The check-rtl-classes
- * inventory still flags them after this script runs.
+ * are NOT rewritten — they require human judgment. The build checks
+ * (src/checks/rtl.ts) do not cover them either.
  *
  * Honors `// rtl-ok:` exemption markers (on the line or the line above).
  *
@@ -65,7 +65,7 @@ const BOUNDARY_BEFORE = String.raw`(?<=^|[\s"'\`{(\[,>])`;
 
 // Trailing modifiers — kept narrow on purpose so we don't match `border-left`
 // in a CSS file or `right-panel-width` in a custom-property string. These
-// mirror the inventory regexes in check-rtl-classes.mjs.
+// mirror the inventory regexes in ../src/checks/rtl.ts.
 const MOD_SPACING = String.raw`(?:\d+|\[.+?\]|px|auto|full|\d+\.\d+|[\d./]+)`;
 const MOD_BORDER = String.raw`(?:\d+|\[.+?\]|none|px)`;
 const MOD_ROUNDED = String.raw`(?:none|sm|md|lg|xl|\d?xl|full|\[.+?\])`;
