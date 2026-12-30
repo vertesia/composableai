@@ -9,6 +9,7 @@ interface EditHintProps {
 
 const SIZE_CLASSES: Record<NonNullable<EditHintProps['size']>, string> = {
     text: 'ms-1.5 size-3.5 align-[-0.125em]',
+    // i18n-ok: class names
     title: 'ms-2 size-4 align-[-0.1em]',
 };
 

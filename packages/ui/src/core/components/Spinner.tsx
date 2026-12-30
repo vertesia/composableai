@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { type ComponentType, createContext, useContext } from 'react';
 
@@ -34,6 +35,7 @@ interface SpinnerProps {
 export function Spinner({ size, className }: SpinnerProps) {
     const sizeClass = getRealSize(size || 'md');
     const Icon = useContext(SpinnerIconContext);
+    const { t } = useUITranslation();
     if (Icon) return <Icon className={clsx(sizeClass, className)} />;
     return (
         <svg
@@ -42,9 +44,9 @@ export function Spinner({ size, className }: SpinnerProps) {
             fill="none"
             viewBox="0 0 24 24"
             role="img"
-            aria-label="Loading"
+            aria-label={t('layout.loading')}
         >
-            <title>Loading</title>
+            <title>{t('layout.loading')}</title>
             {/* The drawing turns inside the box, not the box itself: a turning box's corners overflow it, which
                 toggles the scrollbar of a scrolling parent and moves the text around the spinner. */}
             <g className="origin-center animate-[spin_0.8s_linear_infinite] [transform-box:view-box]">

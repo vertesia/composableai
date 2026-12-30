@@ -134,10 +134,10 @@ export function DocumentTableView({
                     )}
                     {/* The object column takes the room the others leave, rows loaded or not. */}
                     {head('object', t('store.objectColumn'), OBJECT_SORT_FIELD, true)}
-                    {fieldColumns.flatMap((col) => [
-                        head(col.name, col.name, col.sortField, false, col.width),
+                    {fieldColumns.flatMap((col, index) => [
+                        head(`column-${index}`, col.name, col.sortField, false, col.width),
                         ...(col.authorField
-                            ? [head(`${col.name}-by`, t('store.byColumn'), undefined, false, 'person')]
+                            ? [head(`column-${index}-by`, t('store.byColumn'), undefined, false, 'person')]
                             : []),
                     ])}
                     {highlightRow && (
@@ -186,7 +186,7 @@ export function DocumentTableView({
                                     const author = obj[col.authorField];
                                     return [
                                         cell,
-                                        <DataTableCell key={`${col.name}-by`}>
+                                        <DataTableCell key={`column-${index}-by`}>
                                             {/* The negative margins keep the avatar within the line. */}
                                             {author && (
                                                 <span className="-my-0.5 flex">

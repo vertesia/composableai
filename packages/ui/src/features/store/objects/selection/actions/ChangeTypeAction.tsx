@@ -1,5 +1,5 @@
 import { useToast } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
+import { i18nInstance, NAMESPACE, Trans, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Shapes } from 'lucide-react';
 import { useCallback, useState } from 'react';
@@ -8,7 +8,7 @@ import { useObjectsActionCallback } from '../ObjectsActionHooks';
 import type { ActionComponentTypeProps, ObjectsActionSpec } from '../ObjectsActionSpec';
 
 export function ChangeTypeActionComponent({ action, objectIds, children }: ActionComponentTypeProps) {
-    const { t } = useUITranslation();
+    const { t, i18n } = useUITranslation();
     const { store } = useUserSession();
     const toast = useToast();
     const [isOpen, setOpen] = useState(false);
@@ -39,7 +39,10 @@ export function ChangeTypeActionComponent({ action, objectIds, children }: Actio
                 toast({
                     status: 'success',
                     title: t('store.actions.changeType'),
-                    description: `Change the type of ${objectIds.length} objects is ${r.status === 'in_progress' ? 'in progress' : 'completed'}`,
+                    description:
+                        r.status === 'in_progress'
+                            ? t('store.actions.changeTypeInProgress', { count: objectIds.length })
+                            : t('store.actions.changeTypeCompleted', { count: objectIds.length }),
                     duration: 2000,
                 });
             })
@@ -59,24 +62,34 @@ export function ChangeTypeActionComponent({ action, objectIds, children }: Actio
             <SelectContentTypeModal
                 isOpen={isOpen}
                 onClose={handleTypeSelect}
-                title="Change Content Type"
-                confirmLabel="Change Type"
+                title={t('store.actions.changeContentType')}
+                confirmLabel={t('store.actions.changeType')}
             >
                 <p className="pt-2 text-xs">
-                    Note: This action will raise the <code>change_type</code> event and will trigger the standard intake
-                    workflows which may reset the object properties.
+                    <Trans
+                        i18n={i18n}
+                        t={t}
+                        i18nKey="store.actions.changeTypeNote"
+                        values={{ event: 'change_type' }}
+                        components={{ code: <code /> }}
+                    />
                 </p>
             </SelectContentTypeModal>
         </div>
     );
 }
 
+// Read when shown, so the texts follow the language.
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const ChangeTypeAction: ObjectsActionSpec = {
     icon: Shapes,
     id: 'changeType',
-    name: t('store.actions.changeContentType'),
-    description: t('store.actions.changeContentTypeDesc'),
+    get name() {
+        return t('store.actions.changeContentType');
+    },
+    get description() {
+        return t('store.actions.changeContentTypeDesc');
+    },
     confirm: false,
     component: ChangeTypeActionComponent,
 };

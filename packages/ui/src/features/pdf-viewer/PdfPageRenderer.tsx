@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { Loader2 } from 'lucide-react';
 import {
     type ComponentProps,
@@ -79,6 +80,7 @@ export function PdfPageRenderer({
     onLoadSuccess,
     onError,
 }: PdfPageRendererProps) {
+    const { t } = useUITranslation();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
 
@@ -96,7 +98,7 @@ export function PdfPageRenderer({
     if (error) {
         return (
             <div className={`flex items-center justify-center text-destructive text-sm ${className || ''}`}>
-                Failed to load PDF
+                {t('pdf.failedToLoad')}
             </div>
         );
     }
@@ -164,6 +166,7 @@ interface SharedPdfProviderProps {
  * Children receive a renderPage function to render pages inside the Document.
  */
 export function SharedPdfProvider({ pdfUrl, urlLoading = false, children, onLoadSuccess }: SharedPdfProviderProps) {
+    const { t } = useUITranslation();
     const [numPages, setNumPages] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
@@ -216,7 +219,11 @@ export function SharedPdfProvider({ pdfUrl, urlLoading = false, children, onLoad
     );
 
     if (error) {
-        return <div className="flex items-center justify-center text-destructive text-sm py-4">Failed to load PDF</div>;
+        return (
+            <div className="flex items-center justify-center text-destructive text-sm py-4">
+                {t('pdf.failedToLoad')}
+            </div>
+        );
     }
 
     return (
@@ -432,6 +439,7 @@ export function PdfThumbnailList({
     onPageCountChange,
     onLoadError,
 }: PdfThumbnailListProps) {
+    const { t } = useUITranslation();
     // The failure of one URL: a new URL for the same viewer, such as a signed URL resolved again, is tried.
     const [failure, setFailure] = useState<{ url: string; error: Error } | null>(null);
     const error = failure?.url === pdfUrl ? failure.error : null;
@@ -524,7 +532,11 @@ export function PdfThumbnailList({
     }, [itemHeight, pageCount, scrollContainerRef]);
 
     if (error) {
-        return <div className="flex items-center justify-center text-destructive text-sm py-4">Failed to load PDF</div>;
+        return (
+            <div className="flex items-center justify-center text-destructive text-sm py-4">
+                {t('pdf.failedToLoad')}
+            </div>
+        );
     }
 
     if (urlLoading || !pdfUrl) {
@@ -610,6 +622,7 @@ export function PdfDocumentRenderer({
     renderAnnotationLayer = false,
     onPageChange,
 }: PdfDocumentRendererProps) {
+    const { t } = useUITranslation();
     const [numPages, setNumPages] = useState<number>(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<Error | null>(null);
@@ -633,7 +646,7 @@ export function PdfDocumentRenderer({
     if (error) {
         return (
             <div className={`flex items-center justify-center text-destructive ${className || ''}`}>
-                <span>Failed to load PDF: {error.message}</span>
+                <span>{t('pdf.failedToLoadReason', { reason: error.message })}</span>
             </div>
         );
     }

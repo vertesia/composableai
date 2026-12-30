@@ -1,4 +1,5 @@
 import { Button } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { XIcon } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ interface SlideInPanelProps {
 }
 
 export default function SlideInPanel({ isOpen, onClose, title, children, width = '320px' }: SlideInPanelProps) {
+    const { t } = useUITranslation();
     const [mounted, setMounted] = useState(false);
 
     // Handle animation timing
@@ -38,7 +40,7 @@ export default function SlideInPanel({ isOpen, onClose, title, children, width =
             <Button
                 variant="unstyled"
                 size="none"
-                aria-label="Close panel"
+                aria-label={t('layout.closePanel')}
                 tabIndex={-1}
                 className={`!fixed inset-0 bg-foreground/20 z-40 transition-opacity duration-300 ${
                     isOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
@@ -58,7 +60,7 @@ export default function SlideInPanel({ isOpen, onClose, title, children, width =
                         variant="unstyled"
                         className="p-1 text-muted hover:text-foreground rounded-full"
                         onClick={onClose}
-                        aria-label="Close"
+                        aria-label={t('agent.close')}
                     >
                         <XIcon className="h-5 w-5" />
                     </Button>

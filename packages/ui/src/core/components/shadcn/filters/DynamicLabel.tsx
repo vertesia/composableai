@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 
@@ -7,6 +8,7 @@ interface DynamicLabelProps {
     fallbackLabel?: React.ReactNode;
 }
 export function DynamicLabel({ value, labelRenderer, fallbackLabel }: Readonly<DynamicLabelProps>) {
+    const { t } = useUITranslation();
     const [label, setLabel] = useState<React.ReactNode>(fallbackLabel || value);
     const [isLoading, setIsLoading] = useState(false);
 
@@ -38,7 +40,7 @@ export function DynamicLabel({ value, labelRenderer, fallbackLabel }: Readonly<D
     }, [value, labelRenderer, fallbackLabel]);
 
     if (isLoading) {
-        return <span className="text-muted">Loading...</span>;
+        return <span className="text-muted">{t('layout.loadingValue')}</span>;
     }
 
     return <>{label}</>;

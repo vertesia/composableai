@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import {
     createSearchQueryKeyGuard,
@@ -46,12 +47,13 @@ function facetBuckets(facets: ComputedFacetResponse, name: string): FacetBucket[
 // Hook to create filter groups for prompts
 export function usePromptsFilterGroups(facets: PromptsFacetsNavProps['facets']): FilterGroup[] {
     const roleBuckets = facetBuckets(facets, 'role');
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     // Add name filter as text type
     const nameFilterGroup = {
         name: 'name',
-        placeholder: 'Name',
+        placeholder: t('store.name'),
         type: 'text' as const,
         multiple: false,
     };
@@ -61,7 +63,7 @@ export function usePromptsFilterGroups(facets: PromptsFacetsNavProps['facets']):
     if (roleBuckets.length > 0) {
         const rolesFilterGroup = {
             name: 'role',
-            placeholder: 'Role',
+            placeholder: t('facets.role'),
             type: 'select' as const,
             options: roleBuckets.map((facet) => ({
                 label: facet._id,
@@ -75,7 +77,7 @@ export function usePromptsFilterGroups(facets: PromptsFacetsNavProps['facets']):
     // Add tags filter as stringList type (suggestions from facets, allows custom input)
     const tagsFilterGroup = {
         name: 'tags',
-        placeholder: 'Tags',
+        placeholder: t('facets.tags'),
         type: 'stringList' as const,
         multiple: true,
         options: facetBuckets(facets, 'tags').map((facet) => ({

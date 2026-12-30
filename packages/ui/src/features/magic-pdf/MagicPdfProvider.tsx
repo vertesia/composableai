@@ -1,5 +1,6 @@
 import type { VertesiaClient } from '@vertesia/client';
 import { type ContentObject, type DocumentMetadata, PDF_RENDITION_NAME } from '@vertesia/common';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import React, { createContext, useEffect, useState } from 'react';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
@@ -116,7 +117,8 @@ class PageLayoutProvider {
         const response = await this.client.files.getDownloadUrl(path);
         const result = await this.client.files.fetchDownloadUrl(response.url);
         if (!result.ok) {
-            throw new Error(`Failed to fetch json layout: ${result.statusText}`);
+            const t = i18nInstance.getFixedT(null, NAMESPACE);
+            throw new Error(t('pdf.failedToFetchLayout', { reason: result.statusText }));
         }
         return result.text();
     }

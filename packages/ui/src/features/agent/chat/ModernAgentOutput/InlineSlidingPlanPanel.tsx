@@ -1,6 +1,6 @@
 import type { Plan } from '@vertesia/common';
 import { Button, Center, cn } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { CheckCircle, ChevronLeft, ChevronRight, Circle, ClipboardList, Clock } from 'lucide-react';
 import React from 'react';
 
@@ -24,6 +24,7 @@ function InlineSlidingPlanPanelComponent({
     onChangePlan = () => {},
 }: InlinePlanPanelProps) {
     const { t } = useUITranslation();
+    const { formatTime } = useLocaleFormat();
 
     // Don't render if panel is closed
     if (!isOpen) {
@@ -85,7 +86,7 @@ function InlineSlidingPlanPanelComponent({
                                     </div>
                                     <div className="truncate">
                                         {activeRevisionTimestamp
-                                            ? new Date(activeRevisionTimestamp).toLocaleTimeString()
+                                            ? formatTime(activeRevisionTimestamp, { timeStyle: 'medium' })
                                             : t('agent.unknownTime')}
                                     </div>
                                 </div>
@@ -121,7 +122,7 @@ function InlineSlidingPlanPanelComponent({
                 <ol className="divide-y divide-border/60">
                     {planTasks.map((task, index) => {
                         const taskId = task.id ? task.id.toString() : `task-${index}`;
-                        const taskGoal = task.goal || `Task ${index + 1}`;
+                        const taskGoal = task.goal || t('agent.taskWithId', { id: index + 1 });
                         const taskKey = task.id
                             ? `task-${task.id.toString()}`
                             : `task-${taskGoal}-${task.status || 'pending'}`;

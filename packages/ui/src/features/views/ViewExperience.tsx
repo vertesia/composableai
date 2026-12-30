@@ -32,17 +32,19 @@ import { DefaultViewResults } from './ViewResults.js';
 import { DefaultViewSearch } from './ViewSearch.js';
 import { canonicalizeViewState, parseViewState, replaceViewStateInUrl, resolveViewSort } from './viewState.js';
 
-const FALLBACK_DISPLAY: ViewDisplayConfiguration = {
-    id: 'default',
-    label: 'Results',
-    type: 'list',
-    title: { field: 'name' },
-    subtitle: [
-        { field: 'type.name', format: 'content_type' },
-        { field: 'location', format: 'location' },
-    ],
-    description: { field: 'description' },
-};
+function getFallbackDisplay(label: string): ViewDisplayConfiguration {
+    return {
+        id: 'default',
+        label,
+        type: 'list',
+        title: { field: 'name' },
+        subtitle: [
+            { field: 'type.name', format: 'content_type' },
+            { field: 'location', format: 'location' },
+        ],
+        description: { field: 'description' },
+    };
+}
 
 export interface ViewExperienceProps {
     viewId: string;
@@ -243,8 +245,9 @@ function ViewExperienceRuntime({
     const resultsConfiguration = definition?.results;
     const selectionConfiguration = resultsConfiguration?.selection;
     const effectiveDisplayId = result?.display ?? request.display ?? resultsConfiguration?.default_display;
+    const fallbackDisplay = useMemo(() => getFallbackDisplay(t('store.searchResults')), [t]);
     const display =
-        resultsConfiguration?.displays.find((candidate) => candidate.id === effectiveDisplayId) ?? FALLBACK_DISPLAY;
+        resultsConfiguration?.displays.find((candidate) => candidate.id === effectiveDisplayId) ?? fallbackDisplay;
     const effectiveSortId = result
         ? resolveViewSort(request, result, resultsConfiguration?.default_sort)
         : request.sort;

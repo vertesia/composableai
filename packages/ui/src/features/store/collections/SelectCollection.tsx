@@ -110,7 +110,7 @@ export function SelectCollection({
             return (
                 <Button
                     variant="unstyled"
-                    aria-label="Clear selection"
+                    aria-label={t('input.clearSelection')}
                     className="ms-2 shrink-0 opacity-50 hover:opacity-100 hover:text-destructive cursor-pointer"
                     onClick={(e) => {
                         e.stopPropagation();
@@ -182,7 +182,7 @@ export function SelectCollection({
                     <CommandGroup className="max-h-[300px] overflow-auto">
                         {showClearOption && !hasSearchQuery && (
                             <CommandItem value="__clear__" onSelect={handleClear} className="text-destructive">
-                                Remove collection selection(s)
+                                {t('store.removeCollectionSelection')}
                             </CommandItem>
                         )}
                         {hasSearchQuery && (

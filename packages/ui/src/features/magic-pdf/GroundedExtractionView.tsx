@@ -89,17 +89,20 @@ export function GroundedExtractionPanel(props: GroundedExtractionViewProps) {
         data: extraction,
         error,
         isLoading,
-    } = useFetch<GroundedExtractionFile>(async () => {
-        const file = await loadGroundedExtraction(client, objectId);
-        if (!file) throw new Error(t('grounded.notFound'));
-        return file;
-    }, [client, objectId]);
+    } = useFetch<GroundedExtractionFile | null>(
+        async () => (await loadGroundedExtraction(client, objectId)) ?? null,
+        [client, objectId],
+    );
+    // `null` once loaded: the document has none.
+    const isMissing = !isLoading && extraction === null;
 
-    if (error) {
+    if (error || isMissing) {
         return (
             <div className="flex h-full items-center justify-center">
                 <div className="flex flex-col items-center gap-4 p-8 max-w-md">
-                    <ErrorBox title={t('grounded.failedToLoad')}>{errorMessage(error)}</ErrorBox>
+                    <ErrorBox title={t('grounded.failedToLoad')}>
+                        {error ? errorMessage(error) : t('grounded.notFound')}
+                    </ErrorBox>
                     {onClose && (
                         <Button variant="outline" onClick={onClose}>
                             {t('pdf.close')}
@@ -294,7 +297,7 @@ function GroundedExtractionReview({
                     <div className="flex items-center gap-2 min-w-0">
                         <span className="text-sm font-medium truncate">{t('grounded.title')}</span>
                         {extraction.tier && (
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal" translate="no">
                                 Opton {extraction.tier}
                             </Badge>
                         )}

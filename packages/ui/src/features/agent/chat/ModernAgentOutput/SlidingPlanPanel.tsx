@@ -56,7 +56,7 @@ export default function SlidingPlanPanel({ plan, workstreamStatus, isOpen, onClo
                             plan.plan.map((task, index) => {
                                 // Extract task info with null checks
                                 const taskId = task.id ? task.id.toString() : `task-${index}`;
-                                const taskGoal = task.goal || `Task ${index + 1}`;
+                                const taskGoal = task.goal || t('agent.taskWithId', { id: index + 1 });
 
                                 // Determine task status - use task.status if available or lookup from workstream
                                 let status: 'pending' | 'in_progress' | 'completed' | 'skipped' =

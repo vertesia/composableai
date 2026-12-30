@@ -1,5 +1,5 @@
 import { errorMessage, useToast } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
+import { i18nInstance, NAMESPACE, useLocaleFormat } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { useDocumentSearch } from '../search/DocumentSearchContext';
 import { uploadWithContentSha256, writeWithContentSha256 } from './contentChecksum';
@@ -62,6 +62,7 @@ export function useDocumentUploadHandler(options: UploadHandlerOptions | ((objec
     const search = useDocumentSearch();
     const toast = useToast();
     const t = i18nInstance.getFixedT(null, NAMESPACE);
+    const { formatList } = useLocaleFormat();
     const { checkDocumentProcessing } = useSmartFileUploadProcessing();
 
     return async (files: File[], type: string | null, collectionId?: string): Promise<DocumentUploadResult> => {
@@ -121,7 +122,7 @@ export function useDocumentUploadHandler(options: UploadHandlerOptions | ((objec
         // Show user feedback about processed files
         toast({
             title: t('store.filesAnalyzedTitle'),
-            description: `${filesToUpload.length} file(s): ${toCreate} new, ${toUpdate} to update, ${toSkip} to skip`,
+            description: t('upload.analysisSummary', { count: filesToUpload.length, toCreate, toUpdate, toSkip }),
             status: 'info',
             duration: 4000,
         });
@@ -168,7 +169,10 @@ export function useDocumentUploadHandler(options: UploadHandlerOptions | ((objec
                 if (filesToProcess.length > batchSize) {
                     toast({
                         title: t('store.processingFiles'),
-                        description: `Processed ${processedCount}/${filesToProcess.length} files...`,
+                        description: t('upload.processedCount', {
+                            processed: processedCount,
+                            total: filesToProcess.length,
+                        }),
                         status: 'info',
                         duration: 2000,
                     });
@@ -256,7 +260,7 @@ export function useDocumentUploadHandler(options: UploadHandlerOptions | ((objec
                             // Track failed upload
                             failedFilesInfo.push({
                                 name: fileInfo.name,
-                                error: errorMessage(error, 'Unknown error'),
+                                error: errorMessage(error, t('agent.unknownError')),
                                 status: 'failed',
                                 location: fileInfo.location,
                                 type,
@@ -307,26 +311,15 @@ export function useDocumentUploadHandler(options: UploadHandlerOptions | ((objec
         }
 
         // Create a success message that includes information about all file operations
-        let statusMessage = '';
-
-        if (uploadedCount > 0) {
-            statusMessage += `${uploadedCount} file${uploadedCount !== 1 ? 's' : ''} uploaded`;
-        }
-
-        if (updatedCount > 0) {
-            statusMessage += statusMessage ? ', ' : '';
-            statusMessage += `${updatedCount} file${updatedCount !== 1 ? 's' : ''} updated`;
-        }
-
-        if (skippedCount > 0) {
-            statusMessage += statusMessage ? ', ' : '';
-            statusMessage += `${skippedCount} file${skippedCount !== 1 ? 's' : ''} skipped (already existed)`;
-        }
-
-        if (failedCount > 0) {
-            statusMessage += statusMessage ? ', ' : '';
-            statusMessage += `${failedCount} file${failedCount !== 1 ? 's' : ''} failed`;
-        }
+        const statusMessage = formatList(
+            [
+                uploadedCount > 0 ? t('upload.filesUploaded', { count: uploadedCount }) : '',
+                updatedCount > 0 ? t('upload.filesUpdated', { count: updatedCount }) : '',
+                skippedCount > 0 ? t('upload.filesSkippedExisting', { count: skippedCount }) : '',
+                failedCount > 0 ? t('upload.filesFailed', { count: failedCount }) : '',
+            ],
+            { type: 'unit' },
+        );
 
         if (statusMessage) {
             toast({

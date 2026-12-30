@@ -30,6 +30,7 @@ interface UserSessionMenuProps {
 }
 export function UserSessionMenu({ noticesUrl, tooltip }: UserSessionMenuProps) {
     const { user, isLoading } = useUserSession();
+    const { t } = useUITranslation();
     const [showModal, setShowModal] = useState(false);
 
     if (isLoading) {
@@ -37,7 +38,7 @@ export function UserSessionMenu({ noticesUrl, tooltip }: UserSessionMenuProps) {
     } else if (!user) {
         return (
             <>
-                <Button onClick={() => setShowModal(true)}>Sign In</Button>
+                <Button onClick={() => setShowModal(true)}>{t('login.signIn')}</Button>
                 <SignInModal isOpen={showModal} onClose={() => setShowModal(false)} />
             </>
         );
@@ -94,7 +95,7 @@ function UserSessionPopup({ className, asMenuTrigger = false, noticesUrl, toolti
             <PopoverContent align="start" className="w-[280px] mx-2 my-1 p-0">
                 <div className="divide-y divide-border">
                     <div className="py-2 ps-2">
-                        <p className="px-4 text-foreground mb-1">{user?.name ?? 'Unknown'}</p>
+                        <p className="px-4 text-foreground mb-1">{user?.name ?? t('store.unknown')}</p>
                         <p className="px-4 text-xs text-muted">{user?.email ?? ''}</p>
                     </div>
                     <div className="w-full p-1">
@@ -110,7 +111,7 @@ function UserSessionPopup({ className, asMenuTrigger = false, noticesUrl, toolti
                                     className="px-2"
                                     onClick={() => navigate('/settings', { replace: true })}
                                 >
-                                    Settings
+                                    {t('mcpConnections.settings')}
                                 </MenuList.Item>
                             )}
                             {noticesUrl && (
@@ -124,7 +125,7 @@ function UserSessionPopup({ className, asMenuTrigger = false, noticesUrl, toolti
                                 </MenuList.Item>
                             )}
                             <MenuList.Item className="px-2" onClick={() => session.logout()}>
-                                Sign out
+                                {t('login.signOut')}
                             </MenuList.Item>
                         </MenuList>
                     </div>

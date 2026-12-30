@@ -49,9 +49,9 @@ export function SelectionActions({
     menuItems,
     exclude,
 }: SelectionActionsProps) {
+    const { t } = useUITranslation();
     const selection = useDocumentSelection();
     const size = selection.size();
-    const plural = size > 1 ? 's' : '';
 
     const hasSelection = selection?.hasSelection();
     const hasSingleSelection = selection?.isSingleSelection();
@@ -65,10 +65,8 @@ export function SelectionActions({
             <div className="flex items-center gap-x-2">
                 {hasSelection && !hasSingleSelection && (
                     <div className="flex items-center gap-x-1 shrink-0">
-                        <div className="text-sm nowrap">
-                            {size} document{plural} selected
-                        </div>
-                        <Button title="Clear selection" variant={'ghost'} onClick={onClearSelection}>
+                        <div className="text-sm nowrap">{t('store.documentsSelected', { count: size })}</div>
+                        <Button title={t('store.actions.clearSelection')} variant={'ghost'} onClick={onClearSelection}>
                             <X className="size-4" />
                         </Button>
                     </div>
@@ -154,6 +152,8 @@ function SelectionActionsMenu({
     exclude,
 }: SelectionActionsMenuProps &
     Required<Pick<SelectionActionsProps, 'allowMutations' | 'allowDelete' | 'allowWorkflowRun'>>) {
+    // Renders again on a change of language: the actions' names follow it.
+    useUITranslation();
     const context = useObjectsActionContext();
     // A list an action opens goes under the menu's trigger (its item is gone once the menu closes).
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -238,6 +238,7 @@ export function getAvailableActions(
  */
 const MoreActionsButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef<'button'>>(
     ({ onPointerEnter, onPointerLeave, onPointerDown, ...props }, ref) => {
+        const { t } = useUITranslation();
         const [hovered, setHovered] = useState(false);
         return (
             <TooltipProvider delayDuration={300}>
@@ -246,7 +247,7 @@ const MoreActionsButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef
                         <Button
                             ref={ref}
                             variant="outline"
-                            aria-label="More actions"
+                            aria-label={t('view.actions')}
                             className="aspect-square px-0"
                             {...props}
                             onPointerEnter={(event) => {
@@ -266,7 +267,7 @@ const MoreActionsButton = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef
                             <Ellipsis />
                         </Button>
                     </TooltipTrigger>
-                    <TooltipContent side="top">More actions</TooltipContent>
+                    <TooltipContent side="top">{t('view.actions')}</TooltipContent>
                 </Tooltip>
             </TooltipProvider>
         );

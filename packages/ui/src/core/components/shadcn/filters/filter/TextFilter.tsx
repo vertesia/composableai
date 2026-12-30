@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { Button } from '../../button';
 import { Input } from '../../input';
@@ -20,6 +21,8 @@ export default function TextFilter({
     handleClose,
     filterGroups,
 }: TextFilterProps) {
+    const { t } = useUITranslation();
+
     const handleTextFilterAdd = () => {
         setFilters((prev: Filter[]) => {
             return [
@@ -48,15 +51,15 @@ export default function TextFilter({
                 value={textValue}
                 onChange={setTextValue}
                 onKeyDown={(e) => e.key === 'Enter' && handleTextFilterAdd()}
-                placeholder="Enter text..."
+                placeholder={t('filter.enterText')}
             />
             <div className="mt-2 p-2 border-t">
                 <div className="flex gap-2 justify-end">
                     <Button variant="ghost" size="sm" onClick={handleClose}>
-                        Cancel
+                        {t('modal.cancel')}
                     </Button>
                     <Button size="sm" onClick={handleTextFilterAdd} disabled={!textValue.trim()}>
-                        Apply
+                        {t('filter.apply')}
                     </Button>
                 </div>
             </div>

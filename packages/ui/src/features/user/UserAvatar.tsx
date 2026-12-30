@@ -1,4 +1,5 @@
 import type { AuthTokenPayload, UserRef } from '@vertesia/common';
+import { useUITranslation } from '@vertesia/ui/i18n';
 
 /**
  * UserAvatar
@@ -6,6 +7,7 @@ import type { AuthTokenPayload, UserRef } from '@vertesia/common';
  **/
 
 export function UserAvatar({ user }: { user: AuthTokenPayload | UserRef }) {
+    const { t } = useUITranslation();
     const userPicture = () => {
         if (!user.picture) {
             const initials = user.name
@@ -27,10 +29,10 @@ export function UserAvatar({ user }: { user: AuthTokenPayload | UserRef }) {
             <div className="w-9 h-9">{userPicture()}</div>
             <div className="ms-3">
                 <p className="text-sm font-medium text-foreground group-hover:text-foreground">
-                    {user.name ?? 'Deleted User'}
+                    {user.name ?? t('user.deletedUser')}
                 </p>
                 <p className="text-xs font-medium text-muted group-hover:text-foreground">
-                    {user.email ?? 'Deleted User'}
+                    {user.email ?? t('user.deletedUser')}
                 </p>
             </div>
         </div>

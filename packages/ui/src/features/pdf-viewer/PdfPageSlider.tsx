@@ -209,6 +209,19 @@ export function PdfPageSlider({
         }
     }, [compact, currentPage]);
 
+    // The scroll that waits for the pages to have their new height. A page that the user asks for meanwhile cancels it.
+    const scrollFrameRef = useRef(0);
+    const scrollInNextFrame = useCallback((container: HTMLElement, top: number) => {
+        cancelAnimationFrame(scrollFrameRef.current);
+        scrollFrameRef.current = requestAnimationFrame(() => {
+            container.scrollTo({ top, behavior: 'instant' });
+            // Reset after scroll completes
+            requestAnimationFrame(() => {
+                isProgrammaticScrollRef.current = false;
+            });
+        });
+    }, []);
+
     // When itemHeight changes (after zoom, resize or a compact change), perform the pending scroll
     useEffect(() => {
         const container = scrollContainerRef.current;
@@ -216,12 +229,7 @@ export function PdfPageSlider({
         if (pinnedPage !== null && container && itemHeight) {
             pendingZoomScrollRef.current = null;
             isProgrammaticScrollRef.current = true;
-            requestAnimationFrame(() => {
-                container.scrollTo({ top: (pinnedPage - 1) * itemHeight, behavior: 'instant' });
-                requestAnimationFrame(() => {
-                    isProgrammaticScrollRef.current = false;
-                });
-            });
+            scrollInNextFrame(container, (pinnedPage - 1) * itemHeight);
             return;
         }
 
@@ -235,16 +243,9 @@ export function PdfPageSlider({
                 (pendingScroll.targetPage - 1) * itemHeight - (pendingScroll.offset ?? 0),
             );
 
-            // Use requestAnimationFrame to ensure DOM is updated
-            requestAnimationFrame(() => {
-                container.scrollTo({ top: targetScrollTop, behavior: 'instant' });
-                // Reset after scroll completes
-                requestAnimationFrame(() => {
-                    isProgrammaticScrollRef.current = false;
-                });
-            });
+            scrollInNextFrame(container, targetScrollTop);
         }
-    }, [itemHeight]);
+    }, [itemHeight, scrollInNextFrame]);
 
     const pressedAt = useRef({ x: 0, y: 0 });
 
@@ -286,6 +287,7 @@ export function PdfPageSlider({
 
             // Mark as programmatic scroll to avoid triggering onChange
             isProgrammaticScrollRef.current = true;
+            cancelAnimationFrame(scrollFrameRef.current);
 
             // Calculate scroll position directly using itemHeight
             // This is more reliable than DOM queries since virtualization uses spacers

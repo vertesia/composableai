@@ -72,8 +72,7 @@ function artifactPathFromRef(ref: string): string {
         .replace(/^\/+/, '');
 }
 
-function phaseLabel(phase?: string): string {
-    if (!phase) return 'browser';
+function phaseLabel(phase: string): string {
     return phase.replace(/_/g, ' ');
 }
 
@@ -205,7 +204,7 @@ export function BrowserUseWidget({ state, runId, className, compact }: BrowserUs
                     </div>
                 </div>
                 <Badge variant="info" className="shrink-0 capitalize">
-                    {phaseLabel(state.phase)}
+                    {state.phase ? phaseLabel(state.phase) : t('agent.browserPhaseUnknown')}
                 </Badge>
             </div>
 
