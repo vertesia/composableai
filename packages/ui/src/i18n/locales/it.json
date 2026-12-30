@@ -795,6 +795,7 @@
     "intakePolicy.toast.updateFailed": "Impossibile aggiornare i criteri di acquisizione",
     "intakePolicy.toast.updated": "Criteri di acquisizione aggiornati",
     "intakePolicy.toast.valid": "Criteri di acquisizione validi",
+    "layout.loading": "Caricamento",
     "language.label": "Lingua",
     "language.placeholder": "Scegli lingua",
     "layout.aboutThisPage": "Informazioni su questa pagina",

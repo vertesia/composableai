@@ -98,6 +98,14 @@ describe('empty translation fallback', () => {
         expect(t('test.emptyTranslationFallback')).toBe('English fallback');
     });
 
+    it('resolves to one of the languages of an app', () => {
+        expect(resolveLanguage('fr-CA', ['en', 'fr'])).toBe('fr');
+        expect(resolveLanguage('ja', ['en', 'fr'])).toBe('en');
+        expect(resolveLanguage('ja', ['de', 'fr'])).toBe('de');
+        expect(resolveLanguage(undefined, ['de', 'fr'])).toBe('de');
+        expect(resolveLanguage('ja', [])).toBe('ja');
+    });
+
     // Reads the locale files rather than `i18nInstance.options.resources`: only the `en` fallback is
     // bundled there now, the rest are fetched on demand.
     it('does not ship parser-created empty locale entries', () => {

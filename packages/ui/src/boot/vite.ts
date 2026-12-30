@@ -130,7 +130,7 @@ export function createAppBrandingPlugin(branding: AppBranding, moduleUrl: URL) {
                 '</head>',
                 `<script type="application/json" id="vertesia-app-branding">${brandData}</script></head>`,
             );
-            return injectBootScreenHtml(result, brandedBootOptions(resolved));
+            return injectBootScreenHtml(result, { ...brandedBootOptions(resolved), setDocumentLanguage: true });
         },
     };
 }

@@ -111,6 +111,8 @@ it('is off without an OIDC configuration', async () => {
 
 it('sends the user to the provider with PKCE, state, nonce and the same-origin callback', async () => {
     const oidc = await setup();
+    // The language that the user chose in the app.
+    Object.assign(window, { localStorage: { getItem: () => 'fr' } });
     expect(oidc.usesOidcSignIn()).toBe(true);
     await oidc.startOidcSignIn({ loginHint: 'jane@agency.gov' });
     const authorize = new URL(assign.mock.calls[0][0]);
@@ -122,6 +124,7 @@ it('sends the user to the provider with PKCE, state, nonce and the same-origin c
         scope: 'openid email profile',
         code_challenge_method: 'S256',
         login_hint: 'jane@agency.gov',
+        ui_locales: 'fr',
     });
     const transaction = JSON.parse(present(storage.get('vertesia.oidc.transaction'), 'the OIDC transaction'));
     expect(authorize.searchParams.get('state')).toBe(transaction.state);

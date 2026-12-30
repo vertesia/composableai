@@ -233,7 +233,9 @@ export function SignInAccountCard({
                 <div className={v.mailBox}>
                     <Mail className={v.mailIcon} />
                 </div>
-                <span className={v.email}>{email}</span>
+                <span className={v.email}>
+                    <bdi>{email}</bdi>
+                </span>
                 <SignInInlineLinkButton size={v.actionSize} onClick={onAction}>
                     {actionLabel}
                 </SignInInlineLinkButton>
@@ -278,7 +280,9 @@ export function SignInEmailRow({ email, actionLabel, onAction }: SignInEmailRowP
     return (
         <div className="flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-muted">
             <Mail className="size-4 text-muted shrink-0" />
-            <span className="text-sm text-foreground/80 flex-1 truncate">{email}</span>
+            <span className="text-sm text-foreground/80 flex-1 truncate">
+                <bdi>{email}</bdi>
+            </span>
             <SignInInlineLinkButton onClick={onAction}>{actionLabel}</SignInInlineLinkButton>
         </div>
     );

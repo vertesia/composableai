@@ -103,8 +103,18 @@ createAppBrandingPlugin(branding, new URL('./src/modules/app/branding/index.ts',
 
 The adapter supplies `virtual:vertesia-branding` and injects the pre-React boot screen. Remove any
 previous hand-written loading overlay, its styling, and its boot initialization from `index.html`
-or Vite HTML transforms, so two boot screens do not compete. Keep the root element, main script,
-language initialization, import-map marker, and stale-asset-recovery marker.
+or Vite HTML transforms, so two boot screens do not compete. With `@vertesia/ui` 1.8 or later, also remove the inline
+script that sets the language of the page: the boot screen does it, for the languages of `branding.languages`. Keep the root element, main script,
+import-map marker, and stale-asset-recovery marker.
+
+Optionally add the [build checks](../README.md#build-checks) after it, and fix or mark what they report. They need `@vertesia/ui` 1.8 or
+later, Vite 8 and `@biomejs/biome` (2.6.11 or later) in the `devDependencies`:
+
+```ts
+import { createAppChecksPlugin } from '@vertesia/ui/checks/vite';
+
+createAppChecksPlugin({ languages: branding.languages }),
+```
 
 Add the virtual module declaration to `src/imports.d.ts`:
 
@@ -344,6 +354,8 @@ against the deployment under test. Check these cases manually as well:
 - Loading: boot, authentication, permissions, and admin resource pages show the configured branding.
   Fast admin requests avoid flashing a loader; slow loaders animate and disappear when content is ready.
 - Appearance: check light/dark themes, reduced motion, slow-load recovery, and custom code overrides.
+- Accessibility: each page has one `main` element. `AppLayout` has it, and `ViewExperience` no longer does: a layout
+  of your own needs a `main` around the page.
 - Production: deep links and branding assets work at the deployed base path, and preview query
   parameters do not replace the real app.
 

@@ -793,6 +793,7 @@
     "intakePolicy.toast.updateFailed": "Aufnahmerichtlinie konnte nicht aktualisiert werden",
     "intakePolicy.toast.updated": "Aufnahmerichtlinie aktualisiert",
     "intakePolicy.toast.valid": "Gültige Aufnahmerichtlinie",
+    "layout.loading": "Wird geladen",
     "language.label": "Sprache",
     "language.placeholder": "Sprache auswählen",
     "layout.aboutThisPage": "Über diese Seite",

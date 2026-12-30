@@ -714,6 +714,7 @@
     "intakePolicy.toast.updateFailed": "Failed to update intake policy",
     "intakePolicy.toast.updated": "Intake policy updated",
     "intakePolicy.toast.valid": "Valid intake policy",
+    "layout.loading": "Loading",
     "language.label": "Language",
     "language.placeholder": "Choose language",
     "layout.aboutThisPage": "About this page",

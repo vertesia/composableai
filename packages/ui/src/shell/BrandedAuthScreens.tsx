@@ -1,7 +1,7 @@
 import { DefaultPermissionLoadingScreen, type PermissionLoadingScreenProps } from '@vertesia/ui/features';
-import { UITranslationOverrides } from '@vertesia/ui/i18n';
+import { UITranslationOverrides, useLanguage } from '@vertesia/ui/i18n';
 import { type ReactNode, useContext, useId, useMemo } from 'react';
-import { type AppBranding, renderBrandStyles } from '../boot/branding.js';
+import { type AppBranding, brandCopy, renderBrandStyles } from '../boot/branding.js';
 import { BrandedLoadingIndicator, BrandingContext, BrandLoadingIcon } from './BrandedLoadingIndicator';
 import { DefaultSignInScreen, type SignInScreenViewProps } from './login/SigninScreen';
 import { type AuthLoadingScreenProps, DefaultAuthLoadingScreen } from './SplashScreen';
@@ -11,18 +11,22 @@ export { BrandedLoadingIndicator } from './BrandedLoadingIndicator';
 
 export function AppBrandingProvider({ branding, children }: { branding: AppBranding; children: ReactNode }) {
     const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    // Not that of i18next, which keeps the previous language until the texts of the next one are loaded.
+    const { language } = useLanguage();
+    const localizedBranding = useMemo(
+        () => ({ ...branding, copy: brandCopy(branding, language) }),
+        [branding, language],
+    );
     const overrides = useMemo(() => {
+        const { copy } = localizedBranding;
         const result: Record<string, string> = {};
-        for (const [key, value] of Object.entries(branding.copy?.translations ?? {})) {
+        for (const [key, value] of Object.entries(copy.translations ?? {})) {
             if (key.startsWith('auth.') || key.startsWith('signup.')) result[key] = value;
         }
-        if (branding.copy?.welcome !== undefined) result['auth.email.title'] = branding.copy.welcome;
-        if (branding.copy?.emailPlaceholder !== undefined)
-            result['auth.email.placeholder'] = branding.copy.emailPlaceholder;
         return result;
-    }, [branding]);
+    }, [localizedBranding]);
     return (
-        <BrandingContext.Provider value={branding}>
+        <BrandingContext.Provider value={localizedBranding}>
             <div data-vbrand={id} style={{ display: 'contents' }}>
                 <style>{renderBrandStyles(branding, `[data-vbrand="${id}"]`)}</style>
                 <UITranslationOverrides overrides={overrides}>{children}</UITranslationOverrides>

@@ -198,6 +198,7 @@
     "src/modules/app/branding/index.ts",
     "src/ui/plugin.tsx",
     "tests/e2e/app.spec.ts",
+    "tests/a11y/accessibility.spec.ts",
     ".env.app.template",
     "README.md",
     "AGENTS.md"

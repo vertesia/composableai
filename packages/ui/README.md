@@ -90,15 +90,19 @@ Useful React hooks for common patterns:
 
 This package requires React 18+ and is designed to work with Tailwind CSS.
 
-## Accessibility (WCAG 2.1 AA baseline)
+## Accessibility (WCAG 2.2 AA baseline)
 
-`@vertesia/ui` targets a **WCAG 2.1 AA baseline**. Most of the heavy lifting comes from the underlying Radix UI primitives (`Modal`, `Dropdown`, `Popover`, `Tooltip`, `Tabs`, `Checkbox`, `RadioGroup`, `Switch`, `Label`) — they ship with the right ARIA roles, keyboard handling, and focus management out of the box. The conventions below cover the parts the library can't enforce by construction.
+`@vertesia/ui` targets a **WCAG 2.2 AA baseline**. Most of the heavy lifting comes from the underlying Radix UI primitives (`Modal`, `Dropdown`, `Popover`, `Tooltip`, `Tabs`, `Checkbox`, `RadioGroup`, `Switch`, `Label`) — they ship with the right ARIA roles, keyboard handling, and focus management out of the box. The conventions below cover the parts the library can't enforce by construction.
 
 ### What's gated automatically
 
 - **Biome `a11y` rule group** runs as part of `pnpm lint` (13 rules at error, 5 at warn). New code can't ship a `<button>` without `type`, an `<img>` without `alt`, a `role="..."` div where a semantic element exists, etc.
 - **`vitest-axe` suite** in `src/__tests__/a11y.test.tsx` runs axe-core over representative renders of every primitive (`pnpm test`). Catches regressions in accessible names, ARIA wiring, and DOM semantics.
 - **Color contrast regression test** in `src/__tests__/contrast.test.ts` validates the canonical foreground/background token pairs in `src/css/color.css` against WCAG 1.4.3 (≥ 4.5:1 normal text, ≥ 3:1 large text), with alpha compositing against the underlying surface for transparent tokens.
+
+Vertesia also checks the components in a browser every day. The checks are not a gate of this package. They run in Chromium, in light and dark mode and in Arabic: axe with the WCAG 2.2 A and AA rules, that the Tab key reaches each control, shows where it is and does not get trapped, that nothing is cut off at a width of 320 pixels, and the keyboard use of the main widgets.
+
+An app runs the same kind of checks on its own pages: `createAppChecksPlugin` (`@vertesia/ui/checks/vite`) stops its production build, and `findAccessibilityProblems` (`@vertesia/ui/checks/playwright`) checks a page that is open in a Playwright test. The plugin template uses both.
 
 ### Conventions
 
@@ -158,9 +162,9 @@ The legacy `alt` prop is `@deprecated` — it is forwarded to `aria-label` for o
 
 Both still work for one release and emit a single deduped console warning per session.
 
-### What's NOT gated (still requires manual review)
+### What's NOT gated
 
-The axe suite is a static-DOM analyzer. It does not reliably catch focus visibility / order, label-in-name, rendered contrast in arbitrary states (hover, focus on white surface, disabled), keyboard traps, or meaningful reading order. Manual sweep checklist lives in the PR description for any non-trivial UI change.
+No automated check proves conformance. These do not tell whether a name, an alternative text or an error message makes sense, whether the reading and focus order is a meaningful one, the contrast of a text over an image, or how a given screen reader announces a component. When a change adds a widget or a state that opens on a key or a click, add a browser test that opens it with the keyboard.
 
 ## Guides
 

@@ -321,10 +321,13 @@ if (generatedAppRequiresTests) {
         repositoryTestFiles.map(async (file) => ({ file, text: await readFile(file, 'utf8') })),
     );
     const isPlaywrightTest = ({ file, text }) =>
-        rel(file).startsWith('tests/e2e/') || /from\s+["']@playwright\/test["']/.test(text);
-    // The shell's own test (that a long page scrolls) comes with the template; it is not the app's primary flow.
-    const isShellTest = ({ file }) => rel(file) === 'tests/e2e/shell.spec.ts';
-    const playwrightTests = classifiedTests.filter((testFile) => isPlaywrightTest(testFile) && !isShellTest(testFile));
+        /^tests\/(?:a11y|e2e)\//.test(rel(file)) || /from\s+["']@playwright\/test["']/.test(text);
+    // The test of the shell (that a long page scrolls) and the accessibility test come with the template; they are not
+    // the app's primary flow.
+    const isTemplateTest = ({ file }) => /^tests\/(?:a11y\/|e2e\/shell\.spec\.ts$)/.test(rel(file));
+    const playwrightTests = classifiedTests.filter(
+        (testFile) => isPlaywrightTest(testFile) && !isTemplateTest(testFile),
+    );
     const unitTests = classifiedTests.filter((testFile) => !isPlaywrightTest(testFile));
 
     if (!unitScript || /no tests|passWithNoTests/i.test(unitScript)) {

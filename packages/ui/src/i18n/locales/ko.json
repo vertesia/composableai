@@ -793,6 +793,7 @@
     "intakePolicy.toast.updateFailed": "수집 정책을 업데이트하지 못함",
     "intakePolicy.toast.updated": "수집 정책 업데이트됨",
     "intakePolicy.toast.valid": "수집 정책 유효함",
+    "layout.loading": "로드 중",
     "language.label": "언어",
     "language.placeholder": "언어 선택",
     "layout.aboutThisPage": "이 페이지 정보",

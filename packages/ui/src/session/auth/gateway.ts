@@ -1,4 +1,5 @@
 import type { AuthTokenPayload } from '@vertesia/common';
+import { setUiLocales } from './uiLocales';
 
 export function usesGatewaySession(): boolean {
     if (typeof window === 'undefined' || window.parent !== window) return false;
@@ -16,6 +17,7 @@ export function gatewayLoginUrl(): string {
     const current = new URL(window.location.href);
     const url = new URL(gatewayPath('/__appgen/auth/login'), current.origin);
     url.searchParams.set('target', `${current.pathname}${current.search}${current.hash}`);
+    setUiLocales(url);
     return url.toString();
 }
 

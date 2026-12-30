@@ -43,16 +43,22 @@ export function isRTL(lng?: string): boolean {
  * Resolve any raw language code (BCP-47 or bare) to a SupportedLanguage:
  *   1. exact match against SUPPORTED_LANGUAGES (preserves `zh-TW` vs `zh`)
  *   2. base-language fallback (`pt-BR` -> `pt`)
- *   3. `'en'` fallback
+ *   3. `'en'` fallback, or the first language of `languages` when it has no English
+ *
+ * `languages` limits the result to the languages an app offers; an empty list means all.
  *
  * The pre-React boot runtime (`../boot/index.ts`) reimplements this same logic
  * in its inline script, which runs before any bundle loads.
  */
-export function resolveLanguage(raw: string | undefined | null): SupportedLanguage {
-    if (!raw) return 'en';
-    const list = SUPPORTED_LANGUAGES as readonly string[];
+export function resolveLanguage(
+    raw: string | undefined | null,
+    languages: readonly SupportedLanguage[] = SUPPORTED_LANGUAGES,
+): SupportedLanguage {
+    const list: readonly string[] = languages.length > 0 ? languages : SUPPORTED_LANGUAGES;
+    const fallback = list.includes('en') ? 'en' : languages[0];
+    if (!raw) return fallback;
     if (list.includes(raw)) return raw as SupportedLanguage;
     const base = raw.split('-')[0];
     if (list.includes(base)) return base as SupportedLanguage;
-    return 'en';
+    return fallback;
 }

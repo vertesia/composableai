@@ -1,5 +1,5 @@
 import type { AgentRunResponse, WorkflowRun } from '@vertesia/common';
-import { ModeToggle } from '@vertesia/ui/core';
+import { LanguageSwitcher, ModeToggle } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { SidebarSection, useSidebarToggle } from '@vertesia/ui/layout';
 import type { Route } from '@vertesia/ui/router';
@@ -24,9 +24,9 @@ function routeLabel(label: string, t: (key: string) => string): string {
     return label.includes('.') ? t(label) : label;
 }
 
-function isCurrentPath(path: string, basePath: string, routePath: string): boolean {
-    const fullRoutePath = routePath === '/' ? basePath : `${basePath}${routePath}`;
-    if (routePath === '/') return path === basePath || path === `${basePath}/`;
+function isCurrentPath(path: string, root: string, routePath: string): boolean {
+    if (routePath === '/') return path === root || path === `${root}/`;
+    const fullRoutePath = `${root}${routePath}`;
     return path === fullRoutePath || path.startsWith(`${fullRoutePath}/`);
 }
 
@@ -97,55 +97,66 @@ export function PluginSidebar({ basePath }: PluginSidebarProps) {
             .then((response) => setConversations(response.items.map(toWorkflowRun)));
     }, [client, hasChatRoute]);
 
+    // The address of an app behind a gateway ends with a slash.
+    const root = basePath.replace(/\/$/, '');
+    // Also one that is not among the recent ones. It is not the page of `/chat`, which starts a new one.
+    const isConversation = hasChatRoute && path.startsWith(`${root}/chat/`);
+    // One entry is the current page: `/content/library` is under `/content` too.
+    const currentRoute =
+        navigationRoutes.find((route) => `${root}${route.path}` === path.replace(/\/$/, '')) ??
+        navigationRoutes
+            .filter((route) => !isConversation && isCurrentPath(path, root, route.path))
+            .sort((a, b) => b.path.length - a.path.length)[0];
+
+    // Only sections: `AppLayout` renders them inside the list of its navigation landmark.
     return (
-        <div className="flex flex-col h-full gap-2 py-2">
-            <div className="flex-1 min-h-0 overflow-y-auto py-2 no-scrollbar">
-                <nav className="flex flex-col gap-2 h-full">
-                    <SidebarSection>
-                        {navigationRoutes.map((route) => (
+        <>
+            <SidebarSection className="pt-4">
+                {navigationRoutes.map((route) => (
+                    <AppSidebarItem
+                        key={route.path}
+                        id={`menu-${route.path.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'home'}`}
+                        basePath={basePath}
+                        current={route === currentRoute}
+                        icon={route.icon}
+                        to={route.path}
+                    >
+                        {routeLabel(route.label, t)}
+                    </AppSidebarItem>
+                ))}
+            </SidebarSection>
+            {hasChatRoute && conversations.length > 0 && (
+                <SidebarSection title={t('nav.recent')}>
+                    {conversations.map((conv) => {
+                        const convPath = `${root}/chat/${conv.run_id}`;
+                        const label = getConversationLabel(conv, t, formatTime);
+                        return (
                             <AppSidebarItem
-                                key={route.path}
-                                id={`menu-${route.path.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '') || 'home'}`}
+                                key={conv.run_id}
                                 basePath={basePath}
-                                current={isCurrentPath(path, basePath, route.path)}
-                                icon={route.icon}
-                                to={route.path}
+                                to={`/chat/${conv.run_id}`}
+                                current={path === convPath}
+                                icon={MessageSquare}
+                                className="overflow-hidden"
                             >
-                                {routeLabel(route.label, t)}
+                                <span className="min-w-0 flex-1 truncate text-start" dir="auto" title={label}>
+                                    {label}
+                                </span>
                             </AppSidebarItem>
-                        ))}
-                    </SidebarSection>
-                    {hasChatRoute && conversations.length > 0 && (
-                        <SidebarSection title={t('nav.recent')}>
-                            {conversations.map((conv) => {
-                                const convPath = `${basePath}/chat/${conv.run_id}`;
-                                const label = getConversationLabel(conv, t, formatTime);
-                                return (
-                                    <AppSidebarItem
-                                        key={conv.run_id}
-                                        basePath={basePath}
-                                        to={`/chat/${conv.run_id}`}
-                                        current={path === convPath}
-                                        icon={MessageSquare}
-                                        className="overflow-hidden"
-                                    >
-                                        <span className="min-w-0 flex-1 truncate text-start" dir="auto" title={label}>
-                                            {label}
-                                        </span>
-                                    </AppSidebarItem>
-                                );
-                            })}
-                        </SidebarSection>
-                    )}
-                </nav>
-            </div>
-            <div className="shrink-0 border-t border-sidebar-border pt-2">
-                <SidebarSection isFooter>
-                    <div>
-                        <ModeToggle label={isOpen ? undefined : false} />
-                    </div>
+                        );
+                    })}
                 </SidebarSection>
-            </div>
-        </div>
+            )}
+            <SidebarSection isFooter className="border-t border-sidebar-border py-2">
+                <li>
+                    <ModeToggle label={isOpen ? undefined : false} />
+                </li>
+                {isOpen && (
+                    <li>
+                        <LanguageSwitcher />
+                    </li>
+                )}
+            </SidebarSection>
+        </>
     );
 }

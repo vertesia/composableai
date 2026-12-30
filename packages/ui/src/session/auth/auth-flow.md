@@ -21,6 +21,9 @@ takes precedence over the build-time endpoint. A runtime config without `authUrl
 retains the configured endpoint or default. Explicit Firebase mode uses direct
 Firebase authentication instead of the central broker.
 
+A sign-in redirect carries `ui_locales`, the language that the user chose with the language switcher of the app, if any.
+The sign-in page otherwise follows the browser.
+
 The diagrams below use the default hostname; redirects use the selected broker.
 
 ### STS Endpoints

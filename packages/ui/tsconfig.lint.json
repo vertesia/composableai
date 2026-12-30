@@ -2,6 +2,7 @@
     "extends": "@vertesia/tsconfig/ui-lib.json",
     "compilerOptions": {
         "composite": false,
+        "rewriteRelativeImportExtensions": true,
         "paths": {
             "@vertesia/ui/*": ["./src/*"]
         }

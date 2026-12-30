@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { brandedBootOptions, renderBrandStyles } from './branding.js';
+import { brandCopy, brandedBootOptions, renderBrandStyles } from './branding.js';
 import { injectBootScreenHtml, renderDefaultBootContent } from './index.js';
 
 describe('shared app branding', () => {
@@ -20,6 +20,32 @@ describe('shared app branding', () => {
         expect(root.querySelector<HTMLElement>('#loading-slow-reload')?.style.display).toBe('none');
         const html = injectBootScreenHtml('<html><head></head><body><div id="root"></div></body></html>', options);
         expect(html).not.toContain('<script>alert(1)</script>');
+    });
+
+    it('replaces the wording of one language and keeps the rest', () => {
+        const branding = {
+            name: 'Test',
+            copy: {
+                welcome: 'Welcome',
+                footer: 'Test',
+                translations: { 'auth.a': 'A', 'auth.b': 'B' },
+                byLanguage: {
+                    fr: { welcome: 'Bienvenue', translations: { 'auth.b': 'Bé' } },
+                    es: { translations: { 'auth.email.title': 'Hola' } },
+                },
+            },
+        };
+        expect(brandCopy(branding, 'fr')).toEqual({
+            welcome: 'Bienvenue',
+            footer: 'Test',
+            translations: { 'auth.a': 'A', 'auth.b': 'Bé', 'auth.email.title': 'Bienvenue' },
+        });
+        expect(brandCopy(branding, 'de')).toEqual({
+            welcome: 'Welcome',
+            footer: 'Test',
+            translations: { 'auth.a': 'A', 'auth.b': 'B', 'auth.email.title': 'Welcome' },
+        });
+        expect(brandCopy(branding, 'es').translations?.['auth.email.title']).toBe('Hola');
     });
 
     it('scopes React colors and keeps decorative accents separate from button text', () => {
