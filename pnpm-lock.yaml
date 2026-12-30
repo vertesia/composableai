@@ -213,7 +213,7 @@ overrides:
   re2js@>=2.2.0 <2.8.7: 2.9.0
   websocket-driver@<0.8.3: 0.8.3
   terser@>=5.0.0 <5.51.3: 5.51.4
-  tar@<8.0.2: 8.0.2
+  tar@<8.0.2: 8.2.1
   browserslist@<4.28.7: 4.28.8
   hono@<4.13.27: 4.13.27
   es-toolkit@>=1.26.0 <1.53.1: 1.53.2
@@ -7664,8 +7664,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.0.2:
-    resolution: {integrity: sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==}
+  tar@8.2.1:
+    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
     engines: {node: '>=22'}
 
   terser@5.51.4:
@@ -9682,7 +9682,7 @@ snapshots:
       node-fetch: 2.6.9
       nopt: 8.1.0
       semver: 7.8.6
-      tar: 8.0.2
+      tar: 8.2.1
     transitivePeerDependencies:
       - encoding
       - supports-color
@@ -14775,7 +14775,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.0.2: {}
+  tar@8.2.1: {}
 
   terser@5.51.4:
     dependencies:

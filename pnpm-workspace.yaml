@@ -134,7 +134,7 @@ overrides:
   # 8.x is an API rewrite (web streams, no callbacks), so check each consumer before raising it:
   # the only consumer is @vercel/node > @vercel/nft > @mapbox/node-pre-gyp, and nft loads node-pre-gyp only
   # to locate binaries, never to install or package.
-  tar@<8.0.2: 8.0.2
+  tar@<8.0.2: 8.2.1
   # GHSA-c83g-rgw3-j3cx + GHSA-73wf-gq98-2v4g (unbounded query cache and unsafe custom stats).
   "browserslist@<4.28.7": 4.28.8
   # GHSA-5r4p-p66f-jhc7 and earlier Hono advisories: prevent static-path middleware bypass.
