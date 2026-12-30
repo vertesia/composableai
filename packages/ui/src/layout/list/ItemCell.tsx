@@ -12,7 +12,7 @@ interface ItemCellProps {
     /** `href` is a path of the whole app, not of the module the list is in (a run's page, from the store). */
     topLevelNav?: boolean;
     title: string;
-    /** One line under the title, cut with "…" (the full text on hover). */
+    /** One line under the title, two on a narrow screen, cut with "…" (the full text on hover). */
     description?: string;
     /** What a click on the row does; the title then becomes a button, the keyboard way to it. */
     onOpen?: () => void;
@@ -24,8 +24,9 @@ interface ItemCellProps {
 
 /**
  * The main cell of a row of items (objects, collections), in a `DataTable`: the item's look, then its short id
- * ("~bb60975": copied whole on click, linking to its page), its title and one line of its description. Replaces separate ID
- * and name columns.
+ * ("~bb60975": copied whole on click, linking to its page), its title and the start of its description. Replaces separate ID
+ * and name columns. On a narrow screen the title and the description take up to two lines, so that a text that fits is
+ * not cut when the user sets more space between the letters.
  */
 export function ItemCell({
     media,
@@ -57,20 +58,28 @@ export function ItemCell({
                                 event.stopPropagation();
                                 onOpen();
                             }}
-                            className="block max-w-full cursor-pointer truncate rounded-sm text-start font-medium focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            className="block max-w-full cursor-pointer rounded-sm text-start font-medium whitespace-normal sm:truncate focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         >
                             {/* The full title on the span: a `title` on the button would also get the library's
                                 global CSS tooltip (custom-tooltips.css). */}
-                            <span title={title}>{title}</span>
+                            <span className="wrap-anywhere max-sm:line-clamp-2" title={title}>
+                                {title}
+                            </span>
                         </button>
                     ) : (
-                        <div className="truncate font-medium" title={title}>
+                        <div
+                            className="font-medium whitespace-normal wrap-anywhere max-sm:line-clamp-2 sm:truncate"
+                            title={title}
+                        >
                             {title}
                         </div>
                     )}
                     {badges && <div className="mt-1 empty:hidden">{badges}</div>}
                     {description && (
-                        <div className="mt-1 truncate text-xs leading-4 text-muted" title={description}>
+                        <div
+                            className="mt-1 text-xs leading-4 text-muted whitespace-normal wrap-anywhere max-sm:line-clamp-2 sm:truncate"
+                            title={description}
+                        >
                             {description}
                         </div>
                     )}

@@ -39,8 +39,8 @@ function visibleCrumbs(items: BreadcrumbTrailItem[], expanded: boolean): Crumb[]
  * back to it. On a direct link, with no pages passed through, the hierarchy the page declares (`items`).
  *
  * Always starts with the app's home (`homeHref`, the dashboard). The last item is the current page: not a
- * link, marked `aria-current="page"`. Always one line: long items are truncated, and in a deep
- * trail the middle items collapse into a "…" button that shows them.
+ * link, marked `aria-current="page"`. One line, where long items are truncated; on a narrow screen the trail wraps
+ * instead, so that no name is cut. In a deep trail the middle items collapse into a "…" button that shows them.
  */
 export function PageBreadcrumbs({ items: declared, homeHref = '/studio/dashboard' }: PageBreadcrumbsProps) {
     const { t } = useUITranslation();
@@ -54,7 +54,7 @@ export function PageBreadcrumbs({ items: declared, homeHref = '/studio/dashboard
 
     return (
         <nav aria-label={t('layout.breadcrumb')} className="mb-1 min-w-0">
-            <ol className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[10px] leading-5 uppercase text-mixer-muted/15">
+            <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[10px] leading-5 uppercase text-mixer-muted/15 sm:flex-nowrap sm:whitespace-nowrap">
                 <li className="flex shrink-0">
                     <NavLink href={homeHref} topLevelNav className="flex hover:text-foreground">
                         <Home className="size-3.5" aria-label={t('layout.home')} role="img" />
@@ -77,7 +77,7 @@ export function PageBreadcrumbs({ items: declared, homeHref = '/studio/dashboard
                                 </button>
                             </li>
                         ) : (
-                            <li className="min-w-0 truncate">
+                            <li className="min-w-0 wrap-anywhere sm:truncate">
                                 {crumb.index === items.length - 1 || !crumb.item.href ? (
                                     <span aria-current={crumb.index === items.length - 1 ? 'page' : undefined}>
                                         {crumb.item.label}
