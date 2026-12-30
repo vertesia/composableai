@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 
@@ -66,6 +66,7 @@ describe('PdfPageSlider', () => {
     });
 
     afterEach(() => {
+        vi.useRealTimers();
         Element.prototype.scrollTo = originalScrollTo;
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
@@ -111,5 +112,37 @@ describe('PdfPageSlider', () => {
         act(() => reported.onLayoutChange?.(createPageLayout([916, ...Array.from({ length: 39 }, () => 458)])));
 
         await waitFor(() => expect(scrollTop).toBe(20 * 458 + 229));
+    });
+
+    it('renders the page of a scroll before the next scroll can report another one', () => {
+        function Viewer() {
+            const [page, setPage] = useState(1);
+            return (
+                <>
+                    <output>{page}</output>
+                    <PdfPageSlider
+                        pdfUrl="blob:contract"
+                        pageCount={40}
+                        currentPage={page}
+                        onChange={setPage}
+                        compact
+                    />
+                </>
+            );
+        }
+        const { container } = renderWithProviders(<Viewer />);
+        const pages = container.querySelector('.overflow-y-auto') as HTMLElement;
+        vi.useFakeTimers();
+        for (const page of [3, 5]) {
+            scrollTop = (page - 1) * (424 + 34) + 100;
+            pages.dispatchEvent(new Event('scroll'));
+            act(() => {
+                vi.advanceTimersByTime(50);
+                // `act` renders the ordinary updates when it ends: here, only what the slider asked for right away.
+                expect(container.querySelector('output')?.textContent).toBe(String(page));
+            });
+        }
+        // The view stays where the user left it.
+        expect(scrolls).toEqual([]);
     });
 });

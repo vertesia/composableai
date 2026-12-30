@@ -12,6 +12,7 @@ import {
     useRef,
     useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { PdfThumbnailList } from './PdfPageRenderer';
 import type { PdfPageLayout, PdfViewRotation } from './pageLayout';
 
@@ -311,7 +312,9 @@ export function PdfPageSlider({
                 const clampedPage = Math.max(1, Math.min(calculatedPage, pageCount));
                 if (clampedPage !== currentPage) {
                     prevPageRef.current = clampedPage;
-                    onChange(clampedPage);
+                    // Rendered right away: were the next page reported first, the effect above would take the late
+                    // render of this one for a choice of the user, and move the view back to it.
+                    flushSync(() => onChange(clampedPage));
                 }
             }, 50);
         };

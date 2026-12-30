@@ -1119,6 +1119,11 @@
       "content:delete",
       "content:admin",
       "content:superadmin",
+      "content:annotate",
+      "content:redact",
+      "content:read_unredacted",
+      "content:print",
+      "content:download",
       "content_source:manage",
       "workflow:read",
       "workflow:run",
@@ -1177,7 +1182,7 @@
         "description": "Roles whose permissions are inherited, in addition to permissions below. Use built-in system role names or c:<name> references in this account. Cycles and ABAC roles are not allowed. Changes to a base role apply to newly minted tokens."
       },
       "permissions": {
-        "maxItems": 57,
+        "maxItems": 62,
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Permission"
@@ -1220,7 +1225,7 @@
         "description": "Roles whose permissions are inherited, in addition to permissions below. Use built-in system role names or c:<name> references in this account. Cycles and ABAC roles are not allowed. Changes to a base role apply to newly minted tokens."
       },
       "permissions": {
-        "maxItems": 57,
+        "maxItems": 62,
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Permission"
