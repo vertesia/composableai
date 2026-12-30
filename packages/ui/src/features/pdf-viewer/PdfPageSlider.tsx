@@ -3,6 +3,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { ChevronsDown, ChevronsUp, Maximize, Minus, Plus } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { PdfThumbnailList } from './PdfPageRenderer';
 
 // A4 portrait aspect ratio - used as fallback
@@ -322,7 +323,9 @@ export function PdfPageSlider({
                 const clampedPage = Math.max(1, Math.min(calculatedPage, pageCount));
                 if (clampedPage !== currentPage) {
                     prevPageRef.current = clampedPage;
-                    onChange(clampedPage);
+                    // Rendered right away: were the next page reported first, the effect above would take the late
+                    // render of this one for a choice of the user, and move the view back to it.
+                    flushSync(() => onChange(clampedPage));
                 }
             }, 50);
         };
