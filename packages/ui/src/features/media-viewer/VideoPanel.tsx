@@ -138,7 +138,7 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
     if (!videoUrl) {
         return (
             <div className={cn('flex h-[400px] items-center justify-center text-muted', className)}>
-                Failed to load video
+                {t('media.failedToLoadVideo')}
             </div>
         );
     }
@@ -154,7 +154,7 @@ export function VideoPanel({ url, source, object: givenObject, captions, classNa
             {captionTracks.map((track) => (
                 <track key={track.src} kind="captions" src={track.src} srcLang={track.language} label={track.label} />
             ))}
-            Your browser does not support the video tag.
+            {t('media.videoNotSupported')}
         </video>
     );
 }

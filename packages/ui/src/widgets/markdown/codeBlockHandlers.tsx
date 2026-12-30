@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { useMemo } from 'react';
 import type { VegaLiteChartSpec } from '../../features/agent/chat/AgentChart';
@@ -108,6 +109,7 @@ function detectChartLibrary(spec: Record<string, unknown>): 'vega-lite' | null {
  * Always renders with VegaLiteChart directly - no routing through AgentChart
  */
 export function VegaLiteCodeBlockHandler({ code }: CodeBlockRendererProps) {
+    const { t } = useUITranslation();
     const { artifactRunId } = useCodeBlockContext();
 
     if (!artifactRunId) {
@@ -128,11 +130,11 @@ export function VegaLiteCodeBlockHandler({ code }: CodeBlockRendererProps) {
 
     // Show loading placeholder for incomplete JSON (streaming)
     if (incomplete) {
-        return <CodeBlockPlaceholder type="chart" message="Loading chart..." />;
+        return <CodeBlockPlaceholder type="chart" />;
     }
 
     if (!chartSpec) {
-        return <CodeBlockPlaceholder type="chart" error="Invalid Vega-Lite specification" />;
+        return <CodeBlockPlaceholder type="chart" error={t('markdown.error.invalidVegaLite')} />;
     }
 
     // Render VegaLiteChart directly - bypass AgentChart routing
@@ -148,6 +150,7 @@ export function VegaLiteCodeBlockHandler({ code }: CodeBlockRendererProps) {
  * `chart` now accepts Vega-Lite specifications only.
  */
 export function ChartCodeBlockHandler({ code }: CodeBlockRendererProps) {
+    const { t } = useUITranslation();
     const { artifactRunId } = useCodeBlockContext();
 
     if (!artifactRunId) {
@@ -177,11 +180,11 @@ export function ChartCodeBlockHandler({ code }: CodeBlockRendererProps) {
 
     // Show loading placeholder for incomplete JSON (streaming)
     if (incomplete) {
-        return <CodeBlockPlaceholder type="chart" message="Loading chart..." />;
+        return <CodeBlockPlaceholder type="chart" />;
     }
 
     if (!chartSpec) {
-        return <CodeBlockPlaceholder type="chart" error="Invalid Vega-Lite chart specification" />;
+        return <CodeBlockPlaceholder type="chart" error={t('markdown.error.invalidVegaLite')} />;
     }
 
     return (
@@ -195,10 +198,11 @@ export function ChartCodeBlockHandler({ code }: CodeBlockRendererProps) {
  * Mermaid diagram code block handler
  */
 export function MermaidCodeBlockHandler({ code }: CodeBlockRendererProps) {
+    const { t } = useUITranslation();
     const trimmedCode = code.trim();
 
     if (!trimmedCode) {
-        return <CodeBlockPlaceholder type="mermaid" error="Empty diagram" />;
+        return <CodeBlockPlaceholder type="mermaid" error={t('markdown.error.emptyDiagram')} />;
     }
 
     return (
@@ -231,6 +235,7 @@ export function MockupCodeBlockHandler({ code }: CodeBlockRendererProps) {
  * ```
  */
 export function ExpandCodeBlockHandler({ code, language }: CodeBlockRendererProps) {
+    const { t } = useUITranslation();
     const { artifactRunId } = useCodeBlockContext();
     const artifactPath = code.trim();
 
@@ -262,19 +267,19 @@ export function ExpandCodeBlockHandler({ code, language }: CodeBlockRendererProp
     });
 
     if (!artifactRunId) {
-        return <CodeBlockPlaceholder type="expand" error="No artifact run ID available" />;
+        return <CodeBlockPlaceholder type="expand" error={t('markdown.error.noArtifactRun')} />;
     }
 
     if (isLoading) {
-        return <CodeBlockPlaceholder type="expand" message={`Loading ${artifactPath}...`} />;
+        return <CodeBlockPlaceholder type="expand" message={t('markdown.loadingNamed', { name: artifactPath })} />;
     }
 
     if (error) {
-        return <CodeBlockPlaceholder type="expand" error={`Failed to load artifact: ${error}`} />;
+        return <CodeBlockPlaceholder type="expand" error={t('markdown.error.artifactFailed', { error })} />;
     }
 
     if (data === undefined) {
-        return <CodeBlockPlaceholder type="expand" error="No content found in artifact" />;
+        return <CodeBlockPlaceholder type="expand" error={t('markdown.error.emptyArtifact')} />;
     }
 
     // Render with explicit type

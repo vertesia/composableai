@@ -395,6 +395,7 @@ interface TabsBarProps {
 }
 
 const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
+    const { t } = useUITranslation();
     const {
         tabs,
         size,
@@ -468,7 +469,7 @@ const TabsBar = ({ className, sticky, direction, overflow }: TabsBarProps) => {
             {responsive && (
                 <div className="px-2 block lg:hidden">
                     <SelectBox
-                        label="Tab"
+                        label={t('layout.tab')}
                         className={cn(sticky && 'sticky top-0 bg-background z-10', className)}
                         options={tabs}
                         optionLabel={(tab: Tab) => (typeof tab.label === 'string' ? tab.label : String(tab.label))}

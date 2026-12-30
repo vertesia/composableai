@@ -399,6 +399,7 @@ interface PageThumbnailProps {
     onSelect: () => void;
 }
 function PageThumbnail({ pageNumber, currentPage, aspectRatio, zoom, url, onSelect }: PageThumbnailProps) {
+    const { t } = useUITranslation();
     const isSelected = pageNumber === currentPage;
     const widthPercent = zoom;
 
@@ -412,7 +413,7 @@ function PageThumbnail({ pageNumber, currentPage, aspectRatio, zoom, url, onSele
                 variant="unstyled"
                 size="none"
                 aria-pressed={isSelected}
-                aria-label={`Page ${pageNumber}`}
+                aria-label={t('pdf.pageNumber', { pageNumber })}
                 className={clsx(
                     'relative border-[2px] cursor-pointer overflow-hidden !flex items-center justify-center bg-muted/50 w-full',
                     isSelected ? 'border-primary' : 'border-border',
@@ -421,7 +422,7 @@ function PageThumbnail({ pageNumber, currentPage, aspectRatio, zoom, url, onSele
                 onClick={onSelect}
             >
                 {url ? (
-                    <img src={url} alt={`Page ${pageNumber}`} className="w-full" />
+                    <img src={url} alt={t('pdf.pageNumber', { pageNumber })} className="w-full" />
                 ) : (
                     <Loader2 className="w-6 h-6 animate-spin text-muted" />
                 )}

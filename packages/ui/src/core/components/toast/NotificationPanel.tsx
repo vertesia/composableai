@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CircleCheck, CircleX, Info, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ interface NotificationPanelProps {
     onClose: () => void;
 }
 export function NotificationPanel({ data, onClose }: NotificationPanelProps) {
+    const { t } = useUITranslation();
     const [show, setShow] = useState(true);
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -87,7 +89,7 @@ export function NotificationPanel({ data, onClose }: NotificationPanelProps) {
                                             className="inline-flex rounded-md bg-muted text-muted hover:text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
                                             onClick={() => setShow(false)}
                                         >
-                                            <span className="sr-only">Close</span>
+                                            <span className="sr-only">{t('modal.close')}</span>
                                             <X className="size-5" aria-hidden="true" />
                                         </button>
                                     </div>

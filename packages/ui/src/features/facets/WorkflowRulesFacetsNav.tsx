@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface WorkflowRulesFacetsNavProps {
@@ -20,11 +21,12 @@ interface WorkflowRulesFacetsNavProps {
 
 // Hook to create filter groups for workflow rules
 export function useWorkflowRulesFilterGroups(facets: WorkflowRulesFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     void facets;
 
-    customFilterGroups.push({ name: 'name', placeholder: 'Name', type: 'text', multiple: false });
+    customFilterGroups.push({ name: 'name', placeholder: t('store.name'), type: 'text', multiple: false });
 
     return customFilterGroups;
 }

@@ -1,3 +1,5 @@
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
+
 export enum TypeNames {
     string = 'string',
     number = 'number',
@@ -31,7 +33,7 @@ export function parseTypeSignature(text: string): TypeSignature {
     }
     const name = TypeNames[text as TypeNames];
     if (!name) {
-        throw new Error(`Unknown type "${text}"`);
+        throw new Error(i18nInstance.getFixedT(null, NAMESPACE)('widgets.schema.unknownType', { type: text }));
     }
     return { name, isArray, isNullable, isObject: name === TypeNames.object };
 }

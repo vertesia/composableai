@@ -92,7 +92,7 @@ export function DefaultViewNavigation({
             )}
 
             {breadcrumbs.length > 0 && (
-                <nav aria-label={`${configuration.label} path`}>
+                <nav aria-label={t('view.navigationPath', { label: configuration.label })}>
                     <ol className="flex flex-wrap items-center gap-1 text-sm">
                         {breadcrumbs.map((node, index) => (
                             <li key={node.id} className="flex items-center gap-1">

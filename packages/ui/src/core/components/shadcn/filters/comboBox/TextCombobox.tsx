@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import { Button } from '../../button';
 import { Input } from '../../input';
@@ -12,6 +13,7 @@ export const TextCombobox = ({
     filterValue: string;
     setFilterValue: (value: string) => void;
 }) => {
+    const { t } = useUITranslation();
     const [open, setOpen] = useState(false);
     const [inputValue, setInputValue] = useState(filterValue);
 
@@ -35,7 +37,7 @@ export const TextCombobox = ({
             <PopoverTrigger className="rounded-none p-1 h-8 bg-muted hover:bg-muted/50 text-muted hover:text-info shrink-0 transition">
                 {/* Raw button: PopoverTrigger renders the Radix trigger asChild, which spreads its props onto it. */}
                 <button type="button" className="flex gap-1.5 items-center">
-                    {filterValue || 'Enter text...'}
+                    {filterValue || t('filter.enterText')}
                 </button>
             </PopoverTrigger>
             <PopoverContent className="w-[300px] p-3">
@@ -50,7 +52,7 @@ export const TextCombobox = ({
                         value={inputValue}
                         onChange={setInputValue}
                         onKeyDown={handleKeyDown}
-                        placeholder="Enter text..."
+                        placeholder={t('filter.enterText')}
                     />
                     <div className="mt-2 p-2 border-t">
                         <div className="flex gap-2 justify-end">
@@ -62,7 +64,7 @@ export const TextCombobox = ({
                                     setOpen(false);
                                 }}
                             >
-                                Cancel
+                                {t('modal.cancel')}
                             </Button>
                             <Button
                                 size="sm"
@@ -71,7 +73,7 @@ export const TextCombobox = ({
                                     setOpen(false);
                                 }}
                             >
-                                Apply
+                                {t('filter.apply')}
                             </Button>
                         </div>
                     </div>

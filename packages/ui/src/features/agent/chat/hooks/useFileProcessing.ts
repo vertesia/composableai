@@ -230,6 +230,7 @@ export function useFileProcessing(
                         const f = newMap.get(fileId);
                         if (f) {
                             f.status = FileProcessingStatus.ERROR;
+                            // i18n-ok: not displayed, the toast below tells the user
                             f.error = error instanceof Error ? error.message : 'Upload failed';
                             f.completed_at = Date.now();
                         }
@@ -239,7 +240,7 @@ export function useFileProcessing(
                     toast({
                         status: 'error',
                         title: t('agent.uploadFailed'),
-                        description: error instanceof Error ? error.message : 'Failed to upload file',
+                        description: error instanceof Error ? error.message : t('agent.uploadFileFailed'),
                         duration: 3000,
                     });
                 }
@@ -271,7 +272,7 @@ export function useFileProcessing(
                 toast({
                     status: 'error',
                     title: t('agent.removeFileFailed'),
-                    description: error instanceof Error ? error.message : 'Failed to remove file',
+                    description: error instanceof Error ? error.message : t('agent.removeFileFailed'),
                     duration: 3000,
                 });
             }

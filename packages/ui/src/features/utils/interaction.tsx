@@ -1,5 +1,6 @@
 import { InteractionStatus } from '@vertesia/common';
 import { Badge } from '@vertesia/ui/core';
+import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 
 /**
@@ -44,7 +45,7 @@ export function resolveInteractionName(
     const name = candidates.find((candidate) => !OBJECT_ID_RE.test(candidate));
     if (name) return name;
     const id = candidates[0];
-    return id ? `Deleted interaction (~${id.slice(-8)})` : undefined;
+    return id ? i18nInstance.getFixedT(null, NAMESPACE)('interaction.deleted', { id: `~${id.slice(-8)}` }) : undefined;
 }
 
 /**
@@ -61,24 +62,30 @@ interface InteractionStatusBadgeProps {
 }
 
 export function InteractionStatusBadge({ interaction, className }: InteractionStatusBadgeProps) {
+    const { t } = useUITranslation();
     let variant: 'success' | 'info' | 'destructive' | 'attention' | 'default' = 'success';
+    let status: string =
+        interaction.status && interaction.status !== InteractionStatus.unknown ? interaction.status : '';
     switch (interaction.status) {
         case InteractionStatus.published:
             variant = 'success';
+            status = t('interaction.status.published');
             break;
         // Same as the prompt status badge: a draft is not live yet.
         case InteractionStatus.draft:
             variant = 'attention';
+            status = t('interaction.status.draft');
             break;
         case InteractionStatus.archived:
             variant = 'destructive';
+            status = t('interaction.status.archived');
             break;
         case InteractionStatus.code:
             variant = 'info';
+            status = t('interaction.status.code');
             break;
     }
     const version = interaction.version ? `v${interaction.version}` : '';
-    const status = interaction.status && interaction.status !== InteractionStatus.unknown ? interaction.status : '';
     const text = [version, status].filter(Boolean).join(' ');
     // Nothing resolved (an unresolved ref, or a bucket carrying neither field) — no badge at all.
     if (!text) return null;
@@ -107,6 +114,8 @@ interface InteractionLabelProps {
  * component so a row, its quick filter and the interaction facet never disagree.
  */
 export function InteractionLabel({ interaction, fallbacks = [], fallbackNode = null }: InteractionLabelProps) {
+    // The name of a deleted interaction is a translated text: draw it again when the language changes.
+    useUITranslation();
     const name = resolveInteractionName(interaction, ...fallbacks);
     if (!name) {
         return <>{fallbackNode}</>;

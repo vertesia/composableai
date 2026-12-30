@@ -48,11 +48,11 @@ class PdfViewErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                 <div className="absolute inset-0 flex items-center justify-center">
                     <div className="flex flex-col items-center gap-4 p-8 max-w-md">
                         <ErrorBox title={i18nInstance.t('pdf.failedToLoadViewer', { ns: NAMESPACE })}>
-                            {this.state.error?.message || 'An unexpected error occurred'}
+                            {this.state.error?.message || i18nInstance.t('pdf.unexpectedError', { ns: NAMESPACE })}
                         </ErrorBox>
                         {this.props.onClose && (
                             <Button variant="outline" onClick={this.props.onClose}>
-                                Close
+                                {i18nInstance.t('pdf.close', { ns: NAMESPACE })}
                             </Button>
                         )}
                     </div>
@@ -97,7 +97,7 @@ function MagicPdfContent({ objectId, onClose }: MagicPdfViewProps) {
                     <ErrorBox title={t('pdf.fetchingDocumentFailed')}>{errorMessage(error)}</ErrorBox>
                     {onClose && (
                         <Button variant="outline" onClick={onClose}>
-                            Close
+                            {t('pdf.close')}
                         </Button>
                     )}
                 </div>

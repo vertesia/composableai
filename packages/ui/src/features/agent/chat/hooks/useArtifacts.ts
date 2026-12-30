@@ -1,5 +1,6 @@
 import type { VertesiaClient } from '@vertesia/client';
 import type { FileListItem } from '@vertesia/common';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 // ---------------------------------------------------------------------------
@@ -133,7 +134,9 @@ export function useArtifacts(
     const [allFiles, setAllFiles] = useState<string[]>([]);
     const [versions, setVersions] = useState<Record<string, string>>({});
     const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const { t } = useUITranslation();
+    // Without a message, the reader sees the general text.
+    const [error, setError] = useState<{ message?: string } | null>(null);
     const [manualRefreshKey, setManualRefreshKey] = useState(0);
     const fetchIdRef = useRef(0);
 
@@ -164,7 +167,7 @@ export function useArtifacts(
             setVersions(relativeVersions);
         } catch (err) {
             if (fetchId !== fetchIdRef.current) return;
-            setError(err instanceof Error ? err.message : 'Failed to list artifacts');
+            setError({ message: err instanceof Error ? err.message : undefined });
             setAllFiles([]);
             setVersions({});
         } finally {
@@ -191,5 +194,14 @@ export function useArtifacts(
         setManualRefreshKey((k) => k + 1);
     }, []);
 
-    return { tree, flatFiles, totalCount: allFiles.length, systemHiddenCount, versions, isLoading, error, refresh };
+    return {
+        tree,
+        flatFiles,
+        totalCount: allFiles.length,
+        systemHiddenCount,
+        versions,
+        isLoading,
+        error: error && (error.message ?? t('agent.listArtifactsFailed')),
+        refresh,
+    };
 }

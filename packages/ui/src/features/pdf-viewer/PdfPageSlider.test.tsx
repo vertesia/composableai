@@ -319,4 +319,16 @@ describe('PdfPageSlider', () => {
         // The view stays where the user left it.
         expect(scrolls).toEqual([]);
     });
+
+    it('goes to the page that the user asks for right after full screen opens', async () => {
+        const props = { pdfUrl: 'blob:contract', pageCount: 40, onChange: vi.fn() };
+        const view = renderWithProviders(<PdfPageSlider {...props} currentPage={20} compact />);
+        await waitFor(() => expect(scrollTop).toBe(19 * (424 + 34)));
+        vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+        view.rerender(<PdfPageSlider {...props} currentPage={20} compact={false} />);
+        // Full screen first brings back the page that was in view.
+        view.rerender(<PdfPageSlider {...props} currentPage={9} compact={false} />);
+        act(() => vi.advanceTimersByTime(100));
+        expect(scrollTop).toBe(8 * (424 + 52));
+    });
 });

@@ -139,6 +139,7 @@ ${brand.boot?.styles ?? ''}`,
 /** Platform defaults shared by boot markup and Firebase/OAuth React screens. */
 export const vertesiaBranding = {
     name: 'Vertesia',
+    // i18n-ok: a name
     logo: { light: '/logo-light.svg', dark: '/logo-dark.svg', alt: 'Vertesia' },
     loadingIcon: { light: '/icon.svg' },
     favicon: '/icon.svg',

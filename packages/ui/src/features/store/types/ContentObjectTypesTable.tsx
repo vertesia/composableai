@@ -5,6 +5,7 @@ import { NavLink, useNavigate } from '@vertesia/ui/router';
 import clsx from 'clsx';
 import { Filter } from 'lucide-react';
 import dayjs from '../../../core/utils/dayjs.js';
+import { useDateText } from '../../../core/utils/useDateText.js';
 
 const ACTION_BTN_CLASS =
     'h-6 w-6 p-0 opacity-0 group-hover/field:opacity-100 text-muted hover:text-foreground transition-opacity shrink-0';
@@ -28,6 +29,7 @@ export function ContentObjectTypesTable({
     onToggleAll,
 }: ContentObjectTypesTableProps) {
     const { t } = useUITranslation();
+    const { fromNow } = useDateText();
     const navigate = useNavigate();
     const selectable = !!onToggleOne;
 
@@ -84,7 +86,7 @@ export function ContentObjectTypesTable({
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        title={`Filter by ${obj.name}`}
+                                        title={t('filter.filterBy', { view: obj.name })}
                                         className={ACTION_BTN_CLASS}
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -99,11 +101,11 @@ export function ContentObjectTypesTable({
                         <td>
                             <TypeStatusBadge status={obj.status} />
                         </td>
-                        <td>{obj.strict_mode ? 'Yes' : 'No'}</td>
-                        <td>{obj.is_chunkable ? 'Yes' : 'No'}</td>
+                        <td>{obj.strict_mode ? t('agent.yes') : t('agent.no')}</td>
+                        <td>{obj.is_chunkable ? t('agent.yes') : t('agent.no')}</td>
                         <td>
                             <VTooltip description={dayjs(obj.updated_at).format('YYYY-MM-DD HH:mm:ss')}>
-                                {dayjs(obj.updated_at).fromNow()}
+                                {fromNow(obj.updated_at)}
                             </VTooltip>
                         </td>
                     </tr>

@@ -12,7 +12,7 @@ import {
     useToast,
     VTooltip,
 } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { DropZone, UploadSummary } from '@vertesia/ui/widgets';
 import { AlertCircleIcon, CheckCircleIcon, FileIcon, FolderIcon, Info, UploadIcon, XCircleIcon } from 'lucide-react';
@@ -93,6 +93,7 @@ export function DocumentUploadModal({
     const { registry: typeRegistry } = useTypeRegistry();
     const toast = useToast();
     const { t } = useUITranslation();
+    const { formatList } = useLocaleFormat();
     const resolvedTitle = title ?? t('upload.uploadFiles');
     const [files, setFiles] = useState<File[]>([]);
     const [processedFiles, setProcessedFiles] = useState<FileWithMetadata[]>([]);
@@ -120,13 +121,13 @@ export function DocumentUploadModal({
     useEffect(() => {
         if (isUploading) {
             setTitle(t('upload.uploadingFiles'));
-            setDescription(`${Math.round(overallProgress)}% complete`);
+            setDescription(t('upload.percentComplete', { percent: Math.round(overallProgress) }));
         } else if (uploadComplete) {
             setTitle(t('upload.uploadComplete'));
             setDescription('');
         } else if (processingDone) {
             setTitle(t('upload.fileAnalysisResults'));
-            setDescription(`${files.length} file${files.length !== 1 ? 's' : ''}`);
+            setDescription(t('upload.fileCount', { count: files.length }));
         } else if (files.length > 0) {
             setTitle(resolvedTitle);
             setDescription(t('upload.checkingForDuplicates'));
@@ -205,7 +206,12 @@ export function DocumentUploadModal({
                 // Show processing results to user
                 toast({
                     title: t('upload.filesAnalyzed'),
-                    description: `${filesToProcess.length} file(s): ${toCreate} new, ${toUpdate} to update, ${toSkip} to skip`,
+                    description: t('upload.analysisSummary', {
+                        count: filesToProcess.length,
+                        toCreate,
+                        toUpdate,
+                        toSkip,
+                    }),
                     status: 'info',
                     duration: 4000,
                 });
@@ -489,7 +495,7 @@ export function DocumentUploadModal({
                                               ...status,
                                               status: 'error',
                                               progress: 100,
-                                              message: errorMessage(error, 'Unknown error'),
+                                              message: errorMessage(error, t('agent.unknownError')),
                                           }
                                         : status,
                                 ),
@@ -498,7 +504,7 @@ export function DocumentUploadModal({
                             // Add to failed result
                             result.failedFiles.push({
                                 name: fileInfo.name,
-                                error: errorMessage(error, 'Unknown error'),
+                                error: errorMessage(error, t('agent.unknownError')),
                                 status: 'failed',
                                 location: fileInfo.location,
                                 type: typeId,
@@ -590,20 +596,15 @@ export function DocumentUploadModal({
         const skippedCount = result.skippedFiles.length;
         const failedCount = result.failedFiles.length;
 
-        let statusMessage = '';
-        if (createdCount > 0) statusMessage += `${createdCount} file${createdCount !== 1 ? 's' : ''} uploaded`;
-        if (updatedCount > 0) {
-            statusMessage += statusMessage ? ', ' : '';
-            statusMessage += `${updatedCount} file${updatedCount !== 1 ? 's' : ''} updated`;
-        }
-        if (skippedCount > 0) {
-            statusMessage += statusMessage ? ', ' : '';
-            statusMessage += `${skippedCount} file${skippedCount !== 1 ? 's' : ''} skipped`;
-        }
-        if (failedCount > 0) {
-            statusMessage += statusMessage ? ', ' : '';
-            statusMessage += `${failedCount} file${failedCount !== 1 ? 's' : ''} failed`;
-        }
+        const statusMessage = formatList(
+            [
+                createdCount > 0 ? t('upload.filesUploaded', { count: createdCount }) : '',
+                updatedCount > 0 ? t('upload.filesUpdated', { count: updatedCount }) : '',
+                skippedCount > 0 ? t('upload.filesSkipped', { count: skippedCount }) : '',
+                failedCount > 0 ? t('upload.filesFailed', { count: failedCount }) : '',
+            ],
+            { type: 'unit' },
+        );
 
         toast({
             title: t('upload.uploadComplete'),

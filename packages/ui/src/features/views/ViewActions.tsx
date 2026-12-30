@@ -244,6 +244,7 @@ export function ViewActionsProvider({
                 onCancel={() => setPending(undefined)}
                 confirmationValue={pending?.action.handler === 'delete' ? 'delete' : undefined}
                 confirmationLabel={pending?.action.handler === 'delete' ? t('view.typeDeleteToConfirm') : undefined}
+                // i18n-ok: the word to type, the same in each language
                 confirmationPlaceholder={pending?.action.handler === 'delete' ? 'delete' : undefined}
             />
         </ViewActionsContext.Provider>

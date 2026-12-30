@@ -1,4 +1,4 @@
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { type LocaleFormat, useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { type ReactNode, useState } from 'react';
 import dayjs from '../../../utils/dayjs.js';
 import { Button } from '../button';
@@ -19,6 +19,7 @@ import type { Filter, FilterGroup, FilterOption } from './types';
 export function FilterDateButton() {
     const { filters, filterGroups } = useFilterContext();
     const { t } = useUITranslation();
+    const format = useLocaleFormat();
     const dateGroups = filterGroups.filter((group) => group.type === 'date');
     const collapsed = useOwnFilterButton(
         'date',
@@ -34,7 +35,7 @@ export function FilterDateButton() {
     });
     // The field named only when the list has several dates to filter on.
     const describe = ({ group, filter }: (typeof applied)[number], compact: boolean) =>
-        `${dateGroups.length > 1 ? `${fieldLabel(group)} ` : ''}${rangeLabel(filter, compact)}`;
+        `${dateGroups.length > 1 ? `${fieldLabel(group)} ` : ''}${rangeLabel(filter, format, compact)}`;
     const value: ReactNode =
         applied.length === 1 ? (
             describe(applied[0], true)
@@ -146,11 +147,18 @@ function fieldLabel(group: FilterGroup): string {
 }
 
 /** "10 Dec 2026 – 18 Dec 2026"; compact, the current year left out ("10 Dec – 18 Dec"). */
-function rangeLabel(filter: Filter, compact = false): string {
+function rangeLabel(filter: Filter, { language, formatDate }: LocaleFormat, compact = false): string {
     const thisYear = dayjs().year();
     const dates = (filter.value as FilterOption[]).map((item) => {
         const date = dayjs(item.value);
-        return date.format(compact && date.year() === thisYear ? 'D MMM' : 'D MMM YYYY');
+        const withYear = !compact || date.year() !== thisYear;
+        // The day first in English too, where a locale would put the month first.
+        if (language === 'en') return date.format(withYear ? 'D MMM YYYY' : 'D MMM');
+        return formatDate(date.toDate(), {
+            day: 'numeric',
+            month: 'short',
+            ...(withYear && { year: 'numeric' }),
+        });
     });
     return dates.length > 1 && dates[0] !== dates[1] ? `${dates[0]} – ${dates[1]}` : (dates[0] ?? '');
 }
