@@ -69,6 +69,32 @@ describe('FilterGroupButton', () => {
         expect(screen.getByRole('button', { name: 'Status' })).toBeTruthy();
     });
 
+    it('names itself and its value from the group, not from the language of the moment they were first shown in', () => {
+        const button = (filterGroups: FilterGroup[]) => (
+            <FilterProvider
+                filters={[
+                    {
+                        name: 'status',
+                        placeholder: 'Status',
+                        type: 'select',
+                        value: [{ value: 'completed', label: 'completed' }],
+                    },
+                ]}
+                setFilters={vi.fn()}
+                filterGroups={filterGroups}
+                inModal
+            >
+                <FilterGroupButton name="status" />
+            </FilterProvider>
+        );
+        const french = { ...groups[0], placeholder: 'Statut', options: [{ value: 'completed', label: 'terminé' }] };
+        const { rerender } = render(button(groups));
+        rerender(button([french]));
+        expect(screen.getByRole('button', { name: 'Statut: terminé' })).toBeTruthy();
+        rerender(button([{ ...french, options: [] }]));
+        expect(screen.getByRole('button', { name: /^Statut/ })).toBeTruthy();
+    });
+
     it("writes the value with the group's label renderer, its facet count left out, not its id", () => {
         const environments: FilterGroup[] = [
             {

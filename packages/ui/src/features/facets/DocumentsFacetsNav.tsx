@@ -8,8 +8,9 @@ import {
     FilterProvider,
     useIsInModal,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
-import { ObjectStatusBadge } from '../store/objects/components/ObjectStatusBadge';
+import { ObjectStatusBadge, objectStatusText } from '../store/objects/components/ObjectStatusBadge';
 import { useTypeRegistry } from '../store/types/TypeRegistryProvider.js';
 import {
     createSearchQueryKeyGuard,
@@ -48,17 +49,18 @@ function getBuckets(value: ComputedFacetResponse[string]) {
 // Hook to create filter groups for documents
 export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets']): FilterGroup[] {
     const { registry: typeRegistry } = useTypeRegistry();
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     customFilterGroups.push({
-        placeholder: 'ID',
+        placeholder: t('store.id'),
         name: 'id',
         type: 'text',
         options: [],
     });
 
     customFilterGroups.push({
-        placeholder: 'Name',
+        placeholder: t('store.name'),
         name: 'name',
         type: 'text',
         options: [],
@@ -79,9 +81,10 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
         const statusFilterGroup = VStringFacet({
             buckets: statusBuckets,
             name: 'status',
-            placeholder: 'Status',
+            placeholder: t('store.status'),
             type: 'select',
             multiple: true,
+            valueText: (status) => objectStatusText(status, t),
         });
         // Each status as the list shows it (its pill), with its count. Only the display: the stored label stays
         // text, since the filters are kept in the URL.
@@ -103,7 +106,7 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
     if (facets.tags) {
         customFilterGroups.push({
             name: 'tags',
-            placeholder: 'Tags',
+            placeholder: t('facets.tags'),
             type: 'stringList',
             options: getBuckets(facets.tags).map((tag) => ({
                 label: tag._id,
@@ -114,7 +117,7 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
 
     customFilterGroups.push({
         name: 'created_at',
-        placeholder: 'Created Date',
+        placeholder: t('facets.createdDate'),
         type: 'date',
         multiple: true,
         options: [],
@@ -122,7 +125,7 @@ export function useDocumentFilterGroups(facets: DocumentsFacetsNavProps['facets'
 
     customFilterGroups.push({
         name: 'updated_at',
-        placeholder: 'Updated Date',
+        placeholder: t('facets.updatedDate'),
         type: 'date',
         multiple: true,
         options: [],

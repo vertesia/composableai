@@ -8,6 +8,7 @@ export * from './useDebounce';
 export * from './useEventSource.js';
 export * from './useFetch.js';
 export * from './useFlag.js';
+export { useFullscreenLayer } from './useFullscreenLayer.js';
 export * from './useIntersectionObserver.js';
 export * from './useIsFistRendering.js';
 export { type Polling, type PollingOptions, usePolling } from './usePolling.js';

@@ -16,7 +16,7 @@ export function InviteAcceptModal() {
     const [showModal, setShowModal] = useState(false);
     const [invites, setInvites] = useState<UserInviteToken[]>([]);
     const [pendingId, setPendingId] = useState<string>();
-    const [error, setError] = useState<string>();
+    const [hasFailed, setHasFailed] = useState(false);
     const [acceptedAccountIds, setAcceptedAccountIds] = useState<string[]>([]);
     const isOpen = showModal && invites.length > 0;
 
@@ -70,7 +70,7 @@ export function InviteAcceptModal() {
     // An accept or reject can fail because the invite was already used, e.g. from another tab: show the server's list.
     const recoverFromFailure = async (action: string, err: unknown) => {
         console.error(`Failed to ${action} invite`, err);
-        setError(t('login.inviteActionFailed'));
+        setHasFailed(true);
         return loadInvites().catch((reloadErr) => {
             console.error('Error fetching invites', reloadErr);
             return undefined;
@@ -79,7 +79,7 @@ export function InviteAcceptModal() {
 
     const accept = async (invite: UserInviteToken) => {
         setPendingId(invite.id);
-        setError(undefined);
+        setHasFailed(false);
         try {
             await client.account.acceptInvite(invite.id);
             removeInvite(invite.id);
@@ -98,7 +98,7 @@ export function InviteAcceptModal() {
 
     const reject = async (invite: UserInviteToken) => {
         setPendingId(invite.id);
-        setError(undefined);
+        setHasFailed(false);
         try {
             await client.account.rejectInvite(invite.id);
             removeInvite(invite.id);
@@ -141,9 +141,9 @@ export function InviteAcceptModal() {
                 <ModalTitle>{t('login.reviewInvites')}</ModalTitle>
                 <ModalBody>
                     <div className="text-sm pb-4">{t('login.invitesIntro')}</div>
-                    {error && (
+                    {hasFailed && (
                         <div role="alert" className="text-sm text-destructive pb-4">
-                            {error}
+                            {t('login.inviteActionFailed')}
                         </div>
                     )}
                     {inviteList}

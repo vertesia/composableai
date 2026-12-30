@@ -1,4 +1,5 @@
 import { cn } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { Element } from 'hast';
 import React from 'react';
 import Markdown, { type Components, defaultUrlTransform } from 'react-markdown';
@@ -22,7 +23,7 @@ import { maskMathDelimiters, preprocessMathDelimiters } from './preprocessMathDe
 import { rehypeLinkedExternalImages } from './rehypeLinkedExternalImages';
 import { rehypeOrderedListMarkerWidth } from './rehypeOrderedListMarkerWidth';
 import { rehypeTableCellWrapping } from './rehypeTableCellWrapping';
-import { remarkDirectiveHandler } from './remarkDirectiveHandler';
+import { remarkAlertTitles, remarkDirectiveHandler } from './remarkDirectiveHandler';
 import { remarkOptonHtml } from './remarkOptonHtml';
 import { remarkRestoreMaskedDollars } from './remarkRestoreMaskedDollars';
 
@@ -205,6 +206,7 @@ function MarkdownRendererComponent({
     onProposalSubmit,
     preserveSourcePositions = false,
 }: MarkdownRendererProps) {
+    const { t, i18n } = useUITranslation();
     const codeBlockRegistry = useCodeBlockRendererRegistry();
     const { markdown: normalizedMarkdown, mask } = React.useMemo(
         () =>
@@ -220,11 +222,19 @@ function MarkdownRendererComponent({
     // see the mask), then user plugins.
     const remarkPluginsArray = React.useMemo(() => {
         const restoreMaskedDollars: RemarkPluginList = mask ? [[remarkRestoreMaskedDollars, { mask }]] : [];
+        const labels = {
+            note: t('markdown.callout.note'),
+            tip: t('markdown.callout.tip'),
+            warning: t('markdown.callout.warning'),
+            important: t('markdown.callout.important'),
+            caution: t('markdown.callout.caution'),
+        };
         const result: RemarkPluginList = [
             remarkGfm,
             remarkDirective,
-            remarkDirectiveHandler,
+            [remarkDirectiveHandler, { labels }],
             remarkAlert,
+            [remarkAlertTitles, { labels, language: i18n.language }],
             remarkDefinitionList,
             remarkSupersub,
             remarkMath,
@@ -236,7 +246,7 @@ function MarkdownRendererComponent({
             result.push(remarkRemoveComments);
         }
         return result;
-    }, [remarkPlugins, removeComments, mask]);
+    }, [remarkPlugins, removeComments, mask, t, i18n.language]);
 
     // Rehype plugins (HTML processing, including KaTeX for math)
     const rehypePluginsArray = useRehypePlugins(normalizedMarkdown);

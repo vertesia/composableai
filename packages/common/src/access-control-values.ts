@@ -61,6 +61,16 @@ export enum Permission {
     content_delete = 'content:delete',
     content_admin = 'content:admin', //manage schemas
     content_superadmin = 'content:superadmin', // list all objects and collections
+    /** Add annotations to documents, and propose redaction marks. */
+    content_annotate = 'content:annotate',
+    /** Decide on redaction marks, and approve and apply redactions. */
+    content_redact = 'content:redact',
+    /** Open the original of a document that is kept apart until it is redacted. */
+    content_read_unredacted = 'content:read_unredacted',
+    /** Get a printable copy of a document. */
+    content_print = 'content:print',
+    /** Download the original file of a document. */
+    content_download = 'content:download',
     /** Connect external content systems (SharePoint, Box) to a project, and run and monitor their sync. */
     content_source_manage = 'content_source:manage',
 
@@ -154,6 +164,22 @@ export const RECORDS_PERMISSIONS: readonly Permission[] = [
     Permission.records_export,
     Permission.hold_manage,
 ];
+
+/**
+ * Document markup permissions: annotations, redaction, print and download. Not enforced yet, and no built-in role has
+ * them. Built-in roles get some of them once every server knows them: until then, a person whose token predates them
+ * could no longer assign a role that has them.
+ */
+export const MARKUP_PERMISSIONS: readonly Permission[] = [
+    Permission.content_annotate,
+    Permission.content_redact,
+    Permission.content_read_unredacted,
+    Permission.content_print,
+    Permission.content_download,
+];
+
+/** Permissions that no built-in role has, owner and admin included. */
+export const CUSTOM_ROLE_ONLY_PERMISSIONS: readonly Permission[] = [...RECORDS_PERMISSIONS, ...MARKUP_PERMISSIONS];
 
 /** These capabilities are granted only by account roles, never selected-project roles. */
 export const ACCOUNT_SCOPED_PERMISSIONS: readonly Permission[] = [

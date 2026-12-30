@@ -1,23 +1,16 @@
 import type { ContentObjectItem } from '@vertesia/common';
 import { Spinner, useToast } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { DropZone } from '@vertesia/ui/widgets';
 import clsx from 'clsx';
 import { type ChangeEvent, useMemo, useState } from 'react';
 import { type DocumentSelection, useOptionalDocumentSelection } from './DocumentSelectionProvider';
 import { DocumentTableColumn, type ExtendedColumnLayout } from './layout/DocumentTableColumn';
+import { defaultObjectsLayout } from './layout/defaultLayouts';
 import { DocumentGridView, type DocumentSort, DocumentTableView } from './layout/documentLayout';
 import { isForeignObject, useObjectOrigins } from './ObjectOriginContext';
 import { useDocumentSearch } from './search/DocumentSearchContext';
 import { DocumentUploadModal, type FileWithMetadata, useSmartFileUploadProcessing } from './upload';
-
-const defaultLayout: ExtendedColumnLayout[] = [
-    { name: 'ID', field: 'id', type: 'objectId?slice=-7' },
-    { name: 'Name', field: '.', type: 'objectName' },
-    { name: 'Type', field: 'type.name', type: 'string' },
-    { name: 'Status', field: 'status', type: 'string' },
-    { name: 'Updated', field: 'updated_at', type: 'date' },
-];
 
 interface DocumentTableProps extends DocumentTableImplProps {
     isGridView?: boolean;
@@ -81,6 +74,7 @@ function ObjectTableWithDropZone({
     const search = useDocumentSearch();
     const toast = useToast();
     const { t } = useUITranslation();
+    const { formatList } = useLocaleFormat();
     const { checkDocumentProcessing } = useSmartFileUploadProcessing();
 
     // Handle file uploads when a file is dropped
@@ -102,7 +96,12 @@ function ObjectTableWithDropZone({
 
                 toast({
                     title: t('store.filesReadyToProcess'),
-                    description: `${droppedFiles.length} file(s): ${toCreate} new, ${toUpdate} to update, ${toSkip} to skip`,
+                    description: t('upload.analysisSummary', {
+                        count: droppedFiles.length,
+                        toCreate,
+                        toUpdate,
+                        toSkip,
+                    }),
                     status: 'info',
                     duration: 4000,
                 });
@@ -217,7 +216,7 @@ function ObjectTableWithDropZone({
                     if (files.length > 0) {
                         const feedback = {
                             count: files.length,
-                            message: `Preparing to upload ${files.length} file${files.length === 1 ? '' : 's'}...`,
+                            message: t('upload.preparingFiles', { count: files.length }),
                         };
                         void handleFileDrop(files, feedback);
                     }
@@ -257,12 +256,12 @@ function ObjectTableWithDropZone({
                 <div className="w-full h-full relative">
                     <DropZone
                         onDrop={handleFileDrop}
-                        message="Drop files or folders here to upload"
+                        message={t('upload.dropFilesOrFolders')}
                         className={clsx(
                             'absolute inset-0 bg-background/90 pointer-events-auto',
                             isDragging && !uploadWhenEmpty ? 'flex' : 'hidden',
                         )}
-                        buttonLabel="Select Files or Folders"
+                        buttonLabel={t('upload.selectFilesOrFolders')}
                         allowFolders={true}
                     />
                 </div>
@@ -281,7 +280,7 @@ function ObjectTableWithDropZone({
                 files={files}
                 collectionId={collectionId}
                 selectedFolder={null}
-                title="Upload Files"
+                title={t('upload.uploadFiles')}
                 onUploadComplete={(result) => {
                     // Handle upload completion
                     if (result) {
@@ -289,7 +288,7 @@ function ObjectTableWithDropZone({
                         if (result.failedFiles && result.failedFiles.length > 0) {
                             toast({
                                 title: t('store.uploadIssues'),
-                                description: `${result.failedFiles.length} file(s) failed to upload`,
+                                description: t('upload.filesFailedToUpload', { count: result.failedFiles.length }),
                                 status: 'warning',
                                 duration: 5000,
                             });
@@ -304,7 +303,14 @@ function ObjectTableWithDropZone({
                             if (created > 0 || updated > 0) {
                                 toast({
                                     title: t('store.uploadComplete'),
-                                    description: `${created > 0 ? `${created} created` : ''}${created > 0 && updated > 0 ? ', ' : ''}${updated > 0 ? `${updated} updated` : ''}${skipped > 0 ? `, ${skipped} skipped` : ''}`,
+                                    description: formatList(
+                                        [
+                                            created > 0 ? t('upload.createdCount', { n: created }) : '',
+                                            updated > 0 ? t('upload.updatedCount', { n: updated }) : '',
+                                            skipped > 0 ? t('upload.skippedCount', { n: skipped }) : '',
+                                        ],
+                                        { type: 'unit' },
+                                    ),
                                     status: 'success',
                                     duration: 5000,
                                 });
@@ -345,7 +351,7 @@ interface DocumentTableImplProps {
 }
 function DocumentTableImpl({
     objects,
-    layout = defaultLayout,
+    layout = defaultObjectsLayout,
     isLoading,
     onRowClick,
     onSelectionChange,
@@ -409,7 +415,7 @@ function DocumentTableImpl({
 
     const columns = useMemo(() => {
         // avoid rendering empty layouts
-        const actualLayout = layout.length > 0 ? layout : defaultLayout;
+        const actualLayout = layout.length > 0 ? layout : defaultObjectsLayout;
         console.log('Using layout with columns:', actualLayout.map((col) => col.name).join(', '));
         return actualLayout.map((col) => new DocumentTableColumn(col, previewObject));
     }, [layout, previewObject]);

@@ -28,14 +28,22 @@ export function FilterGroupButton({ name }: FilterGroupButtonProps) {
     // The group as last seen with values: results without any drop it, or empty it, but the button stays.
     const lastWithValues = useRef<FilterGroup | undefined>(undefined);
     if (current?.options?.length) lastWithValues.current = current;
-    const group = lastWithValues.current && { ...lastWithValues.current, options: current?.options ?? [] };
+    const group = lastWithValues.current && {
+        ...lastWithValues.current,
+        // Its name follows the language, also without values.
+        ...current,
+        options: current?.options ?? [],
+    };
 
     const collapsed = useOwnFilterButton(name, [name]);
 
     const filter = filters.find((f) => f.name === name);
-    const selected = ((filter?.value ?? []) as (FilterOption | string)[]).map((item) =>
-        typeof item === 'string' ? { value: item, label: item } : item,
-    );
+    const selected = ((filter?.value ?? []) as (FilterOption | string)[]).map((item) => {
+        const stored = typeof item === 'string' ? { value: item, label: item } : item;
+        // Named from the options, which follow the language: the filter keeps the name of the moment it was chosen.
+        const label = group?.options.find((option) => option.value === stored.value)?.label;
+        return label ? { ...stored, label } : stored;
+    });
     const isSelected = (value?: string) => selected.some((item) => item.value === value);
 
     // The values come from the facets of the current results: keep the selected ones listed even

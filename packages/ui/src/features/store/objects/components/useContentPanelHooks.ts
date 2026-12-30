@@ -1,9 +1,9 @@
 import { type DocAnalyzerProgress, MarkdownRenditionFormat, WorkflowExecutionStatus } from '@vertesia/common';
 import { usePolling } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { isEqual } from 'lodash-es';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 // Maximum text size before cropping (128K characters)
 const MAX_TEXT_DISPLAY_SIZE = 128 * 1024;
@@ -185,12 +185,12 @@ export function usePdfProcessingStatus(objectId: string, shouldPoll: boolean) {
  */
 export function useOfficePdfConversion(objectId: string, enabled: boolean) {
     const { client } = useUserSession();
-    // `getFixedT` returns a new function on every call; memoised so the poll below is not restarted each render.
-    const t = useMemo(() => i18nInstance.getFixedT(null, NAMESPACE), []);
+    const { t } = useUITranslation();
 
     const [pdfUrl, setPdfUrl] = useState<string | undefined>();
     const [isConverting, setIsConverting] = useState(false);
-    const [error, setError] = useState<string | undefined>();
+    // Which message to show, translated when shown.
+    const [errorKey, setErrorKey] = useState<'store.pdfConversionFailed' | 'store.failedToConvertToPdf'>();
 
     // Only the first request asks the server to generate the PDF. It stays set until a request gets an answer,
     // so a failed first request does not lose the conversion.
@@ -209,14 +209,14 @@ export function useOfficePdfConversion(objectId: string, enabled: boolean) {
             if (signal.aborted) return false;
             generateRef.current = false;
             if (response.status === 'generating') {
-                setError(undefined);
+                setErrorKey(undefined);
                 return false;
             }
             if (response.status === 'found' && response.renditions?.length) {
                 setPdfUrl(response.renditions[0]);
-                setError(undefined);
+                setErrorKey(undefined);
             } else {
-                setError(t('store.pdfConversionFailed'));
+                setErrorKey('store.pdfConversionFailed');
             }
             setIsConverting(false);
             return true;
@@ -226,26 +226,26 @@ export function useOfficePdfConversion(objectId: string, enabled: boolean) {
             intervalMs: 5_000,
             onError: (err, permanent) => {
                 // A transient failure keeps the conversion going, but the user is told it is failing.
-                setError(t('store.failedToConvertToPdf'));
+                setErrorKey('store.failedToConvertToPdf');
                 if (!permanent) return;
                 console.error('Failed to convert Office document to PDF:', err);
                 setIsConverting(false);
             },
         },
-        [objectId, client, t],
+        [objectId, client],
     );
 
     const triggerConversion = useCallback(() => {
         if (!enabled || isConverting) return;
         generateRef.current = true;
         setIsConverting(true);
-        setError(undefined);
+        setErrorKey(undefined);
     }, [enabled, isConverting]);
 
     return {
         pdfUrl,
         isConverting,
-        error,
+        error: errorKey && t(errorKey),
         triggerConversion,
     };
 }

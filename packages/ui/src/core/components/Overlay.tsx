@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 import { cloneElement, isValidElement, type ReactNode, useState } from 'react';
 
-import { isEscapeForContent } from './libs/dialogBehavior';
+import { isEscapeForContent, leaveEscapeToContent } from './libs/dialogBehavior';
 import { cn } from './libs/utils';
 import { VisuallyHidden } from './libs/visuallyHidden';
 import { Button } from './shadcn/button';
@@ -87,7 +87,7 @@ export function Overlay({
                             asChild
                             aria-describedby={undefined}
                             onEscapeKeyDown={(event) => {
-                                if (isEscapeForContent(event)) event.preventDefault();
+                                if (isEscapeForContent(event)) leaveEscapeToContent(event);
                             }}
                             onInteractOutside={(event) => event.preventDefault()}
                         >

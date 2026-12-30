@@ -88,8 +88,8 @@ export function ExportPropertiesComponent({ action, objectIds }: ActionComponent
                             status: 'success',
                             title: t('store.actions.exportProperties'),
                             description: exportAll
-                                ? 'Export the properties of all objects completed'
-                                : `Export the properties of ${objectIds.length} object${objectIds.length > 1 ? 's' : ''} is completed`,
+                                ? t('store.actions.exportAllCompleted')
+                                : t('store.actions.exportCompleted', { count: objectIds.length }),
                             duration: 2000,
                         });
                     })
@@ -111,7 +111,7 @@ export function ExportPropertiesComponent({ action, objectIds }: ActionComponent
             toast({
                 status: 'error',
                 title: t('store.actions.errorExportProperties'),
-                description: 'No objects selected for export',
+                description: t('store.actions.noObjectsToExport'),
                 duration: 5000,
             });
         }
@@ -129,12 +129,17 @@ export function ExportPropertiesComponent({ action, objectIds }: ActionComponent
     );
 }
 
+// Read when shown, so the texts follow the language.
 const t = i18nInstance.getFixedT(null, NAMESPACE);
 export const ExportPropertiesAction: ObjectsActionSpec = {
     icon: FileDown,
     id: 'exportProperties',
-    name: t('store.actions.exportProperties'),
-    description: t('store.actions.exportAllObjectProperties'),
+    get name() {
+        return t('store.actions.exportProperties');
+    },
+    get description() {
+        return t('store.actions.exportAllObjectProperties');
+    },
     confirm: false,
     component: ExportPropertiesComponent,
 };

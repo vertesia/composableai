@@ -30,7 +30,8 @@ export default function SignupForm({ onSignup, goBack, identity, idToken }: Sign
     const [projectMaturity, setProjectMaturity] = useState<string | undefined>(undefined);
     const [fbUser, setFbUser] = useState<Pick<User, 'displayName' | 'email'> | undefined>(identity);
 
-    const [error, setError] = useState<string | undefined>(undefined);
+    /** The key of the message, so that it follows the language. */
+    const [errorKey, setErrorKey] = useState<string>();
     const isCompany = accountType === 'company';
 
     const companySizeOptions: CompanySizeOption[] = [
@@ -77,16 +78,16 @@ export default function SignupForm({ onSignup, goBack, identity, idToken }: Sign
 
     const isValid = () => {
         if (!accountType) {
-            setError(t('signup.pleaseSelectAccountType'));
+            setErrorKey('signup.pleaseSelectAccountType');
             return false;
         }
         if (isCompany && !companyName) {
-            setError(t('signup.pleaseEnterOrgName'));
+            setErrorKey('signup.pleaseEnterOrgName');
             return false;
         }
 
         if (isCompany && !companySize) {
-            setError(t('signup.pleaseSelectCompanySize'));
+            setErrorKey('signup.pleaseSelectCompanySize');
             return false;
         }
 
@@ -122,7 +123,7 @@ export default function SignupForm({ onSignup, goBack, identity, idToken }: Sign
                 <p className="prose text-sm text-muted pt-4">
                     {t('signup.welcomeMessage', { name: fbUser?.displayName, email: fbUser?.email })}
                 </p>
-                {error && <div className="text-destructive">{error}</div>}
+                {errorKey && <div className="text-destructive">{t(errorKey)}</div>}
             </div>
             <FormItem label={t('signup.accountType')}>
                 <RadioGroup

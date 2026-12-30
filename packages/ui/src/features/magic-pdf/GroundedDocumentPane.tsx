@@ -3,6 +3,7 @@ import { cn, Spinner, VTooltip } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getDocumentLanguage } from '../document-viewer/documentLanguage.js';
 import { useBrowserFileUrl } from '../document-viewer/useBrowserFileUrl.js';
 import { keepPageTargetInView } from '../pdf-viewer/pageTargetScroll.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
@@ -43,7 +44,7 @@ export function GroundedDocumentPane({ object, isLoading, ...viewer }: GroundedD
             ? source
             : metadata?.renditions?.find((rendition) => rendition.name === PDF_RENDITION_NAME)?.content?.source;
 
-    if (pdfSource) return <PdfPane {...viewer} source={pdfSource} />;
+    if (pdfSource) return <PdfPane {...viewer} source={pdfSource} language={getDocumentLanguage(object)} />;
     if (source && type.startsWith('image/')) return <ImagePane {...viewer} source={source} />;
     if (isLoading) {
         return (
@@ -59,9 +60,9 @@ function PreviewUnavailable({ children }: { children: string }) {
     return <div className="flex h-full items-center justify-center p-4 text-sm text-muted">{children}</div>;
 }
 
-type ViewerProps = Omit<GroundedDocumentPaneProps, 'object' | 'isLoading'> & { source: string };
+type ViewerProps = Omit<GroundedDocumentPaneProps, 'object' | 'isLoading'> & { source: string; language?: string };
 
-function PdfPane({ source, evidenceByPage, selection, target, onSelectEvidence }: ViewerProps) {
+function PdfPane({ source, language, evidenceByPage, selection, target, onSelectEvidence }: ViewerProps) {
     const container = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -84,7 +85,13 @@ function PdfPane({ source, evidenceByPage, selection, target, onSelectEvidence }
 
     return (
         <div ref={container} className="relative h-full">
-            <SimplePdfViewer source={source} className="h-full" renderPageOverlay={renderPageOverlay} goTo={target} />
+            <SimplePdfViewer
+                source={source}
+                language={language}
+                className="h-full"
+                renderPageOverlay={renderPageOverlay}
+                goTo={target}
+            />
         </div>
     );
 }

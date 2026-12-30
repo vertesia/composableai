@@ -1,5 +1,6 @@
 import type { ActivityDefinition, ActivityPropertyDefinition, ActivityTypeDefinition } from '@vertesia/common';
 import { Button } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import type React from 'react';
@@ -28,10 +29,11 @@ interface PropertySignatureProps {
     property: ActivityPropertyDefinition;
 }
 function PropertySignature({ property }: PropertySignatureProps) {
+    const { t } = useUITranslation();
     return (
         <div className="flex items-center gap-x-2">
             <div className="font-semibold text-muted">{property.name}</div>
-            {property.optional && <Badge>optional</Badge>}
+            {property.optional && <Badge>{t('activityDoc.optional')}</Badge>}
             <Badge>{property.type.value}</Badge>
         </div>
     );
@@ -71,6 +73,7 @@ interface ActivityDocProps {
     headingClass?: string;
 }
 export function ActivityDoc({ activity, headingClass, headingRef }: ActivityDocProps) {
+    const { t } = useUITranslation();
     return (
         <div className={headingClass} id={activity.name} ref={headingRef}>
             <div className="text-xl font-semibold pt-8">{activity.title}</div>
@@ -80,7 +83,7 @@ export function ActivityDoc({ activity, headingClass, headingRef }: ActivityDocP
             {activity.doc && <div className="text-foreground pb-2">{activity.doc}</div>}
 
             <div className="pb-4">
-                <ActivitySectionTitle code={activity.paramsType}>Parameters</ActivitySectionTitle>
+                <ActivitySectionTitle code={activity.paramsType}>{t('activityDoc.parameters')}</ActivitySectionTitle>
                 <div className="divide-y divide-border">
                     {activity.params.map((prop) => (
                         <PropertyDetails key={prop.name} property={prop} />
@@ -88,8 +91,8 @@ export function ActivityDoc({ activity, headingClass, headingRef }: ActivityDocP
                 </div>
             </div>
             <div className="pb-4">
-                <ActivitySectionTitle>Returns</ActivitySectionTitle>
-                <div>{activity.returnType ? activity.returnType.value : 'void'}</div>
+                <ActivitySectionTitle>{t('activityDoc.returns')}</ActivitySectionTitle>
+                <div translate="no">{activity.returnType ? activity.returnType.value : 'void'}</div>
             </div>
         </div>
     );
@@ -131,13 +134,14 @@ function EnumValuesPanel({ values }: EnumValuesPanelProps) {
 }
 
 function ObjectMembersPanel({ members }: { members: ActivityPropertyDefinition[] }) {
+    const { t } = useUITranslation();
     return (
         <ExpandablePanel
             className="rounded-md border border-border"
             button={(isOn) => (
                 <div className="px-4 py-2 flex items-center gap-x-2 text-sm font-medium hover:text-info">
                     <ExpandIcon isOpen={isOn} />
-                    {isOn ? <div>Hide child properties</div> : <div>Show child properties</div>}
+                    <div>{isOn ? t('activityDoc.hideChildProperties') : t('activityDoc.showChildProperties')}</div>
                 </div>
             )}
             body={<NestedPropertiesDetails properties={members} />}

@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { ReactNode } from 'react';
 import { type ErrorFallbackComponentProps, VertesiaErrorBoundary } from './VertesiaErrorBoundary';
 
@@ -11,11 +12,12 @@ export function RowErrorBoundary({ children }: ErrorBoundaryProps) {
 }
 
 function RowErrorFallback({ error }: ErrorFallbackComponentProps) {
+    const { t } = useUITranslation();
     const message = error instanceof Error ? error.message : undefined;
     return (
         <tr>
             <td colSpan={100}>
-                <span className="text-xs"> Cannot display row</span>
+                <span className="text-xs">{t('errors.cannotDisplayRow')}</span>
                 <br />
                 <span className="bg-muted">{message}</span>
             </td>

@@ -138,7 +138,7 @@ export function RemoteMcpConnectionButton({
             } else if (response.authorization_url) {
                 openOAuthPopup(response.authorization_url);
             } else {
-                reportFailure(t('oauthStatus.connectFailed'), 'Authorization URL not provided by server');
+                reportFailure(t('oauthStatus.connectFailed'), t('mcpOAuth.noAuthorizationUrl'));
                 setAuthenticating(false);
             }
         } catch (error) {

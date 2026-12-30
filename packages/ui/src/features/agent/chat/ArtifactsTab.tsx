@@ -448,7 +448,11 @@ function ArtifactsTabComponent({
             : null;
 
     if (!runId) {
-        return <ArtifactEmptyState icon={<PackageIcon className="mb-2 size-8" />}>No run selected</ArtifactEmptyState>;
+        return (
+            <ArtifactEmptyState icon={<PackageIcon className="mb-2 size-8" />}>
+                {t('agent.noRunSelected')}
+            </ArtifactEmptyState>
+        );
     }
 
     if (isLoading && totalCount === 0) {
@@ -463,7 +467,7 @@ function ArtifactsTabComponent({
         return (
             <div className="flex flex-col items-center justify-center p-4 text-muted w-full">
                 <ErrorBox
-                    title="Fail to load Artifacts"
+                    title={t('agent.loadArtifactsFailed')}
                     className="w-full"
                     action={refresh}
                     actionLabel={
@@ -516,9 +520,11 @@ function ArtifactsTabComponent({
                 <div className="flex items-center justify-between gap-2 text-xs text-muted">
                     <span>
                         {normalizedFilterValue
-                            ? `${visibleFileCount} of ${flatFiles.length} file${flatFiles.length !== 1 ? 's' : ''}`
-                            : `${flatFiles.length} file${flatFiles.length !== 1 ? 's' : ''}`}
-                        {!showSystem && systemHiddenCount > 0 ? ` · ${systemHiddenCount} hidden` : ''}
+                            ? t('agent.artifactFilteredCount', { visible: visibleFileCount, count: flatFiles.length })
+                            : t('upload.fileCount', { count: flatFiles.length })}
+                        {!showSystem && systemHiddenCount > 0
+                            ? ` · ${t('agent.artifactHiddenCount', { count: systemHiddenCount })}`
+                            : ''}
                     </span>
                     <div className="flex items-center gap-1">
                         <Switch size="sm" value={showSystem} onChange={setShowSystem}>
@@ -581,7 +587,7 @@ function ArtifactsTabComponent({
                     onClose={() => setPreviewPath(null)}
                     size="xl"
                     className="h-[90vh] p-0"
-                    description="Artifact preview"
+                    description={t('agent.artifactPreview')}
                 >
                     <ModalTitle show={false}>{previewSource.fileName}</ModalTitle>
                     <ModalBody className="h-full max-h-none p-0">

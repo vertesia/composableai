@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
     type AgentMessage,
@@ -17,6 +17,7 @@ import { renderWithProviders } from '../../../__tests__/test-utils.js';
 import { ToastContext } from '../../../core/components/toast/ToastContext.js';
 import { UserPermissions, UserPermissionsContext } from '../../permissions/UserPermissionsProvider.js';
 import { ModernAgentConversation } from './ModernAgentConversation';
+import { markRequestInputIdAnsweredForSession } from './ModernAgentOutput/requestInputMessages';
 
 const mocks = vi.hoisted(() => ({
     addOptimisticMessage: vi.fn(),
@@ -682,6 +683,156 @@ describe('ModernAgentConversation send handling', () => {
         await waitFor(() => expect(onAgentWorkingChange).toHaveBeenLastCalledWith(false));
     });
 
+    describe('what a screen reader hears of the agent', () => {
+        const question = createMessage(AgentMessageType.QUESTION, 'make an edit');
+        const idle = createMessage(AgentMessageType.IDLE, 'Waiting for your command...');
+
+        /** The status announced after the run goes from working to `messages`. */
+        async function announcedAfter(
+            messages: AgentMessage[],
+            agentRunStatus = 'RUNNING',
+            hideMessageInput = false,
+            initialWorkstream?: string,
+        ) {
+            mockStreamState({ messages: [question], isCompleted: false, agentRunStatus: 'RUNNING' });
+            const props = {
+                agentRunId: 'agent-run-1',
+                title: 'Agent',
+                hideHeader: true,
+                showRightPanel: false,
+                hideMessageInput,
+                initialWorkstream,
+            };
+            const view = renderWithProviders(<ModernAgentConversation {...props} />);
+            const status = await screen.findByTestId('agent-status');
+            await waitFor(() => expect(status.textContent).toBe('The agent is working'));
+            mockStreamState({ messages: [question, ...messages], isCompleted: false, agentRunStatus });
+            view.rerender(<ModernAgentConversation {...props} />);
+            await act(async () => {});
+            return screen.getByTestId('agent-status').textContent;
+        }
+
+        it.each([
+            ['its turn is over', [idle], 'RUNNING', 'The agent has finished'],
+            [
+                'the run fails',
+                [createMessage(AgentMessageType.ERROR, 'Agent failed')],
+                'FAILED',
+                'The agent has stopped on an error',
+            ],
+            [
+                'its turn fails and the run goes on',
+                [{ ...idle, details: { outcome: 'failed' } } as AgentMessage],
+                'RUNNING',
+                'The agent has stopped on an error',
+            ],
+        ])('says it when %s', async (_case, messages, runStatus, expected) => {
+            expect(await announcedAfter(messages, runStatus)).toBe(expected);
+        });
+
+        it.each([
+            ['a task that it started has finished', [lifecycle('completed', 'research')]],
+            ['it waits for a task that it started', [{ ...idle, details: { active_workstreams: 1 } }]],
+        ])('says nothing new when %s', async (_case, messages) => {
+            expect(await announcedAfter(messages)).toBe('The agent is working');
+        });
+
+        it('says that a question without choices waits for an answer', async () => {
+            const askUser = createMessage(AgentMessageType.REQUEST_INPUT, 'What is the budget?');
+            expect(await announcedAfter([askUser])).toBe('The agent is waiting for an answer');
+        });
+
+        it('still says it after a progress update that follows the question', async () => {
+            const askUser = createMessage(AgentMessageType.REQUEST_INPUT, 'What is the budget?');
+            const update = createMessage(AgentMessageType.UPDATE, 'Question sent by email');
+            expect(await announcedAfter([askUser, update])).toBe('The agent is waiting for an answer');
+        });
+
+        it('says it also when the user looks at the work of another agent', async () => {
+            const askUser = createMessage(AgentMessageType.REQUEST_INPUT, 'What is the budget?');
+            expect(await announcedAfter([askUser], 'RUNNING', false, 'research')).toBe(
+                'The agent is waiting for an answer',
+            );
+        });
+
+        it('still waits for an answer that is on its way', async () => {
+            const askUser = {
+                ...createMessage(AgentMessageType.REQUEST_INPUT, 'What is the budget?'),
+                details: { request_id: 'budget' },
+            } as AgentMessage;
+            // The chat marks the question as soon as the user answers.
+            markRequestInputIdAnsweredForSession('agent-run-1', 'budget');
+            const answer = {
+                ...createMessage(AgentMessageType.QUESTION, 'About 5'),
+                details: { _optimistic: true, _deliveryStatus: 'sending' },
+            } as AgentMessage;
+            expect(await announcedAfter([askUser, answer])).toBe('The agent is waiting for an answer');
+            cleanup();
+            // Such as the news that the question was sent by email.
+            const update = createMessage(AgentMessageType.UPDATE, 'Email sent');
+            expect(await announcedAfter([askUser, answer, update])).toBe('The agent is waiting for an answer');
+        });
+
+        it('says nothing new when a message to an agent that has finished cannot be sent', async () => {
+            const props = { agentRunId: 'agent-run-1', title: 'Agent', hideHeader: true, showRightPanel: false };
+            const show = (...messages: AgentMessage[]) =>
+                mockStreamState({ messages: [question, ...messages], isCompleted: false, agentRunStatus: 'RUNNING' });
+            show();
+            const view = renderWithProviders(<ModernAgentConversation {...props} />);
+            const status = await screen.findByTestId('agent-status');
+            const announced: (string | null)[] = [];
+            const observer = new MutationObserver(() => announced.push(status.textContent));
+            observer.observe(status, { childList: true, characterData: true, subtree: true });
+            const followUp = (delivery: 'sending' | 'failed') => ({
+                ...createMessage(AgentMessageType.QUESTION, 'and another one'),
+                details: { _optimistic: true, _deliveryStatus: delivery },
+            });
+            for (const messages of [[idle], [idle, followUp('sending')], [idle, followUp('failed')]]) {
+                show(...messages);
+                view.rerender(<ModernAgentConversation {...props} />);
+                await act(async () => {});
+            }
+            observer.disconnect();
+            expect(announced).toEqual(['The agent has finished']);
+        });
+
+        it.each([false, true])('says that a budget pause waits, with the composer hidden: %s', async (isHidden) => {
+            const paused = { ...idle, details: { status_reason: 'awaiting_budget' } };
+            expect(await announcedAfter([paused], 'RUNNING', isHidden)).toBe('The agent is waiting for an answer');
+        });
+
+        it('says nothing of the run before when another one opens', async () => {
+            const props = { title: 'Agent', hideHeader: true, showRightPanel: false };
+            const askUser = createMessage(AgentMessageType.REQUEST_INPUT, 'What is the budget?');
+            mockStreamState({ messages: [question, askUser], agentRunStatus: 'RUNNING' });
+            const view = renderWithProviders(<ModernAgentConversation {...props} agentRunId="agent-run-1" />);
+            const status = await screen.findByTestId('agent-status');
+            await waitFor(() => expect(status.textContent).toBe('The agent is waiting for an answer'));
+
+            mockStreamState({ messages: [], initialHistoryStatus: 'loading', agentRunStatus: null });
+            view.rerender(<ModernAgentConversation {...props} agentRunId="agent-run-2" />);
+            await act(async () => {});
+            expect(status.textContent).toBe('');
+            mockStreamState({ messages: [question, idle], agentRunStatus: 'RUNNING' });
+            view.rerender(<ModernAgentConversation {...props} agentRunId="agent-run-2" />);
+            await act(async () => {});
+            expect(status.textContent).toBe('');
+        });
+
+        it('is outside the tabs, which are replaced', async () => {
+            mockStreamState({ messages: [question], agentRunStatus: 'RUNNING' });
+            renderWithProviders(<ModernAgentConversation agentRunId="agent-run-1" title="Agent" conversationTab />);
+            expect((await screen.findByTestId('agent-status')).closest('[role="tabpanel"]')).toBeNull();
+        });
+
+        it('says nothing about a conversation that opens with its work done', async () => {
+            mockStreamState({ messages: [question, idle], agentRunStatus: 'RUNNING' });
+            renderConversation();
+            await act(async () => {});
+            expect(screen.getByTestId('agent-status').textContent).toBe('');
+        });
+    });
+
     it('reports a failed workflow as idle even when its final stream message is an error', async () => {
         const onAgentWorkingChange = vi.fn();
         mockStreamState({
@@ -711,7 +862,7 @@ describe('ModernAgentConversation send handling', () => {
 
         expect(screen.getByText('Failed')).not.toBeNull();
         expect(screen.getByText('The model provider is not available right now.')).not.toBeNull();
-        expect(screen.queryByText('This Workflow is FAILED')).toBeNull();
+        expect(screen.queryByText('This Workflow is Failed')).toBeNull();
         const [transcript] = mocks.allMessagesMixedProps.mock.lastCall ?? [];
         expect(JSON.stringify(transcript.messages)).not.toContain('ECONNREFUSED');
     });
@@ -1594,7 +1745,7 @@ describe('ModernAgentConversation send handling', () => {
             <ModernAgentConversation startWorkflow={startWorkflow} hideHeader hideFileUpload initialMessage="" />,
         );
 
-        const selector = screen.getByRole('button', { name: 'Agent approval mode' });
+        const selector = screen.getByRole('button', { name: /^Agent approval mode/ });
         expect(selector.getAttribute('title')).toBeNull();
 
         fireEvent.pointerDown(selector, {
@@ -1660,7 +1811,7 @@ describe('ModernAgentConversation send handling', () => {
         await waitFor(() => {
             expect(screen.getByText('Ask for approval')).not.toBeNull();
         });
-        fireEvent.pointerDown(screen.getByRole('button', { name: 'Agent approval mode' }), {
+        fireEvent.pointerDown(screen.getByRole('button', { name: /^Agent approval mode/ }), {
             button: 0,
             ctrlKey: false,
         });
@@ -1690,7 +1841,7 @@ describe('ModernAgentConversation send handling', () => {
         await waitFor(() => {
             expect(screen.getByText('Ask for approval')).not.toBeNull();
         });
-        fireEvent.pointerDown(screen.getByRole('button', { name: 'Agent approval mode' }), {
+        fireEvent.pointerDown(screen.getByRole('button', { name: /^Agent approval mode/ }), {
             button: 0,
             ctrlKey: false,
         });
@@ -1814,7 +1965,7 @@ describe('ModernAgentConversation send handling', () => {
 
         renderConversation({ hideMessageInput: false, interactive: true, allowWorkflowControl: true });
 
-        const selector = await screen.findByRole('button', { name: 'Agent approval mode' });
+        const selector = await screen.findByRole('button', { name: /^Agent approval mode/ });
         fireEvent.pointerDown(selector, {
             button: 0,
             ctrlKey: false,
@@ -1875,7 +2026,7 @@ describe('ModernAgentConversation send handling', () => {
         });
 
         expect(await screen.findByText('Ask for approval')).not.toBeNull();
-        fireEvent.pointerDown(screen.getByRole('button', { name: 'Agent approval mode' }), {
+        fireEvent.pointerDown(screen.getByRole('button', { name: /^Agent approval mode/ }), {
             button: 0,
             ctrlKey: false,
         });
@@ -1918,7 +2069,7 @@ describe('ModernAgentConversation send handling', () => {
 
         renderConversation({ hideMessageInput: false, interactive: true, allowWorkflowControl: true });
 
-        const selector = await screen.findByRole('button', { name: 'Agent approval mode' });
+        const selector = await screen.findByRole('button', { name: /^Agent approval mode/ });
         expect(selector.textContent).toContain('Ask for approval');
         fireEvent.pointerDown(selector, {
             button: 0,
@@ -1950,7 +2101,7 @@ describe('ModernAgentConversation send handling', () => {
 
         renderConversation({ hideMessageInput: false, interactive: true, allowWorkflowControl: true });
 
-        expect(screen.queryByRole('button', { name: 'Agent approval mode' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /^Agent approval mode/ })).toBeNull();
         expect(screen.queryByText('Full control')).toBeNull();
     });
 
@@ -1973,7 +2124,7 @@ describe('ModernAgentConversation send handling', () => {
             onRestart: vi.fn(),
         });
 
-        const selector = await screen.findByRole('button', { name: 'Agent approval mode' });
+        const selector = await screen.findByRole('button', { name: /^Agent approval mode/ });
         expect((selector as HTMLButtonElement).disabled).toBe(true);
     });
 
@@ -2094,7 +2245,7 @@ describe('ModernAgentConversation send handling', () => {
             allowWorkflowControl: true,
         });
 
-        const selector = await screen.findByRole('button', { name: 'Agent approval mode' });
+        const selector = await screen.findByRole('button', { name: /^Agent approval mode/ });
         expect((selector as HTMLButtonElement).disabled).toBe(false);
 
         const latestMessageInputProps = mocks.messageInputProps.mock.lastCall?.[0] as {
@@ -2959,6 +3110,7 @@ describe('ModernAgentConversation send handling', () => {
 
         expect(screen.queryByText('What is your favorite color?')).toBeNull();
         expect(screen.queryByRole('button', { name: /Blue/ })).toBeNull();
+        await waitFor(() => expect(screen.getByTestId('agent-status').textContent).toBe('The agent is working'));
     });
 
     it('restores a request overlay after its response fails to send', async () => {

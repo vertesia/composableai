@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
+import { i18nInstance } from '../../i18n/index.js';
 
 const { getArtifactDownloadUrl, getDownloadUrl, fetchDownloadUrl, pdfMounts } = vi.hoisted(() => ({
     getArtifactDownloadUrl: vi.fn(),
@@ -231,6 +232,20 @@ describe('UniversalDocumentViewer with a custom URL resolver', () => {
         renderWithProviders(<UniversalDocumentViewer source={text} resolveUrl={resolveUrl} />);
         expect(await screen.findByText(`text of ${shown}`)).toBeTruthy();
         expect(getDownloadUrl).not.toHaveBeenCalled();
+    });
+
+    it('writes a refused download in the language of the moment', async () => {
+        fetchDownloadUrl.mockResolvedValue(new Response(null, { status: 403 }));
+        const image = { fileName: 'photo.png', contentType: 'image/png' };
+        renderWithProviders(<UniversalDocumentViewer source={image} resolveUrl={async () => TICKET_URL} />);
+        expect(await screen.findByText('Could not download file (HTTP 403)')).toBeTruthy();
+        await act(async () => {
+            await i18nInstance.changeLanguage('fr');
+        });
+        expect(screen.getByText('Impossible de télécharger le fichier (HTTP 403)')).toBeTruthy();
+        await act(async () => {
+            await i18nInstance.changeLanguage('en');
+        });
     });
 });
 

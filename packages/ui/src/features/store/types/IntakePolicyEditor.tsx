@@ -275,9 +275,9 @@ export function IntakePolicyEditor({
 
     const isDirty = editorValue !== savedValue;
     const currentPolicy = useMemo(() => {
-        const result = parseAndValidatePolicy(editorValue, validatePolicy);
+        const result = parseAndValidatePolicy(editorValue, validatePolicy, t);
         return result.ok ? result.policy : undefined;
-    }, [editorValue, validatePolicy]);
+    }, [editorValue, validatePolicy, t]);
     const summaryPolicy = currentPolicy ?? initialPolicy ?? EMPTY_POLICY;
 
     const beforeMount = (monaco: Monaco) => {
@@ -304,7 +304,7 @@ export function IntakePolicyEditor({
 
     const validateCurrentEditorValue = () => {
         const value = viewMode === 'json' ? (editorRef.current?.getValue() ?? editorValue) : editorValue;
-        const result = parseAndValidatePolicy(value, validatePolicy);
+        const result = parseAndValidatePolicy(value, validatePolicy, t);
         if (!result.ok) {
             setValidationMessage(result.message);
             return undefined;
@@ -368,7 +368,7 @@ export function IntakePolicyEditor({
 
     const onValidate = () => {
         const value = viewMode === 'json' ? (editorRef.current?.getValue() ?? editorValue) : editorValue;
-        const result = parseAndValidatePolicy(value, validatePolicy);
+        const result = parseAndValidatePolicy(value, validatePolicy, t);
         setValidationMessage(result.ok ? undefined : result.message);
         toast({
             status: result.ok ? 'success' : 'error',
@@ -625,22 +625,24 @@ function IntakeHelp() {
         <aside className="hidden w-80 shrink-0 overflow-y-auto rounded-sm border bg-mixer-muted/20 p-3 text-sm @3xl:block">
             <div className="mb-3 font-semibold">{t('intakePolicy.help.title')}</div>
             <div className="space-y-3 text-muted">
-                <HelpItem label="opton" text={t('intakePolicy.help.section.opton')} />
-                <HelpItem label="identification" text={t('intakePolicy.help.identification')} />
-                <HelpItem label="text_conversion" text={t('intakePolicy.help.textConversion')} />
-                <HelpItem label="extraction.grounding" text={t('intakePolicy.help.grounding')} />
-                <HelpItem label="rendering_template" text={t('intakePolicy.help.renderingTemplate')} />
-                <HelpItem label="embeddings" text={t('intakePolicy.help.embeddings')} />
-                <HelpItem label="default_view" text={t('intakePolicy.help.defaultView')} />
+                <HelpItem field="opton" text={t('intakePolicy.help.section.opton')} />
+                <HelpItem field="identification" text={t('intakePolicy.help.identification')} />
+                <HelpItem field="text_conversion" text={t('intakePolicy.help.textConversion')} />
+                <HelpItem field="extraction.grounding" text={t('intakePolicy.help.grounding')} />
+                <HelpItem field="rendering_template" text={t('intakePolicy.help.renderingTemplate')} />
+                <HelpItem field="embeddings" text={t('intakePolicy.help.embeddings')} />
+                <HelpItem field="default_view" text={t('intakePolicy.help.defaultView')} />
             </div>
         </aside>
     );
 }
 
-function HelpItem({ label, text }: { label: string; text: string }) {
+function HelpItem({ field, text }: { field: string; text: string }) {
     return (
         <div>
-            <div className="font-medium text-foreground">{label}</div>
+            <div className="font-medium text-foreground" translate="no">
+                {field}
+            </div>
             <div>{text}</div>
         </div>
     );
@@ -676,24 +678,27 @@ function createPolicyValidator(): ValidateFunction<ContentTypeIntakePolicy> {
 function parseAndValidatePolicy(
     content: string,
     validatePolicy: ValidateFunction<ContentTypeIntakePolicy>,
+    t: TFunction,
 ): { ok: true; policy: ContentTypeIntakePolicy } | { ok: false; message: string } {
     let parsed: unknown;
     try {
         parsed = content.trim() ? JSON.parse(content) : {};
     } catch (err: unknown) {
-        return { ok: false, message: `Invalid JSON: ${errorMessage(err)}` };
+        return { ok: false, message: t('store.invalidJsonDetails', { message: errorMessage(err) }) };
     }
 
     if (!validatePolicy(parsed)) {
-        return { ok: false, message: formatAjvErrors(validatePolicy.errors) };
+        return { ok: false, message: formatAjvErrors(validatePolicy.errors, t) };
     }
 
     return { ok: true, policy: parsed as ContentTypeIntakePolicy };
 }
 
-function formatAjvErrors(errors: ErrorObject[] | null | undefined) {
+function formatAjvErrors(errors: ErrorObject[] | null | undefined, t: TFunction) {
     if (!errors?.length) {
-        return 'The intake policy does not match the schema.';
+        return t('intakePolicy.error.schemaMismatch');
     }
-    return errors.map((err) => `${err.instancePath || '/'} ${err.message ?? 'is invalid'}`).join('\n');
+    return errors
+        .map((err) => `${err.instancePath || '/'} ${err.message ?? t('intakePolicy.error.isInvalid')}`)
+        .join('\n');
 }

@@ -7,6 +7,7 @@ import {
     type FilterGroup,
     FilterProvider,
 } from '@vertesia/ui/core';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type { Dispatch, SetStateAction } from 'react';
 import { VStringFacet } from './utils/VStringFacet';
 
@@ -21,12 +22,13 @@ interface WorkflowDefinitionsFacetsNavProps {
 // Hook to create filter groups for workflow definitions
 /** @deprecated Workflow definitions are deprecated; this will be removed in a future release. */
 export function useWorkflowDefinitionsFilterGroups(facets: WorkflowDefinitionsFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
 
     customFilterGroups.push(
-        VStringFacet({ buckets: facets.tags || [], name: 'tags', placeholder: 'Tags', multiple: true }),
+        VStringFacet({ buckets: facets.tags || [], name: 'tags', placeholder: t('facets.tags'), multiple: true }),
     );
-    customFilterGroups.push({ name: 'name', placeholder: 'Name', type: 'text', multiple: false });
+    customFilterGroups.push({ name: 'name', placeholder: t('store.name'), type: 'text', multiple: false });
 
     return customFilterGroups;
 }

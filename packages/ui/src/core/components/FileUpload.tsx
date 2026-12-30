@@ -1,3 +1,4 @@
+import { Trans, useUITranslation } from '@vertesia/ui/i18n';
 import { type DragEventHandler, type ReactNode, type RefObject, useRef } from 'react';
 
 type DragCounterElement = HTMLElement & {
@@ -73,6 +74,7 @@ interface DropZoneProps {
 }
 //TODO implement using tailwind
 export function DropZone({ onUpload }: DropZoneProps) {
+    const { t, i18n } = useUITranslation();
     const dropZoneProps = useDropZone<HTMLDivElement>({ onUpload });
 
     return (
@@ -98,9 +100,14 @@ export function DropZone({ onUpload }: DropZoneProps) {
                         />
                     </svg>
                     <p className="mb-2 text-sm text-muted">
-                        <span className="font-semibold">Click to upload</span> or drag and drop
+                        <Trans
+                            t={t}
+                            i18n={i18n}
+                            i18nKey="upload.clickOrDragAndDrop"
+                            components={{ action: <span className="font-semibold" /> }}
+                        />
                     </p>
-                    <p className="text-xs text-muted">SVG, PNG, JPG or GIF (MAX. 800x400px)</p>
+                    <p className="text-xs text-muted">{t('upload.imageFormats')}</p>
                 </div>
                 <input id="dropzone-file" type="file" className="hidden" />
             </label>

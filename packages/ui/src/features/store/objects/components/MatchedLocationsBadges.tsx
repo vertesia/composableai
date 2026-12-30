@@ -1,5 +1,7 @@
 import type { SearchMatchLocation } from '@vertesia/common';
 import { Badge, VTooltip } from '@vertesia/ui/core';
+import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
+import type { TFunction } from 'i18next';
 import { Clock, FileText, Hash, Table2 } from 'lucide-react';
 
 function formatSeconds(totalSec: number): string {
@@ -11,14 +13,17 @@ function formatSeconds(totalSec: number): string {
     return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
-export function formatShortMatchLocation(loc: SearchMatchLocation): string {
+export function formatShortMatchLocation(
+    loc: SearchMatchLocation,
+    t: TFunction = i18nInstance.getFixedT(null, NAMESPACE),
+): string {
     switch (loc.type) {
         case 'page':
-            return `p. ${loc.number}`;
+            return t('store.location.pageShort', { number: loc.number });
         case 'section':
             return `§${loc.number}`;
         case 'sheet':
-            return loc.label ? loc.label : `Sheet ${loc.number}`;
+            return loc.label ? loc.label : t('store.location.sheet', { number: loc.number });
         case 'timecode':
             if (loc.start_sec !== undefined && loc.end_sec !== undefined) {
                 return `${formatSeconds(loc.start_sec)}–${formatSeconds(loc.end_sec)}`;
@@ -27,25 +32,35 @@ export function formatShortMatchLocation(loc: SearchMatchLocation): string {
     }
 }
 
-export function formatMatchLocationTooltip(loc: SearchMatchLocation): string {
+export function formatMatchLocationTooltip(
+    loc: SearchMatchLocation,
+    t: TFunction = i18nInstance.getFixedT(null, NAMESPACE),
+): string {
+    const { number, label } = loc;
     switch (loc.type) {
         case 'page':
-            return loc.label ? `Page ${loc.number} — ${loc.label}` : `Page ${loc.number}`;
+            return label
+                ? t('store.location.pageLabel', { number, label })
+                : t('pdf.pageNumber', { pageNumber: number });
         case 'section': {
-            const lines =
-                loc.line_start !== undefined && loc.line_end !== undefined
-                    ? ` (lines ${loc.line_start}–${loc.line_end})`
-                    : '';
-            return loc.label ? `Section ${loc.number} — ${loc.label}${lines}` : `Section ${loc.number}${lines}`;
+            const { line_start: start, line_end: end } = loc;
+            if (start !== undefined && end !== undefined) {
+                return label
+                    ? t('store.location.sectionLabelLines', { number, label, start, end })
+                    : t('store.location.sectionLines', { number, start, end });
+            }
+            return label
+                ? t('store.location.sectionLabel', { number, label })
+                : t('store.location.section', { number });
         }
         case 'sheet':
-            return loc.label ? `Sheet ${loc.number}: ${loc.label}` : `Sheet ${loc.number}`;
+            return label ? t('store.location.sheetLabel', { number, label }) : t('store.location.sheet', { number });
         case 'timecode': {
             const range =
                 loc.start_sec !== undefined && loc.end_sec !== undefined
                     ? `${formatSeconds(loc.start_sec)}–${formatSeconds(loc.end_sec)}`
-                    : (loc.label ?? `#${loc.number}`);
-            return `Timecode ${range}`;
+                    : (label ?? `#${number}`);
+            return t('store.location.timecode', { range });
         }
     }
 }
@@ -81,6 +96,7 @@ export function MatchedLocationsBadges({
     className,
     onSelectLocation,
 }: MatchedLocationsBadgesProps) {
+    const { t } = useUITranslation();
     if (!locations || locations.length === 0) return null;
 
     const visible = locations.slice(0, maxVisible);
@@ -89,8 +105,8 @@ export function MatchedLocationsBadges({
     return (
         <div className={`flex flex-wrap items-center gap-1 ${className ?? ''}`}>
             {visible.map((loc) => {
-                const label = formatShortMatchLocation(loc);
-                const tooltip = formatMatchLocationTooltip(loc);
+                const label = formatShortMatchLocation(loc, t);
+                const tooltip = formatMatchLocationTooltip(loc, t);
                 return (
                     <VTooltip
                         key={`${loc.type}:${loc.number}`}
@@ -124,7 +140,7 @@ export function MatchedLocationsBadges({
                 );
             })}
             {overflow.length > 0 && (
-                <VTooltip description={overflow.map((loc) => formatMatchLocationTooltip(loc)).join(' · ')} size="xs">
+                <VTooltip description={overflow.map((loc) => formatMatchLocationTooltip(loc, t)).join(' · ')} size="xs">
                     <Badge variant="default" className="px-1.5 py-0 text-[11px] font-normal">
                         +{overflow.length}
                     </Badge>

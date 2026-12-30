@@ -113,6 +113,7 @@ function toVegaLiteSpec(content: unknown): VegaLiteChartSpec | null {
  * Table renderer for array data or CSV
  */
 function TableRenderer({ content }: { content: unknown }): ReactElement {
+    const { t } = useUITranslation();
     const { headers, rows } = useMemo(() => {
         if (!Array.isArray(content) || content.length === 0) {
             return { headers: [], rows: [] };
@@ -138,7 +139,7 @@ function TableRenderer({ content }: { content: unknown }): ReactElement {
     }, [content]);
 
     if (headers.length === 0) {
-        return <CodeBlockPlaceholder type="table" error="No table data found" />;
+        return <CodeBlockPlaceholder type="table" error={t('markdown.error.noTableData')} />;
     }
 
     return (
@@ -165,7 +166,9 @@ function TableRenderer({ content }: { content: unknown }): ReactElement {
                     ))}
                 </tbody>
             </table>
-            {rows.length > 100 && <div className="text-sm text-muted py-2">Showing 100 of {rows.length} rows</div>}
+            {rows.length > 100 && (
+                <div className="text-sm text-muted py-2">{t('markdown.tableTruncated', { count: rows.length })}</div>
+            )}
         </div>
     );
 }
@@ -290,6 +293,7 @@ export function makeSvgResponsive(svg: string): string {
  * waits for the button below it.
  */
 export function MockupRenderer({ content }: { content: unknown }): ReactElement {
+    const { t } = useUITranslation();
     // Changes when the user accepts the held URLs, to sanitize again with them.
     const [loads, setLoads] = useState(0);
     const svg = useMemo(() => {
@@ -299,7 +303,7 @@ export function MockupRenderer({ content }: { content: unknown }): ReactElement 
     }, [content, loads]);
 
     if (!svg?.markup) {
-        return <CodeBlockPlaceholder type="expand" error="Empty mockup" />;
+        return <CodeBlockPlaceholder type="expand" error={t('markdown.error.emptyMockup')} />;
     }
 
     return (
@@ -323,8 +327,9 @@ function ImageRenderer({
     path,
     contentType,
 }: Pick<ArtifactContentRendererProps, 'content' | 'path' | 'contentType'>): ReactElement {
+    const { t } = useUITranslation();
     const url = typeof content === 'string' ? content : '';
-    const alt = path.split('/').pop() || 'Artifact image';
+    const alt = path.split('/').pop() || t('markdown.artifactImage');
 
     const image = <img src={url} alt={alt} className="max-w-full h-auto rounded" loading="lazy" />;
     if (contentType === 'binary') return image;
@@ -348,7 +353,7 @@ export function ArtifactContentRenderer({
     contentType,
 }: ArtifactContentRendererProps): ReactElement {
     const { MarkdownRenderer } = useCodeBlockContext();
-    const { i18n } = useUITranslation();
+    const { t, i18n } = useUITranslation();
 
     // Determine actual render type
     const actualType = useMemo(() => {
@@ -363,12 +368,7 @@ export function ArtifactContentRenderer({
         case 'chart': {
             const spec = toVegaLiteSpec(content);
             if (!spec) {
-                return (
-                    <CodeBlockPlaceholder
-                        type="chart"
-                        error="Only Vega-Lite charts are supported. Recharts rendering has been retired."
-                    />
-                );
+                return <CodeBlockPlaceholder type="chart" error={t('markdown.error.vegaLiteOnly')} />;
             }
             return (
                 <CodeBlockErrorBoundary type="chart" fallbackCode={JSON.stringify(content, null, 2)}>
@@ -380,7 +380,7 @@ export function ArtifactContentRenderer({
         case 'vega-lite': {
             const spec = toVegaLiteSpec(content);
             if (!spec) {
-                return <CodeBlockPlaceholder type="chart" error="Invalid Vega-Lite specification" />;
+                return <CodeBlockPlaceholder type="chart" error={t('markdown.error.invalidVegaLite')} />;
             }
             return (
                 <CodeBlockErrorBoundary type="chart" fallbackCode={JSON.stringify(content, null, 2)}>

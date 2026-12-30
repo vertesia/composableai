@@ -49,7 +49,6 @@ function LoadingIcon() {
             xmlns="http://www.w3.org/2000/svg"
             aria-hidden="true"
         >
-            <title>Loading</title>
             <defs>
                 <linearGradient id="spinner-gradient" x1="1" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={stopColor1} stopOpacity="1" />

@@ -32,7 +32,7 @@ import { requestInputFormFor } from '../RequestInputForm';
 import { toolApprovalArgumentsFor } from '../ToolApprovalArguments';
 import { toolApprovalEditActionFor } from '../ToolApprovalEditAction';
 import { getArtifactCacheKey, useArtifactUrlCache } from '../useArtifactUrlCache.js';
-import { ThinkingMessages } from '../WaitingMessages';
+import { THINKING_MESSAGE_KEYS } from '../WaitingMessages';
 import { createAgentMarkdownAnchor } from './AgentMarkdownAnchor';
 import { AttachmentPreviewList, parseUserMessageAttachments } from './AttachmentPreview';
 import { withCitationChips } from './CitationChip';
@@ -42,6 +42,7 @@ import { processContentForMarkdown } from './processContentForMarkdown';
 import {
     getRequestInputDisplayText,
     getRequestInputFields,
+    getRequestInputUx,
     getToolApprovalResponseMetadata,
     hasRequestInputUx,
     isToolApprovalRequestInput,
@@ -103,9 +104,20 @@ function mergeClassNames(
 
 /** Map sender labels from MESSAGE_STYLES to i18n keys where applicable. */
 const SENDER_I18N_KEYS: Record<string, string> = {
-    Ready: 'agent.ready',
+    Agent: 'agent.sender.agent',
+    Batch: 'agent.batch',
+    Completed: 'agent.completed',
     Error: 'agent.error',
     Failed: 'agent.failed',
+    Input: 'agent.sender.input',
+    Plan: 'agent.plan',
+    Ready: 'agent.ready',
+    Restarting: 'agent.sender.restarting',
+    System: 'theme.system',
+    Terminated: 'agent.terminated',
+    Update: 'agent.sender.update',
+    User: 'user.user',
+    Warning: 'markdown.callout.warning',
 };
 
 /** Per-message-type visual config (border, bg, icon color, sender label, icon component, optional className overrides). */
@@ -230,6 +242,31 @@ export const MESSAGE_STYLES: Record<AgentMessageType | 'default', MessageStyleCo
     default: { borderColor: 'border-s-muted', iconColor: 'text-muted', sender: 'Agent', Icon: Bot },
 };
 
+interface MarkdownImageProps {
+    src?: string;
+    alt?: string;
+    onOpen: (src: string, alt?: string) => void;
+}
+/** Writes its own text: a renderer that changed with the language would mount the message again, and lose its forms. */
+function MarkdownImage({ onOpen, ...props }: MarkdownImageProps) {
+    const { t } = useUITranslation();
+    return (
+        <Button
+            variant="unstyled"
+            className="block p-0"
+            onClick={() => props.src && onOpen(props.src, props.alt)}
+            aria-label={props.alt || props.src || t('agent.unnamedImage')}
+        >
+            <img
+                {...props}
+                alt={props.alt ?? ''}
+                className="max-w-full h-auto rounded-lg shadow-md my-3 cursor-pointer hover:shadow-lg transition-shadow"
+                loading="lazy"
+            />
+        </Button>
+    );
+}
+
 function MessageItemComponent({
     message,
     showPulsatingCircle = false,
@@ -316,6 +353,9 @@ function MessageItemComponent({
         proseClassName,
     ]);
 
+    // We don't have access to thinkingMessageIndex here, so each message keeps a random one.
+    const [thinkingMessageIndex] = useState(() => Math.floor(Math.random() * THINKING_MESSAGE_KEYS.length));
+
     // PERFORMANCE: Memoize message content extraction - only recalculates when message changes
     const messageContent = useMemo(() => {
         let content = '';
@@ -335,13 +375,11 @@ function MessageItemComponent({
 
         // Replace %thinking_message% placeholder with a thinking message
         if (typeof content === 'string' && content.includes('%thinking_message%')) {
-            // Get a random thinking message since we don't have access to thinkingMessageIndex here
-            const randomIndex = Math.floor(Math.random() * ThinkingMessages.length);
-            content = content.replace(/%thinking_message%/g, ThinkingMessages[randomIndex]);
+            content = content.replace(/%thinking_message%/g, t(THINKING_MESSAGE_KEYS[thinkingMessageIndex]));
         }
 
         return content;
-    }, [message.message]);
+    }, [message.message, thinkingMessageIndex, t]);
 
     const parsedUserAttachments = useMemo(
         () => (message.type === AgentMessageType.QUESTION ? parseUserMessageAttachments(messageContent) : null),
@@ -383,7 +421,9 @@ function MessageItemComponent({
                   ? JSON.stringify(message.details, null, 2)
                   : '';
 
-        const textToCopy = [content, detailsContent ? `\n\nDetails:\n${detailsContent}` : ''].join('').trim();
+        const textToCopy = [content, detailsContent ? `\n\n${t('agent.copiedDetails')}\n${detailsContent}` : '']
+            .join('')
+            .trim();
 
         navigator.clipboard.writeText(textToCopy).then(() => {
             toast({
@@ -419,7 +459,7 @@ function MessageItemComponent({
     const hasExportableContent = typeof messageContent === 'string' && messageContent.trim().length > 0;
 
     // UX config for REQUEST_INPUT messages (narrowed const so it stays typed inside the JSX closures below)
-    const askUserUx = hasRequestInputUx(message) ? (message.details.ux ?? {}) : undefined;
+    const askUserUx = hasRequestInputUx(message) ? getRequestInputUx(message, t) : undefined;
     const requestInputForm = requestInputFormFor(
         message,
         onSendMessage &&
@@ -440,23 +480,9 @@ function MessageItemComponent({
         });
         return {
             a: withCitationChips(Anchor, answerCitations),
-            img: ({ node, ref, ...props }: { node?: unknown; ref?: unknown; src?: string; alt?: string }) => {
-                return (
-                    <Button
-                        variant="unstyled"
-                        className="block p-0"
-                        onClick={() => props.src && openImage(props.src, props.alt)}
-                        aria-label={props.alt || props.src || 'image'}
-                    >
-                        <img
-                            {...props}
-                            alt={props.alt ?? ''}
-                            className="max-w-full h-auto rounded-lg shadow-md my-3 cursor-pointer hover:shadow-lg transition-shadow"
-                            loading="lazy"
-                        />
-                    </Button>
-                );
-            },
+            img: ({ node, ref, ...props }: { node?: unknown; ref?: unknown; src?: string; alt?: string }) => (
+                <MarkdownImage {...props} onOpen={openImage} />
+            ),
         };
     }, [openImage, StoreLinkComponent, CollectionLinkComponent, router, answerCitations]);
 
@@ -678,8 +704,8 @@ function MessageItemComponent({
                     {askUserUx ? (
                         <AskUserWidget
                             question={
-                                requestInputForm
-                                    ? getRequestInputDisplayText(message)
+                                requestInputForm || isToolApprovalRequestInput(message)
+                                    ? getRequestInputDisplayText(message, t)
                                     : typeof messageContent === 'string'
                                       ? messageContent
                                       : ''
@@ -763,7 +789,7 @@ function MessageItemComponent({
                     {/* Auto-surfaced artifacts from tool details (e.g. execute_shell.outputFiles) */}
                     {artifactLinks.length > 0 && (
                         <div className={cn('mt-3 text-xs', resolvedStyle.artifactsClassName)}>
-                            <div className="font-medium text-muted mb-1">Artifacts</div>
+                            <div className="font-medium text-muted mb-1">{t('agent.artifacts')}</div>
 
                             {/* Inline previews for image artifacts */}
                             {artifactLinks.some((a) => a.isImage) && (

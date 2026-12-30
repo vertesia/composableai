@@ -1,6 +1,6 @@
 import type { AgentMessage, BatchItemStatus, BatchProgressDetails } from '@vertesia/common';
 import { Button, cn, onActivateKey, useToast } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { AlertCircle, CheckCircle, ChevronDown, ChevronRight, CopyIcon, Layers, Loader2 } from 'lucide-react';
 import { memo, useState } from 'react';
 import dayjs from '../../../../core/utils/dayjs.js';
@@ -55,6 +55,7 @@ function BatchProgressPanelComponent({
     const [isExpanded, setIsExpanded] = useState(false);
     const toast = useToast();
     const { t } = useUITranslation();
+    const { formatNumber } = useLocaleFormat();
 
     const { tool_name, total, completed, succeeded, failed, items, started_at, completed_at } = batchData;
 
@@ -113,7 +114,14 @@ function BatchProgressPanelComponent({
     };
 
     const duration = completed_at ? completed_at - started_at : Date.now() - started_at;
-    const durationSec = (duration / 1000).toFixed(1);
+    const formatSeconds = (ms: number) =>
+        t('agent.durationSeconds', {
+            seconds: formatNumber(ms / 1000, {
+                minimumFractionDigits: 1,
+                maximumFractionDigits: 1,
+                useGrouping: false,
+            }),
+        });
 
     return (
         <div
@@ -151,7 +159,7 @@ function BatchProgressPanelComponent({
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted">{durationSec}s</span>
+                    <span className="text-xs text-muted">{formatSeconds(duration)}</span>
                     <span className="text-xs text-muted">{dayjs(started_at).format('HH:mm:ss')}</span>
                     <Button
                         variant="ghost"
@@ -233,7 +241,7 @@ function BatchProgressPanelComponent({
 
                             {/* Duration */}
                             {item.duration_ms !== undefined && (
-                                <span className="text-muted shrink-0">{(item.duration_ms / 1000).toFixed(1)}s</span>
+                                <span className="text-muted shrink-0">{formatSeconds(item.duration_ms)}</span>
                             )}
                         </div>
                     ))}

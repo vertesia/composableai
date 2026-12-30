@@ -407,9 +407,12 @@ function AgentRightPanelComponent({
 
     const conversationTab: TabDefinition = {
         name: 'conversation',
-        label: 'Conversation',
+        label: t('agent.conversation'),
         content: conversationContent
-            ? withTabBoundary('Conversation', <div className="flex flex-col h-full min-h-0">{conversationContent}</div>)
+            ? withTabBoundary(
+                  t('agent.conversation'),
+                  <div className="flex flex-col h-full min-h-0">{conversationContent}</div>,
+              )
             : null,
         is_allowed: !!conversationContent,
     };
@@ -524,7 +527,7 @@ function AgentRightPanelComponent({
                         size="sm"
                         className="shrink-0 ms-1"
                         onClick={onClose}
-                        title="Close Right Panel"
+                        title={t('agent.closeRightPanel')}
                     >
                         <XIcon className="size-4" />
                     </Button>

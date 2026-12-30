@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { VertesiaClient } from '@vertesia/client';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '../../../../i18n/index.js';
+import { I18nProvider, i18nInstance } from '../../../../i18n/index.js';
 import { ReactRouterContext, type RouterContext } from '../../../../router/index.js';
 import { UserSession, UserSessionContext } from '../../../../session/index.js';
 import { AgentResourceResolverProvider } from '../../../../widgets/markdown/AgentResourceResolver';
@@ -65,6 +65,7 @@ function renderSummary(
     isCompleted = false,
     streamingMessages = new Map<string, StreamingData>(),
     props: Partial<React.ComponentProps<typeof AllMessagesMixed>> = {},
+    lng = 'en',
 ) {
     const bottomRef = React.createRef<HTMLDivElement>() as React.RefObject<HTMLDivElement>;
     const renderConversation = (
@@ -73,7 +74,7 @@ function renderSummary(
         currentStreamingMessages: Map<string, StreamingData>,
         currentProps: Partial<React.ComponentProps<typeof AllMessagesMixed>>,
     ) => (
-        <I18nProvider lng="en">
+        <I18nProvider lng={lng}>
             <ReactRouterContext.Provider value={makeRouterContext()}>
                 <AgentResourceResolverProvider value={testResourceResolver}>
                     <AllMessagesMixed
@@ -1972,6 +1973,47 @@ describe('AllMessagesMixed summary view', () => {
         expect(screen.getByText('What is your favorite color?')).not.toBeNull();
         expect(screen.getByRole('button', { name: /Blue\s*The color of the sky and ocean/ })).not.toBeNull();
     });
+
+    it.each(['the conversation', 'the activity of a run'])(
+        'asks for an approval in the language of the page, in %s',
+        async (place) => {
+            const group = { activity_group_id: 'group-1' };
+            const approval = makeMessage({
+                timestamp: 2_000,
+                type: AgentMessageType.REQUEST_INPUT,
+                message: 'Approve Create Document: news.md?',
+                details: {
+                    ...group,
+                    tool: 'ask_user',
+                    tool_approval: {
+                        approval_key: 'create_document:name:news.md',
+                        tool_name: 'create_document',
+                        tool_title: 'Create Document',
+                        target: 'name:news.md',
+                    },
+                    ux: { options: [{ id: 'deny', label: 'Deny' }] },
+                },
+            });
+            const step = makeMessage({
+                timestamp: 1_000,
+                message: 'Waiting for input',
+                details: {
+                    ...group,
+                    event_class: 'activity',
+                    tool: 'ask_user',
+                    tool_run_id: 'ask-run',
+                    tool_status: 'running',
+                },
+            });
+            const end = makeMessage({ timestamp: 3_000, message: 'Finished', type: AgentMessageType.COMPLETE });
+            const isActivity = place !== 'the conversation';
+            renderSummary(isActivity ? [step, approval, end] : [approval], isActivity, new Map(), {}, 'fr');
+            await act(() => i18nInstance.changeLanguage('fr'));
+            if (isActivity) fireEvent.click(screen.getAllByRole('button', { expanded: false })[0]);
+            expect(screen.getByText('Refuser')).not.toBeNull();
+            expect(screen.queryByText('Deny')).toBeNull();
+        },
+    );
 
     it('renders legacy field-prefixed tool approval prompts with a friendly target in summary view', () => {
         renderSummary([

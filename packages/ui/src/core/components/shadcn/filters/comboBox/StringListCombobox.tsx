@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { useState } from 'react';
 import { InputList } from '../../../InputList';
 import { Button } from '../../button';
@@ -12,8 +13,12 @@ export const StringListCombobox = ({
     filterValues: string[];
     setFilterValues: (values: string[]) => void;
 }) => {
+    const { t, i18n } = useUITranslation();
     const [open, setOpen] = useState(false);
     const [tags, setTags] = useState<string[]>(filterValues);
+
+    // Inside a sentence, except in German, which capitalizes its nouns.
+    const name = i18n.language === 'de' ? filterType : filterType.toLocaleLowerCase(i18n.language);
 
     const handleApply = () => {
         setFilterValues(tags);
@@ -36,8 +41,8 @@ export const StringListCombobox = ({
                     {filterValues.length > 0
                         ? filterValues.length === 1
                             ? filterValues[0]
-                            : `${filterValues.length} tags`
-                        : 'Add tags...'}
+                            : t('filter.tagCount', { count: filterValues.length })
+                        : t('filter.addTags')}
                 </button>
             </PopoverTrigger>
             <PopoverContent className="w-[300px] p-3">
@@ -45,7 +50,7 @@ export const StringListCombobox = ({
                     <div className="flex items-center p-1.5 text-xs text-muted">
                         <span>{filterType}</span>
                     </div>
-                    <InputList value={tags} onChange={setTags} placeholder={`Add ${filterType.toLowerCase()}...`} />
+                    <InputList value={tags} onChange={setTags} placeholder={t('filter.addValue', { name })} />
                     <div className="flex gap-2 justify-end">
                         <Button
                             size="sm"
@@ -55,10 +60,10 @@ export const StringListCombobox = ({
                                 setOpen(false);
                             }}
                         >
-                            Cancel
+                            {t('modal.cancel')}
                         </Button>
                         <Button size="sm" onClick={handleApply}>
-                            Apply
+                            {t('filter.apply')}
                         </Button>
                     </div>
                 </div>

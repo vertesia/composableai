@@ -12,11 +12,12 @@ import {
     Textarea,
     VTooltip,
 } from '@vertesia/ui/core';
-import { useUITranslation } from '@vertesia/ui/i18n';
+import { type LocaleFormat, useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { Activity, ArrowUpIcon, FileTextIcon, PaperclipIcon, PlusIcon, SquareIcon, UploadIcon } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SelectDocument } from '../../../store/objects/components/SelectDocument';
+import { USD_AMOUNT } from '../budgetPause';
 import type { RunBudgetRemaining } from '../budgetPause.js';
 import { extractFilesFromClipboard } from '../clipboardFiles.js';
 import type { WorkstreamInfo } from '../workstreams.js';
@@ -48,10 +49,10 @@ export interface ContextWindowUsage {
     remainingPercent: number;
 }
 
-function formatTokenCountInK(tokens: number): string {
+function formatTokenCountInK(tokens: number, formatNumber: LocaleFormat['formatNumber']): string {
     const value = Math.max(0, tokens) / 1000;
     const maximumFractionDigits = value > 0 && value < 10 && !Number.isInteger(value) ? 1 : 0;
-    return `${new Intl.NumberFormat(undefined, { maximumFractionDigits }).format(value)}K`;
+    return `${formatNumber(value, { maximumFractionDigits })}K`;
 }
 
 interface MessageInputProps {
@@ -172,6 +173,7 @@ export default function MessageInput({
     inputClassName,
 }: MessageInputProps) {
     const { t } = useUITranslation();
+    const { formatNumber } = useLocaleFormat();
     const resolvedPlaceholder = placeholder ?? t('agent.typeYourMessage');
     const ref = useRef<HTMLTextAreaElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -204,8 +206,8 @@ export default function MessageInput({
         : undefined;
     const contextTokenUsageLabel = contextWindowUsage
         ? t('agent.contextTokenUsage', {
-              used: formatTokenCountInK(contextWindowUsage.usedTokens),
-              limit: formatTokenCountInK(contextWindowUsage.checkpointTokens),
+              used: formatTokenCountInK(contextWindowUsage.usedTokens, formatNumber),
+              limit: formatTokenCountInK(contextWindowUsage.checkpointTokens, formatNumber),
           })
         : undefined;
     const attachmentItems = useMemo<AttachmentPreviewItem[]>(() => {
@@ -503,7 +505,7 @@ export default function MessageInput({
             <ActiveWorkstreamsSummary activeWorkstreams={activeWorkstreams} onSelectWorkstream={onSelectWorkstream} />
 
             {/* Input row */}
-            <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-mixer-muted/15 p-2.5 shadow-lg shadow-black/5">
+            <div className="mx-auto flex max-w-3xl flex-col gap-2 rounded-2xl border border-border/70 bg-mixer-muted/15 p-2.5 shadow-lg shadow-black/5 has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-1 has-[textarea:focus-visible]:ring-ring">
                 {attachmentItems.length > 0 && (
                     <AttachmentPreviewList
                         items={attachmentItems}
@@ -606,8 +608,11 @@ export default function MessageInput({
                                                 {remainingBudget.remainingUsd !== undefined && (
                                                     <span className="block">
                                                         {t('agent.runBudgetRemainingUsd', {
-                                                            remaining: remainingBudget.remainingUsd.toFixed(4),
-                                                            limit: remainingBudget.limitUsd?.toFixed(4),
+                                                            remaining: formatNumber(
+                                                                remainingBudget.remainingUsd,
+                                                                USD_AMOUNT,
+                                                            ),
+                                                            limit: formatNumber(remainingBudget.limitUsd, USD_AMOUNT),
                                                         })}
                                                     </span>
                                                 )}
@@ -619,8 +624,12 @@ export default function MessageInput({
                                                         {
                                                             remaining: formatTokenCountInK(
                                                                 remainingBudget.remainingTokens,
+                                                                formatNumber,
                                                             ),
-                                                            limit: formatTokenCountInK(remainingBudget.limitTokens),
+                                                            limit: formatTokenCountInK(
+                                                                remainingBudget.limitTokens,
+                                                                formatNumber,
+                                                            ),
                                                         },
                                                     )}
                                                 </span>

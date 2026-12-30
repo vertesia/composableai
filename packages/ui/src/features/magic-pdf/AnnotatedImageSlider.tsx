@@ -399,6 +399,7 @@ interface PageThumbnailProps {
     onSelect: () => void;
 }
 function PageThumbnail({ pageNumber, currentPage, aspectRatio, zoom, url, onSelect }: PageThumbnailProps) {
+    const { t } = useUITranslation();
     const isSelected = pageNumber === currentPage;
     const widthPercent = zoom;
 
@@ -412,7 +413,7 @@ function PageThumbnail({ pageNumber, currentPage, aspectRatio, zoom, url, onSele
                 variant="unstyled"
                 size="none"
                 aria-pressed={isSelected}
-                aria-label={`Page ${pageNumber}`}
+                aria-label={t('pdf.pageNumber', { pageNumber })}
                 className={clsx(
                     'relative border-[2px] cursor-pointer overflow-hidden !flex items-center justify-center bg-muted/50 w-full',
                     isSelected ? 'border-primary' : 'border-border',
@@ -421,7 +422,7 @@ function PageThumbnail({ pageNumber, currentPage, aspectRatio, zoom, url, onSele
                 onClick={onSelect}
             >
                 {url ? (
-                    <img src={url} alt={`Page ${pageNumber}`} className="w-full" />
+                    <img src={url} alt={t('pdf.pageNumber', { pageNumber })} className="w-full" />
                 ) : (
                     <Loader2 className="w-6 h-6 animate-spin text-muted" />
                 )}
@@ -438,13 +439,14 @@ interface PageNavigatorProps {
 }
 function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps) {
     const { t } = useUITranslation();
-    const inputRef = useRef<HTMLInputElement>(null);
     const [inputValue, setInputValue] = useState(String(currentPage));
 
     // Sync input value when currentPage changes externally
     useEffect(() => {
         setInputValue(String(currentPage));
     }, [currentPage]);
+
+    const isEdited = inputValue !== String(currentPage);
 
     const handleSubmit = () => {
         const page = parseInt(inputValue, 10);
@@ -457,12 +459,11 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        // The focus stays here: without it, a viewer in full screen would not get the next key.
         if (e.key === 'Enter') {
             handleSubmit();
-            inputRef.current?.blur();
-        } else if (e.key === 'Escape') {
+        } else if (e.key === 'Escape' && isEdited) {
             setInputValue(String(currentPage));
-            inputRef.current?.blur();
         }
     };
 
@@ -472,9 +473,11 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
 
     return (
         <div className="flex items-center gap-1 text-xs text-muted">
-            <span>{t('pdf.page')}</span>
+            <span aria-hidden>{t('pdf.page')}</span>
             <input
-                ref={inputRef}
+                aria-label={t('pdf.page')}
+                // Escape cancels the edit; without one, it is for what is around.
+                data-handles-escape={isEdited || undefined}
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
