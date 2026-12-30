@@ -10519,6 +10519,7 @@ export type ScheduleListItem = {
     interaction?: string | undefined;
     interaction_name?: string | undefined;
     process?: string | undefined;
+    process_name?: string | undefined;
     run_type?: ProcessRunType | undefined;
     cron_expression: string;
     timezone?: string | undefined;

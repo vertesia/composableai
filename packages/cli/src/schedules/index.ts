@@ -13,7 +13,7 @@ interface ListSchedulesOptions {
 }
 
 function scheduleLine(schedule: ScheduleListItem): string {
-    const runs = schedule.interaction_name ?? schedule.interaction ?? schedule.process ?? '-';
+    const runs = schedule.interaction_name ?? schedule.interaction ?? schedule.process_name ?? schedule.process ?? '-';
     return [
         schedule.id,
         schedule.enabled ? 'active' : 'paused',

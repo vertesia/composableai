@@ -1143,6 +1143,10 @@
         "type": "string",
         "description": "Process definition ID of a process schedule."
       },
+      "process_name": {
+        "type": "string",
+        "description": "Current name of the process. Absent when it was deleted, or is not a stored process."
+      },
       "run_type": {
         "$ref": "#/components/schemas/ProcessRunType"
       },

@@ -30,6 +30,9 @@ export const ScheduleListItemSchema = z
             .meta({ description: 'Interaction ID or endpoint name of an agent schedule.' }),
         interaction_name: z.string().optional().meta({ description: 'Interaction name, for display.' }),
         process: z.string().optional().meta({ description: 'Process definition ID of a process schedule.' }),
+        process_name: z.string().optional().meta({
+            description: 'Current name of the process. Absent when it was deleted, or is not a stored process.',
+        }),
         run_type: ProcessRunTypeSchema.optional(),
         cron_expression: z.string(),
         timezone: z.string().optional().meta({ description: 'Time zone of the cron expression. UTC when absent.' }),
