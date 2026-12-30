@@ -1173,6 +1173,7 @@
     "pdf.page": "Página",
     "pdf.pageOf": "Página {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "Página anterior",
+    "pdf.rotate": "Girar",
     "pdf.zoomIn": "Acercar",
     "pdf.zoomOut": "Alejar",
     "permissions.accessDenied": "No tienes permiso para acceder a este espacio de trabajo.",

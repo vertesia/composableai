@@ -426,6 +426,15 @@ export const PromptStatusSchema = z.enum(PromptStatus).meta({ id: 'PromptStatus'
 
 export const PromptSegmentDefTypeSchema = z.enum(PromptSegmentDefType).meta({ id: 'PromptSegmentDefType' });
 
+const INTERACTION_VISIBILITY_DEPRECATED_MESSAGE =
+    'Interaction visibility is deprecated; all interactions are private to their project.';
+
+const deprecatedInteractionVisibilityMeta = {
+    description: `Deprecated: ${INTERACTION_VISIBILITY_DEPRECATED_MESSAGE}`,
+    deprecated: true,
+    'x-deprecated-message': INTERACTION_VISIBILITY_DEPRECATED_MESSAGE,
+} as const;
+
 export const InteractionVisibilitySchema = z.enum(['public', 'private']).meta({ id: 'InteractionVisibility' });
 
 export const RunSourceTypesSchema = z.enum(RunSourceTypes).meta({ id: 'RunSourceTypes' });
@@ -562,7 +571,7 @@ export const CachePolicySchema = z
 
 export const InteractionPublishPayloadSchema = z
     .strictObject({
-        visibility: InteractionVisibilitySchema.optional(),
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta).optional(),
         tags: z.array(z.string()).optional(),
     })
     .meta({ id: 'InteractionPublishPayload' });
@@ -588,7 +597,7 @@ export const InteractionEndpointQuerySchema = z
         limit: PageCountSchema.optional(),
         offset: PageCountSchema.optional(),
         status: InteractionStatusSchema.optional(),
-        visibility: InteractionVisibilitySchema.optional(),
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta).optional(),
         version: z.number().optional(),
         tags: z.array(z.string()).optional(),
         includes: z
@@ -1097,7 +1106,7 @@ export const InteractionEndpointSchema = z
         endpoint: z.string(),
         description: z.string().optional(),
         status: InteractionStatusSchema,
-        visibility: InteractionVisibilitySchema.optional(),
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta).optional(),
         version: z.number(),
         tags: z.array(z.string()),
         agent_runner_options: AgentRunnerOptionsSchema.optional(),
@@ -1143,7 +1152,7 @@ export const InteractionCreatePayloadSchema = z
             deprecated: true,
             'x-deprecated-message': 'This is deprecated. Use CompletionResult.type information instead.',
         }).optional(),
-        visibility: InteractionVisibilitySchema.optional(),
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta).optional(),
         tags: z.array(z.string()).optional(),
     })
     .meta({ id: 'InteractionCreatePayload' });
@@ -1172,7 +1181,7 @@ export const InteractionSchema = z
         }).optional(),
         status: InteractionStatusSchema,
         parent: z.string().optional(),
-        visibility: InteractionVisibilitySchema,
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta),
         version: z.number(),
         test_data: JSONObjectSchema.optional(),
         interaction_schema: z.union([JSONSchemaSchema, SchemaRefSchema]).optional(),
@@ -1363,7 +1372,7 @@ export const PromptSegmentRef_PromptTemplateRefSchema = z
 export const InteractionUpdatePayloadSchema = z
     .strictObject({
         expected_edit_revision: ExpectedEditRevisionSchema,
-        visibility: InteractionVisibilitySchema.optional(),
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta).optional(),
         test_data: JSONObjectSchema.optional(),
         interaction_schema: z.union([JSONSchemaSchema, SchemaRefSchema]).optional(),
         cache_policy: CachePolicySchema.optional(),
@@ -1437,7 +1446,7 @@ export const InteractionRefSchema = z
         model: z.string().optional(),
         description: z.string().optional(),
         status: InteractionStatusSchema,
-        visibility: InteractionVisibilitySchema.optional(),
+        visibility: InteractionVisibilitySchema.meta(deprecatedInteractionVisibilityMeta).optional(),
         version: z.number(),
         tags: z.array(z.string()),
         agent_runner_options: AgentRunnerOptionsSchema.optional(),

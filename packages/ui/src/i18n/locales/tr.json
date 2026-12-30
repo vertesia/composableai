@@ -1167,6 +1167,7 @@
     "pdf.page": "Sayfa",
     "pdf.pageOf": "Sayfa {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "Önceki sayfa",
+    "pdf.rotate": "Döndür",
     "pdf.zoomIn": "Yakınlaştır",
     "pdf.zoomOut": "Uzaklaştır",
     "permissions.accessDenied": "Bu çalışma alanına erişim izniniz yok.",

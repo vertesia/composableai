@@ -32,11 +32,11 @@ importers:
         specifier: ^3.1192.0
         version: 3.1194.0
       '@vertesia/client':
-        specifier: 1.6.0
-        version: 1.6.0(google-auth-library@11.4.1)
+        specifier: 1.7.0
+        version: 1.7.0(google-auth-library@11.4.1)
       '@vertesia/common':
-        specifier: 1.6.0
-        version: 1.6.0
+        specifier: 1.7.0
+        version: 1.7.0
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -48,20 +48,20 @@ importers:
         version: 11.4.1
     devDependencies:
       '@biomejs/biome':
-        specifier: 2.6.11
-        version: 2.6.11
+        specifier: 2.6.12
+        version: 2.6.12
       '@tsconfig/node-lts':
         specifier: ^26.0.1
         version: 26.0.1
       '@types/bun':
-        specifier: ^1.4.5
-        version: 1.4.5
+        specifier: ^1.5.0
+        version: 1.5.0
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
       globals:
-        specifier: ^17.15.0
-        version: 17.15.0
+        specifier: ^17.15.1
+        version: 17.15.1
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -132,77 +132,77 @@ packages:
     resolution: {integrity: sha512-sl4Bm6yiMNYrZKkqqDFWN0UfnWhlS8ivKxrYl+6t0gCLrqr8y3B2IqZZbFRkfaVVp7C/baApyh71P+LeE1A2sQ==}
     engines: {node: '>=18.0.0'}
 
-  '@biomejs/biome@2.6.11':
-    resolution: {integrity: sha512-wq+B0OXvf8+cCQZmkkxA86PGQnzoDnfi5H3fKGMxVSR01eM9ujMHddkTbxGjt1uiUey/H7R6+7NJo7Z6HMY3uA==}
+  '@biomejs/biome@2.6.12':
+    resolution: {integrity: sha512-gOBoblH1yDwGDBlg0uk8lc+Gwynfcj38FzUljRRR+6bG8m+ehK+FjRf3NbrcwRR90v3/4lBs09/Whmfzx+viRA==}
     engines: {node: '>=14.21.3'}
     hasBin: true
 
-  '@biomejs/cli-android-arm64@2.6.11':
-    resolution: {integrity: sha512-Mp37LwQa5Hsx3IllHPxMyLniQVJPeFHkQwdBcALlVdZwvuyCNEnHp/fo+Lr1rngQX61FAvnOPUilGdVvYiOWRg==}
+  '@biomejs/cli-android-arm64@2.6.12':
+    resolution: {integrity: sha512-IomsLUHUkuYpYpouD7AYqECfCM46xsyXemo7xjkd5C+zlcSJvjIPPa0wzzGfTfmCBUiC+rKuW9sXYn0Vfk8tpw==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [android]
 
-  '@biomejs/cli-android-x64@2.6.11':
-    resolution: {integrity: sha512-pNHE2s9meCYIwWKnr0fHFk8ulX9VnViLSaU9xNORk/X9v1ix5EUm70OVok835gUpHQzsWpitRaq5+mul4J1Yew==}
+  '@biomejs/cli-android-x64@2.6.12':
+    resolution: {integrity: sha512-z28SizvS6u+HPCfK/S+3nTGYFyOiGxIopQfJpEJ3aoVqeGNxeFr5pT1lW7BVVMtLNa0z7ksjcee+n75V/rvg+A==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [android]
 
-  '@biomejs/cli-darwin-arm64@2.6.11':
-    resolution: {integrity: sha512-KV5LzZDTg3ti8L8nWimjpZpPqBLAnJAH5bRJoBJV7NxIsXWqO1c9/eyI69xNwykuyquo1s/7I/6AY1FjY/BiuQ==}
+  '@biomejs/cli-darwin-arm64@2.6.12':
+    resolution: {integrity: sha512-vr6zQkC+ZFPbKWaoO4PKNPy/mW/zRT+OoEj4GiZhWuRQqZKECen+VY9RVeWYl6gTkiuOIQFsrjOA1M9jtimF9A==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [darwin]
 
-  '@biomejs/cli-darwin-x64@2.6.11':
-    resolution: {integrity: sha512-Q0WT/oGzn8DOHqdR+mVwkoiFUSHJRYdArczwmJI8Jlegb3wKXGUBUyhggCsIrAaTEGwCd58K5lKiuWJPicyHEw==}
+  '@biomejs/cli-darwin-x64@2.6.12':
+    resolution: {integrity: sha512-+BJVm/dCeYKnWnlsnM1NKt1Gaix31R3NN9BP9T9gTIxJe81nLmeqmtRoaD2EVdcUzmf24y5HltNxStKZA+KUGQ==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [darwin]
 
-  '@biomejs/cli-linux-arm64-musl@2.6.11':
-    resolution: {integrity: sha512-baKZkRaI7Rpg/5MD4lUtN9hHWA7Zyt76c87Tz8MdYzf4xCmfKMXMD6N0yeMUIbbP90CuRArveB9FhfUFJMV5Ag==}
+  '@biomejs/cli-linux-arm64-musl@2.6.12':
+    resolution: {integrity: sha512-Bb+f8G090Id/nwU0JZ5wim/B5yvc8WneKrvKuSkHhBjohMhPPLB470HkcZFXMVUHo9+wDafyCwA7JdARsNTkqQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@biomejs/cli-linux-arm64@2.6.11':
-    resolution: {integrity: sha512-0h0khHq1AE5tKHYcDxAE215LAv81pb6ZIvvep6/lzt8oQQIW7VBJ0zdE+JtWUCvEQat+KlOewpdZ+zOgtGMojg==}
+  '@biomejs/cli-linux-arm64@2.6.12':
+    resolution: {integrity: sha512-svID4XcOK/+/UHp6g0zdxoomMs2lNKFBVq3/92w95FGUV3AWfcA6Oi/Rl8pqT6h0kUPFqlZTtd/oSlyXQIuIBQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@biomejs/cli-linux-x64-musl@2.6.11':
-    resolution: {integrity: sha512-bSmJtJWHhdKKpw8sxhPZgHLOeLlcAtC6uXsfUQ+8qLxHwE3zTHYBG766JAvMMkc+MxEa6I5wt9tT2oCWmHUbtA==}
+  '@biomejs/cli-linux-x64-musl@2.6.12':
+    resolution: {integrity: sha512-VJfiN8dhl4X3OIqFPEArb4mDpZIkXZIQ87QuldjNgECPm7qJBYTpWxzGKHK+e5dTEYf7VxMgObzASAUZiQK2DA==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@biomejs/cli-linux-x64@2.6.11':
-    resolution: {integrity: sha512-iibg22h3K7L8/QyoKbw+aVR3t4Is/k/n0Ak2Bu+kxqlVhKvhrk10DZkvyAP6xxN7XJXtJi0fG2KPgG8bmsVwmw==}
+  '@biomejs/cli-linux-x64@2.6.12':
+    resolution: {integrity: sha512-EcrU1ZkYOeGu6lzA5SGqtb2VwJlU3oYg9s5e5X8stKwcPO6KnOT4pZnMAxq6T9iTUbOgT1v5TG2jLjKkM3dTAg==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@biomejs/cli-win32-arm64@2.6.11':
-    resolution: {integrity: sha512-Ihg71B52msrK8ioEQFGtnlRl5h0UFqaJCyJ/sbfzm2WgKVyg9oLQjHvDkKIhy+2okRWhwpWxwi485PbhO5wh0g==}
+  '@biomejs/cli-win32-arm64@2.6.12':
+    resolution: {integrity: sha512-1vENcqyuHk6T7BhHofv5WwEjqJe4l2GFYEsSuWdLPqeliWMuS4/DLJ7tE759KlVukKcX9W1+u22Wngfr/7w5lQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [win32]
 
-  '@biomejs/cli-win32-x64@2.6.11':
-    resolution: {integrity: sha512-437Nx3EftvyX0c6HwOPmtehmgjLR5sROsNEilp7sb+6rUmYPTjItsC6AG+Cuhp/xbgi0deMQ9+lyo1CKvxwHJQ==}
+  '@biomejs/cli-win32-x64@2.6.12':
+    resolution: {integrity: sha512-qhKrlRlhBo0gnkcWEgewBMBnq9Czv79vZvywR6PtVPO72KLdLF5pjsL+tOSSxXeCtHCCjObsEg+RLjF3L33sNw==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
 
-  '@llumiverse/common@1.6.0':
-    resolution: {integrity: sha512-PmeQnpj5FNhtUaM9i7dtglCs49qEweluMVHgpOHkSvnD887bd07ajCFu3DpU3c+mt6FjXX7JLahBnAFbH6h1bA==}
+  '@llumiverse/common@1.7.0':
+    resolution: {integrity: sha512-gr7fMgRrDhD0d3lpUnXHO9spjHfQl5EO0rpIliwL5Yh3i6VxDgyXXNbNM8v1bDlSMV5kBWxOB4PPec7+GCzmAQ==}
 
   '@smithy/core@3.43.3':
     resolution: {integrity: sha512-rCI4izVySauHo8TDsINIL/iaNoobsAG3jDJC+7+vDv7z1m5RCDaVR7kD5LbACVAG6f2Q62O6D5YOPYQsIUputw==}
@@ -231,8 +231,8 @@ packages:
   '@tsconfig/node-lts@26.0.1':
     resolution: {integrity: sha512-Z8DWX8MgVR006YMHZYf7d2lzWMBfYAhW4lMyhdeMG9+KGAgbJuGYuoWOAlYipfggCkiHCAZVm/Wiw6IuG5lcnw==}
 
-  '@types/bun@1.4.5':
-    resolution: {integrity: sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q==}
+  '@types/bun@1.5.0':
+    resolution: {integrity: sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ==}
 
   '@types/node@24.19.5':
     resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
@@ -363,15 +363,15 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vertesia/api-fetch-client@1.6.0':
-    resolution: {integrity: sha512-6hs5KaPZZRVXb039jwexesZphGFKp2gMyP3YIR7MV1AOlc2ALtGqlm2O3EOaXm5bAvfa7XBwFkufGhxxOTF/Yg==}
+  '@vertesia/api-fetch-client@1.7.0':
+    resolution: {integrity: sha512-BFAQuoiKTkB0AdhFDBxm6Zvtm70UsmmYacXKTHj+FUtXA2cI/+Zu4BhRLc6SYuOiPDIn++xzUpU2k6Y2HMVzZw==}
 
-  '@vertesia/client@1.6.0':
-    resolution: {integrity: sha512-mQE1FKVgJKJBGVDZmf37e0DmyDcSpkeL8Ho12LVpI8O02dhOeO5tE1y5V6v2DjljwRGieSHwygAWKeLNKYC7rQ==}
+  '@vertesia/client@1.7.0':
+    resolution: {integrity: sha512-DleXFzHUXbFw5QqELm7qxrpCB6Z+XKmA8ZUlYows040rWmdHZW0/wQziTEZFajH9tDYgK9O+5mclDo8ufFbhCA==}
     peerDependencies:
       '@azure/storage-blob': ^12.34.0
       '@google-cloud/storage': '>=8.4.0'
-      google-auth-library: '>=11.3.2'
+      google-auth-library: '>=11.3.4'
     peerDependenciesMeta:
       '@azure/storage-blob':
         optional: true
@@ -380,16 +380,16 @@ packages:
       google-auth-library:
         optional: true
 
-  '@vertesia/common@1.6.0':
-    resolution: {integrity: sha512-8rcilGkJhRKPIWyiJoY3IAobEF5t2HtD/Dx2oom+hnzAKo9L8R9N0bkBwFoabv/7gQSfHVXbw2jxhfCDvYYsLA==}
+  '@vertesia/common@1.7.0':
+    resolution: {integrity: sha512-0fW53j9PeFFBoc7l32wmz/MxozRnXmeyuLBVgh4Hiu9Y6VOWG9/t2WIwrUVBoGdZhb5610b1RoMRHiZHmZ2niA==}
 
-  '@vertesia/jst@1.6.0':
-    resolution: {integrity: sha512-2M70ZL0kUJJdcgsq+5n2RO/0hCUM1YrPtARQRSrLB8HpGFOsRzIjGbCsvjbcdeMd5OX0hYD5jx0+VcElEpdyzw==}
+  '@vertesia/jst@1.7.0':
+    resolution: {integrity: sha512-WBQzv+9yPZIGV9bZzDj/ApEZ0Itzz9UBjKY45C69CwDArFmLO8vvdFgEiBc52Q18LXndBGDw92ZJF8KzbB29Ug==}
     peerDependencies:
       handlebars: '>=4.7.10'
 
-  '@vertesia/studio-utils@1.6.0':
-    resolution: {integrity: sha512-VgDw3XG2jS+hmMik04A3ksl26YyrZ2XeogneK5k+j7/eWKM4JiA3CmdfZilx9wO/AjP348vO+MXVNkOObRWwDw==}
+  '@vertesia/studio-utils@1.7.0':
+    resolution: {integrity: sha512-T5fTZfu/9RBu2ZLVhZPdRN038b6WR/cfXE5z+SiH4+F2c5BPbm/oiKbcTxlkwCK0oU0tABpP/+1T+d5o/JSX4Q==}
 
   acorn-walk@8.3.5:
     resolution: {integrity: sha512-HEHNfbars9v4pgpW6SO1KSPkfoS0xVOM/9UzkJltjlsHZmJasxg8aXkuZa7SMf8vKGIBhpUsPluQSqhJFCqebw==}
@@ -427,8 +427,8 @@ packages:
   buffer-equal-constant-time@1.0.1:
     resolution: {integrity: sha512-zRpUiDwd/xk6ADqPMATG8vc9VPrkck7T07OIx0gnjmJAnHnTVXNQG3vfvWNuiZIkwu9KrKdA1iJKfsfTVxE6NA==}
 
-  bun-types@1.4.5:
-    resolution: {integrity: sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg==}
+  bun-types@1.5.0:
+    resolution: {integrity: sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w==}
 
   commander@15.1.0:
     resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
@@ -491,8 +491,8 @@ packages:
     resolution: {integrity: sha512-d2OI/dJJ3IIaeOz3c9jvr5j5G5beI5fQzbgilNiWhDKGwvJN9o10Qub70NkbF6PNJSUoNKZ77JKYGz0Fs4+9Lg==}
     engines: {node: '>=22'}
 
-  globals@17.15.0:
-    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
+  globals@17.15.1:
+    resolution: {integrity: sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==}
     engines: {node: '>=18'}
 
   google-auth-library@11.4.1:
@@ -546,6 +546,10 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
+  p-limit@7.3.3:
+    resolution: {integrity: sha512-SKgVvDU5TNIxQ4r30U75BNLC6a+6GOEjngrk/ysM5+Zu3oJuk1SC5ApzIzY/7PjCEjoVPMWJ0zho/4QUiEB7TQ==}
+    engines: {node: '>=20'}
+
   papaparse@5.7.1:
     resolution: {integrity: sha512-qOR+UDWv6D3hMxnWWOk0ZpBdCkd+kw5Yh7aXOaNSQU8A+73EA2bhW7EiUix/hY0yulUi5FRvt7PpYSI2VDvY0g==}
 
@@ -582,6 +586,10 @@ packages:
 
   wordwrap@1.0.0:
     resolution: {integrity: sha512-gvVzJFlPycKc5dZN4yPkP8w7Dc37BtP1yczEneOb4uq34pXZcvrtRTmWV8W+Ume+XCxKgbjM+nevkyFPMybd4Q==}
+
+  yocto-queue@1.2.2:
+    resolution: {integrity: sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ==}
+    engines: {node: '>=12.20'}
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
@@ -734,50 +742,50 @@ snapshots:
 
   '@aws/lambda-invoke-store@0.3.0': {}
 
-  '@biomejs/biome@2.6.11':
+  '@biomejs/biome@2.6.12':
     optionalDependencies:
-      '@biomejs/cli-android-arm64': 2.6.11
-      '@biomejs/cli-android-x64': 2.6.11
-      '@biomejs/cli-darwin-arm64': 2.6.11
-      '@biomejs/cli-darwin-x64': 2.6.11
-      '@biomejs/cli-linux-arm64': 2.6.11
-      '@biomejs/cli-linux-arm64-musl': 2.6.11
-      '@biomejs/cli-linux-x64': 2.6.11
-      '@biomejs/cli-linux-x64-musl': 2.6.11
-      '@biomejs/cli-win32-arm64': 2.6.11
-      '@biomejs/cli-win32-x64': 2.6.11
+      '@biomejs/cli-android-arm64': 2.6.12
+      '@biomejs/cli-android-x64': 2.6.12
+      '@biomejs/cli-darwin-arm64': 2.6.12
+      '@biomejs/cli-darwin-x64': 2.6.12
+      '@biomejs/cli-linux-arm64': 2.6.12
+      '@biomejs/cli-linux-arm64-musl': 2.6.12
+      '@biomejs/cli-linux-x64': 2.6.12
+      '@biomejs/cli-linux-x64-musl': 2.6.12
+      '@biomejs/cli-win32-arm64': 2.6.12
+      '@biomejs/cli-win32-x64': 2.6.12
 
-  '@biomejs/cli-android-arm64@2.6.11':
+  '@biomejs/cli-android-arm64@2.6.12':
     optional: true
 
-  '@biomejs/cli-android-x64@2.6.11':
+  '@biomejs/cli-android-x64@2.6.12':
     optional: true
 
-  '@biomejs/cli-darwin-arm64@2.6.11':
+  '@biomejs/cli-darwin-arm64@2.6.12':
     optional: true
 
-  '@biomejs/cli-darwin-x64@2.6.11':
+  '@biomejs/cli-darwin-x64@2.6.12':
     optional: true
 
-  '@biomejs/cli-linux-arm64-musl@2.6.11':
+  '@biomejs/cli-linux-arm64-musl@2.6.12':
     optional: true
 
-  '@biomejs/cli-linux-arm64@2.6.11':
+  '@biomejs/cli-linux-arm64@2.6.12':
     optional: true
 
-  '@biomejs/cli-linux-x64-musl@2.6.11':
+  '@biomejs/cli-linux-x64-musl@2.6.12':
     optional: true
 
-  '@biomejs/cli-linux-x64@2.6.11':
+  '@biomejs/cli-linux-x64@2.6.12':
     optional: true
 
-  '@biomejs/cli-win32-arm64@2.6.11':
+  '@biomejs/cli-win32-arm64@2.6.12':
     optional: true
 
-  '@biomejs/cli-win32-x64@2.6.11':
+  '@biomejs/cli-win32-x64@2.6.12':
     optional: true
 
-  '@llumiverse/common@1.6.0':
+  '@llumiverse/common@1.7.0':
     dependencies:
       zod: 4.6.7
 
@@ -816,9 +824,9 @@ snapshots:
 
   '@tsconfig/node-lts@26.0.1': {}
 
-  '@types/bun@1.4.5':
+  '@types/bun@1.5.0':
     dependencies:
-      bun-types: 1.4.5
+      bun-types: 1.5.0
 
   '@types/node@24.19.5':
     dependencies:
@@ -887,28 +895,29 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@vertesia/api-fetch-client@1.6.0':
+  '@vertesia/api-fetch-client@1.7.0':
     dependencies:
       eventsource-parser: 4.1.3
 
-  '@vertesia/client@1.6.0(google-auth-library@11.4.1)':
+  '@vertesia/client@1.7.0(google-auth-library@11.4.1)':
     dependencies:
-      '@llumiverse/common': 1.6.0
-      '@vertesia/api-fetch-client': 1.6.0
-      '@vertesia/common': 1.6.0
-      '@vertesia/studio-utils': 1.6.0
+      '@llumiverse/common': 1.7.0
+      '@vertesia/api-fetch-client': 1.7.0
+      '@vertesia/common': 1.7.0
+      '@vertesia/studio-utils': 1.7.0
       eventsource: 5.1.7
+      p-limit: 7.3.3
     optionalDependencies:
       google-auth-library: 11.4.1
 
-  '@vertesia/common@1.6.0':
+  '@vertesia/common@1.7.0':
     dependencies:
-      '@llumiverse/common': 1.6.0
+      '@llumiverse/common': 1.7.0
       ajv: 8.20.0
       ajv-formats: 3.0.1
       zod: 4.6.7
 
-  '@vertesia/jst@1.6.0(handlebars@4.7.10)':
+  '@vertesia/jst@1.7.0(handlebars@4.7.10)':
     dependencies:
       '@types/node': 24.19.5
       acorn: 8.19.0
@@ -918,11 +927,11 @@ snapshots:
       lru-cache: 11.5.4
       papaparse: 5.7.1
 
-  '@vertesia/studio-utils@1.6.0':
+  '@vertesia/studio-utils@1.7.0':
     dependencies:
-      '@llumiverse/common': 1.6.0
-      '@vertesia/common': 1.6.0
-      '@vertesia/jst': 1.6.0(handlebars@4.7.10)
+      '@llumiverse/common': 1.7.0
+      '@vertesia/common': 1.7.0
+      '@vertesia/jst': 1.7.0(handlebars@4.7.10)
       handlebars: 4.7.10
 
   acorn-walk@8.3.5:
@@ -952,7 +961,7 @@ snapshots:
 
   buffer-equal-constant-time@1.0.1: {}
 
-  bun-types@1.4.5:
+  bun-types@1.5.0:
     dependencies:
       '@types/node': 24.19.5
       undici-types: 7.24.6
@@ -1010,7 +1019,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  globals@17.15.0: {}
+  globals@17.15.1: {}
 
   google-auth-library@11.4.1:
     dependencies:
@@ -1074,6 +1083,10 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
+  p-limit@7.3.3:
+    dependencies:
+      yocto-queue: 1.2.2
+
   papaparse@5.7.1: {}
 
   require-from-string@2.0.2: {}
@@ -1116,5 +1129,7 @@ snapshots:
   web-streams-polyfill@3.3.3: {}
 
   wordwrap@1.0.0: {}
+
+  yocto-queue@1.2.2: {}
 
   zod@4.6.7: {}

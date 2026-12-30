@@ -58,7 +58,7 @@ catalog:
   "@types/react": "19.3.4"
   "@types/react-dom": "19.3.0"
   vite: "8.4.5"
-  rolldown: "1.5.0"
+  rolldown: "1.5.1"
 # These declarations import React types without declaring the type peer.
 packageExtensions:
   # Development entrypoints import packages omitted from their runtime declarations.
@@ -157,9 +157,8 @@ overrides:
   # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp, and GHSA-xhq7-xmqj-769h.
   "fast-uri@>=3.0.0 <3.1.9": 3.1.9
   # Floor vulnerable 1.x consumers on patched, range-compatible releases.
-  # GHSA-f596-whhp-79r4: fixed in 1.14.6 and 1.13.7.
-  "@grpc/grpc-js@<1.13.7": 1.13.7
-  "@grpc/grpc-js@>=1.14.0 <1.14.6": 1.14.6
+  # GHSA-f596-whhp-79r4: fixed in 1.14.6 and 1.13.7. The floor is the 1.14 release, so that 1.13.x consumers join it.
+  "@grpc/grpc-js@<1.14.6": 1.14.6
   form-data@>=4.0.0 <4.0.6: ^4.0.6
   # GHSA-fxqj-rqcc-2cmp: incomplete fix of GHSA-6g55-p6wh-862q (attacker-controlled
   # sourceMappingURL reads arbitrary .map files when `from` is unset).

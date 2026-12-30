@@ -1167,6 +1167,7 @@
     "pdf.page": "ページ",
     "pdf.pageOf": "ページ {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "前のページ",
+    "pdf.rotate": "回転",
     "pdf.zoomIn": "ズームイン",
     "pdf.zoomOut": "ズームアウト",
     "permissions.accessDenied": "このワークスペースへのアクセス権限がありません。",

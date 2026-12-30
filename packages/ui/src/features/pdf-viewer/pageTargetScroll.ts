@@ -46,16 +46,22 @@ export function keepPageTargetInView(root: HTMLElement, { page, selector, onPlac
         const target = root.querySelector<HTMLElement>(selector ?? pageSelector);
         const scroller = target && scrollParentOf(target);
         if (!target) {
-            // The viewer draws only the pages near the view: bring the target's page there by its position first.
-            const anyPage = root.querySelector<HTMLElement>('[data-page-index]');
-            const pages = anyPage && scrollParentOf(anyPage);
-            if (anyPage && pages) pages.scrollTop = (page - 1) * anyPage.offsetHeight;
-        } else if (scroller) {
-            if (isPlaced(target, scroller, pageOnly)) {
+            // The viewer draws only the pages near the view: move towards the target's page from the nearest one drawn.
+            // Pages can differ in height, so it may take several checks to get there.
+            const nearest = nearestDrawnPage(root, page - 1);
+            const pages = nearest && scrollParentOf(nearest.element);
+            if (nearest && pages) {
+                const top = nearest.element.getBoundingClientRect().top - pages.getBoundingClientRect().top;
+                pages.scrollTop += top + (page - 1 - nearest.index) * nearest.element.offsetHeight;
+            }
+        } else {
+            // Without anything to scroll, every page is in view.
+            if (!scroller || isPlaced(target, scroller, pageOnly)) {
                 // Shown once the page itself is drawn, not its placeholder.
                 const drawn = !!(pageOnly ? target : target.closest('[data-page-index]'))?.querySelector('canvas');
                 if (drawn) onPlaced?.();
-                stable += 1;
+                // While the list still reads the sizes of the pages, those above the target can grow and push it away.
+                stable = root.querySelector('[data-reading-pages]') ? 0 : stable + 1;
                 if (drawn && stable >= STABLE_CHECKS) return;
             } else {
                 stable = 0;
@@ -70,6 +76,15 @@ export function keepPageTargetInView(root: HTMLElement, { page, selector, onPlac
         clearTimeout(timer);
         for (const e of events) root.removeEventListener(e, stop);
     };
+}
+
+function nearestDrawnPage(root: HTMLElement, index: number) {
+    let nearest: { element: HTMLElement; index: number } | undefined;
+    for (const element of root.querySelectorAll<HTMLElement>('[data-page-index]')) {
+        const drawn = Number(element.dataset.pageIndex);
+        if (!nearest || Math.abs(drawn - index) < Math.abs(nearest.index - index)) nearest = { element, index: drawn };
+    }
+    return nearest;
 }
 
 /** The nearest ancestor that scrolls vertically. */

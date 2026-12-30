@@ -8,11 +8,22 @@ import {
     useContext,
     useEffect,
     useId,
+    useLayoutEffect,
+    useMemo,
     useRef,
     useState,
 } from 'react';
 import { Document, Page } from './lazyReactPdf';
 import { PdfTextLayerStyles } from './PdfTextLayerStyles';
+import {
+    createPageLayout,
+    type PdfPageLayout,
+    type PdfPageSize,
+    type PdfViewRotation,
+    readPageSize,
+    readPageSizes,
+    turnedAspectRatio,
+} from './pageLayout';
 
 // Every Document below sets `suspense={false}`, which its pages inherit, so that the `loading` and
 // `onLoadError` props apply. With react-pdf's default Suspense, a page that loads for the first time
@@ -138,9 +149,10 @@ interface PageDimensions {
 // PDF document proxy type
 interface PDFDocumentProxy {
     numPages: number;
-    getPage: (
-        pageNum: number,
-    ) => Promise<{ getViewport: (options: { scale: number }) => { width: number; height: number } }>;
+    getPage: (pageNum: number) => Promise<{
+        rotate: number;
+        getViewport: (options: { scale: number }) => { width: number; height: number };
+    }>;
 }
 
 // Context for sharing PDF state
@@ -305,13 +317,22 @@ interface PdfThumbnailListProps {
         pageNumber: number;
         isSelected: boolean;
         pageElement: React.ReactNode;
+        /** Height the page is drawn at, in CSS pixels. */
+        pageHeight: number;
         onSelect: () => void;
     }) => React.ReactNode;
+    /** Turns the pages clockwise, on top of the rotation each one has in the file. */
+    rotation?: PdfViewRotation;
+    /**
+     * Callback when the place of the pages changes: once the PDF has loaded, then with the width or the rotation. It runs
+     * in a layout effect, when the pages already have their new height and nothing is painted yet.
+     */
+    onLayoutChange?: (layout: PdfPageLayout) => void;
     /** Optional ref to the scroll container. If not provided, will search for scrollable ancestor. */
     scrollContainerRef?: React.RefObject<HTMLElement | null>;
-    /** Callback when aspect ratio is determined from the PDF. Useful for synchronizing placeholder sizing. */
+    /** Callback when the aspect ratio of the first page is determined from the PDF. Useful for synchronizing placeholder sizing. */
     onAspectRatioChange?: (aspectRatio: number) => void;
-    /** Callback when item height is calculated. Useful for scroll position calculations. */
+    /** Callback when the item height of the first page is calculated. Pages can differ: see `onLayoutChange`. */
     onItemHeightChange?: (itemHeight: number) => void;
     /** Custom function to calculate item height. Receives placeholder height and should return total item height. */
     calculateItemHeight?: (placeholderHeight: number) => number;
@@ -332,6 +353,8 @@ function VirtualizedThumbnail({
     onSelect,
     renderThumbnail,
     aspectRatio = A4_ASPECT_RATIO,
+    rotate,
+    canDraw,
     rootMargin = '200px 0px',
 }: {
     pageNumber: number;
@@ -340,6 +363,9 @@ function VirtualizedThumbnail({
     onSelect: () => void;
     renderThumbnail: PdfThumbnailListProps['renderThumbnail'];
     aspectRatio?: number;
+    rotate?: number;
+    /** False until it is known how to draw the page. */
+    canDraw: boolean;
     rootMargin?: string;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -368,12 +394,13 @@ function VirtualizedThumbnail({
 
     // Only render the actual Page component if visible or has been visible
     // Once rendered, keep it rendered to preserve the canvas
-    const shouldRenderPage = hasBeenVisible;
+    const shouldRenderPage = hasBeenVisible && canDraw;
 
     const pageElement = shouldRenderPage ? (
         <IsolatedPage
             pageNumber={pageNumber}
             width={width}
+            rotate={rotate}
             renderTextLayer
             renderAnnotationLayer={false}
             loading={
@@ -397,6 +424,7 @@ function VirtualizedThumbnail({
                 pageNumber,
                 isSelected,
                 pageElement,
+                pageHeight: placeholderHeight,
                 onSelect,
             })}
         </div>
@@ -438,15 +466,18 @@ export function PdfThumbnailList({
     calculateItemHeight,
     onPageCountChange,
     onLoadError,
+    rotation = 0,
+    onLayoutChange,
 }: PdfThumbnailListProps) {
     const { t } = useUITranslation();
     // The failure of one URL: a new URL for the same viewer, such as a signed URL resolved again, is tried.
     const [failure, setFailure] = useState<{ url: string; error: Error } | null>(null);
     const error = failure?.url === pdfUrl ? failure.error : null;
     const [visibleRange, setVisibleRange] = useState({ start: 0, end: Math.min(15, pageCount) });
-    // Start with null to indicate we haven't loaded the PDF yet
-    const [aspectRatio, setAspectRatio] = useState<number | null>(null);
+    // None until the PDF has loaded. Then the pages read so far: the others take the size of the first one.
+    const [sizes, setSizes] = useState<PdfPageSize[] | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const loadedPdf = useRef<PDFDocumentProxy>(undefined);
 
     const handleError = useCallback(
         (err: Error) => {
@@ -459,40 +490,62 @@ export function PdfThumbnailList({
     // Get actual page dimensions and count from PDF on load
     const handleLoadSuccess = useCallback(
         async (pdf: PDFDocumentProxy) => {
+            loadedPdf.current = pdf;
             // Report actual page count from PDF
             onPageCountChange?.(pdf.numPages);
 
+            let first: PdfPageSize;
             try {
-                const page = await pdf.getPage(1);
-                const viewport = page.getViewport({ scale: 1 });
-                const ratio = viewport.width / viewport.height;
-                setAspectRatio(ratio);
-                onAspectRatioChange?.(ratio);
+                first = await readPageSize(pdf, 1);
             } catch (err) {
                 console.error('Failed to get page dimensions:', err);
                 // Fall back to A4 if we can't get dimensions
-                setAspectRatio(A4_ASPECT_RATIO);
-                onAspectRatioChange?.(A4_ASPECT_RATIO);
+                first = { aspectRatio: A4_ASPECT_RATIO, rotation: 0 };
             }
+            if (loadedPdf.current !== pdf) return;
+            setSizes([first]);
+            onAspectRatioChange?.(first.aspectRatio);
+
+            await readPageSizes(pdf, first, (read) => {
+                if (loadedPdf.current === pdf) setSizes(read);
+            });
         },
         [onAspectRatioChange, onPageCountChange],
     );
 
-    // Use A4 as fallback if aspect ratio not yet determined
-    const effectiveAspectRatio = aspectRatio ?? A4_ASPECT_RATIO;
+    const sizeOf = useCallback(
+        (pageNumber: number): PdfPageSize =>
+            sizes?.[pageNumber - 1] ?? sizes?.[0] ?? { aspectRatio: A4_ASPECT_RATIO, rotation: 0 },
+        [sizes],
+    );
 
-    // Calculate placeholder height using actual aspect ratio from PDF
-    const placeholderHeight = thumbnailWidth ? Math.round(thumbnailWidth / effectiveAspectRatio) : 200;
-    // Total height per item - use custom calculator if provided, otherwise default formula
-    // Default: padding (p-2 = 8px top + 8px bottom) + page number text (~24px) + gap
-    const itemHeight = calculateItemHeight ? calculateItemHeight(placeholderHeight) : placeholderHeight + 16 + 24 + 8;
+    const layout = useMemo(() => {
+        // Most pages have the same height, and a calculator may read the styles of the document: once for each height.
+        const itemHeights = new Map<number, number>();
+        const heights = Array.from({ length: pageCount }, (_, index) => {
+            const ratio = turnedAspectRatio(sizeOf(index + 1), rotation);
+            const placeholderHeight = thumbnailWidth ? Math.round(thumbnailWidth / ratio) : 200;
+            const known = itemHeights.get(placeholderHeight);
+            if (known !== undefined) return known;
+            // Use the custom calculator if provided, otherwise the default formula:
+            // padding (p-2 = 8px top + 8px bottom) + page number text (~24px) + gap
+            const height = calculateItemHeight?.(placeholderHeight) ?? placeholderHeight + 16 + 24 + 8;
+            itemHeights.set(placeholderHeight, height);
+            return height;
+        });
+        return createPageLayout(heights);
+    }, [pageCount, sizeOf, rotation, thumbnailWidth, calculateItemHeight]);
 
-    // Notify parent of item height changes for scroll calculations
+    // Notify the parent of the layout, for scroll calculations
+    const hasSizes = sizes !== null;
+    const firstItemHeight = layout.pageHeight(1);
     useEffect(() => {
-        if (itemHeight > 0 && aspectRatio !== null) {
-            onItemHeightChange?.(itemHeight);
-        }
-    }, [itemHeight, aspectRatio, onItemHeightChange]);
+        if (hasSizes && firstItemHeight > 0) onItemHeightChange?.(firstItemHeight);
+    }, [hasSizes, firstItemHeight, onItemHeightChange]);
+    // Before the effect below reads which pages are in view: the parent may scroll to keep the same ones there.
+    useLayoutEffect(() => {
+        if (hasSizes) onLayoutChange?.(layout);
+    }, [hasSizes, layout, onLayoutChange]);
 
     // Window size: how many pages to render above and below visible area
     const WINDOW_BUFFER = 5;
@@ -508,8 +561,8 @@ export function PdfThumbnailList({
             const viewportHeight = container.clientHeight;
 
             // Calculate which pages are visible
-            const firstVisible = Math.floor(scrollTop / itemHeight);
-            const lastVisible = Math.ceil((scrollTop + viewportHeight) / itemHeight);
+            const firstVisible = Math.floor(layout.pageAt(scrollTop)) - 1;
+            const lastVisible = Math.floor(layout.pageAt(scrollTop + viewportHeight));
 
             // Add buffer around visible range
             const start = Math.max(0, firstVisible - WINDOW_BUFFER);
@@ -529,7 +582,7 @@ export function PdfThumbnailList({
         // Listen to scroll events
         container.addEventListener('scroll', updateVisibleRange, { passive: true });
         return () => container.removeEventListener('scroll', updateVisibleRange);
-    }, [itemHeight, pageCount, scrollContainerRef]);
+    }, [layout, pageCount, scrollContainerRef]);
 
     if (error) {
         return (
@@ -544,15 +597,11 @@ export function PdfThumbnailList({
     }
 
     // Calculate spacer heights for virtual scrolling
-    const topSpacerHeight = visibleRange.start * itemHeight;
-    const bottomSpacerHeight = (pageCount - visibleRange.end) * itemHeight;
-
-    // Only render the virtualized list once we have the actual aspect ratio
-    // This prevents the total scroll height from changing after initial render
-    const hasAspectRatio = aspectRatio !== null;
+    const topSpacerHeight = layout.topOf(visibleRange.start + 1);
+    const bottomSpacerHeight = layout.height - layout.topOf(visibleRange.end + 1);
 
     return (
-        <div ref={containerRef}>
+        <div ref={containerRef} data-reading-pages={(sizes?.length ?? 0) < pageCount || undefined}>
             <Suspense fallback={<LoadingSpinner className="py-4" size="md" />}>
                 <PdfTextLayerStyles />
                 <Document
@@ -562,7 +611,7 @@ export function PdfThumbnailList({
                     loading={<LoadingSpinner className="py-4" size="md" />}
                     suspense={false}
                 >
-                    {hasAspectRatio ? (
+                    {hasSizes ? (
                         <>
                             {/* Top spacer for pages above visible window */}
                             {topSpacerHeight > 0 && <div style={{ height: topSpacerHeight }} />}
@@ -570,11 +619,12 @@ export function PdfThumbnailList({
                             {/* Only render pages within the visible window */}
                             {Array.from({ length: visibleRange.end - visibleRange.start }, (_, index) => {
                                 const pageNumber = visibleRange.start + index + 1;
+                                const size = sizeOf(pageNumber);
                                 return (
                                     <div
                                         key={pageNumber}
                                         data-page-index={pageNumber - 1}
-                                        style={{ height: itemHeight, overflow: 'hidden' }}
+                                        style={{ height: layout.pageHeight(pageNumber), overflow: 'hidden' }}
                                     >
                                         <VirtualizedThumbnail
                                             pageNumber={pageNumber}
@@ -582,7 +632,10 @@ export function PdfThumbnailList({
                                             isSelected={pageNumber === currentPage}
                                             onSelect={() => onPageSelect(pageNumber)}
                                             renderThumbnail={renderThumbnail}
-                                            aspectRatio={effectiveAspectRatio}
+                                            aspectRatio={turnedAspectRatio(size, rotation)}
+                                            // Its own rotation applies without one, also while its size is not read yet.
+                                            rotate={rotation === 0 ? undefined : (size.rotation + rotation) % 360}
+                                            canDraw={rotation === 0 || sizes?.[pageNumber - 1] !== undefined}
                                         />
                                     </div>
                                 );

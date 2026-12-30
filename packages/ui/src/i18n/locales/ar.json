@@ -1243,6 +1243,7 @@
     "pdf.page": "صفحة",
     "pdf.pageOf": "صفحة {{pageNumber}} / {{totalPages}}",
     "pdf.previousPage": "الصفحة السابقة",
+    "pdf.rotate": "تدوير",
     "pdf.zoomIn": "تكبير",
     "pdf.zoomOut": "تصغير",
     "permissions.accessDenied": "ليس لديك إذن للوصول إلى مساحة العمل هذه.",
