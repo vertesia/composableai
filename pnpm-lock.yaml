@@ -255,7 +255,7 @@ importers:
         version: 2.6.11
       rimraf:
         specifier: ^6.1.5
-        version: 6.1.5
+        version: 6.1.6
       turbo:
         specifier: ^2.11.15
         version: 2.11.17
@@ -1562,7 +1562,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       rimraf:
         specifier: ^6.1.5
-        version: 6.1.5
+        version: 6.1.6
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -7414,11 +7414,6 @@ packages:
   reusify@1.1.0:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
-
-  rimraf@6.1.5:
-    resolution: {integrity: sha512-gcNfGUwu0LdM82sEP6J43BqBEtmPXbUEFRqLx44N5QuWI/juZWh78V6op/0LAO0oEZF11+4niWgJqpzKdmpQVw==}
-    engines: {node: 20 || >=22}
-    hasBin: true
 
   rimraf@6.1.6:
     resolution: {integrity: sha512-pM3zwgzD1R0teSBwc/fPtyCmfdrU/xz6eS/3zK0obbTmDV1Pg50ep2qnSiXO4On71AMBgsSSrnET5U12OtYdlw==}
@@ -14485,11 +14480,6 @@ snapshots:
   retry@0.13.1: {}
 
   reusify@1.1.0: {}
-
-  rimraf@6.1.5:
-    dependencies:
-      glob: 15.0.9
-      package-json-from-dist: 1.0.1
 
   rimraf@6.1.6:
     dependencies:
