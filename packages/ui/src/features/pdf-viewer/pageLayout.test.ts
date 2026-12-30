@@ -1,5 +1,6 @@
+import type { PdfPageGeometry } from '@vertesia/common';
 import { describe, expect, it, vi } from 'vitest';
-import { createPageLayout, readPageSizes, turnedAspectRatio } from './pageLayout';
+import { createPageLayout, type PdfPageSize, readPageSizes, turnedAspectRatio } from './pageLayout';
 
 describe('createPageLayout', () => {
     const layout = createPageLayout([100, 300, 50]);
@@ -26,14 +27,29 @@ describe('readPageSizes', () => {
     it('reads every page, and gives one it cannot read the size of the first', async () => {
         const getPage = vi.fn(async (page: number) => {
             if (page === 3) throw new Error('damaged');
-            return { rotate: page === 2 ? 90 : 0, getViewport: () => ({ width: page === 2 ? 800 : 600, height: 400 }) };
+            return {
+                rotate: page === 2 ? 90 : 0,
+                view: [10, 20, 410, page === 2 ? 820 : 620],
+                userUnit: 1,
+                getViewport: () => ({ width: page === 2 ? 800 : 600, height: 400 }),
+            };
         });
-        const first = { aspectRatio: 1.5, rotation: 0 };
+        const geometry = { crop_box: [10, 20, 410, 620], rotation: 0, user_unit: 1 } as const satisfies PdfPageGeometry;
+        const first: PdfPageSize = {
+            aspectRatio: 1.5,
+            rotation: 0,
+            geometry: { ...geometry, crop_box: [0, 0, 600, 400] },
+        };
         const onRead = vi.fn();
         await readPageSizes({ numPages: 120, getPage }, first, onRead);
         expect(onRead.mock.calls.map(([read]) => read.length)).toEqual([51, 101, 120]);
         const [sizes] = onRead.mock.lastCall ?? [];
-        expect(sizes.slice(0, 3)).toEqual([first, { aspectRatio: 2, rotation: 90 }, first]);
+        expect(sizes.slice(0, 3)).toEqual([
+            first,
+            { aspectRatio: 2, rotation: 90, geometry: { crop_box: [10, 20, 410, 820], rotation: 90, user_unit: 1 } },
+            // Nothing can be drawn at a place of a page that was not read.
+            { ...first, geometry: undefined },
+        ]);
         expect(getPage.mock.calls.map(([page]) => page)).toEqual(Array.from({ length: 119 }, (_, i) => i + 2));
     });
 });

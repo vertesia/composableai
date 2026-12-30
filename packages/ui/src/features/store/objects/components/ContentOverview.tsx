@@ -52,6 +52,7 @@ import {
     groundedSummaryOf,
 } from '../../../magic-pdf/grounded-extraction-model.js';
 import { AudioPanel, ImagePanel, VideoPanel } from '../../../media-viewer';
+import type { PdfAnnotations } from '../../../pdf-viewer/annotations/types.js';
 import { SimplePdfViewer } from '../../../pdf-viewer/SimplePdfViewer.js';
 import { SecureButton } from '../../../permissions/SecureButton.js';
 import { getWorkflowStatusColor, getWorkflowStatusName, isPreviewableAsPdf } from '../../../utils/index.js';
@@ -241,6 +242,8 @@ interface ContentOverviewProps {
      * action that saves the result as a new version or in place.
      */
     svgEditor?: SvgEditorComponent;
+    /** The annotations of the file of `object`, from the host application, drawn on it when it is a PDF. */
+    pdfAnnotations?: PdfAnnotations;
     /** Optional matched search location to jump to (e.g. clicking a `p. 3` badge in search results). */
     focusedLocation?: SearchMatchLocation;
 }
@@ -256,6 +259,7 @@ export function ContentOverview({
     onEditingChange,
     showProperties = true,
     svgEditor,
+    pdfAnnotations,
     focusedLocation,
 }: ContentOverviewProps) {
     const toast = useToast();
@@ -387,6 +391,8 @@ export function ContentOverview({
             access={access}
             onContentEditingChange={setIsEditingContent}
             svgEditor={svgEditor}
+            // Collaborative editing can move to another version of the document, with annotations of its own.
+            pdfAnnotations={activeObject.id === object.id ? pdfAnnotations : undefined}
             focusedLocation={focusedLocation}
         />
     );
@@ -589,6 +595,7 @@ interface DataPanelProps {
     /** Called when the user starts or stops editing the content: its text, or an SVG image. */
     onContentEditingChange: (editing: boolean) => void;
     svgEditor?: SvgEditorComponent;
+    pdfAnnotations?: PdfAnnotations;
     focusedLocation?: SearchMatchLocation;
 }
 
@@ -635,6 +642,7 @@ function DataPanelContent({
     onContentEditingChange,
     canEditProperties,
     svgEditor,
+    pdfAnnotations,
     focusedLocation,
 }: DataPanelProps & { defaultView?: IntakeDefaultView }) {
     const { client } = useUserSession();
@@ -728,9 +736,18 @@ function DataPanelContent({
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
     const [isEditingSvg, setIsEditingSvg] = useState(false);
+    const [isAnnotating, setIsAnnotating] = useState(false);
+    const onAnnotatingChange = pdfAnnotations?.onEditingChange;
+    const handleAnnotatingChange = useCallback(
+        (isStarted: boolean) => {
+            setIsAnnotating(isStarted);
+            onAnnotatingChange?.(isStarted);
+        },
+        [onAnnotatingChange],
+    );
     useEffect(() => {
-        onContentEditingChange(isEditing || isEditingSvg);
-    }, [isEditing, isEditingSvg, onContentEditingChange]);
+        onContentEditingChange(isEditing || isEditingSvg || isAnnotating);
+    }, [isEditing, isEditingSvg, isAnnotating, onContentEditingChange]);
     const canWriteContent = !!(
         !crossProject &&
         object.content?.type &&
@@ -1003,7 +1020,14 @@ function DataPanelContent({
                 )}
                 {isPdf && keepPdfPreviewMounted && (
                     <div className={getPanelVisibility(showPdfPreviewPanel)}>
-                        <PdfPreviewPanel object={object} resolveUrl={resolveUrl} goTo={focusedPdfPage} />
+                        <PdfPreviewPanel
+                            object={object}
+                            resolveUrl={resolveUrl}
+                            goTo={focusedPdfPage}
+                            annotations={
+                                pdfAnnotations && { ...pdfAnnotations, onEditingChange: handleAnnotatingChange }
+                            }
+                        />
                     </div>
                 )}
                 {isPreviewableAsPdfDoc && !crossProject && keepPdfPreviewMounted && (
@@ -1492,15 +1516,17 @@ function PdfPreviewPanel({
     object,
     resolveUrl,
     goTo,
+    annotations,
 }: {
     object: ContentObject;
     resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
     goTo?: { page: number };
+    annotations?: PdfAnnotations;
 }) {
     if (goTo && !resolveUrl) {
         return (
             <div className="h-full">
-                <SimplePdfViewer object={object} className="h-full" goTo={goTo} />
+                <SimplePdfViewer object={object} className="h-full" goTo={goTo} annotations={annotations} />
             </div>
         );
     }
@@ -1517,7 +1543,13 @@ function PdfPreviewPanel({
 
     return (
         <div className="h-full">
-            <UniversalDocumentViewer source={source} className="h-full" showHeader={false} resolveUrl={resolveUrl} />
+            <UniversalDocumentViewer
+                source={source}
+                className="h-full"
+                showHeader={false}
+                resolveUrl={resolveUrl}
+                annotations={annotations}
+            />
         </div>
     );
 }

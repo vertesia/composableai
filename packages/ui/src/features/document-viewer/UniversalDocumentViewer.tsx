@@ -15,6 +15,7 @@ import {
     useState,
 } from 'react';
 import { SvgFrame } from '../media-viewer/SvgFrame.js';
+import type { PdfAnnotations } from '../pdf-viewer/annotations/types.js';
 import { SimplePdfViewer } from '../pdf-viewer/SimplePdfViewer.js';
 import { toHtmlPreview } from './documentLanguage.js';
 import { BrowserFileScope, DownloadError, isInMemoryUrl } from './useBrowserFileUrl.js';
@@ -102,6 +103,8 @@ export interface UniversalDocumentViewerProps {
     markdownComponents?: MarkdownRendererProps['components'];
     showHeader?: boolean;
     onDownload?: (source: UniversalDocumentSource) => void;
+    /** The annotations of `source`, drawn when it is a PDF, and not on a PDF that was made from it. */
+    annotations?: PdfAnnotations;
 }
 
 /** The name of the file, or an empty string when the source has none. */
@@ -640,6 +643,7 @@ export function UniversalDocumentViewer({
     markdownComponents,
     showHeader = false,
     onDownload,
+    annotations,
 }: UniversalDocumentViewerProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
@@ -868,6 +872,7 @@ export function UniversalDocumentViewer({
                 url={context.url}
                 language={source.language}
                 className="h-full"
+                annotations={rendition ? undefined : annotations}
                 onLoadError={() => onRenderError(context.url)}
             />
         );

@@ -1,3 +1,5 @@
+import type { PdfPageGeometry, PdfPageRotation, PdfRect } from '@vertesia/common';
+
 /** Where each page of a scrolled PDF starts, when pages can have different heights. */
 export interface PdfPageLayout {
     /** Height of all the pages together, in CSS pixels. */
@@ -46,6 +48,8 @@ export interface PdfPageSize {
     aspectRatio: number;
     /** The rotation the page has in the file, in degrees clockwise. */
     rotation: number;
+    /** Where the page is in its own space, to draw on it. Absent when the page could not be read. */
+    geometry?: PdfPageGeometry;
 }
 
 /** Width over height of a page once turned. */
@@ -57,6 +61,9 @@ interface PdfDocument {
     numPages: number;
     getPage: (page: number) => Promise<{
         rotate: number;
+        /** The crop box, cut to the media box. */
+        view: number[];
+        userUnit: number;
         getViewport: (options: { scale: number }) => { width: number; height: number };
     }>;
 }
@@ -67,7 +74,15 @@ const PAGES_PER_READ = 50;
 export async function readPageSize(pdf: PdfDocument, page: number): Promise<PdfPageSize> {
     const loaded = await pdf.getPage(page);
     const { width, height } = loaded.getViewport({ scale: 1 });
-    return { aspectRatio: width / height, rotation: loaded.rotate };
+    return {
+        aspectRatio: width / height,
+        rotation: loaded.rotate,
+        geometry: {
+            crop_box: loaded.view as PdfRect,
+            rotation: loaded.rotate as PdfPageRotation,
+            user_unit: loaded.userUnit,
+        },
+    };
 }
 
 /** Reads the size of every page. A page that cannot be read gets the size of the first one. */
@@ -78,10 +93,11 @@ export async function readPageSizes(
     onRead: (sizes: PdfPageSize[]) => void,
 ): Promise<void> {
     const sizes = [first];
+    const unread = { ...first, geometry: undefined };
     while (sizes.length < pdf.numPages) {
         const start = sizes.length + 1;
         const count = Math.min(PAGES_PER_READ, pdf.numPages - sizes.length);
-        const read = Array.from({ length: count }, (_, i) => readPageSize(pdf, start + i).catch(() => first));
+        const read = Array.from({ length: count }, (_, i) => readPageSize(pdf, start + i).catch(() => unread));
         sizes.push(...(await Promise.all(read)));
         onRead([...sizes]);
     }
