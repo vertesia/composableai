@@ -62,11 +62,6 @@
         cursor: pointer;
     }
 
-    input[type="checkbox"]:hover:not(:disabled),
-    button[role="checkbox"]:hover:not(:disabled) {
-        border-color: var(--color-muted);
-    }
-
     input[type="checkbox"]:checked,
     input[type="checkbox"]:indeterminate,
     button[role="checkbox"][data-state="checked"],
@@ -99,6 +94,11 @@
     button[role="checkbox"]:disabled {
         cursor: not-allowed;
         opacity: 0.5;
+    }
+
+    input[type="checkbox"]:hover:not(:disabled),
+    button[role="checkbox"]:hover:not(:disabled) {
+        border-color: var(--color-muted);
     }
 
     .no-scrollbar::-webkit-scrollbar {
