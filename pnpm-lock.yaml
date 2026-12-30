@@ -223,7 +223,7 @@ overrides:
   dompurify@<3.5.0: ^3.5.0
   fast-uri@>=3.0.0 <3.1.9: 3.1.9
   '@grpc/grpc-js@<1.13.6': 1.13.6
-  '@grpc/grpc-js@>=1.14.0 <1.14.5': 1.14.5
+  '@grpc/grpc-js@>=1.14.0 <1.14.5': 1.14.6
   form-data@>=4.0.0 <4.0.6: ^4.0.6
   postcss@<8.5.23: 8.5.23
   js-yaml@>=4.0.0 <4.3.1: 4.3.2
@@ -2514,8 +2514,8 @@ packages:
     resolution: {integrity: sha512-SXUrekac9j8WhQgm3bQL8c/nkRhNd2mS37bUfdQwQ5z/Rgaw43zLA+S63Ko5OCE0YNxyfXETMbjfXjvtt279uw==}
     engines: {node: '>=22'}
 
-  '@grpc/grpc-js@1.14.5':
-    resolution: {integrity: sha512-7VZM+SVdEcUUqSQeNI3zM8Qs/BhQKZndPo2h5VkYkAM8Iz0wJIa8mKV5ekQGqG8UUsnkQ0NMxIxwkIHYvj0qOw==}
+  '@grpc/grpc-js@1.14.6':
+    resolution: {integrity: sha512-SgC/B3/VZ8lTyOZ4Cwk6f1skWhmkNAaVfiX90qd5u1rRXGKk1//8FTUEN9GvOUq7rfWIqAYkA3CoyumYVpOS6g==}
     engines: {node: '>=12.10.0'}
 
   '@grpc/grpc-js@1.14.7':
@@ -9321,7 +9321,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@grpc/grpc-js@1.14.5':
+  '@grpc/grpc-js@1.14.6':
     dependencies:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
@@ -10757,7 +10757,7 @@ snapshots:
 
   '@temporalio/client@1.28.0(long@5.3.2)(protobufjs@8.8.0)':
     dependencies:
-      '@grpc/grpc-js': 1.14.5
+      '@grpc/grpc-js': 1.14.6
       '@temporalio/common': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
       '@temporalio/proto': 1.28.0
       long: 5.3.2
@@ -10775,7 +10775,7 @@ snapshots:
 
   '@temporalio/core-bridge@1.28.0(long@5.3.2)(protobufjs@8.8.0)':
     dependencies:
-      '@grpc/grpc-js': 1.14.5
+      '@grpc/grpc-js': 1.14.6
       '@temporalio/common': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
       long: 5.3.2
       protobufjs: 8.8.0
@@ -10826,7 +10826,7 @@ snapshots:
 
   '@temporalio/worker@1.28.0(esbuild@0.28.2)(lightningcss@1.33.0)(long@5.3.2)(postcss@8.5.35)(protobufjs@8.8.0)(sharp@0.35.6(@types/node@24.19.5))(uglify-js@3.19.3)':
     dependencies:
-      '@grpc/grpc-js': 1.14.5
+      '@grpc/grpc-js': 1.14.6
       '@swc/core': 1.16.22
       '@temporalio/activity': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
       '@temporalio/client': 1.28.0(long@5.3.2)(protobufjs@8.8.0)
