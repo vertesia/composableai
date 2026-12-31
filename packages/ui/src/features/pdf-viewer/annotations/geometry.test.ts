@@ -200,6 +200,8 @@ describe('findAt', () => {
         const { width, height } = pdfDisplayedSize(page);
         expect(findAt(all, [width / 2, height - 5], page, 24)?.id).toBe('page');
         expect(findAt(all, [width - 40, height - 40], page, 24)).toBeUndefined();
+        const inset = { shape: { type: 'redact-area' as const, rect: [20, 20, 280, 380] as PdfRect } };
+        expect(findAt([inset], [150, 200], { crop_box: [0, 0, 300, 400], rotation: 0 }, 24)).toBe(inset);
     });
 
     it('finds a line along it, and not in the box around it', () => {

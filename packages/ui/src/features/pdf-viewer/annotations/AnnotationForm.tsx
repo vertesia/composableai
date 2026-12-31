@@ -31,6 +31,24 @@ interface AnnotationFormProps {
     placeRef?: RefObject<HTMLButtonElement | null>;
 }
 
+/**
+ * A field of the form. Until the user changes it, it follows what is saved: someone else can save another value meanwhile.
+ */
+function useField<T>(saved: T) {
+    const [edit, setEdit] = useState<{ value: T; from: T }>();
+    const hasChanges = edit !== undefined && edit.value !== saved;
+    return {
+        value: edit ? edit.value : saved,
+        set: (value: T) => setEdit((current) => ({ value, from: current ? current.from : saved })),
+        /** From here it follows no more, although it has the same value. */
+        touch: () => setEdit((current) => current ?? { value: saved, from: saved }),
+        isTouched: edit !== undefined,
+        hasChanges,
+        /** Whether it would replace a value that the user did not start from. */
+        isConflict: hasChanges && edit.from !== saved,
+    };
+}
+
 /** The field of the text in the form. */
 const FIELD = '[data-field]';
 
@@ -52,43 +70,29 @@ export function AnnotationForm({
     placeRef,
 }: AnnotationFormProps) {
     const { t } = useUITranslation();
-    // What the user has not changed is what is saved, also when someone else saves another one meanwhile.
-    const [writtenText, setText] = useState<string>();
+    const written = useField(savedText);
+    const text = written.value;
+    const setText = written.set;
     /** Those that were chosen, also when their name is not in the text any more. */
     const [chosen, setChosen] = useState(savedMentions);
-    const [chosenColor, setColor] = useState<string>();
-    const [writtenReason, setReason] = useState<string>();
-    const text = writtenText ?? savedText;
-    const mentions =
-        writtenText === undefined
-            ? savedMentions
-            : [...chosen, ...savedMentions.filter(({ user }) => !chosen.some((other) => other.user === user))];
-    const color = chosenColor ?? savedColor;
-    const reason = writtenReason ?? savedReason?.text ?? '';
+    const mentions = written.isTouched
+        ? [...chosen, ...savedMentions.filter(({ user }) => !chosen.some((other) => other.user === user))]
+        : savedMentions;
+    const { value: color, set: setColor, ...colorField } = useField(savedColor);
+    const { value: reason, set: setReason, ...reasonField } = useField(savedReason?.text ?? '');
     const [isSaving, setIsSaving] = useState(false);
-    /** What the user started from: someone else can save another text or color meanwhile. */
-    const [opened] = useState({
-        text: savedText,
-        color: savedColor,
-        mentions: savedMentions,
-        reason: savedReason?.text ?? '',
-    });
     /** Whether saving would replace what someone else saved. */
-    const isChanged =
-        !isSaving &&
-        ((writtenText !== undefined && savedText !== opened.text) ||
-            (chosenColor !== undefined && savedColor !== opened.color) ||
-            (writtenReason !== undefined && (savedReason?.text ?? '') !== opened.reason));
+    const isChanged = !isSaving && (written.isConflict || colorField.isConflict || reasonField.isConflict);
     /** Who is told: a person can be chosen for a name that was there before. */
     const usersOf = (written: string, chosen: readonly PdfAnnotationMention[] = []) =>
         mentionsIn(written, chosen)
             .map(({ user }) => user)
             .join();
     const hasChanges =
-        (writtenText !== undefined &&
-            (text !== opened.text || usersOf(text, mentions) !== usersOf(opened.text, opened.mentions))) ||
-        (chosenColor !== undefined && color !== opened.color) ||
-        (writtenReason !== undefined && reason !== opened.reason);
+        written.hasChanges ||
+        colorField.hasChanges ||
+        reasonField.hasChanges ||
+        (written.isTouched && usersOf(text, mentions) !== usersOf(savedText, savedMentions));
     const isUnsaved = isSaving || hasChanges;
     useLayoutEffect(() => {
         onUnsavedChange(isUnsaved);
@@ -190,7 +194,7 @@ export function AnnotationForm({
                     onValueChange={setText}
                     mentions={mentions}
                     onMention={(mention) => {
-                        setText((current) => current ?? savedText);
+                        written.touch();
                         setChosen((current) => [...current.filter(({ user }) => user !== mention.user), mention]);
                     }}
                     onFindPeople={onFindPeople}

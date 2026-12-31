@@ -1491,6 +1491,62 @@ describe('the annotations of a PDF', () => {
             within(within(list).getByRole('alert')).getByText('court order');
         });
 
+        it('keeps what is written on a mark that someone deletes, until the form is closed', async () => {
+            const { user, annotations, show } = setupMarks();
+            const list = await openMarks(user);
+            const edit = { name: 'Edit the redaction mark: Area to redact · Page 1' };
+            await user.click(within(list).getByRole('button', edit));
+            const field = within(list).getByRole<HTMLTextAreaElement>('textbox', { name: 'Justification' });
+            await user.type(field, ' in full');
+            show({ ...annotations, items: [...items, marks[1]] });
+            expect(field.isConnected && field.value).toBe('A home address in full');
+            await user.click(screen.getByRole('button', { name: 'Cancel' }));
+            expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+        });
+
+        it('compares what is written with what is saved now', async () => {
+            const { user, annotations, show } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(
+                within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
+            );
+            const changed = { ...marks[0], reason: 'secret' };
+            show({ ...annotations, items: [...items, changed, marks[1]] });
+            // Back to the one that the form opened with: this is a change, and replaces nothing that was not seen.
+            // The first one is for new marks.
+            const [, choice] = within(list).getAllByRole('button', { name: 'Use the reason personal-data' });
+            await user.click(choice);
+            expect(within(list).queryByRole('alert')).toBeNull();
+            await user.click(within(list).getByRole('button', { name: /^Change the place/ }));
+            expect(within(list).getByRole<HTMLInputElement>('textbox', { name: 'Reason' }).value).toBe('personal-data');
+        });
+
+        it('gives the focus to the list when a filter leaves out the mark that is decided, also with a tool on', async () => {
+            const { user, annotations, show } = setupMarks();
+            const second = { ...marks[0], id: 'm3', page: 2 };
+            const rejected = { ...marks[0], redaction: { status: 'rejected' as const, canDecide: true } };
+            const onDecide = async () => {
+                // As an answer of the server, later.
+                await new Promise((resolve) => setTimeout(resolve));
+                act(() => show({ ...annotations, items: [rejected, second, marks[1]] }));
+            };
+            const redactions = { canAdd: true, onDecide };
+            show({ ...annotations, items: [marks[0], second, marks[1]], redactions });
+            await user.click(tool('Mark an area to redact'));
+            const list = marksList();
+            await user.click(within(list).getByRole('button', { name: 'To decide (2)' }));
+            await user.click(within(list).getByRole('button', { name: 'Reject: Area to redact · Page 1' }));
+            await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
+            await waitFor(() => expect(document.activeElement).toBe(list));
+        });
+
+        it('marks a page once for a double click', async () => {
+            const { user, annotations } = setupMarks({ onCreate: vi.fn(() => new Promise<string>(() => {})) });
+            const list = await openMarks(user);
+            await user.dblClick(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            expect(annotations.onCreate).toHaveBeenCalledOnce();
+        });
+
         it('has no file to save when there are only marks', () => {
             setupMarks({ items: marks, canAdd: false, onExport: async () => {} });
             fireEvent.click(tool('2 annotations'));
@@ -1510,7 +1566,10 @@ describe('the annotations of a PDF', () => {
             within(list).getByText('user:2');
             // There is none to show.
             await user.click(within(list).getByRole('button', { name: 'Rejected (0)' }));
-            expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+            expect(within(list).getByRole('button', { name: 'Accepted (1)' }).getAttribute('aria-pressed')).toBe(
+                'true',
+            );
+            expect(within(list).getAllByRole('listitem')).toHaveLength(1);
         });
 
         it('accepts, rejects, and takes a decision back', async () => {

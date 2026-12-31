@@ -30,9 +30,8 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
     const marks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
     const countOf = (status: PdfRedactionStatus) => marks.filter((mark) => statusOf(mark) === status).length;
     // The last one of a status can be decided, or deleted.
-    const shownStatus = filter && countOf(filter) > 0 ? filter : undefined;
-    const isShown = (mark: PdfAnnotation) =>
-        !shownStatus || statusOf(mark) === shownStatus || mark.id === editor.editedId;
+    if (filter && countOf(filter) === 0) setFilter(undefined);
+    const isShown = (mark: PdfAnnotation) => !filter || statusOf(mark) === filter || mark.id === editor.editedId;
     const shown = marks.filter(isShown);
     const filters: { status?: PdfRedactionStatus; label: string }[] = [
         { label: t('pdf.allRedactions', { number: marks.length }) },
@@ -65,6 +64,7 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
             mark={mark}
             onShowPage={onShowPage}
             onDelete={() => setToDelete(mark)}
+            onLeave={() => listRef.current?.focus()}
         />
     );
     const current = shown.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
@@ -107,12 +107,12 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                     {filters.map(({ status, label }) => (
                         <Button
                             key={status ?? 'all'}
-                            variant={shownStatus === status ? 'secondary' : 'outline'}
+                            variant={filter === status ? 'secondary' : 'outline'}
                             size="xs"
                             className="h-auto text-start whitespace-normal"
-                            aria-pressed={shownStatus === status}
+                            aria-pressed={filter === status}
                             aria-disabled={status !== undefined && countOf(status) === 0}
-                            onClick={() => setFilter(status)}
+                            onClick={() => (!status || countOf(status) > 0) && setFilter(status)}
                         >
                             {label}
                         </Button>
@@ -150,9 +150,11 @@ interface RedactionItemProps {
     mark: PdfAnnotation;
     onShowPage: (page: number) => void;
     onDelete: () => void;
+    /** It had the focus, and is not shown any more once it is decided. */
+    onLeave: () => void;
 }
 
-function RedactionItem({ editor, mark, onShowPage, onDelete }: RedactionItemProps) {
+function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: RedactionItemProps) {
     const { t } = useUITranslation();
     const { formatDateTime } = useLocaleFormat();
     const { id, page, shape, text, reason, author, updatedAt, isOnEarlierFile, canEdit, canDelete, redaction } = mark;
@@ -164,8 +166,19 @@ function RedactionItem({ editor, mark, onShowPage, onDelete }: RedactionItemProp
     const placeRef = useRef<HTMLButtonElement>(null);
     const decideRef = useRef<HTMLButtonElement>(null);
     const [isDeciding, setIsDeciding] = useState(false);
-    // The button that decided it may be gone.
-    useFocusAfter(isDeciding, decideRef);
+    const leave = useRef(onLeave);
+    useEffect(() => {
+        leave.current = onLeave;
+    });
+    // The button that decided it may be gone, or all of the item with a filter.
+    useEffect(() => {
+        if (!isDeciding) return;
+        return () => {
+            if (!isFocusLost()) return;
+            if (decideRef.current) decideRef.current.focus();
+            else leave.current();
+        };
+    }, [isDeciding]);
     // Chosen on its page: the item may be out of view in the list.
     // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
     useEffect(() => {
