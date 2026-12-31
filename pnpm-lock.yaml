@@ -5920,10 +5920,6 @@ packages:
     resolution: {integrity: sha512-+3WQYWXYbqfr0veqoOS5ll0bdV6FFGNG+b6uIyhQJvgt4h2z0bhuvwtO3G5TwlmTdNN2whINgJEr2cgqFkSSYw==}
     engines: {node: 20 || >=22}
 
-  glob@15.0.9:
-    resolution: {integrity: sha512-EhPyXcDQZ2vj4bNPJp4+W69z70+i0WgA5CwgQhvGfJ7liP7r2hFHBC3n9W6eS/dxWqOgvWLHDw26W/PO7LVsAA==}
-    engines: {node: 20 || >=22}
-
   globals@17.15.1:
     resolution: {integrity: sha512-F38EYmQkyFjZRJYF47oJBW7OrGX7bwqDeMJVty5FjcsaP7yxt32w+cx+4unNrLBwfkGTiyDu1S+cHj+/ZL+7gQ==}
     engines: {node: '>=18'}
@@ -6948,10 +6944,6 @@ packages:
   path-is-absolute@1.0.1:
     resolution: {integrity: sha512-AVbw3UJ2e9bq64vSaS9Am0fje1Pa8pbGqTTsmXfaIiMpnr5DlDhfJOuLj9Sf95ZPVDAUerDfEk88MPmPe7UCQg==}
     engines: {node: '>=0.10.0'}
-
-  path-scurry@4.1.4:
-    resolution: {integrity: sha512-BbWFe6YCp4XxBVXBsoZwkQWr+hvVJnfVQNIQ8uE1OqLklAdM2WMRtY4qrMQZHyLT7bQPrkoA4HZB7grXy9vCRw==}
-    engines: {node: 20 || >=22}
 
   path-scurry@4.1.6:
     resolution: {integrity: sha512-s/ShmLvkGuw2IJ86bTLN+/CdttmMGWtmRjpgeaWCgisossA+iAxvIGuwaQvmTjNap7GXDgoN6Dan+X9G7z8I1g==}
@@ -12372,11 +12364,6 @@ snapshots:
       minimatch: 11.0.28
       path-scurry: 4.1.6
 
-  glob@15.0.9:
-    dependencies:
-      minimatch: 11.0.28
-      path-scurry: 4.1.4
-
   globals@17.15.1: {}
 
   google-auth-library@11.4.1(supports-color@11.0.0):
@@ -12646,7 +12633,7 @@ snapshots:
       '@swc/core': 1.16.22
       chokidar: 6.0.1
       commander: 15.1.0
-      glob: 15.0.9
+      glob: 15.0.16
       html-parse-stringify: 4.0.1
       i18next: 27.2.17(typescript@7.1.2)
       i18next-resources-for-ts: 2.1.2
@@ -13745,8 +13732,6 @@ snapshots:
   path-expression-matcher@1.6.2: {}
 
   path-is-absolute@1.0.1: {}
-
-  path-scurry@4.1.4: {}
 
   path-scurry@4.1.6: {}
 
