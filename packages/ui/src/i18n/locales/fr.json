@@ -1247,6 +1247,7 @@
     "pdf.yellow": "Jaune",
     "pdf.changedMeanwhile": "Quelqu'un a modifié cette annotation entre-temps. L'enregistrement remplace ce texte :",
     "pdf.importAnnotations": "Importer des annotations",
+    "pdf.importNotAsDrafts": "Importer des annotations. Tout le monde les voit",
     "pdf.exportAnnotations": "Exporter les annotations",
     "pdf.importedBy": "Importé par",
     "pdf.unknownAuthor": "Auteur inconnu",
@@ -2090,5 +2091,9 @@
     "widgets.schema.unknownType": "Type inconnu « {{type}} »",
     "widgets.xml.invalid": "XML invalide !",
     "workflowStatus.continuedAsNew": "Poursuivi dans une nouvelle exécution",
-    "workflowStatus.timedOut": "Délai dépassé"
+    "workflowStatus.timedOut": "Délai dépassé",
+    "pdf.addAsDrafts": "Ajouter en brouillon",
+    "pdf.draft": "Brouillon : visible par vous seul",
+    "pdf.publish": "Publier",
+    "pdf.annotationPublished": "Annotation publiée"
 }

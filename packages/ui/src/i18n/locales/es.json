@@ -1247,6 +1247,7 @@
     "pdf.yellow": "Amarillo",
     "pdf.changedMeanwhile": "Alguien ha cambiado esta anotación mientras tanto. Al guardar se reemplaza este texto:",
     "pdf.importAnnotations": "Importar anotaciones",
+    "pdf.importNotAsDrafts": "Importar anotaciones. Todos las ven",
     "pdf.exportAnnotations": "Exportar anotaciones",
     "pdf.importedBy": "Importado por",
     "pdf.unknownAuthor": "Autor desconocido",
@@ -2089,5 +2090,9 @@
     "widgets.schema.unknownType": "Tipo desconocido \"{{type}}\"",
     "widgets.xml.invalid": "¡XML inválido!",
     "workflowStatus.continuedAsNew": "Continuado como nuevo",
-    "workflowStatus.timedOut": "Tiempo agotado"
+    "workflowStatus.timedOut": "Tiempo agotado",
+    "pdf.addAsDrafts": "Añadir como borradores",
+    "pdf.draft": "Borrador: solo usted lo ve",
+    "pdf.publish": "Publicar",
+    "pdf.annotationPublished": "Anotación publicada"
 }

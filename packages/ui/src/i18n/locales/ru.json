@@ -1282,6 +1282,7 @@
     "pdf.yellow": "Жёлтый",
     "pdf.changedMeanwhile": "Кто-то изменил эту аннотацию за это время. При сохранении будет заменён этот текст:",
     "pdf.importAnnotations": "Импортировать аннотации",
+    "pdf.importNotAsDrafts": "Импортировать аннотации. Их увидят все",
     "pdf.exportAnnotations": "Экспортировать аннотации",
     "pdf.importedBy": "Импортировал(а)",
     "pdf.unknownAuthor": "Неизвестный автор",
@@ -2179,5 +2180,9 @@
     "widgets.schema.unknownType": "Неизвестный тип «{{type}}»",
     "widgets.xml.invalid": "Недопустимый XML!",
     "workflowStatus.continuedAsNew": "Продолжено в новом запуске",
-    "workflowStatus.timedOut": "Время ожидания истекло"
+    "workflowStatus.timedOut": "Время ожидания истекло",
+    "pdf.addAsDrafts": "Добавлять как черновики",
+    "pdf.draft": "Черновик: виден только вам",
+    "pdf.publish": "Опубликовать",
+    "pdf.annotationPublished": "Аннотация опубликована"
 }

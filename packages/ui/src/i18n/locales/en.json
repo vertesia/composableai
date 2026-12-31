@@ -951,6 +951,7 @@
     "pdf.yellow": "Yellow",
     "pdf.changedMeanwhile": "Someone changed this annotation meanwhile. Saving replaces this text:",
     "pdf.importAnnotations": "Import annotations",
+    "pdf.importNotAsDrafts": "Import annotations. Everyone sees them",
     "pdf.exportAnnotations": "Export annotations",
     "pdf.importedBy": "Imported by",
     "pdf.unknownAuthor": "Unknown author",
@@ -2053,5 +2054,9 @@
     "widgets.schema.unknownType": "Unknown type \"{{type}}\"",
     "widgets.xml.invalid": "Invalid XML!",
     "workflowStatus.continuedAsNew": "Continued As New",
-    "workflowStatus.timedOut": "Timed Out"
+    "workflowStatus.timedOut": "Timed Out",
+    "pdf.addAsDrafts": "Add as drafts",
+    "pdf.draft": "Draft: only you see it",
+    "pdf.publish": "Publish",
+    "pdf.annotationPublished": "Annotation published"
 }

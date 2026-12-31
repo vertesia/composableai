@@ -1240,6 +1240,7 @@
     "pdf.yellow": "Gelb",
     "pdf.changedMeanwhile": "Jemand hat diese Anmerkung inzwischen geändert. Beim Speichern wird dieser Text ersetzt:",
     "pdf.importAnnotations": "Anmerkungen importieren",
+    "pdf.importNotAsDrafts": "Anmerkungen importieren. Alle sehen sie",
     "pdf.exportAnnotations": "Anmerkungen exportieren",
     "pdf.importedBy": "Importiert von",
     "pdf.unknownAuthor": "Unbekannter Autor",
@@ -2053,5 +2054,9 @@
     "widgets.schema.unknownType": "Unbekannter Typ „{{type}}“",
     "widgets.xml.invalid": "Ungültiges XML!",
     "workflowStatus.continuedAsNew": "Als neue Ausführung fortgesetzt",
-    "workflowStatus.timedOut": "Zeitüberschreitung"
+    "workflowStatus.timedOut": "Zeitüberschreitung",
+    "pdf.addAsDrafts": "Als Entwurf hinzufügen",
+    "pdf.draft": "Entwurf: nur für Sie sichtbar",
+    "pdf.publish": "Veröffentlichen",
+    "pdf.annotationPublished": "Anmerkung veröffentlicht"
 }

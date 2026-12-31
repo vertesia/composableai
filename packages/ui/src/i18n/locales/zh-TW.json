@@ -1240,6 +1240,7 @@
     "pdf.yellow": "黃色",
     "pdf.changedMeanwhile": "期間有人變更了此註解。儲存將取代以下文字：",
     "pdf.importAnnotations": "匯入註解",
+    "pdf.importNotAsDrafts": "匯入註解。所有人都能看到",
     "pdf.exportAnnotations": "匯出註解",
     "pdf.importedBy": "匯入者：",
     "pdf.unknownAuthor": "未知作者",
@@ -2053,5 +2054,9 @@
     "widgets.schema.unknownType": "未知類型「{{type}}」",
     "widgets.xml.invalid": "無效的 XML！",
     "workflowStatus.continuedAsNew": "已作為新執行繼續",
-    "workflowStatus.timedOut": "已逾時"
+    "workflowStatus.timedOut": "已逾時",
+    "pdf.addAsDrafts": "新增為草稿",
+    "pdf.draft": "草稿：僅您可見",
+    "pdf.publish": "發佈",
+    "pdf.annotationPublished": "註解已發佈"
 }

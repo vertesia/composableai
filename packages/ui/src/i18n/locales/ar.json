@@ -1324,6 +1324,7 @@
     "pdf.yellow": "أصفر",
     "pdf.changedMeanwhile": "غيّر شخص ما هذا التعليق في هذه الأثناء. سيحل الحفظ محل هذا النص:",
     "pdf.importAnnotations": "استيراد التعليقات",
+    "pdf.importNotAsDrafts": "استيراد التعليقات. يراها الجميع",
     "pdf.exportAnnotations": "تصدير التعليقات",
     "pdf.importedBy": "استورده:",
     "pdf.unknownAuthor": "مؤلف غير معروف",
@@ -2305,5 +2306,9 @@
     "widgets.schema.unknownType": "نوع غير معروف \"{{type}}\"",
     "widgets.xml.invalid": "XML غير صالح!",
     "workflowStatus.continuedAsNew": "استمر كتشغيل جديد",
-    "workflowStatus.timedOut": "انتهت المهلة"
+    "workflowStatus.timedOut": "انتهت المهلة",
+    "pdf.addAsDrafts": "الإضافة كمسودات",
+    "pdf.draft": "مسودة: لا يراها سواك",
+    "pdf.publish": "نشر",
+    "pdf.annotationPublished": "تم نشر التعليق"
 }

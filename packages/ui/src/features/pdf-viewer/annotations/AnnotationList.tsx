@@ -113,15 +113,23 @@ function Byline({
 }
 
 /** Takes the annotations of the document to a file, and those of a file to the document. */
-function FileActions({ annotations, pageCount }: { annotations: PdfAnnotations; pageCount?: number }) {
+interface FileActionsProps {
+    annotations: PdfAnnotations;
+    /** Drawings are added as drafts, which imported ones are not. */
+    addsDrafts: boolean;
+    pageCount?: number;
+}
+
+function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
     const { t } = useUITranslation();
     const toast = useToast();
     const { canAdd, items, onExport, onImport } = annotations;
     const inputRef = useRef<HTMLInputElement>(null);
     const [isBusy, setIsBusy] = useState(false);
     const canImport = onImport !== undefined && canAdd;
-    const canExport = onExport !== undefined && items.length > 0;
+    const canExport = onExport !== undefined && items.some(({ isDraft }) => !isDraft);
     if (!canImport && !canExport) return null;
+    const importLabel = addsDrafts ? t('pdf.importNotAsDrafts') : t('pdf.importAnnotations');
     const run = async (action: () => Promise<unknown>, failure: string) => {
         setIsBusy(true);
         try {
@@ -164,8 +172,8 @@ function FileActions({ annotations, pageCount }: { annotations: PdfAnnotations; 
                     <Button
                         variant="ghost"
                         size="xs"
-                        title={t('pdf.importAnnotations')}
-                        aria-label={t('pdf.importAnnotations')}
+                        title={importLabel}
+                        aria-label={importLabel}
                         // It keeps the focus: a button that is off would lose it.
                         aria-disabled={isBusy || !pageCount}
                         onClick={() => !isBusy && pageCount && inputRef.current?.click()}
@@ -274,7 +282,18 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                     />
                 </div>
             )}
-            <div className="flex items-start gap-1 empty:hidden">
+            <div className="flex flex-wrap items-start gap-1 empty:hidden">
+                {annotations?.canAdd && annotations.onPublish && (
+                    <Button
+                        variant={editor.addsDrafts ? 'secondary' : 'outline'}
+                        size="xs"
+                        className="h-auto self-start text-start whitespace-normal"
+                        aria-pressed={editor.addsDrafts}
+                        onClick={() => editor.setAddsDrafts(!editor.addsDrafts)}
+                    >
+                        {t('pdf.addAsDrafts')}
+                    </Button>
+                )}
                 {resolvedCount > 0 && (
                     <Button
                         variant={showsResolved ? 'secondary' : 'outline'}
@@ -286,7 +305,9 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                         {t('pdf.showResolved', { number: resolvedCount })}
                     </Button>
                 )}
-                {annotations && <FileActions annotations={annotations} pageCount={pageCount} />}
+                {annotations && (
+                    <FileActions annotations={annotations} addsDrafts={editor.addsDrafts} pageCount={pageCount} />
+                )}
             </div>
             {items.length === 0 && !draft && (
                 <p className="text-muted">{resolvedCount > 0 ? t('pdf.noOpenAnnotations') : t('pdf.noAnnotations')}</p>
@@ -330,7 +351,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const { formatDateTime } = useLocaleFormat();
     const { id, page, shape, text, mentions, author, updatedAt, importedFrom, isOnEarlierFile, canEdit, canDelete } =
         annotation;
-    const { replies = [], isResolved = false, resolvedBy, resolvedAt, canReply } = annotation;
+    const { replies = [], isResolved = false, resolvedBy, resolvedAt, canReply, isDraft = false } = annotation;
     const isSelected = editor.selectedId === id;
     const isEdited = editor.editedId === id;
     const itemRef = useRef<HTMLLIElement>(null);
@@ -360,9 +381,13 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const isDeleted = written?.reply && !replies.some((reply) => reply.id === written.reply?.id);
     const shownReplies = written?.reply && isDeleted ? [...replies, written.reply] : replies;
     useFocusAfter(isReplying, replyRef);
+    useFocusAfter(isDraft, editRef);
     const [isResolving, setIsResolving] = useState(false);
+    const [isPublishing, setIsPublishing] = useState(false);
     // What is being written on it could not be saved once it is resolved.
     const isHeldBack = !isResolved && (isEdited || written !== undefined);
+    // What everyone would see is not saved yet.
+    const isPublishable = !isPublishing && !isHeldBack && !editor.isUnsaved && !editor.isMoving;
 
     const name = useAnnotationName()(annotation);
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
@@ -499,6 +524,28 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     }}
                     onCancel={() => editor.endReply(id)}
                 />
+            )}
+            {isDraft && (
+                <div className="flex flex-wrap items-center gap-x-2">
+                    <span className="text-xs text-attention">{t('pdf.draft')}</span>
+                    {canEdit && editor.annotations?.onPublish && (
+                        <Button
+                            variant="outline"
+                            size="xs"
+                            aria-label={label(t('pdf.publish'))}
+                            // It keeps the focus: a button that is off would lose it.
+                            aria-disabled={!isPublishable}
+                            onClick={async () => {
+                                if (!isPublishable) return;
+                                setIsPublishing(true);
+                                await editor.publish(annotation);
+                                setIsPublishing(false);
+                            }}
+                        >
+                            {t('pdf.publish')}
+                        </Button>
+                    )}
+                </div>
             )}
             {isResolved && (
                 <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">

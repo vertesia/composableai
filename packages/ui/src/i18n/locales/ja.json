@@ -1240,6 +1240,7 @@
     "pdf.yellow": "黄",
     "pdf.changedMeanwhile": "その間に他のユーザーがこの注釈を変更しました。保存すると次のテキストが置き換えられます:",
     "pdf.importAnnotations": "注釈をインポート",
+    "pdf.importNotAsDrafts": "注釈をインポート。全員に表示されます",
     "pdf.exportAnnotations": "注釈をエクスポート",
     "pdf.importedBy": "インポート者：",
     "pdf.unknownAuthor": "作成者不明",
@@ -2053,5 +2054,9 @@
     "widgets.schema.unknownType": "不明なタイプ「{{type}}」",
     "widgets.xml.invalid": "無効な XML です。",
     "workflowStatus.continuedAsNew": "新しい実行として継続",
-    "workflowStatus.timedOut": "タイムアウト"
+    "workflowStatus.timedOut": "タイムアウト",
+    "pdf.addAsDrafts": "下書きとして追加",
+    "pdf.draft": "下書き：自分にのみ表示",
+    "pdf.publish": "公開",
+    "pdf.annotationPublished": "注釈を公開しました"
 }

@@ -1240,6 +1240,7 @@
     "pdf.yellow": "黄色",
     "pdf.changedMeanwhile": "其间有人更改了此批注。保存将替换以下文本：",
     "pdf.importAnnotations": "导入批注",
+    "pdf.importNotAsDrafts": "导入批注。所有人都能看到",
     "pdf.exportAnnotations": "导出批注",
     "pdf.importedBy": "导入者：",
     "pdf.unknownAuthor": "未知作者",
@@ -2053,5 +2054,9 @@
     "widgets.schema.unknownType": "未知类型“{{type}}”",
     "widgets.xml.invalid": "无效的 XML！",
     "workflowStatus.continuedAsNew": "已作为新运行继续",
-    "workflowStatus.timedOut": "已超时"
+    "workflowStatus.timedOut": "已超时",
+    "pdf.addAsDrafts": "添加为草稿",
+    "pdf.draft": "草稿：仅您可见",
+    "pdf.publish": "发布",
+    "pdf.annotationPublished": "批注已发布"
 }
