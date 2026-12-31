@@ -2,7 +2,6 @@ import {
     displayedToPdf,
     type PdfPageGeometry,
     type PdfPoint,
-    type PdfRect,
     pdfDisplayedSize,
     pdfToDisplayed,
 } from '@vertesia/common';
@@ -16,14 +15,17 @@ import {
     displayedToClient,
     findAt,
     fitBetween,
+    isMarkTool,
     isSketchTool,
     MAX_STROKES,
+    type MarkTool,
     noteAt,
     quadsOf,
     shapeBetween,
     sketchOf,
     stampAt,
     strokeThrough,
+    type TextPiece,
     turnPage,
     twoPointToolOf,
 } from './geometry.js';
@@ -48,6 +50,8 @@ export const ANNOTATION_COLORS = {
 
 export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     highlight: ANNOTATION_COLORS.yellow,
+    underline: ANNOTATION_COLORS.red,
+    strikeout: ANNOTATION_COLORS.red,
     square: ANNOTATION_COLORS.red,
     circle: ANNOTATION_COLORS.red,
     line: ANNOTATION_COLORS.red,
@@ -255,16 +259,17 @@ export function useAnnotationEditor(
 
     /** Ends a drawing: the tool stays on for the next one, unless its text comes next. */
     const place = (drawing: PdfAnnotationDrawing) => {
-        // Text that is still selected can be highlighted while another tool draws.
-        if (drawing.shape.type !== 'highlight' || tool === 'highlight') {
+        const { type } = drawing.shape;
+        // Text that is still selected can be marked while another tool draws.
+        if (!isMarkTool(type) || tool === type) {
             setAnchor(undefined);
             setSketch(undefined);
         }
-        // A highlight does not replace what is moved, unless it is one too.
-        if (moving && (drawing.shape.type !== 'highlight' || moving.shape.type === 'highlight')) {
+        // A mark does not replace what is moved, unless it is of the same type.
+        if (moving && (!isMarkTool(type) || moving.shape.type === type)) {
             stop();
             void change(moving, { page: drawing.page, shape: drawing.shape });
-        } else if (isTextTool(drawing.shape.type)) {
+        } else if (isTextTool(type)) {
             stop();
             setDraft(drawing);
             setSelectedId(undefined);
@@ -299,14 +304,14 @@ export function useAnnotationEditor(
         return steps.length;
     };
 
-    /** Highlights a range that is on one page. Returns whether it is on any. */
-    const highlight = (range: Range) => {
+    /** Marks a range that is on one page. Returns whether it is on any. */
+    const mark = (type: MarkTool, range: Range) => {
         // Also the text of a page that is not ready for annotations yet.
         const parts = [...(rootRef.current?.querySelectorAll('.textLayer') ?? [])].flatMap((textLayer) => {
             const rects = textRectsIn(range, textLayer);
             return rects.length > 0 ? [{ textLayer, rects }] : [];
         });
-        // Only the text of the pages near the view is known: a part of a longer highlight would be left out.
+        // Only the text of the pages near the view is known: a part of a longer mark would be left out.
         if (parts.length > 1) {
             toast({ title: t('pdf.onePageOnly'), status: 'warning' });
             document.getSelection()?.removeAllRanges();
@@ -318,12 +323,12 @@ export function useAnnotationEditor(
         const { rects } = part;
         const [page, shown] = found;
         const displayed = rects.map(
-            ({ left, top, right, bottom }): PdfRect => [
-                ...clientToDisplayed(shown, left, top),
-                ...clientToDisplayed(shown, right, bottom),
-            ],
+            ({ rect: { left, top, right, bottom }, uprightRotation }): TextPiece => ({
+                rect: [...clientToDisplayed(shown, left, top), ...clientToDisplayed(shown, right, bottom)],
+                uprightRotation,
+            }),
         );
-        placeShape(page, { type: 'highlight', quads: quadsOf(displayed, shown.turned, shown.geometry) });
+        placeShape(page, { type, quads: quadsOf(displayed, shown.turned) });
         document.getSelection()?.removeAllRanges();
         return true;
     };
@@ -386,6 +391,7 @@ export function useAnnotationEditor(
             setMessage(tool === 'ink' ? t('pdf.dotDrawn') : t('pdf.pointSet', { number }));
             return;
         }
+        if (!isMarkTool(tool)) return;
         const textLayer = textLayerOf(shown);
         const text = textLayer && nearestText(textLayer, x, y);
         // Found again: a zoom, a rotation or a scroll draws the text of the page again since the first point.
@@ -394,9 +400,9 @@ export function useAnnotationEditor(
             anchor?.page === page &&
             nearestText(textLayer, ...displayedToClient(shown, pdfToDisplayed(anchor.point, turned)));
         if (!text) {
-            toast({ title: t('pdf.noTextToHighlight'), status: 'warning' });
+            toast({ title: t('pdf.noText'), status: 'warning' });
         } else if (first) {
-            highlight(wordsBetween(first, text));
+            mark(tool, wordsBetween(first, text));
         } else {
             setAnchor({ page, point });
             setMessage(t('pdf.firstPointSet'));
@@ -407,7 +413,7 @@ export function useAnnotationEditor(
     const announce = (page: number, displayed: PdfPoint) => {
         const shown = pages.current.get(page);
         if (!shown) return;
-        const textLayer = tool === 'highlight' && textLayerOf(shown);
+        const textLayer = isMarkTool(tool) && textLayerOf(shown);
         const text = textLayer && nearestText(textLayer, ...displayedToClient(shown, displayed));
         const { width, height } = pdfDisplayedSize(shown.turned);
         const [x, y] = [displayed[0] / width, displayed[1] / height].map((part) => Math.round(part * 100));
@@ -422,30 +428,30 @@ export function useAnnotationEditor(
         return anchor !== undefined || sketch !== undefined;
     };
 
-    const latest = useRef({ highlight, stop, stepBack });
+    const latest = useRef({ mark, stop, stepBack });
     useEffect(() => {
-        latest.current = { highlight, stop, stepBack };
+        latest.current = { mark, stop, stepBack };
     });
 
     // Text selected while the tool is on. The selection can end outside the pages.
     useEffect(() => {
-        if (tool !== 'highlight') return;
+        if (!isMarkTool(tool)) return;
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const highlightSelection = () => {
+        const markSelection = () => {
             timer = undefined;
             const range = selectedRange();
-            if (range) latest.current.highlight(range);
+            if (range) latest.current.mark(tool, range);
         };
         const onMouseDown = ({ detail: clickCount }: MouseEvent) => {
             if (timer === undefined) return;
             clearTimeout(timer);
             // The word stays selected until the third click selects its line. Another press starts something else.
-            if (clickCount < 3) highlightSelection();
+            if (clickCount < 3) markSelection();
             timer = undefined;
         };
         const onMouseUp = ({ detail: clickCount }: MouseEvent) => {
             // After the click, which ends an earlier selection.
-            timer = setTimeout(highlightSelection, clickCount === 2 ? NEXT_CLICK_DELAY : 0);
+            timer = setTimeout(markSelection, clickCount === 2 ? NEXT_CLICK_DELAY : 0);
         };
         // Before the press changes the selection.
         document.addEventListener('mousedown', onMouseDown, true);
@@ -567,10 +573,10 @@ export function useAnnotationEditor(
         addStep,
         announce,
         placeShape,
-        /** Highlights the selected text, or turns the tool on or off when there is none. */
+        /** Marks the selected text, or turns the tool on or off when there is none. */
         toggleTool(next: PdfAnnotationTool) {
-            const range = next === 'highlight' ? selectedRange() : undefined;
-            if (range && highlight(range)) return;
+            const range = selectedRange();
+            if (range && isMarkTool(next) && mark(next, range)) return;
             if (tool === next && !moving) finish();
             else start(next);
         },
@@ -578,7 +584,7 @@ export function useAnnotationEditor(
         clickPage(page: number, x: number, y: number, clickCount: number) {
             const shown = pages.current.get(page);
             if (!shown) return;
-            if (tool === 'highlight' && !selectedRange()) addPoint(page, x, y);
+            if (isMarkTool(tool) && !selectedRange()) addPoint(page, x, y);
             if (tool) return;
             const { turned } = shown;
             const onPage = drawn.filter((item) => item.page === page);

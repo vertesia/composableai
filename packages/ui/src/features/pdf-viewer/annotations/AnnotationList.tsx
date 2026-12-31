@@ -66,6 +66,8 @@ function useAnnotationName() {
     return ({ shape, page }: Pick<PdfAnnotation, 'shape' | 'page'>) => {
         const names = {
             highlight: t('pdf.highlight'),
+            underline: t('pdf.underline'),
+            strikeout: t('pdf.strikeout'),
             square: t('pdf.rectangle'),
             circle: t('pdf.oval'),
             line: t('pdf.line'),

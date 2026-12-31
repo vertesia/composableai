@@ -12,7 +12,9 @@ import {
     Square,
     Stamp,
     StickyNote,
+    Strikethrough,
     Type,
+    Underline,
     Waypoints,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -25,7 +27,9 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
     const { t } = useUITranslation();
     const { annotations, tool, moving, isUnsaved } = editor;
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
-        { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.highlightHelp'), Icon: Highlighter },
+        { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.markHelp'), Icon: Highlighter },
+        { type: 'underline', label: t('pdf.underline'), help: t('pdf.markHelp'), Icon: Underline },
+        { type: 'strikeout', label: t('pdf.strikeout'), help: t('pdf.markHelp'), Icon: Strikethrough },
         { type: 'square', label: t('pdf.rectangle'), help: t('pdf.rectangleHelp'), Icon: Square },
         { type: 'circle', label: t('pdf.oval'), help: t('pdf.rectangleHelp'), Icon: Circle },
         { type: 'line', label: t('pdf.line'), help: t('pdf.lineHelp'), Icon: Slash },
