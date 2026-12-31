@@ -55,6 +55,24 @@ export interface PdfAnnotationPerson extends PdfAnnotationMention {
     picture?: string;
 }
 
+/** Where an imported annotation or reply comes from, as its file says: nobody checked it. */
+export interface PdfAnnotationOrigin {
+    /** A name. */
+    author?: string;
+    createdAt?: string;
+}
+
+/** What came of the annotations of a file. */
+export interface PdfAnnotationImport {
+    added: number;
+    /** Those that the document had already. */
+    existing: number;
+    /** Those that could not be read, or that this document cannot have. */
+    refused: number;
+    /** What stopped it before the end: the rest is in `refused`. */
+    failure?: unknown;
+}
+
 /** A reply to an annotation. */
 export interface PdfAnnotationReply {
     id: string;
@@ -66,6 +84,8 @@ export interface PdfAnnotationReply {
     updatedAt?: string;
     /** Whether its text was changed since it was added. */
     isEdited?: boolean;
+    /** Present when `author` brought it here from a file. */
+    importedFrom?: PdfAnnotationOrigin;
     canEdit?: boolean;
     canDelete?: boolean;
 }
@@ -74,9 +94,13 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     id: string;
     /** `other` is a shape that this version does not draw: the annotation is only listed. */
     shape: PdfAnnotationShape | { type: 'other' };
+    /** The background of a text box, as `#rrggbb` or `#rrggbbaa`. */
+    fill?: string;
     /** The ref of its author, as `user:<id>`. */
     author?: string;
     updatedAt?: string;
+    /** Present when `author` brought it here from a file. */
+    importedFrom?: PdfAnnotationOrigin;
     /** It was made on a file that the document no longer has: it is listed and not drawn, as its place may be wrong. */
     isOnEarlierFile?: boolean;
     canEdit?: boolean;
@@ -120,6 +144,10 @@ export interface PdfAnnotations {
     onResolve?: (annotation: PdfAnnotation, isResolved: boolean) => Promise<unknown>;
     /** Finds who can be mentioned by a part of their name, empty at first. Without it, nobody can. */
     onFindPeople?: (query: string, signal: AbortSignal) => Promise<PdfAnnotationPerson[]>;
+    /** Gives the user all of them as a file. */
+    onExport?: () => Promise<unknown>;
+    /** Adds those of a file, for a document of `pageCount` pages. */
+    onImport?: (file: File, pageCount: number) => Promise<PdfAnnotationImport>;
     /** An annotation to open, as from a link: every new object opens it again. */
     opened?: { id: string };
     /** Called when the user starts and stops drawing or writing, so that the host can hold back a reload. */
