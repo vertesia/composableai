@@ -351,12 +351,15 @@ export interface TextPiece {
 
 /** The quadrilaterals of a mark, from the pieces of its text on a page that the user may have turned. */
 export function quadsOf(pieces: TextPiece[], turned: PdfPageGeometry): number[][] {
-    return [...new Set(pieces.map(({ uprightRotation }) => uprightRotation))].flatMap((rotation) => {
-        const upright = { ...turned, rotation };
-        const rects = pieces
-            .filter(({ uprightRotation }) => uprightRotation === rotation)
-            .map(({ rect }) => pdfRectToDisplayed(displayedRectToPdf(rect, turned), upright));
-        return joinLines(rects).map(([x0, y0, x1, y1]) =>
+    // Text of another direction in between ends a line.
+    const runs: { upright: PdfPageGeometry; rects: PdfRect[] }[] = [];
+    for (const { rect, uprightRotation: rotation } of pieces) {
+        if (runs.at(-1)?.upright.rotation !== rotation) runs.push({ upright: { ...turned, rotation }, rects: [] });
+        const { upright, rects } = runs[runs.length - 1];
+        rects.push(pdfRectToDisplayed(displayedRectToPdf(rect, turned), upright));
+    }
+    return runs.flatMap(({ upright, rects }) =>
+        joinLines(rects).map(([x0, y0, x1, y1]) =>
             (
                 [
                     [x0, y0],
@@ -365,8 +368,8 @@ export function quadsOf(pieces: TextPiece[], turned: PdfPageGeometry): number[][
                     [x0, y1],
                 ] as PdfPoint[]
             ).flatMap((corner) => displayedToPdf(corner, upright).map(round)),
-        );
-    });
+        ),
+    );
 }
 
 /** The displayed corners of a quadrilateral. */

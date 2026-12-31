@@ -133,6 +133,8 @@ describe('quadsOf', () => {
                 { rect: [10, 20, 20, 60], uprightRotation: 90 },
                 { rect: [22, 20, 32, 60], uprightRotation: 90 },
                 { rect: [40, 20, 90, 30], uprightRotation: 0 },
+                // On the line of the second label, after the other text.
+                { rect: [22, 5, 32, 18], uprightRotation: 90 },
             ],
             page,
         );
@@ -141,6 +143,7 @@ describe('quadsOf', () => {
             [[10, 60], [10, 20], [20, 20], [20, 60]], // biome-ignore format: a line of points
             [[22, 60], [22, 20], [32, 20], [32, 60]], // biome-ignore format: a line of points
             [[40, 20], [90, 20], [90, 30], [40, 30]], // biome-ignore format: a line of points
+            [[22, 18], [22, 5], [32, 5], [32, 18]], // biome-ignore format: a line of points
         ]);
     });
 });
