@@ -34,6 +34,19 @@ export interface PdfAnnotationDrawing {
     text?: string;
 }
 
+/** A reply to an annotation. */
+export interface PdfAnnotationReply {
+    id: string;
+    text: string;
+    /** The ref of its author, as `user:<id>`. */
+    author?: string;
+    createdAt?: string;
+    /** Whether its text was changed since it was added. */
+    isEdited?: boolean;
+    canEdit?: boolean;
+    canDelete?: boolean;
+}
+
 export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     id: string;
     /** `other` is a shape that this version does not draw: the annotation is only listed. */
@@ -45,6 +58,14 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     isOnEarlierFile?: boolean;
     canEdit?: boolean;
     canDelete?: boolean;
+    /** Oldest first. */
+    replies?: PdfAnnotationReply[];
+    /** Nothing is left to do about it: it is shown only when the user asks for those. */
+    isResolved?: boolean;
+    resolvedBy?: string;
+    resolvedAt?: string;
+    /** Whether the user can reply to it, resolve it and reopen it, where the host has these callbacks. */
+    canReply?: boolean;
 }
 
 /**
@@ -64,6 +85,11 @@ export interface PdfAnnotations {
     /** Only what changes is given. */
     onChange: (annotation: PdfAnnotation, changes: Partial<PdfAnnotationDrawing>) => Promise<unknown>;
     onDelete: (annotation: PdfAnnotation) => Promise<unknown>;
+    onReply?: (annotation: PdfAnnotation, text: string) => Promise<unknown>;
+    onChangeReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply, text: string) => Promise<unknown>;
+    onDeleteReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply) => Promise<unknown>;
+    /** Resolves an annotation, or reopens it. */
+    onResolve?: (annotation: PdfAnnotation, isResolved: boolean) => Promise<unknown>;
     /** Called when the user starts and stops drawing or writing, so that the host can hold back a reload. */
     onEditingChange?: (isEditing: boolean) => void;
 }

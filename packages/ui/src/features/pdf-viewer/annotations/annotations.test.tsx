@@ -530,4 +530,176 @@ describe('the annotations of a PDF', () => {
         expect(screen.queryByRole('button', { name: 'Highlight' })).toBeNull();
         expect(screen.getByRole('button', { name: '4 annotations' })).toBeTruthy();
     });
+
+    const replies = [
+        { id: 'r1', text: 'It is the old price', author: 'user:2' },
+        { id: 'r2', text: 'Thanks', author: 'user:1', canEdit: true, canDelete: true },
+    ];
+    const talked = (given: Partial<PdfAnnotation> = {}) => [
+        { ...items[0], canReply: true, replies, ...given },
+        ...items.slice(1),
+    ];
+    function setupReplies(given: Partial<PdfAnnotations> = {}) {
+        const callbacks = {
+            onReply: vi.fn(async () => {}),
+            onChangeReply: vi.fn(async () => {}),
+            onDeleteReply: vi.fn(async () => {}),
+            onResolve: vi.fn(async () => {}),
+        };
+        return { ...setup({ items: talked(), ...callbacks, ...given }), ...callbacks };
+    }
+    const action = (name: string) => screen.queryByRole('button', { name: `${name}: Rectangle · Page 2` });
+    const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+        const button = action(name);
+        if (!button) throw new Error(`No button "${name}"`);
+        await user.click(button);
+        return button;
+    };
+
+    it('writes, changes and deletes a reply', async () => {
+        const { user, annotations, onReply, onChangeReply, onDeleteReply } = setupReplies();
+        const list = await openList(user);
+        const shown = within(list).getByRole('list', { name: 'Replies: Rectangle · Page 2' });
+        expect(within(shown).getAllByRole('listitem')).toHaveLength(2);
+        // The one of someone else.
+        expect(action('Edit the reply 1')).toBeNull();
+        expect(action('Delete the reply 1')).toBeNull();
+
+        await press(user, 'Reply');
+        expect(annotations.onEditingChange).toHaveBeenLastCalledWith(true);
+        expect(tool('Note')).toHaveProperty('disabled', true);
+        expect(action('Edit the reply 2')).toHaveProperty('disabled', true);
+        expect(screen.queryByRole('radio')).toBeNull();
+        await user.keyboard('  ');
+        expect(tool('Save')).toHaveProperty('disabled', true);
+        await user.keyboard('Agreed');
+        await user.click(tool('Save'));
+        expect(onReply).toHaveBeenCalledExactlyOnceWith(talked()[0], 'Agreed');
+        await waitFor(() => expect(document.activeElement).toBe(action('Reply')));
+        expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false);
+
+        await press(user, 'Edit the reply 2');
+        await user.keyboard(' a lot{Escape}');
+        expect(onChangeReply).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(action('Edit the reply 2'));
+        await press(user, 'Edit the reply 2');
+        await user.keyboard('!');
+        await user.click(tool('Save'));
+        expect(onChangeReply).toHaveBeenCalledExactlyOnceWith(talked()[0], replies[1], 'Thanks!');
+
+        await press(user, 'Delete the reply 2');
+        expect(screen.getByText('This reply will be deleted for everyone.')).toBeTruthy();
+        await user.click(tool('Confirm'));
+        await waitFor(() => expect(onDeleteReply).toHaveBeenCalledExactlyOnceWith(talked()[0], replies[1]));
+        expect(annotations.onDelete).not.toHaveBeenCalled();
+    });
+
+    it('keeps a reply that was not saved, also when the annotation is resolved meanwhile', async () => {
+        const { user, annotations, show } = setupReplies({
+            onReply: vi.fn(async () => {
+                throw new Error('It was resolved');
+            }),
+        });
+        const list = await openList(user);
+        await press(user, 'Reply');
+        await user.keyboard('Wait');
+        await user.click(tool('Save'));
+        await screen.findByText('It was resolved');
+        show({ ...annotations, items: talked({ isResolved: true }) });
+        const field = screen.getByRole('textbox', { name: /^Text of the reply/ });
+        expect(field).toHaveProperty('value', 'Wait');
+        const reopen = await press(user, 'Reopen');
+        show({ ...annotations, items: talked() });
+        expect(document.activeElement).toBe(reopen);
+        show({ ...annotations, items: talked({ isResolved: true }) });
+        await user.click(tool('Cancel'));
+        expect(field.isConnected).toBe(false);
+        expect(action('Reopen')).toBeNull();
+        expect(document.activeElement).toBe(list);
+    });
+
+    it('keeps the text of a reply that someone deletes meanwhile, and does not resolve over it', async () => {
+        const { user, annotations, show, onResolve } = setupReplies();
+        const list = await openList(user);
+        await press(user, 'Edit the reply 2');
+        await user.keyboard(' a lot');
+        const field = screen.getByRole('textbox', { name: /^Text of the reply/ });
+        const resolve = await press(user, 'Resolve');
+        expect(resolve.getAttribute('aria-disabled')).toBe('true');
+        expect(onResolve).not.toHaveBeenCalled();
+        show({ ...annotations, items: talked({ replies: [] }) });
+        expect(field).toHaveProperty('value', 'Thanks a lot');
+        expect(field.isConnected).toBe(true);
+        field.focus();
+        await user.keyboard('{Escape}');
+        expect(within(list).queryByText('Thanks')).toBeNull();
+        expect(document.activeElement).toBe(list);
+        expect(resolve.getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('ends the change of a reply that the user deletes', async () => {
+        const { user, annotations, show } = setupReplies();
+        await openList(user);
+        await press(user, 'Edit the reply 2');
+        await press(user, 'Delete the reply 2');
+        await user.click(tool('Confirm'));
+        await waitFor(() => expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false));
+        show({ ...annotations, items: talked({ replies: [], isResolved: true }) });
+        expect(action('Reopen')).toBeNull();
+    });
+
+    it('reads out the same message again', async () => {
+        const { user } = setupReplies();
+        await openList(user);
+        await press(user, 'Resolve');
+        const first = await screen.findByText('Annotation resolved');
+        await press(user, 'Resolve');
+        await waitFor(() => expect(first.isConnected).toBe(false));
+        expect(screen.getByText('Annotation resolved')).toBeTruthy();
+    });
+
+    it('shows a resolved annotation only when the user asks for it', async () => {
+        const { user, annotations, show, view, onResolve } = setupReplies();
+        const list = await openList(user);
+        const drawn = () => view.container.querySelectorAll('rect[stroke="#123456"]').length;
+        await press(user, 'Resolve');
+        expect(onResolve).toHaveBeenCalledExactlyOnceWith(talked()[0], true);
+        show({ ...annotations, items: talked({ isResolved: true, resolvedBy: 'user:7' }) });
+        expect(action('Reopen')).toBeNull();
+        expect(drawn()).toBe(0);
+        expect(document.activeElement).toBe(list);
+        expect(screen.getByRole('button', { name: '3 annotations' })).toBeTruthy();
+
+        const toggle = screen.getByRole('button', { name: 'Show resolved (1)', pressed: false });
+        await user.click(toggle);
+        expect(drawn()).toBe(1);
+        expect(within(list).getByText('user:7')).toBeTruthy();
+        expect(action('Reply')).toBeNull();
+        await press(user, 'Reopen');
+        expect(onResolve).toHaveBeenLastCalledWith(expect.objectContaining({ isResolved: true }), false);
+        await user.click(toggle);
+        expect(drawn()).toBe(0);
+        show({ ...annotations, items: [talked({ isResolved: true })[0]] });
+        expect(within(list).getByText('No open annotations')).toBeTruthy();
+    });
+
+    it('says how many replies are deleted with an annotation', async () => {
+        const { user, annotations, show } = setupReplies();
+        await openList(user);
+        await press(user, 'Delete the annotation');
+        expect(screen.getByText('This annotation and its 2 replies will be deleted for everyone.')).toBeTruthy();
+        // Also when it leaves the list meanwhile.
+        show({ ...annotations, items: talked({ isResolved: true }) });
+        expect(screen.getByText('This annotation and its 2 replies will be deleted for everyone.')).toBeTruthy();
+    });
+
+    it('has no action for replies where the user or the host cannot save them', async () => {
+        const { user, annotations, show } = setupReplies({ items: talked({ canReply: false }) });
+        const list = await openList(user);
+        expect(within(list).getByText('Thanks')).toBeTruthy();
+        for (const name of ['Reply', 'Resolve']) expect(action(name)).toBeNull();
+        const { onReply: _reply, onResolve: _resolve, onChangeReply: _change, ...host } = annotations as PdfAnnotations;
+        show({ ...host, items: talked() });
+        for (const name of ['Reply', 'Resolve', 'Edit the reply 2']) expect(action(name)).toBeNull();
+    });
 });

@@ -24,6 +24,7 @@ import { nearestText, textRectsIn, wordsBetween, wordTextAt } from './pageText.j
 import type {
     PdfAnnotation,
     PdfAnnotationDrawing,
+    PdfAnnotationReply,
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,
@@ -70,6 +71,12 @@ export interface ShownPage {
     turned: PdfPageGeometry;
 }
 
+interface WrittenReply {
+    annotationId: string;
+    /** The reply that is changed, none for a new one. It stays with its text when someone deletes it meanwhile. */
+    reply?: PdfAnnotationReply;
+}
+
 export type DrawnAnnotation = PdfAnnotation & { shape: PdfAnnotationShape };
 
 function isDrawn(annotation: PdfAnnotation): annotation is DrawnAnnotation {
@@ -104,9 +111,12 @@ export function useAnnotationEditor(
     const [moved, setMoved] = useState<{ id: string; page: number; shape: PdfAnnotationShape }>();
     const [selectedId, setSelectedId] = useState<string>();
     const [editedId, setEditedId] = useState<string>();
+    const [writtenReply, setWrittenReply] = useState<WrittenReply>();
     const [isListOpen, setIsListOpen] = useState(false);
-    /** Read out by screen readers. */
-    const [message, setMessage] = useState('');
+    const [showsResolved, setShowsResolved] = useState(false);
+    /** Read out by screen readers, also when it is the same text again. */
+    const [message, setLastMessage] = useState({ text: '', count: 0 });
+    const setMessage = (text: string) => setLastMessage(({ count }) => ({ text, count: count + 1 }));
     const pages = useRef(new Map<number, ShownPage>());
     /** The annotation that its page brings into view, once. */
     const toReveal = useRef<string>(undefined);
@@ -117,14 +127,22 @@ export function useAnnotationEditor(
     useEffect(() => () => clearTimeout(listTimer.current), []);
 
     const items = annotations?.items;
+    // One that is being worked on stays, also when someone else resolves it meanwhile.
+    const writtenId = writtenReply?.annotationId;
+    const movingId = moving?.id;
+    const shown = useMemo(() => {
+        const used = [editedId, writtenId, movingId];
+        return (items ?? []).filter(({ id, isResolved }) => !isResolved || showsResolved || used.includes(id));
+    }, [items, showsResolved, editedId, writtenId, movingId]);
     const drawn = useMemo(
-        () => (items ?? []).filter(isDrawn).map((item) => (item.id === moved?.id ? { ...item, ...moved } : item)),
-        [items, moved],
+        () => shown.filter(isDrawn).map((item) => (item.id === moved?.id ? { ...item, ...moved } : item)),
+        [shown, moved],
     );
 
     // The annotation may be gone, deleted here or by someone else.
     const isTextEdited = editedId !== undefined && items?.some(({ id }) => id === editedId) === true;
-    const isWriting = draft !== undefined || isTextEdited;
+    const isReplyWritten = writtenId !== undefined && items?.some(({ id }) => id === writtenId) === true;
+    const isWriting = draft !== undefined || isTextEdited || isReplyWritten;
     const isEditing = tool !== undefined || isWriting;
     const onEditingChange = annotations?.onEditingChange;
     useEffect(() => {
@@ -134,12 +152,12 @@ export function useAnnotationEditor(
     }, [isEditing, onEditingChange]);
 
     /** Whether it was saved. The user is told when it was not. */
-    const save = async (action: () => Promise<unknown>) => {
+    const save = async (action: () => Promise<unknown>, title = t('pdf.annotationNotSaved')) => {
         try {
             await action();
             return true;
         } catch (error: unknown) {
-            toast({ title: t('pdf.annotationNotSaved'), description: errorMessage(error), status: 'error' });
+            toast({ title, description: errorMessage(error), status: 'error' });
             return false;
         }
     };
@@ -342,8 +360,26 @@ export function useAnnotationEditor(
         return () => document.removeEventListener('keydown', onKeyDown, true);
     }, [tool, rootRef]);
 
+    /** One text is written at a time: not a new note too. */
+    const startWriting = () => {
+        if (isTextTool(tool) && !moving) stop();
+        // Nor does a page that is still to be drawn take the focus from it.
+        toFocus.current = undefined;
+    };
+
+    /** Ends the writing of a reply, unless another one has started since. */
+    const endReply = (annotationId: string, replyId?: string) =>
+        setWrittenReply((current) =>
+            current?.annotationId === annotationId && current.reply?.id === replyId ? undefined : current,
+        );
+
     return {
         annotations,
+        /** The annotations in the list: those that are resolved only when the user asks for them. */
+        shown,
+        showsResolved,
+        setShowsResolved,
+        writtenReply,
         drawn,
         tool,
         /** The tool, when it draws from one point to another. */
@@ -365,15 +401,37 @@ export function useAnnotationEditor(
         toFocus,
         setAnchor,
         setIsListOpen,
-        /** Starts to edit the text of an annotation. One text is written at a time: not a new note too. */
+        /** Starts to edit the text of an annotation. */
         startEdit(id: string) {
-            if (isTextTool(tool) && !moving) stop();
-            // Nor does a page that is still to be drawn take the focus from it.
-            toFocus.current = undefined;
+            startWriting();
             setEditedId(id);
         },
         /** Ends the edit of a text, unless another one has started since. */
         endEdit: (id: string) => setEditedId((current) => (current === id ? undefined : current)),
+        /** Starts to write a reply, or to edit one. */
+        startReply(annotationId: string, reply?: PdfAnnotationReply) {
+            startWriting();
+            setWrittenReply({ annotationId, reply });
+        },
+        endReply,
+        /** Saves a new reply, or another text of `reply`. Returns whether it was saved. */
+        saveReply: (annotation: PdfAnnotation, text: string, reply?: PdfAnnotationReply) =>
+            save(async () => {
+                if (reply) await annotations?.onChangeReply?.(annotation, reply, text);
+                else await annotations?.onReply?.(annotation, text);
+                setMessage(reply ? t('pdf.replyChanged') : t('pdf.replyAdded'));
+            }, t('pdf.replyNotSaved')),
+        async removeReply(annotation: PdfAnnotation, reply: PdfAnnotationReply) {
+            await annotations?.onDeleteReply?.(annotation, reply);
+            endReply(annotation.id, reply.id);
+            setMessage(t('pdf.replyDeleted'));
+        },
+        /** Returns whether it was saved. */
+        resolve: (annotation: PdfAnnotation, isResolved: boolean) =>
+            save(async () => {
+                await annotations?.onResolve?.(annotation, isResolved);
+                setMessage(isResolved ? t('pdf.annotationResolved') : t('pdf.annotationReopened'));
+            }),
         start,
         stop,
         change,

@@ -1,11 +1,11 @@
 import { Button, cn, DeleteModal, FormItem, Input, Textarea } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Move, Pencil, Trash2 } from 'lucide-react';
+import { Check, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { UserInfo } from '../../user/index.js';
-import { isFocusLost } from './focus.js';
+import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
-import type { PdfAnnotation } from './types.js';
+import type { PdfAnnotation, PdfAnnotationReply } from './types.js';
 import { ANNOTATION_COLORS, type AnnotationEditor, DEFAULT_COLORS, showsText } from './useAnnotationEditor.js';
 
 interface AnnotationListProps {
@@ -39,11 +39,14 @@ function useAnnotationName() {
 export function AnnotationList({ editor, onShowPage, className }: AnnotationListProps) {
     const { t } = useUITranslation();
     const nameOf = useAnnotationName();
-    const { annotations, draft } = editor;
+    const { annotations, draft, showsResolved } = editor;
     const listRef = useRef<HTMLElement>(null);
-    const [idToDelete, setIdToDelete] = useState<string>();
+    /** What the user is asked to confirm: an annotation, or one of its replies. */
+    const [toDelete, setToDelete] = useState<{ annotation: PdfAnnotation; reply?: PdfAnnotationReply }>();
+    const idToDelete = toDelete && (toDelete.reply ?? toDelete.annotation).id;
     const deletedId = useRef<string>(undefined);
-    const items = [...(annotations?.items ?? [])].sort((a, b) => a.page - b.page);
+    const items = [...editor.shown].sort((a, b) => a.page - b.page);
+    const resolvedCount = annotations?.items.filter(({ isResolved }) => isResolved).length ?? 0;
     const earlier = items.filter(({ isOnEarlierFile }) => isOnEarlierFile);
     const current = items.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
 
@@ -55,14 +58,23 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
         };
     }, [idToDelete]);
 
-    // So is the form of a new text once it is saved or dropped.
-    const hasDraft = draft !== undefined;
+    // So is the button that resolved one, when those are not shown.
+    const resolvedId = useRef<string>(undefined);
     useEffect(() => {
-        if (!hasDraft) return;
-        return () => {
-            if (isFocusLost()) listRef.current?.focus();
-        };
-    }, [hasDraft]);
+        const id = resolvedId.current;
+        if (!id || editor.shown.some((item) => item.id === id)) return;
+        resolvedId.current = undefined;
+        if (isFocusLost()) listRef.current?.focus();
+    }, [editor.shown]);
+
+    // So is what the user worked on, when it was a new text or when someone else resolved or deleted it meanwhile.
+    useFocusAfter(editor.isWriting || editor.moving !== undefined, listRef);
+
+    // Someone may have replied since the dialog opened.
+    const replyCount = annotations?.items.find(({ id }) => id === idToDelete)?.replies?.length ?? 0;
+    let confirmation = t('pdf.deleteAnnotationConfirm');
+    if (toDelete?.reply) confirmation = t('pdf.deleteReplyConfirm');
+    else if (replyCount > 0) confirmation = t('pdf.deleteWithRepliesConfirm', { count: replyCount });
 
     const renderItem = (annotation: PdfAnnotation) => (
         <AnnotationItem
@@ -70,7 +82,12 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
             editor={editor}
             annotation={annotation}
             onShowPage={onShowPage}
-            onDelete={() => setIdToDelete(annotation.id)}
+            onDelete={(reply) => setToDelete({ annotation, reply })}
+            onResolve={async (isResolved) => {
+                resolvedId.current = isResolved ? annotation.id : undefined;
+                const isSaved = await editor.resolve(annotation, isResolved);
+                if (!isSaved) resolvedId.current = undefined;
+            }}
         />
     );
     return (
@@ -90,7 +107,9 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
                     <span className="font-medium">{nameOf(draft)}</span>
                     <AnnotationForm
                         shape={draft.shape}
+                        label={t('pdf.annotationText')}
                         text=""
+                        isRequired={showsText(draft.shape)}
                         color={draft.color}
                         maxLength={annotations?.maxTextLength}
                         onSave={editor.finishDraft}
@@ -98,7 +117,20 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
                     />
                 </div>
             )}
-            {items.length === 0 && !draft && <p className="text-muted">{t('pdf.noAnnotations')}</p>}
+            {resolvedCount > 0 && (
+                <Button
+                    variant={showsResolved ? 'secondary' : 'outline'}
+                    size="xs"
+                    className="self-start"
+                    aria-pressed={showsResolved}
+                    onClick={() => editor.setShowsResolved(!showsResolved)}
+                >
+                    {t('pdf.showResolved', { number: resolvedCount })}
+                </Button>
+            )}
+            {items.length === 0 && !draft && (
+                <p className="text-muted">{resolvedCount > 0 ? t('pdf.noOpenAnnotations') : t('pdf.noAnnotations')}</p>
+            )}
             {current.length > 0 && <ul className="flex flex-col gap-2">{current.map(renderItem)}</ul>}
             {earlier.length > 0 && (
                 <>
@@ -109,14 +141,15 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
             )}
             <DeleteModal
                 idToDelete={idToDelete}
-                title={t('pdf.deleteAnnotation')}
-                content={t('pdf.deleteAnnotationConfirm')}
-                // The dialog of another one may have been opened before this one was deleted.
-                setIdToDelete={(id) => setIdToDelete((current) => (current === idToDelete ? id : current))}
+                title={toDelete?.reply ? t('pdf.deleteReply') : t('pdf.deleteAnnotation')}
+                content={confirmation}
+                // The dialog of another one may have been opened before this one was deleted. It only closes.
+                setIdToDelete={() => setToDelete((current) => (current === toDelete ? undefined : current))}
                 deleteApi={async (id) => {
-                    const annotation = items.find((item) => item.id === id);
-                    if (!annotation) return;
-                    await editor.remove(annotation);
+                    if (!toDelete) return;
+                    const { annotation, reply } = toDelete;
+                    if (reply) await editor.removeReply(annotation, reply);
+                    else await editor.remove(annotation);
                     deletedId.current = id;
                 }}
             />
@@ -128,13 +161,15 @@ interface AnnotationItemProps {
     editor: AnnotationEditor;
     annotation: PdfAnnotation;
     onShowPage: (page: number) => void;
-    onDelete: () => void;
+    onDelete: (reply?: PdfAnnotationReply) => void;
+    onResolve: (isResolved: boolean) => Promise<void>;
 }
 
-function AnnotationItem({ editor, annotation, onShowPage, onDelete }: AnnotationItemProps) {
+function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }: AnnotationItemProps) {
     const { t } = useUITranslation();
     const { formatDateTime } = useLocaleFormat();
     const { id, page, shape, text, author, updatedAt, isOnEarlierFile, canEdit, canDelete } = annotation;
+    const { replies = [], isResolved = false, resolvedBy, resolvedAt, canReply } = annotation;
     const isSelected = editor.selectedId === id;
     const isEdited = editor.editedId === id;
     const itemRef = useRef<HTMLLIElement>(null);
@@ -155,12 +190,16 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
         };
     }, [isMoved]);
 
-    // The form had the focus.
-    const wasEdited = useRef(false);
-    useEffect(() => {
-        if (wasEdited.current && !isEdited && isFocusLost()) editRef.current?.focus();
-        wasEdited.current = isEdited;
-    }, [isEdited]);
+    useFocusAfter(isEdited, editRef);
+    const replyRef = useRef<HTMLButtonElement>(null);
+    const written = editor.writtenReply?.annotationId === id ? editor.writtenReply : undefined;
+    const isReplying = written !== undefined && !written.reply;
+    const isDeleted = written?.reply && !replies.some((reply) => reply.id === written.reply?.id);
+    const shownReplies = written?.reply && isDeleted ? [...replies, written.reply] : replies;
+    useFocusAfter(isReplying, replyRef);
+    const [isResolving, setIsResolving] = useState(false);
+    // What is being written on it could not be saved once it is resolved.
+    const isHeldBack = !isResolved && (isEdited || written !== undefined);
 
     const name = useAnnotationName()(annotation);
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
@@ -228,7 +267,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
                         size="xs"
                         title={t('pdf.deleteAnnotation')}
                         aria-label={label(t('pdf.deleteAnnotation'))}
-                        onClick={onDelete}
+                        onClick={() => onDelete()}
                     >
                         <Trash2 className="text-destructive" />
                     </Button>
@@ -241,7 +280,9 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
             {isEdited ? (
                 <AnnotationForm
                     shape={shape}
+                    label={t('pdf.annotationText')}
                     text={text ?? ''}
+                    isRequired={showsText(shape)}
                     color={color}
                     maxLength={editor.annotations?.maxTextLength}
                     onSave={async (changes) => {
@@ -257,13 +298,156 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
                     </p>
                 )
             )}
+            {shownReplies.length > 0 && (
+                <ul
+                    aria-label={label(t('pdf.replies'))}
+                    className="flex flex-col gap-2 border-s-2 border-border ps-2 pt-1"
+                >
+                    {shownReplies.map((reply, index) => (
+                        <ReplyItem
+                            key={reply.id}
+                            editor={editor}
+                            annotation={annotation}
+                            reply={reply}
+                            label={(action) => label(`${action} ${index + 1}`)}
+                            onDelete={() => onDelete(reply)}
+                        />
+                    ))}
+                </ul>
+            )}
+            {isReplying && (
+                <AnnotationForm
+                    label={t('pdf.replyText')}
+                    text=""
+                    isRequired
+                    maxLength={editor.annotations?.maxTextLength}
+                    onSave={async ({ text }) => {
+                        if (await editor.saveReply(annotation, text)) editor.endReply(id);
+                    }}
+                    onCancel={() => editor.endReply(id)}
+                />
+            )}
+            {isResolved && (
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
+                    <span className="text-success">{t('pdf.resolved')}</span>
+                    {resolvedBy && <UserInfo userRef={resolvedBy} showTitle size="sm" />}
+                    {resolvedAt && <span>{formatDateTime(resolvedAt)}</span>}
+                </div>
+            )}
+            {canReply && (
+                <div className="flex flex-wrap gap-1">
+                    {editor.annotations?.onReply && !isResolved && !isReplying && (
+                        <Button
+                            ref={replyRef}
+                            variant="outline"
+                            size="xs"
+                            aria-label={label(t('pdf.reply'))}
+                            isDisabled={editor.isWriting}
+                            onClick={() => editor.startReply(id)}
+                        >
+                            {t('pdf.reply')}
+                        </Button>
+                    )}
+                    {editor.annotations?.onResolve && (
+                        <Button
+                            variant="outline"
+                            size="xs"
+                            aria-label={label(isResolved ? t('pdf.reopen') : t('pdf.resolve'))}
+                            // It keeps the focus: a button that is off would lose it.
+                            aria-disabled={isResolving || isHeldBack}
+                            onClick={async () => {
+                                if (isResolving || isHeldBack) return;
+                                setIsResolving(true);
+                                await onResolve(!isResolved);
+                                setIsResolving(false);
+                            }}
+                        >
+                            {isResolved ? <RotateCcw /> : <Check />}
+                            {isResolved ? t('pdf.reopen') : t('pdf.resolve')}
+                        </Button>
+                    )}
+                </div>
+            )}
+        </li>
+    );
+}
+
+interface ReplyItemProps {
+    editor: AnnotationEditor;
+    annotation: PdfAnnotation;
+    reply: PdfAnnotationReply;
+    /** What an action is about. */
+    label: (action: string) => string;
+    onDelete: () => void;
+}
+
+function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProps) {
+    const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
+    const { text, author, createdAt, isEdited, canEdit, canDelete } = reply;
+    const isWritten = editor.writtenReply?.annotationId === annotation.id && editor.writtenReply.reply?.id === reply.id;
+    const editRef = useRef<HTMLButtonElement>(null);
+    useFocusAfter(isWritten, editRef);
+    return (
+        <li className="flex flex-col gap-1">
+            <div className="flex items-start gap-1">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
+                    <UserInfo userRef={author} showTitle size="sm" />
+                    {createdAt && <span>{formatDateTime(createdAt)}</span>}
+                    {isEdited && <span>{t('pdf.edited')}</span>}
+                </div>
+                {canEdit && editor.annotations?.onChangeReply && (
+                    <Button
+                        ref={editRef}
+                        variant="ghost"
+                        size="xs"
+                        title={t('pdf.editReply')}
+                        aria-label={label(t('pdf.editReply'))}
+                        isDisabled={editor.isWriting && !isWritten}
+                        onClick={() => editor.startReply(annotation.id, reply)}
+                    >
+                        <Pencil />
+                    </Button>
+                )}
+                {canDelete && editor.annotations?.onDeleteReply && (
+                    <Button
+                        variant="ghost"
+                        size="xs"
+                        title={t('pdf.deleteReply')}
+                        aria-label={label(t('pdf.deleteReply'))}
+                        onClick={onDelete}
+                    >
+                        <Trash2 className="text-destructive" />
+                    </Button>
+                )}
+            </div>
+            {isWritten ? (
+                <AnnotationForm
+                    label={t('pdf.replyText')}
+                    text={text}
+                    isRequired
+                    maxLength={editor.annotations?.maxTextLength}
+                    onSave={async (changes) => {
+                        if (await editor.saveReply(annotation, changes.text, reply))
+                            editor.endReply(annotation.id, reply.id);
+                    }}
+                    onCancel={() => editor.endReply(annotation.id, reply.id)}
+                />
+            ) : (
+                <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
+                    {text}
+                </p>
+            )}
         </li>
     );
 }
 
 interface AnnotationFormProps {
-    shape: PdfAnnotation['shape'];
+    /** None for a reply, which has no color. */
+    shape?: PdfAnnotation['shape'];
+    label: string;
     text: string;
+    isRequired: boolean;
     color?: string;
     maxLength?: number;
     onSave: (changes: { text: string; color?: string }) => Promise<unknown>;
@@ -275,7 +459,9 @@ const FIELD = '[data-field]';
 
 function AnnotationForm({
     shape,
+    label,
     text: savedText,
+    isRequired,
     color: savedColor,
     maxLength,
     onSave,
@@ -316,15 +502,15 @@ function AnnotationForm({
         if (!isSaving && isFocusLost()) formRef.current?.querySelector<HTMLElement>(FIELD)?.focus();
     }, [isSaving]);
 
-    const isStamp = shape.type === 'stamp';
-    const isMissing = showsText(shape) && !text.trim();
+    const isStamp = shape?.type === 'stamp';
+    const isMissing = isRequired && !text.trim();
     // What is typed while it is saved would not be.
     const field = {
         dir: 'auto',
         value: text,
         maxLength,
         readOnly: isSaving,
-        'aria-required': showsText(shape) || undefined,
+        'aria-required': isRequired || undefined,
     };
     return (
         <form
@@ -353,7 +539,7 @@ function AnnotationForm({
                     </p>
                 </div>
             )}
-            <FormItem label={t('pdf.annotationText')} required={showsText(shape)}>
+            <FormItem label={label} required={isRequired}>
                 {isStamp ? (
                     <Input {...field} data-field clearable={false} onChange={setText} />
                 ) : (
@@ -370,25 +556,27 @@ function AnnotationForm({
                     ))}
                 </fieldset>
             )}
-            <fieldset className="flex gap-1" disabled={isSaving}>
-                <legend className="sr-only">{t('pdf.color')}</legend>
-                {(Object.keys(ANNOTATION_COLORS) as (keyof typeof ANNOTATION_COLORS)[]).map((key) => (
-                    <label key={key} title={colorNames[key]} className="cursor-pointer">
-                        <input
-                            type="radio"
-                            name={name}
-                            className="peer sr-only"
-                            aria-label={colorNames[key]}
-                            checked={color === ANNOTATION_COLORS[key]}
-                            onChange={() => setColor(ANNOTATION_COLORS[key])}
-                        />
-                        <span
-                            className="block size-6 rounded-full border border-border peer-checked:ring-2 peer-checked:ring-info peer-checked:ring-offset-1 peer-checked:ring-offset-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
-                            style={{ backgroundColor: ANNOTATION_COLORS[key] }}
-                        />
-                    </label>
-                ))}
-            </fieldset>
+            {shape && (
+                <fieldset className="flex gap-1" disabled={isSaving}>
+                    <legend className="sr-only">{t('pdf.color')}</legend>
+                    {(Object.keys(ANNOTATION_COLORS) as (keyof typeof ANNOTATION_COLORS)[]).map((key) => (
+                        <label key={key} title={colorNames[key]} className="cursor-pointer">
+                            <input
+                                type="radio"
+                                name={name}
+                                className="peer sr-only"
+                                aria-label={colorNames[key]}
+                                checked={color === ANNOTATION_COLORS[key]}
+                                onChange={() => setColor(ANNOTATION_COLORS[key])}
+                            />
+                            <span
+                                className="block size-6 rounded-full border border-border peer-checked:ring-2 peer-checked:ring-info peer-checked:ring-offset-1 peer-checked:ring-offset-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
+                                style={{ backgroundColor: ANNOTATION_COLORS[key] }}
+                            />
+                        </label>
+                    ))}
+                </fieldset>
+            )}
             <div className="flex justify-end gap-1">
                 <Button variant="outline" size="xs" isDisabled={isSaving} onClick={onCancel}>
                     {t('modal.cancel')}
