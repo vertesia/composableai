@@ -41,6 +41,7 @@
         "@types/js-yaml": "^4.0.9",
         "@types/node": "catalog:",
         "@vertesia/tsconfig": "workspace:*",
+        "hono": "^5.0.5",
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "catalog:"

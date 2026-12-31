@@ -549,7 +549,7 @@ importers:
     devDependencies:
       '@hono/node-server':
         specifier: ^2.1.13
-        version: 2.1.13(hono@4.13.27)
+        version: 2.1.13(hono@5.0.6)
       '@types/js-yaml':
         specifier: ^4.0.9
         version: 4.0.9
@@ -559,6 +559,9 @@ importers:
       '@vertesia/tsconfig':
         specifier: workspace:*
         version: link:../../libraries/tsconfig
+      hono:
+        specifier: ^5.0.5
+        version: 5.0.6
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -6023,10 +6026,6 @@ packages:
     resolution: {integrity: sha512-EQfezRg0NCZGNlhlDR3Evrw1FVL2G3LhU7EgPoxufQKruNBSYA8MiRPHeWbU+36o+Fhel0wMwM+sLEiBAlNLJA==}
     engines: {node: '>=10.0.0'}
 
-  hono@4.13.27:
-    resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
-    engines: {node: '>=16.9.0'}
-
   hono@5.0.6:
     resolution: {integrity: sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ==}
     engines: {node: '>=22.12.0'}
@@ -9198,10 +9197,6 @@ snapshots:
       long: 5.3.2
       protobufjs: 7.6.6
       yargs: 17.7.3
-
-  '@hono/node-server@2.1.13(hono@4.13.27)':
-    dependencies:
-      hono: 4.13.27
 
   '@hono/node-server@2.1.13(hono@5.0.6)':
     dependencies:
@@ -12579,8 +12574,6 @@ snapshots:
       space-separated-tokens: 2.0.2
 
   heap-js@2.7.1: {}
-
-  hono@4.13.27: {}
 
   hono@5.0.6: {}
 
