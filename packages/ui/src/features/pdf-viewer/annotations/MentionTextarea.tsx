@@ -36,14 +36,16 @@ export function MentionTextarea({
     const { t } = useUITranslation();
     const listId = useId();
     const fieldRef = useRef<HTMLTextAreaElement>(null);
-    /** Where the user writes: none before the first key, or away from the field. */
+    /** Where the user writes: none before the first key. */
     const [caret, setCaret] = useState<number>();
+    /** The list comes back with the focus. */
+    const [isAway, setIsAway] = useState(false);
     /** The `@` whose list was closed. */
     const [closedAt, setClosedAt] = useState<number>();
     const [found, setFound] = useState<Found>();
     const [active, setActive] = useState({ text: '', index: 0 });
 
-    const query = caret === undefined || props.readOnly ? undefined : mentionQueryAt(value, caret, mentions);
+    const query = caret === undefined || isAway || props.readOnly ? undefined : mentionQueryAt(value, caret, mentions);
     const start = query?.start === closedAt ? undefined : query?.start;
     const text = query?.text ?? '';
     // Kept on the screen while the next ones are searched.
@@ -150,7 +152,8 @@ export function MentionTextarea({
                             )
                         }
                         onKeyDown={onKeyDown}
-                        onBlur={() => setCaret(undefined)}
+                        onFocus={() => setIsAway(false)}
+                        onBlur={() => setIsAway(true)}
                     />
                 </div>
             </PopoverAnchor>

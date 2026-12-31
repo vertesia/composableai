@@ -6,11 +6,14 @@ import {
     List,
     type LucideIcon,
     MoveUpRight,
+    Pencil,
+    Pentagon,
     Slash,
     Square,
     Stamp,
     StickyNote,
     Type,
+    Waypoints,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { isFocusLost } from './focus.js';
@@ -20,13 +23,21 @@ import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 /** The tools that draw on the pages, beside them, and how to use the one that is on. */
 export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
     const { t } = useUITranslation();
-    const { annotations, tool, moving, isWriting } = editor;
+    const { annotations, tool, moving, isUnsaved } = editor;
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
         { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.highlightHelp'), Icon: Highlighter },
         { type: 'square', label: t('pdf.rectangle'), help: t('pdf.rectangleHelp'), Icon: Square },
         { type: 'circle', label: t('pdf.oval'), help: t('pdf.rectangleHelp'), Icon: Circle },
         { type: 'line', label: t('pdf.line'), help: t('pdf.lineHelp'), Icon: Slash },
         { type: 'arrow', label: t('pdf.arrow'), help: t('pdf.arrowHelp'), Icon: MoveUpRight },
+        { type: 'polyline', label: t('pdf.connectedLines'), help: t('pdf.connectedLinesHelp'), Icon: Waypoints },
+        { type: 'polygon', label: t('pdf.polygon'), help: t('pdf.polygonHelp'), Icon: Pentagon },
+        {
+            type: 'ink',
+            label: t('pdf.freehand'),
+            help: moving ? t('pdf.rectangleHelp') : t('pdf.freehandHelp'),
+            Icon: Pencil,
+        },
         { type: 'text', label: t('pdf.note'), help: t('pdf.noteHelp'), Icon: StickyNote },
         { type: 'freetext', label: t('pdf.textBox'), help: t('pdf.rectangleHelp'), Icon: Type },
         {
@@ -67,7 +78,7 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
                             tooltipPlacement="right"
                             aria-pressed={tool === type}
                             // One text at a time: the one that is being written would be lost.
-                            isDisabled={isTextTool(type) && isWriting}
+                            isDisabled={isTextTool(type) && isUnsaved}
                             // The text that is selected stays selected.
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => editor.toggleTool(type)}
@@ -81,7 +92,12 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
                 // Under the pages: it covers none of them, and they stay where they are.
                 <div className="col-span-full row-start-2 flex items-center justify-center gap-2 border-t border-border bg-popover px-2 py-1 text-xs text-popover-foreground">
                     <span>{active.help}</span>
-                    <Button variant="outline" size="xs" className="shrink-0" onClick={editor.stop}>
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        className="shrink-0"
+                        onClick={moving ? editor.stop : editor.finish}
+                    >
                         {moving ? t('modal.cancel') : t('pdf.done')}
                     </Button>
                 </div>

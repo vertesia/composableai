@@ -20,7 +20,13 @@ export type PdfAnnotationShape =
     /** It shows the text of the annotation on one line. */
     | { type: 'stamp'; rect: PdfRect; rotation?: PdfTextRotation }
     /** An arrow points at the second point. */
-    | { type: 'line'; points: [PdfPoint, PdfPoint]; arrow?: boolean };
+    | { type: 'line'; points: [PdfPoint, PdfPoint]; arrow?: boolean }
+    /** Its last point is joined to the first one. */
+    | { type: 'polygon'; points: PdfPoint[] }
+    /** Lines that follow each other. */
+    | { type: 'polyline'; points: PdfPoint[] }
+    /** Drawn freehand. A stroke of one point is a dot. */
+    | { type: 'ink'; strokes: PdfPoint[][] };
 
 export type PdfAnnotationTool = PdfAnnotationShape['type'] | 'arrow';
 

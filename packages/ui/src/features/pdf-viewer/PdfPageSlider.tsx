@@ -497,7 +497,12 @@ export function PdfPageSlider({
                                                 selectedPageRef.current = pageNumber;
                                                 topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
                                                 onSelect();
-                                                editor.clickPage(pageNumber, event.clientX, event.clientY);
+                                                editor.clickPage(
+                                                    pageNumber,
+                                                    event.clientX,
+                                                    event.clientY,
+                                                    event.detail,
+                                                );
                                             }}
                                         >
                                             <div lang={language} className="shadow-md ring-1 ring-border">

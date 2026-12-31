@@ -19,12 +19,24 @@ export const STAMP_SIZE: PdfPoint = [130, 40];
 /** The smallest side of a rectangle and the shortest line, in points: below, it is a click that slipped (chosen). */
 const MIN_SIDE = 3;
 
+/** The most strokes of a freehand drawing, and points of a stroke: the same as what the documents API stores. */
+export const MAX_STROKES = 100;
+const MAX_STROKE_POINTS = 1000;
+/** How far a stroke may be from where the pointer went, in points: not visible (chosen). */
+const STROKE_TOLERANCE = 0.25;
+
 /** What a user draws from one point to another. */
-export type TwoPointTool = Exclude<PdfAnnotationTool, 'highlight' | 'text'>;
+export type TwoPointTool = Exclude<PdfAnnotationTool, 'highlight' | 'text' | SketchTool>;
+
+/** What a user draws in as many steps as they want: point after point, or stroke after stroke. */
+export type SketchTool = 'polygon' | 'polyline' | 'ink';
+
+export const isSketchTool = (tool: PdfAnnotationTool | undefined): tool is SketchTool =>
+    tool === 'polygon' || tool === 'polyline' || tool === 'ink';
 
 /** A stamp is placed with one click. To change its place is also how to change its size without dragging. */
 export const twoPointToolOf = (tool: PdfAnnotationTool | undefined, isMoving: boolean): TwoPointTool | undefined =>
-    tool === 'highlight' || tool === 'text' || (tool === 'stamp' && !isMoving) ? undefined : tool;
+    tool === 'highlight' || tool === 'text' || isSketchTool(tool) || (tool === 'stamp' && !isMoving) ? undefined : tool;
 
 /** What draws a shape. */
 export const toolOf = (shape: PdfAnnotationShape): PdfAnnotationTool =>
@@ -99,6 +111,43 @@ export function shapeBetween(
         : { type: tool, rect };
 }
 
+/** What the steps of a sketch draw, or nothing when there are too few. Each step is a stroke, or one point of a line. */
+export function sketchOf(tool: SketchTool, steps: PdfPoint[][]): PdfAnnotationShape | undefined {
+    if (tool === 'ink') return steps.length > 0 ? { type: 'ink', strokes: steps } : undefined;
+    return steps.length >= (tool === 'polygon' ? 3 : 2) ? { type: tool, points: steps.flat() } : undefined;
+}
+
+/** The points that are needed to draw a line, without those that are nearer to it than `tolerance` (Douglas-Peucker). */
+function simplify(points: PdfPoint[], tolerance: number): PdfPoint[] {
+    const kept = new Set([0, points.length - 1]);
+    const parts: [number, number][] = [[0, points.length - 1]];
+    for (let part = parts.pop(); part; part = parts.pop()) {
+        const [first, last] = part;
+        let farthest = 0;
+        let distance = tolerance;
+        for (let index = first + 1; index < last; index++) {
+            const next = distanceToSegment(points[index], [points[first], points[last]]);
+            if (next > distance) [farthest, distance] = [index, next];
+        }
+        if (farthest === 0) continue;
+        kept.add(farthest);
+        parts.push([first, farthest], [farthest, last]);
+    }
+    return points.filter((_, index) => kept.has(index));
+}
+
+/** The stroke that a pointer drew through displayed points, with no more points than can be stored. */
+export function strokeThrough(points: PdfPoint[], page: PdfPageGeometry): PdfPoint[] {
+    const clamped = points.map((point) => clampPoint(point, page));
+    let tolerance = STROKE_TOLERANCE;
+    let stroke = simplify(clamped, tolerance);
+    while (stroke.length > MAX_STROKE_POINTS) {
+        tolerance *= 2;
+        stroke = simplify(clamped, tolerance);
+    }
+    return stroke.map((point) => displayedToPdf(point, page).map(round) as PdfPoint);
+}
+
 /** A rectangle of a displayed size around a displayed point, moved to be whole on the page. */
 function rectAround([x, y]: PdfPoint, [w, h]: PdfPoint, page: PdfPageGeometry): PdfRect {
     const { width, height } = pdfDisplayedSize(page);
@@ -127,13 +176,34 @@ const ARROW_HEAD = 12;
 
 type Segment = [PdfPoint, PdfPoint];
 
-/** The displayed strokes of a line: the line itself, then the two of the head of an arrow, shorter on a short one. */
-export function strokesOf(
-    { points, arrow }: Extract<PdfAnnotationShape, { type: 'line' }>,
+/** A shape that is made of lines: the box around it is mostly empty. */
+type LinedShape = Extract<PdfAnnotationShape, { type: 'line' | SketchTool }>;
+
+export const isLined = (shape: PdfAnnotationShape): shape is LinedShape =>
+    shape.type === 'line' || isSketchTool(shape.type);
+
+/** A shape with each of its points at another displayed place, which can be on another page. */
+function mapPoints(
+    shape: LinedShape,
     page: PdfPageGeometry,
-): Segment[] {
-    const [start, end] = points.map((point) => pdfToDisplayed(point, page));
-    if (!arrow) return [[start, end]];
+    change: (point: PdfPoint) => PdfPoint,
+    toPage = page,
+): LinedShape {
+    const next = (point: PdfPoint) =>
+        displayedToPdf(change(pdfToDisplayed(point, page)), toPage).map(round) as PdfPoint;
+    if (shape.type === 'ink') return { ...shape, strokes: shape.strokes.map((stroke) => stroke.map(next)) };
+    if (shape.type === 'line') return { ...shape, points: [next(shape.points[0]), next(shape.points[1])] };
+    return { ...shape, points: shape.points.map(next) };
+}
+
+/** The displayed strokes of a shape. Those of an arrow are its line, then the two of its head, shorter on a short one. */
+export function strokesOf(shape: LinedShape, page: PdfPageGeometry): PdfPoint[][] {
+    const displayed = (points: PdfPoint[]) => points.map((point) => pdfToDisplayed(point, page));
+    // Two points also for a dot: a line needs them.
+    if (shape.type === 'ink') return shape.strokes.map((stroke) => displayed([...stroke, ...stroke.slice(-1)]));
+    if (shape.type === 'polygon') return [displayed([...shape.points, shape.points[0]])];
+    if (shape.type === 'polyline' || !shape.arrow) return [displayed(shape.points)];
+    const [start, end] = displayed(shape.points);
     const [dx, dy] = [start[0] - end[0], start[1] - end[1]];
     const length = Math.min(ARROW_HEAD, Math.hypot(dx, dy));
     const head = [-1, 1].map((side): Segment => {
@@ -150,14 +220,37 @@ export function moveShape(shape: PdfAnnotationShape, [dx, dy]: PdfPoint, page: P
     const [x0, y0, x1, y1] = displayedBounds(shape, page);
     const x = Math.max(0, Math.min(x0 + dx, width - (x1 - x0))) - x0;
     const y = Math.max(0, Math.min(y0 + dy, height - (y1 - y0))) - y0;
-    if (shape.type === 'line') {
-        const points = shape.points.map((point) => {
-            const [px, py] = pdfToDisplayed(point, page);
-            return displayedToPdf([px + x, py + y], page).map(round);
-        });
-        return { ...shape, points: points as [PdfPoint, PdfPoint] };
-    }
+    if (isLined(shape)) return mapPoints(shape, page, ([px, py]) => [px + x, py + y]);
     return { ...shape, rect: displayedRectToPdf([x0 + x, y0 + y, x1 + x, y1 + y], page).map(round) as PdfRect };
+}
+
+/** A drawing made to fit between two displayed corners, or nothing when it would be too small. */
+export function fitBetween(
+    shape: Extract<PdfAnnotationShape, { type: 'ink' }>,
+    a: PdfPoint,
+    b: PdfPoint,
+    page: PdfPageGeometry,
+    /** The page that it is on until then: it stays upright on one that is turned another way. */
+    fromPage = page,
+): PdfAnnotationShape | undefined {
+    const [x0, y0, x1, y1] = displayedBounds(shape, fromPage);
+    const [left, top, right, bottom] = boundsOf([clampPoint(a, page), clampPoint(b, page)]);
+    const [w, h] = [x1 - x0, y1 - y0];
+    // The height of a flat drawing does not change, nor the size of a dot: it is put in the middle.
+    const [isWide, isHigh] = [w >= MIN_SIDE, h >= MIN_SIDE];
+    if ((isWide && right - left < MIN_SIDE) || (isHigh && bottom - top < MIN_SIDE)) return undefined;
+    const [scaleX, scaleY] = [isWide ? (right - left) / w : 1, isHigh ? (bottom - top) / h : 1];
+    const fitted = mapPoints(
+        shape,
+        fromPage,
+        ([x, y]) => [
+            (left + right) / 2 + (x - (x0 + x1) / 2) * scaleX,
+            (top + bottom) / 2 + (y - (y0 + y1) / 2) * scaleY,
+        ],
+        page,
+    );
+    // The middle can be on the edge of the page.
+    return moveShape(fitted, [0, 0], page);
 }
 
 /** A displayed point that the user drags to change a shape, and what the shape becomes. */
@@ -165,11 +258,11 @@ export interface ShapeHandle {
     at: PdfPoint;
     /** Nothing when it would be too small. */
     dragTo: (point: PdfPoint) => PdfAnnotationShape | undefined;
-    /** Which way a corner goes. None for the end of a line, which goes anywhere. */
+    /** Which way a corner goes. None for a point of a line, which goes anywhere. */
     direction?: 'nwse' | 'nesw';
 }
 
-/** The ends of a line and the corners of the others. A highlight follows its text, and a note has one size. */
+/** The points of a line and the corners of the others. A highlight follows its text, and a note has one size. */
 export function handlesOf(shape: PdfAnnotationShape, page: PdfPageGeometry): ShapeHandle[] {
     if (shape.type === 'highlight' || shape.type === 'text') return [];
     if (shape.type === 'line') {
@@ -180,11 +273,29 @@ export function handlesOf(shape: PdfAnnotationShape, page: PdfPageGeometry): Sha
             { at: end, dragTo: (point) => shapeBetween(tool, start, point, page) },
         ];
     }
-    const [x0, y0, x1, y1] = pdfRectToDisplayed(shape.rect, page);
+    if (shape.type === 'polygon' || shape.type === 'polyline') {
+        const points = shape.points.map((point) => pdfToDisplayed(point, page));
+        return points.map((at, index) => ({
+            at,
+            dragTo: (point) => {
+                const next = displayedToPdf(clampPoint(point, page), page).map(round) as PdfPoint;
+                return { ...shape, points: shape.points.with(index, next) };
+            },
+        }));
+    }
+    const [x0, y0, x1, y1] = displayedBounds(shape, page);
+    const [isWide, isHigh] = [x1 - x0 >= MIN_SIDE, y1 - y0 >= MIN_SIDE];
+    // A dot has no corners: it is only moved.
+    if (shape.type === 'ink' && !isWide && !isHigh) return [];
     const corner = (at: PdfPoint, opposite: PdfPoint, direction: ShapeHandle['direction']): ShapeHandle => ({
         at,
         direction,
         dragTo: (point) => {
+            if (shape.type === 'ink') {
+                // A flat drawing stays on its line.
+                const to: PdfPoint = [isWide ? point[0] : at[0], isHigh ? point[1] : at[1]];
+                return fitBetween(shape, opposite, to, page);
+            }
             const rect = rectBetween(opposite, point, page);
             return rect && { ...shape, rect };
         },
@@ -247,7 +358,7 @@ export function displayedQuad(quad: number[], page: PdfPageGeometry): PdfPoint[]
 /** The displayed rectangles that a shape covers. */
 function displayedParts(shape: PdfAnnotationShape, page: PdfPageGeometry): PdfRect[] {
     if (shape.type === 'highlight') return shape.quads.map((quad) => boundsOf(displayedQuad(quad, page)));
-    if (shape.type === 'line') return [boundsOf(strokesOf(shape, page).flat())];
+    if (isLined(shape)) return [boundsOf(strokesOf(shape, page).flat())];
     return [pdfRectToDisplayed(shape.rect, page)];
 }
 
@@ -276,6 +387,23 @@ function distanceToSegment([x, y]: PdfPoint, [[x0, y0], [x1, y1]]: Segment): num
     return Math.hypot(x - x0 - part * dx, y - y0 - part * dy);
 }
 
+/** How far a displayed point is from the lines of a shape. */
+const distanceTo = (point: PdfPoint, shape: LinedShape, page: PdfPageGeometry) =>
+    Math.min(
+        ...strokesOf(shape, page).flatMap((stroke) =>
+            stroke.slice(1).map((end, index) => distanceToSegment(point, [stroke[index], end])),
+        ),
+    );
+
+/** Whether a point is inside a closed line: a ray from it crosses the line an odd number of times. */
+const isInside = ([x, y]: PdfPoint, line: PdfPoint[]) =>
+    line.slice(1).filter(([x1, y1], index) => {
+        const [x0, y0] = line[index];
+        return y0 > y !== y1 > y && x < x0 + ((y - y0) / (y1 - y0)) * (x1 - x0);
+    }).length %
+        2 ===
+    1;
+
 /** What is at a displayed point: a line first, then the smallest, as a rectangle can be around others. */
 export function findAt<T extends { shape: PdfAnnotationShape }>(
     items: T[],
@@ -286,11 +414,12 @@ export function findAt<T extends { shape: PdfAnnotationShape }>(
 ): T | undefined {
     const hits = items.flatMap((item) => {
         const { shape } = item;
-        if (shape.type === 'line') {
+        if (isLined(shape)) {
             // The box around a line is mostly empty. The nearest one comes first, before what has an area.
-            const distances = strokesOf(shape, page).map((stroke) => distanceToSegment([x, y], stroke));
-            const distance = Math.min(...distances);
-            return distance <= minSide / 2 ? [{ item, area: distance - minSide }] : [];
+            const distance = distanceTo([x, y], shape, page);
+            if (distance <= minSide / 2) return [{ item, area: distance - minSide }];
+            const isIn = shape.type === 'polygon' && isInside([x, y], strokesOf(shape, page)[0]);
+            return isIn ? [{ item, area: area(displayedBounds(shape, page)) }] : [];
         }
         return displayedParts(shape, page)
             .filter(([x0, y0, x1, y1]) => {
