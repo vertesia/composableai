@@ -212,6 +212,7 @@ describe('the annotations of a PDF', () => {
         expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(arrow, {
             shape: { ...shape, points: [[110, 300], [10, 350]] }, // biome-ignore format: a line of points
         });
+        await user.click(screen.getByRole('button', { name: 'Edit the annotation: Arrow · Page 1' }));
         await user.click(screen.getByRole('button', { name: 'Change the place: Arrow · Page 1' }));
         expect(tool('Arrow').getAttribute('aria-pressed')).toBe('true');
         expect(tool('Line').getAttribute('aria-pressed')).toBe('false');
@@ -318,17 +319,21 @@ describe('the annotations of a PDF', () => {
         expect(view.container.querySelectorAll('rect[stroke="#123456"]')).toHaveLength(1);
         expect(view.container.querySelectorAll('svg path[fill="#ffd400"]')).toHaveLength(0);
 
-        // The user can only read the first one, and nobody can move what is not drawn.
-        expect(within(list).queryByRole('button', { name: /: Highlight · Page 1/ })).toBeNull();
-        expect(within(list).getAllByRole('button', { name: /^Change the place/ })).toHaveLength(1);
-        await user.click(within(list).getByRole('button', { name: 'Rectangle · Page 2' }));
+        // The user can only read the first one, and nobody can go to what is not drawn.
+        expect(within(list).getAllByRole('button', { name: /: Highlight · Page 1/ })).toEqual([
+            within(list).getByRole('button', { name: 'Go to the annotation: Highlight · Page 1' }),
+        ]);
+        expect(within(list).getAllByRole('button', { name: /^Go to/ })).toHaveLength(2);
+        await user.click(within(list).getByRole('button', { name: 'Go to the annotation: Rectangle · Page 2' }));
         expect(onChange).toHaveBeenCalledWith(2);
+        const title = within(list).getByRole('button', { name: 'Rectangle · Page 2' });
+        expect(title.getAttribute('aria-current')).toBe('true');
     });
 
     it('changes the text, the color and the place from the list', async () => {
         const { user, annotations } = setup();
         const list = await openList(user);
-        await user.click(within(list).getByRole('button', { name: 'Edit the text and color: Rectangle · Page 2' }));
+        await user.click(within(list).getByRole('button', { name: 'Edit the annotation: Rectangle · Page 2' }));
         await user.keyboard(' Ask.');
         await user.click(screen.getByRole('radio', { name: 'Green' }));
         await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -339,10 +344,11 @@ describe('the annotations of a PDF', () => {
         });
         await waitFor(() =>
             expect(document.activeElement).toBe(
-                screen.getByRole('button', { name: /^Edit the text and color: Rectangle/ }),
+                screen.getByRole('button', { name: /^Edit the annotation: Rectangle/ }),
             ),
         );
 
+        await user.click(within(list).getByRole('button', { name: 'Edit the annotation: Rectangle · Page 2' }));
         await user.click(within(list).getByRole('button', { name: 'Change the place: Rectangle · Page 2' }));
         fireEvent.click(surface(1), { clientX: 0, clientY: 0 });
         fireEvent.click(surface(1), { clientX: 40, clientY: 40 });
@@ -392,7 +398,7 @@ describe('the annotations of a PDF', () => {
     });
 
     const edit = async (user: ReturnType<typeof userEvent.setup>, list: HTMLElement) => {
-        await user.click(within(list).getByRole('button', { name: 'Edit the text and color: Rectangle · Page 2' }));
+        await user.click(within(list).getByRole('button', { name: 'Edit the annotation: Rectangle · Page 2' }));
         return screen.getByRole('textbox', { name: 'Add a comment' });
     };
 
@@ -408,7 +414,7 @@ describe('the annotations of a PDF', () => {
         const { user } = setup();
         const field = await edit(user, await openList(user));
         await user.keyboard(' Ask.');
-        expect(screen.getByRole('button', { name: 'Edit the text and color: Annotation · Page 1' })).toHaveProperty(
+        expect(screen.getByRole('button', { name: 'Edit the annotation: Annotation · Page 1' })).toHaveProperty(
             'disabled',
             true,
         );
@@ -463,9 +469,31 @@ describe('the annotations of a PDF', () => {
         expect(document.activeElement).toBe(toggle);
     });
 
+    it('keeps what is written while the place is changed, and closes a form without changes', async () => {
+        const { user } = setup();
+        const list = await openList(user);
+        const edit = () => within(list).getByRole('button', { name: 'Edit the annotation: Rectangle · Page 2' });
+        const move = () => within(list).getByRole('button', { name: 'Change the place: Rectangle · Page 2' });
+        await user.click(edit());
+        await user.click(move());
+        expect(within(list).queryByRole('textbox')).toBeNull();
+        expect(document.activeElement).toBe(surface(2));
+        await user.keyboard('{Escape}');
+        expect(document.activeElement).toBe(edit());
+
+        await user.click(edit());
+        await user.keyboard(' Ask.');
+        await user.click(move());
+        expect(document.activeElement).toBe(surface(2));
+        await user.keyboard('{Escape}');
+        expect(within(list).getByRole<HTMLTextAreaElement>('textbox').value).toBe('Why this price? Ask.');
+        expect(document.activeElement).toBe(move());
+    });
+
     it('stops changing the place of an annotation that is gone', async () => {
         const { user, annotations, show } = setup();
         const list = await openList(user);
+        await user.click(within(list).getByRole('button', { name: 'Edit the annotation: Rectangle · Page 2' }));
         await user.click(within(list).getByRole('button', { name: 'Change the place: Rectangle · Page 2' }));
         expect(document.activeElement).toBe(surface(2));
         show({ ...annotations, items: items.slice(1) });

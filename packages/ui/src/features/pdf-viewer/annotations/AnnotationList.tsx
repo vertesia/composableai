@@ -1,7 +1,7 @@
 import { Button, cn, DeleteModal, Input, Textarea } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Check, LocateFixed, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
@@ -234,7 +234,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     useEffect(() => {
         if (!isMoved) return;
         return () => {
-            if (isFocusLost()) moveRef.current?.focus();
+            if (isFocusLost()) (moveRef.current ?? editRef.current)?.focus();
         };
     }, [isMoved]);
 
@@ -253,6 +253,10 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
     const label = (action: string) => `${action}: ${name}`;
     const canShow = !isOnEarlierFile && shape.type !== 'other';
+    const goTo = () => {
+        editor.reveal(annotation);
+        onShowPage(page);
+    };
     return (
         <li
             ref={itemRef}
@@ -273,10 +277,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                         size="none"
                         className="min-h-6 min-w-0 flex-1 justify-start whitespace-normal text-start wrap-break-word"
                         aria-current={isSelected || undefined}
-                        onClick={() => {
-                            editor.reveal(annotation);
-                            onShowPage(page);
-                        }}
+                        onClick={goTo}
                     >
                         {name}
                     </Button>
@@ -284,19 +285,15 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     <span className="min-w-0 flex-1 font-medium wrap-break-word">{name}</span>
                 )}
                 <div className={actionsClass(isSelected || isEdited)}>
-                    {canEdit && canShow && (
+                    {canShow && (
                         <Button
-                            ref={moveRef}
                             variant="ghost"
                             size="xs"
-                            title={t('pdf.changePlace')}
-                            aria-label={label(t('pdf.changePlace'))}
-                            onClick={() => {
-                                onShowPage(page);
-                                editor.start(toolOf(shape), annotation);
-                            }}
+                            title={t('pdf.goToAnnotation')}
+                            aria-label={label(t('pdf.goToAnnotation'))}
+                            onClick={goTo}
                         >
-                            <Move />
+                            <LocateFixed />
                         </Button>
                     )}
                     {canEdit && (
@@ -345,6 +342,16 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                         if (isSaved) editor.endEdit(id);
                     }}
                     onCancel={() => editor.endEdit(id)}
+                    placeLabel={label(t('pdf.changePlace'))}
+                    placeRef={moveRef}
+                    onChangePlace={
+                        canShow
+                            ? () => {
+                                  onShowPage(page);
+                                  editor.start(toolOf(shape), annotation);
+                              }
+                            : undefined
+                    }
                 />
             ) : (
                 text && <CommentText text={text} mentions={mentions} />
@@ -510,6 +517,10 @@ interface AnnotationFormProps {
     onFindPeople?: PdfAnnotations['onFindPeople'];
     onSave: (changes: WrittenText) => Promise<unknown>;
     onCancel: () => void;
+    /** Starts to draw the annotation at another place, for those that are on a page. */
+    onChangePlace?: () => void;
+    placeLabel?: string;
+    placeRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /** The field of the text in the form. */
@@ -526,6 +537,9 @@ function AnnotationForm({
     onFindPeople,
     onSave,
     onCancel,
+    onChangePlace,
+    placeLabel,
+    placeRef,
 }: AnnotationFormProps) {
     const { t } = useUITranslation();
     const [text, setText] = useState(savedText);
@@ -652,6 +666,23 @@ function AnnotationForm({
                             </label>
                         ))}
                     </fieldset>
+                )}
+                {onChangePlace && (
+                    <Button
+                        ref={placeRef}
+                        variant="ghost"
+                        size="xs"
+                        title={t('pdf.changePlace')}
+                        aria-label={placeLabel}
+                        isDisabled={isSaving}
+                        onClick={() => {
+                            // What is written stays.
+                            if (text === opened.text && color === opened.color) onCancel();
+                            onChangePlace();
+                        }}
+                    >
+                        <Move />
+                    </Button>
                 )}
                 <div className="ms-auto flex gap-1">
                     <Button variant="outline" size="xs" isDisabled={isSaving} onClick={onCancel}>
