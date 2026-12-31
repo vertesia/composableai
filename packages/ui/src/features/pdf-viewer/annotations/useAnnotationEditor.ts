@@ -16,6 +16,7 @@ import {
     findAt,
     fitBetween,
     isMarkTool,
+    isRedactionTool,
     isSketchTool,
     MAX_STROKES,
     type MarkTool,
@@ -28,6 +29,7 @@ import {
     type TextPiece,
     turnPage,
     twoPointToolOf,
+    wholePage,
 } from './geometry.js';
 import { nearestText, textRectsIn, wordsBetween, wordTextAt } from './pageText.js';
 import type {
@@ -38,6 +40,7 @@ import type {
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,
+    PdfRedactionStatus,
 } from './types.js';
 
 /** The colors offered for an annotation. They are part of the document: the theme does not change them. */
@@ -61,6 +64,8 @@ export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     text: ANNOTATION_COLORS.yellow,
     freetext: ANNOTATION_COLORS.red,
     stamp: ANNOTATION_COLORS.red,
+    'redact-text': ANNOTATION_COLORS.red,
+    'redact-area': ANNOTATION_COLORS.red,
 };
 
 /** Whether the user writes a text right after placing it. */
@@ -100,6 +105,8 @@ export interface WrittenText {
     text: string;
     color?: string;
     mentions: PdfAnnotationMention[];
+    /** Of a redaction mark. */
+    reason?: string;
 }
 
 interface WrittenReply {
@@ -151,6 +158,10 @@ export function useAnnotationEditor(
     const [showsResolved, setShowsResolved] = useState(false);
     /** Whether what the user adds is a draft. */
     const [addsDrafts, setAddsDrafts] = useState(false);
+    /** Whether the list shows the redaction marks, or the annotations. */
+    const [listsRedactions, setListsRedactions] = useState(false);
+    /** The reason that new redaction marks get. */
+    const [newReason, setNewReason] = useState('');
     /** Read out by screen readers, also when it is the same text again. */
     const [message, setLastMessage] = useState({ text: '', count: 0 });
     const setMessage = (text: string) => setLastMessage(({ count }) => ({ text, count: count + 1 }));
@@ -205,13 +216,17 @@ export function useAnnotationEditor(
 
     const create = async (drawing: PdfAnnotationDrawing) => {
         if (!annotations) return false;
+        const isRedaction = isRedactionTool(drawing.shape.type);
         setSaving((current) => [...current, drawing]);
-        const isSaved = await save(async () => {
-            const isDraft = addsDrafts && annotations.onPublish !== undefined;
-            const id = await annotations.onCreate(isDraft ? { ...drawing, isDraft } : drawing);
-            setMessage(t('pdf.annotationAdded'));
-            if (isTextTool(drawing.shape.type)) setSelectedId(id);
-        });
+        const isSaved = await save(
+            async () => {
+                const isDraft = !isRedaction && addsDrafts && annotations.onPublish !== undefined;
+                const id = await annotations.onCreate(isDraft ? { ...drawing, isDraft } : drawing);
+                setMessage(isRedaction ? t('pdf.redactionAdded') : t('pdf.annotationAdded'));
+                if (isTextTool(drawing.shape.type)) setSelectedId(id);
+            },
+            isRedaction ? t('pdf.redactionNotSaved') : undefined,
+        );
         setSaving((current) => current.filter((other) => other !== drawing));
         return isSaved;
     };
@@ -221,10 +236,14 @@ export function useAnnotationEditor(
         const { page = annotation.page, shape } = changes;
         const place = shape && { id: annotation.id, page, shape };
         if (place) setMoved(place);
-        const isSaved = await save(async () => {
-            await annotations.onChange(annotation, changes);
-            setMessage(t('pdf.annotationChanged'));
-        });
+        const isRedaction = annotation.redaction !== undefined;
+        const isSaved = await save(
+            async () => {
+                await annotations.onChange(annotation, changes);
+                setMessage(isRedaction ? t('pdf.redactionChanged') : t('pdf.annotationChanged'));
+            },
+            isRedaction ? t('pdf.redactionNotSaved') : undefined,
+        );
         if (place) setMoved((current) => (current === place ? undefined : current));
         return isSaved;
     };
@@ -255,7 +274,8 @@ export function useAnnotationEditor(
     };
 
     // What is moved may be gone, and the user may not add any more, as when the file was replaced.
-    const canUseTool = moving ? items?.some(({ id }) => id === moving.id) === true : annotations?.canAdd === true;
+    const canAdd = isRedactionTool(tool) ? annotations?.redactions?.canAdd : annotations?.canAdd;
+    const canUseTool = moving ? items?.some(({ id }) => id === moving.id) === true : canAdd === true;
     useEffect(() => {
         if (tool && !canUseTool) stop();
     }, [tool, canUseTool, stop]);
@@ -283,7 +303,11 @@ export function useAnnotationEditor(
     };
 
     const placeShape = (page: number, shape: PdfAnnotationShape) =>
-        place({ page, shape, color: DEFAULT_COLORS[shape.type] });
+        place(
+            isRedactionTool(shape.type)
+                ? { page, shape, reason: newReason.trim() || undefined }
+                : { page, shape, color: DEFAULT_COLORS[shape.type] },
+        );
 
     /** Saves what is drawn so far, if it is something. */
     const placeSketch = () => {
@@ -493,10 +517,14 @@ export function useAnnotationEditor(
             current?.annotationId === annotationId && current.reply?.id === replyId ? undefined : current,
         );
 
+    /** Shows the list that has an annotation. */
+    const listOf = ({ redaction }: PdfAnnotation) => setListsRedactions(redaction !== undefined);
+
     /** Starts to edit the text of an annotation. */
-    const startEdit = (id: string) => {
+    const startEdit = (annotation: PdfAnnotation) => {
         startWriting();
-        setEditedId(id);
+        listOf(annotation);
+        setEditedId(annotation.id);
     };
 
     /** Selects an annotation from the list. */
@@ -517,6 +545,10 @@ export function useAnnotationEditor(
         setShowsResolved,
         addsDrafts,
         setAddsDrafts,
+        listsRedactions: listsRedactions && annotations?.redactions !== undefined,
+        setListsRedactions,
+        newReason,
+        setNewReason,
         writtenReply,
         drawn,
         tool,
@@ -575,6 +607,22 @@ export function useAnnotationEditor(
                 await annotations?.onResolve?.(annotation, isResolved);
                 setMessage(isResolved ? t('pdf.annotationResolved') : t('pdf.annotationReopened'));
             }),
+        /** Returns whether it was saved. */
+        decide: (mark: PdfAnnotation, status: PdfRedactionStatus) =>
+            save(async () => {
+                await annotations?.redactions?.onDecide?.(mark, status);
+                const messages = {
+                    accepted: t('pdf.redactionAccepted'),
+                    rejected: t('pdf.redactionRejected'),
+                    proposed: t('pdf.redactionUndecided'),
+                };
+                setMessage(messages[status]);
+            }, t('pdf.redactionNotSaved')),
+        /** Marks all of a page to be redacted, once it is drawn. */
+        markPage(page: number) {
+            const geometry = geometries.current.get(page);
+            if (geometry) placeShape(page, wholePage(geometry));
+        },
         start,
         stop,
         finish,
@@ -585,6 +633,11 @@ export function useAnnotationEditor(
         placeShape,
         /** Marks the selected text, or turns the tool on or off when there is none. */
         toggleTool(next: PdfAnnotationTool) {
+            if (isRedactionTool(next)) {
+                // It says that the marks remove nothing, and has the reason that they get.
+                setListsRedactions(true);
+                setIsListOpen(true);
+            }
             const range = selectedRange();
             if (range && isMarkTool(next) && mark(next, range)) return;
             if (tool === next && !moving) finish();
@@ -600,12 +653,13 @@ export function useAnnotationEditor(
             const onPage = drawn.filter((item) => item.page === page);
             const hit = findAt(onPage, clientToDisplayed(shown, x, y), turned, MIN_TARGET * unitOf(shown));
             setSelectedId(hit?.id);
+            if (hit && !(isWriting && isUnsaved)) listOf(hit);
             clearTimeout(listTimer.current);
             if (clickCount === 2 && hit?.canEdit && !(isWriting && isUnsaved)) {
                 // The word under it is not what the user wants.
                 document.getSelection()?.removeAllRanges();
                 setIsListOpen(true);
-                startEdit(hit.id);
+                startEdit(hit);
                 return;
             }
             if (hit && !selectedRange()) listTimer.current = setTimeout(() => setIsListOpen(true), NEXT_CLICK_DELAY);
@@ -615,6 +669,7 @@ export function useAnnotationEditor(
         open(annotation: PdfAnnotation) {
             setIsListOpen(true);
             if (annotation.isResolved) setShowsResolved(true);
+            listOf(annotation);
             reveal(annotation);
         },
         /** Saves or drops what waits for its text. */
@@ -625,7 +680,7 @@ export function useAnnotationEditor(
         },
         async remove(annotation: PdfAnnotation) {
             await annotations?.onDelete(annotation);
-            setMessage(t('pdf.annotationDeleted'));
+            setMessage(annotation.redaction ? t('pdf.redactionDeleted') : t('pdf.annotationDeleted'));
         },
     };
 }

@@ -168,13 +168,30 @@ const pathOf = (...line: Parameters<typeof strokesOf>) =>
         .map((stroke) => `M${stroke.join('L')}`)
         .join('');
 
+/** How a redaction mark looks. What it marks stays readable: it is not removed. */
+const REDACTION_LOOKS = {
+    proposed: { fill: DEFAULT_COLORS['redact-area'], fillOpacity: 0.12, stroke: DEFAULT_COLORS['redact-area'] },
+    accepted: { fill: '#000', fillOpacity: 0.3, stroke: '#000' },
+    rejected: { fill: 'none', stroke: '#6b7280', strokeDasharray: '3 3' },
+} as const;
+
 function Shape({
-    drawing: { shape, color = DEFAULT_COLORS[shape.type], fill, text },
+    drawing: { shape, color = DEFAULT_COLORS[shape.type], fill, text, redaction },
     turned,
 }: {
-    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill'>;
+    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill' | 'redaction'>;
     turned: PdfPageGeometry;
 }) {
+    const redactionLook = { ...REDACTION_LOOKS[redaction?.status ?? 'proposed'], strokeWidth: 1.5 };
+    if (shape.type === 'redact-text') {
+        return shape.quads.map((quad) => (
+            <polygon key={quad.join()} points={displayedQuad(quad, turned).join(' ')} {...redactionLook} />
+        ));
+    }
+    if (shape.type === 'redact-area') {
+        const [x0, y0, x1, y1] = pdfRectToDisplayed(shape.rect, turned);
+        return <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} {...redactionLook} />;
+    }
     if (isMark(shape)) {
         const { type, quads } = shape;
         if (type === 'highlight') {
@@ -424,7 +441,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         // Also around a dot, which has no length.
         strokeLinecap: 'round' as const,
         // The text inside a rectangle or an oval can still be selected.
-        pointerEvents: isLined(shape) || shape.type === 'square' || shape.type === 'circle' ? 'stroke' : 'all',
+        pointerEvents: isLined(shape) || ['square', 'circle', 'redact-area'].includes(shape.type) ? 'stroke' : 'all',
     };
     return (
         <svg

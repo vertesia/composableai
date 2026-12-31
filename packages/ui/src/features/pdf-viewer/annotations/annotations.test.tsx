@@ -1359,4 +1359,135 @@ describe('the annotations of a PDF', () => {
         show({ ...annotations, items: talked({ isResolved: true }), opened: { id: 'a2' } });
         expect(screen.getByRole('region', { name: 'Annotations' })).toBeTruthy();
     });
+
+    describe('redaction marks', () => {
+        const place = { page: 1, author: 'user:1', canEdit: true, canDelete: true };
+        const marks: PdfAnnotation[] = [
+            {
+                ...place,
+                id: 'm1',
+                shape: { type: 'redact-area', rect: [100, 200, 200, 300] },
+                reason: 'personal-data',
+                text: 'A home address',
+                redaction: { status: 'proposed', canDecide: true },
+            },
+            {
+                ...place,
+                id: 'm2',
+                shape: { type: 'redact-text', quads: [[10, 390, 60, 390, 60, 370, 10, 370]] },
+                canEdit: false,
+                canDelete: false,
+                redaction: { status: 'accepted', decidedBy: 'user:2', canDecide: true },
+            },
+        ];
+        function setupMarks(given: Partial<PdfAnnotations> = {}) {
+            const onDecide = vi.fn(async () => {});
+            const redactions = { canAdd: true, onDecide, maxReasonLength: 100, reasons: ['personal-data', 'secret'] };
+            const all = setup({ items: [...items, ...marks], redactions, ...given });
+            return { ...all, onDecide };
+        }
+        const marksList = () => screen.getByRole('region', { name: 'Redaction' });
+        const openMarks = async (user: ReturnType<typeof userEvent.setup>) => {
+            await user.click(tool('6 annotations'));
+            await user.click(tool('Redaction'));
+            return marksList();
+        };
+
+        it('marks an area with the reason of the list, which says that nothing is removed', async () => {
+            const { user, annotations } = setupMarks({ onPublish: async () => {} });
+            await user.click(tool('Mark an area to redact'));
+            within(marksList()).getByText('These marks remove nothing. The document still has all of its content.');
+            await user.type(screen.getByRole('textbox', { name: 'Reason for new marks' }), 'trade');
+            fireEvent.click(surface(1), { clientX: 50, clientY: 60 });
+            fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
+            await waitFor(() =>
+                expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({
+                    page: 1,
+                    shape: { type: 'redact-area', rect: [50, 300, 100, 340] },
+                    reason: 'trade',
+                }),
+            );
+            // For the next one.
+            expect(tool('Mark an area to redact').getAttribute('aria-pressed')).toBe('true');
+        });
+
+        it('marks all of the page on the screen, with one of the reasons', async () => {
+            const { user, annotations } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(within(list).getByRole('button', { name: 'Use the reason secret' }));
+            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({
+                page: 1,
+                shape: { type: 'redact-area', rect: [0, 0, 300, 400] },
+                reason: 'secret',
+            });
+        });
+
+        it('lists them apart from the annotations, and by what was decided', async () => {
+            const { user } = setupMarks();
+            await user.click(tool('6 annotations'));
+            const annotationList = screen.getByRole('region', { name: 'Annotations' });
+            expect(within(annotationList).queryByText('personal-data')).toBeNull();
+            await user.click(tool('Redaction'));
+            const list = marksList();
+            expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+            await user.click(within(list).getByRole('button', { name: 'Accepted (1)' }));
+            expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+            within(list).getByText('user:2');
+            // There is none to show.
+            await user.click(within(list).getByRole('button', { name: 'Rejected (0)' }));
+            expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+        });
+
+        it('accepts, rejects, and takes a decision back', async () => {
+            const { user, onDecide } = setupMarks();
+            const list = await openMarks(user);
+            const press = (name: string) => user.click(within(list).getByRole('button', { name }));
+            await press('Accept: Area to redact · Page 1');
+            expect(onDecide).toHaveBeenLastCalledWith(marks[0], 'accepted');
+            await press('Reject: Area to redact · Page 1');
+            expect(onDecide).toHaveBeenLastCalledWith(marks[0], 'rejected');
+            await press('Take the decision back: Text to redact · Page 1');
+            expect(onDecide).toHaveBeenLastCalledWith(marks[1], 'proposed');
+        });
+
+        it('changes the reason and the justification, and gives no color', async () => {
+            const { user, annotations } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(
+                within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
+            );
+            expect(screen.queryByRole('radio')).toBeNull();
+            const reason = within(list).getByRole('textbox', { name: 'Reason' });
+            await user.clear(reason);
+            await user.type(reason, 'address');
+            await user.click(screen.getByRole('button', { name: 'Save' }));
+            expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(marks[0], {
+                text: 'A home address',
+                reason: 'address',
+            });
+        });
+
+        it('shows the list that has what is clicked on the page', async () => {
+            const { user } = setupMarks();
+            await user.click(tool('6 annotations'));
+            fireEvent.pointerDown(screen.getByTestId('page-1'), { clientX: 150, clientY: 150 });
+            fireEvent.click(screen.getByTestId('page-1'), { clientX: 150, clientY: 150 });
+            const item = within(marksList()).getByRole('button', { name: 'Area to redact · Page 1' });
+            expect(item.getAttribute('aria-current')).toBe('true');
+            fireEvent.pointerDown(screen.getByTestId('page-2'), { clientX: 150, clientY: 250 });
+            fireEvent.click(screen.getByTestId('page-2'), { clientX: 150, clientY: 250 });
+            expect(screen.getByRole('button', { name: 'Annotations' }).getAttribute('aria-pressed')).toBe('true');
+        });
+
+        it('has only the tools that the user has the right to, and none to decide without it', async () => {
+            const readable = { ...marks[0], redaction: { status: 'proposed' as const } };
+            const { user } = setupMarks({ canAdd: false, items: [readable] });
+            expect(screen.queryByRole('button', { name: 'Rectangle' })).toBeNull();
+            tool('Mark text to redact');
+            await user.click(tool('1 annotation'));
+            await user.click(tool('Redaction'));
+            expect(within(marksList()).queryByRole('button', { name: /^Accept:/ })).toBeNull();
+        });
+    });
 });

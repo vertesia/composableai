@@ -25,7 +25,11 @@ export type PdfAnnotationShape =
     /** Lines that follow each other. */
     | { type: 'polyline'; points: PdfPoint[] }
     /** Drawn freehand. A stroke of one point is a dot. */
-    | { type: 'ink'; strokes: PdfPoint[][] };
+    | { type: 'ink'; strokes: PdfPoint[][] }
+    /** Text to redact, as in a highlight. Like the next one, it is only a mark: it hides and removes nothing. */
+    | { type: 'redact-text'; quads: number[][] }
+    /** A part of a page to redact, or all of it. */
+    | { type: 'redact-area'; rect: PdfRect };
 
 export type PdfAnnotationTool = PdfAnnotationShape['type'] | 'arrow';
 
@@ -41,7 +45,11 @@ export interface PdfAnnotationDrawing {
     mentions?: PdfAnnotationMention[];
     /** Only its author sees it, until they publish it. */
     isDraft?: boolean;
+    /** Of a redaction mark: a short code for why. Its `text` is the justification. */
+    reason?: string;
 }
+
+export type PdfRedactionStatus = 'proposed' | 'accepted' | 'rejected';
 
 /** Someone that a text mentions. */
 export interface PdfAnnotationMention {
@@ -115,6 +123,28 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
     resolvedAt?: string;
     /** Whether the user can reply to it, resolve it and reopen it, where the host has these callbacks. */
     canReply?: boolean;
+    /** Of a redaction mark. */
+    redaction?: {
+        status: PdfRedactionStatus;
+        decidedBy?: string;
+        decidedAt?: string;
+        /** Whether the user can accept or reject it, or take the decision back. */
+        canDecide?: boolean;
+    };
+}
+
+/** What the user can do with redaction marks. They are among the annotations of the document. */
+export interface PdfRedactions {
+    canAdd: boolean;
+    /** Shown with them, such as why they cannot be drawn. */
+    notice?: string;
+    /** The longest reason and justification that the host stores, in characters. */
+    maxReasonLength?: number;
+    maxTextLength?: number;
+    /** Reasons to choose from. Any other one can be written. */
+    reasons?: string[];
+    /** Accepts or rejects a mark, or takes the decision back. */
+    onDecide?: (mark: PdfAnnotation, status: PdfRedactionStatus) => Promise<unknown>;
 }
 
 /**
@@ -125,6 +155,8 @@ export interface PdfAnnotations {
     items: PdfAnnotation[];
     /** Whether the user can add one. */
     canAdd: boolean;
+    /** With it, the user can mark what to redact. */
+    redactions?: PdfRedactions;
     /** The longest text that the host stores, in characters. */
     maxTextLength?: number;
     /** Shown with the annotations, such as why they cannot be drawn. */

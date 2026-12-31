@@ -1,0 +1,331 @@
+import { Button, cn, DeleteModal } from '@vertesia/ui/core';
+import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
+import { Check, LocateFixed, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { UserInfo } from '../../user/index.js';
+import { AnnotationForm, ReasonField } from './AnnotationForm.js';
+import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
+import { isFocusLost, useFocusAfter } from './focus.js';
+import { toolOf } from './geometry.js';
+import type { PdfAnnotation, PdfRedactionStatus } from './types.js';
+import type { AnnotationEditor } from './useAnnotationEditor.js';
+
+interface RedactionListProps {
+    editor: AnnotationEditor;
+    onShowPage: (page: number) => void;
+    currentPage: number;
+    className?: string;
+}
+
+const statusOf = ({ redaction }: PdfAnnotation): PdfRedactionStatus => redaction?.status ?? 'proposed';
+
+/** What someone wants removed from the document, in the order of its pages, to decide on each. */
+export function RedactionList({ editor, onShowPage, currentPage, className }: RedactionListProps) {
+    const { t } = useUITranslation();
+    const { redactions } = editor.annotations ?? {};
+    const listRef = useRef<HTMLElement>(null);
+    const [filter, setFilter] = useState<PdfRedactionStatus>();
+    const [toDelete, setToDelete] = useState<PdfAnnotation>();
+    const deletedId = useRef<string>(undefined);
+    const marks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
+    const countOf = (status: PdfRedactionStatus) => marks.filter((mark) => statusOf(mark) === status).length;
+    // The last one of a status can be decided, or deleted.
+    const shownStatus = filter && countOf(filter) > 0 ? filter : undefined;
+    const isShown = (mark: PdfAnnotation) =>
+        !shownStatus || statusOf(mark) === shownStatus || mark.id === editor.editedId;
+    const shown = marks.filter(isShown);
+    const filters: { status?: PdfRedactionStatus; label: string }[] = [
+        { label: t('pdf.allRedactions', { number: marks.length }) },
+        { status: 'proposed', label: t('pdf.redactionsToDecide', { number: countOf('proposed') }) },
+        { status: 'accepted', label: t('pdf.redactionsAccepted', { number: countOf('accepted') }) },
+        { status: 'rejected', label: t('pdf.redactionsRejected', { number: countOf('rejected') }) },
+    ];
+
+    // The button that opened the dialog is gone with its mark.
+    const idToDelete = toDelete?.id;
+    useEffect(() => {
+        if (!idToDelete) return;
+        return () => {
+            if (deletedId.current === idToDelete) listRef.current?.focus();
+        };
+    }, [idToDelete]);
+    // So is the one that decided it, when the filter leaves it out.
+    const shownIds = shown.map(({ id }) => id).join();
+    const previousIds = useRef(shownIds);
+    useEffect(() => {
+        if (previousIds.current === shownIds) return;
+        previousIds.current = shownIds;
+        if (isFocusLost() && !editor.isWriting && !editor.tool) listRef.current?.focus();
+    }, [shownIds, editor.isWriting, editor.tool]);
+
+    const renderItem = (mark: PdfAnnotation) => (
+        <RedactionItem
+            key={mark.id}
+            editor={editor}
+            mark={mark}
+            onShowPage={onShowPage}
+            onDelete={() => setToDelete(mark)}
+        />
+    );
+    const current = shown.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
+    const earlier = shown.filter(({ isOnEarlierFile }) => isOnEarlierFile);
+    return (
+        <section
+            ref={listRef}
+            tabIndex={-1}
+            aria-label={t('pdf.redactions')}
+            className={cn(
+                'flex flex-col gap-2 overflow-y-auto p-2 text-sm outline-none',
+                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                className,
+            )}
+        >
+            <p className="rounded-md bg-attention p-2 text-attention">{t('pdf.redactionsRemoveNothing')}</p>
+            {redactions?.notice && <p className="text-attention">{redactions.notice}</p>}
+            {redactions?.canAdd && (
+                <>
+                    <ReasonField
+                        label={t('pdf.newRedactionReason')}
+                        value={editor.newReason}
+                        onChange={editor.setNewReason}
+                        maxLength={redactions.maxReasonLength}
+                        choices={redactions.reasons}
+                    />
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        className="h-auto self-start text-start whitespace-normal"
+                        onClick={() => editor.markPage(currentPage)}
+                    >
+                        {t('pdf.redactPage', { pageNumber: currentPage })}
+                    </Button>
+                </>
+            )}
+            {marks.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                    {filters.map(({ status, label }) => (
+                        <Button
+                            key={status ?? 'all'}
+                            variant={shownStatus === status ? 'secondary' : 'outline'}
+                            size="xs"
+                            className="h-auto text-start whitespace-normal"
+                            aria-pressed={shownStatus === status}
+                            aria-disabled={status !== undefined && countOf(status) === 0}
+                            onClick={() => setFilter(status)}
+                        >
+                            {label}
+                        </Button>
+                    ))}
+                </div>
+            ) : (
+                <p className="text-muted">{t('pdf.noRedactions')}</p>
+            )}
+            {current.length > 0 && <ul className="flex flex-col gap-2">{current.map(renderItem)}</ul>}
+            {earlier.length > 0 && (
+                <>
+                    <h3 className="font-medium">{t('pdf.onEarlierFile')}</h3>
+                    <p className="text-xs text-muted">{t('pdf.onEarlierFileHelp')}</p>
+                    <ul className="flex flex-col gap-2">{earlier.map(renderItem)}</ul>
+                </>
+            )}
+            <DeleteModal
+                idToDelete={idToDelete}
+                title={t('pdf.deleteRedaction')}
+                content={t('pdf.deleteRedactionConfirm')}
+                // The dialog of another one may have been opened before this one was deleted. It only closes.
+                setIdToDelete={() => setToDelete((current) => (current === toDelete ? undefined : current))}
+                deleteApi={async (id) => {
+                    if (!toDelete) return;
+                    await editor.remove(toDelete);
+                    deletedId.current = id;
+                }}
+            />
+        </section>
+    );
+}
+
+interface RedactionItemProps {
+    editor: AnnotationEditor;
+    mark: PdfAnnotation;
+    onShowPage: (page: number) => void;
+    onDelete: () => void;
+}
+
+function RedactionItem({ editor, mark, onShowPage, onDelete }: RedactionItemProps) {
+    const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
+    const { id, page, shape, text, reason, author, updatedAt, isOnEarlierFile, canEdit, canDelete, redaction } = mark;
+    const status = statusOf(mark);
+    const isSelected = editor.selectedId === id;
+    const isEdited = editor.editedId === id;
+    const itemRef = useRef<HTMLLIElement>(null);
+    const editRef = useRef<HTMLButtonElement>(null);
+    const placeRef = useRef<HTMLButtonElement>(null);
+    const [isDeciding, setIsDeciding] = useState(false);
+    // Chosen on its page: the item may be out of view in the list.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
+    useEffect(() => {
+        if (isSelected) itemRef.current?.scrollIntoView({ block: 'nearest' });
+    }, [isSelected, editor.revealCount]);
+    useFocusAfter(isEdited, editRef);
+    // The surface on the page had the focus.
+    const isMoved = editor.moving?.id === id;
+    useEffect(() => {
+        if (!isMoved) return;
+        return () => {
+            if (isFocusLost()) (placeRef.current ?? editRef.current)?.focus();
+        };
+    }, [isMoved]);
+
+    const name = useAnnotationName()(mark);
+    const label = (action: string) => `${action}: ${name}`;
+    const canShow = !isOnEarlierFile && shape.type !== 'other';
+    const goTo = () => {
+        editor.reveal(mark);
+        onShowPage(page);
+    };
+    // What is being written on it could not be saved once it is decided.
+    const isHeldBack = isDeciding || isEdited || editor.isMoving;
+    const statuses = {
+        proposed: { text: t('pdf.toDecide'), className: 'text-attention' },
+        accepted: { text: t('pdf.accepted'), className: 'text-success' },
+        rejected: { text: t('pdf.rejected'), className: 'text-muted' },
+    };
+    const decisions: { status: PdfRedactionStatus; text: string; Icon: typeof Check }[] =
+        status === 'proposed'
+            ? [
+                  { status: 'accepted', text: t('pdf.accept'), Icon: Check },
+                  { status: 'rejected', text: t('pdf.reject'), Icon: X },
+              ]
+            : [{ status: 'proposed', text: t('pdf.takeBack'), Icon: RotateCcw }];
+    return (
+        <li
+            ref={itemRef}
+            className={cn(
+                'group/item flex flex-col gap-1 rounded-md border p-2',
+                isSelected ? 'border-info' : 'border-border',
+            )}
+        >
+            <div className="flex items-center gap-1">
+                {canShow ? (
+                    <Button
+                        variant="unstyled"
+                        size="none"
+                        className="min-h-6 min-w-0 flex-1 justify-start whitespace-normal text-start wrap-break-word"
+                        aria-current={isSelected || undefined}
+                        onClick={goTo}
+                    >
+                        {name}
+                    </Button>
+                ) : (
+                    <span className="min-w-0 flex-1 font-medium wrap-break-word">{name}</span>
+                )}
+                <div className={actionsClass(isSelected || isEdited)}>
+                    {canShow && (
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            title={t('pdf.goToRedaction')}
+                            aria-label={label(t('pdf.goToRedaction'))}
+                            onClick={goTo}
+                        >
+                            <LocateFixed />
+                        </Button>
+                    )}
+                    {canEdit && (
+                        <Button
+                            ref={editRef}
+                            variant="ghost"
+                            size="xs"
+                            title={t('pdf.editRedaction')}
+                            aria-label={label(t('pdf.editRedaction'))}
+                            // One text at a time: another one that is being written would be lost.
+                            isDisabled={editor.isUnsaved && !isEdited}
+                            onClick={() => editor.startEdit(mark)}
+                        >
+                            <Pencil />
+                        </Button>
+                    )}
+                    {canDelete && (
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            title={t('pdf.deleteRedaction')}
+                            aria-label={label(t('pdf.deleteRedaction'))}
+                            onClick={onDelete}
+                        >
+                            <Trash2 className="text-muted" />
+                        </Button>
+                    )}
+                </div>
+            </div>
+            <Byline author={author} time={updatedAt} />
+            {isEdited ? (
+                <AnnotationForm
+                    shape={shape}
+                    label={t('pdf.justification')}
+                    text={text ?? ''}
+                    isRequired={false}
+                    reason={{
+                        text: reason ?? '',
+                        maxLength: editor.annotations?.redactions?.maxReasonLength,
+                        choices: editor.annotations?.redactions?.reasons,
+                    }}
+                    maxLength={editor.annotations?.redactions?.maxTextLength}
+                    onUnsavedChange={editor.setIsUnsaved}
+                    onSave={async ({ text, reason }) => {
+                        if (await editor.change(mark, { text, reason })) editor.endEdit(id);
+                    }}
+                    onCancel={() => editor.endEdit(id)}
+                    placeLabel={label(t('pdf.changePlace'))}
+                    placeRef={placeRef}
+                    onChangePlace={
+                        canShow
+                            ? () => {
+                                  onShowPage(page);
+                                  editor.start(toolOf(shape), mark);
+                              }
+                            : undefined
+                    }
+                />
+            ) : (
+                <>
+                    {reason && (
+                        <p dir="auto" className="font-medium wrap-break-word">
+                            {reason}
+                        </p>
+                    )}
+                    {text && <CommentText text={text} />}
+                </>
+            )}
+            <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
+                <span className={statuses[status].className}>{statuses[status].text}</span>
+                {redaction?.decidedBy && <UserInfo userRef={redaction.decidedBy} showTitle size="sm" />}
+                {redaction?.decidedAt && <span>{formatDateTime(redaction.decidedAt, SHORT_DATE)}</span>}
+            </div>
+            {redaction?.canDecide && editor.annotations?.redactions?.onDecide && (
+                <div className="-ms-1.5 flex flex-wrap gap-1">
+                    {decisions.map(({ status: next, text, Icon }, index) => (
+                        <Button
+                            // The first one stays the same button, and keeps the focus.
+                            key={index}
+                            variant="ghost"
+                            size="xs"
+                            aria-label={label(text)}
+                            aria-disabled={isHeldBack}
+                            onClick={async () => {
+                                if (isHeldBack) return;
+                                setIsDeciding(true);
+                                await editor.decide(mark, next);
+                                setIsDeciding(false);
+                            }}
+                        >
+                            <Icon />
+                            {text}
+                        </Button>
+                    ))}
+                </div>
+            )}
+        </li>
+    );
+}
