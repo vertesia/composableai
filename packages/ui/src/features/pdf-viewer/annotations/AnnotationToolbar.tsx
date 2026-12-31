@@ -23,7 +23,7 @@ import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 /** The tools that draw on the pages, beside them, and how to use the one that is on. */
 export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
     const { t } = useUITranslation();
-    const { annotations, tool, moving, isWriting } = editor;
+    const { annotations, tool, moving, isUnsaved } = editor;
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
         { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.highlightHelp'), Icon: Highlighter },
         { type: 'square', label: t('pdf.rectangle'), help: t('pdf.rectangleHelp'), Icon: Square },
@@ -78,7 +78,7 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
                             tooltipPlacement="right"
                             aria-pressed={tool === type}
                             // One text at a time: the one that is being written would be lost.
-                            isDisabled={isTextTool(type) && isWriting}
+                            isDisabled={isTextTool(type) && isUnsaved}
                             // The text that is selected stays selected.
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => editor.toggleTool(type)}

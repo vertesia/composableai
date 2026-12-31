@@ -604,7 +604,7 @@ describe('the annotations of a PDF', () => {
         fireEvent.click(surface(1), { clientX: 150, clientY: 100 });
         await user.type(await screen.findByRole('textbox', { name: /^Text of the annotation/ }), 'me@example.com ');
         expect(screen.queryByText(hint)).toBeNull();
-        await user.keyboard('@');
+        await user.keyboard('(@');
         expect(screen.getByText(hint)).toBeTruthy();
         await user.click(screen.getByRole('button', { name: 'Approved' }));
         expect(screen.queryByText(hint)).toBeNull();
@@ -783,13 +783,31 @@ describe('the annotations of a PDF', () => {
         await user.click(tool('Note'));
         const field = await edit(user, list);
         expect(screen.queryByRole('application')).toBeNull();
+        await user.keyboard('?');
         expect(tool('Note')).toHaveProperty('disabled', true);
-        await user.keyboard('{Escape}');
-        expect(field.isConnected).toBe(false);
+        await user.keyboard('{Backspace}');
+        // Without a change, there is nothing to lose.
         await user.click(tool('Note'));
+        expect(field.isConnected).toBe(false);
         fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
         await screen.findByRole('textbox', { name: 'Add a comment' });
+        await user.click(screen.getByRole('radio', { name: 'Blue' }));
         expect(tool('Note')).toHaveProperty('disabled', true);
+    });
+
+    it('edits another annotation at once, unless something would be lost', async () => {
+        const { user } = setup();
+        const list = await openList(user);
+        const field = await edit(user, list);
+        const other = within(list).getByRole('button', { name: 'Edit the annotation: Note · Page 1' });
+        await user.click(other);
+        expect(field.isConnected).toBe(false);
+        expect(document.activeElement).toBe(within(list).getByRole('textbox'));
+        await edit(user, list);
+        await user.keyboard('?');
+        expect(other).toHaveProperty('disabled', true);
+        await user.keyboard('{Escape}');
+        expect(other).toHaveProperty('disabled', false);
     });
 
     it('takes the focus to the page only when a tool starts', async () => {
@@ -937,10 +955,16 @@ describe('the annotations of a PDF', () => {
 
         await press(user, 'Reply');
         expect(annotations.onEditingChange).toHaveBeenLastCalledWith(true);
-        expect(tool('Note')).toHaveProperty('disabled', true);
-        expect(action('Edit the reply 2')).toHaveProperty('disabled', true);
+        // Nothing is written yet: another form takes its place.
+        await press(user, 'Edit the reply 2');
+        expect(within(list).getByRole<HTMLTextAreaElement>('textbox').value).toBe('Thanks');
+        await user.keyboard('{Escape}');
+        await press(user, 'Reply');
+        expect(within(list).getByRole<HTMLTextAreaElement>('textbox').value).toBe('');
         expect(screen.queryByRole('radio')).toBeNull();
         await user.keyboard('  ');
+        expect(tool('Note')).toHaveProperty('disabled', true);
+        expect(action('Edit the reply 2')).toHaveProperty('disabled', true);
         expect(tool('Save')).toHaveProperty('disabled', true);
         await user.keyboard('Agreed');
         await user.click(tool('Save'));
@@ -1131,6 +1155,19 @@ describe('the annotations of a PDF', () => {
         expect(field().value).toBe('@b @xy');
         await user.keyboard('{Escape}');
         expect(screen.queryByRole('textbox', { name: 'Write a reply' })).toBeNull();
+    });
+
+    it('keeps a person who is chosen for a name that was there before', async () => {
+        const named = replies.map((reply) => ({ ...reply, text: '@Bob' }));
+        const { user } = setupReplies({ onFindPeople: async () => [bob], items: talked({ replies: named }) });
+        await openList(user);
+        await press(user, 'Edit the reply 2');
+        expect(tool('Note')).toHaveProperty('disabled', false);
+        await user.keyboard('{Backspace}');
+        await waitFor(() => expect(options()).toEqual(['Bob']));
+        await user.keyboard('{Enter}{Backspace}');
+        expect(field()).toHaveProperty('value', '@Bob');
+        expect(tool('Note')).toHaveProperty('disabled', true);
     });
 
     it('offers the people again when the user comes back to an unfinished name', async () => {

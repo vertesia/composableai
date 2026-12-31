@@ -1,13 +1,13 @@
 import { Button, cn, DeleteModal, Input, Textarea } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { Check, LocateFixed, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
 import { MentionTextarea } from './MentionTextarea.js';
-import { mentionsIn, textParts } from './mentions.js';
+import { hasMentionStart, mentionsIn, textParts } from './mentions.js';
 import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotationReply, PdfAnnotations } from './types.js';
 import {
     ANNOTATION_COLORS,
@@ -161,6 +161,7 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
                         color={draft.color}
                         maxLength={annotations?.maxTextLength}
                         onFindPeople={annotations?.onFindPeople}
+                        onUnsavedChange={editor.setIsUnsaved}
                         onSave={editor.finishDraft}
                         onCancel={() => void editor.finishDraft()}
                     />
@@ -307,7 +308,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                             title={t('pdf.editAnnotation')}
                             aria-label={label(t('pdf.editAnnotation'))}
                             // One text at a time: another one that is being written would be lost.
-                            isDisabled={editor.isWriting && !isEdited}
+                            isDisabled={editor.isUnsaved && !isEdited}
                             onClick={() => editor.startEdit(id)}
                         >
                             <Pencil />
@@ -340,6 +341,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     color={color}
                     maxLength={editor.annotations?.maxTextLength}
                     onFindPeople={editor.annotations?.onFindPeople}
+                    onUnsavedChange={editor.setIsUnsaved}
                     onSave={async (changes) => {
                         const isSaved = await editor.change(annotation, changes);
                         if (isSaved) editor.endEdit(id);
@@ -383,6 +385,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     isRequired
                     maxLength={editor.annotations?.maxTextLength}
                     onFindPeople={editor.annotations?.onFindPeople}
+                    onUnsavedChange={editor.setIsUnsaved}
                     onSave={async (written) => {
                         if (await editor.saveReply(annotation, written)) editor.endReply(id);
                     }}
@@ -405,7 +408,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                             variant="ghost"
                             size="xs"
                             aria-label={label(t('pdf.reply'))}
-                            isDisabled={editor.isWriting}
+                            isDisabled={editor.isUnsaved}
                             onClick={() => editor.startReply(id)}
                         >
                             {t('pdf.reply')}
@@ -467,7 +470,7 @@ function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProp
                             size="xs"
                             title={t('pdf.editReply')}
                             aria-label={label(t('pdf.editReply'))}
-                            isDisabled={editor.isWriting && !isWritten}
+                            isDisabled={editor.isUnsaved && !isWritten}
                             onClick={() => editor.startReply(annotation.id, reply)}
                         >
                             <Pencil />
@@ -494,6 +497,7 @@ function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProp
                     isRequired
                     maxLength={editor.annotations?.maxTextLength}
                     onFindPeople={editor.annotations?.onFindPeople}
+                    onUnsavedChange={editor.setIsUnsaved}
                     onSave={async (changes) => {
                         if (await editor.saveReply(annotation, changes, reply))
                             editor.endReply(annotation.id, reply.id);
@@ -518,6 +522,8 @@ interface AnnotationFormProps {
     color?: string;
     maxLength?: number;
     onFindPeople?: PdfAnnotations['onFindPeople'];
+    /** Told whether it has something to save, and that it has not once it closes. */
+    onUnsavedChange: (isUnsaved: boolean) => void;
     onSave: (changes: WrittenText) => Promise<unknown>;
     onCancel: () => void;
     /** Starts to draw the annotation at another place, for those that are on a page. */
@@ -538,6 +544,7 @@ function AnnotationForm({
     color: savedColor,
     maxLength,
     onFindPeople,
+    onUnsavedChange,
     onSave,
     onCancel,
     onChangePlace,
@@ -551,8 +558,22 @@ function AnnotationForm({
     const [color, setColor] = useState(savedColor);
     const [isSaving, setIsSaving] = useState(false);
     /** What the user started from: someone else can save another text or color meanwhile. */
-    const [opened] = useState({ text: savedText, color: savedColor });
+    const [opened] = useState({ text: savedText, color: savedColor, mentions: savedMentions });
     const isChanged = !isSaving && (savedText !== opened.text || savedColor !== opened.color);
+    /** Who is told: a person can be chosen for a name that was there before. */
+    const usersOf = (written: string, chosen: readonly PdfAnnotationMention[] = []) =>
+        mentionsIn(written, chosen)
+            .map(({ user }) => user)
+            .join();
+    const hasChanges =
+        text !== opened.text ||
+        color !== opened.color ||
+        usersOf(text, mentions) !== usersOf(opened.text, opened.mentions);
+    const isUnsaved = isSaving || hasChanges;
+    useLayoutEffect(() => {
+        onUnsavedChange(isUnsaved);
+        return () => onUnsavedChange(false);
+    }, [isUnsaved, onUnsavedChange]);
     const formRef = useRef<HTMLFormElement>(null);
     const name = useId();
     const stamps = [
@@ -638,7 +659,7 @@ function AnnotationForm({
             ) : (
                 <Textarea {...field} data-field rows={2} onChange={(event) => setText(event.target.value)} />
             )}
-            {isStamp && onFindPeople && /(^|\s)@/.test(text) && (
+            {isStamp && onFindPeople && hasMentionStart(text) && (
                 <p role="status" className="text-sm text-muted">
                     {t('pdf.stampMention')}
                 </p>
@@ -685,7 +706,7 @@ function AnnotationForm({
                         isDisabled={isSaving}
                         onClick={() => {
                             // What is written stays.
-                            if (text === opened.text && color === opened.color) onCancel();
+                            if (!hasChanges) onCancel();
                             onChangePlace();
                         }}
                     >

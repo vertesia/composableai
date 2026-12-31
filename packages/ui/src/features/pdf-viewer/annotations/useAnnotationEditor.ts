@@ -141,6 +141,8 @@ export function useAnnotationEditor(
     const [selectedId, setSelectedId] = useState<string>();
     const [editedId, setEditedId] = useState<string>();
     const [writtenReply, setWrittenReply] = useState<WrittenReply>();
+    /** Whether the open form has something that is not saved: no other one can replace it then. */
+    const [isUnsaved, setIsUnsaved] = useState(false);
     const [isListOpen, setIsListOpen] = useState(false);
     const [showsResolved, setShowsResolved] = useState(false);
     /** Read out by screen readers, also when it is the same text again. */
@@ -228,8 +230,16 @@ export function useAnnotationEditor(
         setSketch(undefined);
     }, []);
 
+    /** Closes the form that is open. It has no changes: see `isUnsaved`. */
+    const closeForm = () => {
+        setDraft(undefined);
+        setEditedId(undefined);
+        setWrittenReply(undefined);
+    };
+
     const start = (next: PdfAnnotationTool, annotation?: PdfAnnotation) => {
         finish();
+        if (isTextTool(next) && !annotation) closeForm();
         // The current page can be the next one, still below the view.
         toFocus.current = annotation?.page ?? mostVisible(pages.current, scrollRef.current);
         setTool(next);
@@ -462,6 +472,7 @@ export function useAnnotationEditor(
 
     /** One text is written at a time: not a new note too. */
     const startWriting = () => {
+        closeForm();
         if (isTextTool(tool) && !moving) stop();
         // Nor does a page that is still to be drawn take the focus from it.
         toFocus.current = undefined;
@@ -502,8 +513,11 @@ export function useAnnotationEditor(
         selectedId,
         editedId,
         isListOpen,
-        /** Whether a text is being written: closing the list must not lose it. */
+        /** Whether the form of a text is open. */
         isWriting,
+        // Not once the form is closed: the button that opened it gets the focus back.
+        isUnsaved: isWriting && isUnsaved,
+        setIsUnsaved,
         message,
         pages,
         geometries,

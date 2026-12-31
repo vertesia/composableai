@@ -51,6 +51,9 @@ export interface MentionQuery {
     text: string;
 }
 
+/** Whether an `@` in the text looks like the start of a mention, and not like an email address. */
+export const hasMentionStart = (text: string) => new RegExp(`${BEFORE}@`, 'u').test(text);
+
 /** The name that is being written at `caret`, if there is one: what follows an `@` at the start of a word. */
 export function mentionQueryAt(
     text: string,
