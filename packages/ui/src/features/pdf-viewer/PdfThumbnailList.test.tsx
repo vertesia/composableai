@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { notifyResize, ResizeObserverStub } from '../../__tests__/resizeObserver.js';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 
 /** Pages of 200 by 100 points as the file displays them. The first one has a rotation of 90 in the file. */
@@ -9,6 +10,29 @@ let answerOtherPages: () => void;
 /** Width and height of a page, for a test that needs others. */
 let sizeOfPage: (page: number) => [number, number] = () => [200, 100];
 const drawn = new Map<number, number | undefined>();
+/** Ends the drawing of the first page, for each width it was asked at. */
+const finishDrawing = new Map<number, () => void>();
+const failDrawing = new Map<number, () => void>();
+let containerWidth = 336;
+let changePixelRatio: () => void;
+/** Whether the pages are in view when they are first observed. If not, they are near it. */
+let isInView = true;
+let notifyIntersection: { isNear: boolean; notify: (isIntersecting: boolean) => void }[] = [];
+/** Tells that the pages are near the view or not, or in it or not. */
+function movePages(place: 'near' | 'in view', isThere: boolean) {
+    act(() => {
+        for (const { isNear, notify } of notifyIntersection) if (isNear === (place === 'near')) notify(isThere);
+    });
+}
+
+interface PageProps {
+    pageNumber: number;
+    rotate?: number;
+    width?: number;
+    devicePixelRatio?: number;
+    onRenderSuccess: () => void;
+    onRenderError: () => void;
+}
 
 vi.mock('./lazyReactPdf', () => ({
     Document: ({ children, onLoadSuccess }: { children: ReactNode; onLoadSuccess: (pdf: unknown) => void }) => {
@@ -28,9 +52,18 @@ vi.mock('./lazyReactPdf', () => ({
         }, []);
         return children;
     },
-    Page: ({ pageNumber, rotate }: { pageNumber: number; rotate?: number }) => {
+    Page: ({ pageNumber, rotate, width, devicePixelRatio, onRenderSuccess, onRenderError }: PageProps) => {
         drawn.set(pageNumber, rotate);
-        return <canvas />;
+        if (pageNumber === 1 && width) {
+            finishDrawing.set(width, onRenderSuccess);
+            failDrawing.set(width, onRenderError);
+        }
+        return (
+            <>
+                <canvas data-testid={`page-${pageNumber}-${width}`} data-pixel-ratio={devicePixelRatio} />
+                <span>Text of page {pageNumber}</span>
+            </>
+        );
     },
 }));
 
@@ -38,22 +71,32 @@ import { PdfPageSlider } from './PdfPageSlider';
 
 beforeEach(() => {
     drawn.clear();
+    finishDrawing.clear();
+    failDrawing.clear();
+    containerWidth = 336;
+    notifyIntersection = [];
+    isInView = true;
     // 336 minus 36 of padding: pages are 300 wide.
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 336);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => containerWidth);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => 600);
-    vi.stubGlobal(
-        'ResizeObserver',
-        class {
-            observe() {}
-            disconnect() {}
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    vi.stubGlobal('matchMedia', () => ({
+        addEventListener: (_type: string, listener: () => void) => {
+            changePixelRatio = listener;
         },
-    );
+        removeEventListener: () => {},
+    }));
     vi.stubGlobal(
         'IntersectionObserver',
         class {
-            constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+            constructor(
+                private callback: (entries: { isIntersecting: boolean }[]) => void,
+                private options: IntersectionObserverInit,
+            ) {}
             observe() {
-                this.callback([{ isIntersecting: true }]);
+                const isNear = this.options.rootMargin !== undefined;
+                notifyIntersection.push({ isNear, notify: (isIntersecting) => this.callback([{ isIntersecting }]) });
+                this.callback([{ isIntersecting: isNear || isInView }]);
             }
             disconnect() {}
         },
@@ -64,6 +107,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     sizeOfPage = () => [200, 100];
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
 });
@@ -194,18 +238,8 @@ it('keeps a clicked page in its place when the pages above it are measured', asy
 
 it('keeps a clicked page in view after a jump that the end of the document stopped', async () => {
     let width = 336;
-    let resize = () => {};
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => width);
-    vi.stubGlobal(
-        'ResizeObserver',
-        class {
-            constructor(callback: () => void) {
-                resize = callback;
-            }
-            observe() {}
-            disconnect() {}
-        },
-    );
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     // The view stops 600 above the end: 40 pages of 184, then of 334.
     let end = PAGES * 184;
     Element.prototype.scrollTo = function (this: Element, options: ScrollToOptions) {
@@ -221,7 +255,7 @@ it('keeps a clicked page in view after a jump that the end of the document stopp
     width = 636;
     end = PAGES * 334;
     act(() => {
-        resize();
+        notifyResize();
         vi.advanceTimersByTime(150);
     });
     vi.useRealTimers();
@@ -326,4 +360,192 @@ it('turns the box of an overlay with its page', async () => {
         [0, 600],
         [0, 0],
     ]);
+});
+
+/** The first page at a width: how much it is stretched, and whether it is seen. */
+function firstPage(width: number) {
+    const parent = screen.queryByTestId(`page-1-${width}`)?.parentElement;
+    return parent && { transform: parent.style.transform, isSeen: !parent.className.includes('invisible') };
+}
+function resizeTo(width: number) {
+    containerWidth = width + 36;
+    act(notifyResize);
+}
+
+it('keeps the page that is drawn in view, stretched, until it is drawn at the new width', async () => {
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    const canvas = screen.getByTestId('page-1-300');
+    vi.useFakeTimers();
+
+    resizeTo(450);
+    resizeTo(600);
+    expect(firstPage(300)).toEqual({ transform: 'scale(2)', isSeen: true });
+    expect(firstPage(600)).toBeUndefined();
+
+    // Not drawn at the width in between.
+    act(() => vi.advanceTimersByTime(200));
+    expect(finishDrawing.has(450)).toBe(false);
+    expect(screen.getByTestId('page-1-300')).toBe(canvas);
+    expect(firstPage(300)?.isSeen).toBe(true);
+    expect(firstPage(600)).toEqual({ transform: '', isSeen: false });
+
+    const newCanvas = screen.getByTestId('page-1-600');
+    act(() => finishDrawing.get(600)?.());
+    expect(firstPage(300)).toBeUndefined();
+    expect(firstPage(600)).toEqual({ transform: '', isSeen: true });
+    expect(screen.getByTestId('page-1-600')).toBe(newCanvas);
+});
+
+it('draws a page far from the view at the new width only once it comes near', async () => {
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    vi.useFakeTimers();
+    movePages('near', false);
+    resizeTo(600);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(firstPage(600)).toBeUndefined();
+
+    movePages('near', true);
+    act(() => vi.advanceTimersByTime(200));
+    expect(firstPage(600)).toBeDefined();
+});
+
+it('draws the pages in view before the pages around them', async () => {
+    isInView = false;
+    vi.useFakeTimers();
+    await renderSlider();
+    expect(drawn.size).toBe(0);
+    act(() => vi.advanceTimersByTime(300));
+    expect(drawn.has(1)).toBe(true);
+});
+
+it('draws a page as soon as it comes into view, also when it was about to be drawn ahead', async () => {
+    isInView = false;
+    vi.useFakeTimers();
+    await renderSlider();
+    act(() => vi.advanceTimersByTime(100));
+    expect(drawn.size).toBe(0);
+    movePages('in view', true);
+    expect(drawn.has(1)).toBe(true);
+});
+
+it('drops the drawing for a width that the page does not have any more', async () => {
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    vi.useFakeTimers();
+    resizeTo(600);
+    act(() => vi.advanceTimersByTime(200));
+    expect(firstPage(600)).toBeDefined();
+    resizeTo(300);
+    expect(firstPage(600)).toBeUndefined();
+    expect(firstPage(300)).toEqual({ transform: '', isSeen: true });
+});
+
+it('keeps the page in view when it cannot be drawn at the new width', async () => {
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    vi.useFakeTimers();
+    resizeTo(600);
+    act(() => vi.advanceTimersByTime(200));
+    act(() => failDrawing.get(600)?.());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(firstPage(600)).toBeUndefined();
+    expect(firstPage(300)).toEqual({ transform: 'scale(2)', isSeen: true });
+    // It is tried again at another width.
+    resizeTo(450);
+    act(() => vi.advanceTimersByTime(200));
+    expect(firstPage(450)).toBeDefined();
+});
+
+it('keeps the page in view when the zoom of the browser changes', async () => {
+    vi.stubGlobal('devicePixelRatio', 1);
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    const canvas = screen.getByTestId('page-1-300');
+    vi.useFakeTimers();
+    // The browser has the same room for the page in more pixels.
+    vi.stubGlobal('devicePixelRatio', 2);
+    resizeTo(150);
+    act(() => vi.advanceTimersByTime(200));
+    expect(canvas.dataset.pixelRatio).toBe('1');
+    expect(firstPage(300)?.isSeen).toBe(true);
+    expect(screen.getByTestId('page-1-150').dataset.pixelRatio).toBe('2');
+});
+
+it('does not replace a page while the user selects its text', async () => {
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    const text = screen.getByText('Text of page 1');
+    vi.useFakeTimers();
+    resizeTo(600);
+    act(() => vi.advanceTimersByTime(200));
+    fireEvent.pointerDown(text);
+    act(() => finishDrawing.get(600)?.());
+    expect(firstPage(300)?.isSeen).toBe(true);
+    window.getSelection()?.selectAllChildren(text);
+    fireEvent.pointerUp(text);
+    expect(firstPage(300)?.isSeen).toBe(true);
+
+    window.getSelection()?.removeAllRanges();
+    act(() => void document.dispatchEvent(new Event('selectionchange')));
+    expect(firstPage(300)).toBeUndefined();
+    expect(firstPage(600)?.isSeen).toBe(true);
+});
+
+it('turns a page far from the view only once it comes near', async () => {
+    await renderSlider();
+    movePages('near', false);
+    drawn.clear();
+    rotatePages();
+    expect(drawn.size).toBe(0);
+    movePages('near', true);
+    expect(drawn.get(1)).toBe(180);
+});
+
+it('has all the pages that are drawn ahead, however small they are', async () => {
+    // 15 high at a width of 300, and 34 around it: 13 pages in the height of the view.
+    sizeOfPage = () => [2000, 100];
+    const { container } = await renderSlider();
+    expect(drawnHeights(container).pages.length).toBeGreaterThanOrEqual(24);
+});
+
+it('draws the page again when the zoom of the browser leaves its width as it was', async () => {
+    vi.stubGlobal('devicePixelRatio', 1);
+    await renderSlider();
+    act(() => finishDrawing.get(300)?.());
+    vi.useFakeTimers();
+    vi.stubGlobal('devicePixelRatio', 2);
+    act(changePixelRatio);
+    act(() => vi.advanceTimersByTime(200));
+    const ratios = screen.getAllByTestId('page-1-300').map((canvas) => canvas.dataset.pixelRatio);
+    expect(ratios).toEqual(['1', '2']);
+    act(() => finishDrawing.get(300)?.());
+    expect(screen.getByTestId('page-1-300').dataset.pixelRatio).toBe('2');
+});
+
+it('has the pages that come into a view that gets higher', async () => {
+    let height = 100;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => height);
+    const { container } = await renderSlider();
+    const count = drawnHeights(container).pages.length;
+    height = 2000;
+    act(notifyResize);
+    expect(drawnHeights(container).pages.length).toBeGreaterThan(count);
+});
+
+it('keeps the pages of a view that is hidden for a moment', async () => {
+    let height = 100;
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => height);
+    const { container } = await renderSlider();
+    const list = container.querySelector('.overflow-y-auto') as HTMLElement;
+    list.scrollTop = 5000;
+    fireEvent.scroll(list);
+    const inView = () => [...container.querySelectorAll<HTMLElement>('[data-page-index]')].map((page) => page.dataset);
+    const before = inView().map(({ pageIndex }) => pageIndex);
+    expect(before).not.toContain('0');
+    height = 0;
+    list.scrollTop = 0;
+    act(notifyResize);
+    expect(inView().map(({ pageIndex }) => pageIndex)).toEqual(before);
 });

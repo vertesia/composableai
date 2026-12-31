@@ -22,7 +22,14 @@ function ResizablePanelGroup({ className, direction = 'horizontal', orientation,
             data-slot="resizable-panel-group"
             data-panel-group-direction={resolvedOrientation}
             orientation={resolvedOrientation}
-            className={cn('flex h-full w-full data-[panel-group-direction=vertical]:flex-col', className)}
+            className={cn(
+                'flex h-full w-full data-[panel-group-direction=vertical]:flex-col',
+                // The library allows one direction of scroll to a finger here, which also stops the zoom with two.
+                resolvedOrientation === 'horizontal'
+                    ? '[touch-action:pan-y_pinch-zoom]! [&>[data-panel]>div]:[touch-action:pan-y_pinch-zoom]!'
+                    : '[touch-action:pan-x_pinch-zoom]! [&>[data-panel]>div]:[touch-action:pan-x_pinch-zoom]!',
+                className,
+            )}
             {...props}
         />
     );
