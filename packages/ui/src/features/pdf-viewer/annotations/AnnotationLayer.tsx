@@ -363,8 +363,8 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
     const { shape } = annotation;
     const [dragged, setDragged] = useState<PdfAnnotationShape>();
     /**
-     * `annotation` is the one that the user took: someone else can change it before the user lets go. `shape` is the last
-     * place: a quick drag ends before `dragged` is rendered.
+     * `annotation` is the one that the user took: see `movedOf`. `shape` is the last place: a quick drag ends before
+     * `dragged` is rendered.
      */
     const drag = useRef<{
         pointerId: number;
@@ -373,13 +373,20 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         handle?: ShapeHandle;
         shape?: PdfAnnotationShape;
     }>(undefined);
+    /**
+     * What is moved, which someone else can change before the user lets go. Of a redaction mark, the host refuses a change
+     * that starts from an older one. Another annotation moves as it is now.
+     */
+    const movedOf = (taken: DrawnAnnotation) => (taken.redaction ? taken : annotation);
     const moveTo = (event: PointerEvent): PdfAnnotationShape | undefined => {
         if (!drag.current) return undefined;
         const { annotation: taken, from, handle, shape: last } = drag.current;
         const to = pointOf(event);
         const isClick = !last && Math.hypot(to[0] - from[0], to[1] - from[1]) <= MAX_CLICK_DISTANCE * unit;
         if (isClick) return undefined;
-        const next = handle ? handle.dragTo(to) : moveShape(taken.shape, [to[0] - from[0], to[1] - from[1]], turned);
+        const next = handle
+            ? handle.dragTo(to)
+            : moveShape(movedOf(taken).shape, [to[0] - from[0], to[1] - from[1]], turned);
         // Too small: the last place that was not.
         if (next) drag.current.shape = next;
         return drag.current.shape;
@@ -412,7 +419,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
             const { annotation: taken } = drag.current;
             drag.current = undefined;
             setDragged(undefined);
-            if (place) void editor.change(taken, { shape: place });
+            if (place) void editor.change(movedOf(taken), { shape: place });
         },
         onPointerCancel: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId !== event.pointerId) return;

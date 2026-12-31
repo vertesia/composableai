@@ -1593,6 +1593,37 @@ describe('the annotations of a PDF', () => {
             expect(vi.mocked(annotations.onChange).mock.calls[0][0]).toBe(marks[0]);
         });
 
+        it('moves an annotation as it is when the user lets go', async () => {
+            const square = (right: number): PdfAnnotation => ({
+                id: 'mine',
+                page: 1,
+                shape: { type: 'square', rect: [50, 250, right, 300] },
+                canEdit: true,
+            });
+            const { user, annotations, show, view } = setup({ items: [square(150)] });
+            await user.click(screen.getByRole('button', { name: '1 annotation' }));
+            fireEvent.click(tool('Rectangle · Page 1'));
+            const mover = view.container.querySelector('[data-drag="move"]');
+            if (!mover) throw new Error('It cannot be moved');
+            fireEvent.pointerDown(mover, { button: 0, pointerId: 1, clientX: 60, clientY: 100 });
+            fireEvent.pointerMove(mover, { pointerId: 1, clientX: 70, clientY: 100 });
+            // Someone else makes it wider.
+            const wider = square(200);
+            show({ ...annotations, items: [wider] });
+            fireEvent.pointerUp(mover, { pointerId: 1, clientX: 70, clientY: 100 });
+            expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(wider, {
+                shape: { type: 'square', rect: [60, 250, 210, 300] },
+            });
+        });
+
+        it('marks a page once while the key is held down', async () => {
+            const { user, annotations } = setupMarks({ onCreate: vi.fn(() => new Promise<string>(() => {})) });
+            const list = await openMarks(user);
+            within(list).getByRole('button', { name: 'Mark all of page 1' }).focus();
+            await user.keyboard('{Enter>4/}');
+            expect(annotations.onCreate).toHaveBeenCalledOnce();
+        });
+
         it('has no file to save when there are only marks', () => {
             setupMarks({ items: marks, canAdd: false, onExport: async () => {} });
             fireEvent.click(tool('2 annotations'));
