@@ -17,11 +17,10 @@ import { isFocusLost } from './focus.js';
 import type { PdfAnnotationTool } from './types.js';
 import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 
-/** The tools that draw on the pages, how to use the one that is on, and the button of the list. */
+/** The tools that draw on the pages, beside them, and how to use the one that is on. */
 export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
     const { t } = useUITranslation();
-    const { annotations, tool, moving, isWriting, isListOpen, setIsListOpen } = editor;
-    const count = editor.shown.length;
+    const { annotations, tool, moving, isWriting } = editor;
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
         { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.highlightHelp'), Icon: Highlighter },
         { type: 'square', label: t('pdf.rectangle'), help: t('pdf.rectangleHelp'), Icon: Square },
@@ -51,47 +50,65 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
     }, [tool, moving]);
 
     return (
-        <div ref={buttonsRef} className="flex min-h-7 flex-wrap items-center gap-x-1 px-2">
-            {annotations?.canAdd &&
-                tools.map(({ type, label, Icon }) => (
-                    <Button
-                        key={type}
-                        data-tool={type}
-                        variant={tool === type ? 'secondary' : 'ghost'}
-                        size="xs"
-                        title={label}
-                        aria-pressed={tool === type}
-                        // One text at a time: the one that is being written would be lost.
-                        isDisabled={isTextTool(type) && isWriting}
-                        // The text that is selected stays selected.
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => editor.toggleTool(type)}
-                    >
-                        <Icon />
-                    </Button>
-                ))}
-            <Button
-                variant={isListOpen ? 'secondary' : 'ghost'}
-                size="xs"
-                title={t('pdf.annotations')}
-                aria-label={t('pdf.annotationCount', { count })}
-                aria-expanded={isListOpen}
-                onClick={() => setIsListOpen(!isListOpen)}
-            >
-                <List />
-                {count > 0 && count}
-            </Button>
+        <>
+            {annotations?.canAdd && (
+                <div
+                    ref={buttonsRef}
+                    className="col-start-1 row-start-1 flex flex-col items-center gap-1 overflow-y-auto border-e border-border p-1 [scrollbar-width:thin]"
+                >
+                    {tools.map(({ type, label, Icon }) => (
+                        <Button
+                            key={type}
+                            data-tool={type}
+                            variant={tool === type ? 'secondary' : 'ghost'}
+                            size="xs"
+                            className="shrink-0"
+                            title={label}
+                            tooltipPlacement="right"
+                            aria-pressed={tool === type}
+                            // One text at a time: the one that is being written would be lost.
+                            isDisabled={isTextTool(type) && isWriting}
+                            // The text that is selected stays selected.
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => editor.toggleTool(type)}
+                        >
+                            <Icon />
+                        </Button>
+                    ))}
+                </div>
+            )}
             {active && (
-                <>
-                    <span className="min-w-40 flex-1 px-1 text-xs text-muted">{active.help}</span>
-                    <Button variant="outline" size="xs" onClick={editor.stop}>
+                // Under the pages: it covers none of them, and they stay where they are.
+                <div className="col-span-full row-start-2 flex items-center justify-center gap-2 border-t border-border bg-popover px-2 py-1 text-xs text-popover-foreground">
+                    <span>{active.help}</span>
+                    <Button variant="outline" size="xs" className="shrink-0" onClick={editor.stop}>
                         {moving ? t('modal.cancel') : t('pdf.done')}
                     </Button>
-                </>
+                </div>
             )}
             <span role="status" className="sr-only">
                 <span key={editor.message.count}>{editor.message.text}</span>
             </span>
-        </div>
+        </>
+    );
+}
+
+/** Shows and hides the list of the annotations. */
+export function AnnotationListButton({ editor }: { editor: AnnotationEditor }) {
+    const { t } = useUITranslation();
+    const { isListOpen, setIsListOpen } = editor;
+    const count = editor.shown.length;
+    return (
+        <Button
+            variant={isListOpen ? 'secondary' : 'ghost'}
+            size="xs"
+            title={t('pdf.annotations')}
+            aria-label={t('pdf.annotationCount', { count })}
+            aria-expanded={isListOpen}
+            onClick={() => setIsListOpen(!isListOpen)}
+        >
+            <List />
+            {count > 0 && count}
+        </Button>
     );
 }

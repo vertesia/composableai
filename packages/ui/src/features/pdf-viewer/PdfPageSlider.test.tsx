@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { notifyResize, ResizeObserverStub } from '../../__tests__/resizeObserver.js';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
 
 const A4 = 210 / 297;
@@ -44,7 +45,6 @@ describe('PdfPageSlider', () => {
     let containerWidth = 336;
     let scrollTop = 0;
     const scrolls: number[] = [];
-    let resize: () => void = () => {};
     const samePages = (height: number) => createPageLayout(Array.from({ length: 40 }, () => height));
     const userScrollTo = (container: HTMLElement, top: number) => {
         scrollTop = top;
@@ -62,16 +62,7 @@ describe('PdfPageSlider', () => {
             scrollTop = typeof options === 'object' ? (options.top ?? 0) : 0;
             scrolls.push(scrollTop);
         }) as Element['scrollTo'];
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                constructor(callback: () => void) {
-                    resize = callback;
-                }
-                observe() {}
-                disconnect() {}
-            },
-        );
+        vi.stubGlobal('ResizeObserver', ResizeObserverStub);
     });
 
     afterEach(() => {
@@ -188,7 +179,7 @@ describe('PdfPageSlider', () => {
         vi.useFakeTimers();
         containerWidth = 335;
         act(() => {
-            resize();
+            notifyResize();
             vi.advanceTimersByTime(150);
         });
         // round(150 / A4) = 212, plus 34.
@@ -200,7 +191,7 @@ describe('PdfPageSlider', () => {
     const resizeTo = (width: number) => {
         containerWidth = width;
         act(() => {
-            resize();
+            notifyResize();
             vi.advanceTimersByTime(150);
         });
     };
@@ -240,15 +231,23 @@ describe('PdfPageSlider', () => {
 
     it('keeps the place in a high page when the nearest page is the next one, below the view', () => {
         const props = { pdfUrl: 'blob:contract', pageCount: 40, currentPage: 2, onChange: vi.fn() };
-        containerWidth = 1236;
-        // Width 1200, page height round(1200 / A4) = 1697, plus 34.
+        containerWidth = 1036;
+        // Width 1000, page height round(1000 / A4) = 1414, plus 34.
         const { container } = renderWithProviders(<PdfPageSlider {...props} compact />);
         vi.useFakeTimers();
-        userScrollTo(container, 900);
+        userScrollTo(container, 780);
         act(() => vi.advanceTimersByTime(50));
         resizeTo(636);
-        // The middle of the view, 1200 into page 1.
-        expect(scrollTop).toBeCloseTo((1200 / 1731) * 883 - 300);
+        // The middle of the view, 1080 into page 1.
+        expect(scrollTop).toBeCloseTo((1080 / 1448) * 883 - 300);
+    });
+
+    it('does not fill a wide view with one page', async () => {
+        const props = { pdfUrl: 'blob:contract', pageCount: 40, currentPage: 20, onChange: vi.fn() };
+        containerWidth = 2400;
+        renderWithProviders(<PdfPageSlider {...props} compact />);
+        // Width 1000, page height round(1000 / A4) = 1414, plus 34.
+        await waitFor(() => expect(scrollTop).toBe(19 * 1448));
     });
 
     it('brings the last page to the top when it is zoomed right after a scroll far into it', () => {
@@ -268,7 +267,7 @@ describe('PdfPageSlider', () => {
         vi.useFakeTimers();
         userScrollTo(container, 9 * 200 + 10);
         act(() => {
-            resize();
+            notifyResize();
             vi.advanceTimersByTime(150);
         });
         act(() => reported.onLayoutChange?.(samePages(600)));

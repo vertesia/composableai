@@ -14,6 +14,7 @@ import {
     useMemo,
     useRef,
     useState,
+    useSyncExternalStore,
 } from 'react';
 import { Document, Page } from './lazyReactPdf';
 import { PdfTextLayerStyles } from './PdfTextLayerStyles';
@@ -68,6 +69,171 @@ function IsolatedPage(props: ComponentProps<typeof Page>) {
     }, [prefix]);
     return (
         <Page {...props} inputRef={page} onGetStructTreeSuccess={isolateIds} onRenderTextLayerSuccess={isolateIds} />
+    );
+}
+
+/** How long the size of the pages must stay the same before they are drawn again, in milliseconds (chosen). */
+const REDRAW_DELAY = 200;
+
+/** What a page is drawn for: the size of its image depends on both. */
+interface Drawing {
+    width?: number;
+    /** Changes with the zoom of the browser. */
+    pixelRatio: number;
+}
+const isSameDrawing = (a: Drawing | undefined, b: Drawing | undefined) =>
+    a?.width === b?.width && a?.pixelRatio === b?.pixelRatio;
+
+/** Calls back when the zoom of the browser changes, or when its window goes to a screen with other pixels. */
+function subscribeToPixelRatio(onChange: () => void) {
+    let query: MediaQueryList;
+    // A query is about one ratio: another one for each.
+    const listen = () => {
+        query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+        query.addEventListener('change', update);
+    };
+    const update = () => {
+        query.removeEventListener('change', update);
+        listen();
+        onChange();
+    };
+    listen();
+    return () => query.removeEventListener('change', update);
+}
+
+/** Whether some text of an element is selected. */
+function hasSelection(element: HTMLElement | null) {
+    const selection = window.getSelection();
+    if (!element || !selection || selection.isCollapsed) return false;
+    // Firefox can have more than one.
+    return Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i)).some((range) =>
+        range.intersectsNode(element),
+    );
+}
+
+/**
+ * A page that stays in view when its size changes. react-pdf starts again from a blank page for each size: here the
+ * page already drawn is stretched to the new size, until the size settles and the page is drawn again behind it.
+ */
+function SteadyPage({
+    pageNumber,
+    width,
+    height,
+    pixelRatio,
+    rotate,
+    canDraw,
+}: {
+    pageNumber: number;
+    width?: number;
+    /** Height of the page at this width, in CSS pixels. */
+    height: number;
+    pixelRatio: number;
+    rotate?: number;
+    /** False for a page far from the view, which stays as it is until it comes near. */
+    canDraw: boolean;
+}) {
+    const [shown, setShown] = useState<Drawing>();
+    // The one that replaces it, and whether it is drawn or cannot be.
+    const [next, setNext] = useState<Drawing>();
+    const [drawn, setDrawn] = useState<Drawing>();
+    const [failed, setFailed] = useState<Drawing>();
+
+    useEffect(() => {
+        const wanted = { width, pixelRatio };
+        if (shown && isSameDrawing(shown, wanted)) {
+            setNext(undefined);
+            return;
+        }
+        if (!canDraw || (next && isSameDrawing(next, wanted)) || (failed && isSameDrawing(failed, wanted))) return;
+        // Nothing to stretch meanwhile.
+        if ((next ?? shown)?.width === undefined) {
+            setNext(wanted);
+            return;
+        }
+        const timer = setTimeout(() => setNext(wanted), REDRAW_DELAY);
+        return () => clearTimeout(timer);
+    }, [width, pixelRatio, shown, next, failed, canDraw]);
+
+    // The text of the page is replaced with it: not while the user selects some.
+    const pageRef = useRef<HTMLDivElement>(null);
+    const isPressed = useRef(false);
+    useEffect(() => {
+        const press = () => {
+            isPressed.current = true;
+        };
+        const page = pageRef.current;
+        page?.addEventListener('pointerdown', press);
+        return () => page?.removeEventListener('pointerdown', press);
+    }, []);
+    useEffect(() => {
+        const replace = () => {
+            if (!next || next !== drawn) return;
+            // The first drawing replaces none.
+            if (shown && (isPressed.current || hasSelection(pageRef.current))) return;
+            setShown(next);
+            setNext(undefined);
+            setFailed(undefined);
+        };
+        const release = () => {
+            isPressed.current = false;
+            replace();
+        };
+        replace();
+        document.addEventListener('selectionchange', replace);
+        window.addEventListener('pointerup', release);
+        window.addEventListener('pointercancel', release);
+        return () => {
+            document.removeEventListener('selectionchange', replace);
+            window.removeEventListener('pointerup', release);
+            window.removeEventListener('pointercancel', release);
+        };
+    }, [shown, next, drawn]);
+
+    const fail = (drawing: Drawing) => {
+        setFailed(drawing);
+        // The page in view stays, until another size is wanted.
+        if (shown) setNext(undefined);
+    };
+
+    const isWaiting = !shown && (!next || (next !== drawn && next !== failed));
+    return (
+        // White like paper, in the dark theme too: it is what react-pdf draws the page on.
+        <div ref={pageRef} className="relative overflow-hidden bg-white" style={{ width: width ?? '100%', height }}>
+            {[shown, next].map((drawing) => {
+                if (!drawing) return null;
+                const isShown = drawing === shown || !shown;
+                const scale = width && drawing.width ? width / drawing.width : 1;
+                return (
+                    <div
+                        key={`${drawing.width}@${drawing.pixelRatio}`}
+                        className={isShown ? 'absolute' : 'invisible absolute'}
+                        // From the same corner in every direction of the language.
+                        style={{
+                            top: 0,
+                            left: 0,
+                            transformOrigin: '0 0',
+                            transform: scale === 1 ? undefined : `scale(${scale})`,
+                        }}
+                    >
+                        <IsolatedPage
+                            pageNumber={pageNumber}
+                            width={drawing.width}
+                            // Without it, react-pdf clears the page in view when the zoom of the browser changes.
+                            devicePixelRatio={drawing.pixelRatio}
+                            rotate={rotate}
+                            // One copy of the text at a time, for a selection.
+                            renderTextLayer={isShown}
+                            renderAnnotationLayer={false}
+                            loading={null}
+                            onRenderSuccess={() => setDrawn(drawing)}
+                            onRenderError={() => fail(drawing)}
+                            onLoadError={() => fail(drawing)}
+                        />
+                    </div>
+                );
+            })}
+            {isWaiting && <LoadingSpinner className="absolute inset-0" size="sm" />}
+        </div>
     );
 }
 
@@ -348,6 +514,12 @@ interface PdfThumbnailListProps {
     onLoadError?: (error: Error) => void;
 }
 
+/** Pages are drawn before they come into view: those within the height of the view, above and below it (chosen). */
+const DRAW_AHEAD = '100% 0px';
+
+/** How long the pages in view are drawn alone, before the pages around them, in milliseconds (chosen). */
+const DRAW_AHEAD_DELAY = 300;
+
 /**
  * Virtualized PDF thumbnail that only renders the Page when visible.
  * Uses IntersectionObserver for efficient visibility detection.
@@ -362,7 +534,8 @@ function VirtualizedThumbnail({
     rotate,
     geometry,
     canDraw,
-    rootMargin = '200px 0px',
+    scrollContainer,
+    pixelRatio,
 }: {
     pageNumber: number;
     width?: number;
@@ -374,29 +547,46 @@ function VirtualizedThumbnail({
     geometry?: PdfPageGeometry;
     /** False until it is known how to draw the page. */
     canDraw: boolean;
-    rootMargin?: string;
+    /** What the pages scroll in. */
+    scrollContainer: HTMLElement | null;
+    pixelRatio: number;
 }) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [hasBeenVisible, setHasBeenVisible] = useState(false);
+    const [isNearView, setIsNearView] = useState(false);
 
-    // Set up intersection observer
+    // Set up intersection observers
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const entry = entries[0];
-                if (entry?.isIntersecting) {
-                    setHasBeenVisible(true);
-                }
-            },
-            { rootMargin, threshold: 0 },
-        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const observers = [
+            new IntersectionObserver(
+                (entries) => {
+                    const isNear = entries.at(-1)?.isIntersecting ?? false;
+                    setIsNearView(isNear);
+                    clearTimeout(timer);
+                    if (isNear) timer = setTimeout(() => setHasBeenVisible(true), DRAW_AHEAD_DELAY);
+                },
+                // The margin only applies to the element that scrolls.
+                { root: scrollContainer, rootMargin: DRAW_AHEAD },
+            ),
+            // The first one says nothing more when a page that is already near comes into view.
+            new IntersectionObserver(
+                (entries) => {
+                    if (entries.at(-1)?.isIntersecting) setHasBeenVisible(true);
+                },
+                { root: scrollContainer },
+            ),
+        ];
 
-        observer.observe(container);
-        return () => observer.disconnect();
-    }, [rootMargin]);
+        for (const observer of observers) observer.observe(container);
+        return () => {
+            clearTimeout(timer);
+            for (const observer of observers) observer.disconnect();
+        };
+    }, [scrollContainer]);
 
     const placeholderHeight = width ? Math.round(width / aspectRatio) : 200;
 
@@ -405,17 +595,15 @@ function VirtualizedThumbnail({
     const shouldRenderPage = hasBeenVisible && canDraw;
 
     const page = shouldRenderPage && (
-        <IsolatedPage
+        // Another rotation is another drawing: the one before cannot stand in for it.
+        <SteadyPage
+            key={rotate}
             pageNumber={pageNumber}
             width={width}
+            height={placeholderHeight}
+            pixelRatio={pixelRatio}
             rotate={rotate}
-            renderTextLayer
-            renderAnnotationLayer={false}
-            loading={
-                <div className="flex items-center justify-center bg-muted" style={{ height: placeholderHeight }}>
-                    <LoadingSpinner size="sm" />
-                </div>
-            }
+            canDraw={isNearView}
         />
     );
     const userUnit = geometry?.user_unit ?? 1;
@@ -573,10 +761,17 @@ export function PdfThumbnailList({
     // Window size: how many pages to render above and below visible area
     const WINDOW_BUFFER = 5;
 
+    // Find the scroll container - either from prop or by searching ancestors
+    const [scrollContainer, setScrollContainer] = useState<HTMLElement | null>(null);
+    useLayoutEffect(() => {
+        setScrollContainer(scrollContainerRef?.current ?? findScrollableAncestor(containerRef.current));
+    });
+
+    const pixelRatio = useSyncExternalStore(subscribeToPixelRatio, () => window.devicePixelRatio);
+
     // Track scroll position to update visible range
     useEffect(() => {
-        // Find the scroll container - either from prop or by searching ancestors
-        const container = scrollContainerRef?.current || findScrollableAncestor(containerRef.current);
+        const container = scrollContainer;
         if (!container) return;
 
         const updateVisibleRange = () => {
@@ -586,10 +781,13 @@ export function PdfThumbnailList({
             // Calculate which pages are visible
             const firstVisible = Math.floor(layout.pageAt(scrollTop)) - 1;
             const lastVisible = Math.floor(layout.pageAt(scrollTop + viewportHeight));
+            // And which ones are drawn ahead: small pages are more than the buffer.
+            const firstNear = Math.floor(layout.pageAt(scrollTop - viewportHeight)) - 1;
+            const lastNear = Math.floor(layout.pageAt(scrollTop + 2 * viewportHeight));
 
             // Add buffer around visible range
-            const start = Math.max(0, firstVisible - WINDOW_BUFFER);
-            const end = Math.min(pageCount, lastVisible + WINDOW_BUFFER);
+            const start = Math.max(0, Math.min(firstVisible - WINDOW_BUFFER, firstNear));
+            const end = Math.min(pageCount, Math.max(lastVisible + WINDOW_BUFFER, lastNear));
 
             setVisibleRange((prev) => {
                 if (prev.start !== start || prev.end !== end) {
@@ -604,8 +802,16 @@ export function PdfThumbnailList({
 
         // Listen to scroll events
         container.addEventListener('scroll', updateVisibleRange, { passive: true });
-        return () => container.removeEventListener('scroll', updateVisibleRange);
-    }, [layout, pageCount, scrollContainerRef]);
+        // A higher view has more pages in it. One that is hidden, as behind another tab, keeps those it has.
+        const resizeObserver = new ResizeObserver(() => {
+            if (container.clientHeight > 0) updateVisibleRange();
+        });
+        resizeObserver.observe(container);
+        return () => {
+            container.removeEventListener('scroll', updateVisibleRange);
+            resizeObserver.disconnect();
+        };
+    }, [layout, pageCount, scrollContainer]);
 
     if (error) {
         return (
@@ -659,6 +865,8 @@ export function PdfThumbnailList({
                                             // Its own rotation applies without one, also while its size is not read yet.
                                             rotate={rotation === 0 ? undefined : (size.rotation + rotation) % 360}
                                             geometry={sizes?.[pageNumber - 1]?.geometry}
+                                            scrollContainer={scrollContainer}
+                                            pixelRatio={pixelRatio}
                                             canDraw={rotation === 0 || sizes?.[pageNumber - 1] !== undefined}
                                         />
                                     </div>

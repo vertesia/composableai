@@ -73,7 +73,10 @@ describe('the annotations of a PDF', () => {
         );
         vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 336);
         // A page is drawn at its own size.
-        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 300, 400));
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+            // The handle of the list is not under each click.
+            return this.role === 'separator' ? new DOMRect(1000, 0, 1, 400) : new DOMRect(0, 0, 300, 400);
+        });
         Element.prototype.scrollIntoView = vi.fn();
         Element.prototype.setPointerCapture = vi.fn();
         // Each character of a stamp is half as wide as the size of the text.
@@ -274,7 +277,7 @@ describe('the annotations of a PDF', () => {
         const { user } = setup({ onCreate });
         await user.click(tool('Note'));
         fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
-        const field = await screen.findByRole('textbox', { name: 'Text of the annotation' });
+        const field = await screen.findByRole('textbox', { name: 'Add a comment' });
         expect(document.activeElement).toBe(field);
         expect(onCreate).not.toHaveBeenCalled();
         await user.keyboard(' Ask Legal ');
@@ -384,7 +387,7 @@ describe('the annotations of a PDF', () => {
 
     const edit = async (user: ReturnType<typeof userEvent.setup>, list: HTMLElement) => {
         await user.click(within(list).getByRole('button', { name: 'Edit the text and color: Rectangle · Page 2' }));
-        return screen.getByRole('textbox', { name: 'Text of the annotation' });
+        return screen.getByRole('textbox', { name: 'Add a comment' });
     };
 
     it('stops editing when the edited annotation is gone', async () => {
@@ -440,7 +443,7 @@ describe('the annotations of a PDF', () => {
         expect(field.isConnected).toBe(false);
         await user.click(tool('Note'));
         fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
-        await screen.findByRole('textbox', { name: 'Text of the annotation' });
+        await screen.findByRole('textbox', { name: 'Add a comment' });
         expect(tool('Note')).toHaveProperty('disabled', true);
     });
 
@@ -606,7 +609,7 @@ describe('the annotations of a PDF', () => {
         await user.click(tool('Save'));
         await screen.findByText('It was resolved');
         show({ ...annotations, items: talked({ isResolved: true }) });
-        const field = screen.getByRole('textbox', { name: /^Text of the reply/ });
+        const field = screen.getByRole('textbox', { name: 'Write a reply' });
         expect(field).toHaveProperty('value', 'Wait');
         const reopen = await press(user, 'Reopen');
         show({ ...annotations, items: talked() });
@@ -623,7 +626,7 @@ describe('the annotations of a PDF', () => {
         const list = await openList(user);
         await press(user, 'Edit the reply 2');
         await user.keyboard(' a lot');
-        const field = screen.getByRole('textbox', { name: /^Text of the reply/ });
+        const field = screen.getByRole('textbox', { name: 'Write a reply' });
         const resolve = await press(user, 'Resolve');
         expect(resolve.getAttribute('aria-disabled')).toBe('true');
         expect(onResolve).not.toHaveBeenCalled();
