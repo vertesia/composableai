@@ -1,6 +1,7 @@
 export type {
     PdfAnnotation,
     PdfAnnotationDrawing,
+    PdfAnnotationReply,
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,

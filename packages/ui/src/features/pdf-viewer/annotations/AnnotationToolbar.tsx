@@ -21,7 +21,7 @@ import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
 export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
     const { t } = useUITranslation();
     const { annotations, tool, moving, isWriting, isListOpen, setIsListOpen } = editor;
-    const count = annotations?.items.length ?? 0;
+    const count = editor.shown.length;
     const tools: { type: PdfAnnotationTool; label: string; help: string; Icon: LucideIcon }[] = [
         { type: 'highlight', label: t('pdf.highlight'), help: t('pdf.highlightHelp'), Icon: Highlighter },
         { type: 'square', label: t('pdf.rectangle'), help: t('pdf.rectangleHelp'), Icon: Square },
@@ -90,7 +90,7 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
                 </>
             )}
             <span role="status" className="sr-only">
-                {editor.message}
+                <span key={editor.message.count}>{editor.message.text}</span>
             </span>
         </div>
     );
