@@ -1,4 +1,5 @@
 import type { AgentMessage } from '@vertesia/common';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import React, { useEffect } from 'react';
 import StackedMessages from './StackedMessages';
 
@@ -21,6 +22,7 @@ export default function MessagesContainer({
     messagesClassName,
     emptyClassName,
 }: MessagesContainerProps) {
+    const { t } = useUITranslation();
     const containerRef = React.useRef<HTMLDivElement | null>(null);
 
     // Auto-scroll to bottom when messages change
@@ -50,7 +52,7 @@ export default function MessagesContainer({
         >
             {sortedMessages.length === 0 ? (
                 <div className={`flex items-center justify-center h-full text-center py-8 ${emptyClassName || ''}`}>
-                    <div className="flex items-center px-4 py-3 text-muted">Waiting for agent response...</div>
+                    <div className="flex items-center px-4 py-3 text-muted">{t('agent.waitingForAgentResponse')}</div>
                 </div>
             ) : (
                 <div className={`flex-1 flex flex-col justify-start h-full min-h-0 ${messagesClassName || ''}`}>

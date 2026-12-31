@@ -1,5 +1,6 @@
 import type { FacetBucket } from '@vertesia/common';
 import type { FilterGroup } from '@vertesia/ui/core';
+import { i18nInstance, NAMESPACE } from '@vertesia/ui/i18n';
 import type { TypeRegistry } from '../../store/types/TypeRegistry.js';
 import { unknownTypeLabel, warnUnknownTypeOnce } from './unknownType';
 
@@ -13,6 +14,7 @@ interface VTypeFacetProps {
 let warnedNoRegistry = false;
 
 export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = false }: VTypeFacetProps) {
+    const t = i18nInstance.getFixedT(null, NAMESPACE);
     // Create a map for quick lookups of type names and counts
     const typeDataMap = new Map();
     if (!typeRegistry && !warnedNoRegistry) {
@@ -26,7 +28,7 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
 
         if (bucket._id == null) {
             typeId = 'Document';
-            name = 'Document';
+            name = t('agent.document');
         } else {
             name = typeRegistry?.getTypeName(bucket._id);
             if (!name) {
@@ -51,13 +53,13 @@ export function VTypeFacet({ buckets, typeRegistry, type = 'select', multiple = 
 
         return {
             value: actualId,
-            label: typeData ? `${typeData.name} (${typeData.count})` : `Unknown (${bucket.count})`,
+            label: typeData ? `${typeData.name} (${typeData.count})` : `${t('store.unknown')} (${bucket.count})`,
         };
     });
 
     const customFilterGroups: FilterGroup = {
         name: 'types',
-        placeholder: 'Type',
+        placeholder: t('type.type'),
         type: type,
         multiple: multiple,
         options: options,

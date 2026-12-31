@@ -34,6 +34,7 @@ import { JSONDisplay, Progress } from '@vertesia/ui/widgets';
 import { AlertTriangle, Copy, Download, FileSearch, ScanSearch, Sparkles, SquarePen } from 'lucide-react';
 import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SendAgentMessageFn } from '../../../agent/chat/ModernAgentConversation.js';
+import { getDocumentLanguage } from '../../../document-viewer/documentLanguage.js';
 import {
     type UniversalDocumentConverter,
     type UniversalDocumentSource,
@@ -51,6 +52,7 @@ import {
     groundedSummaryOf,
 } from '../../../magic-pdf/grounded-extraction-model.js';
 import { AudioPanel, ImagePanel, VideoPanel } from '../../../media-viewer';
+import type { PdfAnnotations } from '../../../pdf-viewer/annotations/types.js';
 import { SimplePdfViewer } from '../../../pdf-viewer/SimplePdfViewer.js';
 import { SecureButton } from '../../../permissions/SecureButton.js';
 import { getWorkflowStatusColor, getWorkflowStatusName, isPreviewableAsPdf } from '../../../utils/index.js';
@@ -240,6 +242,8 @@ interface ContentOverviewProps {
      * action that saves the result as a new version or in place.
      */
     svgEditor?: SvgEditorComponent;
+    /** The annotations of the file of `object`, from the host application, drawn on it when it is a PDF. */
+    pdfAnnotations?: PdfAnnotations;
     /** Optional matched search location to jump to (e.g. clicking a `p. 3` badge in search results). */
     focusedLocation?: SearchMatchLocation;
 }
@@ -255,6 +259,7 @@ export function ContentOverview({
     onEditingChange,
     showProperties = true,
     svgEditor,
+    pdfAnnotations,
     focusedLocation,
 }: ContentOverviewProps) {
     const toast = useToast();
@@ -351,10 +356,9 @@ export function ContentOverview({
             await navigator.clipboard.writeText(content);
             toast({
                 status: 'success',
-                title: t('store.contentCopied', {
-                    type: type === 'text' ? t('store.contentType') : t('store.properties'),
-                }),
-                description: t('store.successfullyCopied', { type }),
+                title: t('misc.copied'),
+                description:
+                    type === 'text' ? t('store.textCopiedToClipboard') : t('store.propertiesCopiedToClipboard'),
                 duration: 2000,
             });
         } catch (err) {
@@ -362,7 +366,7 @@ export function ContentOverview({
             toast({
                 status: 'error',
                 title: t('store.copyFailed'),
-                description: t('store.failedToCopy', { type }),
+                description: type === 'text' ? t('store.failedToCopyText') : t('store.failedToCopyProperties'),
                 duration: 5000,
             });
         }
@@ -387,6 +391,8 @@ export function ContentOverview({
             access={access}
             onContentEditingChange={setIsEditingContent}
             svgEditor={svgEditor}
+            // Collaborative editing can move to another version of the document, with annotations of its own.
+            pdfAnnotations={activeObject.id === object.id ? pdfAnnotations : undefined}
             focusedLocation={focusedLocation}
         />
     );
@@ -471,7 +477,7 @@ function PropertiesPanel({
                             title={t('store.previewProperties')}
                             onClick={() => setViewCode(!viewCode)}
                         >
-                            Properties
+                            {t('store.properties')}
                         </Button>
                         <Button
                             variant={`${viewCode ? 'primary' : 'ghost'}`}
@@ -479,7 +485,7 @@ function PropertiesPanel({
                             title={t('store.viewInJsonFormat')}
                             onClick={() => setViewCode(!viewCode)}
                         >
-                            JSON
+                            {t('intakePolicy.tab.json')}
                         </Button>
                     </div>
                     <div className="flex items-center gap-2">
@@ -522,7 +528,7 @@ function PropertiesPanel({
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                title="Copy properties"
+                                title={t('store.copyProperties')}
                                 onClick={() =>
                                     handleCopyContent(JSON.stringify(object.properties, null, 2), 'properties')
                                 }
@@ -536,7 +542,7 @@ function PropertiesPanel({
                                 variant="ghost"
                                 size="sm"
                                 onClick={handleOpenPropertiesModal}
-                                title="Edit properties"
+                                title={t('store.editObjectProperties')}
                                 className="flex items-center gap-2"
                             >
                                 <SquarePen className="size-4" />
@@ -589,6 +595,7 @@ interface DataPanelProps {
     /** Called when the user starts or stops editing the content: its text, or an SVG image. */
     onContentEditingChange: (editing: boolean) => void;
     svgEditor?: SvgEditorComponent;
+    pdfAnnotations?: PdfAnnotations;
     focusedLocation?: SearchMatchLocation;
 }
 
@@ -635,6 +642,7 @@ function DataPanelContent({
     onContentEditingChange,
     canEditProperties,
     svgEditor,
+    pdfAnnotations,
     focusedLocation,
 }: DataPanelProps & { defaultView?: IntakeDefaultView }) {
     const { client } = useUserSession();
@@ -728,9 +736,18 @@ function DataPanelContent({
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
     const [isEditingSvg, setIsEditingSvg] = useState(false);
+    const [isAnnotating, setIsAnnotating] = useState(false);
+    const onAnnotatingChange = pdfAnnotations?.onEditingChange;
+    const handleAnnotatingChange = useCallback(
+        (isStarted: boolean) => {
+            setIsAnnotating(isStarted);
+            onAnnotatingChange?.(isStarted);
+        },
+        [onAnnotatingChange],
+    );
     useEffect(() => {
-        onContentEditingChange(isEditing || isEditingSvg);
-    }, [isEditing, isEditingSvg, onContentEditingChange]);
+        onContentEditingChange(isEditing || isEditingSvg || isAnnotating);
+    }, [isEditing, isEditingSvg, isAnnotating, onContentEditingChange]);
     const canWriteContent = !!(
         !crossProject &&
         object.content?.type &&
@@ -843,7 +860,7 @@ function DataPanelContent({
                                 title={t('store.viewImage')}
                                 onClick={() => setCurrentPanel(PanelView.Image)}
                             >
-                                Image
+                                {t('intakePolicy.option.image')}
                             </SegmentedOption>
                         )}
                         {isVideo && (
@@ -852,7 +869,7 @@ function DataPanelContent({
                                 title={t('store.viewVideo')}
                                 onClick={() => setCurrentPanel(PanelView.Video)}
                             >
-                                Video
+                                {t('store.video')}
                             </SegmentedOption>
                         )}
                         {isAudio && (
@@ -861,7 +878,7 @@ function DataPanelContent({
                                 title={t('store.viewAudio')}
                                 onClick={() => setCurrentPanel(PanelView.Audio)}
                             >
-                                Audio
+                                {t('store.audio')}
                             </SegmentedOption>
                         )}
                         {hasTranscript && (
@@ -870,7 +887,7 @@ function DataPanelContent({
                                 title={t('store.viewTranscript')}
                                 onClick={() => setCurrentPanel(PanelView.Transcript)}
                             >
-                                Transcript
+                                {t('store.transcript')}
                             </SegmentedOption>
                         )}
                         <SegmentedOption
@@ -878,7 +895,7 @@ function DataPanelContent({
                             title={t('store.viewText')}
                             onClick={() => setCurrentPanel(PanelView.Text)}
                         >
-                            Text
+                            {t('intakePolicy.option.text')}
                         </SegmentedOption>
                         {isPdf && (
                             <SegmentedOption
@@ -886,7 +903,7 @@ function DataPanelContent({
                                 title={t('store.viewPdf')}
                                 onClick={() => setCurrentPanel(PanelView.Pdf)}
                             >
-                                PDF
+                                {t('intakePolicy.option.pdf')}
                             </SegmentedOption>
                         )}
                         {isPreviewableAsPdfDoc && !crossProject && (
@@ -901,7 +918,7 @@ function DataPanelContent({
                                 }}
                                 disabled={officePdfConverting}
                             >
-                                {officePdfConverting ? <Spinner size="sm" /> : 'PDF'}
+                                {officePdfConverting ? <Spinner size="sm" /> : t('intakePolicy.option.pdf')}
                             </SegmentedOption>
                         )}
                     </SegmentedControl>
@@ -1003,7 +1020,14 @@ function DataPanelContent({
                 )}
                 {isPdf && keepPdfPreviewMounted && (
                     <div className={getPanelVisibility(showPdfPreviewPanel)}>
-                        <PdfPreviewPanel object={object} resolveUrl={resolveUrl} goTo={focusedPdfPage} />
+                        <PdfPreviewPanel
+                            object={object}
+                            resolveUrl={resolveUrl}
+                            goTo={focusedPdfPage}
+                            annotations={
+                                pdfAnnotations && { ...pdfAnnotations, onEditingChange: handleAnnotatingChange }
+                            }
+                        />
                     </div>
                 )}
                 {isPreviewableAsPdfDoc && !crossProject && keepPdfPreviewMounted && (
@@ -1103,7 +1127,7 @@ function TextActions({
         // Show immediate feedback
         toast({
             status: 'info',
-            title: `Preparing ${format.toUpperCase()}`,
+            title: t('store.preparingFormat', { format: format.toUpperCase() }),
             description: t('store.renderingDocument'),
             duration: 2000,
         });
@@ -1113,6 +1137,7 @@ function TextActions({
 
         await renderDocument(object.id, {
             format,
+            // i18n-ok: the name of the exported file
             title: object.name || 'document',
             useDefaultTemplate,
             templateObjectId,
@@ -1160,7 +1185,7 @@ function TextActions({
                     <Button
                         variant="outline"
                         size="sm"
-                        title="Copy text"
+                        title={t('store.copyText')}
                         className="aspect-square px-0"
                         onClick={() => handleCopyContent(fullText, 'text')}
                     >
@@ -1197,7 +1222,7 @@ function TextActions({
                             <MenuItem onClick={handleDownloadText}>
                                 <div className="flex items-center gap-2">
                                     <Download className="size-4" />
-                                    Download Text
+                                    {t('store.downloadText')}
                                 </div>
                             </MenuItem>
                         )}
@@ -1206,19 +1231,19 @@ function TextActions({
                                 <MenuItem onClick={handleExportDocx}>
                                     <div className="flex items-center gap-2">
                                         <Download className="size-4" />
-                                        Export as DOCX
+                                        {t('store.exportAs', { format: 'DOCX' })}
                                     </div>
                                 </MenuItem>
                                 <MenuItem onClick={handleExportPdf}>
                                     <div className="flex items-center gap-2">
                                         <Download className="size-4" />
-                                        Export as PDF
+                                        {t('store.exportAs', { format: 'PDF' })}
                                     </div>
                                 </MenuItem>
                                 <MenuItem onClick={handleExportBrandedPdf}>
                                     <div className="flex items-center gap-2">
                                         <Download className="size-4" />
-                                        Export as Branded PDF
+                                        {t('store.exportAsBrandedPdf')}
                                     </div>
                                 </MenuItem>
                             </>
@@ -1333,7 +1358,7 @@ function TranscriptPanel({
                         variant="outline"
                         size="sm"
                         className="aspect-square px-0"
-                        title="Copy transcript"
+                        title={t('store.copyTranscript')}
                         onClick={() => handleCopyContent(fullText, 'text')}
                     >
                         <Copy className="size-4" />
@@ -1342,7 +1367,7 @@ function TranscriptPanel({
             </div>
             <div className={`h-full} overflow-auto px-2`}>
                 {segments && segments.length > 0 ? (
-                    <div className="space-y-2">
+                    <div className="space-y-2" lang={getDocumentLanguage(object)}>
                         {segments.map((segment, idx) => (
                             <div key={`segment-${idx}`} className="flex gap-3 text-sm">
                                 <span className="text-muted font-mono text-xs shrink-0 pt-0.5">
@@ -1354,7 +1379,12 @@ function TranscriptPanel({
                         ))}
                     </div>
                 ) : transcriptText ? (
-                    <pre className="text-wrap bg-muted text-muted p-2 whitespace-pre-wrap">{transcriptText}</pre>
+                    <pre
+                        className="text-wrap bg-muted text-muted p-2 whitespace-pre-wrap"
+                        lang={getDocumentLanguage(object)}
+                    >
+                        {transcriptText}
+                    </pre>
                 ) : (
                     <div className="text-muted">{t('store.noTranscriptAvailable')}</div>
                 )}
@@ -1364,6 +1394,7 @@ function TranscriptPanel({
 }
 
 function PdfActions({ object }: { object: ContentObject }) {
+    const { t } = useUITranslation();
     const [isPdfPreviewOpen, setPdfPreviewOpen] = useState(false);
 
     const contentProcessorType = getContentProcessorType(object);
@@ -1378,7 +1409,7 @@ function PdfActions({ object }: { object: ContentObject }) {
                 size="sm"
                 className="aspect-square px-0"
                 onClick={() => setPdfPreviewOpen(true)}
-                title="Side by side view"
+                title={t('store.sideBySideView')}
             >
                 <FileSearch className="size-4" />
             </Button>
@@ -1405,6 +1436,7 @@ interface GroundedReviewProps {
  */
 function GroundedReview({ objectId, canEdit, initialOnlyNeedsReview, refetch, onClose }: GroundedReviewProps) {
     const hasSaved = useRef(false);
+    const isClosed = useRef(false);
     return (
         <Portal>
             <GroundedExtractionView
@@ -1413,8 +1445,11 @@ function GroundedReview({ objectId, canEdit, initialOnlyNeedsReview, refetch, on
                 initialOnlyNeedsReview={initialOnlyNeedsReview}
                 onPropertiesUpdated={() => {
                     hasSaved.current = true;
+                    // The review was closed during the save.
+                    if (isClosed.current) void refetch?.();
                 }}
                 onClose={() => {
+                    isClosed.current = true;
                     onClose();
                     if (hasSaved.current) void refetch?.();
                 }}
@@ -1447,6 +1482,7 @@ function GroundedActions({ available, ...review }: Omit<GroundedReviewProps, 'on
 }
 
 function OfficePdfActions({ object, pdfRendition, officePdfUrl }: OfficePdfActionsProps) {
+    const { t } = useUITranslation();
     const { client } = useUserSession();
     const toast = useToast();
     const { isDownloading, downloadFromContentSource, downloadFromUrl } = useDownloadFile({ client, toast });
@@ -1468,7 +1504,7 @@ function OfficePdfActions({ object, pdfRendition, officePdfUrl }: OfficePdfActio
                 className="aspect-square px-0"
                 onClick={handleDownloadPdf}
                 disabled={isDownloading}
-                title="Download PDF"
+                title={t('store.downloadPdf')}
             >
                 {isDownloading ? <Spinner size="sm" /> : <Download className="size-4" />}
             </Button>
@@ -1480,21 +1516,24 @@ function PdfPreviewPanel({
     object,
     resolveUrl,
     goTo,
+    annotations,
 }: {
     object: ContentObject;
     resolveUrl?: (source: UniversalDocumentSource, disposition: 'inline' | 'attachment') => Promise<string>;
     goTo?: { page: number };
+    annotations?: PdfAnnotations;
 }) {
     if (goTo && !resolveUrl) {
         return (
             <div className="h-full">
-                <SimplePdfViewer object={object} className="h-full" goTo={goTo} />
+                <SimplePdfViewer object={object} className="h-full" goTo={goTo} annotations={annotations} />
             </div>
         );
     }
 
     const source: UniversalDocumentSource = {
         id: object.id,
+        language: getDocumentLanguage(object),
         title: object.name,
         fileName: object.content?.name || object.name,
         contentType: object.content?.type,
@@ -1504,7 +1543,13 @@ function PdfPreviewPanel({
 
     return (
         <div className="h-full">
-            <UniversalDocumentViewer source={source} className="h-full" showHeader={false} resolveUrl={resolveUrl} />
+            <UniversalDocumentViewer
+                source={source}
+                className="h-full"
+                showHeader={false}
+                resolveUrl={resolveUrl}
+                annotations={annotations}
+            />
         </div>
     );
 }
@@ -1548,6 +1593,7 @@ function OfficePdfPreviewPanel({
                     source={pdfRendition?.content?.source}
                     url={pdfRendition?.content?.source ? undefined : officePdfUrl}
                     className="h-full"
+                    language={getDocumentLanguage(object)}
                     goTo={goTo}
                 />
             </div>
@@ -1557,6 +1603,7 @@ function OfficePdfPreviewPanel({
     if (pdfRendition?.content?.source) {
         const source: UniversalDocumentSource = {
             id: object.id,
+            language: getDocumentLanguage(object),
             title: object.name,
             fileName: `${object.name || 'document'}.pdf`,
             contentType: 'application/pdf',
@@ -1574,6 +1621,7 @@ function OfficePdfPreviewPanel({
     if (officePdfUrl) {
         const source: UniversalDocumentSource = {
             id: object.id,
+            language: getDocumentLanguage(object),
             title: object.name,
             fileName: `${object.name || 'document'}.pdf`,
             contentType: 'application/pdf',
@@ -1589,6 +1637,7 @@ function OfficePdfPreviewPanel({
 
     const source: UniversalDocumentSource = {
         id: object.id,
+        language: getDocumentLanguage(object),
         title: object.name,
         fileName: object.content?.name || object.name,
         contentType: object.content?.type,

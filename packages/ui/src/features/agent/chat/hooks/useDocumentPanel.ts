@@ -1,5 +1,6 @@
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useUITranslation } from '@vertesia/ui/i18n';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentCitations, OpenDocument } from '../types/document.js';
 
 export interface UseDocumentPanelResult {
@@ -61,7 +62,9 @@ function isSameRevisionChain(existing: OpenDocument, incoming: OpenDocument): bo
  * Uses incremental processing — only scans new messages.
  */
 export function useDocumentPanel(messages: AgentMessage[]): UseDocumentPanelResult {
-    const [openDocuments, setOpenDocuments] = useState<OpenDocument[]>([]);
+    const { t } = useUITranslation();
+    // A document without a title has an empty one here: the name it shows follows the language.
+    const [storedDocuments, setOpenDocuments] = useState<OpenDocument[]>([]);
     const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null);
     const [isDocPanelOpen, setIsDocPanelOpen] = useState(false);
     const [docRefreshKey, setDocRefreshKey] = useState(0);
@@ -99,7 +102,7 @@ export function useDocumentPanel(messages: AgentMessage[]): UseDocumentPanelResu
                         const revisionRootId = getRevisionRootId(details, sourceDocId || docId);
                         const incomingDoc: OpenDocument = {
                             id: docId,
-                            title: docTitle || 'Document',
+                            title: docTitle || '',
                             revisionRootId,
                         };
                         setOpenDocuments((prev) => {
@@ -147,7 +150,7 @@ export function useDocumentPanel(messages: AgentMessage[]): UseDocumentPanelResu
             const existing = prev.find((d) => d.id === docId);
             // Opened from a citation, the document shows that answer's citations; opened from a link, its text.
             if (existing) return prev.map((d) => (d.id === docId ? { ...d, citations } : d));
-            return [...prev, { id: docId, title: 'Document', revisionRootId: docId, citations }];
+            return [...prev, { id: docId, title: '', revisionRootId: docId, citations }];
         });
         setActiveDocumentId(docId);
         setIsDocPanelOpen(true);
@@ -156,6 +159,11 @@ export function useDocumentPanel(messages: AgentMessage[]): UseDocumentPanelResu
     const updateDocumentTitle = useCallback((docId: string, title: string) => {
         setOpenDocuments((prev) => prev.map((d) => (d.id === docId ? { ...d, title } : d)));
     }, []);
+
+    const openDocuments = useMemo(
+        () => storedDocuments.map((doc) => (doc.title ? doc : { ...doc, title: t('agent.document') })),
+        [storedDocuments, t],
+    );
 
     return {
         openDocuments,

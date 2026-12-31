@@ -4646,6 +4646,28 @@ interface Checks {
         W.RenderMarkdownStatusQuery,
         z.infer<typeof import('./api-schemas/document-processing.js').RenderMarkdownStatusQuerySchema>
     >;
+    ScheduleTarget: Same<W.ScheduleTarget, z.infer<typeof import('./api-schemas/schedules.js').ScheduleTargetSchema>>;
+    ScheduleRunAsCreator: Same<
+        W.ScheduleRunAsCreator,
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleRunAsCreatorSchema>
+    >;
+    ScheduleRunAsUser: Same<
+        W.ScheduleRunAsUser,
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleRunAsUserSchema>
+    >;
+    ScheduleRunAs: Same<W.ScheduleRunAs, z.infer<typeof import('./api-schemas/schedules.js').ScheduleRunAsSchema>>;
+    ScheduleListItem: Same<
+        W.ScheduleListItem,
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleListItemSchema>
+    >;
+    ScheduleListItemArray: Same<
+        W.ScheduleListItemArray,
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleListItemArraySchema>
+    >;
+    ListSchedulesQuery: Same<
+        W.ListSchedulesQuery,
+        z.infer<typeof import('./api-schemas/schedules.js').ListSchedulesQuerySchema>
+    >;
     CreateContentObjectQuery: Same<
         W.CreateContentObjectQuery,
         z.infer<typeof import('./api-schemas/content.js').CreateContentObjectQuerySchema>
@@ -12921,6 +12943,34 @@ interface Checks {
         W.ApiComponentTypes['DelegationGrantArray'],
         z.infer<typeof import('./api-schemas/delegation.js').DelegationGrantArraySchema>
     >;
+    'component:ScheduleTarget': Same<
+        W.ApiComponentTypes['ScheduleTarget'],
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleTargetSchema>
+    >;
+    'component:ScheduleRunAsCreator': Same<
+        W.ApiComponentTypes['ScheduleRunAsCreator'],
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleRunAsCreatorSchema>
+    >;
+    'component:ScheduleRunAsUser': Same<
+        W.ApiComponentTypes['ScheduleRunAsUser'],
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleRunAsUserSchema>
+    >;
+    'component:ScheduleRunAs': Same<
+        W.ApiComponentTypes['ScheduleRunAs'],
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleRunAsSchema>
+    >;
+    'component:ScheduleListItem': Same<
+        W.ApiComponentTypes['ScheduleListItem'],
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleListItemSchema>
+    >;
+    'component:ScheduleListItemArray': Same<
+        W.ApiComponentTypes['ScheduleListItemArray'],
+        z.infer<typeof import('./api-schemas/schedules.js').ScheduleListItemArraySchema>
+    >;
+    'component:ListSchedulesQuery': Same<
+        W.ApiComponentTypes['ListSchedulesQuery'],
+        z.infer<typeof import('./api-schemas/schedules.js').ListSchedulesQuerySchema>
+    >;
     'component:RunBudgetCapability': Same<
         W.ApiComponentTypes['RunBudgetCapability'],
         z.infer<typeof import('./api-schemas/run-budget.js').RunBudgetCapabilitySchema>
@@ -14322,6 +14372,13 @@ const checks: Checks = {
     RenderMarkdownStartResponse: true,
     RenderMarkdownStatusResponse: true,
     RenderMarkdownStatusQuery: true,
+    ScheduleTarget: true,
+    ScheduleRunAsCreator: true,
+    ScheduleRunAsUser: true,
+    ScheduleRunAs: true,
+    ScheduleListItem: true,
+    ScheduleListItemArray: true,
+    ListSchedulesQuery: true,
     CreateContentObjectQuery: true,
     CreateContentObjectHeaders: true,
     UpdateContentObjectQuery: true,
@@ -16448,6 +16505,13 @@ const checks: Checks = {
     'component:CreateDelegationGrantPayload': true,
     'component:DelegationGrant': true,
     'component:DelegationGrantArray': true,
+    'component:ScheduleTarget': true,
+    'component:ScheduleRunAsCreator': true,
+    'component:ScheduleRunAsUser': true,
+    'component:ScheduleRunAs': true,
+    'component:ScheduleListItem': true,
+    'component:ScheduleListItemArray': true,
+    'component:ListSchedulesQuery': true,
     'component:RunBudgetCapability': true,
     'component:RunBudgetCapabilityQuery': true,
     'component:DashboardPathParams': true,
@@ -16490,6 +16554,6 @@ const checks: Checks = {
 
 describe('wire-types.generated', () => {
     it('asserts every generated type against its schema', () => {
-        expect(Object.keys(checks)).toHaveLength(3412);
+        expect(Object.keys(checks)).toHaveLength(3426);
     });
 });

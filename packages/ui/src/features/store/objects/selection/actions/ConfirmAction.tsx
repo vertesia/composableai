@@ -18,7 +18,7 @@ interface ObjectsActionComponentProps {
 export default function ConfirmAction({ action, callback, children }: ObjectsActionComponentProps) {
     const { t } = useUITranslation();
     const [showConfirmModal, setShowConfirmModal] = useState(false);
-    const confirmationText = action.confirmationText || `Are you sure you want to ${action.name}?`;
+    const confirmationText = action.confirmationText || t('store.actions.confirmAction', { action: action.name });
 
     const _callback = useCallback(
         (params: ObjectsActionParams) => {

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
  * working tree keeps the generated tree out of biome's nested-config scanner
  * and out of `git status`.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const pkgDir = resolve(__dirname, '..');
 const cliPath = resolve(pkgDir, 'lib/bin.js');
 const localTemplates = resolve(pkgDir, '../../templates');
+const localUiPackage = resolve(pkgDir, '../ui');
 const cliPackage = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'vertesia-create-plugin-'));
@@ -82,6 +83,10 @@ try {
         } else {
             // Check the generated source, since substitutions can introduce lint errors
             // that are absent from the template itself (for example unused imports).
+            // The scaffold is not installed, but its biome.json extends @vertesia/ui/biome-a11y:
+            // link the workspace package so Biome can resolve the shared configuration.
+            mkdirSync(join(projectPath, 'node_modules/@vertesia'), { recursive: true });
+            symlinkSync(localUiPackage, join(projectPath, 'node_modules/@vertesia/ui'), 'dir');
             const lint = spawnSync('biome', ['lint', 'src'], { cwd: projectPath, stdio: 'inherit' });
             if (lint.status !== 0) {
                 console.error('smoke test: generated source failed lint', lint.error ?? '');

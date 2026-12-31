@@ -176,7 +176,9 @@ export function SignInIdentityLines({ title, subtitle, titleClass, subtitleClass
 const ACCOUNT_CARD_VARIANTS = {
     tenant: {
         topRow: 'flex items-center gap-2.5 px-3 py-2.5',
+        // i18n-ok: class names
         title: 'text-[13.5px] font-semibold text-foreground leading-tight',
+        // i18n-ok: class names
         subtitle: 'text-[11.5px] text-muted leading-tight mt-0.5',
         bottomRow: 'flex items-center gap-2.5 px-3 py-1.5 border-t border-border bg-muted',
         mailBox: 'size-[30px] grid place-items-center shrink-0',
@@ -186,7 +188,9 @@ const ACCOUNT_CARD_VARIANTS = {
     },
     returning: {
         topRow: 'flex items-center gap-3 px-3.5 py-2.5',
+        // i18n-ok: class names
         title: 'text-sm font-semibold text-foreground truncate',
+        // i18n-ok: class names
         subtitle: 'text-xs text-foreground/80 truncate',
         bottomRow: 'flex items-center gap-3 px-3.5 py-1 border-t border-border bg-muted',
         mailBox: 'w-9 h-6 grid place-items-center shrink-0',
@@ -371,7 +375,7 @@ export function SignInOrDivider({ children }: { children: ReactNode }) {
 }
 
 const SIGNIN_INPUT_CLASS =
-    'h-[42px] px-3.5 rounded-md border border-border bg-background text-sm text-foreground placeholder:text-muted ' +
+    'h-[42px] px-3.5 rounded-md border border-input bg-background text-sm text-foreground placeholder:text-muted ' +
     'outline-none transition focus:border-info focus:ring-4 focus:ring-info/15 ' +
     'aria-[invalid=true]:border-destructive aria-[invalid=true]:ring-destructive/15';
 

@@ -1,0 +1,309 @@
+import {
+    displayedRectToPdf,
+    displayedToPdf,
+    type PdfPageGeometry,
+    type PdfPageRotation,
+    type PdfPoint,
+    type PdfRect,
+    pdfDisplayedSize,
+    pdfRectToDisplayed,
+    pdfToDisplayed,
+} from '@vertesia/common';
+import type { PdfViewRotation } from '../pageLayout.js';
+import type { PdfAnnotationShape, PdfAnnotationTool } from './types.js';
+
+/** Side of the icon of a note, in points: the size that PDF readers give it. */
+export const NOTE_SIZE = 20;
+/** Width and height of a new stamp, in points: large enough to read a word from afar (chosen). */
+export const STAMP_SIZE: PdfPoint = [130, 40];
+/** The smallest side of a rectangle and the shortest line, in points: below, it is a click that slipped (chosen). */
+const MIN_SIDE = 3;
+
+/** What a user draws from one point to another. */
+export type TwoPointTool = Exclude<PdfAnnotationTool, 'highlight' | 'text'>;
+
+/** A stamp is placed with one click. To change its place is also how to change its size without dragging. */
+export const twoPointToolOf = (tool: PdfAnnotationTool | undefined, isMoving: boolean): TwoPointTool | undefined =>
+    tool === 'highlight' || tool === 'text' || (tool === 'stamp' && !isMoving) ? undefined : tool;
+
+/** What draws a shape. */
+export const toolOf = (shape: PdfAnnotationShape): PdfAnnotationTool =>
+    shape.type === 'line' && shape.arrow ? 'arrow' : shape.type;
+
+/** A page as the user turned it, on top of its own rotation. */
+export function turnPage(page: PdfPageGeometry, rotation: PdfViewRotation): PdfPageGeometry {
+    return { ...page, rotation: ((page.rotation + rotation) % 360) as PdfPageRotation };
+}
+
+/** The displayed point at a point of the window. */
+export function clientToDisplayed(
+    { element, turned }: { element: HTMLElement; turned: PdfPageGeometry },
+    x: number,
+    y: number,
+): PdfPoint {
+    const box = element.getBoundingClientRect();
+    const { width, height } = pdfDisplayedSize(turned);
+    return [((x - box.left) / box.width) * width, ((y - box.top) / box.height) * height];
+}
+
+/** The point of the window at a displayed point. */
+export function displayedToClient(
+    { element, turned }: { element: HTMLElement; turned: PdfPageGeometry },
+    [x, y]: PdfPoint,
+): PdfPoint {
+    const box = element.getBoundingClientRect();
+    const { width, height } = pdfDisplayedSize(turned);
+    return [box.left + (x / width) * box.width, box.top + (y / height) * box.height];
+}
+
+/** The nearest displayed point that is on the page. */
+export function clampPoint([x, y]: PdfPoint, page: PdfPageGeometry): PdfPoint {
+    const { width, height } = pdfDisplayedSize(page);
+    return [Math.max(0, Math.min(x, width)), Math.max(0, Math.min(y, height))];
+}
+
+/** Hundredths of a point are far below what is visible. */
+const round = (value: number) => Math.round(value * 100) / 100;
+
+/** The rectangle between two displayed corners, or none when it is too small to be meant. */
+export function rectBetween(a: PdfPoint, b: PdfPoint, page: PdfPageGeometry): PdfRect | undefined {
+    const [p, q] = [clampPoint(a, page), clampPoint(b, page)];
+    if (Math.abs(p[0] - q[0]) < MIN_SIDE || Math.abs(p[1] - q[1]) < MIN_SIDE) return undefined;
+    return displayedRectToPdf([p[0], p[1], q[0], q[1]], page).map(round) as PdfRect;
+}
+
+/** The rotation of a text that the user sees upright on a page. */
+const uprightOn = ({ rotation }: PdfPageGeometry) => ((360 - rotation) % 360) as PdfPageRotation;
+
+/** How far a text is turned clockwise where the page is displayed. */
+export const displayedRotation = (rotation: PdfPageRotation = 0, page: PdfPageGeometry) =>
+    (rotation + page.rotation) % 360;
+
+/** What a tool draws from one displayed point to another, or nothing when it is too small to be meant. */
+export function shapeBetween(
+    tool: TwoPointTool,
+    a: PdfPoint,
+    b: PdfPoint,
+    page: PdfPageGeometry,
+): PdfAnnotationShape | undefined {
+    if (tool === 'line' || tool === 'arrow') {
+        const [p, q] = [clampPoint(a, page), clampPoint(b, page)];
+        if (Math.hypot(p[0] - q[0], p[1] - q[1]) < MIN_SIDE) return undefined;
+        const points = [p, q].map((point) => displayedToPdf(point, page).map(round)) as [PdfPoint, PdfPoint];
+        return tool === 'arrow' ? { type: 'line', points, arrow: true } : { type: 'line', points };
+    }
+    const rect = rectBetween(a, b, page);
+    if (!rect) return undefined;
+    return tool === 'freetext' || tool === 'stamp'
+        ? { type: tool, rect, rotation: uprightOn(page) }
+        : { type: tool, rect };
+}
+
+/** A rectangle of a displayed size around a displayed point, moved to be whole on the page. */
+function rectAround([x, y]: PdfPoint, [w, h]: PdfPoint, page: PdfPageGeometry): PdfRect {
+    const { width, height } = pdfDisplayedSize(page);
+    const left = Math.max(0, Math.min(x - w / 2, width - w));
+    const top = Math.max(0, Math.min(y - h / 2, height - h));
+    const right = Math.min(left + w, width);
+    const bottom = Math.min(top + h, height);
+    return displayedRectToPdf([left, top, right, bottom], page).map(round) as PdfRect;
+}
+
+/** The icon of a note around a displayed point. */
+export const noteAt = (point: PdfPoint, page: PdfPageGeometry): PdfAnnotationShape => ({
+    type: 'text',
+    rect: rectAround(point, [NOTE_SIZE, NOTE_SIZE], page),
+});
+
+/** A stamp around a displayed point, upright. */
+export const stampAt = (point: PdfPoint, page: PdfPageGeometry): PdfAnnotationShape => ({
+    type: 'stamp',
+    rect: rectAround(point, STAMP_SIZE, page),
+    rotation: uprightOn(page),
+});
+
+/** Length of the head of an arrow, in points (chosen). */
+const ARROW_HEAD = 12;
+
+type Segment = [PdfPoint, PdfPoint];
+
+/** The displayed strokes of a line: the line itself, then the two of the head of an arrow, shorter on a short one. */
+export function strokesOf(
+    { points, arrow }: Extract<PdfAnnotationShape, { type: 'line' }>,
+    page: PdfPageGeometry,
+): Segment[] {
+    const [start, end] = points.map((point) => pdfToDisplayed(point, page));
+    if (!arrow) return [[start, end]];
+    const [dx, dy] = [start[0] - end[0], start[1] - end[1]];
+    const length = Math.min(ARROW_HEAD, Math.hypot(dx, dy));
+    const head = [-1, 1].map((side): Segment => {
+        const angle = Math.atan2(dy, dx) + (side * Math.PI) / 6;
+        return [end, [end[0] + length * Math.cos(angle), end[1] + length * Math.sin(angle)]];
+    });
+    return [[start, end], ...head];
+}
+
+/** Moves a shape by a displayed distance, and keeps it whole on the page. */
+export function moveShape(shape: PdfAnnotationShape, [dx, dy]: PdfPoint, page: PdfPageGeometry): PdfAnnotationShape {
+    if (shape.type === 'highlight') return shape;
+    const { width, height } = pdfDisplayedSize(page);
+    const [x0, y0, x1, y1] = displayedBounds(shape, page);
+    const x = Math.max(0, Math.min(x0 + dx, width - (x1 - x0))) - x0;
+    const y = Math.max(0, Math.min(y0 + dy, height - (y1 - y0))) - y0;
+    if (shape.type === 'line') {
+        const points = shape.points.map((point) => {
+            const [px, py] = pdfToDisplayed(point, page);
+            return displayedToPdf([px + x, py + y], page).map(round);
+        });
+        return { ...shape, points: points as [PdfPoint, PdfPoint] };
+    }
+    return { ...shape, rect: displayedRectToPdf([x0 + x, y0 + y, x1 + x, y1 + y], page).map(round) as PdfRect };
+}
+
+/** A displayed point that the user drags to change a shape, and what the shape becomes. */
+export interface ShapeHandle {
+    at: PdfPoint;
+    /** Nothing when it would be too small. */
+    dragTo: (point: PdfPoint) => PdfAnnotationShape | undefined;
+    /** Which way a corner goes. None for the end of a line, which goes anywhere. */
+    direction?: 'nwse' | 'nesw';
+}
+
+/** The ends of a line and the corners of the others. A highlight follows its text, and a note has one size. */
+export function handlesOf(shape: PdfAnnotationShape, page: PdfPageGeometry): ShapeHandle[] {
+    if (shape.type === 'highlight' || shape.type === 'text') return [];
+    if (shape.type === 'line') {
+        const tool = shape.arrow ? 'arrow' : 'line';
+        const [start, end] = shape.points.map((point) => pdfToDisplayed(point, page));
+        return [
+            { at: start, dragTo: (point) => shapeBetween(tool, point, end, page) },
+            { at: end, dragTo: (point) => shapeBetween(tool, start, point, page) },
+        ];
+    }
+    const [x0, y0, x1, y1] = pdfRectToDisplayed(shape.rect, page);
+    const corner = (at: PdfPoint, opposite: PdfPoint, direction: ShapeHandle['direction']): ShapeHandle => ({
+        at,
+        direction,
+        dragTo: (point) => {
+            const rect = rectBetween(opposite, point, page);
+            return rect && { ...shape, rect };
+        },
+    });
+    return [
+        corner([x0, y0], [x1, y1], 'nwse'),
+        corner([x1, y0], [x0, y1], 'nesw'),
+        corner([x1, y1], [x0, y0], 'nwse'),
+        corner([x0, y1], [x1, y0], 'nesw'),
+    ];
+}
+
+/** Joins the rectangles that follow each other on a line: the text of a PDF comes in pieces. */
+function joinLines(rects: PdfRect[]): PdfRect[] {
+    const lines: PdfRect[] = [];
+    for (const rect of rects) {
+        const line = lines.at(-1);
+        const height = rect[3] - rect[1];
+        if (line) {
+            const lineHeight = line[3] - line[1];
+            const shared = Math.min(line[3], rect[3]) - Math.max(line[1], rect[1]);
+            const gap = Math.max(rect[0] - line[2], line[0] - rect[2]);
+            // Half of the height, so that an index stays on its line. A wider gap is another column.
+            if (shared > Math.min(height, lineHeight) / 2 && gap < Math.max(height, lineHeight)) {
+                line[0] = Math.min(line[0], rect[0]);
+                line[1] = Math.min(line[1], rect[1]);
+                line[2] = Math.max(line[2], rect[2]);
+                line[3] = Math.max(line[3], rect[3]);
+                continue;
+            }
+        }
+        lines.push([...rect]);
+    }
+    return lines;
+}
+
+/**
+ * The quadrilaterals of a highlight, from the displayed rectangles of its text on a page that the user may have turned.
+ * The text is taken to be upright on the page as the file displays it: labels that go up, side by side, are one line.
+ */
+export function quadsOf(rects: PdfRect[], turned: PdfPageGeometry, page: PdfPageGeometry): number[][] {
+    const upright = rects.map((rect) => pdfRectToDisplayed(displayedRectToPdf(rect, turned), page));
+    return joinLines(upright).map(([x0, y0, x1, y1]) =>
+        (
+            [
+                [x0, y0],
+                [x1, y0],
+                [x1, y1],
+                [x0, y1],
+            ] as PdfPoint[]
+        ).flatMap((corner) => displayedToPdf(corner, page).map(round)),
+    );
+}
+
+/** The displayed corners of a quadrilateral. */
+export function displayedQuad(quad: number[], page: PdfPageGeometry): PdfPoint[] {
+    return [0, 2, 4, 6].map((index) => pdfToDisplayed([quad[index], quad[index + 1]], page));
+}
+
+/** The displayed rectangles that a shape covers. */
+function displayedParts(shape: PdfAnnotationShape, page: PdfPageGeometry): PdfRect[] {
+    if (shape.type === 'highlight') return shape.quads.map((quad) => boundsOf(displayedQuad(quad, page)));
+    if (shape.type === 'line') return [boundsOf(strokesOf(shape, page).flat())];
+    return [pdfRectToDisplayed(shape.rect, page)];
+}
+
+function boundsOf(points: PdfPoint[]): PdfRect {
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+/** The displayed rectangle around a shape. */
+export function displayedBounds(shape: PdfAnnotationShape, page: PdfPageGeometry): PdfRect {
+    return boundsOf(
+        displayedParts(shape, page).flatMap(([x0, y0, x1, y1]): PdfPoint[] => [
+            [x0, y0],
+            [x1, y1],
+        ]),
+    );
+}
+
+const area = ([x0, y0, x1, y1]: PdfRect) => (x1 - x0) * (y1 - y0);
+
+function distanceToSegment([x, y]: PdfPoint, [[x0, y0], [x1, y1]]: Segment): number {
+    const [dx, dy] = [x1 - x0, y1 - y0];
+    const along = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1);
+    const part = Math.max(0, Math.min(along, 1));
+    return Math.hypot(x - x0 - part * dx, y - y0 - part * dy);
+}
+
+/** What is at a displayed point: a line first, then the smallest, as a rectangle can be around others. */
+export function findAt<T extends { shape: PdfAnnotationShape }>(
+    items: T[],
+    [x, y]: PdfPoint,
+    page: PdfPageGeometry,
+    /** The smallest side of a target, in points of the displayed page. */
+    minSide: number,
+): T | undefined {
+    const hits = items.flatMap((item) => {
+        const { shape } = item;
+        if (shape.type === 'line') {
+            // The box around a line is mostly empty. The nearest one comes first, before what has an area.
+            const distances = strokesOf(shape, page).map((stroke) => distanceToSegment([x, y], stroke));
+            const distance = Math.min(...distances);
+            return distance <= minSide / 2 ? [{ item, area: distance - minSide }] : [];
+        }
+        return displayedParts(shape, page)
+            .filter(([x0, y0, x1, y1]) => {
+                const marginX = Math.max(0, (minSide - (x1 - x0)) / 2);
+                const marginY = Math.max(0, (minSide - (y1 - y0)) / 2);
+                if (shape.type === 'circle') {
+                    // Not the corners around it. One point more, for the outer half of its line.
+                    const [rx, ry] = [(x1 - x0) / 2 + marginX + 1, (y1 - y0) / 2 + marginY + 1];
+                    return Math.hypot((x - (x0 + x1) / 2) / rx, (y - (y0 + y1) / 2) / ry) <= 1;
+                }
+                return x >= x0 - marginX && x <= x1 + marginX && y >= y0 - marginY && y <= y1 + marginY;
+            })
+            .map((part) => ({ item, area: area(part) }));
+    });
+    return hits.sort((a, b) => a.area - b.area)[0]?.item;
+}

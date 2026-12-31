@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
+import { i18nInstance } from '@vertesia/ui/i18n';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MarkdownRenderer } from './MarkdownRenderer.js';
 
@@ -31,5 +32,24 @@ describe('directive attributes', () => {
 
     it.each(['50%', '12.5rem', '200px'])('sizes a column to %s', (width) => {
         expect(renderDirective(`:::column{width=${width}}`)?.style.flexBasis).toBe(width);
+    });
+});
+
+describe('callout titles', () => {
+    afterEach(() => act(() => i18nInstance.changeLanguage('en')));
+
+    it('follow the language, for a directive and for a GitHub alert', async () => {
+        const { container } = render(
+            <MarkdownRenderer>{':::warning\nhello\n:::\n\n> [!NOTE]\n> hello'}</MarkdownRenderer>,
+        );
+        const titles = () =>
+            Array.from(
+                container.querySelectorAll('.md-callout-title, .markdown-alert-title'),
+                (title) => title.textContent,
+            );
+        expect(titles()).toEqual(['Warning', 'NOTE']);
+
+        await act(() => i18nInstance.changeLanguage('fr'));
+        expect(titles()).toEqual(['Avertissement', 'REMARQUE']);
     });
 });

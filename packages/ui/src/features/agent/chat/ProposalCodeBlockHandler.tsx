@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     CodeBlockErrorBoundary,
     CodeBlockPlaceholder,
@@ -32,6 +33,7 @@ interface ProposalSpec {
  * widgets/markdown ↔ features/agent/chat module cycle.
  */
 export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
+    const { t } = useUITranslation();
     const { onProposalSelect, onProposalSubmit } = useCodeBlockContext();
 
     const incomplete = useMemo(() => isIncompleteJson(code), [code]);
@@ -79,11 +81,11 @@ export function ProposalCodeBlockHandler({ code }: CodeBlockRendererProps) {
     }, [code, onProposalSelect, onProposalSubmit, incomplete]);
 
     if (incomplete) {
-        return <CodeBlockPlaceholder type="proposal" message="Loading options..." />;
+        return <CodeBlockPlaceholder type="proposal" message={t('markdown.loading.options')} />;
     }
 
     if (!widgetProps) {
-        return <CodeBlockPlaceholder type="proposal" error="Invalid proposal specification" />;
+        return <CodeBlockPlaceholder type="proposal" error={t('agent.invalidProposal')} />;
     }
 
     return (

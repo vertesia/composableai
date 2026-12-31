@@ -3,6 +3,7 @@ import type {
     AgentSchedule,
     AgentScheduleWithTemporalInfo,
     CreateSchedulePayload,
+    ListSchedulesQuery,
     ScheduleListItem,
     UpdateSchedulePayload,
 } from '@vertesia/common';
@@ -18,10 +19,12 @@ export class SchedulesApi extends ApiTopic {
     }
 
     /**
-     * List all schedules in the project.
+     * List the schedules of the project.
+     *
+     * @param query - Optional filters; a schedule must match all of them
      */
-    list(): Promise<ScheduleListItem[]> {
-        return this.get('/');
+    list(query?: ListSchedulesQuery): Promise<ScheduleListItem[]> {
+        return this.get('/', { query });
     }
 
     /**

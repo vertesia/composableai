@@ -40,7 +40,7 @@ function Switch({ className, size = 'md', value, onChange, children, disabled, .
             aria-labelledby={hasLabel && !isNamed ? labelId : undefined}
             {...ariaProps}
             className={cn(
-                'data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 shrink-0 rounded-full border focus-visible:ring-3 aria-invalid:ring-3 peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+                'data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=unchecked]:bg-muted border-input focus-visible:ring-ring aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 shrink-0 rounded-full border focus-visible:ring-2 aria-invalid:ring-3 peer group/switch relative inline-flex items-center transition-all outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
                 trackSize,
                 !hasLabel && className,
             )}
@@ -48,9 +48,9 @@ function Switch({ className, size = 'md', value, onChange, children, disabled, .
             <SwitchPrimitive.Thumb
                 data-slot="switch-thumb"
                 className={cn(
-                    'bg-white rounded-full pointer-events-none block ring-0 transition-transform',
+                    'rounded-full pointer-events-none block ring-0 transition-transform',
                     thumbSize,
-                    value ? thumbTranslate : 'translate-x-1 rtl:-translate-x-1', // rtl-ok: mirrored thumb inset
+                    value ? `bg-white ${thumbTranslate}` : 'bg-input translate-x-1 rtl:-translate-x-1', // rtl-ok: mirrored thumb inset
                 )}
             />
         </SwitchPrimitive.Root>

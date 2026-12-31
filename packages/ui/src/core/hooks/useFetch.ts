@@ -26,7 +26,16 @@ export function useFetch<T = unknown>(fetcher: () => Promise<T>, opts?: FetchOpt
     fetcherRef.current = fetcher;
     const optionsRef = useRef(options);
     optionsRef.current = options;
+    const lastStarted = useRef(0);
+    const lastSettled = useRef(0);
     const fetch = useCallback(() => {
+        const order = ++lastStarted.current;
+        // An answer that comes after the one of a later request is out of date.
+        const isOutdated = () => {
+            if (order < lastSettled.current) return true;
+            lastSettled.current = order;
+            return false;
+        };
         const currentOptions = optionsRef.current;
         currentOptions.start?.();
         setIsLoading(true);
@@ -34,11 +43,13 @@ export function useFetch<T = unknown>(fetcher: () => Promise<T>, opts?: FetchOpt
         return fetcherRef
             .current()
             .then((result: T) => {
+                if (isOutdated()) return;
                 setError(undefined);
                 setData(result);
                 currentOptions.onSuccess?.(result);
             })
             .catch((error) => {
+                if (isOutdated()) return;
                 const err = toError(error);
                 setError(err);
                 currentOptions.onError?.(err);

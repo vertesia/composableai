@@ -1,3 +1,4 @@
+import { useUITranslation } from '@vertesia/ui/i18n';
 import type React from 'react';
 import { CodeBlockPlaceholder } from './CodeBlockPlaceholder';
 import { ExternalImageGate } from './ExternalImageGate';
@@ -55,6 +56,7 @@ function ResolvedImage({
     className?: string;
     rest: Record<string, unknown>;
 }) {
+    const { t } = useUITranslation();
     const { url, isLoading, error, retry } = useResolvedUrl({
         rawUrl: rawSrc,
         artifactRunId,
@@ -62,7 +64,9 @@ function ResolvedImage({
     });
 
     if (isLoading) {
-        return <CodeBlockPlaceholder type="image" message={alt ? `Loading ${alt}...` : undefined} />;
+        return (
+            <CodeBlockPlaceholder type="image" message={alt ? t('markdown.loadingNamed', { name: alt }) : undefined} />
+        );
     }
 
     if (error) {

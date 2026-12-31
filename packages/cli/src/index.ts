@@ -39,6 +39,7 @@ import { listProjects, projectInferenceBudget, useProject } from './projects/ind
 import { registerQuotaCommand } from './quota/index.js';
 import runInteraction from './run/index.js';
 import { registerRunsCommand } from './runs/index.js';
+import { registerSchedulesCommand } from './schedules/index.js';
 import { registerSharePointLibrariesCommand } from './sharepoint-libraries/index.js';
 import { registerSharePointOnboardingCommand } from './sharepoint-onboarding/index.js';
 import { errorMessage, getBooleanOption, hasStatus } from './utils/options.js';
@@ -167,7 +168,7 @@ program
 program
     .command('run <interaction>')
     .description(
-        'Run an interaction by full name. The full name is composed by an optional namespace, a required endpoint name and an optional tag or version. Examples: name, namespace:name, namespace:name@version',
+        'Run an interaction by endpoint name, optional tag/version, or in-code ref. Examples: name, name@version, sys:name',
     )
     .option('-i, --input [file]', 'The input data if any. If no file path is specified it will read from stdin')
     .option('-o, --output [file]', 'The output file if any. If not specified it will print to stdout')
@@ -211,6 +212,7 @@ program
     .option('--by-id', 'When used, the interaction is selected by ID instead of by name')
     .action((interaction: string, options: Record<string, unknown>) => runInteraction(program, interaction, options));
 registerRunsCommand(program);
+registerSchedulesCommand(program);
 
 registerAppsCommand(program);
 registerAgentsCommand(program);

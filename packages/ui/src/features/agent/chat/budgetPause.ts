@@ -62,6 +62,9 @@ export function parseBudgetAmount(value: string): number | undefined {
     return Number.isSafeInteger(amount) && amount > 0 ? amount : undefined;
 }
 
+/** An amount in dollars, as small as a fraction of a cent. */
+export const USD_AMOUNT: Intl.NumberFormatOptions = { minimumFractionDigits: 4, maximumFractionDigits: 4 };
+
 /**
  * Reads a typed dollar amount above zero, with a decimal point or a decimal comma ("1.50", "1,50").
  * "1,500" is one and a half to some readers and fifteen hundred to others, so it is refused.

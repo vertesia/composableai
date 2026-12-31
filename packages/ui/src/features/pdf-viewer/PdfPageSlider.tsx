@@ -1,16 +1,33 @@
 import { Button, Center } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import clsx from 'clsx';
-import { ChevronsDown, ChevronsUp, Maximize, Minus, Plus } from 'lucide-react';
-import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ChevronsDown, ChevronsUp, Maximize, Minus, Plus, RotateCw } from 'lucide-react';
+import {
+    type CSSProperties,
+    type KeyboardEvent,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
+import { flushSync } from 'react-dom';
+import { AnnotationLayer } from './annotations/AnnotationLayer.js';
+import { AnnotationList } from './annotations/AnnotationList.js';
+import { AnnotationToolbar } from './annotations/AnnotationToolbar.js';
+import type { PdfAnnotations } from './annotations/types.js';
+import { useAnnotationEditor } from './annotations/useAnnotationEditor.js';
 import { PdfThumbnailList } from './PdfPageRenderer';
-
-// A4 portrait aspect ratio - used as fallback
-const A4_ASPECT_RATIO = 210 / 297;
+import type { PdfPageLayout, PdfViewRotation } from './pageLayout';
 
 // Zoom levels as percentages (100 = fit to width)
 const ZOOM_LEVELS = [50, 75, 100, 125, 150, 200, 300];
 const DEFAULT_ZOOM = 100;
+
+// How far the pointer may move in a click, in pixels: further, it selects text (chosen)
+const MAX_CLICK_DISTANCE = 4;
 
 interface PdfPageSliderProps {
     /** URL to the PDF file */
@@ -33,13 +50,32 @@ interface PdfPageSliderProps {
     compact?: boolean;
     /** Extra content to render in the header (e.g., fullscreen button) */
     headerExtra?: ReactNode;
-    /** Content drawn over a page (e.g., highlights), positioned in a box the size of the page drawn `width` wide. */
+    /**
+     * Content drawn over a page (e.g., highlights), positioned in a box the size of the page drawn `width` wide. The box
+     * turns with the page. It lets the pointer through to the text: an element that takes input needs
+     * `pointer-events-auto`.
+     */
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
+    /** The annotations of the document, with the tools to change them. */
+    annotations?: PdfAnnotations;
+    /** The language of the document, as a BCP 47 tag, for screen readers. */
+    language?: string;
 }
+
+// Width of the border around a page, in pixels (border-[2px])
+const PAGE_BORDER = 2;
+
+/** Turns a box drawn for the page as the file displays it, from the top left corner, onto the page as the user turned it. */
+const OVERLAY_TRANSFORMS: Record<PdfViewRotation, string | undefined> = {
+    0: undefined,
+    90: 'rotate(90deg) translateY(-100%)',
+    180: 'rotate(180deg) translate(-100%, -100%)',
+    270: 'rotate(270deg) translateX(-100%)',
+};
 
 /**
  * Standalone PDF thumbnail slider component.
- * Displays a vertical list of PDF page thumbnails with navigation controls.
+ * Displays a vertical list of PDF pages with navigation controls. The text of the pages can be selected.
  * Does not depend on any context - all data is passed via props.
  */
 export function PdfPageSlider({
@@ -54,21 +90,16 @@ export function PdfPageSlider({
     compact = false,
     headerExtra,
     renderPageOverlay,
+    annotations,
+    language,
 }: PdfPageSliderProps) {
     const { t } = useUITranslation();
     const ref = useRef<HTMLDivElement>(null);
     const scrollContainerRef = useRef<HTMLDivElement>(null);
+    const editor = useAnnotationEditor(annotations, ref, scrollContainerRef);
     const [baseWidth, setBaseWidth] = useState<number | undefined>(undefined);
     const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM);
-    const [aspectRatio, setAspectRatio] = useState<number>(A4_ASPECT_RATIO);
-    // Track the actual item height from PdfThumbnailList for accurate scroll calculations
-    const [itemHeight, setItemHeight] = useState<number | null>(null);
-    // The laid-out item height, read by the resize handler: none until the PDF has loaded and the pages are placed.
-    const itemHeightRef = useRef(itemHeight);
-    itemHeightRef.current = itemHeight;
-
-    // Track the previous item height to preserve scroll position during resize
-    const prevItemHeightRef = useRef<number | null>(null);
+    const [rotation, setRotation] = useState<PdfViewRotation>(0);
 
     // Calculate thumbnail width based on zoom level
     const thumbnailWidth = baseWidth ? Math.round((baseWidth * zoom) / 100) : undefined;
@@ -95,34 +126,99 @@ export function PdfPageSlider({
         setZoom(DEFAULT_ZOOM);
     }, []);
 
+    const rotate = useCallback(() => {
+        setRotation((current) => ((current + 90) % 360) as PdfViewRotation);
+    }, []);
+
     // Calculate item height based on placeholder height - this must match the renderThumbnail layout
-    // padding (p-1=8 or p-2=16) + text height (~16-20 for compact, ~24 for normal) + gap (gap-1=4 or gap-2=8)
+    // padding (p-1=8 or p-2=16) + page number height (18 for compact, 24 for normal) + gap (4 or 8), and the border of the page
     const calculateItemHeight = useCallback(
         (placeholderHeight: number) => {
-            const extraHeight = compact ? 8 + 16 + 4 : 16 + 24 + 8;
-            return placeholderHeight + extraHeight;
+            const extraHeight = compact ? 8 + 18 + 4 : 16 + 24 + 8;
+            // The layout is in `rem`: it grows with the text size of the browser. The border is not.
+            const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+            return placeholderHeight + PAGE_BORDER * 2 + Math.ceil((extraHeight * rem) / 16);
         },
         [compact],
     );
 
-    // Legacy function for resize preservation - kept for backwards compatibility
-    const getItemHeight = useCallback(
-        (width: number | undefined, ratio: number) => {
-            const placeholderHeight = width ? Math.round(width / ratio) : 200;
-            return calculateItemHeight(placeholderHeight);
+    // Where PdfThumbnailList places the pages: none until the PDF has loaded.
+    const layoutRef = useRef<PdfPageLayout | null>(null);
+    // Where the view is. Not read from the browser, which moves it by itself when the pages get shorter, and which does
+    // not bring the last page to the top.
+    const topRef = useRef(0);
+    // The scroll position that was set last: a scroll event there does not come from the user
+    const placedTopRef = useRef<number>(undefined);
+    // The page that is selected, or that the user scrolled to and is reported soon
+    const selectedPageRef = useRef(currentPage);
+    // Set while the page that the user scrolled to is not reported yet
+    const reportTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const cancelReport = useCallback(() => {
+        clearTimeout(reportTimerRef.current);
+        reportTimerRef.current = undefined;
+    }, []);
+
+    const scrollToTop = useCallback((top: number) => {
+        topRef.current = Math.max(0, top);
+        const container = scrollContainerRef.current;
+        if (!container) return;
+        if (Math.abs(container.scrollTop - topRef.current) >= 1) {
+            container.scrollTo({ top: topRef.current, behavior: 'instant' });
+        }
+        placedTopRef.current = container.scrollTop;
+    }, []);
+    const scrollToPage = useCallback(
+        (page: number) => {
+            cancelReport();
+            selectedPageRef.current = page;
+            // Before the PDF has loaded, the first layout does it.
+            if (layoutRef.current) scrollToTop(layoutRef.current.topOf(page));
         },
-        [calculateItemHeight],
+        [cancelReport, scrollToTop],
     );
 
-    // Track whether we're programmatically scrolling to avoid feedback loops
-    const isProgrammaticScrollRef = useRef(false);
+    // Read by what must not run again for another page or another callback
+    const latestRef = useRef({ currentPage, pageCount, onChange });
+    useLayoutEffect(() => {
+        latestRef.current = { currentPage, pageCount, onChange };
+    });
 
-    // Track the page to show once itemHeight has updated after a zoom or resize (1-indexed, may be fractional), and
-    // how far below the top of the view that point goes (0: at the top)
-    const pendingZoomScrollRef = useRef<{ targetPage: number; offset?: number } | null>(null);
+    // The list calls this once the pages have their new height, before the browser paints them. The selected page does
+    // not leave the view. After a zoom, a rotation or a compact change (fullscreen), it comes to the top. A compact change
+    // gives several layouts: the new padding, then the new width.
+    const viewRef = useRef({ zoom, rotation, compact, baseWidth });
+    const handleLayoutChange = useCallback(
+        (layout: PdfPageLayout) => {
+            const before = layoutRef.current;
+            const view = viewRef.current;
+            layoutRef.current = layout;
+            viewRef.current = { zoom, rotation, compact, baseWidth };
+            const page = selectedPageRef.current;
+            if (!before || view.zoom !== zoom || view.rotation !== rotation || view.compact !== compact) {
+                scrollToTop(layout.topOf(page));
+                return;
+            }
+            const top = topRef.current;
+            const viewHeight = scrollContainerRef.current?.clientHeight ?? 0;
+            // The point that stays in place: the first one in view. When the width of the pages changes, the middle of the
+            // view, unless the page is at the top.
+            const pageTop = before.topOf(page);
+            const pageEnd = pageTop + before.pageHeight(page);
+            const isAtTop = Math.abs(pageTop - top) < 1;
+            const wanted = view.baseWidth !== baseWidth && !isAtTop ? top + viewHeight / 2 : top;
+            // Moved to the page, when it is in view. Far into a high page, the selected one can be the next, below the view.
+            const isInView = pageTop < top + viewHeight && pageEnd > top;
+            const point = isInView ? Math.max(pageTop, Math.min(wanted, pageEnd)) : wanted;
+            const pointPage = isInView ? page : Math.floor(before.pageAt(point));
+            const part = (point - before.topOf(pointPage)) / (before.pageHeight(pointPage) || 1);
+            scrollToTop(layout.topOf(pointPage) + part * layout.pageHeight(pointPage) - (point - top));
+        },
+        [zoom, rotation, compact, baseWidth, scrollToTop],
+    );
 
     // Single ResizeObserver at parent level to measure thumbnail width
     // Debounced to avoid excessive re-renders during resize
+    // biome-ignore lint/correctness/useExhaustiveDependencies: compact mode changes the width, which is then measured at once
     useEffect(() => {
         const container = scrollContainerRef.current;
         if (!container) return;
@@ -137,30 +233,12 @@ export function PdfPageSlider({
         const updateWidth = () => {
             const newWidth = getAvailableWidth();
             if (newWidth <= 0) return;
-
-            // Keep the point in the middle of the view in the middle: scroll only once the pages have their new height,
-            // as zoom does. Scrolling right away would land on the old layout, before React commits the new heights.
-            const oldItemHeight = prevItemHeightRef.current;
-            const newItemHeight = getItemHeight(newWidth, aspectRatio);
-            // Before the pages are laid out there is no position to keep, and the first scroll goes to the current page.
-            if (itemHeightRef.current && oldItemHeight && oldItemHeight > 0 && newItemHeight !== oldItemHeight) {
-                const offset = container.clientHeight / 2;
-                pendingZoomScrollRef.current = {
-                    targetPage: (container.scrollTop + offset) / oldItemHeight + 1,
-                    offset,
-                };
-                isProgrammaticScrollRef.current = true;
-            }
             setBaseWidth(newWidth);
-            prevItemHeightRef.current = newItemHeight;
         };
 
         // Initial width update
-        const initialWidth = getAvailableWidth();
-        if (initialWidth > 0) {
-            setBaseWidth(initialWidth);
-            prevItemHeightRef.current = getItemHeight(initialWidth, aspectRatio);
-        }
+        const measuredWidth = getAvailableWidth();
+        if (measuredWidth > 0) setBaseWidth(measuredWidth);
 
         const handleResize = () => {
             // Debounce width updates to avoid re-rendering PDFs during resize
@@ -175,155 +253,58 @@ export function PdfPageSlider({
             if (debounceTimer) clearTimeout(debounceTimer);
             resizeObserver.disconnect();
         };
-    }, [aspectRatio, getItemHeight]);
+    }, [compact]);
 
-    // When zoom changes, mark that we need to scroll after itemHeight updates
-    const prevZoomRef = useRef(zoom);
-    useEffect(() => {
-        if (prevZoomRef.current !== zoom) {
-            prevZoomRef.current = zoom;
-            // Mark that we need to scroll to current page after itemHeight updates
-            pendingZoomScrollRef.current = { targetPage: currentPage };
-            isProgrammaticScrollRef.current = true;
-        }
-    }, [zoom, currentPage]);
+    const pressedAt = useRef({ x: 0, y: 0 });
 
-    // Entering or leaving compact mode (fullscreen) changes the item height twice: once for the new padding, then once
-    // for the new width. Keep the current page at the top through every step, until the user scrolls or navigates.
-    const pinnedPageRef = useRef<number | null>(null);
-    const prevCompactRef = useRef(compact);
-    useEffect(() => {
-        if (prevCompactRef.current !== compact) {
-            prevCompactRef.current = compact;
-            pinnedPageRef.current = currentPage;
-            isProgrammaticScrollRef.current = true;
-        }
-    }, [compact, currentPage]);
-
-    // When itemHeight changes (after zoom, resize or a compact change), perform the pending scroll
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        const pinnedPage = pinnedPageRef.current;
-        if (pinnedPage !== null && container && itemHeight) {
-            pendingZoomScrollRef.current = null;
-            isProgrammaticScrollRef.current = true;
-            requestAnimationFrame(() => {
-                container.scrollTo({ top: (pinnedPage - 1) * itemHeight, behavior: 'instant' });
-                requestAnimationFrame(() => {
-                    isProgrammaticScrollRef.current = false;
-                });
-            });
-            return;
-        }
-
-        const pendingScroll = pendingZoomScrollRef.current;
-        if (pendingScroll && container && itemHeight) {
-            pendingZoomScrollRef.current = null;
-
-            // Calculate scroll position using the NEW itemHeight
-            const targetScrollTop = Math.max(
-                0,
-                (pendingScroll.targetPage - 1) * itemHeight - (pendingScroll.offset ?? 0),
-            );
-
-            // Use requestAnimationFrame to ensure DOM is updated
-            requestAnimationFrame(() => {
-                container.scrollTo({ top: targetScrollTop, behavior: 'instant' });
-                // Reset after scroll completes
-                requestAnimationFrame(() => {
-                    isProgrammaticScrollRef.current = false;
-                });
-            });
-        }
-    }, [itemHeight]);
-
-    // Track if we've done the initial scroll on mount
-    const hasInitialScrolledRef = useRef(false);
-
-    // Initial scroll to current page when component mounts and itemHeight becomes available
-    useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container || !itemHeight || hasInitialScrolledRef.current) return;
-
-        // Only do initial scroll if not on page 1
-        if (currentPage > 1) {
-            hasInitialScrolledRef.current = true;
-            isProgrammaticScrollRef.current = true;
-
-            const targetScrollTop = (currentPage - 1) * itemHeight;
-            container.scrollTo({ top: targetScrollTop, behavior: 'instant' });
-
-            requestAnimationFrame(() => {
-                isProgrammaticScrollRef.current = false;
-            });
-        } else {
-            hasInitialScrolledRef.current = true;
-        }
-    }, [itemHeight, currentPage]);
-
-    // Jump to current page when it changes (user navigation)
-    // Use a ref to track the previous page to avoid scrolling on resize
+    // Jump to current page when it changes (user navigation), and not when a scroll or a click in the view chose it
     const prevPageRef = useRef(currentPage);
     useEffect(() => {
-        const container = scrollContainerRef.current;
-        if (!container || !itemHeight) return;
-
-        // Only scroll if the page actually changed (user navigation)
-        if (prevPageRef.current !== currentPage) {
-            prevPageRef.current = currentPage;
-            pinnedPageRef.current = null;
-
-            // Mark as programmatic scroll to avoid triggering onChange
-            isProgrammaticScrollRef.current = true;
-
-            // Calculate scroll position directly using itemHeight
-            // This is more reliable than DOM queries since virtualization uses spacers
-            const targetScrollTop = (currentPage - 1) * itemHeight;
-            container.scrollTo({ top: targetScrollTop, behavior: 'instant' });
-
-            // Reset after a short delay to allow scroll event to fire
-            requestAnimationFrame(() => {
-                isProgrammaticScrollRef.current = false;
-            });
-        }
-    }, [currentPage, itemHeight]);
+        if (prevPageRef.current === currentPage) return;
+        prevPageRef.current = currentPage;
+        scrollToPage(currentPage);
+    }, [currentPage, scrollToPage]);
 
     // Update current page based on scroll position
     useEffect(() => {
         const container = scrollContainerRef.current;
-        if (!container || !itemHeight) return;
+        if (!container) return;
 
-        let scrollDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+        const reportPage = () => {
+            reportTimerRef.current = undefined;
+            const { currentPage, onChange } = latestRef.current;
+            const page = selectedPageRef.current;
+            if (page !== currentPage) {
+                prevPageRef.current = page;
+                // Rendered right away: were the next page reported first, the effect above would take the late
+                // render of this one for a choice of the user, and move the view back to it.
+                flushSync(() => onChange(page));
+            }
+        };
 
         const handleScroll = () => {
-            // Skip if this is a programmatic scroll
-            if (isProgrammaticScrollRef.current) return;
-            pinnedPageRef.current = null;
+            const placedTop = placedTopRef.current;
+            if (!layoutRef.current) return;
+            if (placedTop !== undefined && Math.abs(container.scrollTop - placedTop) < 1) return;
+            placedTopRef.current = undefined;
 
-            // Debounce scroll updates
-            if (scrollDebounceTimer) clearTimeout(scrollDebounceTimer);
-            scrollDebounceTimer = setTimeout(() => {
-                // Calculate current page from scroll position using itemHeight
-                // This is more reliable than DOM queries since virtualization uses spacers
-                const scrollTop = container.scrollTop;
-                const calculatedPage = Math.round(scrollTop / itemHeight) + 1;
+            topRef.current = container.scrollTop;
+            // The page whose top is the nearest, from the layout: virtualization uses spacers, so the DOM lacks pages
+            const nearest = Math.round(layoutRef.current.pageAt(container.scrollTop));
+            selectedPageRef.current = Math.max(1, Math.min(nearest, latestRef.current.pageCount));
 
-                // Clamp to valid range and update if different
-                const clampedPage = Math.max(1, Math.min(calculatedPage, pageCount));
-                if (clampedPage !== currentPage) {
-                    prevPageRef.current = clampedPage;
-                    onChange(clampedPage);
-                }
-            }, 50);
+            // Debounce page updates
+            clearTimeout(reportTimerRef.current);
+            reportTimerRef.current = setTimeout(reportPage, 50);
         };
 
         container.addEventListener('scroll', handleScroll, { passive: true });
 
         return () => {
-            if (scrollDebounceTimer) clearTimeout(scrollDebounceTimer);
+            cancelReport();
             container.removeEventListener('scroll', handleScroll);
         };
-    }, [itemHeight, pageCount, currentPage, onChange]);
+    }, [cancelReport]);
 
     const goPrev = () => {
         if (currentPage > 1) {
@@ -338,11 +319,8 @@ export function PdfPageSlider({
 
     return (
         <div ref={ref} className={clsx('flex flex-col items-stretch', compact ? 'gap-y-1' : 'gap-y-2', className)}>
-            <div className={clsx('relative flex items-center justify-center px-2', compact ? 'h-6' : 'h-9')}>
-                <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
-                    <ChevronsUp className="size-4" />
-                </Button>
-                <div className="absolute inset-s-2 flex items-center gap-x-1">
+            <div className={clsx('flex flex-wrap items-center px-2', compact ? 'min-h-7' : 'min-h-9')}>
+                <div className="flex flex-1 items-center gap-x-1">
                     <ZoomControls
                         zoom={zoom}
                         onZoomIn={zoomIn}
@@ -351,6 +329,9 @@ export function PdfPageSlider({
                         canZoomIn={zoom < ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
                         canZoomOut={zoom > ZOOM_LEVELS[0]}
                     />
+                    <Button variant="ghost" size="xs" onClick={rotate} title={t('pdf.rotate')}>
+                        <RotateCw />
+                    </Button>
                     {headerExtra && (
                         <>
                             <div className="w-px h-4 bg-border mx-1" />
@@ -358,73 +339,162 @@ export function PdfPageSlider({
                         </>
                     )}
                 </div>
-                <div className="absolute inset-e-2">
+                <Button variant="ghost" size="xs" onClick={goPrev} title={t('pdf.previousPage')}>
+                    <ChevronsUp className="size-4" />
+                </Button>
+                <div className="flex flex-1 justify-end">
                     <PageNavigator currentPage={currentPage} totalPages={pageCount} onChange={onChange} />
                 </div>
             </div>
-            <div
-                ref={scrollContainerRef}
-                className={clsx('flex flex-col items-center flex-1 overflow-y-auto px-2', compact ? 'gap-1' : 'gap-2')}
-            >
-                <PdfThumbnailList
-                    pdfUrl={pdfUrl}
-                    urlLoading={pdfUrlLoading}
-                    pageCount={pageCount}
-                    currentPage={currentPage}
-                    thumbnailWidth={thumbnailWidth}
-                    onPageSelect={onChange}
-                    onPageCountChange={onPageCountChange}
-                    onLoadError={onLoadError}
-                    scrollContainerRef={scrollContainerRef}
-                    onAspectRatioChange={setAspectRatio}
-                    onItemHeightChange={setItemHeight}
-                    calculateItemHeight={calculateItemHeight}
-                    renderThumbnail={({ pageNumber, isSelected, pageElement, onSelect }) => (
-                        <div
-                            key={pageNumber}
-                            className={clsx('hover:bg-muted rounded-md w-full', compact ? 'p-1' : 'p-2')}
-                        >
-                            <div
-                                className={clsx(
-                                    'relative inline-block border-[2px] overflow-hidden',
-                                    isSelected ? 'border-primary' : 'border-border',
-                                )}
-                            >
-                                <Button
-                                    variant="unstyled"
-                                    size="none"
-                                    aria-pressed={isSelected}
-                                    aria-label={`Page ${pageNumber}`}
-                                    className="block cursor-pointer"
-                                    onClick={onSelect}
-                                >
-                                    {pageElement}
-                                </Button>
-                                {thumbnailWidth !== undefined && (
-                                    <div className="pointer-events-none absolute inset-0">
-                                        {renderPageOverlay?.(pageNumber, thumbnailWidth)}
-                                    </div>
-                                )}
-                            </div>
-                            <Center
-                                className={clsx(
-                                    'text-muted font-semibold',
-                                    compact ? 'text-xs pt-0.5' : 'text-sm pt-1',
-                                )}
-                            >
-                                {pageNumber}
-                            </Center>
-                        </div>
+            {annotations && <AnnotationToolbar editor={editor} />}
+            <div className={clsx('flex min-h-0 flex-1 flex-col', annotations && '@container')}>
+                <div className="flex min-h-0 flex-1 flex-col @2xl:flex-row">
+                    {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
+                    {annotations && (editor.isListOpen || editor.isWriting) && (
+                        <AnnotationList
+                            editor={editor}
+                            onShowPage={(page) => {
+                                // Scrolled to right here: the annotation is brought into view next.
+                                prevPageRef.current = page;
+                                onChange(page);
+                                scrollToPage(page);
+                            }}
+                            className={clsx(
+                                'order-last max-h-1/2 shrink-0 border-t border-border @2xl:max-h-none @2xl:w-72 @2xl:border-s @2xl:border-t-0',
+                                !editor.isListOpen && 'hidden',
+                            )}
+                        />
                     )}
-                />
+                    <div
+                        ref={scrollContainerRef}
+                        className={clsx(
+                            'flex flex-col items-center-safe flex-1 overflow-y-auto px-2 [overflow-anchor:none]',
+                            compact ? 'gap-1' : 'gap-2',
+                        )}
+                    >
+                        <PdfThumbnailList
+                            pdfUrl={pdfUrl}
+                            urlLoading={pdfUrlLoading}
+                            pageCount={pageCount}
+                            currentPage={currentPage}
+                            thumbnailWidth={thumbnailWidth}
+                            onPageSelect={onChange}
+                            onPageCountChange={onPageCountChange}
+                            onLoadError={onLoadError}
+                            scrollContainerRef={scrollContainerRef}
+                            onLayoutChange={handleLayoutChange}
+                            calculateItemHeight={calculateItemHeight}
+                            rotation={rotation}
+                            renderThumbnail={({
+                                pageNumber,
+                                isSelected,
+                                pageElement,
+                                pageHeight,
+                                geometry,
+                                onSelect,
+                            }) => (
+                                // biome-ignore lint/a11y/useSemanticElements: a page is a group of content, not of form fields
+                                <div
+                                    key={pageNumber}
+                                    role="group"
+                                    tabIndex={-1}
+                                    aria-label={t('pdf.pageNumber', { pageNumber })}
+                                    className={clsx(
+                                        'hover:bg-muted rounded-md w-full outline-none',
+                                        'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                                        compact ? 'p-1' : 'p-2',
+                                    )}
+                                >
+                                    {/* Above the page: the keyboard reaches it where the page starts, whatever the height of the page */}
+                                    <Center
+                                        className={clsx(
+                                            'text-muted font-semibold',
+                                            compact ? 'text-xs pb-0.5' : 'text-sm pb-1',
+                                        )}
+                                    >
+                                        <Button
+                                            variant="unstyled"
+                                            size="none"
+                                            aria-current={isSelected ? 'page' : undefined}
+                                            aria-label={t('pdf.pageNumber', { pageNumber })}
+                                            className="min-w-6 text-inherit [font-size:inherit] [font-weight:inherit]"
+                                            onClick={(event) => {
+                                                onSelect();
+                                                // The page comes to the top, also when it is the current one.
+                                                scrollToPage(pageNumber);
+                                                event.currentTarget.closest<HTMLElement>('[role="group"]')?.focus();
+                                            }}
+                                        >
+                                            {pageNumber}
+                                        </Button>
+                                    </Center>
+                                    {/* biome-ignore lint/a11y/noStaticElementInteractions: a shortcut for the mouse, the button with the page number does the same */}
+                                    {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
+                                    <div
+                                        className={clsx(
+                                            'relative w-fit border-[2px] overflow-hidden',
+                                            'cursor-pointer',
+                                            isSelected ? 'border-primary' : 'border-border',
+                                        )}
+                                        onPointerDown={(event) => {
+                                            pressedAt.current = { x: event.clientX, y: event.clientY };
+                                        }}
+                                        onClick={(event) => {
+                                            // The end of a selection of text is a click too.
+                                            const { x, y } = pressedAt.current;
+                                            const distance = Math.hypot(event.clientX - x, event.clientY - y);
+                                            if (distance > MAX_CLICK_DISTANCE) return;
+                                            // The page is in view: it stays there, for a second click that selects a word.
+                                            prevPageRef.current = pageNumber;
+                                            cancelReport();
+                                            selectedPageRef.current = pageNumber;
+                                            topRef.current = scrollContainerRef.current?.scrollTop ?? 0;
+                                            onSelect();
+                                            editor.clickPage(pageNumber, event.clientX, event.clientY);
+                                        }}
+                                    >
+                                        <div lang={language}>{pageElement}</div>
+                                        {thumbnailWidth !== undefined && (
+                                            <div
+                                                className="pointer-events-none absolute inset-0"
+                                                style={overlayStyle(rotation, thumbnailWidth, pageHeight)}
+                                            >
+                                                {renderPageOverlay?.(
+                                                    pageNumber,
+                                                    rotation % 180 === 0 ? thumbnailWidth : pageHeight,
+                                                )}
+                                            </div>
+                                        )}
+                                        {annotations && geometry && thumbnailWidth !== undefined && (
+                                            <AnnotationLayer
+                                                editor={editor}
+                                                pageNumber={pageNumber}
+                                                geometry={geometry}
+                                                rotation={rotation}
+                                                pageWidth={thumbnailWidth}
+                                            />
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        />
+                    </div>
+                </div>
             </div>
-            <div className={clsx('flex items-center justify-center', compact ? 'h-6' : 'h-9')}>
+            <div className={clsx('flex items-center justify-center', compact ? 'h-7' : 'h-9')}>
                 <Button variant="ghost" size="xs" onClick={goNext} title={t('pdf.nextPage')}>
                     <ChevronsDown className="size-4" />
                 </Button>
             </div>
         </div>
     );
+}
+
+/** The box of an overlay: the page as the file displays it, turned like the page, which is drawn `width` by `height`. */
+function overlayStyle(rotation: PdfViewRotation, width: number, height: number): CSSProperties | undefined {
+    if (rotation === 0) return undefined;
+    const box = rotation === 180 ? { width, height } : { width: height, height: width };
+    return { ...box, inset: '0 auto auto 0', transformOrigin: '0 0', transform: OVERLAY_TRANSFORMS[rotation] };
 }
 
 interface PageNavigatorProps {
@@ -434,7 +504,6 @@ interface PageNavigatorProps {
 }
 function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps) {
     const { t } = useUITranslation();
-    const inputRef = useRef<HTMLInputElement>(null);
     const inputId = useId();
     const [inputValue, setInputValue] = useState(String(currentPage));
 
@@ -442,6 +511,8 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
     useEffect(() => {
         setInputValue(String(currentPage));
     }, [currentPage]);
+
+    const isEdited = inputValue !== String(currentPage);
 
     const handleSubmit = () => {
         const page = parseInt(inputValue, 10);
@@ -454,12 +525,11 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        // The focus stays here: without it, a viewer in full screen would not get the next key.
         if (e.key === 'Enter') {
             handleSubmit();
-            inputRef.current?.blur();
-        } else if (e.key === 'Escape') {
+        } else if (e.key === 'Escape' && isEdited) {
             setInputValue(String(currentPage));
-            inputRef.current?.blur();
         }
     };
 
@@ -472,13 +542,14 @@ function PageNavigator({ currentPage, totalPages, onChange }: PageNavigatorProps
             <label htmlFor={inputId}>{t('pdf.page')}</label>
             <input
                 id={inputId}
-                ref={inputRef}
+                // Escape cancels the edit; without one, it is for what is around.
+                data-handles-escape={isEdited || undefined}
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 onBlur={handleBlur}
-                className="w-8 h-5 text-center text-xs px-1 py-0 bg-background border border-border rounded focus:outline-none focus:border-primary"
+                className="w-8 h-5 text-center text-xs px-1 py-0 bg-background border border-input rounded focus:outline-none focus:border-info focus:ring-1 focus:ring-inset focus:ring-info"
             />
             <span>/ {totalPages}</span>
         </div>

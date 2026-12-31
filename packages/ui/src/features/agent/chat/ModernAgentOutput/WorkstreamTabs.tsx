@@ -1,6 +1,6 @@
 import type { AgentMessage } from '@vertesia/common';
 import { cn, DropdownMenuItem, OverflowMoreMenu, useOverflowTabs } from '@vertesia/ui/core';
-import { i18nInstance, NAMESPACE, useUITranslation } from '@vertesia/ui/i18n';
+import { useUITranslation } from '@vertesia/ui/i18n';
 import { CheckCircle, ChevronDown, CircleHelp, Clock, XCircle } from 'lucide-react';
 import { isActiveWorkstreamStatus, type WorkstreamStatus } from '../workstreams.js';
 import { getWorkstreamId } from './utils';
@@ -246,9 +246,11 @@ export default function WorkstreamTabs({
 /**
  * Helper function to extract workstream information from messages
  */
-export function extractWorkstreams(messages: AgentMessage[]): Map<string, string> {
+export function extractWorkstreams(
+    messages: AgentMessage[],
+    t: ReturnType<typeof useUITranslation>['t'],
+): Map<string, string> {
     const workstreams = new Map<string, string>();
-    const t = i18nInstance.getFixedT(null, NAMESPACE);
 
     // Always include "all" and "main" workstreams
     workstreams.set('all', t('agent.allMessages'));

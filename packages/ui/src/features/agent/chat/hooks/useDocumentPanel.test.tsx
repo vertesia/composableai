@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { type AgentMessage, AgentMessageType } from '@vertesia/common';
 import { describe, expect, it } from 'vitest';
+import { i18nInstance } from '../../../../i18n/instance';
 import type { DocumentCitations } from '../types/document';
 import { useDocumentPanel } from './useDocumentPanel';
 
@@ -45,5 +46,17 @@ describe('useDocumentPanel', () => {
         act(() => result.current.openDocInPanel('doc-9'));
         expect(result.current.openDocuments).toHaveLength(1);
         expect(result.current.openDocuments[0].citations).toBeUndefined();
+    });
+
+    it('names a document without a title in the current language', async () => {
+        const { result } = renderHook(() => useDocumentPanel([]));
+
+        act(() => result.current.openDocInPanel('doc-9'));
+        expect(result.current.openDocuments[0].title).toBe('Document');
+
+        await act(() => i18nInstance.changeLanguage('de'));
+        expect(result.current.openDocuments[0].title).toBe('Dokument');
+
+        await act(() => i18nInstance.changeLanguage('en'));
     });
 });

@@ -1,10 +1,12 @@
 import type { ContentObject } from '@vertesia/common';
-import { Button, Spinner } from '@vertesia/ui/core';
+import { Button, Spinner, useFullscreenLayer } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { useUserSession } from '@vertesia/ui/session';
 import { Maximize2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { getDocumentLanguage } from '../document-viewer/documentLanguage.js';
 import { BrowserFileScope } from '../document-viewer/useBrowserFileUrl.js';
+import type { PdfAnnotations } from './annotations/types.js';
 import { PdfPageSlider } from './PdfPageSlider';
 
 interface SimplePdfViewerProps {
@@ -14,10 +16,14 @@ interface SimplePdfViewerProps {
     url?: string;
     /** Storage source path that needs to be resolved to a download URL */
     source?: string;
+    /** The language of the document, as a BCP 47 tag, for screen readers. By default, the one stored with `object`. */
+    language?: string;
     /** Additional CSS class names */
     className?: string;
     /** Content drawn over a page (e.g., highlights), in a box the size of the page drawn `width` wide. */
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
+    /** The annotations of the document, with the tools to change them. */
+    annotations?: PdfAnnotations;
     /** Shows this page; every new object moves to its page again, even the page already shown. */
     goTo?: { page: number };
     /** Called when the PDF cannot be opened, for example when its signed URL has expired. */
@@ -33,8 +39,10 @@ export function SimplePdfViewer({
     object,
     url,
     source,
+    language = getDocumentLanguage(object),
     className,
     renderPageOverlay,
+    annotations,
     goTo,
     onLoadError,
 }: SimplePdfViewerProps) {
@@ -45,6 +53,14 @@ export function SimplePdfViewer({
     const [pdfUrlLoading, setPdfUrlLoading] = useState(!url);
     const [pageCount, setPageCount] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
+    const viewerRef = useRef<HTMLDivElement>(null);
+    const fullscreenButtonRef = useRef<HTMLButtonElement>(null);
+    const layerProps = useFullscreenLayer(viewerRef, {
+        label: t('pdf.viewer'),
+        isOpen: isFullscreen,
+        onClose: () => setIsFullscreen(false),
+        returnFocusRef: fullscreenButtonRef,
+    });
     // Read when a download fails, so a new callback does not download the PDF again.
     const latestOnLoadError = useRef(onLoadError);
     useLayoutEffect(() => {
@@ -126,9 +142,11 @@ export function SimplePdfViewer({
     // The same slider in both layouts: opening fullscreen keeps the loaded PDF instead of fetching it again.
     return (
         <div
+            ref={viewerRef}
+            {...layerProps}
             className={
                 isFullscreen
-                    ? 'fixed inset-0 bg-background z-50 flex flex-col overflow-hidden'
+                    ? 'fixed inset-0 bg-background z-50 flex flex-col overflow-hidden outline-none'
                     : 'relative h-full flex flex-col'
             }
         >
@@ -156,9 +174,12 @@ export function SimplePdfViewer({
                 className={isFullscreen ? 'flex-1 min-h-0' : className}
                 compact={!isFullscreen}
                 renderPageOverlay={renderPageOverlay}
+                annotations={annotations}
+                language={language}
                 headerExtra={
                     isFullscreen ? undefined : (
                         <Button
+                            ref={fullscreenButtonRef}
                             title={t('pdf.fullscreen')}
                             tooltipPlacement="bottom"
                             variant="unstyled"

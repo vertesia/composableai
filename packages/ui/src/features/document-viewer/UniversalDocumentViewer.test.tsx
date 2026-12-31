@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
+import { i18nInstance } from '../../i18n/index.js';
 
 const { getArtifactDownloadUrl, getDownloadUrl, fetchDownloadUrl, pdfMounts } = vi.hoisted(() => ({
     getArtifactDownloadUrl: vi.fn(),
@@ -11,7 +12,15 @@ const { getArtifactDownloadUrl, getDownloadUrl, fetchDownloadUrl, pdfMounts } = 
 }));
 
 vi.mock('../pdf-viewer/SimplePdfViewer.js', () => ({
-    SimplePdfViewer: ({ url, onLoadError }: { url?: string; onLoadError?: (error: Error) => void }) => {
+    SimplePdfViewer: ({
+        url,
+        annotations,
+        onLoadError,
+    }: {
+        url?: string;
+        annotations?: object;
+        onLoadError?: (error: Error) => void;
+    }) => {
         // The real viewer opens its document once per mount.
         useEffect(() => {
             pdfMounts.count++;
@@ -21,6 +30,7 @@ vi.mock('../pdf-viewer/SimplePdfViewer.js', () => ({
                 type="button"
                 data-testid="pdf-viewer"
                 data-url={url}
+                data-annotated={annotations !== undefined}
                 onClick={() => onLoadError?.(new Error('Unexpected server response (403)'))}
             />
         );
@@ -231,6 +241,41 @@ describe('UniversalDocumentViewer with a custom URL resolver', () => {
         renderWithProviders(<UniversalDocumentViewer source={text} resolveUrl={resolveUrl} />);
         expect(await screen.findByText(`text of ${shown}`)).toBeTruthy();
         expect(getDownloadUrl).not.toHaveBeenCalled();
+    });
+
+    it('gives the annotations to the viewer of a PDF, and not to the one of a PDF made from another document', async () => {
+        const annotations = { items: [], canAdd: true, onCreate: vi.fn(), onChange: vi.fn(), onDelete: vi.fn() };
+        const show = async (fileName: string, contentType: string) => {
+            const view = renderWithProviders(
+                <UniversalDocumentViewer
+                    source={{ fileName, contentType }}
+                    resolveUrl={async () => SIGNED_URL}
+                    createRendition={async () => ({ url: SIGNED_URL, contentType: 'application/pdf' })}
+                    annotations={annotations}
+                />,
+            );
+            const annotated = (await screen.findByTestId('pdf-viewer')).getAttribute('data-annotated');
+            view.unmount();
+            return annotated;
+        };
+        expect(await show('contract.pdf', 'application/pdf')).toBe('true');
+        expect(
+            await show('contract.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        ).toBe('false');
+    });
+
+    it('writes a refused download in the language of the moment', async () => {
+        fetchDownloadUrl.mockResolvedValue(new Response(null, { status: 403 }));
+        const image = { fileName: 'photo.png', contentType: 'image/png' };
+        renderWithProviders(<UniversalDocumentViewer source={image} resolveUrl={async () => TICKET_URL} />);
+        expect(await screen.findByText('Could not download file (HTTP 403)')).toBeTruthy();
+        await act(async () => {
+            await i18nInstance.changeLanguage('fr');
+        });
+        expect(screen.getByText('Impossible de télécharger le fichier (HTTP 403)')).toBeTruthy();
+        await act(async () => {
+            await i18nInstance.changeLanguage('en');
+        });
     });
 });
 

@@ -225,7 +225,9 @@ export function AuthScreenPreview({
                     <div inert style={{ display: 'contents' }}>
                         {page}
                     </div>
+                    {/* Not translated: only developers see it. */}
                     <details
+                        translate="no"
                         className="fixed top-2 inset-s-2 max-h-80 overflow-auto rounded border bg-background text-foreground p-3 text-sm"
                         style={{ zIndex: 2147483647 }}
                     >

@@ -13,6 +13,7 @@ export function CDataTag(props: CDataTagProps) {
 
     return (
         <div style={{ color: theme.cdataColor }}>
+            {/* i18n-ok: XML syntax */}
             <span>{`${indentation}<![CDATA[`}</span>
             {children}
             <span>{`${isInline ? '' : indentation}]]>`}</span>

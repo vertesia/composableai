@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
-import { useReturnFocus } from './libs/dialogBehavior';
+import { leaveEscapeToContent, useReturnFocus } from './libs/dialogBehavior';
 import { closePanelOnEscape, useCloseOnEscape } from './libs/escapePanels';
 import { VisuallyHidden } from './libs/visuallyHidden';
 import { Portal } from './Portal.js';
@@ -180,7 +180,7 @@ export function SidePanel({
                                         onEscapeKeyDown={(event) => {
                                             // Radix listens first. A preview docked in this panel closes before it.
                                             closePanelOnEscape(event);
-                                            event.preventDefault();
+                                            if (!event.defaultPrevented) leaveEscapeToContent(event);
                                         }}
                                         // The backdrop closes the panel itself.
                                         onInteractOutside={(event) => event.preventDefault()}

@@ -4,6 +4,7 @@ import {
     FilterBar,
     FilterBtn,
     FilterClear,
+    FilterDateButton,
     type FilterGroup,
     FilterGroupButton,
     FilterProvider,
@@ -11,6 +12,7 @@ import {
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ListCount, ListRefreshButton, ListSearchField, ListToolbar } from '@vertesia/ui/layout';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { workflowStatusText } from '../utils/workflowStatus';
 import {
     createSearchQueryKeyGuard,
     filterValueToQueryValue,
@@ -48,6 +50,9 @@ const agentRunnerFilterNames = [
     'evaluation',
     'feedback',
 ] as const satisfies readonly (keyof AgentRunnerFilterQuery)[];
+/** The values that this app names: kinds of runs, severities and ratings. */
+const KNOWN_VALUES = new Set(['agent', 'process', 'high', 'medium', 'low', 'none', 'unrated', 'up', 'down']);
+
 const isAgentRunnerFilterName = createSearchQueryKeyGuard<AgentRunnerFilterQuery>(agentRunnerFilterNames);
 
 interface AgentRunnerFacetsNavProps {
@@ -78,11 +83,14 @@ interface AgentRunnerFacetsNavProps {
 
 // Hook to create filter groups for agent runners
 export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['facets']): FilterGroup[] {
+    const { t } = useUITranslation();
     const customFilterGroups: FilterGroup[] = [];
+
+    const valueText = (value: string) => (KNOWN_VALUES.has(value) ? t(`facets.value.${value}`) : value);
 
     customFilterGroups.push({
         name: 'id',
-        placeholder: 'Agent Run ID',
+        placeholder: t('facets.agentRunId'),
         type: 'text',
         multiple: false,
     });
@@ -91,7 +99,8 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.kinds || [],
             name: 'run_kind',
-            placeholder: 'Kind',
+            placeholder: t('facets.kind'),
+            valueText,
         }),
     );
 
@@ -99,7 +108,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VInteractionFacet({
             buckets: facets.interactions || [],
             name: 'interaction',
-            placeholder: 'Interaction',
+            placeholder: t('intakePolicy.field.interaction'),
         }),
     );
 
@@ -107,7 +116,8 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.statuses || [],
             name: 'status',
-            placeholder: 'Status',
+            placeholder: t('store.status'),
+            valueText: (status) => workflowStatusText(status, t),
         }),
     );
 
@@ -115,7 +125,7 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VUserFacet({
             buckets: facets.initiated_by || [],
             name: 'initiated_by',
-            placeholder: 'Initiated By',
+            placeholder: t('facets.initiatedBy'),
         }),
     );
 
@@ -123,7 +133,8 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.evaluation || [],
             name: 'evaluation',
-            placeholder: 'Evaluation',
+            placeholder: t('facets.evaluation'),
+            valueText,
         }),
     );
 
@@ -131,20 +142,21 @@ export function useAgentRunnerFilterGroups(facets: AgentRunnerFacetsNavProps['fa
         VStringFacet({
             buckets: facets.feedback || [],
             name: 'feedback',
-            placeholder: 'Feedback',
+            placeholder: t('facets.feedback'),
+            valueText,
         }),
     );
 
     customFilterGroups.push({
         name: 'start',
-        placeholder: 'Started After',
+        placeholder: t('facets.startedAfter'),
         type: 'date' as const,
         multiple: false,
     });
 
     customFilterGroups.push({
         name: 'end',
-        placeholder: 'Started Before',
+        placeholder: t('facets.startedBefore'),
         type: 'date' as const,
         multiple: false,
     });
@@ -268,7 +280,7 @@ export function AgentRunnerFacetsNav({
                 {/* The main filters shown directly, as the runs list's; the others stay in Filter. */}
                 <FilterGroupButton name="interaction" />
                 <FilterGroupButton name="status" />
-                <FilterGroupButton name="initiated_by" />
+                <FilterDateButton />
                 <FilterBtn />
                 <FilterClear />
                 <FilterBar />
