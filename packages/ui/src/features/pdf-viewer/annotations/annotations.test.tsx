@@ -721,6 +721,29 @@ describe('the annotations of a PDF', () => {
         expect(within(list).getByRole('button', { name: 'Rectangle · Page 2', current: true })).toBeTruthy();
     });
 
+    it('edits an annotation with a double click on the page, unless something would be lost', async () => {
+        const { user } = setup();
+        const doubleClick = (page: number, clientX: number, clientY: number) => {
+            for (const detail of [1, 2]) {
+                fireEvent.pointerDown(screen.getByTestId(`page-${page}`), { clientX, clientY });
+                fireEvent.click(screen.getByTestId(`page-${page}`), { clientX, clientY, detail });
+            }
+        };
+        doubleClick(2, 150, 250);
+        const field = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Add a comment' });
+        expect(field.value).toBe('Why this price?');
+        expect(document.activeElement).toBe(field);
+        await user.keyboard(' Ask.');
+        doubleClick(2, 150, 250);
+        expect(field.value).toBe('Why this price? Ask.');
+        await user.keyboard('{Escape}');
+        // The highlight of someone else.
+        doubleClick(1, 30, 20);
+        const list = screen.getByRole('region', { name: 'Annotations' });
+        expect(within(list).getByRole('button', { name: 'Highlight · Page 1', current: true })).toBeTruthy();
+        expect(within(list).queryByRole('textbox')).toBeNull();
+    });
+
     it('deletes one after a confirmation', async () => {
         const { user, annotations } = setup();
         const list = await openList(user);

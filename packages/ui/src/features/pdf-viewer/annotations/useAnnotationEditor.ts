@@ -484,6 +484,12 @@ export function useAnnotationEditor(
             current?.annotationId === annotationId && current.reply?.id === replyId ? undefined : current,
         );
 
+    /** Starts to edit the text of an annotation. */
+    const startEdit = (id: string) => {
+        startWriting();
+        setEditedId(id);
+    };
+
     /** Selects an annotation from the list. */
     const reveal = (annotation: PdfAnnotation) => {
         toReveal.current = annotation.id;
@@ -526,11 +532,7 @@ export function useAnnotationEditor(
         toReveal,
         toFocus,
         setIsListOpen,
-        /** Starts to edit the text of an annotation. */
-        startEdit(id: string) {
-            startWriting();
-            setEditedId(id);
-        },
+        startEdit,
         /** Ends the edit of a text, unless another one has started since. */
         endEdit: (id: string) => setEditedId((current) => (current === id ? undefined : current)),
         /** Starts to write a reply, or to edit one. */
@@ -573,7 +575,7 @@ export function useAnnotationEditor(
             else start(next);
         },
         /** A click on a page. The other tools cover the page and get their clicks themselves. */
-        clickPage(page: number, x: number, y: number) {
+        clickPage(page: number, x: number, y: number, clickCount: number) {
             const shown = pages.current.get(page);
             if (!shown) return;
             if (tool === 'highlight' && !selectedRange()) addPoint(page, x, y);
@@ -583,6 +585,13 @@ export function useAnnotationEditor(
             const hit = findAt(onPage, clientToDisplayed(shown, x, y), turned, MIN_TARGET * unitOf(shown));
             setSelectedId(hit?.id);
             clearTimeout(listTimer.current);
+            if (clickCount === 2 && hit?.canEdit && !(isWriting && isUnsaved)) {
+                // The word under it is not what the user wants.
+                document.getSelection()?.removeAllRanges();
+                setIsListOpen(true);
+                startEdit(hit.id);
+                return;
+            }
             if (hit && !selectedRange()) listTimer.current = setTimeout(() => setIsListOpen(true), NEXT_CLICK_DELAY);
         },
         reveal,
