@@ -96,7 +96,8 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                         size="xs"
                         className="h-auto self-start text-start whitespace-normal"
                         aria-disabled={!editor.canMarkPage(currentPage)}
-                        onClick={() => editor.markPage(currentPage)}
+                        // A double click is one mark.
+                        onClick={({ detail }) => detail <= 1 && editor.markPage(currentPage)}
                     >
                         {t('pdf.redactPage', { pageNumber: currentPage })}
                     </Button>
@@ -185,6 +186,13 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
         if (isSelected) itemRef.current?.scrollIntoView({ block: 'nearest' });
     }, [isSelected, editor.revealCount]);
     useFocusAfter(isEdited, editRef);
+    // Someone else deleted it, and its form was all that was left of it.
+    useEffect(() => {
+        if (!isEdited) return;
+        return () => {
+            if (!itemRef.current && isFocusLost()) leave.current();
+        };
+    }, [isEdited]);
     // The surface on the page had the focus.
     const isMoved = editor.moving?.id === id;
     useEffect(() => {

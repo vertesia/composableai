@@ -150,9 +150,11 @@ export function useAnnotationEditor(
     /** The new place of an annotation until it is saved. */
     const [moved, setMoved] = useState<{ id: string; page: number; shape: PdfAnnotationShape }>();
     const [selectedId, setSelectedId] = useState<string>();
-    /** The annotation whose text is edited, as it was when the form opened. */
+    /** The annotation whose text is edited, as it was shown last. */
     const [edited, setEdited] = useState<PdfAnnotation>();
     const editedId = edited?.id;
+    /** Whether it is gone, and stays until the user closes its form. */
+    const [isEditHeld, setIsEditHeld] = useState(false);
     const [writtenReply, setWrittenReply] = useState<WrittenReply>();
     /** Whether the open form has something that is not saved: no other one can replace it then. */
     const [isUnsaved, setIsUnsaved] = useState(false);
@@ -191,7 +193,11 @@ export function useAnnotationEditor(
     const writtenId = writtenReply?.annotationId;
     const movingId = moving?.id;
     // So does one that someone else deleted, with the text that is written on it, until the user closes the form.
-    const heldEdit = isUnsaved && edited && !items?.some(({ id }) => id === editedId) ? edited : undefined;
+    const liveEdit = edited && items?.find(({ id }) => id === editedId);
+    if (liveEdit && liveEdit !== edited) setEdited(liveEdit);
+    const holdsEdit = edited !== undefined && !liveEdit && (isEditHeld || isUnsaved);
+    if (holdsEdit !== isEditHeld) setIsEditHeld(holdsEdit);
+    const heldEdit = holdsEdit ? edited : undefined;
     const shown = useMemo(() => {
         const used = [editedId, writtenId, movingId];
         return [...(items ?? []), ...(heldEdit ? [heldEdit] : [])].filter(
@@ -645,9 +651,7 @@ export function useAnnotationEditor(
         /** Marks all of a page to be redacted. What is being drawn or moved goes on. */
         markPage(page: number) {
             const geometry = geometries.current.get(page);
-            // A double click is one mark.
-            const isMarking = saving.some((other) => other.page === page && other.shape.type === 'redact-area');
-            if (geometry && !isMarking) void create(newRedaction(page, wholePage(geometry)));
+            if (geometry) void create(newRedaction(page, wholePage(geometry)));
         },
         start,
         stop,

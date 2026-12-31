@@ -1504,6 +1504,39 @@ describe('the annotations of a PDF', () => {
             expect(within(list).getAllByRole('listitem')).toHaveLength(1);
         });
 
+        it('keeps the form of a deleted mark while its text is written again, then gives the focus to the list', async () => {
+            const { user, annotations, show } = setupMarks();
+            const first = { ...marks[0], text: undefined };
+            show({ ...annotations, items: [first, marks[1]] });
+            await user.click(tool('2 annotations'));
+            await user.click(tool('Redaction'));
+            await user.click(tool('Mark an area to redact'));
+            const list = marksList();
+            const edit = { name: 'Edit the redaction mark: Area to redact · Page 1' };
+            await user.click(within(list).getByRole('button', edit));
+            const field = within(list).getByRole<HTMLTextAreaElement>('textbox', { name: 'Justification' });
+            await user.type(field, 'A');
+            show({ ...annotations, items: [marks[1]] });
+            await user.clear(field);
+            expect(field.isConnected).toBe(true);
+            await user.type(field, 'B');
+            await user.click(screen.getByRole('button', { name: 'Cancel' }));
+            expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+            await waitFor(() => expect(document.activeElement).toBe(list));
+        });
+
+        it('keeps the form of a deleted mark when someone had saved the reason that the user goes back to', async () => {
+            const { user, annotations, show } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(
+                within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
+            );
+            show({ ...annotations, items: [...items, { ...marks[0], reason: 'secret' }, marks[1]] });
+            await user.click(within(list).getAllByRole('button', { name: 'Use the reason personal-data' })[1]);
+            show({ ...annotations, items: [...items, marks[1]] });
+            expect(within(list).getByRole<HTMLInputElement>('textbox', { name: 'Reason' }).value).toBe('personal-data');
+        });
+
         it('compares what is written with what is saved now', async () => {
             const { user, annotations, show } = setupMarks();
             const list = await openMarks(user);
@@ -1541,10 +1574,23 @@ describe('the annotations of a PDF', () => {
         });
 
         it('marks a page once for a double click', async () => {
-            const { user, annotations } = setupMarks({ onCreate: vi.fn(() => new Promise<string>(() => {})) });
+            const { user, annotations } = setupMarks();
             const list = await openMarks(user);
             await user.dblClick(within(list).getByRole('button', { name: 'Mark all of page 1' }));
             expect(annotations.onCreate).toHaveBeenCalledOnce();
+        });
+
+        it('sends the mark that the user started to resize, and not one that came meanwhile', async () => {
+            const { user, annotations, show, view } = setupMarks();
+            await openMarks(user);
+            fireEvent.click(tool('Area to redact · Page 1'));
+            const handle = view.container.querySelector('[data-drag="resize"]');
+            if (!handle) throw new Error('It has no handle');
+            fireEvent.pointerDown(handle, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+            fireEvent.pointerMove(handle, { pointerId: 1, clientX: 80, clientY: 80 });
+            show({ ...annotations, items: [...items, { ...marks[0] }, marks[1]] });
+            fireEvent.pointerUp(handle, { pointerId: 1, clientX: 80, clientY: 80 });
+            expect(vi.mocked(annotations.onChange).mock.calls[0][0]).toBe(marks[0]);
         });
 
         it('has no file to save when there are only marks', () => {

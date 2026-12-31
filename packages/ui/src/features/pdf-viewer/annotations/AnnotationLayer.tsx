@@ -362,17 +362,24 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
     const { width, height } = pdfDisplayedSize(turned);
     const { shape } = annotation;
     const [dragged, setDragged] = useState<PdfAnnotationShape>();
-    /** `shape` is the last place: a quick drag ends before `dragged` is rendered. */
-    const drag = useRef<{ pointerId: number; from: PdfPoint; handle?: ShapeHandle; shape?: PdfAnnotationShape }>(
-        undefined,
-    );
+    /**
+     * `annotation` is the one that the user took: someone else can change it before the user lets go. `shape` is the last
+     * place: a quick drag ends before `dragged` is rendered.
+     */
+    const drag = useRef<{
+        pointerId: number;
+        annotation: DrawnAnnotation;
+        from: PdfPoint;
+        handle?: ShapeHandle;
+        shape?: PdfAnnotationShape;
+    }>(undefined);
     const moveTo = (event: PointerEvent): PdfAnnotationShape | undefined => {
         if (!drag.current) return undefined;
-        const { from, handle, shape: last } = drag.current;
+        const { annotation: taken, from, handle, shape: last } = drag.current;
         const to = pointOf(event);
         const isClick = !last && Math.hypot(to[0] - from[0], to[1] - from[1]) <= MAX_CLICK_DISTANCE * unit;
         if (isClick) return undefined;
-        const next = handle ? handle.dragTo(to) : moveShape(shape, [to[0] - from[0], to[1] - from[1]], turned);
+        const next = handle ? handle.dragTo(to) : moveShape(taken.shape, [to[0] - from[0], to[1] - from[1]], turned);
         // Too small: the last place that was not.
         if (next) drag.current.shape = next;
         return drag.current.shape;
@@ -394,7 +401,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
             const distanceTo = ({ at }: ShapeHandle) => Math.hypot(at[0] - from[0], at[1] - from[1]);
             // The nearest one: on a flat shape, their targets cover each other.
             const nearest = handle && handles.reduce((a, b) => (distanceTo(b) < distanceTo(a) ? b : a));
-            drag.current = { pointerId: event.pointerId, from, handle: nearest };
+            drag.current = { pointerId: event.pointerId, annotation, from, handle: nearest };
         },
         onPointerMove: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId === event.pointerId) setDragged(moveTo(event));
@@ -402,9 +409,10 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         onPointerUp: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId !== event.pointerId) return;
             const place = moveTo(event);
+            const { annotation: taken } = drag.current;
             drag.current = undefined;
             setDragged(undefined);
-            if (place) void editor.change(annotation, { shape: place });
+            if (place) void editor.change(taken, { shape: place });
         },
         onPointerCancel: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId !== event.pointerId) return;
