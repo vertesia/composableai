@@ -5,11 +5,10 @@ type PdfTextRotation = PdfPageRotation;
 
 /** What can be drawn on a page. Every place is in PDF space: see `PdfPageGeometry` in `@vertesia/common`. */
 export type PdfAnnotationShape =
-    | {
-          type: 'highlight';
-          /** For each line of text, its corners `[x0, y0, …, x3, y3]`, clockwise from the top left of the text. */
-          quads: number[][];
-      }
+    /** For each line of text, its corners `[x0, y0, …, x3, y3]`, clockwise from the top left of the text. */
+    | { type: 'highlight'; quads: number[][] }
+    | { type: 'underline'; quads: number[][] }
+    | { type: 'strikeout'; quads: number[][] }
     | { type: 'square'; rect: PdfRect }
     /** Any ellipse. */
     | { type: 'circle'; rect: PdfRect }

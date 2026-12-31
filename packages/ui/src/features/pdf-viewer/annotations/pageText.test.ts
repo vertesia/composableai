@@ -46,6 +46,20 @@ describe('the text of a page', () => {
         expect(textRectsIn(range, other.layer)).toEqual([]);
     });
 
+    it('tells how to turn the page to read each part of the text', () => {
+        const angles = ['', '-90deg', '90deg', '180deg', '-179.6deg', '12deg'];
+        const { layer, nodes } = textLayer(...angles.map((angle) => `Text ${angle}`));
+        for (const [index, angle] of angles.entries()) {
+            if (angle) nodes[index].parentElement?.style.setProperty('--rotate', angle);
+        }
+        Range.prototype.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
+        const range = document.createRange();
+        range.selectNodeContents(layer);
+        expect(textRectsIn(range, layer).map(({ uprightRotation }) => uprightRotation)).toEqual([
+            0, 90, 270, 180, 180, 0,
+        ]);
+    });
+
     it('finds the nearest text to a click beside it', () => {
         const { layer, nodes } = textLayer('The first line', 'and the second');
         Range.prototype.getBoundingClientRect = function (this: Range) {

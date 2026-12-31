@@ -15,6 +15,7 @@ import {
     findAt,
     fitBetween,
     handlesOf,
+    markLineOf,
     moveShape,
     noteAt,
     quadsOf,
@@ -102,7 +103,8 @@ describe('quadsOf', () => {
         ];
         const upright = rectBetween([30, 40], [110, 52], geometry);
         if (!upright) throw new Error('No rectangle');
-        const [quad, ...others] = quadsOf([pdfRectToDisplayed(upright, turned)], turned, geometry);
+        const pieces = [{ rect: pdfRectToDisplayed(upright, turned), uprightRotation: geometry.rotation }];
+        const [quad, ...others] = quadsOf(pieces, turned);
         expect(others).toEqual([]);
         expect(displayedQuad(quad, geometry)).toEqual(corners);
     });
@@ -114,18 +116,75 @@ describe('quadsOf', () => {
             [0, 14, 30, 24],
             [100, 14, 140, 24],
         ];
-        const lines = quadsOf(pieces, page, page).map((quad) =>
-            displayedBounds({ type: 'highlight', quads: [quad] }, page),
-        );
+        const lines = quadsOf(
+            pieces.map((rect) => ({ rect, uprightRotation: 0 })),
+            page,
+        ).map((quad) => displayedBounds({ type: 'highlight', quads: [quad] }, page));
         expect(lines).toEqual([
             [0, 0, 60, 10],
             [0, 14, 30, 24],
             [100, 14, 140, 24],
         ]);
     });
+
+    it('follows labels that go up, side by side, next to a line of text', () => {
+        const quads = quadsOf(
+            [
+                { rect: [10, 20, 20, 60], uprightRotation: 90 },
+                { rect: [22, 20, 32, 60], uprightRotation: 90 },
+                { rect: [40, 20, 90, 30], uprightRotation: 0 },
+                // On the line of the second label, after the other text.
+                { rect: [22, 5, 32, 18], uprightRotation: 90 },
+            ],
+            page,
+        );
+        expect(quads.map((quad) => displayedQuad(quad, page))).toEqual([
+            // From the bottom of the page to its top.
+            [[10, 60], [10, 20], [20, 20], [20, 60]], // biome-ignore format: a line of points
+            [[22, 60], [22, 20], [32, 20], [32, 60]], // biome-ignore format: a line of points
+            [[40, 20], [90, 20], [90, 30], [40, 30]], // biome-ignore format: a line of points
+            [[22, 18], [22, 5], [32, 5], [32, 18]], // biome-ignore format: a line of points
+        ]);
+    });
+});
+
+describe('markLineOf', () => {
+    const page: PdfPageGeometry = { crop_box: [0, 0, 200, 400], rotation: 0 };
+    // From the top left of the text, on a page whose y goes up.
+    const quad = [10, 120, 60, 120, 60, 100, 10, 100];
+
+    it('goes through the middle of the text, or just above its bottom', () => {
+        expect(markLineOf('strikeout', quad, page)).toEqual([
+            [10, 290],
+            [60, 290],
+        ]);
+        const [start, end] = markLineOf('underline', quad, page);
+        expect(start[1]).toBeCloseTo(298.7);
+        expect(end[1]).toBeCloseTo(298.7);
+    });
+
+    it('stays under the text on a page that is turned', () => {
+        const [[x0, y0], [x1, y1]] = markLineOf('underline', quad, { ...page, rotation: 90 });
+        // The text goes down, and its bottom is on the left.
+        expect([x0, x1]).toEqual([x0, x0]);
+        expect(x0).toBeCloseTo(101.3);
+        expect([y0, y1]).toEqual([10, 60]);
+    });
+
+    it('stays in the text when it is very small', () => {
+        const [start] = markLineOf('underline', [10, 101, 60, 101, 60, 100, 10, 100], page);
+        expect(start[1]).toBeCloseTo(299.5);
+    });
 });
 
 describe('findAt', () => {
+    it('finds the last of two marks on the same text', () => {
+        const page: PdfPageGeometry = { crop_box: [0, 0, 200, 400], rotation: 0 };
+        const quads = [[10, 120, 60, 120, 60, 100, 10, 100]];
+        const marks = (['highlight', 'underline'] as const).map((type) => ({ shape: { type, quads } }));
+        expect(findAt(marks, [30, 290], page, 1)).toBe(marks[1]);
+    });
+
     const square = (id: string, rect: PdfRect) => ({ id, shape: { type: 'square' as const, rect } });
     const items = [square('small', [50, 50, 60, 60]), square('large', [30, 30, 200, 200])];
 

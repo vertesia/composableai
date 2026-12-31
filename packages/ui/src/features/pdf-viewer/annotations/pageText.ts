@@ -1,3 +1,5 @@
+import type { PdfPageRotation } from '@vertesia/common';
+
 /** A place in the text of a page. */
 export interface TextPlace {
     node: Text;
@@ -14,8 +16,14 @@ function textNodesOf(textLayer: Element): Text[] {
     return nodes;
 }
 
+/** The rotation at which a page shows a text upright: pdf.js gives the angle of the text on the page itself. */
+function uprightRotationOf(node: Text): PdfPageRotation {
+    const angle = Number.parseFloat(node.parentElement?.style.getPropertyValue('--rotate') ?? '') || 0;
+    return ((((Math.round(-angle / 90) % 4) + 4) % 4) * 90) as PdfPageRotation;
+}
+
 /** Where the part of a range that is on a page is drawn. The range itself also gives the boxes around the text. */
-export function textRectsIn(range: Range, textLayer: Element): DOMRect[] {
+export function textRectsIn(range: Range, textLayer: Element): { rect: DOMRect; uprightRotation: PdfPageRotation }[] {
     return textNodesOf(textLayer).flatMap((node) => {
         if (!range.intersectsNode(node)) return [];
         const start = node === range.startContainer ? range.startOffset : 0;
@@ -24,7 +32,10 @@ export function textRectsIn(range: Range, textLayer: Element): DOMRect[] {
         const part = document.createRange();
         part.setStart(node, start);
         part.setEnd(node, end);
-        return [...part.getClientRects()].filter(({ width, height }) => width > 0 && height > 0);
+        const uprightRotation = uprightRotationOf(node);
+        return [...part.getClientRects()].flatMap((rect) =>
+            rect.width > 0 && rect.height > 0 ? [{ rect, uprightRotation }] : [],
+        );
     });
 }
 

@@ -26,7 +26,13 @@ const MAX_STROKE_POINTS = 1000;
 const STROKE_TOLERANCE = 0.25;
 
 /** What a user draws from one point to another. */
-export type TwoPointTool = Exclude<PdfAnnotationTool, 'highlight' | 'text' | SketchTool>;
+export type TwoPointTool = Exclude<PdfAnnotationTool, MarkTool | 'text' | SketchTool>;
+
+/** What marks text that the user selects. */
+export type MarkTool = 'highlight' | 'underline' | 'strikeout';
+
+export const isMarkTool = (tool: PdfAnnotationTool | 'other' | undefined): tool is MarkTool =>
+    tool === 'highlight' || tool === 'underline' || tool === 'strikeout';
 
 /** What a user draws in as many steps as they want: point after point, or stroke after stroke. */
 export type SketchTool = 'polygon' | 'polyline' | 'ink';
@@ -36,7 +42,7 @@ export const isSketchTool = (tool: PdfAnnotationTool | undefined): tool is Sketc
 
 /** A stamp is placed with one click. To change its place is also how to change its size without dragging. */
 export const twoPointToolOf = (tool: PdfAnnotationTool | undefined, isMoving: boolean): TwoPointTool | undefined =>
-    tool === 'highlight' || tool === 'text' || isSketchTool(tool) || (tool === 'stamp' && !isMoving) ? undefined : tool;
+    isMarkTool(tool) || tool === 'text' || isSketchTool(tool) || (tool === 'stamp' && !isMoving) ? undefined : tool;
 
 /** What draws a shape. */
 export const toolOf = (shape: PdfAnnotationShape): PdfAnnotationTool =>
@@ -196,6 +202,11 @@ function mapPoints(
     return { ...shape, points: shape.points.map(next) };
 }
 
+/** Shapes that mark text: one quadrilateral for each of its lines. */
+type MarkShape = Extract<PdfAnnotationShape, { type: MarkTool }>;
+
+export const isMark = (shape: PdfAnnotationShape): shape is MarkShape => isMarkTool(shape.type);
+
 /** The displayed strokes of a shape. Those of an arrow are its line, then the two of its head, shorter on a short one. */
 export function strokesOf(shape: LinedShape, page: PdfPageGeometry): PdfPoint[][] {
     const displayed = (points: PdfPoint[]) => points.map((point) => pdfToDisplayed(point, page));
@@ -215,7 +226,7 @@ export function strokesOf(shape: LinedShape, page: PdfPageGeometry): PdfPoint[][
 
 /** Moves a shape by a displayed distance, and keeps it whole on the page. */
 export function moveShape(shape: PdfAnnotationShape, [dx, dy]: PdfPoint, page: PdfPageGeometry): PdfAnnotationShape {
-    if (shape.type === 'highlight') return shape;
+    if (isMark(shape)) return shape;
     const { width, height } = pdfDisplayedSize(page);
     const [x0, y0, x1, y1] = displayedBounds(shape, page);
     const x = Math.max(0, Math.min(x0 + dx, width - (x1 - x0))) - x0;
@@ -262,9 +273,9 @@ export interface ShapeHandle {
     direction?: 'nwse' | 'nesw';
 }
 
-/** The points of a line and the corners of the others. A highlight follows its text, and a note has one size. */
+/** The points of a line and the corners of the others. A mark follows its text, and a note has one size. */
 export function handlesOf(shape: PdfAnnotationShape, page: PdfPageGeometry): ShapeHandle[] {
-    if (shape.type === 'highlight' || shape.type === 'text') return [];
+    if (isMark(shape) || shape.type === 'text') return [];
     if (shape.type === 'line') {
         const tool = shape.arrow ? 'arrow' : 'line';
         const [start, end] = shape.points.map((point) => pdfToDisplayed(point, page));
@@ -332,21 +343,32 @@ function joinLines(rects: PdfRect[]): PdfRect[] {
     return lines;
 }
 
-/**
- * The quadrilaterals of a highlight, from the displayed rectangles of its text on a page that the user may have turned.
- * The text is taken to be upright on the page as the file displays it: labels that go up, side by side, are one line.
- */
-export function quadsOf(rects: PdfRect[], turned: PdfPageGeometry, page: PdfPageGeometry): number[][] {
-    const upright = rects.map((rect) => pdfRectToDisplayed(displayedRectToPdf(rect, turned), page));
-    return joinLines(upright).map(([x0, y0, x1, y1]) =>
-        (
-            [
-                [x0, y0],
-                [x1, y0],
-                [x1, y1],
-                [x0, y1],
-            ] as PdfPoint[]
-        ).flatMap((corner) => displayedToPdf(corner, page).map(round)),
+/** A piece of the text of a page: where it is displayed, and the rotation at which the page shows it upright. */
+export interface TextPiece {
+    rect: PdfRect;
+    uprightRotation: PdfPageRotation;
+}
+
+/** The quadrilaterals of a mark, from the pieces of its text on a page that the user may have turned. */
+export function quadsOf(pieces: TextPiece[], turned: PdfPageGeometry): number[][] {
+    // Text of another direction in between ends a line.
+    const runs: { upright: PdfPageGeometry; rects: PdfRect[] }[] = [];
+    for (const { rect, uprightRotation: rotation } of pieces) {
+        if (runs.at(-1)?.upright.rotation !== rotation) runs.push({ upright: { ...turned, rotation }, rects: [] });
+        const { upright, rects } = runs[runs.length - 1];
+        rects.push(pdfRectToDisplayed(displayedRectToPdf(rect, turned), upright));
+    }
+    return runs.flatMap(({ upright, rects }) =>
+        joinLines(rects).map(([x0, y0, x1, y1]) =>
+            (
+                [
+                    [x0, y0],
+                    [x1, y0],
+                    [x1, y1],
+                    [x0, y1],
+                ] as PdfPoint[]
+            ).flatMap((corner) => displayedToPdf(corner, upright).map(round)),
+        ),
     );
 }
 
@@ -357,9 +379,24 @@ export function displayedQuad(quad: number[], page: PdfPageGeometry): PdfPoint[]
 
 /** The displayed rectangles that a shape covers. */
 function displayedParts(shape: PdfAnnotationShape, page: PdfPageGeometry): PdfRect[] {
-    if (shape.type === 'highlight') return shape.quads.map((quad) => boundsOf(displayedQuad(quad, page)));
+    if (isMark(shape)) return shape.quads.map((quad) => boundsOf(displayedQuad(quad, page)));
     if (isLined(shape)) return [boundsOf(strokesOf(shape, page).flat())];
     return [pdfRectToDisplayed(shape.rect, page)];
+}
+
+/** How far an underline is above the bottom of its text, in points: as pdf.js draws one. */
+const UNDERLINE_RISE = 1.3;
+
+/** The displayed ends of the line that marks a line of text: under it, or through its middle. */
+export function markLineOf(type: 'underline' | 'strikeout', quad: number[], page: PdfPageGeometry): Segment {
+    const [topLeft, topRight, bottomRight, bottomLeft] = displayedQuad(quad, page);
+    const height = Math.hypot(topLeft[0] - bottomLeft[0], topLeft[1] - bottomLeft[1]);
+    const part = type === 'strikeout' ? 0.5 : Math.min(UNDERLINE_RISE / (height || 1), 0.5);
+    const above = (bottom: PdfPoint, top: PdfPoint): PdfPoint => [
+        bottom[0] + (top[0] - bottom[0]) * part,
+        bottom[1] + (top[1] - bottom[1]) * part,
+    ];
+    return [above(bottomLeft, topLeft), above(bottomRight, topRight)];
 }
 
 function boundsOf(points: PdfPoint[]): PdfRect {
@@ -434,5 +471,6 @@ export function findAt<T extends { shape: PdfAnnotationShape }>(
             })
             .map((part) => ({ item, area: area(part) }));
     });
-    return hits.sort((a, b) => a.area - b.area)[0]?.item;
+    // Of two marks on the same text, the last one that was made.
+    return hits.reverse().sort((a, b) => a.area - b.area)[0]?.item;
 }

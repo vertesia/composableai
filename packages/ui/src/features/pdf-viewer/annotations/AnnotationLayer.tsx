@@ -27,7 +27,10 @@ import {
     displayedRotation,
     handlesOf,
     isLined,
+    isMark,
+    isMarkTool,
     isSketchTool,
+    markLineOf,
     moveShape,
     type ShapeHandle,
     strokesOf,
@@ -49,6 +52,8 @@ const FINE_STEP = 1;
 const BORDER_TARGET = 12;
 /** Width of the lines, in points (chosen). */
 const LINE_WIDTH = 2;
+/** Width of an underline and of a strikethrough, in points: thinner, so that small text stays readable (chosen). */
+const MARK_LINE_WIDTH = 1;
 /** Size of the text of a text box, in points: a common size of printed text (chosen). */
 const FONT_SIZE = 12;
 /** The part of a stamp that its text can take, by its width and by its height (chosen). */
@@ -170,10 +175,20 @@ function Shape({
     drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'>;
     turned: PdfPageGeometry;
 }) {
-    if (shape.type === 'highlight') {
-        return shape.quads.map((quad) => (
-            <polygon key={quad.join()} points={displayedQuad(quad, turned).join(' ')} fill={color} fillOpacity={0.5} />
-        ));
+    if (isMark(shape)) {
+        const { type, quads } = shape;
+        if (type === 'highlight') {
+            return quads.map((quad) => (
+                <polygon
+                    key={quad.join()}
+                    points={displayedQuad(quad, turned).join(' ')}
+                    fill={color}
+                    fillOpacity={0.5}
+                />
+            ));
+        }
+        const lines = quads.map((quad) => `M${markLineOf(type, quad, turned).join('L')}`);
+        return <path d={lines.join('')} fill="none" stroke={color} strokeWidth={MARK_LINE_WIDTH} />;
     }
     if (isLined(shape)) {
         return (
@@ -346,7 +361,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         return drag.current.shape;
     };
 
-    const canDrag = annotation.canEdit && shape.type !== 'highlight' && !editor.tool && !editor.isMoving;
+    const canDrag = annotation.canEdit && !isMark(shape) && !editor.tool && !editor.isMoving;
     const shown = dragged ?? shape;
     const [x0, y0, x1, y1] = displayedBounds(shown, turned);
 
@@ -472,7 +487,7 @@ interface DrawingSurfaceProps {
 
 /**
  * Takes what a tool draws on a page: by dragging, with single clicks, or with a crosshair that the arrow keys move. To
- * highlight, the pointer goes through it to the text.
+ * mark text, the pointer goes through it to the text.
  */
 function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, anchor, steps }: DrawingSurfaceProps) {
     const { t } = useUITranslation();
@@ -521,7 +536,7 @@ function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, 
         crosshairRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }, [crosshair]);
 
-    const isCovering = tool !== 'highlight';
+    const isCovering = !isMarkTool(tool);
     const pointOf = (event: { clientX: number; clientY: number }): PdfPoint =>
         layerRef.current
             ? clientToDisplayed({ element: layerRef.current, turned }, event.clientX, event.clientY)
