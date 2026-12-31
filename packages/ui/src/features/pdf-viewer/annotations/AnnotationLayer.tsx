@@ -1,7 +1,6 @@
 import {
     type PdfPageGeometry,
     type PdfPoint,
-    type PdfRect,
     pdfDisplayedSize,
     pdfRectToDisplayed,
     pdfToDisplayed,
@@ -10,6 +9,7 @@ import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     type CSSProperties,
     type KeyboardEvent,
+    type MouseEvent,
     type PointerEvent,
     useEffect,
     useId,
@@ -23,11 +23,15 @@ import {
     clientToDisplayed,
     displayedBounds,
     displayedQuad,
-    moveRect,
-    rectBetween,
+    displayedRotation,
+    handlesOf,
+    moveShape,
+    type ShapeHandle,
+    shapeBetween,
+    strokesOf,
     turnPage,
 } from './geometry.js';
-import type { PdfAnnotationDrawing } from './types.js';
+import type { PdfAnnotationDrawing, PdfAnnotationShape } from './types.js';
 import { type AnnotationEditor, DEFAULT_COLORS, type DrawnAnnotation } from './useAnnotationEditor.js';
 
 /** How far the pointer may move in a click, in CSS pixels: the same as for the click that selects a page. */
@@ -37,8 +41,12 @@ const STEP = 10;
 const FINE_STEP = 1;
 /** Width of the part of a border that takes the pointer, in CSS pixels (chosen). */
 const BORDER_TARGET = 12;
-/** Width of the line of a rectangle, in points (chosen). */
+/** Width of the lines, in points (chosen). */
 const LINE_WIDTH = 2;
+/** Size of the text of a text box, in points: a common size of printed text (chosen). */
+const FONT_SIZE = 12;
+/** The part of a stamp that its text can take, by its width and by its height (chosen). */
+const STAMP_TEXT = [0.88, 0.7];
 
 /** What helps to draw. The pages stay white in the dark theme, whose colors would be too light on them. */
 const PAGE_INK = '#1d4ed8';
@@ -96,21 +104,24 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     return (
         <div ref={layerRef} className="pointer-events-none absolute inset-0">
             {/* The list of annotations says the same to screen readers, and does all that can be done here. */}
-            <svg
-                aria-hidden="true"
-                viewBox={`0 0 ${width} ${height}`}
-                preserveAspectRatio="none"
-                className="absolute inset-0 size-full"
-                // The text under a highlight stays black.
-                style={{ mixBlendMode: 'multiply' }}
-            >
-                {drawn.map((item) => (
-                    <Shape key={item.id} drawing={item} turned={turned} />
-                ))}
-                {unsaved.map((drawing, index) => (
-                    <Shape key={index} drawing={drawing} turned={turned} />
-                ))}
-            </svg>
+            {[true, false].map((isHighlight) => (
+                <svg
+                    key={String(isHighlight)}
+                    aria-hidden="true"
+                    viewBox={`0 0 ${width} ${height}`}
+                    preserveAspectRatio="none"
+                    className="absolute inset-0 size-full"
+                    // The text under a highlight stays black. The others stay visible on a dark part of the page.
+                    style={isHighlight ? { mixBlendMode: 'multiply' } : undefined}
+                >
+                    {[...drawn, ...unsaved].map(
+                        (drawing, index) =>
+                            (drawing.shape.type === 'highlight') === isHighlight && (
+                                <Shape key={index} drawing={drawing} turned={turned} />
+                            ),
+                    )}
+                </svg>
+            ))}
             {selected && (
                 <Selection
                     key={selected.id}
@@ -138,11 +149,16 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     );
 }
 
+const pathOf = (...line: Parameters<typeof strokesOf>) =>
+    strokesOf(...line)
+        .map((stroke) => `M${stroke.join('L')}`)
+        .join('');
+
 function Shape({
-    drawing: { shape, color = DEFAULT_COLORS[shape.type] },
+    drawing: { shape, color = DEFAULT_COLORS[shape.type], text },
     turned,
 }: {
-    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color'>;
+    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'>;
     turned: PdfPageGeometry;
 }) {
     if (shape.type === 'highlight') {
@@ -150,7 +166,47 @@ function Shape({
             <polygon key={quad.join()} points={displayedQuad(quad, turned).join(' ')} fill={color} fillOpacity={0.5} />
         ));
     }
+    if (shape.type === 'line') {
+        return (
+            <path
+                d={pathOf(shape, turned)}
+                fill="none"
+                stroke={color}
+                strokeWidth={LINE_WIDTH}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+            />
+        );
+    }
     const [x0, y0, x1, y1] = pdfRectToDisplayed(shape.rect, turned);
+    if (shape.type === 'freetext' || shape.type === 'stamp') {
+        const angle = displayedRotation(shape.rotation, turned);
+        const [w, h] = angle % 180 === 0 ? [x1 - x0, y1 - y0] : [y1 - y0, x1 - x0];
+        // Around the middle, then as if the text were upright.
+        const transform = `translate(${(x0 + x1) / 2} ${(y0 + y1) / 2}) rotate(${angle}) translate(${w / -2} ${h / -2})`;
+        return (
+            <g transform={transform}>
+                {shape.type === 'freetext' ? (
+                    <TextBox width={w} height={h} color={color} text={text} />
+                ) : (
+                    <StampMark width={w} height={h} color={color} text={text} />
+                )}
+            </g>
+        );
+    }
+    if (shape.type === 'circle') {
+        return (
+            <ellipse
+                cx={(x0 + x1) / 2}
+                cy={(y0 + y1) / 2}
+                rx={(x1 - x0) / 2}
+                ry={(y1 - y0) / 2}
+                fill="none"
+                stroke={color}
+                strokeWidth={LINE_WIDTH}
+            />
+        );
+    }
     if (shape.type === 'square') {
         return (
             <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill="none" stroke={color} strokeWidth={LINE_WIDTH} />
@@ -165,6 +221,86 @@ function Shape({
     );
 }
 
+interface WrittenProps {
+    width: number;
+    height: number;
+    color: string;
+    text?: string;
+}
+
+/** Text that does not fit is cut, as PDF readers do. The list has all of it. */
+function TextBox({ width, height, color, text }: WrittenProps) {
+    return (
+        <>
+            <rect width={width} height={height} fill="none" stroke={color} />
+            <foreignObject width={width} height={height}>
+                <div
+                    dir="auto"
+                    className="size-full select-none overflow-hidden whitespace-pre-wrap wrap-anywhere"
+                    // In points of the page, not in the sizes of the theme.
+                    style={{
+                        color,
+                        padding: 3,
+                        fontFamily: 'Helvetica, Arial, sans-serif',
+                        fontSize: FONT_SIZE,
+                        lineHeight: 1.2,
+                    }}
+                >
+                    {text}
+                </div>
+            </foreignObject>
+        </>
+    );
+}
+
+const STAMP_FONT = 'Helvetica, Arial, sans-serif';
+
+/** The size and the length of a text of one line that fits in a stamp, in points. */
+function fitStamp(text: string, width: number, height: number) {
+    // Measured without the page, which may be hidden: the length grows with the size.
+    const context = document.createElement('canvas').getContext('2d');
+    if (context) context.font = `bold 100px ${STAMP_FONT}`;
+    const length = context?.measureText(text).width || 1;
+    const size = Math.min((width * STAMP_TEXT[0] * 100) / length, height * STAMP_TEXT[1]);
+    return { size, length: (length * size) / 100 };
+}
+
+/** One line of text, as large as fits in its frame. */
+function StampMark({ width, height, color, text }: WrittenProps) {
+    const { size, length } = useMemo(() => fitStamp(text ?? '', width, height), [text, width, height]);
+    return (
+        <>
+            <rect
+                x={1}
+                y={1}
+                width={Math.max(0, width - 2)}
+                height={Math.max(0, height - 2)}
+                rx={4}
+                fill="none"
+                stroke={color}
+                strokeWidth={LINE_WIDTH}
+            />
+            <text
+                x={width / 2}
+                y={height / 2}
+                fill={color}
+                fontFamily={STAMP_FONT}
+                fontWeight="bold"
+                fontSize={size}
+                textAnchor="middle"
+                dominantBaseline="central"
+                // Also when the user sets a wider spacing of the text.
+                textLength={text ? length : undefined}
+                lengthAdjust="spacingAndGlyphs"
+                // The direction of the text itself, not of the interface.
+                style={{ unicodeBidi: 'plaintext' }}
+            >
+                {text}
+            </text>
+        </>
+    );
+}
+
 interface SelectionProps {
     editor: AnnotationEditor;
     annotation: DrawnAnnotation;
@@ -175,62 +311,94 @@ interface SelectionProps {
     outlineRef: React.RefObject<SVGRectElement | null>;
 }
 
+/** The radius of what takes the pointer around a handle, in CSS pixels: 24 across (WCAG 2.5.8). */
+const HANDLE_TARGET = 12;
+
+const CURSORS = { nwse: 'cursor-nwse-resize', nesw: 'cursor-nesw-resize' };
+
 /** The outline of the selected annotation, and what the pointer drags to move or resize it. */
 function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: SelectionProps) {
     const { width, height } = pdfDisplayedSize(turned);
     const { shape } = annotation;
-    const [dragged, setDragged] = useState<PdfRect>();
-    /** `rect` is the last place: a quick drag ends before `dragged` is rendered. */
-    const drag = useRef<{ from: PdfPoint; fixed?: PdfPoint; rect?: PdfRect }>(undefined);
-    const moveTo = (event: PointerEvent): PdfRect | undefined => {
-        if (!drag.current || !rect) return undefined;
-        const { from, fixed, rect: last } = drag.current;
+    const [dragged, setDragged] = useState<PdfAnnotationShape>();
+    /** `shape` is the last place: a quick drag ends before `dragged` is rendered. */
+    const drag = useRef<{ pointerId: number; from: PdfPoint; handle?: ShapeHandle; shape?: PdfAnnotationShape }>(
+        undefined,
+    );
+    const moveTo = (event: PointerEvent): PdfAnnotationShape | undefined => {
+        if (!drag.current) return undefined;
+        const { from, handle, shape: last } = drag.current;
         const to = pointOf(event);
         const isClick = !last && Math.hypot(to[0] - from[0], to[1] - from[1]) <= MAX_CLICK_DISTANCE * unit;
         if (isClick) return undefined;
-        const next = fixed
-            ? rectBetween(fixed, to, turned)
-            : moveRect(rect, [to[0] - from[0], to[1] - from[1]], turned);
+        const next = handle ? handle.dragTo(to) : moveShape(shape, [to[0] - from[0], to[1] - from[1]], turned);
         // Too small: the last place that was not.
-        if (next) drag.current.rect = next;
-        return drag.current.rect;
+        if (next) drag.current.shape = next;
+        return drag.current.shape;
     };
 
-    const rect = shape.type === 'highlight' ? undefined : shape.rect;
-    const canDrag = annotation.canEdit && rect !== undefined && !editor.tool && !editor.isMoving;
-    const [x0, y0, x1, y1] = dragged ? pdfRectToDisplayed(dragged, turned) : displayedBounds(shape, turned);
+    const canDrag = annotation.canEdit && shape.type !== 'highlight' && !editor.tool && !editor.isMoving;
+    const shown = dragged ?? shape;
+    const [x0, y0, x1, y1] = displayedBounds(shown, turned);
 
     const pointOf = ({ clientX, clientY }: PointerEvent): PdfPoint =>
         layerRef.current ? clientToDisplayed({ element: layerRef.current, turned }, clientX, clientY) : [0, 0];
-    /** @param fixed The corner that stays in place. None to move the whole. */
-    const handlers = (fixed?: PdfPoint) => ({
+    /** @param handle What is dragged. None to move the whole. */
+    const handlers = (handle?: ShapeHandle) => ({
         onPointerDown: (event: PointerEvent<SVGElement>) => {
-            if (event.button !== 0) return;
+            // One finger drags: a second one changes nothing.
+            if (event.button !== 0 || drag.current) return;
             event.currentTarget.setPointerCapture(event.pointerId);
-            drag.current = { from: pointOf(event), fixed };
+            const from = pointOf(event);
+            const distanceTo = ({ at }: ShapeHandle) => Math.hypot(at[0] - from[0], at[1] - from[1]);
+            // The nearest one: on a flat shape, their targets cover each other.
+            const nearest = handle && handles.reduce((a, b) => (distanceTo(b) < distanceTo(a) ? b : a));
+            drag.current = { pointerId: event.pointerId, from, handle: nearest };
         },
-        onPointerMove: (event: PointerEvent<SVGElement>) => setDragged(moveTo(event)),
+        onPointerMove: (event: PointerEvent<SVGElement>) => {
+            if (drag.current?.pointerId === event.pointerId) setDragged(moveTo(event));
+        },
         onPointerUp: (event: PointerEvent<SVGElement>) => {
+            if (drag.current?.pointerId !== event.pointerId) return;
             const place = moveTo(event);
             drag.current = undefined;
             setDragged(undefined);
-            if (place && shape.type !== 'highlight')
-                void editor.change(annotation, { shape: { ...shape, rect: place } });
+            if (place) void editor.change(annotation, { shape: place });
         },
-        onPointerCancel: () => {
+        onPointerCancel: (event: PointerEvent<SVGElement>) => {
+            if (drag.current?.pointerId !== event.pointerId) return;
             drag.current = undefined;
             setDragged(undefined);
         },
+        // A click on a handle is not one on the page, which can have nothing at the corner of an oval.
+        ...(handle && { onClick: (event: MouseEvent) => event.stopPropagation() }),
     });
 
     const margin = 3 * unit;
     const box = { x: x0 - margin, y: y0 - margin, width: x1 - x0 + 2 * margin, height: y1 - y0 + 2 * margin };
-    const corners: [string, PdfPoint, PdfPoint, string][] = [
-        ['top left', [x0, y0], [x1, y1], 'cursor-nwse-resize'],
-        ['top right', [x1, y0], [x0, y1], 'cursor-nesw-resize'],
-        ['bottom right', [x1, y1], [x0, y0], 'cursor-nwse-resize'],
-        ['bottom left', [x0, y1], [x1, y0], 'cursor-nesw-resize'],
-    ];
+    const handles = canDrag ? handlesOf(shown, turned) : [];
+    /** Where the pointer takes a handle: further out on a small shape, so that a part of it is left to move the whole. */
+    const targetOf = ({ at: [x, y] }: ShapeHandle) => {
+        const [centerX, centerY] = [0, 1].map(
+            (axis) => handles.reduce((sum, { at }) => sum + at[axis], 0) / handles.length,
+        );
+        const distance = Math.hypot(x - centerX, y - centerY);
+        const beyond = (HANDLE_TARGET + BORDER_TARGET / 2) * unit - distance;
+        // The handle itself stays in its target.
+        const scale = 1 + Math.min(Math.max(0, beyond), (HANDLE_TARGET - 2) * unit) / distance;
+        return { cx: centerX + (x - centerX) * scale, cy: centerY + (y - centerY) * scale };
+    };
+    /** What moves the whole: along the line that is drawn, or all of it where it covers the page. */
+    const mover = {
+        ...handlers(),
+        'data-drag': 'move',
+        className: 'cursor-move touch-none',
+        fill: 'transparent',
+        stroke: 'transparent',
+        strokeWidth: BORDER_TARGET * unit,
+        // The text inside a rectangle or an oval can still be selected.
+        pointerEvents: ['square', 'circle', 'line'].includes(shape.type) ? 'stroke' : 'all',
+    };
     return (
         <svg
             aria-hidden="true"
@@ -238,9 +406,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
             preserveAspectRatio="none"
             className="absolute inset-0 size-full"
         >
-            {dragged && shape.type !== 'highlight' && (
-                <Shape drawing={{ ...annotation, shape: { ...shape, rect: dragged } }} turned={turned} />
-            )}
+            {dragged && <Shape drawing={{ ...annotation, shape: dragged }} turned={turned} />}
             <rect
                 ref={outlineRef}
                 {...box}
@@ -249,39 +415,30 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
                 strokeWidth={1.5 * unit}
                 strokeDasharray={4 * unit}
             />
-            {canDrag && (
-                <rect
-                    {...box}
-                    {...handlers()}
-                    data-drag="move"
-                    className="cursor-move touch-none"
-                    // A rectangle moves by its border: the text inside can still be selected.
-                    pointerEvents={shape.type === 'square' ? 'stroke' : 'all'}
-                    fill="transparent"
-                    stroke="transparent"
-                    strokeWidth={BORDER_TARGET * unit}
-                />
+            {canDrag && shown.type === 'line' && <path {...mover} d={pathOf(shown, turned)} />}
+            {canDrag && shown.type === 'circle' && (
+                <ellipse {...mover} cx={(x0 + x1) / 2} cy={(y0 + y1) / 2} rx={(x1 - x0) / 2} ry={(y1 - y0) / 2} />
             )}
-            {canDrag &&
-                shape.type === 'square' &&
-                corners.map(([name, corner, opposite, cursor]) => (
-                    <g
-                        key={name}
-                        {...handlers(opposite)}
-                        data-drag="resize"
-                        className={`pointer-events-auto touch-none ${cursor}`}
-                    >
-                        <circle cx={corner[0]} cy={corner[1]} r={12 * unit} fill="transparent" />
-                        <circle
-                            cx={corner[0]}
-                            cy={corner[1]}
-                            r={5 * unit}
-                            fill="#fff"
-                            stroke={PAGE_INK}
-                            strokeWidth={1.5 * unit}
-                        />
-                    </g>
-                ))}
+            {canDrag && shown.type !== 'line' && shown.type !== 'circle' && <rect {...mover} {...box} />}
+            {handles.map((handle, index) => (
+                <g
+                    key={index}
+                    {...handlers(handle)}
+                    data-drag="resize"
+                    className={`pointer-events-auto touch-none ${handle.direction ? CURSORS[handle.direction] : 'cursor-move'}`}
+                >
+                    <circle {...targetOf(handle)} r={HANDLE_TARGET * unit} fill="transparent" />
+                    <circle
+                        cx={handle.at[0]}
+                        cy={handle.at[1]}
+                        r={5 * unit}
+                        pointerEvents="none"
+                        fill="#fff"
+                        stroke={PAGE_INK}
+                        strokeWidth={1.5 * unit}
+                    />
+                </g>
+            ))}
         </svg>
     );
 }
@@ -304,7 +461,7 @@ interface DrawingSurfaceProps {
 function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: DrawingSurfaceProps) {
     const { t } = useUITranslation();
     const { width, height } = pdfDisplayedSize(turned);
-    const { tool, addPoint } = editor;
+    const { tool, twoPointTool, addPoint } = editor;
     const surfaceRef = useRef<HTMLDivElement>(null);
     const crosshairRef = useRef<SVGCircleElement>(null);
     const helpId = useId();
@@ -312,7 +469,7 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
     const [crosshair, setCrosshair] = useState<PdfPoint>();
     const [pointer, setPointer] = useState<PdfPoint>();
     const [dragStart, setDragStart] = useState<PdfPoint>();
-    const pressed = useRef<PdfPoint>(undefined);
+    const pressed = useRef<{ pointerId: number; at: PdfPoint }>(undefined);
     const hasDragged = useRef(false);
 
     // Once, where the tool starts: a page that is drawn later does not take the focus from the list or a field.
@@ -334,9 +491,13 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
             ? clientToDisplayed({ element: layerRef.current, turned }, event.clientX, event.clientY)
             : [0, 0];
 
+    /** Whether it is not the pointer that draws. */
+    const isOtherPointer = ({ pointerId }: PointerEvent) =>
+        pressed.current !== undefined && pressed.current.pointerId !== pointerId;
+
     /** Whether the pointer has moved too far for a click since it was pressed. */
     const isDrag = ([x, y]: PdfPoint) => {
-        const start = pressed.current;
+        const start = pressed.current?.at;
         if (start && Math.hypot(x - start[0], y - start[1]) > MAX_CLICK_DISTANCE * unit) hasDragged.current = true;
         return start !== undefined && hasDragged.current;
     };
@@ -379,7 +540,7 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
 
     const from = dragStart ?? anchor;
     const to = pointer ?? crosshair;
-    const preview = tool === 'square' && from && to ? rectBetween(from, to, turned) : undefined;
+    const preview = twoPointTool && from && to ? shapeBetween(twoPointTool, from, to, turned) : undefined;
 
     return (
         <div
@@ -398,26 +559,31 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
             style={{ '--tw-ring-color': PAGE_INK } as CSSProperties}
             onKeyDown={onKeyDown}
             onPointerDown={(event) => {
+                // One finger draws: a second one changes nothing.
+                if (pressed.current) return;
                 hasDragged.current = false;
-                if (tool !== 'square' || event.button !== 0) return;
+                if (!twoPointTool || event.button !== 0) return;
                 event.currentTarget.setPointerCapture(event.pointerId);
-                pressed.current = pointOf(event);
+                pressed.current = { pointerId: event.pointerId, at: pointOf(event) };
             }}
             onPointerMove={(event) => {
+                if (isOtherPointer(event)) return;
                 const point = pointOf(event);
                 setPointer(point);
-                if (isDrag(point)) setDragStart(pressed.current);
+                if (isDrag(point)) setDragStart(pressed.current?.at);
             }}
             onPointerUp={(event) => {
+                if (isOtherPointer(event)) return;
                 // Not `dragStart`: a quick drag ends before it is rendered.
-                const start = isDrag(pointOf(event)) ? pressed.current : undefined;
+                const start = isDrag(pointOf(event)) ? pressed.current?.at : undefined;
                 pressed.current = undefined;
                 setDragStart(undefined);
-                if (!start) return;
-                const rect = rectBetween(start, pointOf(event), turned);
-                if (rect) editor.placeShape(pageNumber, { type: 'square', rect });
+                if (!start || !twoPointTool) return;
+                const shape = shapeBetween(twoPointTool, start, pointOf(event), turned);
+                if (shape) editor.placeShape(pageNumber, shape);
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(event) => {
+                if (isOtherPointer(event)) return;
                 pressed.current = undefined;
                 setDragStart(undefined);
             }}
@@ -434,7 +600,7 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
                 preserveAspectRatio="none"
                 className="pointer-events-none absolute inset-0 size-full"
             >
-                {preview && <Shape drawing={{ shape: { type: 'square', rect: preview } }} turned={turned} />}
+                {preview && <Shape drawing={{ shape: preview }} turned={turned} />}
                 {anchor && <circle cx={anchor[0]} cy={anchor[1]} r={4 * unit} fill={PAGE_INK} />}
                 {crosshair && (
                     <g stroke={PAGE_INK} strokeWidth={1.5 * unit}>

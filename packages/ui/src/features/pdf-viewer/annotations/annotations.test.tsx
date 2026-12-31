@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PdfPageGeometry } from '@vertesia/common';
+import type { PdfPageGeometry, PdfPoint, PdfRect } from '@vertesia/common';
 import { ToastProvider } from '@vertesia/ui/core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,6 +76,9 @@ describe('the annotations of a PDF', () => {
         vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 300, 400));
         Element.prototype.scrollIntoView = vi.fn();
         Element.prototype.setPointerCapture = vi.fn();
+        // Each character of a stamp is half as wide as the size of the text.
+        const context = { measureText: (text: string) => ({ width: text.length * 50 }) };
+        HTMLCanvasElement.prototype.getContext = vi.fn(() => context) as never;
     });
     afterEach(() => {
         vi.restoreAllMocks();
@@ -180,6 +183,90 @@ describe('the annotations of a PDF', () => {
                 expect.objectContaining({ shape: { type: 'square', rect: [150, 189, 170, 200] } }),
             ),
         );
+    });
+
+    it('draws an arrow towards the second point, and gives it another end', async () => {
+        const { user, annotations, view, show } = setup();
+        await user.click(tool('Arrow'));
+        fireEvent.pointerDown(surface(1), { button: 0, clientX: 110, clientY: 100 });
+        fireEvent.pointerUp(surface(1), { clientX: 10, clientY: 100 });
+        const shape = { type: 'line' as const, points: [[110, 300], [10, 300]] as [PdfPoint, PdfPoint], arrow: true }; // biome-ignore format: a line of points
+        await waitFor(() =>
+            expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({ page: 1, shape, color: '#e03131' }),
+        );
+        await user.keyboard('{Escape}');
+        const arrow: PdfAnnotation = { id: 'arrow', page: 1, shape, canEdit: true };
+        show({ ...annotations, items: [arrow] });
+        await user.click(screen.getByRole('button', { name: '1 annotation' }));
+        await user.click(screen.getByRole('button', { name: 'Arrow · Page 1' }));
+        const ends = view.container.querySelectorAll('[data-drag="resize"]');
+        expect(ends).toHaveLength(2);
+        fireEvent.pointerDown(ends[1], { button: 0, clientX: 10, clientY: 100 });
+        fireEvent.pointerUp(ends[1], { clientX: 10, clientY: 50 });
+        expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(arrow, {
+            shape: { ...shape, points: [[110, 300], [10, 350]] }, // biome-ignore format: a line of points
+        });
+        await user.click(screen.getByRole('button', { name: 'Change the place: Arrow · Page 1' }));
+        expect(tool('Arrow').getAttribute('aria-pressed')).toBe('true');
+        expect(tool('Line').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('draws with one finger when there are two on the page', async () => {
+        const { user, annotations } = setup({ items: [] });
+        await user.click(screen.getByRole('button', { name: 'Arrow' }));
+        const page = surface(1);
+        fireEvent.pointerDown(page, { button: 0, pointerId: 1, clientX: 10, clientY: 20 });
+        fireEvent.pointerDown(page, { button: 0, pointerId: 2, clientX: 200, clientY: 200 });
+        fireEvent.pointerUp(page, { pointerId: 2, clientX: 250, clientY: 200 });
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+        fireEvent.pointerUp(page, { pointerId: 1, clientX: 110, clientY: 20 });
+        const points = [[10, 380], [110, 380]]; // biome-ignore format: a line of points
+        await waitFor(() =>
+            expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ shape: { type: 'line', points, arrow: true } }),
+            ),
+        );
+    });
+
+    it('asks for the text of a text box, and does not save it without one', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Text box'));
+        fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
+        fireEvent.click(surface(1), { clientX: 200, clientY: 150 });
+        const field = await screen.findByRole('textbox', { name: /^Text of the annotation/ });
+        expect(document.activeElement).toBe(field);
+        await user.keyboard('  ');
+        expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+        fireEvent.submit(field);
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+        await user.keyboard('See clause 4{Enter}and 5');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({
+            page: 1,
+            shape: { type: 'freetext', rect: [100, 250, 200, 300], rotation: 0 },
+            color: '#e03131',
+            text: 'See clause 4\nand 5',
+        });
+    });
+
+    it('stamps a common text with a click, as large as its frame allows', async () => {
+        const { user, annotations, view, show } = setup();
+        await user.click(tool('Stamp'));
+        fireEvent.click(surface(1), { clientX: 150, clientY: 100 });
+        await screen.findByRole('textbox', { name: /^Text of the annotation/ });
+        await user.click(screen.getByRole('button', { name: 'Approved' }));
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        const shape = { type: 'stamp' as const, rect: [85, 280, 215, 320] as PdfRect, rotation: 0 as const };
+        const drawing = { page: 1, shape, color: '#e03131', text: 'Approved' };
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(drawing);
+        const sizeOf = (text: string, rect: PdfRect = shape.rect) => {
+            show({ ...annotations, items: [{ id: 'stamp', ...drawing, text, shape: { ...shape, rect } }] });
+            return Number(view.container.querySelector('svg text')?.getAttribute('font-size'));
+        };
+        expect(sizeOf('OK')).toBeCloseTo(28);
+        expect(sizeOf('Approved by the legal team')).toBeCloseTo(8.8);
+        expect(sizeOf('Approved', [85, 280, 135, 320])).toBeCloseTo(11);
+        expect(sizeOf('Approved', [85, 280, 215, 290])).toBeCloseTo(7);
     });
 
     it('keeps the text of a note that was not saved', async () => {

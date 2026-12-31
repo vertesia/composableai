@@ -1,4 +1,7 @@
-import type { PdfRect } from '@vertesia/common';
+import type { PdfPageRotation, PdfPoint, PdfRect } from '@vertesia/common';
+
+/** How far a text is turned clockwise on the page itself, before the rotation of the page. 0 when absent. */
+type PdfTextRotation = PdfPageRotation;
 
 /** What can be drawn on a page. Every place is in PDF space: see `PdfPageGeometry` in `@vertesia/common`. */
 export type PdfAnnotationShape =
@@ -8,10 +11,18 @@ export type PdfAnnotationShape =
           quads: number[][];
       }
     | { type: 'square'; rect: PdfRect }
+    /** Any ellipse. */
+    | { type: 'circle'; rect: PdfRect }
     /** A note, shown as an icon. */
-    | { type: 'text'; rect: PdfRect };
+    | { type: 'text'; rect: PdfRect }
+    /** A text box, which shows the text of the annotation. */
+    | { type: 'freetext'; rect: PdfRect; rotation?: PdfTextRotation }
+    /** It shows the text of the annotation on one line. */
+    | { type: 'stamp'; rect: PdfRect; rotation?: PdfTextRotation }
+    /** An arrow points at the second point. */
+    | { type: 'line'; points: [PdfPoint, PdfPoint]; arrow?: boolean };
 
-export type PdfAnnotationTool = PdfAnnotationShape['type'];
+export type PdfAnnotationTool = PdfAnnotationShape['type'] | 'arrow';
 
 /** What a person draws or writes. */
 export interface PdfAnnotationDrawing {
