@@ -386,6 +386,8 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const [isPublishing, setIsPublishing] = useState(false);
     // What is being written on it could not be saved once it is resolved.
     const isHeldBack = !isResolved && (isEdited || written !== undefined);
+    // What everyone would see is not saved yet.
+    const isPublishable = !isPublishing && !isHeldBack && !editor.isUnsaved && !editor.isMoving;
 
     const name = useAnnotationName()(annotation);
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
@@ -532,9 +534,9 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                             size="xs"
                             aria-label={label(t('pdf.publish'))}
                             // It keeps the focus: a button that is off would lose it.
-                            aria-disabled={isPublishing || isHeldBack || editor.isUnsaved}
+                            aria-disabled={!isPublishable}
                             onClick={async () => {
-                                if (isPublishing || isHeldBack || editor.isUnsaved) return;
+                                if (!isPublishable) return;
                                 setIsPublishing(true);
                                 await editor.publish(annotation);
                                 setIsPublishing(false);
