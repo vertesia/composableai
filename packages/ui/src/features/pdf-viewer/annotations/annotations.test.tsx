@@ -1423,6 +1423,80 @@ describe('the annotations of a PDF', () => {
             });
         });
 
+        it('marks all of a page while a mark gets another place', async () => {
+            const { user, annotations } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(
+                within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
+            );
+            await user.click(within(list).getByRole('button', { name: /^Change the place/ }));
+            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            expect(annotations.onCreate).toHaveBeenCalledOnce();
+            expect(annotations.onChange).not.toHaveBeenCalled();
+            surface(1);
+        });
+
+        it('shows the form of a new note, whichever list is open', async () => {
+            const { user } = setupMarks();
+            await openMarks(user);
+            await user.click(tool('Note'));
+            fireEvent.click(surface(1), { clientX: 50, clientY: 60 });
+            const list = screen.getByRole('region', { name: 'Annotations' });
+            expect(within(list).getByRole('textbox')).toBe(document.activeElement);
+        });
+
+        it('keeps the focus on a reason that is chosen, and on a mark that is rejected', async () => {
+            const { user, annotations, show } = setupMarks();
+            const list = await openMarks(user);
+            const reason = within(list).getByRole('button', { name: 'Use the reason secret' });
+            await user.click(reason);
+            expect(document.activeElement).toBe(reason);
+            expect(reason.getAttribute('aria-pressed')).toBe('true');
+
+            const rejected = { ...marks[0], redaction: { status: 'rejected' as const, canDecide: true } };
+            const onDecide = async () => act(() => show({ ...annotations, items: [...items, rejected, marks[1]] }));
+            show({ ...annotations, redactions: { canAdd: true, onDecide } });
+            await user.click(within(list).getByRole('button', { name: 'Reject: Area to redact · Page 1' }));
+            const takeBack = await within(list).findByRole('button', {
+                name: 'Take the decision back: Area to redact · Page 1',
+            });
+            await waitFor(() => expect(document.activeElement).toBe(takeBack));
+        });
+
+        it('does not replace what someone else changed in the field that the user left alone', async () => {
+            const { user, annotations, show } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(
+                within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
+            );
+            await user.type(within(list).getByRole('textbox', { name: 'Justification' }), ' in full');
+            const changed = { ...marks[0], reason: 'secret' };
+            show({ ...annotations, items: [...items, changed, marks[1]] });
+            expect(within(list).queryByRole('alert')).toBeNull();
+            await user.click(screen.getByRole('button', { name: 'Save' }));
+            expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(changed, {
+                text: 'A home address in full',
+                reason: 'secret',
+            });
+        });
+
+        it('shows the reason that someone else saved, before it is replaced', async () => {
+            const { user, annotations, show } = setupMarks();
+            const list = await openMarks(user);
+            await user.click(
+                within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
+            );
+            await user.type(within(list).getByRole('textbox', { name: 'Reason' }), '!');
+            show({ ...annotations, items: [...items, { ...marks[0], reason: 'court order' }, marks[1]] });
+            within(within(list).getByRole('alert')).getByText('court order');
+        });
+
+        it('has no file to save when there are only marks', () => {
+            setupMarks({ items: marks, canAdd: false, onExport: async () => {} });
+            fireEvent.click(tool('2 annotations'));
+            expect(screen.queryByRole('button', { name: 'Export annotations' })).toBeNull();
+        });
+
         it('lists them apart from the annotations, and by what was decided', async () => {
             const { user } = setupMarks();
             await user.click(tool('6 annotations'));

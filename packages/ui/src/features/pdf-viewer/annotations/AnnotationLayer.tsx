@@ -86,18 +86,18 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     const turned = useMemo(() => turnPage(geometry, rotation), [geometry, rotation]);
     const { width, height } = pdfDisplayedSize(turned);
     const unit = width / pageWidth;
-    const { pages, geometries, toReveal, tool, anchor, sketch, selectedId } = editor;
+    const { pages, setGeometry, toReveal, tool, anchor, sketch, selectedId } = editor;
 
     useEffect(() => {
         const element = layerRef.current;
         const shown = pages.current;
         if (!element) return;
         shown.set(pageNumber, { element, geometry, turned, rotation });
-        geometries.current.set(pageNumber, geometry);
+        setGeometry(pageNumber, geometry);
         return () => {
             shown.delete(pageNumber);
         };
-    }, [pages, geometries, pageNumber, geometry, turned, rotation]);
+    }, [pages, setGeometry, pageNumber, geometry, turned, rotation]);
 
     const drawn = editor.drawn.filter(({ page }) => page === pageNumber);
     const unsaved = [...editor.saving, ...(editor.draft ? [editor.draft] : [])].filter(

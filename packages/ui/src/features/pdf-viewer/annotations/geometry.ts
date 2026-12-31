@@ -479,6 +479,12 @@ export function findAt<T extends { shape: PdfAnnotationShape }>(
                     const [rx, ry] = [(x1 - x0) / 2 + marginX + 1, (y1 - y0) / 2 + marginY + 1];
                     return Math.hypot((x - (x0 + x1) / 2) / rx, (y - (y0 + y1) / 2) / ry) <= 1;
                 }
+                // One that covers its page would take each click on it: only its border does.
+                if (shape.type === 'redact-area' && x0 <= minSide && y0 <= minSide) {
+                    const { width, height } = pdfDisplayedSize(page);
+                    const isInside = Math.min(x - x0, x1 - x, y - y0, y1 - y) > minSide / 2;
+                    if (isInside && x1 >= width - minSide && y1 >= height - minSide) return false;
+                }
                 return x >= x0 - marginX && x <= x1 + marginX && y >= y0 - marginY && y <= y1 + marginY;
             })
             .map((part) => ({ item, area: area(part) }));

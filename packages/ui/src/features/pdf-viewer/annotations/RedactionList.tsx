@@ -95,6 +95,7 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                         variant="outline"
                         size="xs"
                         className="h-auto self-start text-start whitespace-normal"
+                        aria-disabled={!editor.canMarkPage(currentPage)}
                         onClick={() => editor.markPage(currentPage)}
                     >
                         {t('pdf.redactPage', { pageNumber: currentPage })}
@@ -161,7 +162,10 @@ function RedactionItem({ editor, mark, onShowPage, onDelete }: RedactionItemProp
     const itemRef = useRef<HTMLLIElement>(null);
     const editRef = useRef<HTMLButtonElement>(null);
     const placeRef = useRef<HTMLButtonElement>(null);
+    const decideRef = useRef<HTMLButtonElement>(null);
     const [isDeciding, setIsDeciding] = useState(false);
+    // The button that decided it may be gone.
+    useFocusAfter(isDeciding, decideRef);
     // Chosen on its page: the item may be out of view in the list.
     // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
     useEffect(() => {
@@ -309,6 +313,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete }: RedactionItemProp
                         <Button
                             // The first one stays the same button, and keeps the focus.
                             key={index}
+                            ref={index === 0 ? decideRef : undefined}
                             variant="ghost"
                             size="xs"
                             aria-label={label(text)}

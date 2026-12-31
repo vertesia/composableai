@@ -52,11 +52,19 @@ export function AnnotationForm({
     placeRef,
 }: AnnotationFormProps) {
     const { t } = useUITranslation();
-    const [text, setText] = useState(savedText);
+    // What the user has not changed is what is saved, also when someone else saves another one meanwhile.
+    const [writtenText, setText] = useState<string>();
     /** Those that were chosen, also when their name is not in the text any more. */
-    const [mentions, setMentions] = useState(savedMentions);
-    const [color, setColor] = useState(savedColor);
-    const [reason, setReason] = useState(savedReason?.text ?? '');
+    const [chosen, setChosen] = useState(savedMentions);
+    const [chosenColor, setColor] = useState<string>();
+    const [writtenReason, setReason] = useState<string>();
+    const text = writtenText ?? savedText;
+    const mentions =
+        writtenText === undefined
+            ? savedMentions
+            : [...chosen, ...savedMentions.filter(({ user }) => !chosen.some((other) => other.user === user))];
+    const color = chosenColor ?? savedColor;
+    const reason = writtenReason ?? savedReason?.text ?? '';
     const [isSaving, setIsSaving] = useState(false);
     /** What the user started from: someone else can save another text or color meanwhile. */
     const [opened] = useState({
@@ -65,19 +73,22 @@ export function AnnotationForm({
         mentions: savedMentions,
         reason: savedReason?.text ?? '',
     });
+    /** Whether saving would replace what someone else saved. */
     const isChanged =
         !isSaving &&
-        (savedText !== opened.text || savedColor !== opened.color || (savedReason?.text ?? '') !== opened.reason);
+        ((writtenText !== undefined && savedText !== opened.text) ||
+            (chosenColor !== undefined && savedColor !== opened.color) ||
+            (writtenReason !== undefined && (savedReason?.text ?? '') !== opened.reason));
     /** Who is told: a person can be chosen for a name that was there before. */
     const usersOf = (written: string, chosen: readonly PdfAnnotationMention[] = []) =>
         mentionsIn(written, chosen)
             .map(({ user }) => user)
             .join();
     const hasChanges =
-        text !== opened.text ||
-        color !== opened.color ||
-        reason !== opened.reason ||
-        usersOf(text, mentions) !== usersOf(opened.text, opened.mentions);
+        (writtenText !== undefined &&
+            (text !== opened.text || usersOf(text, mentions) !== usersOf(opened.text, opened.mentions))) ||
+        (chosenColor !== undefined && color !== opened.color) ||
+        (writtenReason !== undefined && reason !== opened.reason);
     const isUnsaved = isSaving || hasChanges;
     useLayoutEffect(() => {
         onUnsavedChange(isUnsaved);
@@ -150,6 +161,11 @@ export function AnnotationForm({
             {isChanged && (
                 <div role="alert">
                     <p className="text-attention">{t('pdf.changedMeanwhile')}</p>
+                    {savedReason?.text && (
+                        <p dir="auto" className="font-medium wrap-break-word">
+                            {savedReason.text}
+                        </p>
+                    )}
                     <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
                         {savedText}
                     </p>
@@ -173,9 +189,10 @@ export function AnnotationForm({
                     rows={2}
                     onValueChange={setText}
                     mentions={mentions}
-                    onMention={(mention) =>
-                        setMentions((current) => [...current.filter(({ user }) => user !== mention.user), mention])
-                    }
+                    onMention={(mention) => {
+                        setText((current) => current ?? savedText);
+                        setChosen((current) => [...current.filter(({ user }) => user !== mention.user), mention]);
+                    }}
                     onFindPeople={onFindPeople}
                 />
             ) : (
@@ -262,7 +279,6 @@ interface ReasonFieldProps {
 export function ReasonField({ value, onChange, label, maxLength, choices = [], readOnly }: ReasonFieldProps) {
     const { t } = useUITranslation();
     const id = useId();
-    const others = choices.filter((choice) => choice !== value);
     return (
         <div className="flex flex-col gap-1">
             {label && (
@@ -281,14 +297,17 @@ export function ReasonField({ value, onChange, label, maxLength, choices = [], r
                 aria-label={label ? undefined : t('pdf.redactionReason')}
                 placeholder={t('pdf.redactionReason')}
             />
-            {others.length > 0 && !readOnly && (
+            {choices.length > 0 && !readOnly && (
                 <div className="flex flex-wrap gap-1">
-                    {others.map((choice) => (
+                    {choices.map((choice) => (
                         <Button
                             key={choice}
-                            variant="outline"
+                            variant={choice === value ? 'secondary' : 'outline'}
                             size="xs"
+                            className="h-auto max-w-full whitespace-normal wrap-anywhere text-start"
                             aria-label={t('pdf.useReason', { reason: choice })}
+                            // Not left out once it is chosen: it has the focus.
+                            aria-pressed={choice === value}
                             onClick={() => onChange(choice)}
                         >
                             {choice}

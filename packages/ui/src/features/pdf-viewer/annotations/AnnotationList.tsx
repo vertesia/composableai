@@ -43,7 +43,7 @@ function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [isBusy, setIsBusy] = useState(false);
     const canImport = onImport !== undefined && canAdd;
-    const canExport = onExport !== undefined && items.some(({ isDraft }) => !isDraft);
+    const canExport = onExport !== undefined && items.some(({ isDraft, redaction }) => !isDraft && !redaction);
     if (!canImport && !canExport) return null;
     const importLabel = addsDrafts ? t('pdf.importNotAsDrafts') : t('pdf.importAnnotations');
     const run = async (action: () => Promise<unknown>, failure: string) => {

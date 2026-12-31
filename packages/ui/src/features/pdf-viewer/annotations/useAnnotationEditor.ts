@@ -168,6 +168,12 @@ export function useAnnotationEditor(
     const pages = useRef(new Map<number, ShownPage>());
     /** Each page that was on the screen, as the file displays it, also once it is too far from the view. */
     const geometries = useRef(new Map<number, PdfPageGeometry>());
+    /** The pages in `geometries`. */
+    const [measuredPages, setMeasuredPages] = useState<ReadonlySet<number>>(new Set());
+    const setGeometry = useCallback((page: number, geometry: PdfPageGeometry) => {
+        geometries.current.set(page, geometry);
+        setMeasuredPages((current) => (current.has(page) ? current : new Set([...current, page])));
+    }, []);
     /** Drops what the pointer is drawing, while it is pressed. */
     const cancelDrag = useRef<() => void>(undefined);
     /** The annotation that its page brings into view, once. */
@@ -296,16 +302,24 @@ export function useAnnotationEditor(
             stop();
             setDraft(drawing);
             setSelectedId(undefined);
+            // Its form is in this list.
+            setListsRedactions(false);
             setIsListOpen(true);
         } else {
             void create(drawing);
         }
     };
 
+    const newRedaction = (page: number, shape: PdfAnnotationShape): PdfAnnotationDrawing => ({
+        page,
+        shape,
+        reason: newReason.trim() || undefined,
+    });
+
     const placeShape = (page: number, shape: PdfAnnotationShape) =>
         place(
             isRedactionTool(shape.type)
-                ? { page, shape, reason: newReason.trim() || undefined }
+                ? newRedaction(page, shape)
                 : { page, shape, color: DEFAULT_COLORS[shape.type] },
         );
 
@@ -569,7 +583,7 @@ export function useAnnotationEditor(
         setIsUnsaved,
         message,
         pages,
-        geometries,
+        setGeometry,
         cancelDrag,
         scrollRef,
         toReveal,
@@ -618,10 +632,12 @@ export function useAnnotationEditor(
                 };
                 setMessage(messages[status]);
             }, t('pdf.redactionNotSaved')),
-        /** Marks all of a page to be redacted, once it is drawn. */
+        /** Whether the size of a page is known, which its redaction needs. */
+        canMarkPage: (page: number) => measuredPages.has(page),
+        /** Marks all of a page to be redacted. What is being drawn or moved goes on. */
         markPage(page: number) {
             const geometry = geometries.current.get(page);
-            if (geometry) placeShape(page, wholePage(geometry));
+            if (geometry) void create(newRedaction(page, wholePage(geometry)));
         },
         start,
         stop,
