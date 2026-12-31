@@ -37,7 +37,7 @@ import {
     strokeThrough,
     turnPage,
 } from './geometry.js';
-import type { PdfAnnotationDrawing, PdfAnnotationShape } from './types.js';
+import type { PdfAnnotation, PdfAnnotationDrawing, PdfAnnotationShape } from './types.js';
 import {
     type AnnotationEditor,
     DEFAULT_COLORS,
@@ -169,10 +169,10 @@ const pathOf = (...line: Parameters<typeof strokesOf>) =>
         .join('');
 
 function Shape({
-    drawing: { shape, color = DEFAULT_COLORS[shape.type], text },
+    drawing: { shape, color = DEFAULT_COLORS[shape.type], fill, text },
     turned,
 }: {
-    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'>;
+    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill'>;
     turned: PdfPageGeometry;
 }) {
     if (isMark(shape)) {
@@ -211,7 +211,7 @@ function Shape({
         return (
             <g transform={transform}>
                 {shape.type === 'freetext' ? (
-                    <TextBox width={w} height={h} color={color} text={text} />
+                    <TextBox width={w} height={h} color={color} fill={fill} text={text} />
                 ) : (
                     <StampMark width={w} height={h} color={color} text={text} />
                 )}
@@ -253,10 +253,10 @@ interface WrittenProps {
 }
 
 /** Text that does not fit is cut, as PDF readers do. The list has all of it. */
-function TextBox({ width, height, color, text }: WrittenProps) {
+function TextBox({ width, height, color, fill = 'none', text }: WrittenProps & Pick<PdfAnnotation, 'fill'>) {
     return (
         <>
-            <rect width={width} height={height} fill="none" stroke={color} />
+            <rect width={width} height={height} fill={fill} stroke={color} />
             <foreignObject width={width} height={height}>
                 <div
                     dir="auto"

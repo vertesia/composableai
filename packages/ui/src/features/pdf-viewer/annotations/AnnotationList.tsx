@@ -1,7 +1,7 @@
-import { Button, cn, DeleteModal, Input, Textarea } from '@vertesia/ui/core';
+import { Button, cn, DeleteModal, errorMessage, Input, Textarea, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, LocateFixed, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, Download, LocateFixed, Move, Pencil, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
@@ -21,6 +21,8 @@ interface AnnotationListProps {
     editor: AnnotationEditor;
     /** Shows a page, for the annotation that the user chose. */
     onShowPage: (page: number) => void;
+    /** Once the PDF is read. */
+    pageCount?: number;
     className?: string;
 }
 
@@ -85,8 +87,111 @@ function useAnnotationName() {
     };
 }
 
+/** Who wrote an annotation or a reply, and when. Of an imported one, also who did elsewhere. */
+function Byline({
+    author,
+    time,
+    importedFrom,
+    children,
+}: Pick<PdfAnnotation, 'author' | 'importedFrom'> & { time?: string; children?: ReactNode }) {
+    const { t } = useUITranslation();
+    const { formatDateTime } = useLocaleFormat();
+    return (
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
+            {importedFrom && (
+                <>
+                    <bdi>{importedFrom.author ?? t('pdf.unknownAuthor')}</bdi>
+                    {importedFrom.createdAt && <span>{formatDateTime(importedFrom.createdAt, SHORT_DATE)}</span>}
+                    <span>{t('pdf.importedBy')}</span>
+                </>
+            )}
+            <UserInfo userRef={author} showTitle size="sm" />
+            {time && <span>{formatDateTime(time, SHORT_DATE)}</span>}
+            {children}
+        </div>
+    );
+}
+
+/** Takes the annotations of the document to a file, and those of a file to the document. */
+function FileActions({ annotations, pageCount }: { annotations: PdfAnnotations; pageCount?: number }) {
+    const { t } = useUITranslation();
+    const toast = useToast();
+    const { canAdd, items, onExport, onImport } = annotations;
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [isBusy, setIsBusy] = useState(false);
+    const canImport = onImport !== undefined && canAdd;
+    const canExport = onExport !== undefined && items.length > 0;
+    if (!canImport && !canExport) return null;
+    const run = async (action: () => Promise<unknown>, failure: string) => {
+        setIsBusy(true);
+        try {
+            await action();
+        } catch (error: unknown) {
+            toast({ title: failure, description: errorMessage(error), status: 'error' });
+        }
+        setIsBusy(false);
+    };
+    const importFrom = async (file: File) => {
+        if (!onImport || !pageCount) return;
+        const { added, existing, refused, failure } = await onImport(file, pageCount);
+        const others = [
+            existing > 0 && t('pdf.importExisting', { number: existing }),
+            refused > 0 && t('pdf.importRefused', { number: refused }),
+            failure !== undefined && errorMessage(failure),
+        ];
+        toast({
+            title: t('pdf.annotationsImported', { count: added }),
+            description: others.filter(Boolean).join(' '),
+            status: failure !== undefined ? 'error' : refused > 0 ? 'warning' : 'success',
+        });
+    };
+    return (
+        <div className="ms-auto flex">
+            {canImport && (
+                <>
+                    <input
+                        ref={inputRef}
+                        type="file"
+                        hidden
+                        accept=".xfdf,application/vnd.adobe.xfdf"
+                        onChange={({ target }) => {
+                            const file = target.files?.[0];
+                            // The same file can be chosen again.
+                            target.value = '';
+                            if (file) void run(() => importFrom(file), t('pdf.notImported'));
+                        }}
+                    />
+                    <Button
+                        variant="ghost"
+                        size="xs"
+                        title={t('pdf.importAnnotations')}
+                        aria-label={t('pdf.importAnnotations')}
+                        // It keeps the focus: a button that is off would lose it.
+                        aria-disabled={isBusy || !pageCount}
+                        onClick={() => !isBusy && pageCount && inputRef.current?.click()}
+                    >
+                        <Upload />
+                    </Button>
+                </>
+            )}
+            {canExport && (
+                <Button
+                    variant="ghost"
+                    size="xs"
+                    title={t('pdf.exportAnnotations')}
+                    aria-label={t('pdf.exportAnnotations')}
+                    aria-disabled={isBusy}
+                    onClick={() => !isBusy && void run(onExport, t('pdf.notExported'))}
+                >
+                    <Download />
+                </Button>
+            )}
+        </div>
+    );
+}
+
 /** The annotations of the document in the order of its pages, to read and change them without the pointer. */
-export function AnnotationList({ editor, onShowPage, className }: AnnotationListProps) {
+export function AnnotationList({ editor, onShowPage, pageCount, className }: AnnotationListProps) {
     const { t } = useUITranslation();
     const nameOf = useAnnotationName();
     const { annotations, draft, showsResolved } = editor;
@@ -169,17 +274,20 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
                     />
                 </div>
             )}
-            {resolvedCount > 0 && (
-                <Button
-                    variant={showsResolved ? 'secondary' : 'outline'}
-                    size="xs"
-                    className="h-auto self-start text-start whitespace-normal"
-                    aria-pressed={showsResolved}
-                    onClick={() => editor.setShowsResolved(!showsResolved)}
-                >
-                    {t('pdf.showResolved', { number: resolvedCount })}
-                </Button>
-            )}
+            <div className="flex items-start gap-1 empty:hidden">
+                {resolvedCount > 0 && (
+                    <Button
+                        variant={showsResolved ? 'secondary' : 'outline'}
+                        size="xs"
+                        className="h-auto self-start text-start whitespace-normal"
+                        aria-pressed={showsResolved}
+                        onClick={() => editor.setShowsResolved(!showsResolved)}
+                    >
+                        {t('pdf.showResolved', { number: resolvedCount })}
+                    </Button>
+                )}
+                {annotations && <FileActions annotations={annotations} pageCount={pageCount} />}
+            </div>
             {items.length === 0 && !draft && (
                 <p className="text-muted">{resolvedCount > 0 ? t('pdf.noOpenAnnotations') : t('pdf.noAnnotations')}</p>
             )}
@@ -220,7 +328,8 @@ interface AnnotationItemProps {
 function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }: AnnotationItemProps) {
     const { t } = useUITranslation();
     const { formatDateTime } = useLocaleFormat();
-    const { id, page, shape, text, mentions, author, updatedAt, isOnEarlierFile, canEdit, canDelete } = annotation;
+    const { id, page, shape, text, mentions, author, updatedAt, importedFrom, isOnEarlierFile, canEdit, canDelete } =
+        annotation;
     const { replies = [], isResolved = false, resolvedBy, resolvedAt, canReply } = annotation;
     const isSelected = editor.selectedId === id;
     const isEdited = editor.editedId === id;
@@ -329,10 +438,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     )}
                 </div>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
-                <UserInfo userRef={author} showTitle size="sm" />
-                {updatedAt && <span>{formatDateTime(updatedAt, SHORT_DATE)}</span>}
-            </div>
+            <Byline author={author} time={updatedAt} importedFrom={importedFrom} />
             {isEdited ? (
                 <AnnotationForm
                     shape={shape}
@@ -451,19 +557,16 @@ interface ReplyItemProps {
 
 function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProps) {
     const { t } = useUITranslation();
-    const { formatDateTime } = useLocaleFormat();
-    const { text, mentions, author, createdAt, isEdited, canEdit, canDelete } = reply;
+    const { text, mentions, author, createdAt, importedFrom, isEdited, canEdit, canDelete } = reply;
     const isWritten = editor.writtenReply?.annotationId === annotation.id && editor.writtenReply.reply?.id === reply.id;
     const editRef = useRef<HTMLButtonElement>(null);
     useFocusAfter(isWritten, editRef);
     return (
         <li className="flex flex-col gap-1">
             <div className="flex items-start gap-1">
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
-                    <UserInfo userRef={author} showTitle size="sm" />
-                    {createdAt && <span>{formatDateTime(createdAt, SHORT_DATE)}</span>}
+                <Byline author={author} time={createdAt} importedFrom={importedFrom}>
                     {isEdited && <span>{t('pdf.edited')}</span>}
-                </div>
+                </Byline>
                 <div className={actionsClass(isWritten || editor.selectedId === annotation.id)}>
                     {canEdit && editor.annotations?.onChangeReply && (
                         <Button

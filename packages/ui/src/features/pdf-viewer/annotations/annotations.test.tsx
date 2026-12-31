@@ -7,15 +7,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../__tests__/test-utils.js';
 
 /** What a test changes of the pages. */
-const pdf = vi.hoisted(() => ({ rotation: 0 as 0 | 90, isFirstPageShown: true }));
+const pdf = vi.hoisted(() => ({
+    rotation: 0 as 0 | 90,
+    isFirstPageShown: true,
+    onRead: (_pageCount: number) => {},
+}));
 
 // Two pages of 300 by 400 points, without the PDF.
 vi.mock('../PdfPageRenderer', () => ({
     PdfThumbnailList: ({
         currentPage,
         renderThumbnail,
+        onPageCountChange,
     }: {
         currentPage: number;
+        onPageCountChange: (pageCount: number) => void;
         renderThumbnail: (props: {
             pageNumber: number;
             isSelected: boolean;
@@ -24,8 +30,9 @@ vi.mock('../PdfPageRenderer', () => ({
             geometry: PdfPageGeometry;
             onSelect: () => void;
         }) => ReactNode;
-    }) =>
-        (pdf.isFirstPageShown ? [1, 2] : [2]).map((pageNumber) =>
+    }) => {
+        pdf.onRead = onPageCountChange;
+        return (pdf.isFirstPageShown ? [1, 2] : [2]).map((pageNumber) =>
             renderThumbnail({
                 pageNumber,
                 isSelected: pageNumber === currentPage,
@@ -34,7 +41,8 @@ vi.mock('../PdfPageRenderer', () => ({
                 geometry: pageNumber === 2 ? { ...GEOMETRY, rotation: pdf.rotation } : GEOMETRY,
                 onSelect: () => {},
             }),
-        ),
+        );
+    },
 }));
 vi.mock('../../user/index.js', () => ({ UserInfo: ({ userRef }: { userRef: string }) => <span>{userRef}</span> }));
 
@@ -1063,6 +1071,65 @@ describe('the annotations of a PDF', () => {
         await waitFor(() => expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false));
         show({ ...annotations, items: talked({ replies: [], isResolved: true }) });
         expect(action('Reopen')).toBeNull();
+    });
+
+    it('imports a file, and says what came of it', async () => {
+        const onImport = vi
+            .fn<NonNullable<PdfAnnotations['onImport']>>()
+            .mockRejectedValueOnce(new Error('This is not an XFDF file'))
+            .mockResolvedValueOnce({ added: 2, existing: 1, refused: 3 })
+            .mockResolvedValueOnce({ added: 4, existing: 0, refused: 5, failure: new Error('Unavailable') });
+        const { user, view } = setup({ onImport });
+        const list = await openList(user);
+        const input = view.container.querySelector('input[type="file"]') as HTMLInputElement;
+        const choose = vi.spyOn(input, 'click');
+        const button = within(list).getByRole('button', { name: 'Import annotations' });
+        // How many pages the PDF has is not known yet.
+        await user.click(button);
+        expect(choose).not.toHaveBeenCalled();
+        act(() => pdf.onRead(3));
+        await user.click(button);
+        expect(choose).toHaveBeenCalledOnce();
+
+        const file = new File(['<xfdf/>'], 'notes.xfdf');
+        await user.upload(input, file);
+        expect(onImport).toHaveBeenCalledWith(file, 3);
+        expect(await screen.findByText('The annotations were not imported')).toBeTruthy();
+        expect(screen.getByText('This is not an XFDF file')).toBeTruthy();
+        // The same one again.
+        await user.upload(input, file);
+        expect(await screen.findByText('2 annotations imported')).toBeTruthy();
+        expect(screen.getByText('Already in the document: 1. Not imported: 3.')).toBeTruthy();
+        await user.upload(input, file);
+        expect(await screen.findByText('4 annotations imported')).toBeTruthy();
+        expect(screen.getByText('Not imported: 5. Unavailable')).toBeTruthy();
+    });
+
+    it('exports what there is, and lets a reader import nothing', async () => {
+        const [onExport, onImport] = [vi.fn(async () => {}), vi.fn()];
+        const { user, annotations, show } = setup({ onExport, onImport, canAdd: false });
+        const list = await openList(user);
+        expect(within(list).queryByRole('button', { name: 'Import annotations' })).toBeNull();
+        await user.click(within(list).getByRole('button', { name: 'Export annotations' }));
+        expect(onExport).toHaveBeenCalledOnce();
+        show({ ...annotations, items: [] });
+        expect(within(list).queryByRole('button', { name: 'Export annotations' })).toBeNull();
+    });
+
+    it('shows who wrote what was imported, and who imported it', async () => {
+        const importedFrom = { author: 'Zoë', createdAt: '2020-01-01T12:00:00.000Z' };
+        const reply = { id: 'r', text: 'Agreed', author: 'user:1', importedFrom: {} };
+        const { user } = setup({ items: [{ ...items[0], importedFrom, replies: [reply] }, ...items.slice(1)] });
+        const list = await openList(user);
+        const lineOf = (name: string) => within(list).getByText(name).parentElement?.textContent;
+        expect(lineOf('Zoë')).toMatch(/^Zoë.*20.*Imported byuser:1$/);
+        expect(lineOf('Unknown author')).toBe('Unknown authorImported byuser:1');
+    });
+
+    it('shows the background of a text box', () => {
+        const shape: PdfAnnotation['shape'] = { type: 'freetext', rect: [10, 10, 90, 50] };
+        const { view } = setup({ items: [{ id: 't', page: 1, shape, color: '#ffffff', fill: '#000000', text: 'A' }] });
+        expect(view.container.querySelector('rect[fill="#000000"]')).toBeTruthy();
     });
 
     it('reads out the same message again', async () => {

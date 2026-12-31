@@ -112,6 +112,15 @@ export function PdfPageSlider({
     const bodyRef = useRef<HTMLDivElement>(null);
     const id = useId();
     const [isWide, setIsWide] = useState(false);
+    /** `pageCount` can be a guess until the PDF is read. */
+    const [read, setRead] = useState<{ pdfUrl: string; pageCount: number }>();
+    const handlePageCount = useCallback(
+        (count: number) => {
+            setRead({ pdfUrl, pageCount: count });
+            onPageCountChange?.(count);
+        },
+        [pdfUrl, onPageCountChange],
+    );
     /** As behind another tab: nothing in it can scroll. */
     const [isHidden, setIsHidden] = useState(false);
     useLayoutEffect(() => {
@@ -404,7 +413,12 @@ export function PdfPageSlider({
                             minSize={isWide ? MIN_LIST_WIDTH : MIN_LIST_HEIGHT}
                             groupResizeBehavior="preserve-pixel-size"
                         >
-                            <AnnotationList editor={editor} onShowPage={showPage} className="min-w-0 flex-1" />
+                            <AnnotationList
+                                editor={editor}
+                                onShowPage={showPage}
+                                pageCount={read?.pdfUrl === pdfUrl ? read.pageCount : undefined}
+                                className="min-w-0 flex-1"
+                            />
                         </ResizablePanel>
                     )}
                     {annotations && editor.isListOpen && <ResizableHandle className="bg-border" />}
@@ -430,7 +444,7 @@ export function PdfPageSlider({
                                 currentPage={currentPage}
                                 thumbnailWidth={thumbnailWidth}
                                 onPageSelect={onChange}
-                                onPageCountChange={onPageCountChange}
+                                onPageCountChange={handlePageCount}
                                 onLoadError={onLoadError}
                                 scrollContainerRef={scrollContainerRef}
                                 onLayoutChange={handleLayoutChange}
