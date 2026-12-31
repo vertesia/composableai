@@ -13,6 +13,7 @@ import {
     displayedQuad,
     displayedRotation,
     findAt,
+    fitBetween,
     handlesOf,
     moveShape,
     noteAt,
@@ -20,6 +21,8 @@ import {
     rectBetween,
     shapeBetween,
     stampAt,
+    strokesOf,
+    strokeThrough,
     turnPage,
 } from './geometry.js';
 import type { PdfAnnotationShape } from './types.js';
@@ -161,5 +164,83 @@ describe('findAt', () => {
         // Displayed from 80 to 280, and from 10 to 210.
         expect([at(180, 110), at(80, 110), at(180, 10)]).toEqual([true, true, true]);
         expect([at(85, 15), at(275, 205)]).toEqual([false, false]);
+    });
+});
+
+describe('drawings of many points', () => {
+    const corners: PdfPoint[] = [[30, 30], [130, 30], [30, 130]]; // biome-ignore format: a line of points
+    const drawn = (points: PdfPoint[], on = page) => points.map((point) => strokeThrough([point], on)[0]);
+    const polygon = { type: 'polygon' as const, points: drawn(corners) };
+
+    it.each(turns)('moves one and gives one of its points another place, on %j turned by %i', (geometry, rotation) => {
+        const turned = turnPage(geometry, rotation);
+        const shape = { type: 'polygon' as const, points: drawn(corners, turned) };
+        const placeOf = (changed?: PdfAnnotationShape) =>
+            changed?.type === 'polygon' ? changed.points.map((point) => pdfToDisplayed(point, turned)) : undefined;
+        expect(placeOf(moveShape(shape, [5, 10], turned))).toEqual([[35, 40], [135, 40], [35, 140]]); // biome-ignore format: a line of points
+        const handles = handlesOf(shape, turned);
+        expect(handles.map(({ at }) => at)).toEqual(corners);
+        expect(placeOf(handles[1].dragTo([140, -20]))).toEqual([[30, 30], [140, 0], [30, 130]]); // biome-ignore format: a line of points
+    });
+
+    it('finds a polygon by its lines and inside it, and connected lines only along them', () => {
+        const at = (shape: PdfAnnotationShape, x: number, y: number) => findAt([{ shape }], [x, y], page, 10);
+        expect([at(polygon, 60, 60), at(polygon, 80, 82), at(polygon, 30, 80)]).not.toContain(undefined);
+        // In the box around it.
+        expect(at(polygon, 120, 120)).toBeUndefined();
+        const lines = { ...polygon, type: 'polyline' as const };
+        expect(at(lines, 80, 82)).toBeDefined();
+        expect([at(lines, 60, 60), at(lines, 30, 80)]).toEqual([undefined, undefined]);
+    });
+
+    it('keeps only the points that a stroke needs', () => {
+        const line = Array.from({ length: 51 }, (_, index): PdfPoint => [40 + index, 40 + (index % 2) / 10]);
+        const stroke = strokeThrough([...line, [90, 100]], page);
+        expect(stroke.map((point) => pdfToDisplayed(point, page))).toEqual([[40, 40], [90, 40], [90, 100]]); // biome-ignore format: a line of points
+        // A point that is off the page is on its edge.
+        expect(strokeThrough([[-10, 50]], page)).toEqual([[20, 240]]);
+    });
+
+    it('draws a stroke with the number of points that can be stored', () => {
+        const zigzag = Array.from({ length: 3000 }, (_, index): PdfPoint => [index / 10, index % 2 ? 40 : 41]);
+        const stroke = strokeThrough(zigzag, page);
+        expect(stroke.length).toBeLessThanOrEqual(1000);
+        expect(displayedBounds({ type: 'ink', strokes: [stroke] }, page)[2]).toBeCloseTo(299.9);
+    });
+
+    it('fits a drawing between two corners, also a flat one and a dot', () => {
+        const ink = (...strokes: PdfPoint[][]) => ({ type: 'ink' as const, strokes: strokes.map((s) => drawn(s)) });
+        const fitted = (shape: ReturnType<typeof ink>, a: PdfPoint, b: PdfPoint) => {
+            const fit = fitBetween(shape, a, b, page);
+            return fit && displayedBounds(fit, page);
+        };
+        const two = ink([[10, 10], [30, 20]], [[20, 50]]); // biome-ignore format: a line of points
+        expect(fitted(two, [140, 180], [100, 100])).toEqual([100, 100, 140, 180]);
+        expect(fitted(two, [100, 100], [140, 101])).toBeUndefined();
+        const flat = ink([[10, 10], [30, 10]]); // biome-ignore format: a line of points
+        expect(fitted(flat, [100, 100], [140, 120])).toEqual([100, 110, 140, 110]);
+        expect(fitted(ink([[10, 10]]), [100, 100], [140, 120])).toEqual([120, 110, 120, 110]);
+        // Not a point of it goes off the page.
+        const thin = ink([[10, 10], [12, 30]]); // biome-ignore format: a line of points
+        expect(fitted(thin, [0, 50], [0, 100])).toEqual([0, 50, 2, 100]);
+        // The corner that is dragged goes with the pointer.
+        const resized = handlesOf(two, page)[2].dragTo([50, 90]);
+        expect(resized && displayedBounds(resized, page)).toEqual([10, 10, 50, 90]);
+        const longer = handlesOf(flat, page)[2].dragTo([50, 90]);
+        expect(longer && displayedBounds(longer, page)).toEqual([10, 10, 50, 10]);
+        expect(handlesOf(ink([[10, 10]]), page)).toEqual([]);
+    });
+
+    it('keeps a drawing upright on a page that is turned another way', () => {
+        const turned = turnPage(page, 90);
+        const letter: PdfPoint[] = [[10, 10], [10, 50], [30, 50]]; // biome-ignore format: a line of points
+        const fit = fitBetween({ type: 'ink', strokes: [drawn(letter)] }, [100, 100], [120, 140], turned, page);
+        if (fit?.type !== 'ink') throw new Error('No drawing');
+        const places = fit.strokes[0].map((point) => pdfToDisplayed(point, turned));
+        expect(places).toEqual([[100, 100], [100, 140], [120, 140]]); // biome-ignore format: a line of points
+    });
+
+    it('draws a dot, which has no length', () => {
+        expect(strokesOf({ type: 'ink', strokes: [[[20, 290]]] }, page)).toEqual([[[0, 0], [0, 0]]]); // biome-ignore format: a line of points
     });
 });

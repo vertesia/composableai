@@ -1,10 +1,13 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PdfPageGeometry, PdfPoint, PdfRect } from '@vertesia/common';
+import { type PdfPageGeometry, type PdfPoint, type PdfRect, pdfToDisplayed } from '@vertesia/common';
 import { ToastProvider } from '@vertesia/ui/core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../__tests__/test-utils.js';
+
+/** What a test changes of the pages. */
+const pdf = vi.hoisted(() => ({ rotation: 0 as 0 | 90, isFirstPageShown: true }));
 
 // Two pages of 300 by 400 points, without the PDF.
 vi.mock('../PdfPageRenderer', () => ({
@@ -22,13 +25,13 @@ vi.mock('../PdfPageRenderer', () => ({
             onSelect: () => void;
         }) => ReactNode;
     }) =>
-        [1, 2].map((pageNumber) =>
+        (pdf.isFirstPageShown ? [1, 2] : [2]).map((pageNumber) =>
             renderThumbnail({
                 pageNumber,
                 isSelected: pageNumber === currentPage,
                 pageElement: <div data-testid={`page-${pageNumber}`} className="textLayer" />,
                 pageHeight: 400,
-                geometry: GEOMETRY,
+                geometry: pageNumber === 2 ? { ...GEOMETRY, rotation: pdf.rotation } : GEOMETRY,
                 onSelect: () => {},
             }),
         ),
@@ -85,6 +88,7 @@ describe('the annotations of a PDF', () => {
         HTMLCanvasElement.prototype.getContext = vi.fn(() => context) as never;
     });
     afterEach(() => {
+        Object.assign(pdf, { rotation: 0, isFirstPageShown: true });
         vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
@@ -189,6 +193,322 @@ describe('the annotations of a PDF', () => {
                 expect.objectContaining({ shape: { type: 'square', rect: [150, 189, 170, 200] } }),
             ),
         );
+    });
+
+    it('draws a polygon that is closed at its first corner, and lines that end at their last point', async () => {
+        const { user, annotations } = setup();
+        const click = (clientX: number, clientY: number) => fireEvent.click(surface(1), { clientX, clientY });
+        await user.click(tool('Polygon'));
+        click(50, 50);
+        // The end of a double click: there is nothing to close yet.
+        click(50, 50);
+        click(150, 50);
+        click(200, 200);
+        fireEvent.keyDown(surface(1), { key: 'Escape' });
+        click(150, 150);
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+        click(55, 55);
+        const points = [[50, 350], [150, 350], [150, 250]]; // biome-ignore format: a line of points
+        await waitFor(() =>
+            expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({
+                page: 1,
+                shape: { type: 'polygon', points },
+                color: '#e03131',
+            }),
+        );
+
+        await user.click(tool('Connected lines'));
+        click(50, 50);
+        click(150, 50);
+        // The line goes to the pointer only while it is on the page.
+        const drawn = () => surface(1).querySelector('path')?.getAttribute('d');
+        fireEvent.pointerMove(surface(1), { clientX: 200, clientY: 200 });
+        expect(drawn()).toBe('M50,50L150,50L200,200');
+        fireEvent.pointerLeave(surface(1));
+        expect(drawn()).toBe('M50,50L150,50');
+        // Near the first point, where a polygon would end.
+        click(55, 55);
+        click(55, 55);
+        const lines = [[50, 350], [150, 350], [55, 345]]; // biome-ignore format: a line of points
+        await waitFor(() =>
+            expect(annotations.onCreate).toHaveBeenLastCalledWith(
+                expect.objectContaining({ shape: { type: 'polyline', points: lines } }),
+            ),
+        );
+        expect(annotations.onCreate).toHaveBeenCalledTimes(2);
+    });
+
+    it('makes one annotation of the strokes that are drawn until the end, without those that are undone', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Freehand'));
+        const draw = (...[first, ...others]: [number, number][]) => {
+            const page = surface(1);
+            fireEvent.pointerDown(page, { button: 0, clientX: first[0], clientY: first[1] });
+            for (const [clientX, clientY] of others) fireEvent.pointerMove(page, { clientX, clientY });
+            const [clientX, clientY] = others.at(-1) ?? first;
+            fireEvent.pointerUp(page, { clientX, clientY });
+            fireEvent.click(page, { clientX, clientY });
+        };
+        draw([50, 100], [100, 100], [100, 200]);
+        draw([10, 10], [90, 90]);
+        fireEvent.keyDown(surface(1), { key: 'Escape' });
+        // The dot of an i.
+        draw([50, 50]);
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+        await user.click(screen.getByRole('button', { name: 'Done' }));
+        const strokes = [[[50, 300], [100, 300], [100, 200]], [[50, 350]]]; // biome-ignore format: lines of points
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({
+            page: 1,
+            shape: { type: 'ink', strokes },
+            color: '#e03131',
+        });
+        expect(screen.queryByRole('application')).toBeNull();
+    });
+
+    it('saves what is drawn when another tool starts, or on another page, and drops what is too short', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Connected lines'));
+        for (const clientX of [50, 100]) fireEvent.click(surface(1), { clientX, clientY: 50 });
+        fireEvent.click(surface(2), { clientX: 50, clientY: 50 });
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ page: 1 }));
+        // One point is not a line.
+        await user.click(tool('Freehand'));
+        expect(annotations.onCreate).toHaveBeenCalledOnce();
+        fireEvent.click(surface(2), { clientX: 50, clientY: 50 });
+        await user.click(tool('Rectangle'));
+        expect(annotations.onCreate).toHaveBeenCalledTimes(2);
+        expect(annotations.onCreate).toHaveBeenLastCalledWith(
+            expect.objectContaining({ page: 2, shape: { type: 'ink', strokes: [[[50, 350]]] } }),
+        );
+    });
+
+    it('ends a line with the keyboard only where the crosshair did not move', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Connected lines'));
+        const press = (...keys: string[]) => {
+            for (const key of keys) fireEvent.keyDown(surface(1), { key, shiftKey: true });
+        };
+        // The first Enter shows the crosshair. With Shift, it moves by one point.
+        press('Enter', 'Enter', 'ArrowRight', 'Enter', 'ArrowDown', 'Enter');
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+        press('Enter');
+        const [[drawing]] = vi.mocked(annotations.onCreate).mock.calls;
+        expect(drawing.shape).toMatchObject({ type: 'polyline', points: { length: 3 } });
+    });
+
+    it('draws a polygon again to give it another place, and keeps its place when that is cancelled', async () => {
+        const points: PdfPoint[] = [[10, 390], [30, 370], [10, 370]]; // biome-ignore format: a line of points
+        const polygon: PdfAnnotation = { id: 'p', page: 1, shape: { type: 'polygon', points }, canEdit: true };
+        const { user, annotations } = setup({ items: [polygon] });
+        await user.click(screen.getByRole('button', { name: '1 annotation' }));
+        const redraw = async (...corners: number[][]) => {
+            await user.click(screen.getByRole('button', { name: 'Edit the annotation: Polygon · Page 1' }));
+            await user.click(screen.getByRole('button', { name: 'Change the place: Polygon · Page 1' }));
+            for (const [clientX, clientY] of corners) fireEvent.click(surface(1), { clientX, clientY });
+        };
+        await redraw([100, 100], [200, 100], [200, 200]);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(annotations.onChange).not.toHaveBeenCalled();
+        await redraw([100, 100], [200, 100], [200, 200], [100, 100]);
+        expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(polygon, {
+            page: 1,
+            shape: { type: 'polygon', points: [[100, 300], [200, 300], [200, 200]] }, // biome-ignore format: a line of points
+        });
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+    });
+
+    it('starts another freehand drawing after the most strokes that one can have', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Freehand'));
+        for (let dot = 0; dot < 101; dot++) {
+            fireEvent.click(surface(1), { clientX: 10 + (dot % 20) * 10, clientY: 50 + Math.floor(dot / 20) * 10 });
+        }
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ shape: { type: 'ink', strokes: expect.objectContaining({ length: 100 }) } }),
+        );
+        // The same button ends it.
+        await user.click(tool('Freehand'));
+        expect(annotations.onCreate).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('application')).toBeNull();
+    });
+
+    it('drops only the stroke that is being drawn with Escape, and keeps a quick one that comes back', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Freehand'));
+        const page = surface(1);
+        fireEvent.pointerDown(page, { button: 0, clientX: 50, clientY: 50 });
+        // Between two frames, the pointer went to the right and back.
+        const move = createEvent.pointerMove(page, { clientX: 51, clientY: 50 });
+        Object.defineProperty(move, 'getCoalescedEvents', { value: () => [{ clientX: 80, clientY: 50 }] });
+        fireEvent(page, move);
+        fireEvent.pointerUp(page, { clientX: 51, clientY: 50 });
+        fireEvent.click(page, { clientX: 51, clientY: 50 });
+
+        fireEvent.pointerDown(page, { button: 0, clientX: 50, clientY: 100 });
+        fireEvent.pointerMove(page, { clientX: 100, clientY: 100 });
+        fireEvent.keyDown(page, { key: 'Escape' });
+        fireEvent.pointerUp(page, { clientX: 150, clientY: 100 });
+        fireEvent.click(page, { clientX: 150, clientY: 100 });
+        await user.click(screen.getByRole('button', { name: 'Done' }));
+        const strokes = [[[50, 350], [80, 350], [51, 350]]]; // biome-ignore format: a line of points
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ shape: { type: 'ink', strokes } }),
+        );
+    });
+
+    it('gives a freehand drawing another place and size with two clicks', async () => {
+        const drawing: PdfAnnotation = {
+            id: 'ink',
+            page: 1,
+            shape: { type: 'ink', strokes: [[[10, 390], [30, 370]]] }, // biome-ignore format: a line of points
+            canEdit: true,
+        };
+        const { user, annotations } = setup({ items: [drawing] });
+        await user.click(screen.getByRole('button', { name: '1 annotation' }));
+        await user.click(screen.getByRole('button', { name: 'Edit the annotation: Freehand · Page 1' }));
+        await user.click(screen.getByRole('button', { name: 'Change the place: Freehand · Page 1' }));
+        fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
+        fireEvent.click(surface(1), { clientX: 200, clientY: 150 });
+        expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(drawing, {
+            page: 1,
+            shape: { type: 'ink', strokes: [[[100, 300], [200, 250]]] }, // biome-ignore format: a line of points
+        });
+    });
+
+    it('keeps a freehand drawing upright on a page that is turned another way, far from the one where it was', async () => {
+        pdf.rotation = 90;
+        const drawing: PdfAnnotation = {
+            id: 'ink',
+            page: 1,
+            shape: { type: 'ink', strokes: [[[10, 390], [10, 350], [30, 350]]] }, // biome-ignore format: a line of points
+            canEdit: true,
+        };
+        const { user, annotations, show } = setup({ items: [drawing] });
+        await user.click(screen.getByRole('button', { name: '1 annotation' }));
+        await user.click(screen.getByRole('button', { name: 'Edit the annotation: Freehand · Page 1' }));
+        await user.click(screen.getByRole('button', { name: 'Change the place: Freehand · Page 1' }));
+        pdf.isFirstPageShown = false;
+        show({ ...annotations });
+        expect(screen.queryByRole('application', { name: 'Draw on page 1' })).toBeNull();
+        // The page is 400 wide as displayed, on a sheet of 300 pixels.
+        fireEvent.click(surface(2), { clientX: 75, clientY: 200 });
+        fireEvent.click(surface(2), { clientX: 150, clientY: 400 });
+        const [[, { page, shape }]] = vi.mocked(annotations.onChange).mock.calls;
+        if (shape?.type !== 'ink') throw new Error('No drawing');
+        const turned: PdfPageGeometry = { ...GEOMETRY, rotation: 90 };
+        const places = shape.strokes[0].map((point) => pdfToDisplayed(point, turned));
+        expect([page, places]).toEqual([2, [[100, 150], [100, 300], [200, 300]]]); // biome-ignore format: a line of points
+    });
+
+    it('follows a rotation of the view while the page of the moved drawing is not drawn', async () => {
+        const drawing: PdfAnnotation = {
+            id: 'ink',
+            page: 1,
+            shape: { type: 'ink', strokes: [[[10, 390], [10, 350], [30, 350]]] }, // biome-ignore format: a line of points
+            canEdit: true,
+        };
+        const { user, annotations, show } = setup({ items: [drawing] });
+        await user.click(screen.getByRole('button', { name: '1 annotation' }));
+        await user.click(screen.getByRole('button', { name: 'Edit the annotation: Freehand · Page 1' }));
+        await user.click(screen.getByRole('button', { name: 'Change the place: Freehand · Page 1' }));
+        pdf.isFirstPageShown = false;
+        show({ ...annotations });
+        await user.click(screen.getByRole('button', { name: 'Rotate' }));
+        fireEvent.click(surface(2), { clientX: 75, clientY: 75 });
+        fireEvent.click(surface(2), { clientX: 150, clientY: 150 });
+        const [[, { page, shape }]] = vi.mocked(annotations.onChange).mock.calls;
+        if (shape?.type !== 'ink') throw new Error('No drawing');
+        const turned: PdfPageGeometry = { ...GEOMETRY, rotation: 90 };
+        const places = shape.strokes[0].map((point) => pdfToDisplayed(point, turned));
+        // Turned to the right, as the page where it was.
+        expect(page).toBe(2);
+        const [[right, top], corner, [left, bottom]] = places;
+        expect(corner).toEqual([left, top]);
+        expect(right).toBeGreaterThan(left);
+        expect(bottom).toBeGreaterThan(top);
+    });
+
+    it('moves a dot with a double click', async () => {
+        const dot: PdfAnnotation = {
+            id: 'dot',
+            page: 1,
+            shape: { type: 'ink', strokes: [[[10, 390]]] },
+            canEdit: true,
+        };
+        const { user, annotations } = setup({ items: [dot] });
+        await user.click(screen.getByRole('button', { name: '1 annotation' }));
+        await user.click(screen.getByRole('button', { name: 'Edit the annotation: Freehand · Page 1' }));
+        await user.click(screen.getByRole('button', { name: 'Change the place: Freehand · Page 1' }));
+        for (const detail of [1, 2]) fireEvent.click(surface(1), { clientX: 100, clientY: 100, detail });
+        expect(annotations.onChange).toHaveBeenCalledExactlyOnceWith(dot, {
+            page: 1,
+            shape: { type: 'ink', strokes: [[[100, 300]]] },
+        });
+    });
+
+    it('draws dots that are close to each other, and one for a double click', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Freehand'));
+        for (const clientX of [50, 53, 56]) fireEvent.click(surface(1), { clientX, clientY: 50, detail: 1 });
+        fireEvent.click(surface(1), { clientX: 56, clientY: 50, detail: 2 });
+        await user.click(tool('Polygon'));
+        const strokes = [[[50, 350]], [[53, 350]], [[56, 350]]]; // biome-ignore format: lines of points
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ shape: { type: 'ink', strokes } }),
+        );
+        // Closed with a double click: another one does not start.
+        for (const [clientX, clientY] of [
+            [50, 50],
+            [150, 50],
+            [150, 150],
+            [50, 50],
+        ]) {
+            // biome-ignore format: a line of points
+            fireEvent.click(surface(1), { clientX, clientY, detail: 1 });
+        }
+        fireEvent.click(surface(1), { clientX: 50, clientY: 50, detail: 2 });
+        expect(annotations.onCreate).toHaveBeenCalledTimes(2);
+        expect(surface(1).querySelector('path')).toBeNull();
+    });
+
+    it('draws with one finger at a time, also on two pages', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Freehand'));
+        fireEvent.pointerDown(surface(1), { button: 0, pointerId: 1, clientX: 50, clientY: 50 });
+        fireEvent.pointerDown(surface(2), { button: 0, pointerId: 2, clientX: 50, clientY: 50 });
+        fireEvent.pointerUp(surface(2), { pointerId: 2, clientX: 150, clientY: 50 });
+        // Nor when it touches the page again.
+        fireEvent.pointerDown(surface(2), { button: 0, pointerId: 3, clientX: 50, clientY: 50 });
+        fireEvent.pointerUp(surface(2), { pointerId: 3, clientX: 150, clientY: 50 });
+        fireEvent.pointerUp(surface(1), { pointerId: 1, clientX: 100, clientY: 50 });
+        await user.click(screen.getByRole('button', { name: 'Done' }));
+        expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ page: 1, shape: { type: 'ink', strokes: [[[50, 350], [100, 350]]] } }), // biome-ignore format: a line of points
+        );
+    });
+
+    it('shows the line to where the keyboard sets the next point, after the pointer was used', async () => {
+        const { user } = setup();
+        await user.click(tool('Connected lines'));
+        fireEvent.click(surface(1), { clientX: 50, clientY: 50 });
+        fireEvent.pointerMove(surface(1), { clientX: 220, clientY: 180 });
+        fireEvent.keyDown(surface(1), { key: 'Enter' });
+        expect(surface(1).querySelector('path')?.getAttribute('d')).toBe('M50,50L150,200');
+        fireEvent.pointerMove(surface(1), { clientX: 220, clientY: 180 });
+        fireEvent.keyDown(surface(1), { key: 'Enter' });
+        expect(surface(1).querySelector('path')?.getAttribute('d')).toBe('M50,50L150,200L150,200');
+    });
+
+    it('sets one point while Enter is held down', async () => {
+        const { user, annotations } = setup();
+        await user.click(tool('Connected lines'));
+        fireEvent.click(surface(1), { clientX: 50, clientY: 50 });
+        fireEvent.keyDown(surface(1), { key: 'Enter' });
+        fireEvent.keyDown(surface(1), { key: 'Enter' });
+        fireEvent.keyDown(surface(1), { key: 'Enter', repeat: true });
+        expect(annotations.onCreate).not.toHaveBeenCalled();
+        fireEvent.keyDown(surface(1), { key: 'Enter' });
+        expect(annotations.onCreate).toHaveBeenCalledOnce();
     });
 
     it('draws an arrow towards the second point, and gives it another end', async () => {

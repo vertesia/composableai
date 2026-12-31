@@ -1,4 +1,5 @@
 import {
+    displayedToPdf,
     type PdfPageGeometry,
     type PdfPoint,
     pdfDisplayedSize,
@@ -25,17 +26,22 @@ import {
     displayedQuad,
     displayedRotation,
     handlesOf,
+    isLined,
+    isSketchTool,
     moveShape,
     type ShapeHandle,
-    shapeBetween,
     strokesOf,
+    strokeThrough,
     turnPage,
 } from './geometry.js';
 import type { PdfAnnotationDrawing, PdfAnnotationShape } from './types.js';
-import { type AnnotationEditor, DEFAULT_COLORS, type DrawnAnnotation } from './useAnnotationEditor.js';
+import {
+    type AnnotationEditor,
+    DEFAULT_COLORS,
+    type DrawnAnnotation,
+    MAX_CLICK_DISTANCE,
+} from './useAnnotationEditor.js';
 
-/** How far the pointer may move in a click, in CSS pixels: the same as for the click that selects a page. */
-const MAX_CLICK_DISTANCE = 4;
 /** How far an arrow key moves the crosshair, in points, and with Shift (chosen). */
 const STEP = 10;
 const FINE_STEP = 1;
@@ -75,17 +81,18 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     const turned = useMemo(() => turnPage(geometry, rotation), [geometry, rotation]);
     const { width, height } = pdfDisplayedSize(turned);
     const unit = width / pageWidth;
-    const { pages, toReveal, tool, anchor, selectedId } = editor;
+    const { pages, geometries, toReveal, tool, anchor, sketch, selectedId } = editor;
 
     useEffect(() => {
         const element = layerRef.current;
         const shown = pages.current;
         if (!element) return;
-        shown.set(pageNumber, { element, geometry, turned });
+        shown.set(pageNumber, { element, geometry, turned, rotation });
+        geometries.current.set(pageNumber, geometry);
         return () => {
             shown.delete(pageNumber);
         };
-    }, [pages, pageNumber, geometry, turned]);
+    }, [pages, geometries, pageNumber, geometry, turned, rotation]);
 
     const drawn = editor.drawn.filter(({ page }) => page === pageNumber);
     const unsaved = [...editor.saving, ...(editor.draft ? [editor.draft] : [])].filter(
@@ -140,9 +147,11 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
                     editor={editor}
                     pageNumber={pageNumber}
                     turned={turned}
+                    rotation={rotation}
                     unit={unit}
                     layerRef={layerRef}
                     anchor={anchor?.page === pageNumber ? pdfToDisplayed(anchor.point, turned) : undefined}
+                    steps={sketch?.page === pageNumber ? sketch.steps : []}
                 />
             )}
         </div>
@@ -166,7 +175,7 @@ function Shape({
             <polygon key={quad.join()} points={displayedQuad(quad, turned).join(' ')} fill={color} fillOpacity={0.5} />
         ));
     }
-    if (shape.type === 'line') {
+    if (isLined(shape)) {
         return (
             <path
                 d={pathOf(shape, turned)}
@@ -382,7 +391,8 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         const [centerX, centerY] = [0, 1].map(
             (axis) => handles.reduce((sum, { at }) => sum + at[axis], 0) / handles.length,
         );
-        const distance = Math.hypot(x - centerX, y - centerY);
+        // A point of a line can be in the middle of the others.
+        const distance = Math.hypot(x - centerX, y - centerY) || 1;
         const beyond = (HANDLE_TARGET + BORDER_TARGET / 2) * unit - distance;
         // The handle itself stays in its target.
         const scale = 1 + Math.min(Math.max(0, beyond), (HANDLE_TARGET - 2) * unit) / distance;
@@ -396,8 +406,10 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         fill: 'transparent',
         stroke: 'transparent',
         strokeWidth: BORDER_TARGET * unit,
+        // Also around a dot, which has no length.
+        strokeLinecap: 'round' as const,
         // The text inside a rectangle or an oval can still be selected.
-        pointerEvents: ['square', 'circle', 'line'].includes(shape.type) ? 'stroke' : 'all',
+        pointerEvents: isLined(shape) || shape.type === 'square' || shape.type === 'circle' ? 'stroke' : 'all',
     };
     return (
         <svg
@@ -415,11 +427,11 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
                 strokeWidth={1.5 * unit}
                 strokeDasharray={4 * unit}
             />
-            {canDrag && shown.type === 'line' && <path {...mover} d={pathOf(shown, turned)} />}
+            {canDrag && isLined(shown) && <path {...mover} d={pathOf(shown, turned)} />}
             {canDrag && shown.type === 'circle' && (
                 <ellipse {...mover} cx={(x0 + x1) / 2} cy={(y0 + y1) / 2} rx={(x1 - x0) / 2} ry={(y1 - y0) / 2} />
             )}
-            {canDrag && shown.type !== 'line' && shown.type !== 'circle' && <rect {...mover} {...box} />}
+            {canDrag && !isLined(shown) && shown.type !== 'circle' && <rect {...mover} {...box} />}
             {handles.map((handle, index) => (
                 <g
                     key={index}
@@ -447,21 +459,26 @@ interface DrawingSurfaceProps {
     editor: AnnotationEditor;
     pageNumber: number;
     turned: PdfPageGeometry;
+    /** How far the user turned it. */
+    rotation: PdfViewRotation;
     /** The size of a CSS pixel on the page. */
     unit: number;
     layerRef: React.RefObject<HTMLDivElement | null>;
     /** The first of two points, as displayed. */
     anchor?: PdfPoint;
+    /** What is drawn so far on the page with a tool that takes many steps, in PDF space. */
+    steps: PdfPoint[][];
 }
 
 /**
  * Takes what a tool draws on a page: by dragging, with single clicks, or with a crosshair that the arrow keys move. To
  * highlight, the pointer goes through it to the text.
  */
-function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: DrawingSurfaceProps) {
+function DrawingSurface({ editor, pageNumber, turned, rotation, unit, layerRef, anchor, steps }: DrawingSurfaceProps) {
     const { t } = useUITranslation();
     const { width, height } = pdfDisplayedSize(turned);
-    const { tool, twoPointTool, addPoint } = editor;
+    const { tool, drawBetween, addPoint, cancelDrag } = editor;
+    const isFreehand = tool === 'ink' && !drawBetween;
     const surfaceRef = useRef<HTMLDivElement>(null);
     const crosshairRef = useRef<SVGCircleElement>(null);
     const helpId = useId();
@@ -471,6 +488,25 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
     const [dragStart, setDragStart] = useState<PdfPoint>();
     const pressed = useRef<{ pointerId: number; at: PdfPoint }>(undefined);
     const hasDragged = useRef(false);
+    /** The displayed points of the stroke that the pointer draws. */
+    const [stroke, setStroke] = useState<PdfPoint[]>([]);
+    const strokeRef = useRef<PdfPoint[]>([]);
+
+    const endDrag = () => {
+        // Another page can have the pointer that draws.
+        if (!pressed.current) return;
+        pressed.current = undefined;
+        cancelDrag.current = undefined;
+        setDragStart(undefined);
+        setStroke([]);
+    };
+    // The page can go away under the pointer, as when it is turned.
+    useEffect(
+        () => () => {
+            if (pressed.current) cancelDrag.current = undefined;
+        },
+        [cancelDrag],
+    );
 
     // Once, where the tool starts: a page that is drawn later does not take the focus from the list or a field.
     const { toFocus } = editor;
@@ -514,6 +550,7 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
 
     const showCrosshair = (point: PdfPoint) => {
         setCrosshair(point);
+        setPointer(undefined);
         editor.announce(pageNumber, point);
     };
 
@@ -524,14 +561,17 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
             const step = event.shiftKey ? FINE_STEP : STEP;
             // The first key only shows it.
             showCrosshair(crosshair ? clampPoint([x + arrow[0] * step, y + arrow[1] * step], turned) : [x, y]);
-            setPointer(undefined);
         } else if (event.key === 'Enter' || event.key === ' ') {
             const box = layerRef.current?.getBoundingClientRect();
-            if (crosshair && box) {
+            if (event.repeat) {
+                // A key that is held down sets one point: the same point again would end the lines.
+            } else if (crosshair && box) {
+                setPointer(undefined);
                 addPoint(
                     pageNumber,
                     box.left + (crosshair[0] / width) * box.width,
                     box.top + (crosshair[1] / height) * box.height,
+                    true,
                 );
             } else showCrosshair(middle());
         } else return;
@@ -540,7 +580,19 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
 
     const from = dragStart ?? anchor;
     const to = pointer ?? crosshair;
-    const preview = twoPointTool && from && to ? shapeBetween(twoPointTool, from, to, turned) : undefined;
+    const preview = (): PdfAnnotationShape | undefined => {
+        if (drawBetween) return from && to && drawBetween(from, to, { turned, rotation });
+        const toPdf = (point: PdfPoint) => displayedToPdf(point, turned);
+        if (isFreehand && stroke.length > 0) return { type: 'ink', strokes: [...steps, stroke.map(toPdf)] };
+        if (!isSketchTool(tool) || steps.length === 0) return undefined;
+        if (tool === 'ink') return { type: 'ink', strokes: steps };
+        return { type: tool, points: [...steps.flat(), ...(to ? [toPdf(to)] : [])] };
+    };
+    const shape = preview();
+    /** Where a click ends a line: at its last point, or at the first one to close it. */
+    const ends = isFreehand
+        ? []
+        : [...steps.slice(-1), ...(tool === 'polygon' && steps.length > 2 ? [steps[0]] : [])].flat();
 
     return (
         <div
@@ -559,40 +611,66 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
             style={{ '--tw-ring-color': PAGE_INK } as CSSProperties}
             onKeyDown={onKeyDown}
             onPointerDown={(event) => {
-                // One finger draws: a second one changes nothing.
-                if (pressed.current) return;
+                // One finger draws: a second one changes nothing, also on another page.
+                if (cancelDrag.current) return;
                 hasDragged.current = false;
-                if (!twoPointTool || event.button !== 0) return;
+                // The pointer draws from now on.
+                setCrosshair(undefined);
+                if (!(drawBetween || isFreehand) || event.button !== 0) return;
                 event.currentTarget.setPointerCapture(event.pointerId);
                 pressed.current = { pointerId: event.pointerId, at: pointOf(event) };
+                strokeRef.current = [clampPoint(pointOf(event), turned)];
+                cancelDrag.current = () => {
+                    endDrag();
+                    // Nor is its end a click.
+                    hasDragged.current = true;
+                };
             }}
             onPointerMove={(event) => {
                 if (isOtherPointer(event)) return;
                 const point = pointOf(event);
                 setPointer(point);
-                if (isDrag(point)) setDragStart(pressed.current?.at);
+                if (isFreehand && pressed.current) {
+                    // The browser gives the places between two frames together.
+                    const places = (event.nativeEvent.getCoalescedEvents?.() ?? []).map(pointOf);
+                    // A quick stroke can be back at its start by now.
+                    places.forEach(isDrag);
+                    strokeRef.current.push(...[...places, point].map((place) => clampPoint(place, turned)));
+                }
+                if (!isDrag(point)) return;
+                if (isFreehand) setStroke([...strokeRef.current]);
+                else setDragStart(pressed.current?.at);
             }}
             onPointerUp={(event) => {
                 if (isOtherPointer(event)) return;
                 // Not `dragStart`: a quick drag ends before it is rendered.
-                const start = isDrag(pointOf(event)) ? pressed.current?.at : undefined;
-                pressed.current = undefined;
-                setDragStart(undefined);
-                if (!start || !twoPointTool) return;
-                const shape = shapeBetween(twoPointTool, start, pointOf(event), turned);
+                const end = pointOf(event);
+                const start = isDrag(end) ? pressed.current?.at : undefined;
+                endDrag();
+                if (!start) return;
+                if (isFreehand) editor.addStep(pageNumber, strokeThrough([...strokeRef.current, end], turned));
+                const shape = drawBetween?.(start, end, { turned, rotation });
                 if (shape) editor.placeShape(pageNumber, shape);
             }}
             onPointerCancel={(event) => {
-                if (isOtherPointer(event)) return;
-                pressed.current = undefined;
-                setDragStart(undefined);
+                if (!isOtherPointer(event)) endDrag();
+            }}
+            // What is drawn so far, without a line to where the pointer left the page.
+            onPointerLeave={() => {
+                if (!pressed.current) setPointer(undefined);
             }}
             onClick={(event) => {
-                if (!hasDragged.current) addPoint(pageNumber, event.clientX, event.clientY);
+                // The second click of a double click only ends lines. It draws no other dot, and starts no other polygon.
+                const isExtra =
+                    event.detail > 1 && !drawBetween && isSketchTool(tool) && (isFreehand || steps.length === 0);
+                if (!hasDragged.current && !isExtra) addPoint(pageNumber, event.clientX, event.clientY);
             }}
         >
             <span id={helpId} className="sr-only">
                 {t('pdf.drawingKeys')}
+                {isSketchTool(tool) &&
+                    !drawBetween &&
+                    ` ${tool === 'ink' ? t('pdf.freehandKeys') : t('pdf.drawingLinesKeys')}`}
             </span>
             <svg
                 aria-hidden="true"
@@ -600,7 +678,11 @@ function DrawingSurface({ editor, pageNumber, turned, unit, layerRef, anchor }: 
                 preserveAspectRatio="none"
                 className="pointer-events-none absolute inset-0 size-full"
             >
-                {preview && <Shape drawing={{ shape: preview }} turned={turned} />}
+                {shape && <Shape drawing={{ shape }} turned={turned} />}
+                {ends.map((point, index) => {
+                    const [cx, cy] = pdfToDisplayed(point, turned);
+                    return <circle key={index} cx={cx} cy={cy} r={4 * unit} fill={PAGE_INK} />;
+                })}
                 {anchor && <circle cx={anchor[0]} cy={anchor[1]} r={4 * unit} fill={PAGE_INK} />}
                 {crosshair && (
                     <g stroke={PAGE_INK} strokeWidth={1.5 * unit}>

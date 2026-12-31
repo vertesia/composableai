@@ -6,11 +6,14 @@ import {
     List,
     type LucideIcon,
     MoveUpRight,
+    Pencil,
+    Pentagon,
     Slash,
     Square,
     Stamp,
     StickyNote,
     Type,
+    Waypoints,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { isFocusLost } from './focus.js';
@@ -27,6 +30,14 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
         { type: 'circle', label: t('pdf.oval'), help: t('pdf.rectangleHelp'), Icon: Circle },
         { type: 'line', label: t('pdf.line'), help: t('pdf.lineHelp'), Icon: Slash },
         { type: 'arrow', label: t('pdf.arrow'), help: t('pdf.arrowHelp'), Icon: MoveUpRight },
+        { type: 'polyline', label: t('pdf.connectedLines'), help: t('pdf.connectedLinesHelp'), Icon: Waypoints },
+        { type: 'polygon', label: t('pdf.polygon'), help: t('pdf.polygonHelp'), Icon: Pentagon },
+        {
+            type: 'ink',
+            label: t('pdf.freehand'),
+            help: moving ? t('pdf.rectangleHelp') : t('pdf.freehandHelp'),
+            Icon: Pencil,
+        },
         { type: 'text', label: t('pdf.note'), help: t('pdf.noteHelp'), Icon: StickyNote },
         { type: 'freetext', label: t('pdf.textBox'), help: t('pdf.rectangleHelp'), Icon: Type },
         {
@@ -81,7 +92,12 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
                 // Under the pages: it covers none of them, and they stay where they are.
                 <div className="col-span-full row-start-2 flex items-center justify-center gap-2 border-t border-border bg-popover px-2 py-1 text-xs text-popover-foreground">
                     <span>{active.help}</span>
-                    <Button variant="outline" size="xs" className="shrink-0" onClick={editor.stop}>
+                    <Button
+                        variant="outline"
+                        size="xs"
+                        className="shrink-0"
+                        onClick={moving ? editor.stop : editor.finish}
+                    >
                         {moving ? t('modal.cancel') : t('pdf.done')}
                     </Button>
                 </div>

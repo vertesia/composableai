@@ -10,14 +10,21 @@ import { errorMessage, useToast } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getEscapeTarget } from '../../../core/components/libs/dialogBehavior.js';
+import type { PdfViewRotation } from '../pageLayout.js';
 import {
     clientToDisplayed,
     displayedToClient,
     findAt,
+    fitBetween,
+    isSketchTool,
+    MAX_STROKES,
     noteAt,
     quadsOf,
     shapeBetween,
+    sketchOf,
     stampAt,
+    strokeThrough,
+    turnPage,
     twoPointToolOf,
 } from './geometry.js';
 import { nearestText, textRectsIn, wordsBetween, wordTextAt } from './pageText.js';
@@ -44,6 +51,9 @@ export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     square: ANNOTATION_COLORS.red,
     circle: ANNOTATION_COLORS.red,
     line: ANNOTATION_COLORS.red,
+    polyline: ANNOTATION_COLORS.red,
+    polygon: ANNOTATION_COLORS.red,
+    ink: ANNOTATION_COLORS.red,
     text: ANNOTATION_COLORS.yellow,
     freetext: ANNOTATION_COLORS.red,
     stamp: ANNOTATION_COLORS.red,
@@ -59,6 +69,11 @@ export const showsText = ({ type }: PdfAnnotation['shape']) => type === 'freetex
 /** The smallest side of what can be clicked, in CSS pixels: WCAG 2.2, criterion 2.5.8. */
 const MIN_TARGET = 24;
 
+/** How far the pointer may move in a click, in CSS pixels: the same as for the click that selects a page. */
+export const MAX_CLICK_DISTANCE = 4;
+/** How far apart two places of the crosshair are the same, in points: less than its smallest step. */
+const SAME_PLACE = 0.5;
+
 /** The time for one more click, which selects a word, then its line, in milliseconds (chosen). */
 const NEXT_CLICK_DELAY = 300;
 
@@ -70,7 +85,11 @@ export interface ShownPage {
     geometry: PdfPageGeometry;
     /** The page as the user turned it. */
     turned: PdfPageGeometry;
+    /** How far the user turned it. */
+    rotation: PdfViewRotation;
 }
+
+type PlaceOnPage = Pick<ShownPage, 'turned' | 'rotation'>;
 
 /** What the user wrote in a form. */
 export interface WrittenText {
@@ -112,6 +131,8 @@ export function useAnnotationEditor(
     const [moving, setMoving] = useState<PdfAnnotation>();
     /** The first of the two points of a drawing or of a text. */
     const [anchor, setAnchor] = useState<{ page: number; point: PdfPoint }>();
+    /** What is drawn so far with a tool that takes many steps: see `sketchOf`. */
+    const [sketch, setSketch] = useState<{ page: number; steps: PdfPoint[][] }>();
     /** A note, a text box or a stamp that waits for its text. */
     const [draft, setDraft] = useState<PdfAnnotationDrawing>();
     const [saving, setSaving] = useState<PdfAnnotationDrawing[]>([]);
@@ -126,6 +147,10 @@ export function useAnnotationEditor(
     const [message, setLastMessage] = useState({ text: '', count: 0 });
     const setMessage = (text: string) => setLastMessage(({ count }) => ({ text, count: count + 1 }));
     const pages = useRef(new Map<number, ShownPage>());
+    /** Each page that was on the screen, as the file displays it, also once it is too far from the view. */
+    const geometries = useRef(new Map<number, PdfPageGeometry>());
+    /** Drops what the pointer is drawing, while it is pressed. */
+    const cancelDrag = useRef<() => void>(undefined);
     /** The annotation that its page brings into view, once. */
     const toReveal = useRef<string>(undefined);
     const [revealCount, setRevealCount] = useState(0);
@@ -200,10 +225,11 @@ export function useAnnotationEditor(
         setTool(undefined);
         setMoving(undefined);
         setAnchor(undefined);
+        setSketch(undefined);
     }, []);
 
     const start = (next: PdfAnnotationTool, annotation?: PdfAnnotation) => {
-        stop();
+        finish();
         // The current page can be the next one, still below the view.
         toFocus.current = annotation?.page ?? mostVisible(pages.current, scrollRef.current);
         setTool(next);
@@ -219,8 +245,13 @@ export function useAnnotationEditor(
 
     /** Ends a drawing: the tool stays on for the next one, unless its text comes next. */
     const place = (drawing: PdfAnnotationDrawing) => {
-        setAnchor(undefined);
-        if (moving) {
+        // Text that is still selected can be highlighted while another tool draws.
+        if (drawing.shape.type !== 'highlight' || tool === 'highlight') {
+            setAnchor(undefined);
+            setSketch(undefined);
+        }
+        // A highlight does not replace what is moved, unless it is one too.
+        if (moving && (drawing.shape.type !== 'highlight' || moving.shape.type === 'highlight')) {
             stop();
             void change(moving, { page: drawing.page, shape: drawing.shape });
         } else if (isTextTool(drawing.shape.type)) {
@@ -235,6 +266,28 @@ export function useAnnotationEditor(
 
     const placeShape = (page: number, shape: PdfAnnotationShape) =>
         place({ page, shape, color: DEFAULT_COLORS[shape.type] });
+
+    /** Saves what is drawn so far, if it is something. */
+    const placeSketch = () => {
+        const shape = sketch && isSketchTool(tool) && sketchOf(tool, sketch.steps);
+        // Another place of an annotation is given at once: until then, it keeps the one that it has.
+        if (shape && !moving) placeShape(sketch.page, shape);
+    };
+
+    /** Ends the use of a tool, without losing what is drawn. */
+    const finish = () => {
+        placeSketch();
+        stop();
+    };
+
+    /** The next point of a line, or the next stroke of a drawing. */
+    const addStep = (page: number, step: PdfPoint[]) => {
+        if (sketch?.page !== page) placeSketch();
+        const steps = [...(sketch?.page === page ? sketch.steps : []), step];
+        if (tool === 'ink' && steps.length === MAX_STROKES) placeShape(page, { type: 'ink', strokes: steps });
+        else setSketch({ page, steps });
+        return steps.length;
+    };
 
     /** Highlights a range that is on one page. Returns whether it is on any. */
     const highlight = (range: Range) => {
@@ -266,9 +319,20 @@ export function useAnnotationEditor(
     };
 
     const twoPointTool = twoPointToolOf(tool, moving !== undefined);
+    const movedShape = moving?.shape;
+    /** What is drawn from one displayed point to another, with a tool that needs only these. */
+    const drawBetween = twoPointTool
+        ? (a: PdfPoint, b: PdfPoint, { turned }: PlaceOnPage) => shapeBetween(twoPointTool, a, b, turned)
+        : // It is not drawn again to be moved.
+          movedShape?.type === 'ink'
+          ? (a: PdfPoint, b: PdfPoint, { turned, rotation }: PlaceOnPage) => {
+                const from = geometries.current.get(moving?.page ?? 0);
+                return fitBetween(movedShape, a, b, turned, from && turnPage(from, rotation));
+            }
+          : undefined;
 
     /** A click with a tool, at a point of the window, or the same with the keyboard. */
-    const addPoint = (page: number, x: number, y: number) => {
+    const addPoint = (page: number, x: number, y: number, isTyped = false) => {
         const shown = pages.current.get(page);
         if (!shown || !tool) return;
         const { turned } = shown;
@@ -278,18 +342,38 @@ export function useAnnotationEditor(
             placeShape(page, noteAt(displayed, turned));
             return;
         }
-        if (tool === 'stamp' && !twoPointTool) {
+        if (tool === 'stamp' && !drawBetween) {
             placeShape(page, stampAt(displayed, turned));
             return;
         }
-        if (twoPointTool) {
+        if (drawBetween) {
             if (anchor?.page !== page) {
                 setAnchor({ page, point });
                 setMessage(t('pdf.firstPointSet'));
                 return;
             }
-            const shape = shapeBetween(twoPointTool, pdfToDisplayed(anchor.point, turned), displayed, turned);
+            const shape = drawBetween(pdfToDisplayed(anchor.point, turned), displayed, shown);
             if (shape) placeShape(page, shape);
+            return;
+        }
+        if (isSketchTool(tool)) {
+            const steps = sketch?.page === page ? sketch.steps : [];
+            const isAt = ([other]: PdfPoint[], distance: number) => {
+                const [otherX, otherY] = pdfToDisplayed(other, turned);
+                const slack = isTyped ? SAME_PLACE : distance * unitOf(shown);
+                return Math.hypot(otherX - displayed[0], otherY - displayed[1]) <= slack;
+            };
+            const isEnd =
+                (steps.length > 0 && isAt(steps[steps.length - 1], MAX_CLICK_DISTANCE)) ||
+                (tool === 'polygon' && steps.length > 2 && isAt(steps[0], MIN_TARGET / 2));
+            // Dots can be close to each other. With the keyboard, another one at the same place would not be seen.
+            if (isEnd && (tool !== 'ink' || isTyped)) {
+                const shape = tool !== 'ink' && sketchOf(tool, steps);
+                if (shape) placeShape(page, shape);
+                return;
+            }
+            const number = addStep(page, strokeThrough([displayed], turned));
+            setMessage(tool === 'ink' ? t('pdf.dotDrawn') : t('pdf.pointSet', { number }));
             return;
         }
         const textLayer = textLayerOf(shown);
@@ -320,9 +404,17 @@ export function useAnnotationEditor(
         setMessage(text ? wordTextAt(text) : t('pdf.pointAt', { x, y }));
     };
 
-    const latest = useRef({ highlight, stop, hasAnchor: false });
+    /** Undoes the last step of what is being drawn. Returns whether there was one. */
+    const stepBack = () => {
+        setAnchor(undefined);
+        const steps = sketch?.steps.slice(0, -1);
+        setSketch(sketch && steps?.length ? { ...sketch, steps } : undefined);
+        return anchor !== undefined || sketch !== undefined;
+    };
+
+    const latest = useRef({ highlight, stop, stepBack });
     useEffect(() => {
-        latest.current = { highlight, stop, hasAnchor: anchor !== undefined };
+        latest.current = { highlight, stop, stepBack };
     });
 
     // Text selected while the tool is on. The selection can end outside the pages.
@@ -361,8 +453,8 @@ export function useAnnotationEditor(
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape' || !isEscapeFor(rootRef.current, event)) return;
             event.preventDefault();
-            if (latest.current.hasAnchor) setAnchor(undefined);
-            else latest.current.stop();
+            if (cancelDrag.current) cancelDrag.current();
+            else if (!latest.current.stepBack()) latest.current.stop();
         };
         document.addEventListener('keydown', onKeyDown, true);
         return () => document.removeEventListener('keydown', onKeyDown, true);
@@ -400,10 +492,10 @@ export function useAnnotationEditor(
         writtenReply,
         drawn,
         tool,
-        /** The tool, when it draws from one point to another. */
-        twoPointTool,
+        drawBetween,
         moving,
         anchor,
+        sketch,
         draft,
         saving,
         isMoving: moved !== undefined,
@@ -414,10 +506,11 @@ export function useAnnotationEditor(
         isWriting,
         message,
         pages,
+        geometries,
+        cancelDrag,
         scrollRef,
         toReveal,
         toFocus,
-        setAnchor,
         setIsListOpen,
         /** Starts to edit the text of an annotation. */
         startEdit(id: string) {
@@ -452,15 +545,17 @@ export function useAnnotationEditor(
             }),
         start,
         stop,
+        finish,
         change,
         addPoint,
+        addStep,
         announce,
         placeShape,
         /** Highlights the selected text, or turns the tool on or off when there is none. */
         toggleTool(next: PdfAnnotationTool) {
             const range = next === 'highlight' ? selectedRange() : undefined;
             if (range && highlight(range)) return;
-            if (tool === next && !moving) stop();
+            if (tool === next && !moving) finish();
             else start(next);
         },
         /** A click on a page. The other tools cover the page and get their clicks themselves. */
@@ -469,10 +564,9 @@ export function useAnnotationEditor(
             if (!shown) return;
             if (tool === 'highlight' && !selectedRange()) addPoint(page, x, y);
             if (tool) return;
-            const { turned, element } = shown;
-            const [unit] = clientToDisplayed(shown, element.getBoundingClientRect().left + 1, 0);
+            const { turned } = shown;
             const onPage = drawn.filter((item) => item.page === page);
-            const hit = findAt(onPage, clientToDisplayed(shown, x, y), turned, MIN_TARGET * unit);
+            const hit = findAt(onPage, clientToDisplayed(shown, x, y), turned, MIN_TARGET * unitOf(shown));
             setSelectedId(hit?.id);
             clearTimeout(listTimer.current);
             if (hit && !selectedRange()) listTimer.current = setTimeout(() => setIsListOpen(true), NEXT_CLICK_DELAY);
@@ -498,6 +592,9 @@ export function useAnnotationEditor(
 }
 
 export type AnnotationEditor = ReturnType<typeof useAnnotationEditor>;
+
+/** The size of a CSS pixel on a page, in points. */
+const unitOf = (shown: ShownPage) => clientToDisplayed(shown, shown.element.getBoundingClientRect().left + 1, 0)[0];
 
 /** The page that takes the most of the view. */
 function mostVisible(pages: Map<number, ShownPage>, scroller: HTMLElement | null): number | undefined {
