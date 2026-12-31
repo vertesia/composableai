@@ -40,6 +40,8 @@ import type {
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,
+    PdfRedactionPattern,
+    PdfRedactionSearch,
     PdfRedactionStatus,
 } from './types.js';
 
@@ -636,16 +638,28 @@ export function useAnnotationEditor(
                 setMessage(isResolved ? t('pdf.annotationResolved') : t('pdf.annotationReopened'));
             }),
         /** Returns whether it was saved. */
-        decide: (mark: PdfAnnotation, status: PdfRedactionStatus) =>
+        decide: (marks: PdfAnnotation[], status: PdfRedactionStatus) =>
             save(async () => {
-                await annotations?.redactions?.onDecide?.(mark, status);
+                await annotations?.redactions?.onDecide?.(marks, status);
                 const messages = {
                     accepted: t('pdf.redactionAccepted'),
                     rejected: t('pdf.redactionRejected'),
                     proposed: t('pdf.redactionUndecided'),
                 };
-                setMessage(messages[status]);
+                setMessage(marks.length === 1 ? messages[status] : `${messages[status]} (${marks.length})`);
             }, t('pdf.redactionNotSaved')),
+        /** Looks for what to redact. Its marks get the reason of the new ones. Returns whether it started. */
+        startSearch: (search: { terms: string[]; patterns: PdfRedactionPattern[] }) =>
+            save(async () => {
+                await annotations?.redactions?.searches?.onStart?.({
+                    ...search,
+                    reason: newReason.trim() || undefined,
+                });
+            }, t('pdf.searchNotStarted')),
+        stopSearch: (search: PdfRedactionSearch) =>
+            save(async () => {
+                await annotations?.redactions?.searches?.onStop?.(search);
+            }, t('pdf.searchNotStopped')),
         /** Whether the size of a page is known, which its redaction needs. */
         canMarkPage: (page: number) => measuredPages.has(page),
         /** Marks all of a page to be redacted. What is being drawn or moved goes on. */
