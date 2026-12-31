@@ -163,7 +163,8 @@ overrides:
   # GHSA-fxqj-rqcc-2cmp: incomplete fix of GHSA-6g55-p6wh-862q (attacker-controlled
   # sourceMappingURL reads arbitrary .map files when `from` is unset).
   postcss@<8.5.23: 8.5.23
-  "js-yaml@>=4.0.0 <4.3.1": 4.3.2
+  # GHSA-2xrw-5p2q-h55j: uncontrolled resource consumption, fixed in 4.3.3.
+  "js-yaml@>=4.0.0 <4.3.3": 4.3.3
   # GHSA-r3ph-w7gj-g6xm: bound CPU use for empty merge sources.
   # Keep 3.x/4.x consumers on their existing major versions.
   "js-yaml@>=5.0.0 <5.4.2": 5.4.2
@@ -209,7 +210,11 @@ overrides:
   "minimatch@<11.0.25": ^11.0.25
   # GHSA-qxr8-q827-836c (ignore patterns skip the braceExpandMax limit) and GHSA-c6wh-w8c3-cv3g (absolute
   # ignore patterns are bypassed when root or cwd contains braces), both fixed in 14.0.6.
-  "glob@>=9.0.0 <14.0.6": ^14.0.6
+  # GHSA-ph72-6qx5-m2gq: an ignore pattern built from an unescaped directory name leaks children; every
+  # release from 10.4.0 through 15.0.4 is affected, so 14.x has no fix and the floor moves to 15.0.5, which also
+  # covers GHSA-c2rc-mfgr-7g6v and GHSA-hp5p-9wvv-f553. glob 15 removes only the stream APIs (globStream,
+  # Glob#stream) and needs Node 20+; every consumer calls glob()/globSync()/hasMagic() or Glob#patterns; none streams.
+  "glob@>=9.0.0 <15.0.5": ^15.0.5
 
 # Share package directories across local worktrees.
 virtualStoreType: global
