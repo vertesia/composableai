@@ -2053,5 +2053,9 @@
     "widgets.schema.unknownType": "Unbekannter Typ „{{type}}“",
     "widgets.xml.invalid": "Ungültiges XML!",
     "workflowStatus.continuedAsNew": "Als neue Ausführung fortgesetzt",
-    "workflowStatus.timedOut": "Zeitüberschreitung"
+    "workflowStatus.timedOut": "Zeitüberschreitung",
+    "pdf.addAsDrafts": "Als Entwurf hinzufügen",
+    "pdf.draft": "Entwurf: nur für Sie sichtbar",
+    "pdf.publish": "Veröffentlichen",
+    "pdf.annotationPublished": "Anmerkung veröffentlicht"
 }

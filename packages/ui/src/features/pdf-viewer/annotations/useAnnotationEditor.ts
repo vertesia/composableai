@@ -149,6 +149,8 @@ export function useAnnotationEditor(
     const [isUnsaved, setIsUnsaved] = useState(false);
     const [isListOpen, setIsListOpen] = useState(false);
     const [showsResolved, setShowsResolved] = useState(false);
+    /** Whether what the user adds is a draft. */
+    const [addsDrafts, setAddsDrafts] = useState(false);
     /** Read out by screen readers, also when it is the same text again. */
     const [message, setLastMessage] = useState({ text: '', count: 0 });
     const setMessage = (text: string) => setLastMessage(({ count }) => ({ text, count: count + 1 }));
@@ -205,7 +207,8 @@ export function useAnnotationEditor(
         if (!annotations) return false;
         setSaving((current) => [...current, drawing]);
         const isSaved = await save(async () => {
-            const id = await annotations.onCreate(drawing);
+            const isDraft = addsDrafts && annotations.onPublish !== undefined;
+            const id = await annotations.onCreate(isDraft ? { ...drawing, isDraft } : drawing);
             setMessage(t('pdf.annotationAdded'));
             if (isTextTool(drawing.shape.type)) setSelectedId(id);
         });
@@ -512,6 +515,8 @@ export function useAnnotationEditor(
         shown,
         showsResolved,
         setShowsResolved,
+        addsDrafts,
+        setAddsDrafts,
         writtenReply,
         drawn,
         tool,
@@ -559,6 +564,11 @@ export function useAnnotationEditor(
             endReply(annotation.id, reply.id);
             setMessage(t('pdf.replyDeleted'));
         },
+        publish: (annotation: PdfAnnotation) =>
+            save(async () => {
+                await annotations?.onPublish?.(annotation);
+                setMessage(t('pdf.annotationPublished'));
+            }),
         /** Returns whether it was saved. */
         resolve: (annotation: PdfAnnotation, isResolved: boolean) =>
             save(async () => {

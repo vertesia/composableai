@@ -2053,5 +2053,9 @@
     "widgets.schema.unknownType": "不明なタイプ「{{type}}」",
     "widgets.xml.invalid": "無効な XML です。",
     "workflowStatus.continuedAsNew": "新しい実行として継続",
-    "workflowStatus.timedOut": "タイムアウト"
+    "workflowStatus.timedOut": "タイムアウト",
+    "pdf.addAsDrafts": "下書きとして追加",
+    "pdf.draft": "下書き：自分にのみ表示",
+    "pdf.publish": "公開",
+    "pdf.annotationPublished": "注釈を公開しました"
 }

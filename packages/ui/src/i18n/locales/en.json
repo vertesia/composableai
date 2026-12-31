@@ -2053,5 +2053,9 @@
     "widgets.schema.unknownType": "Unknown type \"{{type}}\"",
     "widgets.xml.invalid": "Invalid XML!",
     "workflowStatus.continuedAsNew": "Continued As New",
-    "workflowStatus.timedOut": "Timed Out"
+    "workflowStatus.timedOut": "Timed Out",
+    "pdf.addAsDrafts": "Add as drafts",
+    "pdf.draft": "Draft: only you see it",
+    "pdf.publish": "Publish",
+    "pdf.annotationPublished": "Annotation published"
 }

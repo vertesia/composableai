@@ -1073,6 +1073,27 @@ describe('the annotations of a PDF', () => {
         expect(action('Reopen')).toBeNull();
     });
 
+    it('adds drafts when the user asks for it, and publishes one', async () => {
+        const onPublish = vi.fn(async () => {});
+        const { user, annotations, show } = setup({ onPublish, onReply: vi.fn() });
+        const list = await openList(user);
+        await user.click(within(list).getByRole('button', { name: 'Add as drafts' }));
+        await user.click(tool('Rectangle'));
+        fireEvent.click(surface(1), { clientX: 10, clientY: 10 });
+        fireEvent.click(surface(1), { clientX: 90, clientY: 90 });
+        await waitFor(() => expect(annotations.onCreate).toHaveBeenCalledOnce());
+        expect(annotations.onCreate).toHaveBeenCalledWith(expect.objectContaining({ isDraft: true }));
+
+        const draft: PdfAnnotation = { ...items[0], canEdit: true, isDraft: true };
+        show({ ...annotations, items: [draft] });
+        expect(within(list).getByText('Draft: only you see it')).toBeTruthy();
+        await user.click(within(list).getByRole('button', { name: /^Publish: / }));
+        expect(onPublish).toHaveBeenCalledWith(draft);
+        show({ ...annotations, items: [{ ...draft, isDraft: false, canReply: true }] });
+        // The button that had the focus is gone.
+        expect(document.activeElement).toBe(within(list).getByRole('button', { name: /^Reply: / }));
+    });
+
     it('imports a file, and says what came of it', async () => {
         const onImport = vi
             .fn<NonNullable<PdfAnnotations['onImport']>>()

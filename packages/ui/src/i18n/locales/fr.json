@@ -2090,5 +2090,9 @@
     "widgets.schema.unknownType": "Type inconnu « {{type}} »",
     "widgets.xml.invalid": "XML invalide !",
     "workflowStatus.continuedAsNew": "Poursuivi dans une nouvelle exécution",
-    "workflowStatus.timedOut": "Délai dépassé"
+    "workflowStatus.timedOut": "Délai dépassé",
+    "pdf.addAsDrafts": "Ajouter en brouillon",
+    "pdf.draft": "Brouillon : visible par vous seul",
+    "pdf.publish": "Publier",
+    "pdf.annotationPublished": "Annotation publiée"
 }

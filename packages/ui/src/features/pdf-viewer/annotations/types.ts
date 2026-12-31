@@ -39,6 +39,8 @@ export interface PdfAnnotationDrawing {
     text?: string;
     /** The people that the text mentions. */
     mentions?: PdfAnnotationMention[];
+    /** Only its author sees it, until they publish it. */
+    isDraft?: boolean;
 }
 
 /** Someone that a text mentions. */
@@ -140,11 +142,13 @@ export interface PdfAnnotations {
         mentions: PdfAnnotationMention[],
     ) => Promise<unknown>;
     onDeleteReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply) => Promise<unknown>;
+    /** Shows a draft to everyone who can open the document. Without it, there are no drafts. */
+    onPublish?: (annotation: PdfAnnotation) => Promise<unknown>;
     /** Resolves an annotation, or reopens it. */
     onResolve?: (annotation: PdfAnnotation, isResolved: boolean) => Promise<unknown>;
     /** Finds who can be mentioned by a part of their name, empty at first. Without it, nobody can. */
     onFindPeople?: (query: string, signal: AbortSignal) => Promise<PdfAnnotationPerson[]>;
-    /** Gives the user all of them as a file. */
+    /** Gives the user all of them as a file, without the drafts. */
     onExport?: () => Promise<unknown>;
     /** Adds those of a file, for a document of `pageCount` pages. */
     onImport?: (file: File, pageCount: number) => Promise<PdfAnnotationImport>;

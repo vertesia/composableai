@@ -2053,5 +2053,9 @@
     "widgets.schema.unknownType": "未知类型“{{type}}”",
     "widgets.xml.invalid": "无效的 XML！",
     "workflowStatus.continuedAsNew": "已作为新运行继续",
-    "workflowStatus.timedOut": "已超时"
+    "workflowStatus.timedOut": "已超时",
+    "pdf.addAsDrafts": "添加为草稿",
+    "pdf.draft": "草稿：仅您可见",
+    "pdf.publish": "发布",
+    "pdf.annotationPublished": "批注已发布"
 }

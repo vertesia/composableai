@@ -2053,5 +2053,9 @@
     "widgets.schema.unknownType": "알 수 없는 유형 \"{{type}}\"",
     "widgets.xml.invalid": "유효하지 않은 XML입니다!",
     "workflowStatus.continuedAsNew": "새 실행으로 계속됨",
-    "workflowStatus.timedOut": "시간 초과"
+    "workflowStatus.timedOut": "시간 초과",
+    "pdf.addAsDrafts": "초안으로 추가",
+    "pdf.draft": "초안: 나에게만 표시",
+    "pdf.publish": "게시",
+    "pdf.annotationPublished": "주석이 게시되었습니다"
 }

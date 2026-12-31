@@ -2305,5 +2305,9 @@
     "widgets.schema.unknownType": "نوع غير معروف \"{{type}}\"",
     "widgets.xml.invalid": "XML غير صالح!",
     "workflowStatus.continuedAsNew": "استمر كتشغيل جديد",
-    "workflowStatus.timedOut": "انتهت المهلة"
+    "workflowStatus.timedOut": "انتهت المهلة",
+    "pdf.addAsDrafts": "الإضافة كمسودات",
+    "pdf.draft": "مسودة: لا يراها سواك",
+    "pdf.publish": "نشر",
+    "pdf.annotationPublished": "تم نشر التعليق"
 }

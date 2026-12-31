@@ -2179,5 +2179,9 @@
     "widgets.schema.unknownType": "Неизвестный тип «{{type}}»",
     "widgets.xml.invalid": "Недопустимый XML!",
     "workflowStatus.continuedAsNew": "Продолжено в новом запуске",
-    "workflowStatus.timedOut": "Время ожидания истекло"
+    "workflowStatus.timedOut": "Время ожидания истекло",
+    "pdf.addAsDrafts": "Добавлять как черновики",
+    "pdf.draft": "Черновик: виден только вам",
+    "pdf.publish": "Опубликовать",
+    "pdf.annotationPublished": "Аннотация опубликована"
 }

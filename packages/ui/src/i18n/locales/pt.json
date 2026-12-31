@@ -2089,5 +2089,9 @@
     "widgets.schema.unknownType": "Tipo desconhecido \"{{type}}\"",
     "widgets.xml.invalid": "XML inválido!",
     "workflowStatus.continuedAsNew": "Continuado como novo",
-    "workflowStatus.timedOut": "Tempo esgotado"
+    "workflowStatus.timedOut": "Tempo esgotado",
+    "pdf.addAsDrafts": "Adicionar como rascunhos",
+    "pdf.draft": "Rascunho: só você vê",
+    "pdf.publish": "Publicar",
+    "pdf.annotationPublished": "Anotação publicada"
 }

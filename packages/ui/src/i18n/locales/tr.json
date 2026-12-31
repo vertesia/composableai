@@ -2053,5 +2053,9 @@
     "widgets.schema.unknownType": "Bilinmeyen tür \"{{type}}\"",
     "widgets.xml.invalid": "Geçersiz XML!",
     "workflowStatus.continuedAsNew": "Yeni çalıştırma olarak devam etti",
-    "workflowStatus.timedOut": "Zaman aşımına uğradı"
+    "workflowStatus.timedOut": "Zaman aşımına uğradı",
+    "pdf.addAsDrafts": "Taslak olarak ekle",
+    "pdf.draft": "Taslak: yalnızca siz görürsünüz",
+    "pdf.publish": "Yayınla",
+    "pdf.annotationPublished": "Açıklama yayınlandı"
 }
