@@ -1228,6 +1228,7 @@
     "pdf.textBox": "Metin kutusu",
     "pdf.stamp": "Damga",
     "pdf.stampHelp": "Damganın geleceği yere tıklayın.",
+    "pdf.stampMention": "Birinden bahsetmek için damgayı yanıtlayın.",
     "pdf.commonStamps": "Yaygın damgalar",
     "pdf.stampApproved": "Onaylandı",
     "pdf.stampRejected": "Reddedildi",

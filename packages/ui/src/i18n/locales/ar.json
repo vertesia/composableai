@@ -1312,6 +1312,7 @@
     "pdf.textBox": "مربع نص",
     "pdf.stamp": "ختم",
     "pdf.stampHelp": "انقر حيث يوضع الختم.",
+    "pdf.stampMention": "للإشارة إلى شخص ما، قم بالرد على الختم.",
     "pdf.commonStamps": "أختام شائعة",
     "pdf.stampApproved": "معتمد",
     "pdf.stampRejected": "مرفوض",

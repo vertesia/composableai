@@ -1228,6 +1228,7 @@
     "pdf.textBox": "Textfeld",
     "pdf.stamp": "Stempel",
     "pdf.stampHelp": "Klicken Sie dorthin, wo der Stempel stehen soll.",
+    "pdf.stampMention": "Um jemanden zu erwähnen, antworten Sie auf den Stempel.",
     "pdf.commonStamps": "Häufige Stempel",
     "pdf.stampApproved": "Genehmigt",
     "pdf.stampRejected": "Abgelehnt",

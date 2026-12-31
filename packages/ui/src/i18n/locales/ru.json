@@ -1270,6 +1270,7 @@
     "pdf.textBox": "Текстовое поле",
     "pdf.stamp": "Штамп",
     "pdf.stampHelp": "Щёлкните там, где должен быть штамп.",
+    "pdf.stampMention": "Чтобы упомянуть кого-то, ответьте на штамп.",
     "pdf.commonStamps": "Частые штампы",
     "pdf.stampApproved": "Утверждено",
     "pdf.stampRejected": "Отклонено",

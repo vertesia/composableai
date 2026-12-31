@@ -1228,6 +1228,7 @@
     "pdf.textBox": "텍스트 상자",
     "pdf.stamp": "스탬프",
     "pdf.stampHelp": "스탬프를 놓을 위치를 클릭하세요.",
+    "pdf.stampMention": "다른 사용자를 멘션하려면 스탬프에 답글을 다세요.",
     "pdf.commonStamps": "자주 쓰는 스탬프",
     "pdf.stampApproved": "승인됨",
     "pdf.stampRejected": "거부됨",

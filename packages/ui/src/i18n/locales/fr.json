@@ -1235,6 +1235,7 @@
     "pdf.textBox": "Zone de texte",
     "pdf.stamp": "Tampon",
     "pdf.stampHelp": "Cliquez là où va le tampon.",
+    "pdf.stampMention": "Pour mentionner quelqu’un, répondez au tampon.",
     "pdf.commonStamps": "Tampons courants",
     "pdf.stampApproved": "Approuvé",
     "pdf.stampRejected": "Rejeté",

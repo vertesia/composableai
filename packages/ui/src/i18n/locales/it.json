@@ -1235,6 +1235,7 @@
     "pdf.textBox": "Casella di testo",
     "pdf.stamp": "Timbro",
     "pdf.stampHelp": "Fai clic dove va il timbro.",
+    "pdf.stampMention": "Per menzionare qualcuno, rispondi al timbro.",
     "pdf.commonStamps": "Timbri comuni",
     "pdf.stampApproved": "Approvato",
     "pdf.stampRejected": "Respinto",

@@ -1235,6 +1235,7 @@
     "pdf.textBox": "Caixa de texto",
     "pdf.stamp": "Carimbo",
     "pdf.stampHelp": "Clique onde o carimbo deve ficar.",
+    "pdf.stampMention": "Para mencionar alguém, responda ao carimbo.",
     "pdf.commonStamps": "Carimbos comuns",
     "pdf.stampApproved": "Aprovado",
     "pdf.stampRejected": "Rejeitado",

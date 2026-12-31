@@ -1228,6 +1228,7 @@
     "pdf.textBox": "文字方塊",
     "pdf.stamp": "圖章",
     "pdf.stampHelp": "點按要放置圖章的位置。",
+    "pdf.stampMention": "若要提及他人，請回覆該圖章。",
     "pdf.commonStamps": "常用圖章",
     "pdf.stampApproved": "已核准",
     "pdf.stampRejected": "已拒絕",

@@ -939,6 +939,7 @@
     "pdf.textBox": "Text box",
     "pdf.stamp": "Stamp",
     "pdf.stampHelp": "Click where the stamp goes.",
+    "pdf.stampMention": "To mention someone, reply to the stamp.",
     "pdf.commonStamps": "Common stamps",
     "pdf.stampApproved": "Approved",
     "pdf.stampRejected": "Rejected",

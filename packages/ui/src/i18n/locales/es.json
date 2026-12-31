@@ -1235,6 +1235,7 @@
     "pdf.textBox": "Cuadro de texto",
     "pdf.stamp": "Sello",
     "pdf.stampHelp": "Haga clic donde va el sello.",
+    "pdf.stampMention": "Para mencionar a alguien, responda al sello.",
     "pdf.commonStamps": "Sellos habituales",
     "pdf.stampApproved": "Aprobado",
     "pdf.stampRejected": "Rechazado",

@@ -597,6 +597,19 @@ describe('the annotations of a PDF', () => {
         expect(sizeOf('Approved', [85, 280, 215, 290])).toBeCloseTo(7);
     });
 
+    it('says where to mention someone when an @ is written on a stamp', async () => {
+        const hint = 'To mention someone, reply to the stamp.';
+        const { user } = setup({ onFindPeople: async () => [] });
+        await user.click(tool('Stamp'));
+        fireEvent.click(surface(1), { clientX: 150, clientY: 100 });
+        await user.type(await screen.findByRole('textbox', { name: /^Text of the annotation/ }), 'me@example.com ');
+        expect(screen.queryByText(hint)).toBeNull();
+        await user.keyboard('@');
+        expect(screen.getByText(hint)).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'Approved' }));
+        expect(screen.queryByText(hint)).toBeNull();
+    });
+
     it('keeps the text of a note that was not saved', async () => {
         const onCreate = vi.fn().mockRejectedValueOnce(new Error('Too late')).mockResolvedValue('new');
         const { user } = setup({ onCreate });

@@ -1228,6 +1228,7 @@
     "pdf.textBox": "テキストボックス",
     "pdf.stamp": "スタンプ",
     "pdf.stampHelp": "スタンプを置く場所をクリックします。",
+    "pdf.stampMention": "メンションするには、スタンプに返信してください。",
     "pdf.commonStamps": "よく使うスタンプ",
     "pdf.stampApproved": "承認済み",
     "pdf.stampRejected": "却下",

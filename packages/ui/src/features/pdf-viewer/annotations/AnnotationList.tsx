@@ -638,6 +638,11 @@ function AnnotationForm({
             ) : (
                 <Textarea {...field} data-field rows={2} onChange={(event) => setText(event.target.value)} />
             )}
+            {isStamp && onFindPeople && /(^|\s)@/.test(text) && (
+                <p role="status" className="text-sm text-muted">
+                    {t('pdf.stampMention')}
+                </p>
+            )}
             {isStamp && (
                 <fieldset className="flex flex-wrap gap-1" disabled={isSaving}>
                     <legend className="sr-only">{t('pdf.commonStamps')}</legend>
