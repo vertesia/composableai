@@ -1120,6 +1120,23 @@ describe('the annotations of a PDF', () => {
         expect(screen.queryByRole('textbox', { name: 'Write a reply' })).toBeNull();
     });
 
+    it('offers the people again when the user comes back to an unfinished name', async () => {
+        const { user } = setupReplies({ onFindPeople: async () => [bob] });
+        await openList(user);
+        await press(user, 'Reply');
+        await user.keyboard('@');
+        await waitFor(() => expect(options()).toEqual(['Bob']));
+        await user.click(document.body);
+        expect(options()).toEqual([]);
+        await user.click(field());
+        await waitFor(() => expect(options()).toEqual(['Bob']));
+        await user.keyboard('{Enter}');
+        expect(field().value).toBe('@Bob ');
+        await user.click(document.body);
+        await user.click(field());
+        expect(options()).toEqual([]);
+    });
+
     it('chooses a person with a click, and drops a mention whose name is removed', async () => {
         const { user, onReply } = setupReplies({ onFindPeople: async () => [ann, bob] });
         await openList(user);
