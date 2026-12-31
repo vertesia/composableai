@@ -113,7 +113,14 @@ function Byline({
 }
 
 /** Takes the annotations of the document to a file, and those of a file to the document. */
-function FileActions({ annotations, pageCount }: { annotations: PdfAnnotations; pageCount?: number }) {
+interface FileActionsProps {
+    annotations: PdfAnnotations;
+    /** Drawings are added as drafts, which imported ones are not. */
+    addsDrafts: boolean;
+    pageCount?: number;
+}
+
+function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
     const { t } = useUITranslation();
     const toast = useToast();
     const { canAdd, items, onExport, onImport } = annotations;
@@ -122,6 +129,7 @@ function FileActions({ annotations, pageCount }: { annotations: PdfAnnotations; 
     const canImport = onImport !== undefined && canAdd;
     const canExport = onExport !== undefined && items.some(({ isDraft }) => !isDraft);
     if (!canImport && !canExport) return null;
+    const importLabel = addsDrafts ? t('pdf.importNotAsDrafts') : t('pdf.importAnnotations');
     const run = async (action: () => Promise<unknown>, failure: string) => {
         setIsBusy(true);
         try {
@@ -164,8 +172,8 @@ function FileActions({ annotations, pageCount }: { annotations: PdfAnnotations; 
                     <Button
                         variant="ghost"
                         size="xs"
-                        title={t('pdf.importAnnotations')}
-                        aria-label={t('pdf.importAnnotations')}
+                        title={importLabel}
+                        aria-label={importLabel}
                         // It keeps the focus: a button that is off would lose it.
                         aria-disabled={isBusy || !pageCount}
                         onClick={() => !isBusy && pageCount && inputRef.current?.click()}
@@ -297,7 +305,9 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                         {t('pdf.showResolved', { number: resolvedCount })}
                     </Button>
                 )}
-                {annotations && <FileActions annotations={annotations} pageCount={pageCount} />}
+                {annotations && (
+                    <FileActions annotations={annotations} addsDrafts={editor.addsDrafts} pageCount={pageCount} />
+                )}
             </div>
             {items.length === 0 && !draft && (
                 <p className="text-muted">{resolvedCount > 0 ? t('pdf.noOpenAnnotations') : t('pdf.noAnnotations')}</p>
@@ -371,7 +381,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const isDeleted = written?.reply && !replies.some((reply) => reply.id === written.reply?.id);
     const shownReplies = written?.reply && isDeleted ? [...replies, written.reply] : replies;
     useFocusAfter(isReplying, replyRef);
-    useFocusAfter(isDraft, replyRef);
+    useFocusAfter(isDraft, editRef);
     const [isResolving, setIsResolving] = useState(false);
     const [isPublishing, setIsPublishing] = useState(false);
     // What is being written on it could not be saved once it is resolved.
@@ -522,9 +532,9 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                             size="xs"
                             aria-label={label(t('pdf.publish'))}
                             // It keeps the focus: a button that is off would lose it.
-                            aria-disabled={isPublishing || isHeldBack}
+                            aria-disabled={isPublishing || isHeldBack || editor.isUnsaved}
                             onClick={async () => {
-                                if (isPublishing || isHeldBack) return;
+                                if (isPublishing || isHeldBack || editor.isUnsaved) return;
                                 setIsPublishing(true);
                                 await editor.publish(annotation);
                                 setIsPublishing(false);

@@ -1240,6 +1240,7 @@
     "pdf.yellow": "黄",
     "pdf.changedMeanwhile": "その間に他のユーザーがこの注釈を変更しました。保存すると次のテキストが置き換えられます:",
     "pdf.importAnnotations": "注釈をインポート",
+    "pdf.importNotAsDrafts": "注釈をインポート。全員に表示されます",
     "pdf.exportAnnotations": "注釈をエクスポート",
     "pdf.importedBy": "インポート者：",
     "pdf.unknownAuthor": "作成者不明",

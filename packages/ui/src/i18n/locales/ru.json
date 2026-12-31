@@ -1282,6 +1282,7 @@
     "pdf.yellow": "Жёлтый",
     "pdf.changedMeanwhile": "Кто-то изменил эту аннотацию за это время. При сохранении будет заменён этот текст:",
     "pdf.importAnnotations": "Импортировать аннотации",
+    "pdf.importNotAsDrafts": "Импортировать аннотации. Их увидят все",
     "pdf.exportAnnotations": "Экспортировать аннотации",
     "pdf.importedBy": "Импортировал(а)",
     "pdf.unknownAuthor": "Неизвестный автор",

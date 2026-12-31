@@ -1240,6 +1240,7 @@
     "pdf.yellow": "黃色",
     "pdf.changedMeanwhile": "期間有人變更了此註解。儲存將取代以下文字：",
     "pdf.importAnnotations": "匯入註解",
+    "pdf.importNotAsDrafts": "匯入註解。所有人都能看到",
     "pdf.exportAnnotations": "匯出註解",
     "pdf.importedBy": "匯入者：",
     "pdf.unknownAuthor": "未知作者",

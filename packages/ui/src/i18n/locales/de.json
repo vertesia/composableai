@@ -1240,6 +1240,7 @@
     "pdf.yellow": "Gelb",
     "pdf.changedMeanwhile": "Jemand hat diese Anmerkung inzwischen geändert. Beim Speichern wird dieser Text ersetzt:",
     "pdf.importAnnotations": "Anmerkungen importieren",
+    "pdf.importNotAsDrafts": "Anmerkungen importieren. Alle sehen sie",
     "pdf.exportAnnotations": "Anmerkungen exportieren",
     "pdf.importedBy": "Importiert von",
     "pdf.unknownAuthor": "Unbekannter Autor",

@@ -951,6 +951,7 @@
     "pdf.yellow": "Yellow",
     "pdf.changedMeanwhile": "Someone changed this annotation meanwhile. Saving replaces this text:",
     "pdf.importAnnotations": "Import annotations",
+    "pdf.importNotAsDrafts": "Import annotations. Everyone sees them",
     "pdf.exportAnnotations": "Export annotations",
     "pdf.importedBy": "Imported by",
     "pdf.unknownAuthor": "Unknown author",

@@ -1247,6 +1247,7 @@
     "pdf.yellow": "Giallo",
     "pdf.changedMeanwhile": "Qualcuno ha modificato questa annotazione nel frattempo. Il salvataggio sostituisce questo testo:",
     "pdf.importAnnotations": "Importa annotazioni",
+    "pdf.importNotAsDrafts": "Importa annotazioni. Tutti le vedono",
     "pdf.exportAnnotations": "Esporta annotazioni",
     "pdf.importedBy": "Importato da",
     "pdf.unknownAuthor": "Autore sconosciuto",

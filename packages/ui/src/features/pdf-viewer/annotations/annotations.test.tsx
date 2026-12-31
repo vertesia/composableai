@@ -1075,9 +1075,10 @@ describe('the annotations of a PDF', () => {
 
     it('adds drafts when the user asks for it, and publishes one', async () => {
         const onPublish = vi.fn(async () => {});
-        const { user, annotations, show } = setup({ onPublish, onReply: vi.fn() });
+        const { user, annotations, show } = setup({ onPublish, onReply: vi.fn(), onImport: vi.fn() });
         const list = await openList(user);
         await user.click(within(list).getByRole('button', { name: 'Add as drafts' }));
+        expect(within(list).getByRole('button', { name: 'Import annotations. Everyone sees them' })).toBeTruthy();
         await user.click(tool('Rectangle'));
         fireEvent.click(surface(1), { clientX: 10, clientY: 10 });
         fireEvent.click(surface(1), { clientX: 90, clientY: 90 });
@@ -1091,7 +1092,7 @@ describe('the annotations of a PDF', () => {
         expect(onPublish).toHaveBeenCalledWith(draft);
         show({ ...annotations, items: [{ ...draft, isDraft: false, canReply: true }] });
         // The button that had the focus is gone.
-        expect(document.activeElement).toBe(within(list).getByRole('button', { name: /^Reply: / }));
+        expect(document.activeElement).toBe(within(list).getByRole('button', { name: /^Edit the annotation: / }));
     });
 
     it('imports a file, and says what came of it', async () => {
