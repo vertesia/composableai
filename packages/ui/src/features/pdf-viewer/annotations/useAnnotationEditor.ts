@@ -10,7 +10,16 @@ import { errorMessage, useToast } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getEscapeTarget } from '../../../core/components/libs/dialogBehavior.js';
-import { clientToDisplayed, displayedToClient, findAt, noteAt, quadsOf, rectBetween } from './geometry.js';
+import {
+    clientToDisplayed,
+    displayedToClient,
+    findAt,
+    noteAt,
+    quadsOf,
+    shapeBetween,
+    stampAt,
+    twoPointToolOf,
+} from './geometry.js';
 import { nearestText, textRectsIn, wordsBetween, wordTextAt } from './pageText.js';
 import type {
     PdfAnnotation,
@@ -28,11 +37,22 @@ export const ANNOTATION_COLORS = {
     red: '#e03131',
 } as const;
 
-export const DEFAULT_COLORS: Record<PdfAnnotationTool, string> = {
+export const DEFAULT_COLORS: Record<PdfAnnotationShape['type'], string> = {
     highlight: ANNOTATION_COLORS.yellow,
     square: ANNOTATION_COLORS.red,
+    circle: ANNOTATION_COLORS.red,
+    line: ANNOTATION_COLORS.red,
     text: ANNOTATION_COLORS.yellow,
+    freetext: ANNOTATION_COLORS.red,
+    stamp: ANNOTATION_COLORS.red,
 };
+
+/** Whether the user writes a text right after placing it. */
+export const isTextTool = (tool: PdfAnnotationTool | undefined) =>
+    tool === 'text' || tool === 'freetext' || tool === 'stamp';
+
+/** Whether an annotation shows its text on the page: it is nothing without one. */
+export const showsText = ({ type }: PdfAnnotation['shape']) => type === 'freetext' || type === 'stamp';
 
 /** The smallest side of what can be clicked, in CSS pixels: WCAG 2.2, criterion 2.5.8. */
 const MIN_TARGET = 24;
@@ -75,9 +95,9 @@ export function useAnnotationEditor(
     const [tool, setTool] = useState<PdfAnnotationTool>();
     /** The annotation that gets another place, with the tool that draws it. */
     const [moving, setMoving] = useState<PdfAnnotation>();
-    /** The first of the two points of a rectangle or of a text. */
+    /** The first of the two points of a drawing or of a text. */
     const [anchor, setAnchor] = useState<{ page: number; point: PdfPoint }>();
-    /** A note that waits for its text. */
+    /** A note, a text box or a stamp that waits for its text. */
     const [draft, setDraft] = useState<PdfAnnotationDrawing>();
     const [saving, setSaving] = useState<PdfAnnotationDrawing[]>([]);
     /** The new place of an annotation until it is saved. */
@@ -130,7 +150,7 @@ export function useAnnotationEditor(
         const isSaved = await save(async () => {
             const id = await annotations.onCreate(drawing);
             setMessage(t('pdf.annotationAdded'));
-            if (drawing.shape.type === 'text') setSelectedId(id);
+            if (isTextTool(drawing.shape.type)) setSelectedId(id);
         });
         setSaving((current) => current.filter((other) => other !== drawing));
         return isSaved;
@@ -171,13 +191,13 @@ export function useAnnotationEditor(
         if (tool && !canUseTool) stop();
     }, [tool, canUseTool, stop]);
 
-    /** Ends a drawing: the tool stays on for the next one, except for a note, whose text comes next. */
+    /** Ends a drawing: the tool stays on for the next one, unless its text comes next. */
     const place = (drawing: PdfAnnotationDrawing) => {
         setAnchor(undefined);
         if (moving) {
             stop();
             void change(moving, { page: drawing.page, shape: drawing.shape });
-        } else if (drawing.shape.type === 'text') {
+        } else if (isTextTool(drawing.shape.type)) {
             stop();
             setDraft(drawing);
             setSelectedId(undefined);
@@ -219,6 +239,8 @@ export function useAnnotationEditor(
         return true;
     };
 
+    const twoPointTool = twoPointToolOf(tool, moving !== undefined);
+
     /** A click with a tool, at a point of the window, or the same with the keyboard. */
     const addPoint = (page: number, x: number, y: number) => {
         const shown = pages.current.get(page);
@@ -227,17 +249,21 @@ export function useAnnotationEditor(
         const displayed = clientToDisplayed(shown, x, y);
         const point = displayedToPdf(displayed, turned);
         if (tool === 'text') {
-            placeShape(page, { type: 'text', rect: noteAt(displayed, turned) });
+            placeShape(page, noteAt(displayed, turned));
             return;
         }
-        if (tool === 'square') {
+        if (tool === 'stamp' && !twoPointTool) {
+            placeShape(page, stampAt(displayed, turned));
+            return;
+        }
+        if (twoPointTool) {
             if (anchor?.page !== page) {
                 setAnchor({ page, point });
                 setMessage(t('pdf.firstPointSet'));
                 return;
             }
-            const rect = rectBetween(pdfToDisplayed(anchor.point, turned), displayed, turned);
-            if (rect) placeShape(page, { type: 'square', rect });
+            const shape = shapeBetween(twoPointTool, pdfToDisplayed(anchor.point, turned), displayed, turned);
+            if (shape) placeShape(page, shape);
             return;
         }
         const textLayer = textLayerOf(shown);
@@ -320,6 +346,8 @@ export function useAnnotationEditor(
         annotations,
         drawn,
         tool,
+        /** The tool, when it draws from one point to another. */
+        twoPointTool,
         moving,
         anchor,
         draft,
@@ -339,7 +367,7 @@ export function useAnnotationEditor(
         setIsListOpen,
         /** Starts to edit the text of an annotation. One text is written at a time: not a new note too. */
         startEdit(id: string) {
-            if (tool === 'text' && !moving) stop();
+            if (isTextTool(tool) && !moving) stop();
             // Nor does a page that is still to be drawn take the focus from it.
             toFocus.current = undefined;
             setEditedId(id);
@@ -380,7 +408,7 @@ export function useAnnotationEditor(
             setRevealCount((count) => count + 1);
             setSelectedId(annotation.id);
         },
-        /** Saves or drops the note that waits for its text. */
+        /** Saves or drops what waits for its text. */
         async finishDraft(changes?: { text: string; color?: string }) {
             const isDone = !draft || !changes || (await create({ ...draft, ...changes }));
             if (isDone) setDraft(undefined);

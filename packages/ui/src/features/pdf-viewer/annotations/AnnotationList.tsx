@@ -1,11 +1,12 @@
-import { Button, cn, DeleteModal, FormItem, Textarea } from '@vertesia/ui/core';
+import { Button, cn, DeleteModal, FormItem, Input, Textarea } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
 import { Move, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { UserInfo } from '../../user/index.js';
 import { isFocusLost } from './focus.js';
+import { toolOf } from './geometry.js';
 import type { PdfAnnotation } from './types.js';
-import { ANNOTATION_COLORS, type AnnotationEditor, DEFAULT_COLORS } from './useAnnotationEditor.js';
+import { ANNOTATION_COLORS, type AnnotationEditor, DEFAULT_COLORS, showsText } from './useAnnotationEditor.js';
 
 interface AnnotationListProps {
     editor: AnnotationEditor;
@@ -14,9 +15,30 @@ interface AnnotationListProps {
     className?: string;
 }
 
+/** What an annotation is, in the language of the user. */
+function useAnnotationName() {
+    const { t } = useUITranslation();
+    return ({ shape, page }: Pick<PdfAnnotation, 'shape' | 'page'>) => {
+        const names = {
+            highlight: t('pdf.highlight'),
+            square: t('pdf.rectangle'),
+            circle: t('pdf.oval'),
+            line: t('pdf.line'),
+            arrow: t('pdf.arrow'),
+            text: t('pdf.note'),
+            freetext: t('pdf.textBox'),
+            stamp: t('pdf.stamp'),
+            other: t('pdf.otherAnnotation'),
+        };
+        const type = shape.type === 'other' ? shape.type : toolOf(shape);
+        return `${names[type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
+    };
+}
+
 /** The annotations of the document in the order of its pages, to read and change them without the pointer. */
 export function AnnotationList({ editor, onShowPage, className }: AnnotationListProps) {
     const { t } = useUITranslation();
+    const nameOf = useAnnotationName();
     const { annotations, draft } = editor;
     const listRef = useRef<HTMLElement>(null);
     const [idToDelete, setIdToDelete] = useState<string>();
@@ -33,7 +55,7 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
         };
     }, [idToDelete]);
 
-    // So is the form of a new note once it is saved or dropped.
+    // So is the form of a new text once it is saved or dropped.
     const hasDraft = draft !== undefined;
     useEffect(() => {
         if (!hasDraft) return;
@@ -65,8 +87,9 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
             {annotations?.notice && <p className="text-attention">{annotations.notice}</p>}
             {draft && (
                 <div className="flex flex-col gap-2 rounded-md border border-info p-2">
-                    <span className="font-medium">{`${t('pdf.note')} · ${t('pdf.pageNumber', { pageNumber: draft.page })}`}</span>
+                    <span className="font-medium">{nameOf(draft)}</span>
                     <AnnotationForm
+                        shape={draft.shape}
                         text=""
                         color={draft.color}
                         maxLength={annotations?.maxTextLength}
@@ -139,13 +162,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
         wasEdited.current = isEdited;
     }, [isEdited]);
 
-    const names = {
-        highlight: t('pdf.highlight'),
-        square: t('pdf.rectangle'),
-        text: t('pdf.note'),
-        other: t('pdf.otherAnnotation'),
-    };
-    const name = `${names[shape.type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
+    const name = useAnnotationName()(annotation);
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
     const label = (action: string) => `${action}: ${name}`;
     const canShow = !isOnEarlierFile && shape.type !== 'other';
@@ -185,7 +202,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
                         aria-label={label(t('pdf.changePlace'))}
                         onClick={() => {
                             onShowPage(page);
-                            editor.start(shape.type, annotation);
+                            editor.start(toolOf(shape), annotation);
                         }}
                     >
                         <Move />
@@ -223,6 +240,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
             </div>
             {isEdited ? (
                 <AnnotationForm
+                    shape={shape}
                     text={text ?? ''}
                     color={color}
                     maxLength={editor.annotations?.maxTextLength}
@@ -233,13 +251,18 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete }: Annotation
                     onCancel={() => editor.endEdit(id)}
                 />
             ) : (
-                text && <p className="whitespace-pre-wrap wrap-break-word">{text}</p>
+                text && (
+                    <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
+                        {text}
+                    </p>
+                )
             )}
         </li>
     );
 }
 
 interface AnnotationFormProps {
+    shape: PdfAnnotation['shape'];
     text: string;
     color?: string;
     maxLength?: number;
@@ -247,7 +270,17 @@ interface AnnotationFormProps {
     onCancel: () => void;
 }
 
-function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave, onCancel }: AnnotationFormProps) {
+/** The field of the text in the form. */
+const FIELD = '[data-field]';
+
+function AnnotationForm({
+    shape,
+    text: savedText,
+    color: savedColor,
+    maxLength,
+    onSave,
+    onCancel,
+}: AnnotationFormProps) {
     const { t } = useUITranslation();
     const [text, setText] = useState(savedText);
     const [color, setColor] = useState(savedColor);
@@ -257,6 +290,13 @@ function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave,
     const isChanged = !isSaving && (savedText !== opened.text || savedColor !== opened.color);
     const formRef = useRef<HTMLFormElement>(null);
     const name = useId();
+    const stamps = [
+        t('pdf.stampApproved'),
+        t('pdf.stampRejected'),
+        t('pdf.stampReviewed'),
+        t('pdf.stampDraft'),
+        t('pdf.stampConfidential'),
+    ];
     const colorNames: Record<keyof typeof ANNOTATION_COLORS, string> = {
         yellow: t('pdf.yellow'),
         green: t('pdf.green'),
@@ -265,7 +305,7 @@ function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave,
     };
 
     useEffect(() => {
-        const field = formRef.current?.querySelector('textarea');
+        const field = formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(FIELD);
         field?.focus();
         field?.setSelectionRange(field.value.length, field.value.length);
         formRef.current?.scrollIntoView({ block: 'nearest' });
@@ -273,9 +313,19 @@ function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave,
 
     // The button that saves was off meanwhile, and lost the focus. The form is still here when it was not saved.
     useEffect(() => {
-        if (!isSaving && isFocusLost()) formRef.current?.querySelector('textarea')?.focus();
+        if (!isSaving && isFocusLost()) formRef.current?.querySelector<HTMLElement>(FIELD)?.focus();
     }, [isSaving]);
 
+    const isStamp = shape.type === 'stamp';
+    const isMissing = showsText(shape) && !text.trim();
+    // What is typed while it is saved would not be.
+    const field = {
+        dir: 'auto',
+        value: text,
+        maxLength,
+        readOnly: isSaving,
+        'aria-required': showsText(shape) || undefined,
+    };
     return (
         <form
             ref={formRef}
@@ -289,7 +339,7 @@ function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave,
             }}
             onSubmit={async (event) => {
                 event.preventDefault();
-                if (isSaving) return;
+                if (isSaving || isMissing) return;
                 setIsSaving(true);
                 await onSave({ text: text.trim(), color });
                 setIsSaving(false);
@@ -298,19 +348,28 @@ function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave,
             {isChanged && (
                 <div role="alert">
                     <p className="text-attention">{t('pdf.changedMeanwhile')}</p>
-                    <p className="whitespace-pre-wrap wrap-break-word">{savedText}</p>
+                    <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
+                        {savedText}
+                    </p>
                 </div>
             )}
-            <FormItem label={t('pdf.annotationText')}>
-                <Textarea
-                    value={text}
-                    maxLength={maxLength}
-                    rows={3}
-                    // What is typed now would not be saved.
-                    readOnly={isSaving}
-                    onChange={(event) => setText(event.target.value)}
-                />
+            <FormItem label={t('pdf.annotationText')} required={showsText(shape)}>
+                {isStamp ? (
+                    <Input {...field} data-field clearable={false} onChange={setText} />
+                ) : (
+                    <Textarea {...field} data-field rows={3} onChange={(event) => setText(event.target.value)} />
+                )}
             </FormItem>
+            {isStamp && (
+                <fieldset className="flex flex-wrap gap-1" disabled={isSaving}>
+                    <legend className="sr-only">{t('pdf.commonStamps')}</legend>
+                    {stamps.map((stamp) => (
+                        <Button key={stamp} variant="outline" size="xs" onClick={() => setText(stamp)}>
+                            {stamp}
+                        </Button>
+                    ))}
+                </fieldset>
+            )}
             <fieldset className="flex gap-1" disabled={isSaving}>
                 <legend className="sr-only">{t('pdf.color')}</legend>
                 {(Object.keys(ANNOTATION_COLORS) as (keyof typeof ANNOTATION_COLORS)[]).map((key) => (
@@ -334,7 +393,7 @@ function AnnotationForm({ text: savedText, color: savedColor, maxLength, onSave,
                 <Button variant="outline" size="xs" isDisabled={isSaving} onClick={onCancel}>
                     {t('modal.cancel')}
                 </Button>
-                <Button type="submit" size="xs" isDisabled={isSaving}>
+                <Button type="submit" size="xs" isDisabled={isSaving || isMissing}>
                     {t('modal.save')}
                 </Button>
             </div>
