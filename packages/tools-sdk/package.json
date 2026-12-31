@@ -36,7 +36,7 @@
         "vitest": "catalog:"
     },
     "peerDependencies": {
-        "hono": "^4.13.28"
+        "hono": "^5.0.5"
     },
     "dependencies": {
         "@llumiverse/common": "workspace:*",

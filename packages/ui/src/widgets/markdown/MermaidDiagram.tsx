@@ -98,8 +98,9 @@ function loadMermaid(): Promise<Mermaid> {
                 securityLevel: 'strict',
                 fontFamily: MERMAID_FONT_FAMILY,
                 suppressErrorRendering: true,
+                // Labels stay SVG text: Mermaid 13 moved HTML labels to a plugin that swaps them in after the SVG
+                // is mounted, which this string render does not do. SVG labels keep `<br>`, `<b>` and `<i>`.
                 flowchart: {
-                    htmlLabels: true,
                     useMaxWidth: true,
                     nodeSpacing: 40,
                     rankSpacing: 50,

@@ -49,8 +49,15 @@ function scriptAttributes(container: HTMLElement): string[] {
     );
 }
 
+/**
+ * Each node's label as Mermaid 13 draws it in SVG: a one-line label is the `<text>` itself, and a label with
+ * line breaks has one `<tspan>` per line, joined here by `\n`.
+ */
 function labels(container: HTMLElement): string[] {
-    return Array.from(container.querySelectorAll('.nodeLabel')).map((el) => el.innerHTML);
+    return Array.from(container.querySelectorAll('.node text')).map((text) => {
+        const lines = Array.from(text.querySelectorAll('tspan'), (line) => line.textContent ?? '');
+        return lines.length > 0 ? lines.join('\n') : (text.textContent ?? '');
+    });
 }
 
 describe('MermaidDiagram with untrusted source', () => {
@@ -59,7 +66,7 @@ describe('MermaidDiagram with untrusted source', () => {
             'flowchart TD\n    A[Start] --> B[End]\n    click A href "javascript:alert(document.domain)"',
         );
         expect(scriptAttributes(container)).toEqual([]);
-        expect(labels(container)).toEqual(['<p>Start</p>', '<p>End</p>']);
+        expect(labels(container)).toEqual(['Start', 'End']);
     }, 15_000);
 
     it('keeps an https link from a click directive', async () => {
@@ -84,6 +91,6 @@ describe('MermaidDiagram with untrusted source', () => {
 
     it('still renders labels and line breaks', async () => {
         const container = await renderDiagram('flowchart TD\n    A["Line one\\nLine two"] --> B[Done]');
-        expect(labels(container)).toEqual(['<p>Line one<br>Line two</p>', '<p>Done</p>']);
+        expect(labels(container)).toEqual(['Line one\nLine two', 'Done']);
     }, 15_000);
 });
