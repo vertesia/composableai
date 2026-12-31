@@ -49624,10 +49624,10 @@
       "type": "array",
       "items": {
         "type": "string",
-        "pattern": "^(?:project:\\*|(?:[uU][sS][eE][rR]|[gG][rR][oO][uU][pP]|[rR][oO][lL][eE]):[0-9a-fA-F]{24})$"
+        "pattern": "^(?:project:\\*|(?:[uU][sS][eE][rR]|[gG][rR][oO][uU][pP]|[rR][oO][lL][eE]|[aA][pP][iI][kK][eE][yY]):[0-9a-fA-F]{24})$"
       }
     },
-    "description": "The collection ACL: for each of `content:read`, `content:write` and `content:delete`, the principals granted it, each `project:*`, `user:<id>`, `group:<id>` or `role:<id>`."
+    "description": "The collection ACL: for each of `content:read`, `content:write` and `content:delete`, the principals granted it, each `project:*`, `user:<id>`, `group:<id>`, `role:<id>` or `apikey:<id>`. An API key also stands for the agents that act for it, and not for a project token that was exchanged from it."
   },
   "CollectionChildrenUpdateResult": {
     "type": "object",

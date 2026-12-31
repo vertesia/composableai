@@ -181,11 +181,11 @@ export const CollectionSecuritySettingsResponseSchema = z
     .meta({ id: 'CollectionSecuritySettingsResponse' });
 
 /**
- * A principal on a collection ACL: `project:*`, or a user, group or role by ObjectId. The server matches the kind
- * without regard to case, which the pattern spells out letter by letter.
+ * A principal on a collection ACL: `project:*`, or a user, group, role or API key by ObjectId. The server matches the
+ * kind without regard to case, which the pattern spells out letter by letter.
  */
 const COLLECTION_ACL_PRINCIPAL_PATTERN =
-    /^(?:project:\*|(?:[uU][sS][eE][rR]|[gG][rR][oO][uU][pP]|[rR][oO][lL][eE]):[0-9a-fA-F]{24})$/;
+    /^(?:project:\*|(?:[uU][sS][eE][rR]|[gG][rR][oO][uU][pP]|[rR][oO][lL][eE]|[aA][pP][iI][kK][eE][yY]):[0-9a-fA-F]{24})$/;
 
 export const CollectionPermissionsPayloadSchema = z
     .partialRecord(
@@ -196,7 +196,8 @@ export const CollectionPermissionsPayloadSchema = z
         id: 'CollectionPermissionsPayload',
         description:
             'The collection ACL: for each of `content:read`, `content:write` and `content:delete`, the principals ' +
-            'granted it, each `project:*`, `user:<id>`, `group:<id>` or `role:<id>`.',
+            'granted it, each `project:*`, `user:<id>`, `group:<id>`, `role:<id>` or `apikey:<id>`. An API key also ' +
+            'stands for the agents that act for it, and not for a project token that was exchanged from it.',
     });
 
 export const CollectionMembersUpdateResultSchema = z

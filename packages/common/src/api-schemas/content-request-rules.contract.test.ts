@@ -49,7 +49,7 @@ describe('collection payloads', () => {
         const valid = {
             'content:read': ['project:*'],
             'content:write': [`user:${OBJECT_ID}`, `GROUP:${OBJECT_ID.toUpperCase()}`],
-            'content:delete': [`role:${OBJECT_ID}`],
+            'content:delete': [`role:${OBJECT_ID}`, `apikey:${OBJECT_ID}`],
         };
         expect(validateApiRequest('CollectionPermissionsPayload', valid).valid).toBe(true);
         expect(validateApiRequest('CollectionPermissionsPayload', {}).valid).toBe(true);
