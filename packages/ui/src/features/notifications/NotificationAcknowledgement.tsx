@@ -4,14 +4,14 @@ import { createContext, type ReactNode, type RefObject, useContext, useEffect, u
 /**
  * The exact item a notification is about, as the server names it. The types a client acknowledges by
  * rendering are `agent_request` (`<agentRunId>:<request_id>`), `task` (`<taskId>:<assignment_rev>`, from
- * `taskNotificationOccurrence`), `agent_run_end` and `agent_turn` (agent run id) and `object` (content
- * object id).
+ * `taskNotificationOccurrence`), `agent_run_end` and `agent_turn` (agent run id), `object` (content
+ * object id) and `annotation` (annotation id, for the annotation and its replies).
  */
 export interface NotificationOccurrence {
     type: string;
     id: string;
     /**
-     * For `agent_turn` and `object`, which name the latest of something: the server time of the version
+     * For `agent_turn`, `object` and `annotation`, which name the latest of something: the server time of the version
      * on screen (the answer's stream timestamp, a document's `updated_at`). Only notifications that occurred
      * by then are read, so one that arrives before the view shows it stays unread until the view refreshes
      * and reports again.

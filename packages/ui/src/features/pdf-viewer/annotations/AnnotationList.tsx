@@ -1,12 +1,21 @@
 import { Button, cn, DeleteModal, Input, Textarea } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Check, LocateFixed, Move, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { type RefObject, useEffect, useId, useRef, useState } from 'react';
+import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
-import type { PdfAnnotation, PdfAnnotationReply } from './types.js';
-import { ANNOTATION_COLORS, type AnnotationEditor, DEFAULT_COLORS, showsText } from './useAnnotationEditor.js';
+import { MentionTextarea } from './MentionTextarea.js';
+import { mentionsIn, textParts } from './mentions.js';
+import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotationReply, PdfAnnotations } from './types.js';
+import {
+    ANNOTATION_COLORS,
+    type AnnotationEditor,
+    DEFAULT_COLORS,
+    showsText,
+    type WrittenText,
+} from './useAnnotationEditor.js';
 
 interface AnnotationListProps {
     editor: AnnotationEditor;
@@ -25,6 +34,31 @@ const actionsClass = (isShown: boolean) =>
         !isShown && 'opacity-0 any-pointer-coarse:opacity-100',
         'group-hover/item:opacity-100 group-focus-within/item:opacity-100',
     );
+
+/** A text as it was written, with the names that it mentions. */
+function CommentText({ text, mentions }: { text: string; mentions?: PdfAnnotationMention[] }) {
+    return (
+        <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
+            {textParts(text, mentions).map((part, index) =>
+                part.isMention ? (
+                    <span key={index} className="font-medium text-info">
+                        {part.text}
+                    </span>
+                ) : (
+                    part.text
+                ),
+            )}
+        </p>
+    );
+}
+
+/** What is on the screen of an annotation, for the notifications of its comments. Without a mention or a reply it has none. */
+function occurrenceOf({ id, updatedAt, mentions, replies = [] }: PdfAnnotation) {
+    if (!mentions?.length && replies.length === 0) return undefined;
+    const times = [updatedAt, ...replies.map((reply) => reply.updatedAt ?? reply.createdAt)];
+    const latest = Math.max(...times.map((time) => (time ? Date.parse(time) : 0)));
+    return { type: 'annotation', id, as_of: new Date(latest).toISOString() };
+}
 
 /** What an annotation is, in the language of the user. */
 function useAnnotationName() {
@@ -123,6 +157,7 @@ export function AnnotationList({ editor, onShowPage, className }: AnnotationList
                         isRequired={showsText(draft.shape)}
                         color={draft.color}
                         maxLength={annotations?.maxTextLength}
+                        onFindPeople={annotations?.onFindPeople}
                         onSave={editor.finishDraft}
                         onCancel={() => void editor.finishDraft()}
                     />
@@ -179,17 +214,19 @@ interface AnnotationItemProps {
 function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }: AnnotationItemProps) {
     const { t } = useUITranslation();
     const { formatDateTime } = useLocaleFormat();
-    const { id, page, shape, text, author, updatedAt, isOnEarlierFile, canEdit, canDelete } = annotation;
+    const { id, page, shape, text, mentions, author, updatedAt, isOnEarlierFile, canEdit, canDelete } = annotation;
     const { replies = [], isResolved = false, resolvedBy, resolvedAt, canReply } = annotation;
     const isSelected = editor.selectedId === id;
     const isEdited = editor.editedId === id;
     const itemRef = useRef<HTMLLIElement>(null);
     const editRef = useRef<HTMLButtonElement>(null);
+    useAcknowledgeOnRender(occurrenceOf(annotation), itemRef);
 
     // Chosen on its page: the item may be out of view in the list.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
     useEffect(() => {
         if (isSelected) itemRef.current?.scrollIntoView({ block: 'nearest' });
-    }, [isSelected]);
+    }, [isSelected, editor.revealCount]);
 
     // The surface on the page had the focus.
     const moveRef = useRef<HTMLButtonElement>(null);
@@ -197,7 +234,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     useEffect(() => {
         if (!isMoved) return;
         return () => {
-            if (isFocusLost()) moveRef.current?.focus();
+            if (isFocusLost()) (moveRef.current ?? editRef.current)?.focus();
         };
     }, [isMoved]);
 
@@ -216,6 +253,10 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const color = annotation.color ?? (shape.type === 'other' ? undefined : DEFAULT_COLORS[shape.type]);
     const label = (action: string) => `${action}: ${name}`;
     const canShow = !isOnEarlierFile && shape.type !== 'other';
+    const goTo = () => {
+        editor.reveal(annotation);
+        onShowPage(page);
+    };
     return (
         <li
             ref={itemRef}
@@ -236,10 +277,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                         size="none"
                         className="min-h-6 min-w-0 flex-1 justify-start whitespace-normal text-start wrap-break-word"
                         aria-current={isSelected || undefined}
-                        onClick={() => {
-                            editor.reveal(annotation);
-                            onShowPage(page);
-                        }}
+                        onClick={goTo}
                     >
                         {name}
                     </Button>
@@ -247,19 +285,15 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     <span className="min-w-0 flex-1 font-medium wrap-break-word">{name}</span>
                 )}
                 <div className={actionsClass(isSelected || isEdited)}>
-                    {canEdit && canShow && (
+                    {canShow && (
                         <Button
-                            ref={moveRef}
                             variant="ghost"
                             size="xs"
-                            title={t('pdf.changePlace')}
-                            aria-label={label(t('pdf.changePlace'))}
-                            onClick={() => {
-                                onShowPage(page);
-                                editor.start(toolOf(shape), annotation);
-                            }}
+                            title={t('pdf.goToAnnotation')}
+                            aria-label={label(t('pdf.goToAnnotation'))}
+                            onClick={goTo}
                         >
-                            <Move />
+                            <LocateFixed />
                         </Button>
                     )}
                     {canEdit && (
@@ -298,21 +332,29 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     shape={shape}
                     label={showsText(shape) ? t('pdf.annotationText') : t('pdf.addComment')}
                     text={text ?? ''}
+                    mentions={mentions}
                     isRequired={showsText(shape)}
                     color={color}
                     maxLength={editor.annotations?.maxTextLength}
+                    onFindPeople={editor.annotations?.onFindPeople}
                     onSave={async (changes) => {
                         const isSaved = await editor.change(annotation, changes);
                         if (isSaved) editor.endEdit(id);
                     }}
                     onCancel={() => editor.endEdit(id)}
+                    placeLabel={label(t('pdf.changePlace'))}
+                    placeRef={moveRef}
+                    onChangePlace={
+                        canShow
+                            ? () => {
+                                  onShowPage(page);
+                                  editor.start(toolOf(shape), annotation);
+                              }
+                            : undefined
+                    }
                 />
             ) : (
-                text && (
-                    <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
-                        {text}
-                    </p>
-                )
+                text && <CommentText text={text} mentions={mentions} />
             )}
             {shownReplies.length > 0 && (
                 <ul
@@ -337,8 +379,9 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                     text=""
                     isRequired
                     maxLength={editor.annotations?.maxTextLength}
-                    onSave={async ({ text }) => {
-                        if (await editor.saveReply(annotation, text)) editor.endReply(id);
+                    onFindPeople={editor.annotations?.onFindPeople}
+                    onSave={async (written) => {
+                        if (await editor.saveReply(annotation, written)) editor.endReply(id);
                     }}
                     onCancel={() => editor.endReply(id)}
                 />
@@ -401,7 +444,7 @@ interface ReplyItemProps {
 function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProps) {
     const { t } = useUITranslation();
     const { formatDateTime } = useLocaleFormat();
-    const { text, author, createdAt, isEdited, canEdit, canDelete } = reply;
+    const { text, mentions, author, createdAt, isEdited, canEdit, canDelete } = reply;
     const isWritten = editor.writtenReply?.annotationId === annotation.id && editor.writtenReply.reply?.id === reply.id;
     const editRef = useRef<HTMLButtonElement>(null);
     useFocusAfter(isWritten, editRef);
@@ -444,18 +487,18 @@ function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProp
                 <AnnotationForm
                     label={t('pdf.writeReply')}
                     text={text}
+                    mentions={mentions}
                     isRequired
                     maxLength={editor.annotations?.maxTextLength}
+                    onFindPeople={editor.annotations?.onFindPeople}
                     onSave={async (changes) => {
-                        if (await editor.saveReply(annotation, changes.text, reply))
+                        if (await editor.saveReply(annotation, changes, reply))
                             editor.endReply(annotation.id, reply.id);
                     }}
                     onCancel={() => editor.endReply(annotation.id, reply.id)}
                 />
             ) : (
-                <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
-                    {text}
-                </p>
+                <CommentText text={text} mentions={mentions} />
             )}
         </li>
     );
@@ -467,11 +510,17 @@ interface AnnotationFormProps {
     /** Shown in the field while it is empty. */
     label: string;
     text: string;
+    mentions?: PdfAnnotationMention[];
     isRequired: boolean;
     color?: string;
     maxLength?: number;
-    onSave: (changes: { text: string; color?: string }) => Promise<unknown>;
+    onFindPeople?: PdfAnnotations['onFindPeople'];
+    onSave: (changes: WrittenText) => Promise<unknown>;
     onCancel: () => void;
+    /** Starts to draw the annotation at another place, for those that are on a page. */
+    onChangePlace?: () => void;
+    placeLabel?: string;
+    placeRef?: RefObject<HTMLButtonElement | null>;
 }
 
 /** The field of the text in the form. */
@@ -481,14 +530,21 @@ function AnnotationForm({
     shape,
     label,
     text: savedText,
+    mentions: savedMentions = [],
     isRequired,
     color: savedColor,
     maxLength,
+    onFindPeople,
     onSave,
     onCancel,
+    onChangePlace,
+    placeLabel,
+    placeRef,
 }: AnnotationFormProps) {
     const { t } = useUITranslation();
     const [text, setText] = useState(savedText);
+    /** Those that were chosen, also when their name is not in the text any more. */
+    const [mentions, setMentions] = useState(savedMentions);
     const [color, setColor] = useState(savedColor);
     const [isSaving, setIsSaving] = useState(false);
     /** What the user started from: someone else can save another text or color meanwhile. */
@@ -541,7 +597,8 @@ function AnnotationForm({
             data-handles-escape
             className="flex flex-col gap-2"
             onKeyDown={(event) => {
-                if (event.key !== 'Escape') return;
+                // One that ends a composition is not for the form.
+                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
                 event.preventDefault();
                 if (!isSaving) onCancel();
             }}
@@ -549,7 +606,7 @@ function AnnotationForm({
                 event.preventDefault();
                 if (isSaving || isMissing) return;
                 setIsSaving(true);
-                await onSave({ text: text.trim(), color });
+                await onSave({ text: text.trim(), color, mentions: mentionsIn(text, mentions) });
                 setIsSaving(false);
             }}
         >
@@ -563,6 +620,18 @@ function AnnotationForm({
             )}
             {isStamp ? (
                 <Input {...field} data-field clearable={false} onChange={setText} />
+            ) : onFindPeople ? (
+                <MentionTextarea
+                    {...field}
+                    data-field
+                    rows={2}
+                    onValueChange={setText}
+                    mentions={mentions}
+                    onMention={(mention) =>
+                        setMentions((current) => [...current.filter(({ user }) => user !== mention.user), mention])
+                    }
+                    onFindPeople={onFindPeople}
+                />
             ) : (
                 <Textarea {...field} data-field rows={2} onChange={(event) => setText(event.target.value)} />
             )}
@@ -597,6 +666,23 @@ function AnnotationForm({
                             </label>
                         ))}
                     </fieldset>
+                )}
+                {onChangePlace && (
+                    <Button
+                        ref={placeRef}
+                        variant="ghost"
+                        size="xs"
+                        title={t('pdf.changePlace')}
+                        aria-label={placeLabel}
+                        isDisabled={isSaving}
+                        onClick={() => {
+                            // What is written stays.
+                            if (text === opened.text && color === opened.color) onCancel();
+                            onChangePlace();
+                        }}
+                    >
+                        <Move />
+                    </Button>
                 )}
                 <div className="ms-auto flex gap-1">
                     <Button variant="outline" size="xs" isDisabled={isSaving} onClick={onCancel}>

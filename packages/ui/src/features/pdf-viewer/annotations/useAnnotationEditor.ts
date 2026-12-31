@@ -24,6 +24,7 @@ import { nearestText, textRectsIn, wordsBetween, wordTextAt } from './pageText.j
 import type {
     PdfAnnotation,
     PdfAnnotationDrawing,
+    PdfAnnotationMention,
     PdfAnnotationReply,
     PdfAnnotationShape,
     PdfAnnotations,
@@ -69,6 +70,13 @@ export interface ShownPage {
     geometry: PdfPageGeometry;
     /** The page as the user turned it. */
     turned: PdfPageGeometry;
+}
+
+/** What the user wrote in a form. */
+export interface WrittenText {
+    text: string;
+    color?: string;
+    mentions: PdfAnnotationMention[];
 }
 
 interface WrittenReply {
@@ -120,7 +128,7 @@ export function useAnnotationEditor(
     const pages = useRef(new Map<number, ShownPage>());
     /** The annotation that its page brings into view, once. */
     const toReveal = useRef<string>(undefined);
-    const [, setRevealCount] = useState(0);
+    const [revealCount, setRevealCount] = useState(0);
     /** The page whose surface gets the focus, once: where the tool starts. */
     const toFocus = useRef<number>(undefined);
     const listTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -373,8 +381,18 @@ export function useAnnotationEditor(
             current?.annotationId === annotationId && current.reply?.id === replyId ? undefined : current,
         );
 
+    /** Selects an annotation from the list. */
+    const reveal = (annotation: PdfAnnotation) => {
+        toReveal.current = annotation.id;
+        // Also when it is the selected one, scrolled out of view.
+        setRevealCount((count) => count + 1);
+        setSelectedId(annotation.id);
+    };
+
     return {
         annotations,
+        /** Another one each time that an annotation is revealed, also the selected one again. */
+        revealCount,
         /** The annotations in the list: those that are resolved only when the user asks for them. */
         shown,
         showsResolved,
@@ -415,10 +433,10 @@ export function useAnnotationEditor(
         },
         endReply,
         /** Saves a new reply, or another text of `reply`. Returns whether it was saved. */
-        saveReply: (annotation: PdfAnnotation, text: string, reply?: PdfAnnotationReply) =>
+        saveReply: (annotation: PdfAnnotation, { text, mentions }: WrittenText, reply?: PdfAnnotationReply) =>
             save(async () => {
-                if (reply) await annotations?.onChangeReply?.(annotation, reply, text);
-                else await annotations?.onReply?.(annotation, text);
+                if (reply) await annotations?.onChangeReply?.(annotation, reply, text, mentions);
+                else await annotations?.onReply?.(annotation, text, mentions);
                 setMessage(reply ? t('pdf.replyChanged') : t('pdf.replyAdded'));
             }, t('pdf.replyNotSaved')),
         async removeReply(annotation: PdfAnnotation, reply: PdfAnnotationReply) {
@@ -459,15 +477,15 @@ export function useAnnotationEditor(
             clearTimeout(listTimer.current);
             if (hit && !selectedRange()) listTimer.current = setTimeout(() => setIsListOpen(true), NEXT_CLICK_DELAY);
         },
-        /** Selects an annotation from the list. */
-        reveal(annotation: PdfAnnotation) {
-            toReveal.current = annotation.id;
-            // Also when it is the selected one, scrolled out of view.
-            setRevealCount((count) => count + 1);
-            setSelectedId(annotation.id);
+        reveal,
+        /** Shows an annotation that the user follows a link to. */
+        open(annotation: PdfAnnotation) {
+            setIsListOpen(true);
+            if (annotation.isResolved) setShowsResolved(true);
+            reveal(annotation);
         },
         /** Saves or drops what waits for its text. */
-        async finishDraft(changes?: { text: string; color?: string }) {
+        async finishDraft(changes?: WrittenText) {
             const isDone = !draft || !changes || (await create({ ...draft, ...changes }));
             if (isDone) setDraft(undefined);
             return isDone;

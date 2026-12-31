@@ -112,11 +112,13 @@ export function PdfPageSlider({
     const bodyRef = useRef<HTMLDivElement>(null);
     const id = useId();
     const [isWide, setIsWide] = useState(false);
+    /** As behind another tab: nothing in it can scroll. */
+    const [isHidden, setIsHidden] = useState(false);
     useLayoutEffect(() => {
         const body = bodyRef.current;
         if (!body) return;
         const measure = () => {
-            // Hidden for a moment, as behind another tab.
+            setIsHidden(body.checkVisibility?.() === false);
             if (body.clientWidth === 0) return;
             const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
             setIsWide(body.clientWidth >= WIDE_VIEW * rem);
@@ -272,6 +274,24 @@ export function PdfPageSlider({
         scrollToPage(currentPage);
     }, [currentPage, scrollToPage]);
 
+    /** Scrolls to a page right here: the annotation on it is brought into view next. */
+    const showPage = (page: number) => {
+        prevPageRef.current = page;
+        onChange(page);
+        scrollToPage(page);
+    };
+
+    const openedRef = useRef<PdfAnnotations['opened']>(undefined);
+    useEffect(() => {
+        const opened = annotations?.opened;
+        const item = opened !== openedRef.current && annotations?.items.find(({ id }) => id === opened?.id);
+        // It may be in the next list that the host loads. The state is late when the host hides or shows the viewer.
+        if (!item || isHidden || bodyRef.current?.checkVisibility?.() === false) return;
+        openedRef.current = opened;
+        editor.open(item);
+        if (!item.isOnEarlierFile) showPage(item.page);
+    });
+
     // Update current page based on scroll position
     useEffect(() => {
         const container = scrollContainerRef.current;
@@ -384,16 +404,7 @@ export function PdfPageSlider({
                             minSize={isWide ? MIN_LIST_WIDTH : MIN_LIST_HEIGHT}
                             groupResizeBehavior="preserve-pixel-size"
                         >
-                            <AnnotationList
-                                editor={editor}
-                                onShowPage={(page) => {
-                                    // Scrolled to right here: the annotation is brought into view next.
-                                    prevPageRef.current = page;
-                                    onChange(page);
-                                    scrollToPage(page);
-                                }}
-                                className="min-w-0 flex-1"
-                            />
+                            <AnnotationList editor={editor} onShowPage={showPage} className="min-w-0 flex-1" />
                         </ResizablePanel>
                     )}
                     {annotations && editor.isListOpen && <ResizableHandle className="bg-border" />}

@@ -37087,7 +37087,9 @@
       "agent.turn_finished",
       "task.assigned",
       "intake.finished",
-      "inference_budget.exceeded"
+      "inference_budget.exceeded",
+      "annotation.mentioned",
+      "annotation.replied"
     ],
     "description": "What a notification is about. Each kind belongs to one category."
   },
@@ -37097,9 +37099,10 @@
       "actions",
       "failures",
       "results",
-      "billing"
+      "billing",
+      "comments"
     ],
-    "description": "Preference group of a notification: `actions` need the user (questions, approvals, tasks), `failures` report failed runs or intakes, `results` report successful ones, and `billing` reports budget alerts."
+    "description": "Preference group of a notification: `actions` need the user (questions, approvals, tasks), `failures` report failed runs or intakes, `results` report successful ones, `billing` reports budget alerts, and `comments` report comments on documents that mention the user or answer them."
   },
   "NotificationChannel": {
     "type": "string",
@@ -37132,8 +37135,8 @@
     "properties": {
       "type": {
         "type": "string",
-        "pattern": "^(?:agent_request|task|agent_run_end|agent_turn|object|inference_budget)$",
-        "description": "The occurrence type: agent_request, task, agent_run_end, agent_turn, object, inference_budget."
+        "pattern": "^(?:agent_request|task|agent_run_end|agent_turn|object|inference_budget|annotation)$",
+        "description": "The occurrence type: agent_request, task, agent_run_end, agent_turn, object, inference_budget, annotation."
       },
       "id": {
         "type": "string",
@@ -37142,7 +37145,7 @@
       "as_of": {
         "type": "string",
         "format": "date-time",
-        "description": "For an occurrence that happens again (`agent_turn`, `object`): the version the client displayed. Only notifications that occurred by then are read, now or when written later. Defaults to now."
+        "description": "For an occurrence that happens again (`agent_turn`, `object`, `annotation`): the version the client displayed. Only notifications that occurred by then are read, now or when written later. Defaults to now."
       }
     },
     "required": [
@@ -37170,6 +37173,10 @@
       },
       "object_name": {
         "type": "string"
+      },
+      "actor_name": {
+        "type": "string",
+        "description": "Name of the `actor` of the notification."
       }
     },
     "required": [
@@ -37416,7 +37423,7 @@
         "additionalProperties": {
           "$ref": "#/components/schemas/NotificationChannelPreferences"
         },
-        "description": "Per-category inbox preferences for `actions`, `failures`, `results`, and `billing`."
+        "description": "Per-category inbox preferences for `actions`, `failures`, `results`, `billing`, and `comments`."
       },
       "kinds": {
         "type": "object",

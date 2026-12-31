@@ -733,6 +733,12 @@ function DataPanelContent({
         }
     }, [focusedLocation, hasTranscript, isPdf, isPreviewableAsPdfDoc, pdfRendition]);
 
+    // An annotation is on the PDF, also when the page opens on the text.
+    const openedAnnotation = pdfAnnotations?.opened;
+    useEffect(() => {
+        if (openedAnnotation && isPdf) setCurrentPanel(PanelView.Pdf);
+    }, [openedAnnotation, isPdf]);
+
     // Text editing state
     const [isEditing, setIsEditing] = useState(false);
     const [isEditingSvg, setIsEditingSvg] = useState(false);
