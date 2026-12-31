@@ -2,7 +2,7 @@ import type { ListNotificationsQuery, NotificationCategory, NotificationPreferen
 import type { Command } from 'commander';
 import { getClient } from '../client.js';
 
-const CATEGORIES: NotificationCategory[] = ['actions', 'failures', 'results'];
+const CATEGORIES: NotificationCategory[] = ['actions', 'failures', 'results', 'billing', 'comments'];
 
 function print(value: unknown) {
     console.log(JSON.stringify(value, null, 2));

@@ -10,17 +10,20 @@ export const NotificationKindSchema = z
         'task.assigned',
         'intake.finished',
         'inference_budget.exceeded',
+        'annotation.mentioned',
+        'annotation.replied',
     ])
     .meta({
         id: 'NotificationKind',
         description: 'What a notification is about. Each kind belongs to one category.',
     });
 
-export const NotificationCategorySchema = z.enum(['actions', 'failures', 'results', 'billing']).meta({
+export const NotificationCategorySchema = z.enum(['actions', 'failures', 'results', 'billing', 'comments']).meta({
     id: 'NotificationCategory',
     description:
         'Preference group of a notification: `actions` need the user (questions, approvals, tasks), `failures` ' +
-        'report failed runs or intakes, `results` report successful ones, and `billing` reports budget alerts.',
+        'report failed runs or intakes, `results` report successful ones, `billing` reports budget alerts, and `comments` ' +
+        'report comments on documents that mention the user or answer them.',
 });
 
 export const NotificationChannelSchema = z.enum(['in_app']).meta({
@@ -45,6 +48,7 @@ export const NotificationPayloadSchema = z
             .meta({ description: 'Outcome of the item, for example `completed` or `failed`.' }),
         agent_name: z.string().optional(),
         object_name: z.string().optional(),
+        actor_name: z.string().optional().meta({ description: 'Name of the `actor` of the notification.' }),
     })
     .meta({
         id: 'NotificationPayload',
@@ -124,6 +128,7 @@ export const NOTIFICATION_OCCURRENCE_TYPES = [
     'agent_turn',
     'object',
     'inference_budget',
+    'annotation',
 ] as const;
 
 export const NotificationOccurrenceAckSchema = NotificationRefSchema.extend({
@@ -136,7 +141,7 @@ export const NotificationOccurrenceAckSchema = NotificationRefSchema.extend({
         .meta({
             format: 'date-time',
             description:
-                'For an occurrence that happens again (`agent_turn`, `object`): the version the client displayed. ' +
+                'For an occurrence that happens again (`agent_turn`, `object`, `annotation`): the version the client displayed. ' +
                 'Only notifications that occurred by then are read, now or when written later. Defaults to now.',
         })
         .optional(),
@@ -198,7 +203,8 @@ export const NotificationChannelPreferencesSchema = z
 export const NotificationPreferencesSchema = z
     .strictObject({
         categories: z.record(z.string(), NotificationChannelPreferencesSchema).meta({
-            description: 'Per-category inbox preferences for `actions`, `failures`, `results`, and `billing`.',
+            description:
+                'Per-category inbox preferences for `actions`, `failures`, `results`, `billing`, and `comments`.',
         }),
         kinds: z.record(z.string(), NotificationChannelPreferencesSchema).meta({
             description: 'Per kind, an override of its category. Today only `agent.turn_finished` is offered.',

@@ -6398,8 +6398,10 @@ export type NotificationKind =
     | 'agent.turn_finished'
     | 'task.assigned'
     | 'intake.finished'
-    | 'inference_budget.exceeded';
-export type NotificationCategory = 'actions' | 'failures' | 'results' | 'billing';
+    | 'inference_budget.exceeded'
+    | 'annotation.mentioned'
+    | 'annotation.replied';
+export type NotificationCategory = 'actions' | 'failures' | 'results' | 'billing' | 'comments';
 export type NotificationChannel = 'in_app';
 /** A typed reference to the item a notification is about (`{ type: 'task', id }`, ...). */
 export type NotificationRef = {
@@ -6418,6 +6420,7 @@ export type NotificationPayload = {
     status?: string | undefined;
     agent_name?: string | undefined;
     object_name?: string | undefined;
+    actor_name?: string | undefined;
 };
 /** One notification in the current user's project inbox. Timestamps are ISO strings. */
 export type Notification = {

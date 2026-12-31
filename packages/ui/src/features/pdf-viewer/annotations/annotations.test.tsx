@@ -35,6 +35,7 @@ vi.mock('../PdfPageRenderer', () => ({
 }));
 vi.mock('../../user/index.js', () => ({ UserInfo: ({ userRef }: { userRef: string }) => <span>{userRef}</span> }));
 
+import { NotificationAcknowledgementContext } from '../../notifications/index.js';
 import { PdfPageSlider } from '../PdfPageSlider';
 import type { PdfAnnotation, PdfAnnotations } from './types.js';
 
@@ -88,7 +89,7 @@ describe('the annotations of a PDF', () => {
         vi.unstubAllGlobals();
     });
 
-    function setup(given: Partial<PdfAnnotations> = {}) {
+    function setup(given: Partial<PdfAnnotations> = {}, register = vi.fn()) {
         const annotations = {
             items,
             canAdd: true,
@@ -100,15 +101,17 @@ describe('the annotations of a PDF', () => {
         };
         const onChange = vi.fn();
         const viewer = (shown: PdfAnnotations) => (
-            <ToastProvider>
-                <PdfPageSlider
-                    pdfUrl="blob:contract"
-                    pageCount={2}
-                    currentPage={1}
-                    onChange={onChange}
-                    annotations={shown}
-                />
-            </ToastProvider>
+            <NotificationAcknowledgementContext.Provider value={{ register }}>
+                <ToastProvider>
+                    <PdfPageSlider
+                        pdfUrl="blob:contract"
+                        pageCount={2}
+                        currentPage={1}
+                        onChange={onChange}
+                        annotations={shown}
+                    />
+                </ToastProvider>
+            </NotificationAcknowledgementContext.Provider>
         );
         const view = renderWithProviders(viewer(annotations));
         const show = (shown: PdfAnnotations) => view.rerender(viewer(shown));
@@ -249,6 +252,7 @@ describe('the annotations of a PDF', () => {
             shape: { type: 'freetext', rect: [100, 250, 200, 300], rotation: 0 },
             color: '#e03131',
             text: 'See clause 4\nand 5',
+            mentions: [],
         });
     });
 
@@ -260,7 +264,7 @@ describe('the annotations of a PDF', () => {
         await user.click(screen.getByRole('button', { name: 'Approved' }));
         await user.click(screen.getByRole('button', { name: 'Save' }));
         const shape = { type: 'stamp' as const, rect: [85, 280, 215, 320] as PdfRect, rotation: 0 as const };
-        const drawing = { page: 1, shape, color: '#e03131', text: 'Approved' };
+        const drawing = { page: 1, shape, color: '#e03131', text: 'Approved', mentions: [] };
         expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith(drawing);
         const sizeOf = (text: string, rect: PdfRect = shape.rect) => {
             show({ ...annotations, items: [{ id: 'stamp', ...drawing, text, shape: { ...shape, rect } }] });
@@ -292,6 +296,7 @@ describe('the annotations of a PDF', () => {
             shape: { type: 'text', rect: [90, 290, 110, 310] },
             color: '#339af0',
             text: 'Ask Legal',
+            mentions: [],
         });
     });
 
@@ -329,6 +334,7 @@ describe('the annotations of a PDF', () => {
         await user.click(screen.getByRole('button', { name: 'Save' }));
         expect(annotations.onChange).toHaveBeenLastCalledWith(items[0], {
             text: 'Why this price? Ask.',
+            mentions: [],
             color: '#51cf66',
         });
         await waitFor(() =>
@@ -577,7 +583,7 @@ describe('the annotations of a PDF', () => {
         expect(tool('Save')).toHaveProperty('disabled', true);
         await user.keyboard('Agreed');
         await user.click(tool('Save'));
-        expect(onReply).toHaveBeenCalledExactlyOnceWith(talked()[0], 'Agreed');
+        expect(onReply).toHaveBeenCalledExactlyOnceWith(talked()[0], 'Agreed', []);
         await waitFor(() => expect(document.activeElement).toBe(action('Reply')));
         expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false);
 
@@ -588,7 +594,7 @@ describe('the annotations of a PDF', () => {
         await press(user, 'Edit the reply 2');
         await user.keyboard('!');
         await user.click(tool('Save'));
-        expect(onChangeReply).toHaveBeenCalledExactlyOnceWith(talked()[0], replies[1], 'Thanks!');
+        expect(onChangeReply).toHaveBeenCalledExactlyOnceWith(talked()[0], replies[1], 'Thanks!', []);
 
         await press(user, 'Delete the reply 2');
         expect(screen.getByText('This reply will be deleted for everyone.')).toBeTruthy();
@@ -704,5 +710,126 @@ describe('the annotations of a PDF', () => {
         const { onReply: _reply, onResolve: _resolve, onChangeReply: _change, ...host } = annotations as PdfAnnotations;
         show({ ...host, items: talked() });
         for (const name of ['Reply', 'Resolve', 'Edit the reply 2']) expect(action(name)).toBeNull();
+    });
+
+    const ann = { user: 'u1', name: 'Ann Lee', email: 'ann@example.com' };
+    const bob = { user: 'u2', name: 'Bob' };
+    const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Write a reply' });
+    const options = () => screen.queryAllByRole('option').map(({ lastElementChild }) => lastElementChild?.textContent);
+
+    it('mentions the person who is chosen with the keyboard, and shows the name', async () => {
+        const onFindPeople = vi.fn(async (query: string) =>
+            [ann, bob].filter(({ name }) => name.toLowerCase().includes(query.toLowerCase())),
+        );
+        const { user, annotations, onReply, show } = setupReplies({ onFindPeople });
+        const list = await openList(user);
+        await press(user, 'Reply');
+        await user.keyboard('write to me@example.com, @');
+        await waitFor(() => expect(options()).toEqual(['Ann Leeann@example.com', 'Bob']));
+        expect(onFindPeople).toHaveBeenCalledExactlyOnceWith('', expect.any(AbortSignal));
+        expect(document.activeElement).toBe(field());
+        await user.keyboard('{ArrowDown}');
+        const active = field().getAttribute('aria-activedescendant');
+        expect(document.getElementById(active ?? '')?.lastElementChild?.textContent).toBe('Bob');
+        await user.keyboard('ann');
+        await waitFor(() => expect(options()).toEqual(['Ann Leeann@example.com']));
+        await user.keyboard('{Enter}');
+        expect(field().value).toBe('write to me@example.com, @Ann Lee ');
+        expect(options()).toEqual([]);
+        await user.keyboard('please{Enter}check');
+        expect(options()).toEqual([]);
+        await user.click(tool('Save'));
+        const text = 'write to me@example.com, @Ann Lee please\ncheck';
+        const mentions = [{ user: 'u1', name: 'Ann Lee' }];
+        expect(onReply).toHaveBeenCalledExactlyOnceWith(talked()[0], text, mentions);
+
+        show({ ...annotations, items: talked({ replies: [{ id: 'r3', text, mentions }] }) });
+        expect(within(list).getByText('@Ann Lee').className).toContain('text-info');
+    });
+
+    it('closes the list with Escape before the form, and says when nobody is found', async () => {
+        const onFindPeople = vi.fn(async (query: string) => (query === 'x' ? [] : [bob]));
+        const { user } = setupReplies({ onFindPeople });
+        await openList(user);
+        await press(user, 'Reply');
+        await user.keyboard('@');
+        await waitFor(() => expect(options()).toEqual(['Bob']));
+        await user.keyboard('{Escape}b');
+        expect(options()).toEqual([]);
+        expect(field().value).toBe('@b');
+        // Another one at the same place.
+        await user.keyboard('{Backspace}{Backspace}@');
+        await waitFor(() => expect(options()).toEqual(['Bob']));
+        await user.keyboard('{Escape}b');
+        await user.keyboard(' @x');
+        await screen.findByText('No one was found who can open this document');
+        // More letters can find someone who was not among the first ones that were checked.
+        await user.keyboard('y');
+        await waitFor(() => expect(options()).toEqual(['Bob']));
+        await user.keyboard('{Escape}');
+        expect(field().value).toBe('@b @xy');
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('textbox', { name: 'Write a reply' })).toBeNull();
+    });
+
+    it('chooses a person with a click, and drops a mention whose name is removed', async () => {
+        const { user, onReply } = setupReplies({ onFindPeople: async () => [ann, bob] });
+        await openList(user);
+        await press(user, 'Reply');
+        await user.keyboard('@');
+        await user.click(await screen.findByRole('option', { name: 'Bob' }));
+        expect(document.activeElement).toBe(field());
+        await user.keyboard('{Backspace}{Backspace}{Backspace}{Backspace}{Backspace}all');
+        await user.click(tool('Save'));
+        expect(onReply).toHaveBeenCalledExactlyOnceWith(talked()[0], 'all', []);
+    });
+
+    it('says that the people could not be loaded', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const { user } = setupReplies({ onFindPeople: () => Promise.reject(new Error('Unavailable')) });
+        await openList(user);
+        await press(user, 'Reply');
+        await user.keyboard('@a');
+        await screen.findByText('The people could not be loaded');
+    });
+
+    it('reports what is read, up to the last comment on the screen', async () => {
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                constructor(private readonly callback: (entries: object[]) => void) {}
+                observe() {
+                    this.callback([{ isIntersecting: true }]);
+                }
+                disconnect() {}
+            },
+        );
+        const register = vi.fn();
+        const read = [
+            { ...replies[0], createdAt: '2026-12-31T10:00:00Z', updatedAt: '2026-12-31T12:00:00Z' },
+            { ...replies[1], createdAt: '2026-12-31T11:00:00Z' },
+        ];
+        const { user } = setup({ items: talked({ updatedAt: '2026-12-31T09:00:00Z', replies: read }) }, register);
+        expect(register).not.toHaveBeenCalled();
+        await openList(user);
+        const occurrence = { type: 'annotation', id: 'a2', as_of: '2026-12-31T12:00:00.000Z' };
+        expect(register).toHaveBeenCalledWith(occurrence, true);
+    });
+
+    it('opens the annotation of a link, also a resolved one that is loaded later', async () => {
+        const opened = { id: 'a2' };
+        const { annotations, onChange, show, user } = setupReplies({ items: [], opened });
+        expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
+        show({ ...annotations, items: talked({ isResolved: true }) });
+        const list = screen.getByRole('region', { name: 'Annotations' });
+        const item = within(list).getByRole('button', { name: 'Rectangle · Page 2' });
+        expect(item.getAttribute('aria-current')).toBe('true');
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(2);
+        // Once for each link that the user follows.
+        await user.click(screen.getByRole('button', { name: '4 annotations' }));
+        show({ ...annotations, items: talked({ isResolved: true }) });
+        expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
+        show({ ...annotations, items: talked({ isResolved: true }), opened: { id: 'a2' } });
+        expect(screen.getByRole('region', { name: 'Annotations' })).toBeTruthy();
     });
 });

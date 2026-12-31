@@ -32,15 +32,33 @@ export interface PdfAnnotationDrawing {
     /** As `#rrggbb`. */
     color?: string;
     text?: string;
+    /** The people that the text mentions. */
+    mentions?: PdfAnnotationMention[];
+}
+
+/** Someone that a text mentions. */
+export interface PdfAnnotationMention {
+    /** The id of the user. */
+    user: string;
+    /** As the text has it, after an `@`. */
+    name: string;
+}
+
+/** Someone who can be mentioned. */
+export interface PdfAnnotationPerson extends PdfAnnotationMention {
+    email?: string;
+    picture?: string;
 }
 
 /** A reply to an annotation. */
 export interface PdfAnnotationReply {
     id: string;
     text: string;
+    mentions?: PdfAnnotationMention[];
     /** The ref of its author, as `user:<id>`. */
     author?: string;
     createdAt?: string;
+    updatedAt?: string;
     /** Whether its text was changed since it was added. */
     isEdited?: boolean;
     canEdit?: boolean;
@@ -85,11 +103,20 @@ export interface PdfAnnotations {
     /** Only what changes is given. */
     onChange: (annotation: PdfAnnotation, changes: Partial<PdfAnnotationDrawing>) => Promise<unknown>;
     onDelete: (annotation: PdfAnnotation) => Promise<unknown>;
-    onReply?: (annotation: PdfAnnotation, text: string) => Promise<unknown>;
-    onChangeReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply, text: string) => Promise<unknown>;
+    onReply?: (annotation: PdfAnnotation, text: string, mentions: PdfAnnotationMention[]) => Promise<unknown>;
+    onChangeReply?: (
+        annotation: PdfAnnotation,
+        reply: PdfAnnotationReply,
+        text: string,
+        mentions: PdfAnnotationMention[],
+    ) => Promise<unknown>;
     onDeleteReply?: (annotation: PdfAnnotation, reply: PdfAnnotationReply) => Promise<unknown>;
     /** Resolves an annotation, or reopens it. */
     onResolve?: (annotation: PdfAnnotation, isResolved: boolean) => Promise<unknown>;
+    /** Finds who can be mentioned by a part of their name, empty at first. Without it, nobody can. */
+    onFindPeople?: (query: string, signal: AbortSignal) => Promise<PdfAnnotationPerson[]>;
+    /** An annotation to open, as from a link: every new object opens it again. */
+    opened?: { id: string };
     /** Called when the user starts and stops drawing or writing, so that the host can hold back a reload. */
     onEditingChange?: (isEditing: boolean) => void;
 }
