@@ -115,7 +115,8 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                         size="xs"
                         className="h-auto self-start text-start whitespace-normal"
                         aria-disabled={!editor.canMarkPage(currentPage)}
-                        // A double click is one mark.
+                        // A double click is one mark, and so is a key that is held down.
+                        onKeyDown={(event) => event.repeat && event.preventDefault()}
                         onClick={({ detail }) => detail <= 1 && editor.markPage(currentPage)}
                     >
                         {t('pdf.redactPage', { pageNumber: currentPage })}
