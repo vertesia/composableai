@@ -9,6 +9,8 @@ export type {
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,
+    PdfRedactionStatus,
+    PdfRedactions,
 } from './annotations/types';
 export { type PdfWasmUrlResolver, type PdfWorkerUrlResolver, setPdfWasmUrl, setPdfWorkerUrl } from './lazyReactPdf';
 export * from './PdfPageRenderer';

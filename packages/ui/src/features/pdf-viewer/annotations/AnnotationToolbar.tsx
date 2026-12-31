@@ -1,4 +1,4 @@
-import { Button } from '@vertesia/ui/core';
+import { Button, cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import {
     Circle,
@@ -8,8 +8,10 @@ import {
     MoveUpRight,
     Pencil,
     Pentagon,
+    RectangleEllipsis,
     Slash,
     Square,
+    SquareDashed,
     Stamp,
     StickyNote,
     Strikethrough,
@@ -51,7 +53,13 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
             Icon: Stamp,
         },
     ];
-    const active = tools.find(({ type }) => type === tool);
+    const redactionTools: typeof tools = [
+        { type: 'redact-text', label: t('pdf.redactText'), help: t('pdf.redactTextHelp'), Icon: RectangleEllipsis },
+        { type: 'redact-area', label: t('pdf.redactArea'), help: t('pdf.redactAreaHelp'), Icon: SquareDashed },
+    ];
+    const canRedact = annotations?.redactions?.canAdd === true;
+    const groups = [...(annotations?.canAdd ? [tools] : []), ...(canRedact ? [redactionTools] : [])];
+    const active = [...tools, ...redactionTools].find(({ type }) => type === tool);
 
     // The surface that the tool put on the page had the focus, or the button that ends the tool.
     const buttonsRef = useRef<HTMLDivElement>(null);
@@ -66,29 +74,39 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
 
     return (
         <>
-            {annotations?.canAdd && (
+            {groups.length > 0 && (
                 <div
                     ref={buttonsRef}
                     className="col-start-1 row-start-1 flex flex-col items-center gap-1 overflow-y-auto border-e border-border p-1 [scrollbar-width:thin]"
                 >
-                    {tools.map(({ type, label, Icon }) => (
-                        <Button
-                            key={type}
-                            data-tool={type}
-                            variant={tool === type ? 'secondary' : 'ghost'}
-                            size="xs"
-                            className="shrink-0"
-                            title={label}
-                            tooltipPlacement="right"
-                            aria-pressed={tool === type}
-                            // One text at a time: the one that is being written would be lost.
-                            isDisabled={isTextTool(type) && isUnsaved}
-                            // The text that is selected stays selected.
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => editor.toggleTool(type)}
+                    {groups.map((group, index) => (
+                        <div
+                            key={group[0].type}
+                            className={cn(
+                                'flex flex-col items-center gap-1',
+                                index > 0 && 'mt-1 border-t border-border pt-2',
+                            )}
                         >
-                            <Icon />
-                        </Button>
+                            {group.map(({ type, label, Icon }) => (
+                                <Button
+                                    key={type}
+                                    data-tool={type}
+                                    variant={tool === type ? 'secondary' : 'ghost'}
+                                    size="xs"
+                                    className="shrink-0"
+                                    title={label}
+                                    tooltipPlacement="right"
+                                    aria-pressed={tool === type}
+                                    // One text at a time: the one that is being written would be lost.
+                                    isDisabled={isTextTool(type) && isUnsaved}
+                                    // The text that is selected stays selected.
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onClick={() => editor.toggleTool(type)}
+                                >
+                                    <Icon />
+                                </Button>
+                            ))}
+                        </div>
                     ))}
                 </div>
             )}

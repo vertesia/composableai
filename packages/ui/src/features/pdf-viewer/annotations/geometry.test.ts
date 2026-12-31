@@ -2,6 +2,7 @@ import {
     type PdfPageGeometry,
     type PdfPoint,
     type PdfRect,
+    pdfDisplayedSize,
     pdfRectToDisplayed,
     pdfToDisplayed,
 } from '@vertesia/common';
@@ -25,6 +26,7 @@ import {
     strokesOf,
     strokeThrough,
     turnPage,
+    wholePage,
 } from './geometry.js';
 import type { PdfAnnotationShape } from './types.js';
 
@@ -191,6 +193,15 @@ describe('findAt', () => {
     it('finds the smallest of what is there, with a target large enough to click', () => {
         const at = (x: number, y: number) => findAt(items, pdfToDisplayed([x, y], page), page, 24)?.id;
         expect([at(55, 55), at(45, 45), at(100, 100), at(300, 250)]).toEqual(['small', 'small', 'large', undefined]);
+    });
+
+    it('finds the redaction of a whole page at its border only', () => {
+        const all = [{ id: 'page', shape: wholePage(page) }, ...items];
+        const { width, height } = pdfDisplayedSize(page);
+        expect(findAt(all, [width / 2, height - 5], page, 24)?.id).toBe('page');
+        expect(findAt(all, [width - 40, height - 40], page, 24)).toBeUndefined();
+        const inset = { shape: { type: 'redact-area' as const, rect: [20, 20, 280, 380] as PdfRect } };
+        expect(findAt([inset], [150, 200], { crop_box: [0, 0, 300, 400], rotation: 0 }, 24)).toBe(inset);
     });
 
     it('finds a line along it, and not in the box around it', () => {

@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { AnnotationLayer } from './annotations/AnnotationLayer.js';
-import { AnnotationList } from './annotations/AnnotationList.js';
+import { AnnotationPanel } from './annotations/AnnotationPanel.js';
 import { AnnotationListButton, AnnotationToolbar } from './annotations/AnnotationToolbar.js';
 import type { PdfAnnotations } from './annotations/types.js';
 import { useAnnotationEditor } from './annotations/useAnnotationEditor.js';
@@ -413,11 +413,11 @@ export function PdfPageSlider({
                             minSize={isWide ? MIN_LIST_WIDTH : MIN_LIST_HEIGHT}
                             groupResizeBehavior="preserve-pixel-size"
                         >
-                            <AnnotationList
+                            <AnnotationPanel
                                 editor={editor}
                                 onShowPage={showPage}
+                                currentPage={currentPage}
                                 pageCount={read?.pdfUrl === pdfUrl ? read.pageCount : undefined}
-                                className="min-w-0 flex-1"
                             />
                         </ResizablePanel>
                     )}

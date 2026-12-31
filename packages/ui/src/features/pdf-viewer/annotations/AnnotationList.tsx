@@ -1,21 +1,15 @@
-import { Button, cn, DeleteModal, errorMessage, Input, Textarea, useToast } from '@vertesia/ui/core';
+import { Button, cn, DeleteModal, errorMessage, useToast } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, Download, LocateFixed, Move, Pencil, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, Download, LocateFixed, Pencil, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
+import { AnnotationForm } from './AnnotationForm.js';
+import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
-import { MentionTextarea } from './MentionTextarea.js';
-import { hasMentionStart, mentionsIn, textParts } from './mentions.js';
-import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotationReply, PdfAnnotations } from './types.js';
-import {
-    ANNOTATION_COLORS,
-    type AnnotationEditor,
-    DEFAULT_COLORS,
-    showsText,
-    type WrittenText,
-} from './useAnnotationEditor.js';
+import type { PdfAnnotation, PdfAnnotationReply, PdfAnnotations } from './types.js';
+import { type AnnotationEditor, DEFAULT_COLORS, showsText } from './useAnnotationEditor.js';
 
 interface AnnotationListProps {
     editor: AnnotationEditor;
@@ -26,90 +20,12 @@ interface AnnotationListProps {
     className?: string;
 }
 
-/** Next to a name, in digits: the month in letters does not fit in every language. */
-const SHORT_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'short', timeStyle: 'short' };
-
-/** Actions that show when their item is pointed at, has the focus or is selected. Always where there is a touch screen. */
-const actionsClass = (isShown: boolean) =>
-    cn(
-        'flex shrink-0 items-center',
-        !isShown && 'opacity-0 any-pointer-coarse:opacity-100',
-        'group-hover/item:opacity-100 group-focus-within/item:opacity-100',
-    );
-
-/** A text as it was written, with the names that it mentions. */
-function CommentText({ text, mentions }: { text: string; mentions?: PdfAnnotationMention[] }) {
-    return (
-        <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
-            {textParts(text, mentions).map((part, index) =>
-                part.isMention ? (
-                    <span key={index} className="font-medium text-info">
-                        {part.text}
-                    </span>
-                ) : (
-                    part.text
-                ),
-            )}
-        </p>
-    );
-}
-
 /** What is on the screen of an annotation, for the notifications of its comments. Without a mention or a reply it has none. */
 function occurrenceOf({ id, updatedAt, mentions, replies = [] }: PdfAnnotation) {
     if (!mentions?.length && replies.length === 0) return undefined;
     const times = [updatedAt, ...replies.map((reply) => reply.updatedAt ?? reply.createdAt)];
     const latest = Math.max(...times.map((time) => (time ? Date.parse(time) : 0)));
     return { type: 'annotation', id, as_of: new Date(latest).toISOString() };
-}
-
-/** What an annotation is, in the language of the user. */
-function useAnnotationName() {
-    const { t } = useUITranslation();
-    return ({ shape, page }: Pick<PdfAnnotation, 'shape' | 'page'>) => {
-        const names = {
-            highlight: t('pdf.highlight'),
-            underline: t('pdf.underline'),
-            strikeout: t('pdf.strikeout'),
-            square: t('pdf.rectangle'),
-            circle: t('pdf.oval'),
-            line: t('pdf.line'),
-            arrow: t('pdf.arrow'),
-            polyline: t('pdf.connectedLines'),
-            polygon: t('pdf.polygon'),
-            ink: t('pdf.freehand'),
-            text: t('pdf.note'),
-            freetext: t('pdf.textBox'),
-            stamp: t('pdf.stamp'),
-            other: t('pdf.otherAnnotation'),
-        };
-        const type = shape.type === 'other' ? shape.type : toolOf(shape);
-        return `${names[type]} · ${t('pdf.pageNumber', { pageNumber: page })}`;
-    };
-}
-
-/** Who wrote an annotation or a reply, and when. Of an imported one, also who did elsewhere. */
-function Byline({
-    author,
-    time,
-    importedFrom,
-    children,
-}: Pick<PdfAnnotation, 'author' | 'importedFrom'> & { time?: string; children?: ReactNode }) {
-    const { t } = useUITranslation();
-    const { formatDateTime } = useLocaleFormat();
-    return (
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
-            {importedFrom && (
-                <>
-                    <bdi>{importedFrom.author ?? t('pdf.unknownAuthor')}</bdi>
-                    {importedFrom.createdAt && <span>{formatDateTime(importedFrom.createdAt, SHORT_DATE)}</span>}
-                    <span>{t('pdf.importedBy')}</span>
-                </>
-            )}
-            <UserInfo userRef={author} showTitle size="sm" />
-            {time && <span>{formatDateTime(time, SHORT_DATE)}</span>}
-            {children}
-        </div>
-    );
 }
 
 /** Takes the annotations of the document to a file, and those of a file to the document. */
@@ -127,7 +43,7 @@ function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
     const inputRef = useRef<HTMLInputElement>(null);
     const [isBusy, setIsBusy] = useState(false);
     const canImport = onImport !== undefined && canAdd;
-    const canExport = onExport !== undefined && items.some(({ isDraft }) => !isDraft);
+    const canExport = onExport !== undefined && items.some(({ isDraft, redaction }) => !isDraft && !redaction);
     if (!canImport && !canExport) return null;
     const importLabel = addsDrafts ? t('pdf.importNotAsDrafts') : t('pdf.importAnnotations');
     const run = async (action: () => Promise<unknown>, failure: string) => {
@@ -208,7 +124,7 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
     const [toDelete, setToDelete] = useState<{ annotation: PdfAnnotation; reply?: PdfAnnotationReply }>();
     const idToDelete = toDelete && (toDelete.reply ?? toDelete.annotation).id;
     const deletedId = useRef<string>(undefined);
-    const items = [...editor.shown].sort((a, b) => a.page - b.page);
+    const items = editor.shown.filter((item) => !item.redaction).sort((a, b) => a.page - b.page);
     const resolvedCount = annotations?.items.filter(({ isResolved }) => isResolved).length ?? 0;
     const earlier = items.filter(({ isOnEarlierFile }) => isOnEarlierFile);
     const current = items.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
@@ -445,7 +361,7 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                             aria-label={label(t('pdf.editAnnotation'))}
                             // One text at a time: another one that is being written would be lost.
                             isDisabled={editor.isUnsaved && !isEdited}
-                            onClick={() => editor.startEdit(id)}
+                            onClick={() => editor.startEdit(annotation)}
                         >
                             <Pencil />
                         </Button>
@@ -660,220 +576,5 @@ function ReplyItem({ editor, annotation, reply, label, onDelete }: ReplyItemProp
                 <CommentText text={text} mentions={mentions} />
             )}
         </li>
-    );
-}
-
-interface AnnotationFormProps {
-    /** None for a reply, which has no color. */
-    shape?: PdfAnnotation['shape'];
-    /** Shown in the field while it is empty. */
-    label: string;
-    text: string;
-    mentions?: PdfAnnotationMention[];
-    isRequired: boolean;
-    color?: string;
-    maxLength?: number;
-    onFindPeople?: PdfAnnotations['onFindPeople'];
-    /** Told whether it has something to save, and that it has not once it closes. */
-    onUnsavedChange: (isUnsaved: boolean) => void;
-    onSave: (changes: WrittenText) => Promise<unknown>;
-    onCancel: () => void;
-    /** Starts to draw the annotation at another place, for those that are on a page. */
-    onChangePlace?: () => void;
-    placeLabel?: string;
-    placeRef?: RefObject<HTMLButtonElement | null>;
-}
-
-/** The field of the text in the form. */
-const FIELD = '[data-field]';
-
-function AnnotationForm({
-    shape,
-    label,
-    text: savedText,
-    mentions: savedMentions = [],
-    isRequired,
-    color: savedColor,
-    maxLength,
-    onFindPeople,
-    onUnsavedChange,
-    onSave,
-    onCancel,
-    onChangePlace,
-    placeLabel,
-    placeRef,
-}: AnnotationFormProps) {
-    const { t } = useUITranslation();
-    const [text, setText] = useState(savedText);
-    /** Those that were chosen, also when their name is not in the text any more. */
-    const [mentions, setMentions] = useState(savedMentions);
-    const [color, setColor] = useState(savedColor);
-    const [isSaving, setIsSaving] = useState(false);
-    /** What the user started from: someone else can save another text or color meanwhile. */
-    const [opened] = useState({ text: savedText, color: savedColor, mentions: savedMentions });
-    const isChanged = !isSaving && (savedText !== opened.text || savedColor !== opened.color);
-    /** Who is told: a person can be chosen for a name that was there before. */
-    const usersOf = (written: string, chosen: readonly PdfAnnotationMention[] = []) =>
-        mentionsIn(written, chosen)
-            .map(({ user }) => user)
-            .join();
-    const hasChanges =
-        text !== opened.text ||
-        color !== opened.color ||
-        usersOf(text, mentions) !== usersOf(opened.text, opened.mentions);
-    const isUnsaved = isSaving || hasChanges;
-    useLayoutEffect(() => {
-        onUnsavedChange(isUnsaved);
-        return () => onUnsavedChange(false);
-    }, [isUnsaved, onUnsavedChange]);
-    const formRef = useRef<HTMLFormElement>(null);
-    const name = useId();
-    const stamps = [
-        t('pdf.stampApproved'),
-        t('pdf.stampRejected'),
-        t('pdf.stampReviewed'),
-        t('pdf.stampDraft'),
-        t('pdf.stampConfidential'),
-    ];
-    const colorNames: Record<keyof typeof ANNOTATION_COLORS, string> = {
-        yellow: t('pdf.yellow'),
-        green: t('pdf.green'),
-        blue: t('pdf.blue'),
-        red: t('pdf.red'),
-    };
-
-    useEffect(() => {
-        const field = formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(FIELD);
-        field?.focus();
-        field?.setSelectionRange(field.value.length, field.value.length);
-        formRef.current?.scrollIntoView({ block: 'nearest' });
-    }, []);
-
-    // The button that saves was off meanwhile, and lost the focus. The form is still here when it was not saved.
-    useEffect(() => {
-        if (!isSaving && isFocusLost()) formRef.current?.querySelector<HTMLElement>(FIELD)?.focus();
-    }, [isSaving]);
-
-    const isStamp = shape?.type === 'stamp';
-    const isMissing = isRequired && !text.trim();
-    // What is typed while it is saved would not be.
-    const field = {
-        dir: 'auto',
-        value: text,
-        maxLength,
-        readOnly: isSaving,
-        'aria-label': label,
-        'aria-required': isRequired || undefined,
-        placeholder: label,
-    };
-    return (
-        <form
-            ref={formRef}
-            // Escape cancels; the layer around the viewer stays open.
-            data-handles-escape
-            className="flex flex-col gap-2"
-            onKeyDown={(event) => {
-                // One that ends a composition is not for the form.
-                if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
-                event.preventDefault();
-                if (!isSaving) onCancel();
-            }}
-            onSubmit={async (event) => {
-                event.preventDefault();
-                if (isSaving || isMissing) return;
-                setIsSaving(true);
-                await onSave({ text: text.trim(), color, mentions: mentionsIn(text, mentions) });
-                setIsSaving(false);
-            }}
-        >
-            {isChanged && (
-                <div role="alert">
-                    <p className="text-attention">{t('pdf.changedMeanwhile')}</p>
-                    <p dir="auto" className="whitespace-pre-wrap wrap-break-word">
-                        {savedText}
-                    </p>
-                </div>
-            )}
-            {isStamp ? (
-                <Input {...field} data-field clearable={false} onChange={setText} />
-            ) : onFindPeople ? (
-                <MentionTextarea
-                    {...field}
-                    data-field
-                    rows={2}
-                    onValueChange={setText}
-                    mentions={mentions}
-                    onMention={(mention) =>
-                        setMentions((current) => [...current.filter(({ user }) => user !== mention.user), mention])
-                    }
-                    onFindPeople={onFindPeople}
-                />
-            ) : (
-                <Textarea {...field} data-field rows={2} onChange={(event) => setText(event.target.value)} />
-            )}
-            {isStamp && onFindPeople && hasMentionStart(text) && (
-                <p role="status" className="text-sm text-muted">
-                    {t('pdf.stampMention')}
-                </p>
-            )}
-            {isStamp && (
-                <fieldset className="flex flex-wrap gap-1" disabled={isSaving}>
-                    <legend className="sr-only">{t('pdf.commonStamps')}</legend>
-                    {stamps.map((stamp) => (
-                        <Button key={stamp} variant="outline" size="xs" onClick={() => setText(stamp)}>
-                            {stamp}
-                        </Button>
-                    ))}
-                </fieldset>
-            )}
-            <div className="flex flex-wrap items-center gap-1">
-                {shape && (
-                    <fieldset className="flex gap-1" disabled={isSaving}>
-                        <legend className="sr-only">{t('pdf.color')}</legend>
-                        {(Object.keys(ANNOTATION_COLORS) as (keyof typeof ANNOTATION_COLORS)[]).map((key) => (
-                            <label key={key} title={colorNames[key]} className="cursor-pointer">
-                                <input
-                                    type="radio"
-                                    name={name}
-                                    className="peer sr-only"
-                                    aria-label={colorNames[key]}
-                                    checked={color === ANNOTATION_COLORS[key]}
-                                    onChange={() => setColor(ANNOTATION_COLORS[key])}
-                                />
-                                <span
-                                    className="block size-6 rounded-full border border-border peer-checked:ring-2 peer-checked:ring-info peer-checked:ring-offset-1 peer-checked:ring-offset-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
-                                    style={{ backgroundColor: ANNOTATION_COLORS[key] }}
-                                />
-                            </label>
-                        ))}
-                    </fieldset>
-                )}
-                {onChangePlace && (
-                    <Button
-                        ref={placeRef}
-                        variant="ghost"
-                        size="xs"
-                        title={t('pdf.changePlace')}
-                        aria-label={placeLabel}
-                        isDisabled={isSaving}
-                        onClick={() => {
-                            // What is written stays.
-                            if (!hasChanges) onCancel();
-                            onChangePlace();
-                        }}
-                    >
-                        <Move />
-                    </Button>
-                )}
-                <div className="ms-auto flex gap-1">
-                    <Button variant="outline" size="xs" isDisabled={isSaving} onClick={onCancel}>
-                        {t('modal.cancel')}
-                    </Button>
-                    <Button type="submit" size="xs" isDisabled={isSaving || isMissing}>
-                        {t('modal.save')}
-                    </Button>
-                </div>
-            </div>
-        </form>
     );
 }

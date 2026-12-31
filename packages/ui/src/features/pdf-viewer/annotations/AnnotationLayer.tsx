@@ -86,18 +86,18 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
     const turned = useMemo(() => turnPage(geometry, rotation), [geometry, rotation]);
     const { width, height } = pdfDisplayedSize(turned);
     const unit = width / pageWidth;
-    const { pages, geometries, toReveal, tool, anchor, sketch, selectedId } = editor;
+    const { pages, setGeometry, toReveal, tool, anchor, sketch, selectedId } = editor;
 
     useEffect(() => {
         const element = layerRef.current;
         const shown = pages.current;
         if (!element) return;
         shown.set(pageNumber, { element, geometry, turned, rotation });
-        geometries.current.set(pageNumber, geometry);
+        setGeometry(pageNumber, geometry);
         return () => {
             shown.delete(pageNumber);
         };
-    }, [pages, geometries, pageNumber, geometry, turned, rotation]);
+    }, [pages, setGeometry, pageNumber, geometry, turned, rotation]);
 
     const drawn = editor.drawn.filter(({ page }) => page === pageNumber);
     const unsaved = [...editor.saving, ...(editor.draft ? [editor.draft] : [])].filter(
@@ -168,13 +168,30 @@ const pathOf = (...line: Parameters<typeof strokesOf>) =>
         .map((stroke) => `M${stroke.join('L')}`)
         .join('');
 
+/** How a redaction mark looks. What it marks stays readable: it is not removed. */
+const REDACTION_LOOKS = {
+    proposed: { fill: DEFAULT_COLORS['redact-area'], fillOpacity: 0.12, stroke: DEFAULT_COLORS['redact-area'] },
+    accepted: { fill: '#000', fillOpacity: 0.3, stroke: '#000' },
+    rejected: { fill: 'none', stroke: '#6b7280', strokeDasharray: '3 3' },
+} as const;
+
 function Shape({
-    drawing: { shape, color = DEFAULT_COLORS[shape.type], fill, text },
+    drawing: { shape, color = DEFAULT_COLORS[shape.type], fill, text, redaction },
     turned,
 }: {
-    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill'>;
+    drawing: Pick<PdfAnnotationDrawing, 'shape' | 'color' | 'text'> & Pick<PdfAnnotation, 'fill' | 'redaction'>;
     turned: PdfPageGeometry;
 }) {
+    const redactionLook = { ...REDACTION_LOOKS[redaction?.status ?? 'proposed'], strokeWidth: 1.5 };
+    if (shape.type === 'redact-text') {
+        return shape.quads.map((quad) => (
+            <polygon key={quad.join()} points={displayedQuad(quad, turned).join(' ')} {...redactionLook} />
+        ));
+    }
+    if (shape.type === 'redact-area') {
+        const [x0, y0, x1, y1] = pdfRectToDisplayed(shape.rect, turned);
+        return <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} {...redactionLook} />;
+    }
     if (isMark(shape)) {
         const { type, quads } = shape;
         if (type === 'highlight') {
@@ -345,17 +362,31 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
     const { width, height } = pdfDisplayedSize(turned);
     const { shape } = annotation;
     const [dragged, setDragged] = useState<PdfAnnotationShape>();
-    /** `shape` is the last place: a quick drag ends before `dragged` is rendered. */
-    const drag = useRef<{ pointerId: number; from: PdfPoint; handle?: ShapeHandle; shape?: PdfAnnotationShape }>(
-        undefined,
-    );
+    /**
+     * `annotation` is the one that the user took: see `movedOf`. `shape` is the last place: a quick drag ends before
+     * `dragged` is rendered.
+     */
+    const drag = useRef<{
+        pointerId: number;
+        annotation: DrawnAnnotation;
+        from: PdfPoint;
+        handle?: ShapeHandle;
+        shape?: PdfAnnotationShape;
+    }>(undefined);
+    /**
+     * What is moved, which someone else can change before the user lets go. Of a redaction mark, the host refuses a change
+     * that starts from an older one. Another annotation moves as it is now.
+     */
+    const movedOf = (taken: DrawnAnnotation) => (taken.redaction ? taken : annotation);
     const moveTo = (event: PointerEvent): PdfAnnotationShape | undefined => {
         if (!drag.current) return undefined;
-        const { from, handle, shape: last } = drag.current;
+        const { annotation: taken, from, handle, shape: last } = drag.current;
         const to = pointOf(event);
         const isClick = !last && Math.hypot(to[0] - from[0], to[1] - from[1]) <= MAX_CLICK_DISTANCE * unit;
         if (isClick) return undefined;
-        const next = handle ? handle.dragTo(to) : moveShape(shape, [to[0] - from[0], to[1] - from[1]], turned);
+        const next = handle
+            ? handle.dragTo(to)
+            : moveShape(movedOf(taken).shape, [to[0] - from[0], to[1] - from[1]], turned);
         // Too small: the last place that was not.
         if (next) drag.current.shape = next;
         return drag.current.shape;
@@ -377,7 +408,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
             const distanceTo = ({ at }: ShapeHandle) => Math.hypot(at[0] - from[0], at[1] - from[1]);
             // The nearest one: on a flat shape, their targets cover each other.
             const nearest = handle && handles.reduce((a, b) => (distanceTo(b) < distanceTo(a) ? b : a));
-            drag.current = { pointerId: event.pointerId, from, handle: nearest };
+            drag.current = { pointerId: event.pointerId, annotation, from, handle: nearest };
         },
         onPointerMove: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId === event.pointerId) setDragged(moveTo(event));
@@ -385,9 +416,10 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         onPointerUp: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId !== event.pointerId) return;
             const place = moveTo(event);
+            const { annotation: taken } = drag.current;
             drag.current = undefined;
             setDragged(undefined);
-            if (place) void editor.change(annotation, { shape: place });
+            if (place) void editor.change(movedOf(taken), { shape: place });
         },
         onPointerCancel: (event: PointerEvent<SVGElement>) => {
             if (drag.current?.pointerId !== event.pointerId) return;
@@ -424,7 +456,7 @@ function Selection({ editor, annotation, turned, unit, layerRef, outlineRef }: S
         // Also around a dot, which has no length.
         strokeLinecap: 'round' as const,
         // The text inside a rectangle or an oval can still be selected.
-        pointerEvents: isLined(shape) || shape.type === 'square' || shape.type === 'circle' ? 'stroke' : 'all',
+        pointerEvents: isLined(shape) || ['square', 'circle', 'redact-area'].includes(shape.type) ? 'stroke' : 'all',
     };
     return (
         <svg

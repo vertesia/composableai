@@ -29,10 +29,10 @@ const STROKE_TOLERANCE = 0.25;
 export type TwoPointTool = Exclude<PdfAnnotationTool, MarkTool | 'text' | SketchTool>;
 
 /** What marks text that the user selects. */
-export type MarkTool = 'highlight' | 'underline' | 'strikeout';
+export type MarkTool = 'highlight' | 'underline' | 'strikeout' | 'redact-text';
 
 export const isMarkTool = (tool: PdfAnnotationTool | 'other' | undefined): tool is MarkTool =>
-    tool === 'highlight' || tool === 'underline' || tool === 'strikeout';
+    tool === 'highlight' || tool === 'underline' || tool === 'strikeout' || tool === 'redact-text';
 
 /** What a user draws in as many steps as they want: point after point, or stroke after stroke. */
 export type SketchTool = 'polygon' | 'polyline' | 'ink';
@@ -43,6 +43,18 @@ export const isSketchTool = (tool: PdfAnnotationTool | undefined): tool is Sketc
 /** A stamp is placed with one click. To change its place is also how to change its size without dragging. */
 export const twoPointToolOf = (tool: PdfAnnotationTool | undefined, isMoving: boolean): TwoPointTool | undefined =>
     isMarkTool(tool) || tool === 'text' || isSketchTool(tool) || (tool === 'stamp' && !isMoving) ? undefined : tool;
+
+/** What marks something to redact, which is not an annotation: it has its own rights and its own list. */
+export type RedactionTool = 'redact-text' | 'redact-area';
+
+export const isRedactionTool = (tool: PdfAnnotationTool | 'other' | undefined): tool is RedactionTool =>
+    tool === 'redact-text' || tool === 'redact-area';
+
+/** All of a page. */
+export const wholePage = (page: PdfPageGeometry): PdfAnnotationShape => {
+    const { width, height } = pdfDisplayedSize(page);
+    return { type: 'redact-area', rect: displayedRectToPdf([0, 0, width, height], page).map(round) as PdfRect };
+};
 
 /** What draws a shape. */
 export const toolOf = (shape: PdfAnnotationShape): PdfAnnotationTool =>
@@ -466,6 +478,13 @@ export function findAt<T extends { shape: PdfAnnotationShape }>(
                     // Not the corners around it. One point more, for the outer half of its line.
                     const [rx, ry] = [(x1 - x0) / 2 + marginX + 1, (y1 - y0) / 2 + marginY + 1];
                     return Math.hypot((x - (x0 + x1) / 2) / rx, (y - (y0 + y1) / 2) / ry) <= 1;
+                }
+                // One that covers its page would take each click on it: only its border does.
+                // A point less, for what is rounded.
+                const { width, height } = pdfDisplayedSize(page);
+                const isPage = x0 <= 1 && y0 <= 1 && x1 >= width - 1 && y1 >= height - 1;
+                if (shape.type === 'redact-area' && isPage && Math.min(x - x0, x1 - x, y - y0, y1 - y) > minSide / 2) {
+                    return false;
                 }
                 return x >= x0 - marginX && x <= x1 + marginX && y >= y0 - marginY && y <= y1 + marginY;
             })
