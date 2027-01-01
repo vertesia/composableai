@@ -1097,6 +1097,7 @@ describe('the annotations of a PDF', () => {
         await press(user, 'Edit the reply 2');
         await user.keyboard(' a lot');
         show({ ...annotations, items: talked() });
+        await press(user, 'Edit the reply 2');
         await user.click(tool('Save'));
         expect(await screen.findByText(/This draft was published meanwhile/)).toBeTruthy();
         expect(onChangeReply).not.toHaveBeenCalled();

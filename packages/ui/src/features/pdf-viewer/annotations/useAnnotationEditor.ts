@@ -650,6 +650,8 @@ export function useAnnotationEditor(
         endEdit,
         /** Starts to write a reply, or to edit one. */
         startReply(annotationId: string, reply?: PdfAnnotationReply) {
+            // Its form is open already, and knows whether the reply was a draft then.
+            if (reply && writtenReply?.reply?.id === reply.id) return;
             startWriting();
             keep(annotationId);
             setWrittenReply({ annotationId, reply });
