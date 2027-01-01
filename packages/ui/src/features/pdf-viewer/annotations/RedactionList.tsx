@@ -178,6 +178,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
             {redactions?.onDecide && <AcceptMust editor={editor} marks={foundAndShown} listRef={listRef} />}
             {redactions?.renderAssistant && (
                 <AskSimilar
+                    listRef={listRef}
                     editor={editor}
                     marks={allMarks}
                     onAsk={(text) => {
@@ -256,11 +257,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     render={redactions.renderAssistant}
                     view={{ page: currentPage, selected: allMarks.find(({ id }) => id === editor.selectedId), request }}
                     isOpen={isAssistantOpen}
-                    onOpenChange={(isOpen) => {
-                        setIsAssistantOpen(isOpen);
-                        // It was sent: the conversation would get it again.
-                        if (!isOpen) setRequest(undefined);
-                    }}
+                    onOpenChange={setIsAssistantOpen}
                 />
             )}
             {list}
@@ -275,10 +272,15 @@ interface AssistantProps {
     onOpenChange: (isOpen: boolean) => void;
 }
 
-/** The conversation with an agent, above the marks that both work on. */
+/**
+ * The conversation with an agent, above the marks that both work on. Once it was open it stays, hidden: it tells when the
+ * agent changed the marks, and keeps what the user is writing.
+ */
 function Assistant({ render, view, isOpen, onOpenChange }: AssistantProps) {
     const { t } = useUITranslation();
     const id = useId();
+    const [wasOpen, setWasOpen] = useState(isOpen);
+    if (isOpen && !wasOpen) setWasOpen(true);
     const Chevron = isOpen ? ChevronDown : ChevronRight;
     return (
         <div className={cn('flex shrink-0 flex-col border-b border-border', isOpen && 'h-1/2 min-h-72')}>
@@ -287,15 +289,19 @@ function Assistant({ render, view, isOpen, onOpenChange }: AssistantProps) {
                 size="sm"
                 className="m-1 h-auto shrink-0 justify-start text-start whitespace-normal"
                 aria-expanded={isOpen}
-                aria-controls={isOpen ? id : undefined}
+                aria-controls={wasOpen ? id : undefined}
                 onClick={() => onOpenChange(!isOpen)}
             >
                 <Chevron />
                 <Bot />
                 {t('pdf.redactWithAgent')}
             </Button>
-            {isOpen && (
-                <section id={id} aria-label={t('pdf.redactWithAgent')} className="min-h-0 flex-1 overflow-hidden">
+            {wasOpen && (
+                <section
+                    id={id}
+                    aria-label={t('pdf.redactWithAgent')}
+                    className={cn('min-h-0 flex-1 overflow-hidden', !isOpen && 'hidden')}
+                >
                     {render(view)}
                 </section>
             )}
@@ -310,10 +316,12 @@ interface AskSimilarProps {
     editor: AnnotationEditor;
     marks: PdfAnnotation[];
     onAsk: (text: string) => void;
+    /** Gets the focus once the button is gone. */
+    listRef: RefObject<HTMLElement | null>;
 }
 
 /** Once the user rejected what a search found, offers to let the agent look for the rest of that kind. */
-function AskSimilar({ editor, marks, onAsk }: AskSimilarProps) {
+function AskSimilar({ editor, marks, onAsk, listRef }: AskSimilarProps) {
     const { t } = useUITranslation();
     const nameOf = useFoundName();
     const rejected = marks.filter(
@@ -336,6 +344,7 @@ function AskSimilar({ editor, marks, onAsk }: AskSimilarProps) {
             onClick={() => {
                 onAsk(t('pdf.similarRequest', { names: [...names].slice(0, NAMES_ASKED).join(', ') }));
                 editor.forgetRejected();
+                listRef.current?.focus();
             }}
         >
             <Bot />

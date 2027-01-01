@@ -2159,7 +2159,11 @@ describe('the annotations of a PDF', () => {
                 await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
                 chat.getByText('Page 1, mark m1, request none');
                 await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
-                expect(screen.queryByText(/request none/)).toBeNull();
+                // Hidden, and still there: it has what the user writes, and hears what the agent changes.
+                expect(screen.queryByRole('region', { name: 'Redact with an agent' })?.className ?? 'hidden').toMatch(
+                    /hidden/,
+                );
+                screen.getByText('Page 1, mark m1, request none');
             });
 
             it('asks it to withdraw what is like the marks that the user rejected', async () => {
@@ -2178,6 +2182,7 @@ describe('the annotations of a PDF', () => {
                 await user.click(list.getByRole('button', ask));
                 screen.getByText(/request I rejected these marks: “Acme”\. Withdraw the other marks/);
                 expect(list.queryByRole('button', ask)).toBeNull();
+                expect(document.activeElement).not.toBe(document.body);
             });
 
             it('shows what it withdrew and why, and lets the user propose it again', async () => {
