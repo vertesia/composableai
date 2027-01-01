@@ -129,3 +129,28 @@ it('has no PDF of an Office document for a reader who may not have its file', as
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     expect(screen.queryByText('In its place')).toBeNull();
 });
+
+it.each([
+    [{ text: 'Good morning' }, ['Transcript', 'Text']],
+    [undefined, ['Text']],
+])('opens a video on its words for a reader who may not have its file', async (transcript, views) => {
+    const object = {
+        id: 'd3',
+        name: 'Meeting',
+        status: ContentObjectStatus.completed,
+        properties: {},
+        metadata: { type: 'video' },
+        content: { type: 'video/mp4', source: 'gs://bucket/meeting.mp4' },
+        text: 'Good morning',
+        transcript,
+    } as unknown as ContentObject;
+    renderWithProviders(
+        <ToastProvider>
+            <ContentOverview object={object} showProperties={false} renderFile={() => 'In its place'} />
+        </ToastProvider>,
+    );
+    const options = await screen.findAllByRole('radio');
+    expect(options.map(({ textContent }) => textContent)).toEqual(views);
+    expect(options[0].getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByText('In its place')).toBeNull();
+});

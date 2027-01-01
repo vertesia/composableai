@@ -661,7 +661,8 @@ function DataPanelContent({
     const { t } = useUITranslation();
     const { crossProject, resolveUrl } = access;
     const isImage = object?.metadata?.type === ContentNature.Image;
-    const isVideo = object?.metadata?.type === ContentNature.Video;
+    // A video or a sound is nothing without its file.
+    const isVideo = object?.metadata?.type === ContentNature.Video && !renderFile;
     // The proportions of an image or a video, known before it loads: its view has its final height at once, so
     // what follows does not move when it arrives. 16:9 when the dimensions are not known.
     const dimensions = (object?.metadata as { dimensions?: { width?: number; height?: number } } | undefined)
@@ -669,13 +670,14 @@ function DataPanelContent({
     const mediaAspectRatio =
         dimensions?.width && dimensions.height ? `${dimensions.width} / ${dimensions.height}` : '16 / 9';
     const isMediaSized = isImage || isVideo;
-    const isAudio = object?.metadata?.type === ContentNature.Audio;
+    const isAudio = object?.metadata?.type === ContentNature.Audio && !renderFile;
     const isPdf = object?.content?.type === 'application/pdf';
     const isPreviewableAsPdfDoc = object?.content?.type ? isPreviewableAsPdf(object.content.type) : false;
     /** An Office document is shown as a PDF made from its file, which the host may keep from the reader. */
     const isShownAsOfficePdf = isPreviewableAsPdfDoc && !renderFile;
     const isCreatedOrProcessing = isCreatedOrProcessingStatus(object?.status);
-    const hasTranscript = !!(object.transcript && (isVideo || isAudio));
+    const isRecording = [ContentNature.Video, ContentNature.Audio].some((nature) => nature === object.metadata?.type);
+    const hasTranscript = !!object.transcript && isRecording;
 
     // Check if PDF rendition exists for Office documents
     const metadata = object.metadata as DocumentMetadata;
@@ -704,12 +706,14 @@ function DataPanelContent({
         if (isVideo) return PanelView.Video;
         if (isAudio) return PanelView.Audio;
         if (isImage) return PanelView.Image;
-        return PanelView.Text;
+        return hasTranscript && renderFile ? PanelView.Transcript : PanelView.Text;
     };
 
     const groundedAvailable = useGroundedExtractionAvailable(object.id, !crossProject);
-    const [currentPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
-    const isAudioShown = isAudio && currentPanel === PanelView.Audio && !renderFile;
+    const [chosenPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
+    const isGone = (chosenPanel === PanelView.Video && !isVideo) || (chosenPanel === PanelView.Audio && !isAudio);
+    const currentPanel = isGone ? (hasTranscript ? PanelView.Transcript : PanelView.Text) : chosenPanel;
+    const isAudioShown = isAudio && currentPanel === PanelView.Audio;
     const [hasVisitedPdfPanel, setHasVisitedPdfPanel] = useState(currentPanel === PanelView.Pdf);
     // The media views shown so far: they stay mounted (hidden) when another view is chosen.
     const [visitedViews, setVisitedViews] = useState<ReadonlySet<PanelView>>(() => new Set([currentPanel]));
@@ -1028,7 +1032,7 @@ function DataPanelContent({
                         )}
                     </div>
                 )}
-                {isVideo && !renderFile && visitedViews.has(PanelView.Video) && (
+                {isVideo && visitedViews.has(PanelView.Video) && (
                     // Its loader fills the same box as the video.
                     <div
                         ref={videoViewRef}
@@ -1039,7 +1043,7 @@ function DataPanelContent({
                         <VideoPanel object={object} className="size-full" />
                     </div>
                 )}
-                {isAudio && !renderFile && visitedViews.has(PanelView.Audio) && (
+                {isAudio && visitedViews.has(PanelView.Audio) && (
                     <div ref={audioViewRef} className={getPanelVisibility(currentPanel === PanelView.Audio)}>
                         <AudioPanel object={object} />
                     </div>
