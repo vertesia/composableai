@@ -153,18 +153,6 @@ export function SimplePdfViewer({
                     : 'relative h-full flex flex-col'
             }
         >
-            {isFullscreen && (
-                <div className="flex h-9 items-center justify-end shrink-0 bg-sidebar px-2 border-b border-sidebar-border">
-                    <Button
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => setIsFullscreen(false)}
-                        title={t('pdf.closeFullscreen')}
-                    >
-                        <X className="size-4" />
-                    </Button>
-                </div>
-            )}
             <PdfPageSlider
                 pdfUrl={pdfUrl}
                 pdfUrlLoading={pdfUrlLoading}
@@ -191,6 +179,18 @@ export function SimplePdfViewer({
                             onClick={() => setIsFullscreen(true)}
                         >
                             <Maximize2 className="size-4" />
+                        </Button>
+                    )
+                }
+                headerEnd={
+                    isFullscreen && (
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => setIsFullscreen(false)}
+                            title={t('pdf.closeFullscreen')}
+                        >
+                            <X className="size-4" />
                         </Button>
                     )
                 }

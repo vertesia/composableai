@@ -19,6 +19,7 @@ import {
     useState,
 } from 'react';
 import type { PdfViewRotation } from '../pageLayout.js';
+import { AnnotationHoverCard } from './AnnotationHoverCard.js';
 import {
     clampPoint,
     clientToDisplayed,
@@ -143,6 +144,15 @@ export function AnnotationLayer({ editor, pageNumber, geometry, rotation, pageWi
                     unit={unit}
                     layerRef={layerRef}
                     outlineRef={selectedRef}
+                />
+            )}
+            {!tool && (
+                <AnnotationHoverCard
+                    // Closed by a zoom or a turn, which move what it is about.
+                    key={`card-${rotation}-${pageWidth}`}
+                    editor={editor}
+                    pageNumber={pageNumber}
+                    layerRef={layerRef}
                 />
             )}
             {tool && (

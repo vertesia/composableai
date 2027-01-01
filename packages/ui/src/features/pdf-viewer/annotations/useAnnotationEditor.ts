@@ -166,7 +166,8 @@ export function useAnnotationEditor(
     const [writtenReply, setWrittenReply] = useState<WrittenReply>();
     /** Whether the open form has something that is not saved: no other one can replace it then. */
     const [isUnsaved, setIsUnsaved] = useState(false);
-    const [isListWanted, setIsListOpen] = useState(false);
+    // Who asked for the annotations wants to read them: the list opens with them.
+    const [isListWanted, setIsListOpen] = useState(annotations?.visibility?.isShown ?? false);
     const isShown = annotations?.visibility?.isShown ?? true;
     const isListOpen = isShown && isListWanted;
     const [showsResolved, setShowsResolved] = useState(false);
@@ -602,12 +603,22 @@ export function useAnnotationEditor(
         setSelectedId(annotation.id);
     };
 
+    /** What is drawn at a point of the window. */
+    const annotationAt = (page: number, x: number, y: number) => {
+        const shown = pages.current.get(page);
+        if (!shown) return undefined;
+        const onPage = drawn.filter((item) => item.page === page);
+        return findAt(onPage, clientToDisplayed(shown, x, y), shown.turned, MIN_TARGET * unitOf(shown));
+    };
+
     return {
         annotations,
+        annotationAt,
         /** Whether the annotations are on the pages, with their tools. */
         isShown,
         show(isWanted: boolean) {
-            if (!isWanted) {
+            if (isWanted) setIsListOpen(true);
+            else {
                 finish();
                 clearTimeout(listTimer.current);
             }
@@ -777,13 +788,10 @@ export function useAnnotationEditor(
         },
         /** A click on a page. The other tools cover the page and get their clicks themselves. */
         clickPage(page: number, x: number, y: number, clickCount: number) {
-            const shown = pages.current.get(page);
-            if (!shown || !isShown) return;
+            if (!pages.current.has(page) || !isShown) return;
             if (isMarkTool(tool) && !selectedRange()) addPoint(page, x, y);
             if (tool) return;
-            const { turned } = shown;
-            const onPage = drawn.filter((item) => item.page === page);
-            const hit = findAt(onPage, clientToDisplayed(shown, x, y), turned, MIN_TARGET * unitOf(shown));
+            const hit = annotationAt(page, x, y);
             setSelectedId(hit?.id);
             if (hit && !(isWriting && isUnsaved)) listOf(hit);
             clearTimeout(listTimer.current);

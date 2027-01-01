@@ -1239,6 +1239,8 @@
     "pdf.reply": "Antworten",
     "pdf.replyAdded": "Antwort hinzugefügt",
     "pdf.replyChanged": "Antwort geändert",
+    "pdf.replyCount_one": "{{count}} Antwort",
+    "pdf.replyCount_other": "{{count}} Antworten",
     "pdf.replyDeleted": "Antwort gelöscht",
     "pdf.replyNotSaved": "Die Antwort wurde nicht gespeichert",
     "pdf.writeReply": "Antwort schreiben",

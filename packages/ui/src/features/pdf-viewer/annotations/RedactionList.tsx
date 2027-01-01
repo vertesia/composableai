@@ -457,12 +457,24 @@ function AcceptMust({ editor, marks, listRef }: AcceptMustProps) {
 }
 
 /** What found a mark, in the language of the user. */
-function useFoundName() {
+export function useFoundName() {
     const patterns = usePatternNames();
     return ({ redaction }: PdfAnnotation) => {
         const { term, pattern } = redaction?.foundBy ?? {};
         return term ?? (pattern && patterns[pattern]);
     };
+}
+
+/** What was decided about a mark. */
+export function RedactionStatus({ status }: { status: PdfRedactionStatus }) {
+    const { t } = useUITranslation();
+    const { text, className } = {
+        proposed: { text: t('pdf.toDecide'), className: 'text-attention' },
+        accepted: { text: t('pdf.accepted'), className: 'text-success' },
+        rejected: { text: t('pdf.rejected'), className: 'text-muted' },
+        withdrawn: { text: t('pdf.withdrawn'), className: 'text-muted' },
+    }[status];
+    return <span className={className}>{text}</span>;
 }
 
 /** Says that someone has to weigh it, for a mark of a model. */
@@ -624,12 +636,6 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
     };
     // What is being written on it could not be saved once it is decided.
     const isHeldBack = isDeciding || isEdited || editor.isMoving;
-    const statuses = {
-        proposed: { text: t('pdf.toDecide'), className: 'text-attention' },
-        accepted: { text: t('pdf.accepted'), className: 'text-success' },
-        rejected: { text: t('pdf.rejected'), className: 'text-muted' },
-        withdrawn: { text: t('pdf.withdrawn'), className: 'text-muted' },
-    };
     const isWithdrawn = status === 'withdrawn';
     const undo = isWithdrawn ? t('pdf.proposeAgain') : t('pdf.takeBack');
     const decisions: { status: Exclude<PdfRedactionStatus, 'withdrawn'>; text: string; Icon: typeof Check }[] =
@@ -747,7 +753,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
                 </>
             )}
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
-                <span className={statuses[status].className}>{statuses[status].text}</span>
+                <RedactionStatus status={status} />
                 {redaction?.decidedBy && <UserInfo userRef={redaction.decidedBy} showTitle size="sm" />}
                 {redaction?.decidedAt && <span>{formatDateTime(redaction.decidedAt, SHORT_DATE)}</span>}
             </div>
