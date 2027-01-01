@@ -1253,6 +1253,16 @@ describe('the annotations of a PDF', () => {
             expect(names(list)).toEqual([]);
         });
 
+        it('keeps what was being changed when the filter did', async () => {
+            const { user, annotations, show } = setup();
+            const list = await openList(user);
+            await edit(user, list);
+            await user.type(field(), 'nothing');
+            show({ ...annotations, items: [{ ...items[0], text: 'Done' }, ...items.slice(1)] });
+            await user.click(within(list).getByRole('button', { name: 'Cancel' }));
+            expect(names(list)).toEqual(['Rectangle · Page 2']);
+        });
+
         it('shows the annotation of a link that the filter leaves out', async () => {
             const { user, annotations, show } = setup();
             const list = await openList(user);
@@ -1539,6 +1549,30 @@ describe('the annotations of a PDF', () => {
             expect(drawn()).toBe(all);
             await user.click(within(list).getByRole('button', { name: 'Accept all that must go (1)' }));
             expect(onDecide).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'f1' })], 'accepted');
+        });
+
+        it('keeps a mark that is added in sight, and accepts none that the status leaves out', async () => {
+            const must: PdfAnnotation = {
+                ...marks[0],
+                id: 'f1',
+                reason: undefined,
+                redaction: { status: 'proposed', canDecide: true, foundBy: { term: 'Zoe', level: 'must' } },
+            };
+            const given = [...items, ...marks, must];
+            const { user, annotations, show } = setupMarks({ items: given, onCreate: vi.fn(async () => 'new') });
+            await user.click(tool('7 annotations'));
+            await user.click(tool('Redaction'));
+            const list = marksList();
+            const names = () => within(list).queryAllByRole('button', { name: /^(Area|Text) to redact · Page/ });
+            await user.type(screen.getByRole('searchbox', { name: 'Find a reason or a word' }), 'zoe');
+            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            show({ ...annotations, items: [...given, { ...marks[0], id: 'new', reason: 'secret', text: undefined }] });
+            expect(names()).toHaveLength(2);
+            await user.type(screen.getByRole('searchbox', { name: 'Find a reason or a word' }), '{Backspace}');
+            expect(names()).toHaveLength(1);
+            await user.click(within(list).getByRole('button', { name: 'Clear filters' }));
+            await user.click(within(list).getByRole('button', { name: /^Accepted/ }));
+            expect(within(list).queryByRole('button', { name: /^Accept all that must go/ })).toBeNull();
         });
 
         it('tells how many pages are left to open, goes to the next one, and gives the log', async () => {

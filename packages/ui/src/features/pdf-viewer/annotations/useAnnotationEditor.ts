@@ -168,6 +168,8 @@ export function useAnnotationEditor(
     /** What the user added or worked on since: it stays in sight, whatever the filter. */
     const [keptIds, setKeptIds] = useState<readonly string[]>([]);
     const keep = (id: string) => setKeptIds((current) => (current.includes(id) ? current : [...current, id]));
+    /** When the user looks for something else. What is being changed would go away once it is saved. */
+    const forgetKept = () => setKeptIds([editedId, writtenId, movingId].filter((id) => id !== undefined));
     /** Whether what the user adds is a draft. */
     const [addsDrafts, setAddsDrafts] = useState(false);
     /** Whether the list shows the redaction marks, or the annotations. */
@@ -591,8 +593,11 @@ export function useAnnotationEditor(
         filter,
         setFilter(next: AnnotationFilter) {
             setFilter(next);
-            setKeptIds([]);
+            forgetKept();
         },
+        /** Whether the user added or changed it since they looked for something else: a list keeps it. */
+        isKept: (id: string) => keptIds.includes(id),
+        forgetKept,
         showsResolved,
         setShowsResolved,
         addsDrafts,

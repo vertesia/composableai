@@ -439,25 +439,38 @@ export function UserName({ userRef, isMe = false }: { userRef: string; isMe?: bo
     // `agent:<account>:<project>:<time>:<who it acts for>`
     const isForSomeone = parts[0] === PrincipalType.Agent && parts.length > 5;
     const [type, ...rest] = isForSomeone ? parts.slice(4) : parts;
-    const isUser = type === PrincipalType.User;
-    const isApiKey = type === PrincipalType.ApiKey;
-    const userResult = useFetchUserInfo(isUser ? rest[0] : '');
-    const apiKeyResult = useFetchApiKeyInfo(isApiKey ? rest[0] : '');
-    // useFetch keeps its last data when its id becomes empty.
-    const { data: user, error: userError } = isUser ? userResult : {};
-    const { data: apiKey, error: apiKeyError } = isApiKey ? apiKeyResult : {};
-    let name = user?.name || user?.email || apiKey?.name;
-    if (!name) {
-        if (type === PrincipalType.ServiceAccount || type === PrincipalType.Agent) {
-            name = `${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`;
-        } else {
-            name = (isUser || isApiKey) && !userError && !apiKeyError ? '…' : t('user.unknownUser');
-        }
+    const toLabel = (name: string) => {
+        if (isForSomeone) return t('user.agentFor', { name });
+        return isMe ? t('user.me', { name }) : name;
+    };
+    switch (type) {
+        case PrincipalType.User:
+            return <FetchedUserName key={rest[0]} userId={rest[0]} toLabel={toLabel} />;
+        case PrincipalType.ApiKey:
+            return <FetchedApiKeyName key={rest[0]} keyId={rest[0]} toLabel={toLabel} />;
+        case PrincipalType.ServiceAccount:
+        case PrincipalType.Agent:
+            return toLabel(`${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`);
+        case 'system':
+            return t('user.systemUser');
+        case 'email':
+            return t('user.agentFor', { name: rest[0] });
+        default:
+            return toLabel(t('user.unknownUser'));
     }
-    if (type === 'system') return t('user.systemUser');
-    if (type === 'email') return t('user.agentFor', { name: rest[0] });
-    if (isForSomeone) return t('user.agentFor', { name });
-    return isMe ? t('user.me', { name }) : name;
+}
+
+/** Apart from the names that need no request, which are also shown where there is no session. */
+function FetchedUserName({ userId, toLabel }: { userId: string; toLabel: (name: string) => string }) {
+    const { t } = useUITranslation();
+    const { data, error } = useFetchUserInfo(userId);
+    return toLabel(data?.name || data?.email || (error ? t('user.unknownUser') : '…'));
+}
+
+function FetchedApiKeyName({ keyId, toLabel }: { keyId: string; toLabel: (name: string) => string }) {
+    const { t } = useUITranslation();
+    const { data, error } = useFetchApiKeyInfo(keyId);
+    return toLabel(data?.name || (error ? t('user.unknownUser') : '…'));
 }
 
 interface UnknownAvatarProps extends InfoProps {

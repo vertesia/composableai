@@ -43,8 +43,8 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const allMarks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
     const isMatch = matcherOf(search);
     const found = allMarks.filter(isMatch);
-    // The one that is chosen on its page, where all of them are, or that is being written on.
-    const isInUse = ({ id }: PdfAnnotation) => id === editor.selectedId || id === editor.editedId;
+    // The one that is chosen on its page, where all of them are, and those that the user added or changed.
+    const isInUse = ({ id }: PdfAnnotation) => id === editor.selectedId || id === editor.editedId || editor.isKept(id);
     const marks = allMarks.filter((mark) => isMatch(mark) || isInUse(mark));
     const countOf = (status: PdfRedactionStatus) => marks.filter((mark) => statusOf(mark) === status).length;
     // The last one of a status can be decided, or deleted.
@@ -152,10 +152,13 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                 />
             )}
             {redactions?.onDownloadLog && <LogButton onDownload={redactions.onDownloadLog} />}
-            {redactions?.onDecide && <AcceptMust editor={editor} marks={found} listRef={listRef} />}
+            {redactions?.onDecide && <AcceptMust editor={editor} marks={found.filter(isShown)} listRef={listRef} />}
             <FilterBar
                 filter={search}
-                onChange={setSearch}
+                onChange={(next) => {
+                    setSearch(next);
+                    editor.forgetKept();
+                }}
                 label={t('pdf.findRedaction')}
                 items={allMarks}
                 count={found.length}

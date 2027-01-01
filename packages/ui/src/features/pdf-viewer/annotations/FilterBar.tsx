@@ -33,8 +33,8 @@ export function FilterBar({ filter, onChange, label, items, count }: FilterBarPr
                 ref={inputRef}
                 type="search"
                 size="xs"
-                // The field has its own button to clear it.
-                className="[&::-webkit-search-cancel-button]:hidden"
+                // The browser has its own button for it, which leaves the focus here, and there is one below.
+                clearable={false}
                 value={filter.text}
                 onChange={(text) => onChange({ ...filter, text })}
                 aria-label={label}

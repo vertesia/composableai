@@ -3,28 +3,32 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/index.js';
 import { UserInfo, UserName } from './UserInfo';
 
-const { retrieveApiKey, retrieveGroup, retrieveUser } = vi.hoisted(() => ({
+const { retrieveApiKey, retrieveGroup, retrieveUser, session } = vi.hoisted(() => ({
+    session: { isMissing: false },
     retrieveApiKey: vi.fn(),
     retrieveGroup: vi.fn(),
     retrieveUser: vi.fn(),
 }));
 
 vi.mock('@vertesia/ui/session', () => ({
-    useUserSession: () => ({
-        client: {
-            apikeys: {
-                retrieve: retrieveApiKey,
-            },
-            iam: {
-                groups: {
-                    retrieve: retrieveGroup,
+    useUserSession: () => {
+        if (session.isMissing) throw new Error('No session');
+        return {
+            client: {
+                apikeys: {
+                    retrieve: retrieveApiKey,
+                },
+                iam: {
+                    groups: {
+                        retrieve: retrieveGroup,
+                    },
+                },
+                users: {
+                    retrieve: retrieveUser,
                 },
             },
-            users: {
-                retrieve: retrieveUser,
-            },
-        },
-    }),
+        };
+    },
 }));
 
 describe('UserInfo', () => {
@@ -155,6 +159,26 @@ describe('UserInfo', () => {
         }
         screen.getByText('System User');
         expect(retrieveUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the names that need no request where there is no session', () => {
+        session.isMissing = true;
+        try {
+            render(
+                <I18nProvider lng="en">
+                    <p>
+                        <UserName userRef="system" />
+                    </p>
+                    <p>
+                        <UserName userRef="email:zoe@example.com" />
+                    </p>
+                </I18nProvider>,
+            );
+            screen.getByText('System User');
+            screen.getByText('Agent (zoe@example.com)');
+        } finally {
+            session.isMissing = false;
+        }
     });
 
     it('says that the user of a name is unknown', async () => {
