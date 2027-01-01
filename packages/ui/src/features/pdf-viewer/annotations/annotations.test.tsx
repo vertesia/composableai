@@ -1896,6 +1896,23 @@ describe('the annotations of a PDF', () => {
             expect(annotations.onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ reason: undefined }));
         });
 
+        it('shows no empty list of annotations where only marks are possible', async () => {
+            const { user, annotations, show } = setupMarks({ items: marks, canAdd: false });
+            await user.click(tool('2 annotations'));
+            expect(marksList()).toBeTruthy();
+            expect(screen.queryByRole('button', { name: 'Annotations', pressed: false })).toBeNull();
+            // Someone else wrote one meanwhile: the list that the user works in stays.
+            show({ ...annotations, items: [...items, ...marks] });
+            expect(screen.getByRole('button', { name: 'Redaction', pressed: true })).toBeTruthy();
+        });
+
+        it('shows the annotations once they are loaded to someone who can add one', async () => {
+            const { user, annotations, show } = setupMarks({ items: marks, canAdd: false });
+            await user.click(tool('2 annotations'));
+            show({ ...annotations, canAdd: true, items: [...items, ...marks] });
+            expect(screen.getByRole('button', { name: 'Annotations', pressed: true })).toBeTruthy();
+        });
+
         it('accepts at once the marks that must go, and leaves those to weigh', async () => {
             const found = (id: string, level: 'must' | 'judgement', status: 'proposed' | 'rejected' = 'proposed') => ({
                 ...marks[0],
@@ -2626,7 +2643,6 @@ describe('the annotations of a PDF', () => {
             expect(screen.queryByRole('button', { name: 'Rectangle' })).toBeNull();
             tool('Mark text to redact');
             await user.click(tool('1 annotation'));
-            await user.click(tool('Redaction'));
             expect(within(marksList()).queryByRole('button', { name: /^Accept:/ })).toBeNull();
         });
     });

@@ -234,6 +234,20 @@ export function useAnnotationEditor(
     const holdsEdit = edited !== undefined && !liveEdit && (isEditHeld || isUnsaved);
     if (holdsEdit !== isEditHeld) setIsEditHeld(holdsEdit);
     const heldEdit = holdsEdit ? edited : undefined;
+    /** Whether nothing else than redaction marks can be there: an empty list of annotations would only be in the way. */
+    const hasOnlyRedactions =
+        annotations?.redactions !== undefined &&
+        !annotations.canAdd &&
+        !annotations.onImport &&
+        !heldEdit &&
+        annotations.items.every(({ redaction }) => redaction);
+    // Someone who works in that list stays there when another user adds an annotation. Those who can add one were only
+    // waiting for the annotations to load.
+    const [hadOnlyRedactions, setHadOnlyRedactions] = useState(hasOnlyRedactions);
+    if (hadOnlyRedactions !== hasOnlyRedactions) {
+        setHadOnlyRedactions(hasOnlyRedactions);
+        if (hadOnlyRedactions && isListOpen && !annotations?.canAdd) setListsRedactions(true);
+    }
     const listed = useMemo(() => {
         const used = [editedId, writtenId, movingId];
         return [...(items ?? []), ...(heldEdit ? [heldEdit] : [])].filter(
@@ -651,7 +665,8 @@ export function useAnnotationEditor(
         setShowsResolved,
         addsDrafts,
         setAddsDrafts,
-        listsRedactions: listsRedactions && annotations?.redactions !== undefined,
+        listsRedactions: hasOnlyRedactions || (listsRedactions && annotations?.redactions !== undefined),
+        hasOnlyRedactions,
         setListsRedactions,
         rejectedIds,
         forgetRejected: () => setRejectedIds([]),

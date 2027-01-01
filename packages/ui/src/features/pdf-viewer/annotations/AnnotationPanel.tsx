@@ -20,7 +20,7 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
     const hasRedactions = editor.annotations?.redactions !== undefined;
     return (
         <div className="flex min-w-0 flex-1 flex-col">
-            {hasRedactions && (
+            {hasRedactions && !editor.hasOnlyRedactions && (
                 <div className="flex flex-wrap gap-1 border-b border-border p-1">
                     {[false, true].map((isRedactions) => (
                         <Button

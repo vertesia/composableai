@@ -19,6 +19,7 @@ import {
 import { Document, Page } from './lazyReactPdf';
 import { PdfTextLayerStyles } from './PdfTextLayerStyles';
 import {
+    A4_ASPECT_RATIO,
     createPageLayout,
     type PdfPageLayout,
     type PdfPageSize,
@@ -457,9 +458,6 @@ export function SharedPdfProvider({ pdfUrl, urlLoading = false, children, onLoad
 export function useSharedPdf() {
     return useContext(SharedPdfContext);
 }
-
-// A4 portrait aspect ratio
-const A4_ASPECT_RATIO = 210 / 297;
 
 interface SimplePdfPageProps {
     pageNumber: number;
