@@ -2,7 +2,7 @@
 
 import type { JSONSchema } from '@llumiverse/common';
 import { z } from 'zod';
-import type { CompositeAppMenuNavItem } from '../apps.js';
+import { COMPOSITE_APP_SIDEBAR_ADMIN_RULE, type CompositeAppMenuNavItem } from '../apps.js';
 import type { PlatformEvent } from '../platform-event.js';
 import type { InCodeProcessDefinition } from '../store/process.js';
 import { SystemRolesSchema } from './apikey.js';
@@ -68,13 +68,15 @@ export const CompositeAppNavItemPermissionsSchema = z
         usersAllowed: z.array(z.string()).meta({ description: 'User IDs who can see this item.' }).optional(),
         rolesAllowed: z
             .array(z.string())
-            .meta({ description: 'SystemRoles values (e.g. "developer", "manager") whose holders can see this item.' })
+            .meta({
+                description: `Role names whose holders can see this item. On sidebar items, "${COMPOSITE_APP_SIDEBAR_ADMIN_RULE}" is one rule requiring both effective permissions. Older "admin" and "account:admin" entries are aliases.`,
+            })
             .optional(),
     })
     .meta({
         id: 'CompositeAppNavItemPermissions',
         description:
-            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Admin users bypass all checks.',
+            'Access control settings for a composite app nav item.\n\nIf any of `groupsAllowed`, `usersAllowed`, or `rolesAllowed` are set, access is granted when the user matches ANY list (OR logic). All empty/absent means visible to everyone. Users with both account:admin and project:admin bypass sidebar visibility checks.',
     });
 
 export const CompositeAppEntrySchema = z
