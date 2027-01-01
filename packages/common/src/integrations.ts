@@ -4,10 +4,6 @@ export type GladiaConfigurationInput = Wire.GladiaConfigurationInput;
 
 export type GladiaConfiguration = Wire.GladiaConfiguration;
 
-export interface GladiaConfigurationWithSecrets extends GladiaConfiguration {
-    api_key: string | null;
-}
-
 export type GithubConfigurationInput = Wire.GithubConfigurationInput;
 
 export type GithubConfiguration = Wire.GithubConfiguration;
