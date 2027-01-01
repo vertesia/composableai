@@ -130,7 +130,48 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
         decidedAt?: string;
         /** Whether the user can accept or reject it, or take the decision back. */
         canDecide?: boolean;
+        /** What a search found there: a word or a name, or what a pattern stands for. */
+        foundBy?: { term?: string; pattern?: PdfRedactionPattern };
     };
+}
+
+export type PdfRedactionPattern = 'email' | 'phone' | 'iban' | 'card' | 'us_ssn';
+
+/** A search for what to redact, which adds marks while it runs. */
+export interface PdfRedactionSearch {
+    id: string;
+    status: 'running' | 'done' | 'failed' | 'cancelled';
+    /** Why it failed. */
+    failure?: 'too_many' | 'file_changed' | 'unreadable' | 'error';
+    pagesRead: number;
+    /** Known once the first page is read. */
+    pageCount?: number;
+    /** The marks that it added. */
+    added: number;
+    /** The places that it found and that were marked before. */
+    alreadyMarked: number;
+    /** The pages that it could not read well: someone has to look at them. */
+    pagesToCheck: { page: number; why: 'no_text' | 'uncertain_text' }[];
+    /** It read a file that the document no longer has. */
+    isOnEarlierFile?: boolean;
+    canStop?: boolean;
+}
+
+export interface PdfRedactionSearches {
+    /** What can be found beside words and names. */
+    patterns: PdfRedactionPattern[];
+    maxTerms?: number;
+    /** In characters. */
+    maxTermLength?: number;
+    latest?: PdfRedactionSearch;
+    /** Without it, the user cannot start one. It resolves once `latest` has the new search. */
+    onStart?: (search: {
+        terms: string[];
+        patterns: PdfRedactionPattern[];
+        /** For each mark that it adds. */
+        reason?: string;
+    }) => Promise<unknown>;
+    onStop?: (search: PdfRedactionSearch) => Promise<unknown>;
 }
 
 /** What the user can do with redaction marks. They are among the annotations of the document. */
@@ -143,8 +184,10 @@ export interface PdfRedactions {
     maxTextLength?: number;
     /** Reasons to choose from. Any other one can be written. */
     reasons?: string[];
-    /** Accepts or rejects a mark, or takes the decision back. */
-    onDecide?: (mark: PdfAnnotation, status: PdfRedactionStatus) => Promise<unknown>;
+    /** With it, the user sees the latest search for what to redact. */
+    searches?: PdfRedactionSearches;
+    /** Accepts or rejects marks, or takes the decisions back. */
+    onDecide?: (marks: PdfAnnotation[], status: PdfRedactionStatus) => Promise<unknown>;
 }
 
 /**

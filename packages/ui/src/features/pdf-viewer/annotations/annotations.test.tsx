@@ -48,7 +48,13 @@ vi.mock('../../user/index.js', () => ({ UserInfo: ({ userRef }: { userRef: strin
 
 import { NotificationAcknowledgementContext } from '../../notifications/index.js';
 import { PdfPageSlider } from '../PdfPageSlider';
-import type { PdfAnnotation, PdfAnnotations } from './types.js';
+import type {
+    PdfAnnotation,
+    PdfAnnotations,
+    PdfRedactionSearch,
+    PdfRedactionSearches,
+    PdfRedactionStatus,
+} from './types.js';
 
 const GEOMETRY: PdfPageGeometry = { crop_box: [0, 0, 300, 400], rotation: 0 };
 
@@ -1593,6 +1599,184 @@ describe('the annotations of a PDF', () => {
             expect(vi.mocked(annotations.onChange).mock.calls[0][0]).toBe(marks[0]);
         });
 
+        const searchDone: PdfRedactionSearch = {
+            id: 's1',
+            status: 'done',
+            pagesRead: 3,
+            pageCount: 3,
+            added: 2,
+            alreadyMarked: 1,
+            pagesToCheck: [
+                { page: 2, why: 'no_text' },
+                { page: 3, why: 'uncertain_text' },
+            ],
+        };
+        const withSearches = (searches: Partial<PdfRedactionSearches>): Partial<PdfAnnotations> => ({
+            redactions: { canAdd: true, searches: { patterns: ['email', 'iban'], ...searches } },
+        });
+
+        it('starts a search for words and patterns, with the reason of new marks', async () => {
+            const onStart = vi.fn(async () => {});
+            const { user } = setupMarks(withSearches({ onStart, maxTerms: 2, maxTermLength: 20 }));
+            const list = within(await openMarks(user));
+            await user.type(list.getByRole('textbox', { name: 'Reason for new marks' }), 'secret');
+            const open = list.getByRole('button', { name: 'Find what to redact' });
+            await user.click(open);
+            const search = list.getByRole('button', { name: 'Search' });
+            // There is nothing to look for yet.
+            await user.click(search);
+            expect(onStart).not.toHaveBeenCalled();
+            const terms = list.getByRole('textbox', { name: 'Words or names to find, one per line' });
+            await user.type(terms, ' Jane Doe {Enter}{Enter}Jane Doe{Enter}Acme{Enter}Third');
+            list.getByText('At most 2 lines of 20 characters');
+            await user.click(search);
+            expect(onStart).not.toHaveBeenCalled();
+            await user.type(terms, '{Backspace>6/}');
+            await user.click(list.getByRole('checkbox', { name: 'IBANs' }));
+            await user.click(search);
+            expect(onStart).toHaveBeenCalledExactlyOnceWith({
+                terms: ['Jane Doe', 'Acme'],
+                patterns: ['iban'],
+                reason: 'secret',
+            });
+            await waitFor(() => expect(document.activeElement).toBe(open));
+            expect(list.queryByRole('checkbox')).toBeNull();
+        });
+
+        it('keeps what was written when a search does not start', async () => {
+            const onStart = vi.fn(async () => {
+                throw new Error('Another one is running');
+            });
+            const { user } = setupMarks(withSearches({ onStart }));
+            const list = within(await openMarks(user));
+            await user.click(list.getByRole('button', { name: 'Find what to redact' }));
+            const terms = list.getByRole('textbox', { name: 'Words or names to find, one per line' });
+            await user.type(terms, 'Acme');
+            await user.click(list.getByRole('button', { name: 'Search' }));
+            await screen.findByText('Another one is running');
+            expect((terms as HTMLTextAreaElement).value).toBe('Acme');
+        });
+
+        it('shows how far a search is, and stops it', async () => {
+            const onStop = vi.fn(async () => {});
+            const latest: PdfRedactionSearch = { ...searchDone, status: 'running', pagesRead: 1, canStop: true };
+            const { user, annotations, show } = setupMarks(withSearches({ onStop, onStart: async () => {} }));
+            const list = within(await openMarks(user));
+            // What is read aloud is a change of this text.
+            const status = list.getByRole('status');
+            expect(status.textContent).toBe('');
+            show({ ...annotations, ...withSearches({ latest, onStop }) });
+            expect(list.getByRole('status')).toBe(status);
+            expect(status.textContent).toBe('Searching…');
+            list.getByText('1 of 3 pages read');
+            await user.click(list.getByRole('button', { name: 'Stop the search' }));
+            expect(onStop).toHaveBeenCalledExactlyOnceWith(latest);
+            // The button had the focus.
+            show({ ...annotations, ...withSearches({ latest: { ...latest, status: 'cancelled' }, onStop }) });
+            expect(document.activeElement).toBe(status);
+        });
+
+        it('leaves the focus where it is when a search ends', async () => {
+            const latest: PdfRedactionSearch = { ...searchDone, status: 'running', canStop: true };
+            const onStop = async () => {};
+            const { user, annotations, show } = setupMarks(withSearches({ latest, onStop }));
+            await openMarks(user);
+            const before = document.activeElement;
+            show({ ...annotations, ...withSearches({ latest: searchDone, onStop }) });
+            expect(document.activeElement).toBe(before);
+        });
+
+        it('says how a search ended, and which pages someone must look at', async () => {
+            const { user, annotations, show } = setupMarks(withSearches({ latest: searchDone }));
+            const list = within(await openMarks(user));
+            expect(list.getByRole('status').textContent).toBe('The search has ended');
+            list.getByText('New marks: 2 · Already marked: 1');
+            list.getByText('A search can miss some. Read the document too.');
+            const group = (name: string) => within(list.getByRole('group', { name }));
+            group('Pages without text').getByRole('button', { name: 'Page 2' });
+            group('Pages whose text is uncertain').getByRole('button', { name: 'Page 3' });
+
+            const failed = { ...searchDone, status: 'failed' as const, failure: 'too_many' as const };
+            show({ ...annotations, ...withSearches({ latest: { ...failed, isOnEarlierFile: true } }) });
+            expect(list.getByRole('status').textContent).toBe('The search stopped: it found too much. Look for less.');
+            expect(list.queryByRole('group', { name: 'Pages without text' })).toBeNull();
+            list.getByText('This search read an earlier file');
+        });
+
+        describe('that a search found', () => {
+            const foundMark = (id: string, term: string, status: PdfRedactionStatus = 'proposed'): PdfAnnotation => ({
+                id,
+                page: 1,
+                shape: { type: 'redact-text', quads: [[10, 40, 60, 40, 60, 30, 10, 30]] },
+                redaction: { status, canDecide: true, foundBy: { term } },
+            });
+            const jane = [foundMark('j1', 'Jane'), foundMark('j2', 'Jane'), foundMark('j3', 'Jane', 'rejected')];
+            const acme = foundMark('a1', 'Acme');
+
+            it('are in one group for each word, which can be decided on together', async () => {
+                const { user, annotations, show, onDecide } = setupMarks({ items: [...jane, acme] });
+                await user.click(tool('4 annotations'));
+                await user.click(tool('Redaction'));
+                const list = within(marksList());
+                list.getByText('Found: Acme');
+                const group = list.getByRole('button', { name: 'Jane (3)' });
+                expect(group.getAttribute('aria-expanded')).toBe('false');
+                expect(list.queryByText('Found: Jane')).toBeNull();
+                await user.click(group);
+                expect(list.getAllByText('Found: Jane')).toHaveLength(3);
+
+                // The one that was rejected stays as it is.
+                const accept = list.getByRole('button', { name: 'Accept all (2): Jane' });
+                onDecide.mockImplementationOnce(async () => {
+                    const accepted = ['j1', 'j2'].map((id) => foundMark(id, 'Jane', 'accepted'));
+                    act(() => show({ ...annotations, items: [...accepted, jane[2], acme] }));
+                });
+                await user.click(accept);
+                expect(onDecide).toHaveBeenCalledExactlyOnceWith([jane[0], jane[1]], 'accepted');
+                expect(list.queryByRole('button', { name: /^Accept all/ })).toBeNull();
+                await waitFor(() => expect(document.activeElement).toBe(group));
+            });
+
+            it('keep what is being written on one when more are found, and when their group is closed', async () => {
+                const editable = [jane[0], { ...jane[1] }, { ...jane[2] }].map((mark) => ({ ...mark, canEdit: true }));
+                const { user, annotations, show } = setupMarks({ items: [editable[0]] });
+                await user.click(tool('1 annotation'));
+                await user.click(tool('Redaction'));
+                const list = within(marksList());
+                await user.click(list.getByRole('button', { name: /^Edit/ }));
+                const text = list.getByRole('textbox', { name: 'Justification' });
+                await user.type(text, 'Her name');
+                // A search adds two others of the same word.
+                act(() => show({ ...annotations, items: editable }));
+                list.getByRole('button', { name: 'Jane (2)' });
+                expect(list.getByRole('textbox', { name: 'Justification' })).toBe(text);
+                expect((text as HTMLTextAreaElement).value).toBe('Her name');
+                await user.click(list.getByRole('button', { name: 'Cancel' }));
+                const group = list.getByRole('button', { name: 'Jane (3)' });
+
+                await user.click(group);
+                await user.click(list.getAllByRole('button', { name: /^Edit/ })[1]);
+                await user.type(list.getByRole('textbox', { name: 'Justification' }), 'Again');
+                await user.click(group);
+                expect(group.getAttribute('aria-expanded')).toBe('true');
+                expect(group.getAttribute('aria-disabled')).toBe('true');
+                list.getByDisplayValue('Again');
+            });
+
+            it('are decided on only when they are shown', async () => {
+                const { user, onDecide } = setupMarks({ items: [...jane, acme] });
+                await user.click(tool('4 annotations'));
+                await user.click(tool('Redaction'));
+                const list = within(marksList());
+                await user.click(list.getByRole('button', { name: 'Rejected (1)' }));
+                list.getByRole('button', { name: 'Jane (1)' });
+                expect(list.queryByRole('button', { name: /^Reject all/ })).toBeNull();
+                await user.click(list.getByRole('button', { name: 'To decide (3)' }));
+                await user.click(list.getByRole('button', { name: 'Reject all (2): Jane' }));
+                expect(onDecide).toHaveBeenCalledExactlyOnceWith([jane[0], jane[1]], 'rejected');
+            });
+        });
+
         it('moves an annotation as it is when the user lets go', async () => {
             const square = (right: number): PdfAnnotation => ({
                 id: 'mine',
@@ -1654,11 +1838,11 @@ describe('the annotations of a PDF', () => {
             const list = await openMarks(user);
             const press = (name: string) => user.click(within(list).getByRole('button', { name }));
             await press('Accept: Area to redact · Page 1');
-            expect(onDecide).toHaveBeenLastCalledWith(marks[0], 'accepted');
+            expect(onDecide).toHaveBeenLastCalledWith([marks[0]], 'accepted');
             await press('Reject: Area to redact · Page 1');
-            expect(onDecide).toHaveBeenLastCalledWith(marks[0], 'rejected');
+            expect(onDecide).toHaveBeenLastCalledWith([marks[0]], 'rejected');
             await press('Take the decision back: Text to redact · Page 1');
-            expect(onDecide).toHaveBeenLastCalledWith(marks[1], 'proposed');
+            expect(onDecide).toHaveBeenLastCalledWith([marks[1]], 'proposed');
         });
 
         it('changes the reason and the justification, and gives no color', async () => {

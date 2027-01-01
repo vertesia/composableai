@@ -9,6 +9,9 @@ export type {
     PdfAnnotationShape,
     PdfAnnotations,
     PdfAnnotationTool,
+    PdfRedactionPattern,
+    PdfRedactionSearch,
+    PdfRedactionSearches,
     PdfRedactionStatus,
     PdfRedactions,
 } from './annotations/types';

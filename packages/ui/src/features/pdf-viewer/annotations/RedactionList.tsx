@@ -1,12 +1,13 @@
 import { Button, cn, DeleteModal } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import { Check, LocateFixed, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, LocateFixed, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm, ReasonField } from './AnnotationForm.js';
 import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
+import { RedactionSearchPanel, usePatternNames } from './RedactionSearch.js';
 import type { PdfAnnotation, PdfRedactionStatus } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
 
@@ -18,6 +19,12 @@ interface RedactionListProps {
 }
 
 const statusOf = ({ redaction }: PdfAnnotation): PdfRedactionStatus => redaction?.status ?? 'proposed';
+
+/** What found a mark, to put those of the same search word or pattern together. */
+const foundKeyOf = ({ redaction }: PdfAnnotation) => {
+    const { term, pattern } = redaction?.foundBy ?? {};
+    return term !== undefined ? `term:${term}` : pattern && `pattern:${pattern}`;
+};
 
 /** What someone wants removed from the document, in the order of its pages, to decide on each. */
 export function RedactionList({ editor, onShowPage, currentPage, className }: RedactionListProps) {
@@ -69,6 +76,23 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
     );
     const current = shown.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
     const earlier = shown.filter(({ isOnEarlierFile }) => isOnEarlierFile);
+    // Each one that was found more than once is one group, where its first mark is. The status that is shown does not
+    // take a mark out of its group.
+    const found = Map.groupBy(
+        marks.filter(({ isOnEarlierFile }) => !isOnEarlierFile),
+        foundKeyOf,
+    );
+    const placeOf = (mark: PdfAnnotation) => {
+        const key = foundKeyOf(mark);
+        return key && (found.get(key)?.length ?? 0) > 1 ? key : mark.id;
+    };
+    // The one that is being written on stays where it is, in a group or not: its form would be lost on the way.
+    const [edited, setEdited] = useState<{ id: string; place: string }>();
+    if (edited?.id !== editor.editedId) {
+        const mark = marks.find(({ id }) => id === editor.editedId);
+        if (mark || edited) setEdited(mark && { id: mark.id, place: placeOf(mark) });
+    }
+    const entries = [...Map.groupBy(current, (mark) => (mark.id === edited?.id ? edited.place : placeOf(mark)))];
     return (
         <section
             ref={listRef}
@@ -104,6 +128,9 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                     </Button>
                 </>
             )}
+            {redactions?.searches && (redactions.searches.onStart || redactions.searches.latest) && (
+                <RedactionSearchPanel editor={editor} searches={redactions.searches} onShowPage={onShowPage} />
+            )}
             {marks.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                     {filters.map(({ status, label }) => (
@@ -123,7 +150,19 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
             ) : (
                 <p className="text-muted">{t('pdf.noRedactions')}</p>
             )}
-            {current.length > 0 && <ul className="flex flex-col gap-2">{current.map(renderItem)}</ul>}
+            {entries.length > 0 && (
+                <ul className="flex flex-col gap-2">
+                    {entries.map(([key, group]) =>
+                        key === group[0].id ? (
+                            renderItem(group[0])
+                        ) : (
+                            <RedactionGroup key={key} editor={editor} marks={group}>
+                                {group.map(renderItem)}
+                            </RedactionGroup>
+                        ),
+                    )}
+                </ul>
+            )}
             {earlier.length > 0 && (
                 <>
                     <h3 className="font-medium">{t('pdf.onEarlierFile')}</h3>
@@ -144,6 +183,95 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
                 }}
             />
         </section>
+    );
+}
+
+/** What found a mark, in the language of the user. */
+function useFoundName() {
+    const patterns = usePatternNames();
+    return ({ redaction }: PdfAnnotation) => {
+        const { term, pattern } = redaction?.foundBy ?? {};
+        return term ?? (pattern && patterns[pattern]);
+    };
+}
+
+interface RedactionGroupProps {
+    editor: AnnotationEditor;
+    /** Those that are shown. Never empty. */
+    marks: PdfAnnotation[];
+    children: ReactNode;
+}
+
+/** The marks of one search word or pattern, to decide on together. */
+function RedactionGroup({ editor, marks, children }: RedactionGroupProps) {
+    const { t } = useUITranslation();
+    const [isOpen, setIsOpen] = useState(false);
+    const [isDeciding, setIsDeciding] = useState(false);
+    const openRef = useRef<HTMLButtonElement>(null);
+    const listId = useId();
+    const name = useFoundName()(marks[0]);
+    // Chosen on its page, or being written on.
+    const isNeeded = marks.some(({ id }) => id === editor.selectedId || id === editor.editedId);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
+    useEffect(() => {
+        if (isNeeded) setIsOpen(true);
+    }, [isNeeded, editor.revealCount]);
+    // The buttons that decided are gone.
+    useFocusAfter(isDeciding, openRef);
+    const toDecide = marks.filter((mark) => statusOf(mark) === 'proposed' && mark.redaction?.canDecide);
+    const isEdited = marks.some(({ id }) => id === editor.editedId);
+    const isHeldBack = isDeciding || editor.isMoving || isEdited;
+    const decisions = [
+        { status: 'accepted' as const, text: t('pdf.acceptAll', { number: toDecide.length }), Icon: Check },
+        { status: 'rejected' as const, text: t('pdf.rejectAll', { number: toDecide.length }), Icon: X },
+    ];
+    const Chevron = isOpen ? ChevronDown : ChevronRight;
+    return (
+        <li className="flex flex-col gap-1 rounded-md bg-muted p-1">
+            <Button
+                ref={openRef}
+                variant="unstyled"
+                size="none"
+                className="min-h-6 justify-start gap-1 text-start font-medium whitespace-normal"
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? listId : undefined}
+                // What is being written in it would be lost.
+                aria-disabled={isOpen && isEdited}
+                onClick={() => setIsOpen(!isOpen || isEdited)}
+            >
+                <Chevron className="size-4 shrink-0" />
+                <span className="min-w-0 wrap-anywhere">
+                    <bdi>{name}</bdi> ({marks.length})
+                </span>
+            </Button>
+            {toDecide.length > 0 && editor.annotations?.redactions?.onDecide && (
+                <div className="flex flex-wrap gap-1">
+                    {decisions.map(({ status, text, Icon }) => (
+                        <Button
+                            key={status}
+                            variant="ghost"
+                            size="xs"
+                            aria-label={`${text}: ${name}`}
+                            aria-disabled={isHeldBack}
+                            onClick={async () => {
+                                if (isHeldBack) return;
+                                setIsDeciding(true);
+                                await editor.decide(toDecide, status);
+                                setIsDeciding(false);
+                            }}
+                        >
+                            <Icon />
+                            {text}
+                        </Button>
+                    ))}
+                </div>
+            )}
+            {isOpen && (
+                <ul id={listId} className="flex flex-col gap-2 bg-background">
+                    {children}
+                </ul>
+            )}
+        </li>
     );
 }
 
@@ -204,6 +332,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
     }, [isMoved]);
 
     const name = useAnnotationName()(mark);
+    const foundName = useFoundName()(mark);
     const label = (action: string) => `${action}: ${name}`;
     const canShow = !isOnEarlierFile && shape.type !== 'other';
     const goTo = () => {
@@ -286,6 +415,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
                 </div>
             </div>
             <Byline author={author} time={updatedAt} />
+            {foundName && <p className="text-xs text-muted wrap-anywhere">{t('pdf.foundBy', { name: foundName })}</p>}
             {isEdited ? (
                 <AnnotationForm
                     shape={shape}
@@ -343,7 +473,7 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
                             onClick={async () => {
                                 if (isHeldBack) return;
                                 setIsDeciding(true);
-                                await editor.decide(mark, next);
+                                await editor.decide([mark], next);
                                 setIsDeciding(false);
                             }}
                         >
