@@ -2074,6 +2074,7 @@
     "pdf.justification": "Gerekçe",
     "pdf.managePolicies": "İlkeleri yönet",
     "pdf.newRedactionReason": "Yeni işaretlerin nedeni",
+    "pdf.policyGone": "Bu ilke değiştirildi veya silindi. Yeniden seçin.",
     "pdf.noPolicy": "İlke yok",
     "pdf.noRedactions": "Karartılmak üzere işaretlenen bir şey yok",
     "pdf.pagesNotJudged": "Yapay zekânın değerlendirmediği sayfalar",

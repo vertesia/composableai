@@ -2200,6 +2200,7 @@
     "pdf.justification": "Обоснование",
     "pdf.managePolicies": "Управление политиками",
     "pdf.newRedactionReason": "Причина для новых меток",
+    "pdf.policyGone": "Эта политика изменена или удалена. Выберите снова.",
     "pdf.noPolicy": "Без политики",
     "pdf.noRedactions": "Ничего не отмечено для вымарывания",
     "pdf.pagesNotJudged": "Страницы, которые ИИ не оценил",

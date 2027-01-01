@@ -2074,6 +2074,7 @@
     "pdf.justification": "理由说明",
     "pdf.managePolicies": "管理策略",
     "pdf.newRedactionReason": "新标记的原因",
+    "pdf.policyGone": "此策略已更改或删除。请重新选择。",
     "pdf.noPolicy": "无策略",
     "pdf.noRedactions": "没有标记要涂黑的内容",
     "pdf.pagesNotJudged": "AI 未判断的页面",

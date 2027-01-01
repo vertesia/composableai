@@ -146,6 +146,7 @@ export type PdfRedactionPattern = 'email' | 'phone' | 'iban' | 'card' | 'us_ssn'
 
 /** What to redact, saved by the host for more than one document. */
 export interface PdfRedactionPolicy {
+    /** Another one once the policy has changed: the user then has to choose it again. */
     id: string;
     name: string;
 }

@@ -2110,6 +2110,7 @@
     "pdf.justification": "Giustificazione",
     "pdf.managePolicies": "Gestisci i criteri",
     "pdf.newRedactionReason": "Motivo dei nuovi segni",
+    "pdf.policyGone": "Questo criterio è stato modificato o eliminato. Scegline di nuovo uno.",
     "pdf.noPolicy": "Nessun criterio",
     "pdf.noRedactions": "Niente è contrassegnato per l’oscuramento",
     "pdf.pagesNotJudged": "Pagine che l’IA non ha valutato",

@@ -2110,6 +2110,7 @@
     "pdf.justification": "Justificación",
     "pdf.managePolicies": "Gestionar políticas",
     "pdf.newRedactionReason": "Motivo de las marcas nuevas",
+    "pdf.policyGone": "Esta política se ha modificado o eliminado. Vuelva a elegir una.",
     "pdf.noPolicy": "Sin política",
     "pdf.noRedactions": "No hay nada marcado para censurar",
     "pdf.pagesNotJudged": "Páginas que la IA no evaluó",

@@ -2074,6 +2074,7 @@
     "pdf.justification": "Justification",
     "pdf.managePolicies": "Manage policies",
     "pdf.newRedactionReason": "Reason for new marks",
+    "pdf.policyGone": "This policy was changed or deleted. Choose one again.",
     "pdf.noPolicy": "No policy",
     "pdf.noRedactions": "Nothing is marked for redaction",
     "pdf.pagesNotJudged": "Pages that the AI did not judge",

@@ -2326,6 +2326,7 @@
     "pdf.justification": "التبرير",
     "pdf.managePolicies": "إدارة السياسات",
     "pdf.newRedactionReason": "سبب العلامات الجديدة",
+    "pdf.policyGone": "تم تغيير هذه السياسة أو حذفها. اختر واحدة من جديد.",
     "pdf.noPolicy": "بلا سياسة",
     "pdf.noRedactions": "لا شيء محدد للحجب",
     "pdf.pagesNotJudged": "الصفحات التي لم يقيّمها الذكاء الاصطناعي",

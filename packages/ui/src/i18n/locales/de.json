@@ -2074,6 +2074,7 @@
     "pdf.justification": "Begründung",
     "pdf.managePolicies": "Richtlinien verwalten",
     "pdf.newRedactionReason": "Grund für neue Markierungen",
+    "pdf.policyGone": "Diese Richtlinie wurde geändert oder gelöscht. Wählen Sie erneut eine aus.",
     "pdf.noPolicy": "Keine Richtlinie",
     "pdf.noRedactions": "Nichts ist zum Schwärzen markiert",
     "pdf.pagesNotJudged": "Seiten, die die KI nicht beurteilt hat",

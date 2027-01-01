@@ -81,18 +81,18 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
     const [text, setText] = useState('');
     const [patterns, setPatterns] = useState<PdfRedactionPattern[]>([]);
     const [instructionText, setInstructionText] = useState('');
-    const [policyId, setPolicyId] = useState<string>();
+    const [policy, setPolicy] = useState<PdfRedactionPolicy>();
     const [isStarting, setIsStarting] = useState(false);
     const { policies, onManagePolicies } = searches;
-    // It can be gone since it was chosen.
-    const policy = policies?.find(({ id }) => id === policyId);
+    // Without it, or with what it says now, the search would not be the one that the user chose.
+    const isPolicyGone = policy !== undefined && !policies?.some(({ id }) => id === policy.id);
     const terms = termsOf(text);
     const { maxTerms = Number.POSITIVE_INFINITY, maxTermLength = Number.POSITIVE_INFINITY } = searches;
     const { maxInstructionLength } = searches;
     const instruction = maxInstructionLength === undefined ? '' : instructionText.trim();
     const isNothing = !policy && terms.length + patterns.length + instruction.length === 0;
     const isTooMuch = terms.length > maxTerms || terms.some(({ length }) => length > maxTermLength);
-    const isHeldBack = isRunning || isStarting || isTooMuch || isNothing;
+    const isHeldBack = isRunning || isStarting || isTooMuch || isNothing || isPolicyGone;
     return (
         <form
             id={id}
@@ -118,10 +118,10 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                 if (isStarted) onClose();
             }}
         >
-            {policies && policies.length > 0 && (
-                <FormItem label={t('pdf.searchPolicy')}>
+            {(policy || (policies && policies.length > 0)) && (
+                <FormItem label={t('pdf.searchPolicy')} error={isPolicyGone ? t('pdf.policyGone') : undefined}>
                     <SelectBox<PdfRedactionPolicy | undefined>
-                        options={policies}
+                        options={policies ?? []}
                         value={policy}
                         by={(a, z) => a?.id === z?.id}
                         optionLabel={(option) => option && <bdi>{option.name}</bdi>}
@@ -129,7 +129,7 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                         placeholder={t('pdf.noPolicy')}
                         isClearable
                         disabled={isStarting}
-                        onChange={(option) => setPolicyId(option?.id)}
+                        onChange={setPolicy}
                     />
                 </FormItem>
             )}

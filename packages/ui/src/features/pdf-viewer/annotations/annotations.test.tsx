@@ -1683,14 +1683,17 @@ describe('the annotations of a PDF', () => {
             await user.keyboard('{Escape}');
             await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
             await choose('Legal privilege');
-            // It is gone: nothing is left to look for.
-            show({ ...annotations, ...withSearches({ ...given, policies: policies.slice(0, 1) }) });
+            // It is gone: the user has to know before anything is searched without it.
+            show({ ...annotations, ...withSearches({ ...given, policies: [] }) });
+            await user.type(list.getByRole('textbox', { name: /^Words/ }), 'Jane');
             await user.click(list.getByRole('button', { name: 'Search' }));
             expect(onStart).not.toHaveBeenCalled();
+            list.getByText(/^This policy was changed or deleted/);
+            show({ ...annotations, ...withSearches({ ...given, policies: policies.slice(0, 1) }) });
             await choose('Personal data');
             await user.click(list.getByRole('button', { name: 'Search' }));
             expect(onStart).toHaveBeenCalledExactlyOnceWith(
-                expect.objectContaining({ terms: [], patterns: [], policy: 'p1' }),
+                expect.objectContaining({ terms: ['Jane'], patterns: [], policy: 'p1' }),
             );
             show({ ...annotations, ...withSearches({ latest: { ...searchDone, policy: 'Personal data' } }) });
             list.getByText('Policy: Personal data');

@@ -2111,6 +2111,7 @@
     "pdf.justification": "Justification",
     "pdf.managePolicies": "Gérer les politiques",
     "pdf.newRedactionReason": "Motif des nouveaux repères",
+    "pdf.policyGone": "Cette politique a été modifiée ou supprimée. Choisissez-en une à nouveau.",
     "pdf.noPolicy": "Aucune politique",
     "pdf.noRedactions": "Rien n’est marqué pour le caviardage",
     "pdf.pagesNotJudged": "Pages que l’IA n’a pas jugées",

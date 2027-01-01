@@ -2074,6 +2074,7 @@
     "pdf.justification": "根拠",
     "pdf.managePolicies": "ポリシーを管理",
     "pdf.newRedactionReason": "新しい指定の理由",
+    "pdf.policyGone": "このポリシーは変更または削除されました。もう一度選択してください。",
     "pdf.noPolicy": "ポリシーなし",
     "pdf.noRedactions": "墨消しの指定はありません",
     "pdf.pagesNotJudged": "AI が判断しなかったページ",
