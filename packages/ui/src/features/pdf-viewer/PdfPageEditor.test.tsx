@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { axe } from '../../__tests__/axe-helper.js';
 import { renderWithProviders } from '../../__tests__/test-utils.js';
@@ -57,7 +57,10 @@ afterEach(() => vi.unstubAllGlobals());
 async function setup(isDisabled = false, canSplit = false) {
     const onChange = vi.fn();
     const view = renderWithProviders(
-        <PdfPageEditor pdfUrl="blob:contract" onChange={onChange} isDisabled={isDisabled} canSplit={canSplit} />,
+        // Draws each part twice: a drawing must not depend on the one before.
+        <StrictMode>
+            <PdfPageEditor pdfUrl="blob:contract" onChange={onChange} isDisabled={isDisabled} canSplit={canSplit} />
+        </StrictMode>,
     );
     await act(async () => {});
     return { ...view, onChange, user: userEvent.setup() };
@@ -263,6 +266,7 @@ it('splits the pages into documents', async () => {
         ],
     );
     expect(page(3).getAttribute('aria-label')).toBe('Page 3 of the file, now at place 3, Document 1');
+    expect(grid().textContent).toMatch(/^Document 13 pages.*Document 22 pages/);
     expect(
         screen.getByText('Page 4 of the file, now at place 4, Document 2', { selector: '[aria-live]' }),
     ).toBeDefined();

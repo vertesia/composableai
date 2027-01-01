@@ -267,10 +267,10 @@ function PageGrid({
     const number = new Intl.NumberFormat(i18n.language);
     const hasSelection = selected.size > 0;
     const isAll = selected.size === pages.length;
-    const partSizes = partsOf(pages).map(({ length }) => length);
-    const isSplit = partSizes.length > 1;
-    /** The number of the document being drawn. */
-    let part = 1;
+    const parts = partsOf(pages);
+    const isSplit = parts.length > 1;
+    /** The number of the document that each page is in, in the order of the list. */
+    const partNumbers = parts.flatMap((items, i) => items.map(() => i + 1));
     /** Whether a document can start with one of the selected pages: the first one of all starts one anyway. */
     const canStartPart = pages.slice(1).some(({ page }) => selected.has(page));
     const tools = [
@@ -342,7 +342,7 @@ function PageGrid({
                     {hasSelection
                         ? t('pdf.pagesSelected', { count: selected.size })
                         : isSplit
-                          ? t('pdf.newDocuments', { count: partSizes.length })
+                          ? t('pdf.newDocuments', { count: parts.length })
                           : t('pdf.pagesInNewVersion', { count: pages.length })}
                 </div>
                 <div aria-live="polite" className="sr-only">
@@ -375,7 +375,7 @@ function PageGrid({
                             {pages.map((item, index) => {
                                 const { page, rotation } = item;
                                 const isSelected = selected.has(page);
-                                if (item.startsPart) part++;
+                                const part = partNumbers[index];
                                 const dropSide = drag?.to?.index === index && (drag.to.isAfter ? 'end' : 'start');
                                 return (
                                     <Fragment key={page}>
@@ -387,7 +387,7 @@ function PageGrid({
                                             >
                                                 {t('pdf.documentNumber', { number: part })}
                                                 <span className="font-normal text-muted">
-                                                    {t('pdf.pageCount', { count: partSizes[part - 1] })}
+                                                    {t('pdf.pageCount', { count: parts[part - 1].length })}
                                                 </span>
                                                 <span className="h-px flex-1 bg-border" />
                                             </div>
