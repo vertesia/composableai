@@ -43,6 +43,14 @@ interface PdfPageEditorProps {
 
 /** The pages of a PDF, to put them in another order, turn them or leave some out. It changes no file by itself. */
 export function PdfPageEditor(props: PdfPageEditorProps) {
+    const { pdfUrl, onChange } = props;
+    const latestOnChange = useRef(onChange);
+    useLayoutEffect(() => {
+        latestOnChange.current = onChange;
+    });
+    // What was changed in the file before is over at once, also when this one does not load.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: for each file
+    useEffect(() => latestOnChange.current(undefined), [pdfUrl]);
     // Another file starts from nothing, also after one that could not be loaded.
     return <FileEditor key={props.pdfUrl} {...props} />;
 }
@@ -78,14 +86,17 @@ function PageGrid({
     const [history, setHistory] = useState<PdfPageEdit[][]>([]);
     /** The page that the keyboard is on. */
     const [active, setActive] = useState(1);
-    /** The page that a range starts from: a click moves the focus before it tells that it is for a range. */
-    const rangeStart = useRef(1);
+    /**
+     * The page that a range starts from, and what was selected before it: the range can get smaller again. A click moves
+     * the focus before it tells that it is for a range.
+     */
+    const rangeStart = useRef({ page: 1, selected: NONE });
     const gridRef = useRef<HTMLDivElement>(null);
     const mustFocus = useRef(false);
     /** What a change did, for a screen reader: where the first of the chosen pages is now, and how it is turned. */
     const [told, setTold] = useState('');
     /** The pages being dragged, and the index in the list where they would go. */
-    const [drag, setDrag] = useState<{ pages: ReadonlySet<number>; to?: number }>();
+    const [drag, setDrag] = useState<{ page: number; pages: ReadonlySet<number>; to?: number }>();
 
     const latestOnChange = useRef(onChange);
     useLayoutEffect(() => {
@@ -115,11 +126,15 @@ function PageGrid({
         const isSame = next.length === pages.length && next.every((item, i) => item === pages[i]);
         if (isDisabled || isSame) return;
         setHistory((before) => [...before, pages]);
+        show(next, nextSelected);
+    };
+    const show = (next: PdfPageEdit[], nextSelected: ReadonlySet<number>) => {
         setEdited({ pages: next, selected: nextSelected });
         const first = next.findIndex(({ page }) => nextSelected.has(page));
         setTold(first < 0 ? '' : labelOf(next[first], first));
     };
-    const select = (next: ReadonlySet<number>) => {
+    const select = (next: ReadonlySet<number>, from = { ...rangeStart.current, selected: next }) => {
+        rangeStart.current = from;
         setEdited({ pages, selected: next });
         setTold('');
     };
@@ -127,8 +142,7 @@ function PageGrid({
         const before = history[history.length - 1];
         if (!before) return;
         setHistory(history.slice(0, -1));
-        setEdited({ pages: before, selected });
-        setTold('');
+        show(before, selected);
         // The button is then disabled.
         mustFocus.current = history.length === 1;
     };
@@ -140,24 +154,25 @@ function PageGrid({
         const rest = leaveOutPages(pages, selected);
         const next = pages.slice(at).find(({ page }) => !selected.has(page)) ?? rest[rest.length - 1];
         setActive(next.page);
-        rangeStart.current = next.page;
+        rangeStart.current = { page: next.page, selected: NONE };
         mustFocus.current = true;
         edit(rest, NONE);
     };
 
     const choose = (page: number, isRange: boolean) => {
-        const next = new Set(selected);
+        setActive(page);
         if (isRange) {
-            const [from, to] = [rangeStart.current, page]
+            const next = new Set(rangeStart.current.selected);
+            const [from, to] = [rangeStart.current.page, page]
                 .map((number) => pages.findIndex((item) => item.page === number))
                 .sort((a, b) => a - b);
             for (const item of pages.slice(from, to + 1)) next.add(item.page);
+            select(next, rangeStart.current);
         } else {
+            const next = new Set(selected);
             if (!next.delete(page)) next.add(page);
-            rangeStart.current = page;
+            select(next, { page, selected: next });
         }
-        setActive(page);
-        select(next);
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -182,7 +197,7 @@ function PageGrid({
                     choose(next.page, true);
                 } else {
                     setActive(next.page);
-                    rangeStart.current = next.page;
+                    rangeStart.current = { page: next.page, selected };
                 }
                 mustFocus.current = next.page !== active;
             }
@@ -202,8 +217,6 @@ function PageGrid({
 
     const dragOver = (event: DragEvent<HTMLElement>, index: number) => {
         if (!drag) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
         const { left, width } = event.currentTarget.getBoundingClientRect();
         const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
         const isInSecondHalf = event.clientX > left + width / 2 !== isRtl;
@@ -213,6 +226,8 @@ function PageGrid({
     const drop = (event: DragEvent<HTMLElement>) => {
         event.preventDefault();
         if (drag?.to !== undefined) {
+            setActive(drag.page);
+            rangeStart.current = { page: drag.page, selected };
             const next = movePages(pages, drag.pages, drag.to);
             mustFocus.current = next.some((item, i) => item !== pages[i]);
             edit(next);
@@ -297,6 +312,13 @@ function PageGrid({
                             data-handles-escape={(hasSelection && !isDisabled) || undefined}
                             className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-y-3 p-3"
                             onKeyDown={isDisabled ? undefined : handleKeyDown}
+                            // Also between the pages and after the last one: where the mark is.
+                            onDragOver={(event) => {
+                                if (!drag) return;
+                                event.preventDefault();
+                                event.dataTransfer.dropEffect = 'move';
+                            }}
+                            onDrop={drop}
                         >
                             {pages.map((item, index) => {
                                 const { page, rotation } = item;
@@ -316,10 +338,9 @@ function PageGrid({
                                             event.dataTransfer.effectAllowed = 'move';
                                             // Firefox drags nothing without data.
                                             event.dataTransfer.setData('text/plain', String(page));
-                                            setDrag({ pages: isSelected ? selected : new Set([page]) });
+                                            setDrag({ page, pages: isSelected ? selected : new Set([page]) });
                                         }}
                                         onDragOver={(event) => dragOver(event, index)}
-                                        onDrop={drop}
                                         onDragEnd={() => setDrag(undefined)}
                                         className={cn(
                                             'group relative flex cursor-pointer flex-col items-center gap-1 rounded-md p-2 outline-none select-none',
@@ -406,6 +427,7 @@ function NearView({ children }: { children: (rootRef: (root: HTMLElement | null)
 }
 
 function PageThumbnail({ page, rotation }: { page: number; rotation: number }) {
+    const { t } = useUITranslation();
     const watch = useContext(WatchContext);
     const ref = useRef<HTMLDivElement>(null);
     const [isNear, setIsNear] = useState(false);
@@ -432,6 +454,7 @@ function PageThumbnail({ page, rotation }: { page: number; rotation: number }) {
                         renderTextLayer={false}
                         renderAnnotationLayer={false}
                         loading={null}
+                        error={t('pdf.failedToLoad')}
                         onLoadSuccess={({ originalWidth, originalHeight }) =>
                             setOwnRatio(originalWidth / originalHeight)
                         }

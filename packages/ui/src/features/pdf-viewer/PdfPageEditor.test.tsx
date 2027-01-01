@@ -183,6 +183,46 @@ it('moves the pages that are dragged to where they are dropped', async () => {
     expect(order()).toEqual([3, 4, 1, 2, 5]);
 });
 
+it('drops the pages where the mark is, also beside the pages, and goes on from the one that was dragged', async () => {
+    const { user } = await setup();
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+    fireEvent.dragStart(page(2), { dataTransfer });
+    fireEvent(page(5), Object.assign(new MouseEvent('dragover', { bubbles: true, clientX: 5 }), { dataTransfer }));
+    expect(fireEvent.dragOver(grid(), { dataTransfer })).toBe(false);
+    fireEvent.drop(grid(), { dataTransfer });
+    expect(order()).toEqual([1, 3, 4, 5, 2]);
+    await user.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+    expect(selected()).toEqual([5, 2]);
+});
+
+it('makes a range smaller again, and keeps what was chosen before it', async () => {
+    const { user } = await setup();
+    await user.click(page(1));
+    await user.click(page(3));
+    await user.keyboard('{Shift>}{ArrowRight}{ArrowRight}{ArrowLeft}{/Shift}');
+    expect(selected()).toEqual([1, 3, 4]);
+});
+
+it('tells what was taken back', async () => {
+    const { user } = await setup();
+    await user.click(page(1));
+    await user.click(button('Turn right'));
+    await user.click(button('Turn right'));
+    await user.click(button('Undo'));
+    expect(
+        screen.getByText('Page 1 of the file, now at place 1, turned by 90°', { selector: '[aria-live]' }),
+    ).toBeDefined();
+});
+
+it('has no change as soon as another file is asked for', async () => {
+    const { user, onChange, rerender } = await setup();
+    await user.click(page(1));
+    await user.click(button('Turn right'));
+    expect(onChange.mock.lastCall?.[0]).toBeDefined();
+    rerender(<PdfPageEditor pdfUrl="blob:other" onChange={onChange} />);
+    expect(onChange.mock.lastCall).toEqual([undefined]);
+});
+
 it('draws only the pages near the view', async () => {
     await setup();
     expect([...drawn]).toEqual([]);

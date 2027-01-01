@@ -18,8 +18,11 @@ export function usePdfUrl(
     onError?: (error: Error) => void,
 ): PdfUrl {
     const { client } = useUserSession();
-    const [pdfUrl, setPdfUrl] = useState<string>(url || '');
-    const [isLoading, setIsLoading] = useState(!url);
+    // A URL that is signed already is used as it is.
+    const signedUrl = url && !client.files.isAuthenticatedDownloadUrl?.(url) ? url : undefined;
+    const isWanted = !signedUrl && !!(url || source);
+    /** For the PDF that it was asked for: its file is released when another one is. */
+    const [answer, setAnswer] = useState<{ url?: string; source?: string; client: unknown; pdfUrl: string }>();
     // Read when a download fails, so a new callback does not download the PDF again.
     const latestOnError = useRef(onError);
     useLayoutEffect(() => {
@@ -27,39 +30,29 @@ export function usePdfUrl(
     });
 
     useEffect(() => {
-        // A URL that is signed already is used as it is.
-        if (url && !client.files.isAuthenticatedDownloadUrl?.(url)) {
-            setPdfUrl(url);
-            setIsLoading(false);
-            return;
-        }
-        if (!source && !url) {
-            setIsLoading(false);
-            return;
-        }
-
-        setIsLoading(true);
+        if (!isWanted) return;
         const download = url ? Promise.resolve({ url }) : client.files.getDownloadUrl(source ?? '');
         let active = true;
         // The downloaded file is released when another one replaces it, or when the viewer closes.
         const files = new BrowserFileScope(client.files);
         download
             .then((result) => files.resolve(result))
-            .then((resolved) => {
-                if (active) setPdfUrl(resolved);
+            .then((pdfUrl) => {
+                if (active) setAnswer({ url, source, client, pdfUrl });
             })
             .catch((err: unknown) => {
                 console.error('Failed to get PDF URL:', err);
-                if (active) latestOnError.current?.(err instanceof Error ? err : new Error(String(err)));
-            })
-            .finally(() => {
-                if (active) setIsLoading(false);
+                if (!active) return;
+                setAnswer({ url, source, client, pdfUrl: '' });
+                latestOnError.current?.(err instanceof Error ? err : new Error(String(err)));
             });
         return () => {
             active = false;
             files.dispose();
         };
-    }, [url, source, client]);
+    }, [isWanted, url, source, client]);
 
-    return { pdfUrl, isLoading };
+    if (!isWanted) return { pdfUrl: signedUrl ?? '', isLoading: false };
+    const isCurrent = answer?.url === url && answer?.source === source && answer?.client === client;
+    return { pdfUrl: (isCurrent && answer?.pdfUrl) || '', isLoading: !isCurrent };
 }
