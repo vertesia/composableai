@@ -2164,6 +2164,8 @@ describe('the annotations of a PDF', () => {
                     /hidden/,
                 );
                 screen.getByText('Page 1, mark m1, request none');
+                await user.click(tool('1 annotation'));
+                screen.getByText('Page 1, mark m1, request none');
             });
 
             it('asks it to withdraw what is like the marks that the user rejected', async () => {

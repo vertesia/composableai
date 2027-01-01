@@ -402,14 +402,14 @@ export function PdfPageSlider({
                     className={clsx(
                         // The list, which is first, is shown after the handle, and the pages before both.
                         '[&>:not(:last-child)]:order-1 [&>:first-child:not(:last-child)]:order-2',
-                        // Closed, the list keeps what is being written in it, and the pages take its place.
+                        // Closed, the list keeps what is being written in it and the agent, and the pages take its place.
                         // Important: the library gives both panels a style of their own.
                         !editor.isListOpen &&
                             '[&>[data-panel]:not(:last-child)]:hidden! [&>[data-panel]:last-child]:grow!',
                     )}
                 >
                     {/* Before the pages for the keyboard: more of them are drawn as the focus goes down */}
-                    {annotations && (editor.isListOpen || editor.isWriting) && (
+                    {annotations && (editor.isListOpen || editor.isWriting || editor.hasAssistant) && (
                         <ResizablePanel
                             id={`${id}-list-${isWide ? 'beside' : 'below'}`}
                             className="flex"

@@ -51,6 +51,10 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const [search, setSearch] = useState(NO_FILTER);
     const [toDelete, setToDelete] = useState<PdfAnnotation>();
     const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+    const openAssistant = (isOpen: boolean) => {
+        setIsAssistantOpen(isOpen);
+        if (isOpen) editor.setHasAssistant(true);
+    };
     const [request, setRequest] = useState<PdfRedactionAssistantView['request']>();
     const deletedId = useRef<string>(undefined);
     const allMarks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
@@ -182,7 +186,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     editor={editor}
                     marks={allMarks}
                     onAsk={(text) => {
-                        setIsAssistantOpen(true);
+                        openAssistant(true);
                         setRequest({ text });
                     }}
                 />
@@ -257,7 +261,8 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     render={redactions.renderAssistant}
                     view={{ page: currentPage, selected: allMarks.find(({ id }) => id === editor.selectedId), request }}
                     isOpen={isAssistantOpen}
-                    onOpenChange={setIsAssistantOpen}
+                    wasOpen={editor.hasAssistant}
+                    onOpenChange={openAssistant}
                 />
             )}
             {list}
@@ -269,6 +274,7 @@ interface AssistantProps {
     render: NonNullable<PdfRedactions['renderAssistant']>;
     view: PdfRedactionAssistantView;
     isOpen: boolean;
+    wasOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
 }
 
@@ -276,11 +282,9 @@ interface AssistantProps {
  * The conversation with an agent, above the marks that both work on. Once it was open it stays, hidden: it tells when the
  * agent changed the marks, and keeps what the user is writing.
  */
-function Assistant({ render, view, isOpen, onOpenChange }: AssistantProps) {
+function Assistant({ render, view, isOpen, wasOpen, onOpenChange }: AssistantProps) {
     const { t } = useUITranslation();
     const id = useId();
-    const [wasOpen, setWasOpen] = useState(isOpen);
-    if (isOpen && !wasOpen) setWasOpen(true);
     const Chevron = isOpen ? ChevronDown : ChevronRight;
     return (
         <div className={cn('flex shrink-0 flex-col border-b border-border', isOpen && 'h-1/2 min-h-72')}>

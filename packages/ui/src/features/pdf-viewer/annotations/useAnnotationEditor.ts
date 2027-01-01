@@ -184,6 +184,7 @@ export function useAnnotationEditor(
     const [addsDrafts, setAddsDrafts] = useState(false);
     /** Whether the list shows the redaction marks, or the annotations. */
     const [listsRedactions, setListsRedactions] = useState(false);
+    const [hasAssistant, setHasAssistant] = useState(false);
     /** The redaction marks that the user rejected, until they ask an agent about them. */
     const [rejectedIds, setRejectedIds] = useState<readonly string[]>([]);
     /** The reason that new redaction marks get. */
@@ -636,6 +637,9 @@ export function useAnnotationEditor(
         selectedId,
         editedId,
         isListOpen,
+        /** Whether the conversation with the agent was opened: it stays from then on, also while it is hidden. */
+        hasAssistant: hasAssistant && annotations?.redactions?.renderAssistant !== undefined,
+        setHasAssistant,
         /** Whether the form of a text is open. */
         isWriting,
         // Not once the form is closed: the button that opened it gets the focus back.
