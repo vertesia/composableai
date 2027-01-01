@@ -193,6 +193,8 @@ export async function generateOrAssignContentType(
         const res = await client.objects.getRendition(objectId, {
             format: ImageRenditionFormat.jpeg,
             generate_if_missing: true,
+            // Only waits for the rendition: the interaction reads it by the ID of the object.
+            sign_url: false,
         });
         if (!res.renditions?.length && res.status === 'generating') {
             //throw to try again
