@@ -1,13 +1,12 @@
 import type { ContentObject } from '@vertesia/common';
 import { Button, Spinner, useFullscreenLayer } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { useUserSession } from '@vertesia/ui/session';
 import { Maximize2, X } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { getDocumentLanguage } from '../document-viewer/documentLanguage.js';
-import { BrowserFileScope } from '../document-viewer/useBrowserFileUrl.js';
 import type { PdfAnnotations } from './annotations/types.js';
 import { PdfPageSlider } from './PdfPageSlider';
+import { usePdfUrl } from './usePdfUrl.js';
 
 interface SimplePdfViewerProps {
     /** The content object containing the PDF (optional if url or source is provided) */
@@ -50,10 +49,11 @@ export function SimplePdfViewer({
     onLoadError,
 }: SimplePdfViewerProps) {
     const { t } = useUITranslation();
-    const { client } = useUserSession();
     const [currentPage, setCurrentPage] = useState(1);
-    const [pdfUrl, setPdfUrl] = useState<string>(url || '');
-    const [pdfUrlLoading, setPdfUrlLoading] = useState(!url);
+    const { pdfUrl, isLoading: pdfUrlLoading } = usePdfUrl(
+        { url, source: source || object?.content?.source },
+        onLoadError,
+    );
     const [pageCount, setPageCount] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const viewerRef = useRef<HTMLDivElement>(null);
@@ -64,54 +64,10 @@ export function SimplePdfViewer({
         onClose: () => setIsFullscreen(false),
         returnFocusRef: fullscreenButtonRef,
     });
-    // Read when a download fails, so a new callback does not download the PDF again.
-    const latestOnLoadError = useRef(onLoadError);
-    useLayoutEffect(() => {
-        latestOnLoadError.current = onLoadError;
-    });
 
     useEffect(() => {
         if (goTo) setCurrentPage(goTo.page);
     }, [goTo]);
-
-    // Fetch the PDF URL - priority: url > source > object.content.source
-    useEffect(() => {
-        // If url prop is provided, use it directly (already signed)
-        if (url && !client.files.isAuthenticatedDownloadUrl?.(url)) {
-            setPdfUrl(url);
-            setPdfUrlLoading(false);
-            return;
-        }
-
-        // Determine the source to resolve
-        const sourceToResolve = source || object?.content?.source;
-        if (!sourceToResolve && !url) {
-            setPdfUrlLoading(false);
-            return;
-        }
-
-        setPdfUrlLoading(true);
-        const download = url ? Promise.resolve({ url }) : client.files.getDownloadUrl(sourceToResolve ?? '');
-        let active = true;
-        // The downloaded file is released when another one replaces it, or when the viewer closes.
-        const files = new BrowserFileScope(client.files);
-        download
-            .then((result) => files.resolve(result))
-            .then((resolved) => {
-                if (active) setPdfUrl(resolved);
-            })
-            .catch((err: unknown) => {
-                console.error('Failed to get PDF URL:', err);
-                if (active) latestOnLoadError.current?.(err instanceof Error ? err : new Error(String(err)));
-            })
-            .finally(() => {
-                if (active) setPdfUrlLoading(false);
-            });
-        return () => {
-            active = false;
-            files.dispose();
-        };
-    }, [url, source, object?.content?.source, client]);
 
     // Get initial page count from metadata, but actual count will be updated when PDF loads
     useEffect(() => {

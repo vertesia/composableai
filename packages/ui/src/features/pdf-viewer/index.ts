@@ -24,3 +24,4 @@ export * from './PdfPageSlider';
 export type { PdfChangedPage } from './pageEdits';
 export type { PdfPageLayout, PdfViewRotation } from './pageLayout';
 export * from './SimplePdfViewer';
+export { usePdfUrl } from './usePdfUrl';
