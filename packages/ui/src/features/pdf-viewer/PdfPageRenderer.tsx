@@ -198,7 +198,12 @@ function SteadyPage({
     const isWaiting = !shown && (!next || (next !== drawn && next !== failed));
     return (
         // White like paper, in the dark theme too: it is what react-pdf draws the page on.
-        <div ref={pageRef} className="relative overflow-hidden bg-white" style={{ width: width ?? '100%', height }}>
+        <div
+            ref={pageRef}
+            className="relative overflow-hidden bg-white"
+            style={{ width: width ?? '100%', height }}
+            data-drawn={shown ? '' : undefined}
+        >
             {[shown, next].map((drawing) => {
                 if (!drawing) return null;
                 const isShown = drawing === shown || !shown;

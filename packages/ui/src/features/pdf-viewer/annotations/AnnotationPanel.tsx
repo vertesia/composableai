@@ -46,6 +46,7 @@ export function AnnotationPanel({ editor, onShowPage, currentPage, pageCount }: 
                     editor={editor}
                     onShowPage={onShowPage}
                     currentPage={currentPage}
+                    pageCount={pageCount}
                     className={cn('min-h-0 flex-1', !listsRedactions && 'hidden')}
                 />
             )}
