@@ -2,7 +2,7 @@ import { Button, Checkbox, FormItem, SelectBox, Textarea } from '@vertesia/ui/co
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ChevronDown, ChevronRight, Square } from 'lucide-react';
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ReasonField } from './AnnotationForm.js';
+import { NewReasonField } from './AnnotationForm.js';
 import { useFocusAfter } from './focus.js';
 import type { PdfRedactionPattern, PdfRedactionPolicy, PdfRedactionSearch, PdfRedactionSearches } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
@@ -85,7 +85,6 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
     const [policy, setPolicy] = useState<PdfRedactionPolicy>();
     const [isStarting, setIsStarting] = useState(false);
     const { policies } = searches;
-    const { maxReasonLength, reasons } = editor.annotations?.redactions ?? {};
     // Without it, or with what it says now, the search would not be the one that the user chose.
     const isPolicyGone = policy !== undefined && !policies?.some(({ id }) => id === policy.id);
     const terms = termsOf(text);
@@ -135,14 +134,7 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                     />
                 </FormItem>
             )}
-            <ReasonField
-                label={t('pdf.newRedactionReason')}
-                value={editor.newReason}
-                onChange={editor.setNewReason}
-                maxLength={maxReasonLength}
-                choices={reasons}
-                readOnly={isStarting}
-            />
+            <NewReasonField editor={editor} readOnly={isStarting} />
             <FormItem
                 label={t('pdf.searchTerms')}
                 error={isTooMuch ? t('pdf.searchLimit', { number: maxTerms, length: maxTermLength }) : undefined}

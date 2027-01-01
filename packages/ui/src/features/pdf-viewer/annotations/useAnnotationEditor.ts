@@ -194,6 +194,14 @@ export function useAnnotationEditor(
     const [rejectedIds, setRejectedIds] = useState<readonly string[]>([]);
     /** The reason that new redaction marks get. */
     const [newReason, setNewReason] = useState('');
+    /** How many of its fields the user sees. */
+    const newReasonFields = useRef(0);
+    const showNewReason = useCallback(() => {
+        newReasonFields.current++;
+        return () => {
+            newReasonFields.current--;
+        };
+    }, []);
     /** Read out by screen readers, also when it is the same text again. */
     const [message, setLastMessage] = useState({ text: '', count: 0 });
     const setMessage = (text: string) => setLastMessage(({ count }) => ({ text, count: count + 1 }));
@@ -363,8 +371,8 @@ export function useAnnotationEditor(
     const newRedaction = (page: number, shape: PdfAnnotationShape): PdfAnnotationDrawing => ({
         page,
         shape,
-        // Only one that the user sees: its field is there while a tool is active.
-        reason: (isRedactionTool(tool) && newReason.trim()) || undefined,
+        // Not one that is left from a field that is gone.
+        reason: (newReasonFields.current > 0 && newReason.trim()) || undefined,
     });
 
     const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) =>
@@ -649,6 +657,8 @@ export function useAnnotationEditor(
         forgetRejected: () => setRejectedIds([]),
         newReason,
         setNewReason,
+        /** For a field of {@link newReason} that appears. Returns what to call when it goes. */
+        showNewReason,
         writtenReply,
         drawn,
         tool,

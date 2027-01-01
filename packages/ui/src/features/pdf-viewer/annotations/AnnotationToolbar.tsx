@@ -21,7 +21,7 @@ import {
     Waypoints,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { ReasonField } from './AnnotationForm.js';
+import { NewReasonField } from './AnnotationForm.js';
 import { isFocusLost } from './focus.js';
 import type { PdfAnnotationTool } from './types.js';
 import { type AnnotationEditor, isTextTool } from './useAnnotationEditor.js';
@@ -139,17 +139,9 @@ export function AnnotationToolbar({ editor, currentPage }: { editor: AnnotationE
 /** What the marks that the user is about to make have, and the one that needs no drawing. */
 function NewMarkFields({ editor, currentPage }: { editor: AnnotationEditor; currentPage: number }) {
     const { t } = useUITranslation();
-    const { maxReasonLength, reasons } = editor.annotations?.redactions ?? {};
     return (
         <>
-            <ReasonField
-                isInline
-                label={t('pdf.newRedactionReason')}
-                value={editor.newReason}
-                onChange={editor.setNewReason}
-                maxLength={maxReasonLength}
-                choices={reasons}
-            />
+            <NewReasonField editor={editor} isInline />
             <Button
                 variant="outline"
                 size="xs"

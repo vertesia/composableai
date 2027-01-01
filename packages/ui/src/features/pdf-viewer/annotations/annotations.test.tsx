@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { type PdfPageGeometry, type PdfPoint, type PdfRect, pdfToDisplayed } from '@vertesia/common';
 import { ToastProvider } from '@vertesia/ui/core';
 import { type ComponentType, Fragment, type ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { renderWithProviders } from '../../../__tests__/test-utils.js';
 import { type UserSession, UserSessionContext } from '../../../session/index.js';
 
@@ -1866,6 +1866,34 @@ describe('the annotations of a PDF', () => {
                 shape: { type: 'redact-area', rect: [0, 0, 300, 400] },
                 reason: 'secret',
             });
+        });
+
+        it('gives a mark the reason of the open search form, and none that is not displayed', async () => {
+            const { user, annotations } = setupMarks({
+                redactions: { canAdd: true, searches: { patterns: ['email'], onStart: vi.fn(async () => {}) } },
+            });
+            // Text that is selected before the tool is chosen is marked at once.
+            const markText = () => {
+                const range = document.createRange();
+                range.selectNodeContents(line);
+                document.getSelection()?.removeAllRanges();
+                document.getSelection()?.addRange(range);
+                fireEvent.click(tool('Mark text to redact'));
+            };
+            const line = screen.getByTestId('page-1').appendChild(document.createElement('span'));
+            line.textContent = 'Ada';
+            Range.prototype.getClientRects = () => [new DOMRect(10, 10, 50, 20)] as unknown as DOMRectList;
+            onTestFinished(() => void Reflect.deleteProperty(Range.prototype, 'getClientRects'));
+            const list = within(await openMarks(user));
+            const open = list.getByRole('button', { name: 'Find what to redact' });
+            await user.click(open);
+            await user.type(list.getByRole('textbox', { name: 'Reason for new marks' }), 'secret');
+            markText();
+            expect(annotations.onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ reason: 'secret' }));
+            await user.click(open);
+            markText();
+            expect(annotations.onCreate).toHaveBeenCalledTimes(2);
+            expect(annotations.onCreate).toHaveBeenLastCalledWith(expect.objectContaining({ reason: undefined }));
         });
 
         it('accepts at once the marks that must go, and leaves those to weigh', async () => {

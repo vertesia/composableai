@@ -6,7 +6,7 @@ import { isFocusLost } from './focus.js';
 import { MentionTextarea } from './MentionTextarea.js';
 import { hasMentionStart, mentionsIn } from './mentions.js';
 import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotations } from './types.js';
-import { ANNOTATION_COLORS, type WrittenText } from './useAnnotationEditor.js';
+import { ANNOTATION_COLORS, type AnnotationEditor, type WrittenText } from './useAnnotationEditor.js';
 
 interface AnnotationFormProps {
     /** None for a reply, which has no color. */
@@ -279,6 +279,27 @@ interface ReasonFieldProps {
     readOnly?: boolean;
     /** On one line with its label. */
     isInline?: boolean;
+}
+
+/** The reason of the marks that the user makes, as long as this is displayed. */
+export function NewReasonField({
+    editor,
+    ...props
+}: { editor: AnnotationEditor } & Pick<ReasonFieldProps, 'readOnly' | 'isInline'>) {
+    const { t } = useUITranslation();
+    const { annotations, showNewReason } = editor;
+    const { maxReasonLength, reasons } = annotations?.redactions ?? {};
+    useEffect(() => showNewReason(), [showNewReason]);
+    return (
+        <ReasonField
+            {...props}
+            label={t('pdf.newRedactionReason')}
+            value={editor.newReason}
+            onChange={editor.setNewReason}
+            maxLength={maxReasonLength}
+            choices={reasons}
+        />
+    );
 }
 
 /** Why something is redacted: one of the choices, or another one. */
