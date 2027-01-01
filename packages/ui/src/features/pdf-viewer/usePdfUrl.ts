@@ -49,6 +49,7 @@ export function usePdfUrl(
         return () => {
             active = false;
             files.dispose();
+            setAnswer(undefined);
         };
     }, [isWanted, url, source, client]);
 

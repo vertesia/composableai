@@ -212,6 +212,12 @@ it('tells what was taken back', async () => {
     expect(
         screen.getByText('Page 1 of the file, now at place 1, turned by 90°', { selector: '[aria-live]' }),
     ).toBeDefined();
+    // Another page is selected by now.
+    await user.click(page(1));
+    await user.click(page(5));
+    await user.click(button('Undo'));
+    expect(screen.getByText('Page 1 of the file, now at place 1', { selector: '[aria-live]' })).toBeDefined();
+    expect(selected()).toEqual([5]);
 });
 
 it('has no change as soon as another file is asked for', async () => {

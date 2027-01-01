@@ -37,6 +37,18 @@ it('gives nothing of the PDF before, also when the next one cannot be downloaded
     expect(onError).toHaveBeenCalledWith(new Error('gone'));
 });
 
+it('downloads a PDF again that was left before', async () => {
+    const { result, rerender } = renderHook(({ source }) => usePdfUrl({ source }), { initialProps: { source: 'a' } });
+    await act(async () => {});
+    files.getDownloadUrl.mockReturnValueOnce(new Promise(() => {}));
+    rerender({ source: 'b' });
+    // The file of the first download was released.
+    rerender({ source: 'a' });
+    expect(result.current).toEqual({ pdfUrl: '', isLoading: true });
+    await act(async () => {});
+    expect(result.current).toEqual({ pdfUrl: 'https://files/a', isLoading: false });
+});
+
 it('uses a signed URL as it is, and waits for nothing without a PDF', () => {
     const { result, rerender } = renderHook(({ url }: { url?: string }) => usePdfUrl({ url, source: undefined }), {
         initialProps: { url: 'https://signed/a' } as { url?: string },

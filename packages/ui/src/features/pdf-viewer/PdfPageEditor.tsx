@@ -93,7 +93,7 @@ function PageGrid({
     const rangeStart = useRef({ page: 1, selected: NONE });
     const gridRef = useRef<HTMLDivElement>(null);
     const mustFocus = useRef(false);
-    /** What a change did, for a screen reader: where the first of the chosen pages is now, and how it is turned. */
+    /** What a change did, for a screen reader: where the first page that it is about is now, and how it is turned. */
     const [told, setTold] = useState('');
     /** The pages being dragged, and the index in the list where they would go. */
     const [drag, setDrag] = useState<{ page: number; pages: ReadonlySet<number>; to?: number }>();
@@ -126,12 +126,15 @@ function PageGrid({
         const isSame = next.length === pages.length && next.every((item, i) => item === pages[i]);
         if (isDisabled || isSame) return;
         setHistory((before) => [...before, pages]);
-        show(next, nextSelected);
+        show(
+            next,
+            nextSelected,
+            next.findIndex(({ page }) => nextSelected.has(page)),
+        );
     };
-    const show = (next: PdfPageEdit[], nextSelected: ReadonlySet<number>) => {
+    const show = (next: PdfPageEdit[], nextSelected: ReadonlySet<number>, toTell: number) => {
         setEdited({ pages: next, selected: nextSelected });
-        const first = next.findIndex(({ page }) => nextSelected.has(page));
-        setTold(first < 0 ? '' : labelOf(next[first], first));
+        setTold(toTell < 0 ? '' : labelOf(next[toTell], toTell));
     };
     const select = (next: ReadonlySet<number>, from = { ...rangeStart.current, selected: next }) => {
         rangeStart.current = from;
@@ -142,7 +145,12 @@ function PageGrid({
         const before = history[history.length - 1];
         if (!before) return;
         setHistory(history.slice(0, -1));
-        show(before, selected);
+        // The first page that is not as it was, whatever is selected now.
+        show(
+            before,
+            selected,
+            before.findIndex((item, i) => item !== pages[i]),
+        );
         // The button is then disabled.
         mustFocus.current = history.length === 1;
     };
