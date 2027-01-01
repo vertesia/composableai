@@ -887,6 +887,7 @@
     "pdf.annotationResolved": "Annotation resolved",
     "pdf.annotationText": "Text of the annotation",
     "pdf.annotations": "Annotations",
+    "pdf.showAnnotations": "Show annotations",
     "pdf.blue": "Blue",
     "pdf.changePlace": "Change the place",
     "pdf.color": "Color",

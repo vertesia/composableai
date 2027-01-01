@@ -140,6 +140,8 @@ export function useAnnotationEditor(
     rootRef: RefObject<HTMLElement | null>,
     /** The part of it where the pages scroll. */
     scrollRef: RefObject<HTMLElement | null>,
+    /** The part of the viewer that is drawn elsewhere on the page. */
+    headerContainer?: HTMLElement | null,
 ) {
     const { t } = useUITranslation();
     const toast = useToast();
@@ -164,7 +166,9 @@ export function useAnnotationEditor(
     const [writtenReply, setWrittenReply] = useState<WrittenReply>();
     /** Whether the open form has something that is not saved: no other one can replace it then. */
     const [isUnsaved, setIsUnsaved] = useState(false);
-    const [isListOpen, setIsListOpen] = useState(false);
+    const [isListWanted, setIsListOpen] = useState(false);
+    const isShown = annotations?.visibility?.isShown ?? true;
+    const isListOpen = isShown && isListWanted;
     const [showsResolved, setShowsResolved] = useState(false);
     /** What the user looks for among the annotations, not among the redaction marks: these are always on their page. */
     const [filter, setFilter] = useState(NO_FILTER);
@@ -554,14 +558,14 @@ export function useAnnotationEditor(
     useEffect(() => {
         if (!tool) return;
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key !== 'Escape' || !isEscapeFor(rootRef.current, event)) return;
+            if (event.key !== 'Escape' || !isEscapeFor(rootRef.current, headerContainer, event)) return;
             event.preventDefault();
             if (cancelDrag.current) cancelDrag.current();
             else if (!latest.current.stepBack()) latest.current.stop();
         };
         document.addEventListener('keydown', onKeyDown, true);
         return () => document.removeEventListener('keydown', onKeyDown, true);
-    }, [tool, rootRef]);
+    }, [tool, rootRef, headerContainer]);
 
     /** One text is written at a time: not a new note too. */
     const startWriting = () => {
@@ -600,6 +604,15 @@ export function useAnnotationEditor(
 
     return {
         annotations,
+        /** Whether the annotations are on the pages, with their tools. */
+        isShown,
+        show(isWanted: boolean) {
+            if (!isWanted) {
+                finish();
+                clearTimeout(listTimer.current);
+            }
+            annotations?.visibility?.onChange(isWanted);
+        },
         /** Another one each time that an annotation is revealed, also the selected one again. */
         revealCount,
         /** The annotations that can be in the list: those that are resolved only when the user asks for them. */
@@ -765,7 +778,7 @@ export function useAnnotationEditor(
         /** A click on a page. The other tools cover the page and get their clicks themselves. */
         clickPage(page: number, x: number, y: number, clickCount: number) {
             const shown = pages.current.get(page);
-            if (!shown) return;
+            if (!shown || !isShown) return;
             if (isMarkTool(tool) && !selectedRange()) addPoint(page, x, y);
             if (tool) return;
             const { turned } = shown;
@@ -786,6 +799,7 @@ export function useAnnotationEditor(
         reveal,
         /** Shows an annotation that the user follows a link to. */
         open(annotation: PdfAnnotation) {
+            if (!isShown) annotations?.visibility?.onChange(true);
             setIsListOpen(true);
             if (annotation.isResolved) setShowsResolved(true);
             keep(annotation.id, annotation.redaction !== undefined);
@@ -829,12 +843,17 @@ function mostVisible(pages: Map<number, ShownPage>, scroller: HTMLElement | null
  * Whether Escape was pressed on the page or in the viewer, and not in a field there that uses it. The viewer may be hidden
  * behind another view that stays mounted beside it.
  */
-function isEscapeFor(root: HTMLElement | null, event: KeyboardEvent): boolean {
+function isEscapeFor(
+    root: HTMLElement | null,
+    headerContainer: HTMLElement | null | undefined,
+    event: KeyboardEvent,
+): boolean {
     const target = getEscapeTarget(event);
     if (!root || !(target instanceof Element) || root.checkVisibility?.() === false) return false;
-    if (!root.contains(target)) return target.contains(root);
+    const part = [root, headerContainer].find((element) => element?.contains(target));
+    if (!part) return target.contains(root);
     const field = target.closest('[data-handles-escape]');
-    return !field || !root.contains(field);
+    return !field || !part.contains(field);
 }
 
 function textLayerOf({ element }: ShownPage): Element | null | undefined {

@@ -5,6 +5,7 @@ import {
     Highlighter,
     List,
     type LucideIcon,
+    MessageSquareText,
     MoveUpRight,
     Pencil,
     Pentagon,
@@ -128,6 +129,28 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
                 <span key={editor.message.count}>{editor.message.text}</span>
             </span>
         </>
+    );
+}
+
+/** Shows and hides the annotations with their tools. */
+export function AnnotationVisibilityButton({ editor }: { editor: AnnotationEditor }) {
+    const { t } = useUITranslation();
+    const { isShown } = editor;
+    const label = t('pdf.showAnnotations');
+    // The button of the list has it while they are shown.
+    const count = isShown ? 0 : editor.listed.length;
+    return (
+        <Button
+            variant={isShown ? 'secondary' : 'ghost'}
+            size="xs"
+            title={label}
+            aria-label={count > 0 ? `${label} (${count})` : label}
+            aria-pressed={isShown}
+            onClick={() => editor.show(!isShown)}
+        >
+            <MessageSquareText />
+            {count > 0 && count}
+        </Button>
     );
 }
 

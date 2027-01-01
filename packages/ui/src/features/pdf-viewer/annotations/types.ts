@@ -266,6 +266,8 @@ export interface PdfRedactions {
  */
 export interface PdfAnnotations {
     items: PdfAnnotation[];
+    /** Lets the user show and hide the annotations with their tools. Without it, they are always there. */
+    visibility?: { isShown: boolean; onChange: (isShown: boolean) => void };
     /** Whether the user can add one. */
     canAdd: boolean;
     /** With it, the user can mark what to redact. */

@@ -114,7 +114,12 @@ describe('the annotations of a PDF', () => {
         vi.unstubAllGlobals();
     });
 
-    function setup(given: Partial<PdfAnnotations> = {}, register = vi.fn(), wrapper = Fragment as Wrapper) {
+    function setup(
+        given: Partial<PdfAnnotations> = {},
+        register = vi.fn(),
+        wrapper = Fragment as Wrapper,
+        headerContainer?: HTMLElement,
+    ) {
         const annotations = {
             items,
             canAdd: true,
@@ -134,6 +139,7 @@ describe('the annotations of a PDF', () => {
                         currentPage={1}
                         onChange={onChange}
                         annotations={shown}
+                        headerContainer={headerContainer}
                     />
                 </ToastProvider>
             </NotificationAcknowledgementContext.Provider>
@@ -1637,6 +1643,53 @@ describe('the annotations of a PDF', () => {
         expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
         show({ ...annotations, items: talked({ isResolved: true }), opened: { id: 'a2' } });
         expect(screen.getByRole('region', { name: 'Annotations' })).toBeTruthy();
+    });
+
+    it('shows the annotations and their tools when the user or a link asks for them', async () => {
+        const visibility = (isShown: boolean) => ({ isShown, onChange: vi.fn() });
+        const hidden = visibility(false);
+        const { annotations, show, user, view } = setupReplies({ visibility: hidden });
+        const drawn = () => view.container.querySelectorAll('rect[stroke="#123456"]').length;
+        const isThere = () => [drawn() > 0, screen.queryByRole('button', { name: 'Rectangle' }) !== null];
+        expect(isThere()).toEqual([false, false]);
+        expect(screen.queryByRole('button', { name: '4 annotations' })).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Show annotations (4)', pressed: false }));
+        expect(hidden.onChange).toHaveBeenCalledExactlyOnceWith(true);
+
+        const shown = visibility(true);
+        show({ ...annotations, visibility: shown });
+        expect(isThere()).toEqual([true, true]);
+        await openList(user);
+        await user.click(tool('Rectangle'));
+        await user.click(screen.getByRole('button', { name: 'Show annotations', pressed: true }));
+        expect(shown.onChange).toHaveBeenCalledExactlyOnceWith(false);
+        show({ ...annotations, visibility: hidden });
+        expect(screen.queryByRole('application')).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Annotations' })).toBeNull();
+        expect(annotations.onEditingChange).toHaveBeenLastCalledWith(false);
+
+        show({ ...annotations, visibility: hidden, opened: { id: 'a2' } });
+        expect(hidden.onChange).toHaveBeenCalledTimes(2);
+        show({ ...annotations, visibility: shown, opened: { id: 'a2' } });
+        const list = screen.getByRole('region', { name: 'Annotations' });
+        expect(within(list).getByRole('button', { name: 'Rectangle · Page 2' }).getAttribute('aria-current')).toBe(
+            'true',
+        );
+    });
+
+    it('draws its header in the row that the host gives, from where Escape stops a tool too', async () => {
+        const row = document.createElement('div');
+        document.body.append(row);
+        try {
+            const { user, view } = setup({}, undefined, undefined, row);
+            expect(within(view.container).queryByRole('button', { name: 'Zoom in' })).toBeNull();
+            await user.click(tool('Rectangle'));
+            within(row).getByRole('button', { name: 'Zoom in' }).focus();
+            await user.keyboard('{Escape}');
+            expect(screen.queryByRole('application')).toBeNull();
+        } finally {
+            row.remove();
+        }
     });
 
     describe('redaction marks', () => {

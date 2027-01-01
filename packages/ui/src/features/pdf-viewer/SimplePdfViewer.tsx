@@ -24,6 +24,8 @@ interface SimplePdfViewerProps {
     renderPageOverlay?: (pageNumber: number, width: number) => ReactNode;
     /** The annotations of the document, with the tools to change them. */
     annotations?: PdfAnnotations;
+    /** A flex row of the host that gets the controls of the viewer, except in full screen. `null` until it is there. */
+    headerContainer?: HTMLElement | null;
     /** Shows this page; every new object moves to its page again, even the page already shown. */
     goTo?: { page: number };
     /** Called when the PDF cannot be opened, for example when its signed URL has expired. */
@@ -43,6 +45,7 @@ export function SimplePdfViewer({
     className,
     renderPageOverlay,
     annotations,
+    headerContainer,
     goTo,
     onLoadError,
 }: SimplePdfViewerProps) {
@@ -176,6 +179,7 @@ export function SimplePdfViewer({
                 renderPageOverlay={renderPageOverlay}
                 annotations={annotations}
                 language={language}
+                headerContainer={isFullscreen ? undefined : headerContainer}
                 headerExtra={
                     isFullscreen ? undefined : (
                         <Button

@@ -105,6 +105,8 @@ export interface UniversalDocumentViewerProps {
     onDownload?: (source: UniversalDocumentSource) => void;
     /** The annotations of `source`, drawn when it is a PDF, and not on a PDF that was made from it. */
     annotations?: PdfAnnotations;
+    /** A flex row of the host that gets the controls of the PDF viewer. `null` until it is there. */
+    pdfHeaderContainer?: HTMLElement | null;
 }
 
 /** The name of the file, or an empty string when the source has none. */
@@ -644,6 +646,7 @@ export function UniversalDocumentViewer({
     showHeader = false,
     onDownload,
     annotations,
+    pdfHeaderContainer,
 }: UniversalDocumentViewerProps) {
     const { client } = useUserSession();
     const { t } = useUITranslation();
@@ -873,6 +876,7 @@ export function UniversalDocumentViewer({
                 language={source.language}
                 className="h-full"
                 annotations={rendition ? undefined : annotations}
+                headerContainer={pdfHeaderContainer}
                 onLoadError={() => onRenderError(context.url)}
             />
         );
