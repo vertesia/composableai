@@ -42,13 +42,18 @@ interface PdfPageEditorProps {
 }
 
 /** The pages of a PDF, to put them in another order, turn them or leave some out. It changes no file by itself. */
-export function PdfPageEditor({ pdfUrl, ...props }: PdfPageEditorProps) {
+export function PdfPageEditor(props: PdfPageEditorProps) {
+    // Another file starts from nothing, also after one that could not be loaded.
+    return <FileEditor key={props.pdfUrl} {...props} />;
+}
+
+function FileEditor({ pdfUrl, ...props }: PdfPageEditorProps) {
     const [pageCount, setPageCount] = useState(0);
     return (
         // react-pdf puts a block around the pages: without it, only the grid scrolls.
         <div className={cn('flex min-h-0 flex-col [&>.react-pdf\\_\\_Document]:contents', props.className)}>
             <SharedPdfProvider pdfUrl={pdfUrl} onLoadSuccess={setPageCount}>
-                {() => pageCount > 0 && <PageGrid key={`${pdfUrl} ${pageCount}`} pageCount={pageCount} {...props} />}
+                {() => pageCount > 0 && <PageGrid key={pageCount} pageCount={pageCount} {...props} />}
             </SharedPdfProvider>
         </div>
     );
@@ -379,8 +384,8 @@ function NearView({ children }: { children: (rootRef: (root: HTMLElement | null)
             (entries) => {
                 for (const { target, isIntersecting } of entries) watched.get(target)?.(isIntersecting);
             },
-            // One view more on each side, as in the viewer.
-            { root, rootMargin: '100% 0px' },
+            // One view more on each side, as in the viewer. In pixels: a percentage would be one of the width.
+            { root, rootMargin: `${root.clientHeight}px 0px` },
         );
         for (const element of watched.keys()) created.observe(element);
         setObserver(created);
