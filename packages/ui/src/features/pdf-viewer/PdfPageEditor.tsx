@@ -1,9 +1,10 @@
 import { Button, cn } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { ArrowLeft, ArrowRight, Check, RotateCcw, RotateCw, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw, RotateCw, Scissors, Trash2, Undo2 } from 'lucide-react';
 import {
     createContext,
     type DragEvent,
+    Fragment,
     type KeyboardEvent,
     useCallback,
     useContext,
@@ -22,8 +23,11 @@ import {
     type PdfChangedPage,
     type PdfPageEdit,
     pagesOfFile,
+    partsOf,
     shiftPages,
+    startParts,
     toChangedPages,
+    togglePartStarts,
     turnPages,
 } from './pageEdits.js';
 import { A4_ASPECT_RATIO } from './pageLayout.js';
@@ -34,8 +38,13 @@ const THUMBNAIL_SIZE = 144;
 interface PdfPageEditorProps {
     /** The file, ready to be downloaded. */
     pdfUrl: string;
-    /** Gets the pages that the PDF should have, each time that they change. `undefined` when they are as in the file. */
-    onChange: (pages: PdfChangedPage[] | undefined) => void;
+    /**
+     * Gets the pages that the PDF should have, each time that they change. `undefined` when they are as in the file.
+     * `parts` has the same pages by document, when there are to be several.
+     */
+    onChange: (pages: PdfChangedPage[] | undefined, parts?: PdfChangedPage[][]) => void;
+    /** Whether the pages can be split into several documents. */
+    canSplit?: boolean;
     /** While the change is being saved. */
     isDisabled?: boolean;
     className?: string;
@@ -76,6 +85,7 @@ const NONE: ReadonlySet<number> = new Set();
 function PageGrid({
     pageCount,
     onChange,
+    canSplit = false,
     isDisabled = false,
 }: Omit<PdfPageEditorProps, 'pdfUrl'> & { pageCount: number }) {
     const { t, i18n } = useUITranslation();
@@ -95,8 +105,12 @@ function PageGrid({
     const mustFocus = useRef(false);
     /** What a change did, for a screen reader: where the first page that it is about is now, and how it is turned. */
     const [told, setTold] = useState('');
-    /** The pages being dragged, and the index in the list where they would go. */
-    const [drag, setDrag] = useState<{ page: number; pages: ReadonlySet<number>; to?: number }>();
+    /** The pages being dragged, and where they would go: before or after the page at that index. */
+    const [drag, setDrag] = useState<{
+        page: number;
+        pages: ReadonlySet<number>;
+        to?: { index: number; isAfter: boolean };
+    }>();
 
     const latestOnChange = useRef(onChange);
     useLayoutEffect(() => {
@@ -104,7 +118,10 @@ function PageGrid({
     });
     const isChanged = arePagesChanged(pages, pageCount);
     useEffect(() => {
-        latestOnChange.current(isChanged ? toChangedPages(pages) : undefined);
+        const parts = partsOf(pages);
+        if (!isChanged) latestOnChange.current(undefined);
+        else if (parts.length === 1) latestOnChange.current(toChangedPages(pages));
+        else latestOnChange.current(toChangedPages(pages), parts.map(toChangedPages));
     }, [pages, isChanged]);
 
     // The focus stays in the grid when the page that had it is left out or moves.
@@ -115,13 +132,16 @@ function PageGrid({
         gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
     }, [active, pages]);
 
-    const labelOf = ({ page, rotation }: PdfPageEdit, index: number) =>
-        [
+    /** `part`: the number of the document that the page is in, when there are several. */
+    const labelOf = ({ page, rotation }: PdfPageEdit, index: number, part?: number) => {
+        return [
             t('pdf.pagePlace', { pageNumber: page, position: index + 1 }),
             rotation !== 0 && t('pdf.pageTurned', { degrees: rotation }),
+            part !== undefined && t('pdf.documentNumber', { number: part }),
         ]
             .filter(Boolean)
             .join(', ');
+    };
     const edit = (next: PdfPageEdit[], nextSelected = selected) => {
         const isSame = next.length === pages.length && next.every((item, i) => item === pages[i]);
         if (isDisabled || isSame) return;
@@ -134,7 +154,9 @@ function PageGrid({
     };
     const show = (next: PdfPageEdit[], nextSelected: ReadonlySet<number>, toTell: number) => {
         setEdited({ pages: next, selected: nextSelected });
-        setTold(toTell < 0 ? '' : labelOf(next[toTell], toTell));
+        const parts = partsOf(next);
+        const part = parts.findIndex((items) => items.includes(next[toTell]));
+        setTold(toTell < 0 ? '' : labelOf(next[toTell], toTell, parts.length > 1 ? part + 1 : undefined));
     };
     const select = (next: ReadonlySet<number>, from = { ...rangeStart.current, selected: next }) => {
         rangeStart.current = from;
@@ -192,8 +214,8 @@ function PageGrid({
         const steps: Record<string, () => number> = {
             ArrowLeft: () => index + (isRtl ? 1 : -1),
             ArrowRight: () => index + (isRtl ? -1 : 1),
-            ArrowUp: () => index - columnsOf(event.currentTarget),
-            ArrowDown: () => index + columnsOf(event.currentTarget),
+            ArrowUp: () => inNextRow(event.currentTarget, index, -1),
+            ArrowDown: () => inNextRow(event.currentTarget, index, 1),
             Home: () => 0,
             End: () => pages.length - 1,
         };
@@ -227,16 +249,15 @@ function PageGrid({
         if (!drag) return;
         const { left, width } = event.currentTarget.getBoundingClientRect();
         const isRtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-        const isInSecondHalf = event.clientX > left + width / 2 !== isRtl;
-        const to = index + (isInSecondHalf ? 1 : 0);
-        if (to !== drag.to) setDrag({ ...drag, to });
+        const isAfter = event.clientX > left + width / 2 !== isRtl;
+        if (index !== drag.to?.index || isAfter !== drag.to.isAfter) setDrag({ ...drag, to: { index, isAfter } });
     };
     const drop = (event: DragEvent<HTMLElement>) => {
         event.preventDefault();
-        if (drag?.to !== undefined) {
+        if (drag?.to) {
             setActive(drag.page);
             rangeStart.current = { page: drag.page, selected };
-            const next = movePages(pages, drag.pages, drag.to);
+            const next = movePages(pages, drag.pages, drag.to.index, drag.to.isAfter);
             mustFocus.current = next.some((item, i) => item !== pages[i]);
             edit(next);
         }
@@ -246,6 +267,12 @@ function PageGrid({
     const number = new Intl.NumberFormat(i18n.language);
     const hasSelection = selected.size > 0;
     const isAll = selected.size === pages.length;
+    const parts = partsOf(pages);
+    const isSplit = parts.length > 1;
+    /** The number of the document that each page is in, in the order of the list. */
+    const partNumbers = parts.flatMap((items, i) => items.map(() => i + 1));
+    /** Whether a document can start with one of the selected pages: the first one of all starts one anyway. */
+    const canStartPart = pages.slice(1).some(({ page }) => selected.has(page));
     const tools = [
         { title: t('pdf.turnLeft'), icon: RotateCcw, run: () => edit(turnPages(pages, selected, 270)) },
         { title: t('pdf.turnRight'), icon: RotateCw, run: () => edit(turnPages(pages, selected, 90)) },
@@ -278,6 +305,21 @@ function PageGrid({
                 >
                     <Trash2 className="size-4" />
                 </Button>
+                {canSplit && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        title={
+                            canStartPart && startParts(pages, selected)
+                                ? t('pdf.joinDocuments')
+                                : t('pdf.startDocument')
+                        }
+                        isDisabled={isDisabled || !canStartPart}
+                        onClick={() => edit(togglePartStarts(pages, selected))}
+                    >
+                        <Scissors className="size-4" />
+                    </Button>
+                )}
                 <div className="mx-1 h-5 w-px bg-border" />
                 <Button
                     variant="ghost"
@@ -299,7 +341,9 @@ function PageGrid({
                 <div role="status" className="ms-auto text-sm text-muted">
                     {hasSelection
                         ? t('pdf.pagesSelected', { count: selected.size })
-                        : t('pdf.pagesInNewVersion', { count: pages.length })}
+                        : isSplit
+                          ? t('pdf.newDocuments', { count: parts.length })
+                          : t('pdf.pagesInNewVersion', { count: pages.length })}
                 </div>
                 <div aria-live="polite" className="sr-only">
                     {told}
@@ -331,55 +375,75 @@ function PageGrid({
                             {pages.map((item, index) => {
                                 const { page, rotation } = item;
                                 const isSelected = selected.has(page);
+                                const part = partNumbers[index];
+                                const dropSide = drag?.to?.index === index && (drag.to.isAfter ? 'end' : 'start');
                                 return (
-                                    // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are handled by the list
-                                    <div
-                                        key={page}
-                                        role="option"
-                                        aria-selected={isSelected}
-                                        aria-label={labelOf(item, index)}
-                                        tabIndex={page === active ? 0 : -1}
-                                        draggable={!isDisabled}
-                                        onFocus={() => setActive(page)}
-                                        onClick={(event) => !isDisabled && choose(page, event.shiftKey)}
-                                        onDragStart={(event) => {
-                                            event.dataTransfer.effectAllowed = 'move';
-                                            // Firefox drags nothing without data.
-                                            event.dataTransfer.setData('text/plain', String(page));
-                                            setDrag({ page, pages: isSelected ? selected : new Set([page]) });
-                                        }}
-                                        onDragOver={(event) => dragOver(event, index)}
-                                        onDragEnd={() => setDrag(undefined)}
-                                        className={cn(
-                                            'group relative flex cursor-pointer flex-col items-center gap-1 rounded-md p-2 outline-none select-none',
-                                            'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                                            isDisabled && 'cursor-default opacity-60',
-                                            drag?.pages.has(page) && 'opacity-40',
+                                    <Fragment key={page}>
+                                        {isSplit && (index === 0 || item.startsPart) && (
+                                            // Each page tells its document.
+                                            <div
+                                                aria-hidden
+                                                className="col-span-full flex items-center gap-2 px-2 text-sm font-medium not-first:mt-2"
+                                            >
+                                                {t('pdf.documentNumber', { number: part })}
+                                                <span className="font-normal text-muted">
+                                                    {t('pdf.pageCount', { count: parts[part - 1].length })}
+                                                </span>
+                                                <span className="h-px flex-1 bg-border" />
+                                            </div>
                                         )}
-                                    >
-                                        {/* Where the dragged pages would go: between this page and the one before or after it. */}
-                                        {drag?.to === index && <span className={cn(DROP_MARK, 'inset-s-0')} />}
-                                        {drag?.to === pages.length && index === pages.length - 1 && (
-                                            <span className={cn(DROP_MARK, 'inset-e-0')} />
-                                        )}
+                                        {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keys are handled by the list */}
                                         <div
+                                            role="option"
+                                            aria-selected={isSelected}
+                                            aria-label={labelOf(item, index, isSplit ? part : undefined)}
+                                            tabIndex={page === active ? 0 : -1}
+                                            draggable={!isDisabled}
+                                            onFocus={() => setActive(page)}
+                                            onClick={(event) => !isDisabled && choose(page, event.shiftKey)}
+                                            onDragStart={(event) => {
+                                                event.dataTransfer.effectAllowed = 'move';
+                                                // Firefox drags nothing without data.
+                                                event.dataTransfer.setData('text/plain', String(page));
+                                                setDrag({ page, pages: isSelected ? selected : new Set([page]) });
+                                            }}
+                                            onDragOver={(event) => dragOver(event, index)}
+                                            onDragEnd={() => setDrag(undefined)}
                                             className={cn(
-                                                'relative flex items-center justify-center rounded-md border-2 border-transparent p-1',
-                                                isSelected ? 'border-info bg-info' : 'group-hover:border-border',
+                                                'group relative flex cursor-pointer flex-col items-center gap-1 rounded-md p-2 outline-none select-none',
+                                                'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                                                isDisabled && 'cursor-default opacity-60',
+                                                drag?.pages.has(page) && 'opacity-40',
                                             )}
                                         >
-                                            <PageThumbnail page={page} rotation={rotation} />
-                                            {isSelected && (
-                                                <span className="absolute inset-e-1 top-1 rounded-full bg-primary p-0.5 text-primary">
-                                                    <Check className="size-3.5" />
-                                                </span>
+                                            {/* Where the dragged pages would go: between this page and the one before or after it. */}
+                                            {dropSide && (
+                                                <span
+                                                    className={cn(
+                                                        DROP_MARK,
+                                                        dropSide === 'end' ? 'inset-e-0' : 'inset-s-0',
+                                                    )}
+                                                />
                                             )}
+                                            <div
+                                                className={cn(
+                                                    'relative flex items-center justify-center rounded-md border-2 border-transparent p-1',
+                                                    isSelected ? 'border-info bg-info' : 'group-hover:border-border',
+                                                )}
+                                            >
+                                                <PageThumbnail page={page} rotation={rotation} />
+                                                {isSelected && (
+                                                    <span className="absolute inset-e-1 top-1 rounded-full bg-primary p-0.5 text-primary">
+                                                        <Check className="size-3.5" />
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <span className={cn('text-xs', isSelected ? 'text-info' : 'text-muted')}>
+                                                {number.format(index + 1)}
+                                                {page !== index + 1 && ` (${t('pdf.wasPage', { pageNumber: page })})`}
+                                            </span>
                                         </div>
-                                        <span className={cn('text-xs', isSelected ? 'text-info' : 'text-muted')}>
-                                            {number.format(index + 1)}
-                                            {page !== index + 1 && ` (${t('pdf.wasPage', { pageNumber: page })})`}
-                                        </span>
-                                    </div>
+                                    </Fragment>
                                 );
                             })}
                         </div>
@@ -392,11 +456,17 @@ function PageGrid({
 
 const DROP_MARK = 'pointer-events-none absolute inset-y-2 w-0.5 rounded-full bg-primary';
 
-/** How many pages a row of the grid has. */
-function columnsOf(grid: HTMLElement): number {
+/** The index of the page above or below another one, or -1. The last row of a document can be a short one. */
+function inNextRow(grid: HTMLElement, index: number, by: -1 | 1): number {
     const options = [...grid.querySelectorAll<HTMLElement>('[role="option"]')];
-    const inNextRow = options.findIndex(({ offsetTop }) => offsetTop > options[0].offsetTop);
-    return inNextRow < 0 ? options.length : inNextRow;
+    const from = options[index];
+    const places = options.map(({ offsetTop, offsetLeft }, i) => ({
+        index: i,
+        down: (offsetTop - from.offsetTop) * by,
+        aside: Math.abs(offsetLeft - from.offsetLeft),
+    }));
+    const [nearest] = places.filter(({ down }) => down > 0).sort((a, b) => a.down - b.down || a.aside - b.aside);
+    return nearest?.index ?? -1;
 }
 
 type Watch = (element: Element, onChange: (isNear: boolean) => void) => () => void;
