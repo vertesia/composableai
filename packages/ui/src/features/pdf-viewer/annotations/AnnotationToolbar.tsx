@@ -135,18 +135,21 @@ export function AnnotationToolbar({ editor }: { editor: AnnotationEditor }) {
 export function AnnotationListButton({ editor }: { editor: AnnotationEditor }) {
     const { t } = useUITranslation();
     const { isListOpen, setIsListOpen } = editor;
-    const count = editor.shown.length;
+    const count = editor.listed.length;
+    // Also while the list is closed: the page does not draw what the filter leaves out.
+    const found =
+        editor.shown.length < count ? t('pdf.foundCount', { number: editor.shown.length, total: count }) : undefined;
     return (
         <Button
             variant={isListOpen ? 'secondary' : 'ghost'}
             size="xs"
             title={t('pdf.annotations')}
-            aria-label={t('pdf.annotationCount', { count })}
+            aria-label={found ? `${t('pdf.annotations')}: ${found}` : t('pdf.annotationCount', { count })}
             aria-expanded={isListOpen}
             onClick={() => setIsListOpen(!isListOpen)}
         >
             <List />
-            {count > 0 && count}
+            {found ?? (count > 0 && count)}
         </Button>
     );
 }

@@ -6,6 +6,8 @@ import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowle
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm } from './AnnotationForm.js';
 import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
+import { FilterBar } from './FilterBar.js';
+import { isFiltering, matcherOf } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
 import type { PdfAnnotation, PdfAnnotationReply, PdfAnnotations } from './types.js';
@@ -118,14 +120,15 @@ function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
 export function AnnotationList({ editor, onShowPage, pageCount, className }: AnnotationListProps) {
     const { t } = useUITranslation();
     const nameOf = useAnnotationName();
-    const { annotations, draft, showsResolved } = editor;
+    const { annotations, draft, showsResolved, filter } = editor;
     const listRef = useRef<HTMLElement>(null);
     /** What the user is asked to confirm: an annotation, or one of its replies. */
     const [toDelete, setToDelete] = useState<{ annotation: PdfAnnotation; reply?: PdfAnnotationReply }>();
     const idToDelete = toDelete && (toDelete.reply ?? toDelete.annotation).id;
     const deletedId = useRef<string>(undefined);
     const items = editor.shown.filter((item) => !item.redaction).sort((a, b) => a.page - b.page);
-    const resolvedCount = annotations?.items.filter(({ isResolved }) => isResolved).length ?? 0;
+    const isMatch = matcherOf(filter);
+    const resolvedCount = annotations?.items.filter((item) => item.isResolved && isMatch(item)).length ?? 0;
     const earlier = items.filter(({ isOnEarlierFile }) => isOnEarlierFile);
     const current = items.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
 
@@ -198,6 +201,13 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                     />
                 </div>
             )}
+            <FilterBar
+                filter={filter}
+                onChange={editor.setFilter}
+                label={t('pdf.findComment')}
+                items={editor.listed.filter(({ redaction }) => !redaction)}
+                count={items.length}
+            />
             <div className="flex flex-wrap items-start gap-1 empty:hidden">
                 {annotations?.canAdd && annotations.onPublish && (
                     <Button
@@ -225,7 +235,7 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                     <FileActions annotations={annotations} addsDrafts={editor.addsDrafts} pageCount={pageCount} />
                 )}
             </div>
-            {items.length === 0 && !draft && (
+            {items.length === 0 && !draft && !isFiltering(filter) && (
                 <p className="text-muted">{resolvedCount > 0 ? t('pdf.noOpenAnnotations') : t('pdf.noAnnotations')}</p>
             )}
             {current.length > 0 && <ul className="flex flex-col gap-2">{current.map(renderItem)}</ul>}

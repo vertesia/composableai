@@ -1,30 +1,34 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/index.js';
-import { UserInfo } from './UserInfo';
+import { UserInfo, UserName } from './UserInfo';
 
-const { retrieveApiKey, retrieveGroup, retrieveUser } = vi.hoisted(() => ({
+const { retrieveApiKey, retrieveGroup, retrieveUser, session } = vi.hoisted(() => ({
+    session: { isMissing: false },
     retrieveApiKey: vi.fn(),
     retrieveGroup: vi.fn(),
     retrieveUser: vi.fn(),
 }));
 
 vi.mock('@vertesia/ui/session', () => ({
-    useUserSession: () => ({
-        client: {
-            apikeys: {
-                retrieve: retrieveApiKey,
-            },
-            iam: {
-                groups: {
-                    retrieve: retrieveGroup,
+    useUserSession: () => {
+        if (session.isMissing) throw new Error('No session');
+        return {
+            client: {
+                apikeys: {
+                    retrieve: retrieveApiKey,
+                },
+                iam: {
+                    groups: {
+                        retrieve: retrieveGroup,
+                    },
+                },
+                users: {
+                    retrieve: retrieveUser,
                 },
             },
-            users: {
-                retrieve: retrieveUser,
-            },
-        },
-    }),
+        };
+    },
 }));
 
 describe('UserInfo', () => {
@@ -126,5 +130,64 @@ describe('UserInfo', () => {
         });
         expect(screen.queryByText('Failed to fetch group')).toBeNull();
         expect(retrieveGroup).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the name alone of a person, of their agent and of a service account', async () => {
+        retrieveUser.mockResolvedValue({ name: 'Ann Lee', email: 'ann@example.com' });
+        retrieveApiKey.mockResolvedValue({ name: 'Nightly import' });
+        render(
+            <I18nProvider lng="en">
+                <p>
+                    <UserName userRef="user:name-test" isMe />
+                </p>
+                <p>
+                    <UserName userRef="agent:a:p:1:user:name-test" isMe />
+                </p>
+                <p>
+                    <UserName userRef="apikey:name-test" />
+                </p>
+                <p>
+                    <UserName userRef="service_account:service_account:a:p123456" />
+                </p>
+                <p>
+                    <UserName userRef="system" />
+                </p>
+            </I18nProvider>,
+        );
+        for (const name of ['Ann Lee (me)', 'Agent (Ann Lee)', 'Nightly import', 'Service Account ~123456']) {
+            await screen.findByText(name);
+        }
+        screen.getByText('System User');
+        expect(retrieveUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the names that need no request where there is no session', () => {
+        session.isMissing = true;
+        try {
+            render(
+                <I18nProvider lng="en">
+                    <p>
+                        <UserName userRef="system" />
+                    </p>
+                    <p>
+                        <UserName userRef="email:zoe@example.com" />
+                    </p>
+                </I18nProvider>,
+            );
+            screen.getByText('System User');
+            screen.getByText('Agent (zoe@example.com)');
+        } finally {
+            session.isMissing = false;
+        }
+    });
+
+    it('says that the user of a name is unknown', async () => {
+        retrieveUser.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+        render(
+            <I18nProvider lng="en">
+                <UserName userRef="user:missing-name-for-test" />
+            </I18nProvider>,
+        );
+        await screen.findByText('Unknown User');
     });
 });

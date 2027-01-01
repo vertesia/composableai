@@ -432,6 +432,47 @@ export function UserInfo({ userRef, showTitle = false, size = 'md' }: UserInfoPr
     }
 }
 
+/** The name alone of a user, an API key, a service account or the agent of one of them, where an avatar does not fit. */
+export function UserName({ userRef, isMe = false }: { userRef: string; isMe?: boolean }) {
+    const { t } = useUITranslation();
+    const parts = userRef.split(':');
+    // `agent:<account>:<project>:<time>:<who it acts for>`
+    const isForSomeone = parts[0] === PrincipalType.Agent && parts.length > 5;
+    const [type, ...rest] = isForSomeone ? parts.slice(4) : parts;
+    const toLabel = (name: string) => {
+        if (isForSomeone) return t('user.agentFor', { name });
+        return isMe ? t('user.me', { name }) : name;
+    };
+    switch (type) {
+        case PrincipalType.User:
+            return <FetchedUserName key={rest[0]} userId={rest[0]} toLabel={toLabel} />;
+        case PrincipalType.ApiKey:
+            return <FetchedApiKeyName key={rest[0]} keyId={rest[0]} toLabel={toLabel} />;
+        case PrincipalType.ServiceAccount:
+        case PrincipalType.Agent:
+            return toLabel(`${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`);
+        case 'system':
+            return t('user.systemUser');
+        case 'email':
+            return t('user.agentFor', { name: rest[0] });
+        default:
+            return toLabel(t('user.unknownUser'));
+    }
+}
+
+/** Apart from the names that need no request, which are also shown where there is no session. */
+function FetchedUserName({ userId, toLabel }: { userId: string; toLabel: (name: string) => string }) {
+    const { t } = useUITranslation();
+    const { data, error } = useFetchUserInfo(userId);
+    return toLabel(data?.name || data?.email || (error ? t('user.unknownUser') : '…'));
+}
+
+function FetchedApiKeyName({ keyId, toLabel }: { keyId: string; toLabel: (name: string) => string }) {
+    const { t } = useUITranslation();
+    const { data, error } = useFetchApiKeyInfo(keyId);
+    return toLabel(data?.name || (error ? t('user.unknownUser') : '…'));
+}
+
 interface UnknownAvatarProps extends InfoProps {
     title: string;
     message: ReactNode;

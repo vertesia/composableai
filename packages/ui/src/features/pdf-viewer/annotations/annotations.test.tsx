@@ -44,7 +44,10 @@ vi.mock('../PdfPageRenderer', () => ({
         );
     },
 }));
-vi.mock('../../user/index.js', () => ({ UserInfo: ({ userRef }: { userRef: string }) => <span>{userRef}</span> }));
+vi.mock('../../user/index.js', () => ({
+    UserInfo: ({ userRef }: { userRef: string }) => <span>{userRef}</span>,
+    UserName: ({ userRef }: { userRef: string }) => `Name of ${userRef}`,
+}));
 
 import { NotificationAcknowledgementContext } from '../../notifications/index.js';
 import { PdfPageSlider } from '../PdfPageSlider';
@@ -1195,6 +1198,91 @@ describe('the annotations of a PDF', () => {
         expect(within(list).getByText('No open annotations')).toBeTruthy();
     });
 
+    describe('filters', () => {
+        const names = (list: HTMLElement) =>
+            within(list)
+                .queryAllByRole('button', { name: /^(Rectangle|Highlight) · Page/ })
+                .map(({ textContent }) => textContent);
+        const field = () => screen.getByRole('searchbox', { name: 'Find in the comments' });
+        const people = () => screen.getByRole('button', { name: 'People' });
+
+        it('finds annotations by the text of a comment or of a reply, on their page too', async () => {
+            const replies = [{ id: 'r1', text: 'Voir l’Échéance', author: 'user:2' }];
+            const { user, view } = setup({ items: [{ ...items[0], replies }, ...items.slice(1)] });
+            const list = await openList(user);
+            const marked = () => view.container.querySelectorAll('rect[stroke="#123456"]').length;
+            await user.type(field(), 'PRICE');
+            expect(names(list)).toEqual(['Rectangle · Page 2']);
+            expect(within(list).getByText('1 of 4')).toBeTruthy();
+            await user.clear(field());
+            await user.type(field(), 'echeance');
+            expect(names(list)).toEqual(['Rectangle · Page 2']);
+            expect(marked()).toBe(1);
+            await user.type(field(), 'x');
+            expect(names(list)).toEqual([]);
+            expect(marked()).toBe(0);
+            await user.click(within(list).getByRole('button', { name: 'Clear filters' }));
+            expect(names(list)).toHaveLength(2);
+            expect(document.activeElement).toBe(field());
+        });
+
+        it('finds what some people wrote, with the text in the same comment', async () => {
+            const replies = [{ id: 'r1', text: 'Agreed', author: 'user:2' }];
+            const { user } = setup({ items: [{ ...items[0], replies }, ...items.slice(1)] });
+            const list = await openList(user);
+            await user.click(people());
+            await user.click(screen.getByRole('option', { name: 'Name of user:2' }));
+            await user.keyboard('{Escape}');
+            expect(names(list)).toEqual(['Highlight · Page 1', 'Rectangle · Page 2']);
+            await user.type(field(), 'price');
+            expect(names(list)).toEqual([]);
+            await user.clear(field());
+            await user.type(field(), 'agreed');
+            expect(names(list)).toEqual(['Rectangle · Page 2']);
+        });
+
+        it('keeps what the user works on in sight until the filter changes', async () => {
+            const { user, annotations, show } = setup();
+            const list = await openList(user);
+            await user.type(field(), 'price');
+            await edit(user, list);
+            show({ ...annotations, items: [{ ...items[0], text: 'Done' }, ...items.slice(1)] });
+            await user.click(within(list).getByRole('button', { name: 'Cancel' }));
+            expect(names(list)).toEqual(['Rectangle · Page 2']);
+            await user.type(field(), 's');
+            expect(names(list)).toEqual([]);
+        });
+
+        it('says on the button of the list that the page does not show all, and keeps the filter once it is used', async () => {
+            const { user, annotations, show } = setup();
+            const list = await openList(user);
+            await user.type(field(), 'price');
+            expect(tool('Annotations: 1 of 4').textContent).toBe('1 of 4');
+            show({ ...annotations, items: items.slice(0, 1) });
+            await user.click(within(list).getByRole('button', { name: 'Clear filters' }));
+            expect(document.activeElement).toBe(field());
+            tool('1 annotation');
+        });
+
+        it('keeps what was being changed when the filter did', async () => {
+            const { user, annotations, show } = setup();
+            const list = await openList(user);
+            await edit(user, list);
+            await user.type(field(), 'nothing');
+            show({ ...annotations, items: [{ ...items[0], text: 'Done' }, ...items.slice(1)] });
+            await user.click(within(list).getByRole('button', { name: 'Cancel' }));
+            expect(names(list)).toEqual(['Rectangle · Page 2']);
+        });
+
+        it('shows the annotation of a link that the filter leaves out', async () => {
+            const { user, annotations, show } = setup();
+            const list = await openList(user);
+            await user.type(field(), 'price');
+            show({ ...annotations, opened: { id: 'a1' } });
+            expect(names(list)).toEqual(['Highlight · Page 1', 'Rectangle · Page 2']);
+        });
+    });
+
     it('says how many replies are deleted with an annotation', async () => {
         const { user, annotations, show } = setupReplies();
         await openList(user);
@@ -1444,6 +1532,58 @@ describe('the annotations of a PDF', () => {
             await user.click(tool('Redaction'));
             await user.click(within(marksList()).getByRole('button', { name: 'Accept all that must go (2)' }));
             expect(onDecide).toHaveBeenCalledExactlyOnceWith([first, second], 'accepted');
+        });
+
+        it('finds marks by what they have and by who added them, and accepts only what is found', async () => {
+            const found = (id: string, term: string): PdfAnnotation => ({
+                ...marks[0],
+                id,
+                reason: undefined,
+                text: undefined,
+                redaction: { status: 'proposed', canDecide: true, foundBy: { term, level: 'must', group: id } },
+            });
+            const { user, view, onDecide } = setupMarks({ items: [...marks, found('f1', 'Zoé'), found('f2', 'Ann')] });
+            await user.click(tool('4 annotations'));
+            await user.click(tool('Redaction'));
+            const list = marksList();
+            const drawn = () => view.container.querySelectorAll('svg rect').length;
+            const all = drawn();
+            const items = () => within(list).queryAllByRole('button', { name: /^(Area|Text) to redact · Page/ }).length;
+            await user.click(screen.getByRole('button', { name: 'People' }));
+            await user.click(screen.getByRole('option', { name: 'Found by AI' }));
+            await user.keyboard('{Escape}');
+            expect(items()).toBe(2);
+            const field = screen.getByRole('searchbox', { name: 'Find a reason or a word' });
+            await user.type(field, 'zoe');
+            expect(items()).toBe(1);
+            // They stay on their page: what is to be removed must not look as if it were kept.
+            expect(drawn()).toBe(all);
+            await user.click(within(list).getByRole('button', { name: 'Accept all that must go (1)' }));
+            expect(onDecide).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ id: 'f1' })], 'accepted');
+        });
+
+        it('keeps a mark that is added in sight, and accepts none that the status leaves out', async () => {
+            const must: PdfAnnotation = {
+                ...marks[0],
+                id: 'f1',
+                reason: undefined,
+                redaction: { status: 'proposed', canDecide: true, foundBy: { term: 'Zoe', level: 'must' } },
+            };
+            const given = [...items, ...marks, must];
+            const { user, annotations, show } = setupMarks({ items: given, onCreate: vi.fn(async () => 'new') });
+            await user.click(tool('7 annotations'));
+            await user.click(tool('Redaction'));
+            const list = marksList();
+            const names = () => within(list).queryAllByRole('button', { name: /^(Area|Text) to redact · Page/ });
+            await user.type(screen.getByRole('searchbox', { name: 'Find a reason or a word' }), 'zoe');
+            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            show({ ...annotations, items: [...given, { ...marks[0], id: 'new', reason: 'secret', text: undefined }] });
+            expect(names()).toHaveLength(2);
+            await user.type(screen.getByRole('searchbox', { name: 'Find a reason or a word' }), '{Backspace}');
+            expect(names()).toHaveLength(1);
+            await user.click(within(list).getByRole('button', { name: 'Clear filters' }));
+            await user.click(within(list).getByRole('button', { name: /^Accepted/ }));
+            expect(within(list).queryByRole('button', { name: /^Accept all that must go/ })).toBeNull();
         });
 
         it('tells how many pages are left to open, goes to the next one, and gives the log', async () => {
@@ -1737,10 +1877,10 @@ describe('the annotations of a PDF', () => {
             const latest: PdfRedactionSearch = { ...searchDone, status: 'running', pagesRechecked: 1, pagesToCheck };
             const { user, annotations, show } = setupMarks(withSearches({ latest }));
             const list = within(await openMarks(user));
-            expect(list.getByRole('status').textContent).toBe('Looking for the names found…');
+            expect(list.getAllByRole('status')[0].textContent).toBe('Looking for the names found…');
             list.getByText('1 of 3 pages read');
             show({ ...annotations, ...withSearches({ latest: { ...latest, status: 'done' } }) });
-            expect(list.getByRole('status').textContent).toBe('The search has ended, but it is incomplete');
+            expect(list.getAllByRole('status')[0].textContent).toBe('The search has ended, but it is incomplete');
             within(list.getByRole('group', { name: 'Pages that the AI did not judge' })).getByText('Page 2');
         });
 
@@ -1764,10 +1904,10 @@ describe('the annotations of a PDF', () => {
             const { user, annotations, show } = setupMarks(withSearches({ onStop, onStart: async () => {} }));
             const list = within(await openMarks(user));
             // What is read aloud is a change of this text.
-            const status = list.getByRole('status');
+            const status = list.getAllByRole('status')[0];
             expect(status.textContent).toBe('');
             show({ ...annotations, ...withSearches({ latest, onStop }) });
-            expect(list.getByRole('status')).toBe(status);
+            expect(list.getAllByRole('status')[0]).toBe(status);
             expect(status.textContent).toBe('Searching…');
             list.getByText('1 of 3 pages read');
             await user.click(list.getByRole('button', { name: 'Stop the search' }));
@@ -1790,7 +1930,7 @@ describe('the annotations of a PDF', () => {
         it('says how a search ended, and which pages someone must look at', async () => {
             const { user, annotations, show } = setupMarks(withSearches({ latest: searchDone }));
             const list = within(await openMarks(user));
-            expect(list.getByRole('status').textContent).toBe('The search has ended');
+            expect(list.getAllByRole('status')[0].textContent).toBe('The search has ended');
             list.getByText('New marks: 2 · Already marked: 1');
             list.getByText('A search can miss some. Read the document too.');
             const group = (name: string) => within(list.getByRole('group', { name }));
@@ -1799,7 +1939,9 @@ describe('the annotations of a PDF', () => {
 
             const failed = { ...searchDone, status: 'failed' as const, failure: 'too_many' as const };
             show({ ...annotations, ...withSearches({ latest: { ...failed, isOnEarlierFile: true } }) });
-            expect(list.getByRole('status').textContent).toBe('The search stopped: it found too much. Look for less.');
+            expect(list.getAllByRole('status')[0].textContent).toBe(
+                'The search stopped: it found too much. Look for less.',
+            );
             expect(list.queryByRole('group', { name: 'Pages without text' })).toBeNull();
             list.getByText('This search read an earlier file');
         });
