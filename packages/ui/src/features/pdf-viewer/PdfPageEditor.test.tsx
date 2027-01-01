@@ -54,10 +54,10 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function setup(isDisabled = false) {
+async function setup(isDisabled = false, canSplit = false) {
     const onChange = vi.fn();
     const view = renderWithProviders(
-        <PdfPageEditor pdfUrl="blob:contract" onChange={onChange} isDisabled={isDisabled} />,
+        <PdfPageEditor pdfUrl="blob:contract" onChange={onChange} isDisabled={isDisabled} canSplit={canSplit} />,
     );
     await act(async () => {});
     return { ...view, onChange, user: userEvent.setup() };
@@ -245,4 +245,56 @@ it('changes nothing while the change is saved', async () => {
     await user.keyboard(' ');
     expect(selected()).toEqual([]);
     expect(button('Select all').disabled).toBe(true);
+});
+
+it('splits the pages into documents', async () => {
+    const { user, onChange, container } = await setup(false, true);
+    expect(button('Start a new document here').disabled).toBe(true);
+    await user.click(page(1));
+    expect(button('Start a new document here').disabled).toBe(true);
+    await user.click(page(1));
+    await user.click(page(4));
+    await user.click(button('Start a new document here'));
+    expect(onChange).toHaveBeenLastCalledWith(
+        [1, 2, 3, 4, 5].map((page) => ({ page })),
+        [
+            [{ page: 1 }, { page: 2 }, { page: 3 }],
+            [{ page: 4 }, { page: 5 }],
+        ],
+    );
+    expect(page(3).getAttribute('aria-label')).toBe('Page 3 of the file, now at place 3, Document 1');
+    expect(
+        screen.getByText('Page 4 of the file, now at place 4, Document 2', { selector: '[aria-live]' }),
+    ).toBeDefined();
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(page(4));
+    expect(screen.getByRole('status').textContent).toBe('2 new documents');
+    await user.click(page(4));
+    await user.click(button('Join with the document before'));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+});
+
+it('goes to the page above or below, also past a short row', async () => {
+    const { user } = await setup();
+    // Two rows of two pages, and one page alone between them.
+    const places = [
+        [0, 0],
+        [0, 100],
+        [50, 0],
+        [90, 0],
+        [90, 100],
+    ];
+    options().forEach((option, i) => {
+        Object.defineProperty(option, 'offsetTop', { value: places[i][0] });
+        Object.defineProperty(option, 'offsetLeft', { value: places[i][1] });
+    });
+    page(2).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(page(3));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(page(4));
+    await user.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(page(4));
+    await user.keyboard('{ArrowRight}{ArrowUp}{ArrowUp}');
+    expect(document.activeElement).toBe(page(1));
 });
