@@ -71,3 +71,61 @@ it('tells the host, and the page around it, that an annotation is being made', a
         expect(onEditingChange).toHaveBeenLastCalledWith(isEditing);
     }
 });
+
+it('shows what the host has in place of the file, and nothing that gives the file', async () => {
+    const object = {
+        id: 'd1',
+        name: 'Contract',
+        status: ContentObjectStatus.completed,
+        properties: {},
+        metadata: { type: 'document', content_processor: { type: 'markdown' } },
+        content: { type: 'application/pdf', source: 'gs://bucket/contract.pdf', name: 'contract.pdf' },
+        text: '# Contract',
+    } as unknown as ContentObject;
+    const overview = (renderFile?: (page?: number) => string) => (
+        <ToastProvider>
+            <ContentOverview
+                object={object}
+                showProperties={false}
+                focusedLocation={{ type: 'page', number: 3 }}
+                renderFile={renderFile}
+            />
+        </ToastProvider>
+    );
+    const { rerender } = renderWithProviders(overview());
+    await screen.findByText('The document');
+    expect(screen.getByRole('button', { name: 'Side by side view' })).toBeTruthy();
+
+    rerender(overview((page) => `Page ${page}, marked`));
+    expect(screen.getByText('Page 3, marked')).toBeTruthy();
+    expect(screen.queryByText('The document')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Side by side view' })).toBeNull();
+});
+
+it('has no PDF of an Office document for a reader who may not have its file', async () => {
+    const object = {
+        id: 'd2',
+        name: 'Letter',
+        status: ContentObjectStatus.completed,
+        properties: {},
+        metadata: { type: 'document', renditions: [{ name: 'PDF', content: { source: 'gs://bucket/letter.pdf' } }] },
+        content: {
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            source: 'gs://bucket/letter.docx',
+        },
+        text: 'Dear reader',
+    } as unknown as ContentObject;
+    renderWithProviders(
+        <ToastProvider>
+            <ContentOverview
+                object={object}
+                showProperties={false}
+                focusedLocation={{ type: 'page', number: 1 }}
+                renderFile={() => 'In its place'}
+            />
+        </ToastProvider>,
+    );
+    expect(await screen.findByText('Dear reader')).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.queryByText('In its place')).toBeNull();
+});

@@ -32,7 +32,7 @@ import { NavLink, useNavigate } from '@vertesia/ui/router';
 import { useUserSession } from '@vertesia/ui/session';
 import { JSONDisplay, Progress } from '@vertesia/ui/widgets';
 import { AlertTriangle, Copy, Download, FileSearch, ScanSearch, Sparkles, SquarePen } from 'lucide-react';
-import { memo, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SendAgentMessageFn } from '../../../agent/chat/ModernAgentConversation.js';
 import { getDocumentLanguage } from '../../../document-viewer/documentLanguage.js';
 import {
@@ -89,9 +89,10 @@ interface TextActionsProps {
     isCollaborating?: boolean;
     onToggleCollaborate?: () => void;
     canCollaborate?: boolean;
-    /** Cross-project (external) content: hide generate-export actions (they run a workflow that would
-     *  write in the owner project). Client-side download of text stays available. */
-    crossProject?: boolean;
+    /** Whether the text can be exported as a file that the server makes. Not for cross-project (external) content, as
+     *  the workflow would write in the owner project, nor for a reader who may not have the file. The browser saves
+     *  the text itself in any case. */
+    canExport: boolean;
 }
 
 interface TextPanelProps {
@@ -245,6 +246,12 @@ interface ContentOverviewProps {
     svgEditor?: SvgEditorComponent;
     /** The annotations of the file of `object`, from the host application, drawn on it when it is a PDF. */
     pdfAnnotations?: PdfAnnotations;
+    /**
+     * What the host application shows in place of the file, for a reader who may see the document but not have its
+     * file. It gets the page to show first, when there is one. The views that read the file, and the actions that
+     * give it or a copy of it, are then left out; the text stays.
+     */
+    renderFile?: (page?: number) => ReactNode;
     /** Optional matched search location to jump to (e.g. clicking a `p. 3` badge in search results). */
     focusedLocation?: SearchMatchLocation;
 }
@@ -261,6 +268,7 @@ export function ContentOverview({
     showProperties = true,
     svgEditor,
     pdfAnnotations,
+    renderFile,
     focusedLocation,
 }: ContentOverviewProps) {
     const toast = useToast();
@@ -394,6 +402,7 @@ export function ContentOverview({
             svgEditor={svgEditor}
             // Collaborative editing can move to another version of the document, with annotations of its own.
             pdfAnnotations={activeObject.id === object.id ? pdfAnnotations : undefined}
+            renderFile={renderFile}
             focusedLocation={focusedLocation}
         />
     );
@@ -597,6 +606,7 @@ interface DataPanelProps {
     onContentEditingChange: (editing: boolean) => void;
     svgEditor?: SvgEditorComponent;
     pdfAnnotations?: PdfAnnotations;
+    renderFile?: (page?: number) => ReactNode;
     focusedLocation?: SearchMatchLocation;
 }
 
@@ -644,6 +654,7 @@ function DataPanelContent({
     canEditProperties,
     svgEditor,
     pdfAnnotations,
+    renderFile,
     focusedLocation,
 }: DataPanelProps & { defaultView?: IntakeDefaultView }) {
     const { client } = useUserSession();
@@ -661,12 +672,15 @@ function DataPanelContent({
     const isAudio = object?.metadata?.type === ContentNature.Audio;
     const isPdf = object?.content?.type === 'application/pdf';
     const isPreviewableAsPdfDoc = object?.content?.type ? isPreviewableAsPdf(object.content.type) : false;
+    /** An Office document is shown as a PDF made from its file, which the host may keep from the reader. */
+    const isShownAsOfficePdf = isPreviewableAsPdfDoc && !renderFile;
     const isCreatedOrProcessing = isCreatedOrProcessingStatus(object?.status);
     const hasTranscript = !!(object.transcript && (isVideo || isAudio));
 
     // Check if PDF rendition exists for Office documents
     const metadata = object.metadata as DocumentMetadata;
     const pdfRendition = metadata?.renditions?.find((r) => r.name === PDF_RENDITION_NAME);
+    const hasPdfRendition = !!pdfRendition && !renderFile;
 
     // Determine initial panel view: the type's default_view wins when it applies to this
     // object; otherwise fall back to the nature/MIME heuristics.
@@ -675,7 +689,7 @@ function DataPanelContent({
             case 'text':
                 return PanelView.Text;
             case 'pdf':
-                if (isPdf || isPreviewableAsPdfDoc || pdfRendition) return PanelView.Pdf;
+                if (isPdf || isShownAsOfficePdf || hasPdfRendition) return PanelView.Pdf;
                 break;
             case 'image':
                 if (isImage) return PanelView.Image;
@@ -695,10 +709,13 @@ function DataPanelContent({
 
     const groundedAvailable = useGroundedExtractionAvailable(object.id, !crossProject);
     const [currentPanel, setCurrentPanel] = useState<PanelView>(getInitialView());
-    const isAudioShown = isAudio && currentPanel === PanelView.Audio;
+    const isAudioShown = isAudio && currentPanel === PanelView.Audio && !renderFile;
     const [hasVisitedPdfPanel, setHasVisitedPdfPanel] = useState(currentPanel === PanelView.Pdf);
     // The media views shown so far: they stay mounted (hidden) when another view is chosen.
     const [visitedViews, setVisitedViews] = useState<ReadonlySet<PanelView>>(() => new Set([currentPanel]));
+    const hasVisitedFileView = [...visitedViews].some(
+        (view) => view !== PanelView.Text && view !== PanelView.Transcript,
+    );
     const videoViewRef = useRef<HTMLDivElement>(null);
     const audioViewRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -724,7 +741,7 @@ function DataPanelContent({
     );
     useEffect(() => {
         if (!focusedLocation) return;
-        if (focusedLocation.type === 'page' && (isPdf || isPreviewableAsPdfDoc || pdfRendition)) {
+        if (focusedLocation.type === 'page' && (isPdf || isShownAsOfficePdf || hasPdfRendition)) {
             setCurrentPanel(PanelView.Pdf);
             setHasVisitedPdfPanel(true);
         } else if (focusedLocation.type === 'timecode' && hasTranscript) {
@@ -732,7 +749,7 @@ function DataPanelContent({
         } else {
             setCurrentPanel(PanelView.Text);
         }
-    }, [focusedLocation, hasTranscript, isPdf, isPreviewableAsPdfDoc, pdfRendition]);
+    }, [focusedLocation, hasTranscript, isPdf, isShownAsOfficePdf, hasPdfRendition]);
 
     // An annotation is on the PDF, also when the page opens on the text.
     const openedAnnotation = pdfAnnotations?.opened;
@@ -798,7 +815,7 @@ function DataPanelContent({
         isConverting: officePdfConverting,
         error: officePdfError,
         triggerConversion: triggerOfficePdfConversion,
-    } = useOfficePdfConversion(object.id, isPreviewableAsPdfDoc);
+    } = useOfficePdfConversion(object.id, isShownAsOfficePdf);
 
     const officePdfConverters = useMemo<UniversalDocumentConverter[]>(
         () => [
@@ -850,6 +867,8 @@ function DataPanelContent({
     const showPdfProcessingPanel =
         showProcessingPanel && (currentPanel === PanelView.Text || currentPanel === PanelView.Pdf);
     const keepPdfPreviewMounted = hasVisitedPdfPanel && !showProcessingPanel;
+    const isFileView = currentPanel !== PanelView.Text && currentPanel !== PanelView.Transcript;
+    const showFilePlace = isFileView && !showProcessingPanel;
 
     const textContainerRef = useRef<HTMLDivElement | null>(null);
     // The controls of the PDF are in the row of the views: the pages get the room of a second one.
@@ -917,7 +936,7 @@ function DataPanelContent({
                                 {t('intakePolicy.option.pdf')}
                             </SegmentedOption>
                         )}
-                        {isPreviewableAsPdfDoc && !crossProject && (
+                        {isShownAsOfficePdf && !crossProject && (
                             <SegmentedOption
                                 checked={currentPanel === PanelView.Pdf}
                                 title={t('store.viewAsPdf')}
@@ -934,8 +953,8 @@ function DataPanelContent({
                         )}
                     </SegmentedControl>
                     {/* Grounded extraction and the side-by-side MagicPDF read by id from the CURRENT
-                        project, so they're hidden for cross-project (external) content in v1. */}
-                    {!crossProject && (
+                        project, so they're hidden for cross-project (external) content in v1. Both show the file. */}
+                    {!crossProject && !renderFile && (
                         <div className="flex items-center gap-1">
                             <PdfActions object={object} />
                             <GroundedActions
@@ -961,10 +980,10 @@ function DataPanelContent({
                         isCollaborating={isCollaborating}
                         onToggleCollaborate={onToggleCollaborate}
                         canCollaborate={textActionAccess.canCollaborate}
-                        crossProject={crossProject}
+                        canExport={!crossProject && !renderFile}
                     />
                 )}
-                {currentPanel === PanelView.Image && isStoredSvg && !crossProject && (
+                {currentPanel === PanelView.Image && isStoredSvg && !crossProject && !renderFile && (
                     <div className="flex items-center gap-1">
                         <SvgSaveAsPngAction object={object} />
                         {canEditSvg && svgEditor && (
@@ -977,7 +996,7 @@ function DataPanelContent({
                         )}
                     </div>
                 )}
-                {currentPanel === PanelView.Pdf && isPreviewableAsPdfDoc && (pdfRendition || officePdfUrl) && (
+                {currentPanel === PanelView.Pdf && isShownAsOfficePdf && (pdfRendition || officePdfUrl) && (
                     <OfficePdfActions object={object} pdfRendition={pdfRendition} officePdfUrl={officePdfUrl} />
                 )}
             </div>
@@ -999,7 +1018,7 @@ function DataPanelContent({
             >
                 {/* The media views stay mounted once shown, hidden while another view is: coming back to them does
                     not load the image, the video or the sound again. A hidden player is paused. */}
-                {isImage && visitedViews.has(PanelView.Image) && (
+                {isImage && !renderFile && visitedViews.has(PanelView.Image) && (
                     // Fills the media's box (`media-view`), like the video.
                     <div className={currentPanel === PanelView.Image ? 'size-full overflow-hidden' : 'hidden'}>
                         {crossProject ? (
@@ -1009,7 +1028,7 @@ function DataPanelContent({
                         )}
                     </div>
                 )}
-                {isVideo && visitedViews.has(PanelView.Video) && (
+                {isVideo && !renderFile && visitedViews.has(PanelView.Video) && (
                     // Its loader fills the same box as the video.
                     <div
                         ref={videoViewRef}
@@ -1020,17 +1039,20 @@ function DataPanelContent({
                         <VideoPanel object={object} className="size-full" />
                     </div>
                 )}
-                {isAudio && visitedViews.has(PanelView.Audio) && (
+                {isAudio && !renderFile && visitedViews.has(PanelView.Audio) && (
                     <div ref={audioViewRef} className={getPanelVisibility(currentPanel === PanelView.Audio)}>
                         <AudioPanel object={object} />
                     </div>
+                )}
+                {renderFile && (hasVisitedFileView || showFilePlace) && (
+                    <div className={getPanelVisibility(showFilePlace)}>{renderFile(focusedPdfPage?.page)}</div>
                 )}
                 {hasTranscript && currentPanel === PanelView.Transcript && (
                     <div className={getPanelVisibility(true)}>
                         <TranscriptPanel object={object} handleCopyContent={handleCopyContent} />
                     </div>
                 )}
-                {isPdf && keepPdfPreviewMounted && (
+                {isPdf && !renderFile && keepPdfPreviewMounted && (
                     <div className={getPanelVisibility(showPdfPreviewPanel)}>
                         <PdfPreviewPanel
                             object={object}
@@ -1047,7 +1069,7 @@ function DataPanelContent({
                         />
                     </div>
                 )}
-                {isPreviewableAsPdfDoc && !crossProject && keepPdfPreviewMounted && (
+                {isShownAsOfficePdf && !crossProject && keepPdfPreviewMounted && (
                     <div className={getPanelVisibility(showPdfPreviewPanel)}>
                         <OfficePdfPreviewPanel
                             object={object}
@@ -1119,7 +1141,7 @@ function TextActions({
     isCollaborating,
     onToggleCollaborate,
     canCollaborate,
-    crossProject,
+    canExport,
 }: TextActionsProps) {
     const { client, project } = useUserSession();
     const toast = useToast();
@@ -1244,7 +1266,7 @@ function TextActions({
                                 </div>
                             </MenuItem>
                         )}
-                        {isMarkdown && text && !crossProject && (
+                        {isMarkdown && text && canExport && (
                             <>
                                 <MenuItem onClick={handleExportDocx}>
                                     <div className="flex items-center gap-2">
