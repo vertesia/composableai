@@ -126,13 +126,44 @@ it('works with the keyboard alone, and keeps the focus in the list', async () =>
     await user.keyboard('{Delete}');
     expect(order()).toEqual([1, 4, 5]);
     expect(document.activeElement).toBe(page(4));
-    await user.keyboard('{End}{Delete}');
+    // A range then starts where the focus is, and not at the first page.
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(selected()).toEqual([4, 5]);
+    await user.keyboard('{Escape}{End}{Delete}');
     // Nothing is chosen.
     expect(order()).toEqual([1, 4, 5]);
     await user.keyboard(' ');
     expect(selected()).toEqual([5]);
     await user.keyboard('{Escape}');
     expect(selected()).toEqual([]);
+});
+
+it('leaves the focus where the user put it, and brings it to the list when its button is disabled', async () => {
+    const { user } = await setup();
+    await user.click(page(1));
+    // It is there already.
+    await user.keyboard('{Home}');
+    button('Turn right').focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(button('Turn right'));
+    button('Undo').focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(page(1));
+    button('Leave out').focus();
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(page(2));
+});
+
+it('tells a screen reader where a page went', async () => {
+    const { user, container } = await setup();
+    const told = () => container.ownerDocument.querySelector('[aria-live="polite"].sr-only')?.textContent;
+    await user.click(page(2));
+    await user.click(button('Move earlier'));
+    expect(told()).toBe('Page 2 of the file, now at place 1');
+    await user.click(button('Turn right'));
+    expect(told()).toBe('Page 2 of the file, now at place 1, turned by 90°');
+    await user.click(page(3));
+    expect(told()).toBe('');
 });
 
 it('moves the pages that are dragged to where they are dropped', async () => {

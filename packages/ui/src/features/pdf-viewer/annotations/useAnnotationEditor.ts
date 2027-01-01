@@ -241,6 +241,13 @@ export function useAnnotationEditor(
         !annotations.onImport &&
         !heldEdit &&
         annotations.items.every(({ redaction }) => redaction);
+    // Someone who works in that list stays there when another user adds an annotation. Those who can add one were only
+    // waiting for the annotations to load.
+    const [hadOnlyRedactions, setHadOnlyRedactions] = useState(hasOnlyRedactions);
+    if (hadOnlyRedactions !== hasOnlyRedactions) {
+        setHadOnlyRedactions(hasOnlyRedactions);
+        if (hadOnlyRedactions && isListOpen && !annotations?.canAdd) setListsRedactions(true);
+    }
     const listed = useMemo(() => {
         const used = [editedId, writtenId, movingId];
         return [...(items ?? []), ...(heldEdit ? [heldEdit] : [])].filter(

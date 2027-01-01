@@ -1901,9 +1901,16 @@ describe('the annotations of a PDF', () => {
             await user.click(tool('2 annotations'));
             expect(marksList()).toBeTruthy();
             expect(screen.queryByRole('button', { name: 'Annotations', pressed: false })).toBeNull();
-            // Someone else wrote one meanwhile.
+            // Someone else wrote one meanwhile: the list that the user works in stays.
             show({ ...annotations, items: [...items, ...marks] });
-            expect(screen.getByRole('button', { name: 'Redaction', pressed: false })).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Redaction', pressed: true })).toBeTruthy();
+        });
+
+        it('shows the annotations once they are loaded to someone who can add one', async () => {
+            const { user, annotations, show } = setupMarks({ items: marks, canAdd: false });
+            await user.click(tool('2 annotations'));
+            show({ ...annotations, canAdd: true, items: [...items, ...marks] });
+            expect(screen.getByRole('button', { name: 'Annotations', pressed: true })).toBeTruthy();
         });
 
         it('accepts at once the marks that must go, and leaves those to weigh', async () => {

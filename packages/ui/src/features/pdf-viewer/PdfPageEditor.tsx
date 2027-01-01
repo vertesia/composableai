@@ -77,6 +77,8 @@ function PageGrid({
     const rangeStart = useRef(1);
     const gridRef = useRef<HTMLDivElement>(null);
     const mustFocus = useRef(false);
+    /** What a change did, for a screen reader: where the first of the chosen pages is now, and how it is turned. */
+    const [told, setTold] = useState('');
     /** The pages being dragged, and the index in the list where they would go. */
     const [drag, setDrag] = useState<{ pages: ReadonlySet<number>; to?: number }>();
 
@@ -97,18 +99,33 @@ function PageGrid({
         gridRef.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
     }, [active, pages]);
 
+    const labelOf = ({ page, rotation }: PdfPageEdit, index: number) =>
+        [
+            t('pdf.pagePlace', { pageNumber: page, position: index + 1 }),
+            rotation !== 0 && t('pdf.pageTurned', { degrees: rotation }),
+        ]
+            .filter(Boolean)
+            .join(', ');
     const edit = (next: PdfPageEdit[], nextSelected = selected) => {
         const isSame = next.length === pages.length && next.every((item, i) => item === pages[i]);
         if (isDisabled || isSame) return;
         setHistory((before) => [...before, pages]);
         setEdited({ pages: next, selected: nextSelected });
+        const first = next.findIndex(({ page }) => nextSelected.has(page));
+        setTold(first < 0 ? '' : labelOf(next[first], first));
     };
-    const select = (next: ReadonlySet<number>) => setEdited({ pages, selected: next });
+    const select = (next: ReadonlySet<number>) => {
+        setEdited({ pages, selected: next });
+        setTold('');
+    };
     const undo = () => {
         const before = history[history.length - 1];
         if (!before) return;
         setHistory(history.slice(0, -1));
         setEdited({ pages: before, selected });
+        setTold('');
+        // The button is then disabled.
+        mustFocus.current = history.length === 1;
     };
     const canLeaveOut = selected.size > 0 && selected.size < pages.length;
     const leaveOut = () => {
@@ -118,6 +135,8 @@ function PageGrid({
         const rest = leaveOutPages(pages, selected);
         const next = pages.slice(at).find(({ page }) => !selected.has(page)) ?? rest[rest.length - 1];
         setActive(next.page);
+        rangeStart.current = next.page;
+        mustFocus.current = true;
         edit(rest, NONE);
     };
 
@@ -127,7 +146,7 @@ function PageGrid({
             const [from, to] = [rangeStart.current, page]
                 .map((number) => pages.findIndex((item) => item.page === number))
                 .sort((a, b) => a - b);
-            for (const item of pages.slice(Math.max(0, from), to + 1)) next.add(item.page);
+            for (const item of pages.slice(from, to + 1)) next.add(item.page);
         } else {
             if (!next.delete(page)) next.add(page);
             rangeStart.current = page;
@@ -160,12 +179,11 @@ function PageGrid({
                     setActive(next.page);
                     rangeStart.current = next.page;
                 }
-                mustFocus.current = true;
+                mustFocus.current = next.page !== active;
             }
         } else if (event.key === ' ' || event.key === 'Enter') {
             choose(active, event.shiftKey);
         } else if (event.key === 'Delete' || event.key === 'Backspace') {
-            mustFocus.current = canLeaveOut;
             leaveOut();
         } else if (event.key === 'a' && (event.metaKey || event.ctrlKey)) {
             select(new Set(pages.map(({ page }) => page)));
@@ -189,7 +207,11 @@ function PageGrid({
     };
     const drop = (event: DragEvent<HTMLElement>) => {
         event.preventDefault();
-        if (drag?.to !== undefined) edit(movePages(pages, drag.pages, drag.to));
+        if (drag?.to !== undefined) {
+            const next = movePages(pages, drag.pages, drag.to);
+            mustFocus.current = next.some((item, i) => item !== pages[i]);
+            edit(next);
+        }
         setDrag(undefined);
     };
 
@@ -251,6 +273,9 @@ function PageGrid({
                         ? t('pdf.pagesSelected', { count: selected.size })
                         : t('pdf.pagesInNewVersion', { count: pages.length })}
                 </div>
+                <div aria-live="polite" className="sr-only">
+                    {told}
+                </div>
             </div>
             <NearView>
                 {(rootRef) => (
@@ -264,11 +289,12 @@ function PageGrid({
                             aria-label={t('pdf.pagesToEdit')}
                             aria-disabled={isDisabled || undefined}
                             // The first Escape clears the selection; the next one is for what is around.
-                            data-handles-escape={hasSelection || undefined}
+                            data-handles-escape={(hasSelection && !isDisabled) || undefined}
                             className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-y-3 p-3"
                             onKeyDown={isDisabled ? undefined : handleKeyDown}
                         >
-                            {pages.map(({ page, rotation }, index) => {
+                            {pages.map((item, index) => {
+                                const { page, rotation } = item;
                                 const isSelected = selected.has(page);
                                 return (
                                     // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are handled by the list
@@ -276,12 +302,7 @@ function PageGrid({
                                         key={page}
                                         role="option"
                                         aria-selected={isSelected}
-                                        aria-label={[
-                                            t('pdf.pagePlace', { pageNumber: page, position: index + 1 }),
-                                            rotation !== 0 && t('pdf.pageTurned', { degrees: rotation }),
-                                        ]
-                                            .filter(Boolean)
-                                            .join(', ')}
+                                        aria-label={labelOf(item, index)}
                                         tabIndex={page === active ? 0 : -1}
                                         draggable={!isDisabled}
                                         onFocus={() => setActive(page)}
