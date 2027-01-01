@@ -1,8 +1,8 @@
 import { Button, Input, SelectBox } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
-import { UserSessionContext } from '@vertesia/ui/session';
-import { useContext, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { UserName } from '../../user/index.js';
+import { useMyRef } from './AnnotationParts.js';
 import { AI, type AnnotationFilter, isFiltering, NO_FILTER, peopleIn } from './filter.js';
 import type { PdfAnnotation } from './types.js';
 
@@ -21,7 +21,7 @@ interface FilterBarProps {
 export function FilterBar({ filter, onChange, label, items, count }: FilterBarProps) {
     const { t } = useUITranslation();
     const inputRef = useRef<HTMLInputElement>(null);
-    const me = `user:${useContext(UserSessionContext)?.user?.user_id}`;
+    const me = useMyRef();
     const isActive = isFiltering(filter);
     // The ones that are chosen stay, also when what they wrote is gone.
     const people = [...new Set([...peopleIn(items), ...filter.people])];

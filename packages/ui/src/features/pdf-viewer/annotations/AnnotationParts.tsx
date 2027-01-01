@@ -1,10 +1,11 @@
-import { cn } from '@vertesia/ui/core';
+import { Avatar, cn } from '@vertesia/ui/core';
 import { useLocaleFormat, useUITranslation } from '@vertesia/ui/i18n';
-import type { ReactNode } from 'react';
+import { UserSessionContext } from '@vertesia/ui/session';
+import { type ReactNode, useContext } from 'react';
 import { UserInfo } from '../../user/index.js';
 import { toolOf } from './geometry.js';
 import { textParts } from './mentions.js';
-import type { PdfAnnotation, PdfAnnotationMention } from './types.js';
+import type { PdfAnnotation, PdfAnnotationMention, PdfAnnotationPerson } from './types.js';
 
 /** Next to a name, in digits: the month in letters does not fit in every language. */
 export const SHORT_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'short', timeStyle: 'short' };
@@ -31,6 +32,29 @@ export function CommentText({ text, mentions }: { text: string; mentions?: PdfAn
                 ),
             )}
         </p>
+    );
+}
+
+/** The user as an author is told, where they are known. */
+export function useMyRef(): string | undefined {
+    const id = useContext(UserSessionContext)?.user?.user_id;
+    return id && `user:${id}`;
+}
+
+/** Someone to choose. */
+export function PersonLabel({ person }: { person: PdfAnnotationPerson }) {
+    return (
+        <>
+            <span aria-hidden="true" className="flex shrink-0">
+                <Avatar src={person.picture} name={person.name} size="sm" />
+            </span>
+            <span className="min-w-0 wrap-anywhere">
+                {person.name}
+                {person.email && person.email !== person.name && (
+                    <span className="block text-xs text-muted">{person.email}</span>
+                )}
+            </span>
+        </>
     );
 }
 

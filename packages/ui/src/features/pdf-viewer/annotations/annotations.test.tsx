@@ -2,9 +2,10 @@ import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-l
 import userEvent from '@testing-library/user-event';
 import { type PdfPageGeometry, type PdfPoint, type PdfRect, pdfToDisplayed } from '@vertesia/common';
 import { ToastProvider } from '@vertesia/ui/core';
-import type { ReactNode } from 'react';
+import { type ComponentType, Fragment, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '../../../__tests__/test-utils.js';
+import { type UserSession, UserSessionContext } from '../../../session/index.js';
 
 /** What a test changes of the pages. */
 const pdf = vi.hoisted(() => ({
@@ -59,6 +60,8 @@ import type {
     PdfRedactionStatus,
 } from './types.js';
 
+type Wrapper = ComponentType<{ children: ReactNode }>;
+
 const GEOMETRY: PdfPageGeometry = { crop_box: [0, 0, 300, 400], rotation: 0 };
 
 const items: PdfAnnotation[] = [
@@ -110,7 +113,7 @@ describe('the annotations of a PDF', () => {
         vi.unstubAllGlobals();
     });
 
-    function setup(given: Partial<PdfAnnotations> = {}, register = vi.fn()) {
+    function setup(given: Partial<PdfAnnotations> = {}, register = vi.fn(), wrapper = Fragment as Wrapper) {
         const annotations = {
             items,
             canAdd: true,
@@ -134,8 +137,9 @@ describe('the annotations of a PDF', () => {
                 </ToastProvider>
             </NotificationAcknowledgementContext.Provider>
         );
-        const view = renderWithProviders(viewer(annotations));
-        const show = (shown: PdfAnnotations) => view.rerender(viewer(shown));
+        const Around = wrapper;
+        const view = renderWithProviders(<Around>{viewer(annotations)}</Around>);
+        const show = (shown: PdfAnnotations) => view.rerender(<Around>{viewer(shown)}</Around>);
         return { user: userEvent.setup(), annotations, onChange, view, show };
     }
     const tool = (name: string) => screen.getByRole('button', { name });
@@ -1453,6 +1457,119 @@ describe('the annotations of a PDF', () => {
         await screen.findByText('The people could not be loaded');
     });
 
+    describe('assignment', () => {
+        const findPeople = () =>
+            vi.fn(async (query: string) =>
+                [ann, bob].filter(({ name }) => name.toLowerCase().includes(query.toLowerCase())),
+            );
+        const names = () => screen.queryAllByRole('option').map(({ textContent }) => textContent);
+        /** As the user with the ID `me`. */
+        function setupAssign(given: Partial<PdfAnnotations> = {}) {
+            const session = { user: { user_id: 'me' } } as UserSession;
+            const onAssign = vi.fn(async () => {});
+            const wrapper = ({ children }: { children: ReactNode }) => (
+                <UserSessionContext.Provider value={session}>{children}</UserSessionContext.Provider>
+            );
+            const all = { items: talked(), onAssign, onFindPeople: findPeople(), ...given };
+            return { ...setup(all, vi.fn(), wrapper), onAssign };
+        }
+
+        it('asks the person who is found by name, and says who it is', async () => {
+            const { user, annotations, onAssign, show } = setupAssign();
+            const list = await openList(user);
+            const button = await press(user, 'Assign');
+            const search = await screen.findByRole('combobox', { name: 'Find a person' });
+            await waitFor(() => expect(names()).toEqual(['Assign to me', 'ALAnn Leeann@example.com', 'BoBob']));
+            await user.type(search, 'bo');
+            await waitFor(() => expect(names()).toEqual(['BoBob']));
+            await user.keyboard('{Enter}');
+            expect(onAssign).toHaveBeenCalledExactlyOnceWith(talked()[0], 'u2');
+            expect(screen.queryByRole('combobox')).toBeNull();
+            expect(document.activeElement).toBe(button);
+            expect(await screen.findByText('Annotation assigned')).toBeTruthy();
+
+            show({ ...annotations, items: talked({ assignee: 'user:u2' }) });
+            expect(within(list).getByText('Assigned to').nextElementSibling?.textContent).toBe('user:u2');
+            await press(user, 'Assign');
+            await waitFor(() =>
+                expect(names()).toEqual(['Remove the assignment', 'Assign to me', 'ALAnn Leeann@example.com']),
+            );
+            await user.click(screen.getByRole('option', { name: 'Remove the assignment' }));
+            expect(onAssign).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'a2' }), undefined);
+            expect(await screen.findByText('Annotation no longer assigned')).toBeTruthy();
+        });
+
+        it('offers the user themself, but not for what they have already', async () => {
+            const { user, annotations, onAssign, show } = setupAssign();
+            await openList(user);
+            await press(user, 'Assign');
+            await user.click(await screen.findByRole('option', { name: 'Assign to me' }));
+            expect(onAssign).toHaveBeenCalledExactlyOnceWith(talked()[0], 'me');
+            show({ ...annotations, items: talked({ assignee: 'user:me' }) });
+            await press(user, 'Assign');
+            await waitFor(() => expect(names()).toHaveLength(3));
+            expect(screen.queryByRole('option', { name: 'Assign to me' })).toBeNull();
+        });
+
+        it('says when nobody is found, when the people cannot be loaded, and when it is not saved', async () => {
+            const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+            const onFindPeople = findPeople();
+            const onAssign = vi.fn(async () => {
+                throw new Error('This person cannot open the document');
+            });
+            const { user } = setupAssign({ onFindPeople, onAssign });
+            await openList(user);
+            await press(user, 'Assign');
+            const search = await screen.findByRole('combobox');
+            await user.type(search, 'zoe');
+            expect(await screen.findByText('No one was found who can open this document')).toBeTruthy();
+            onFindPeople.mockRejectedValueOnce(new Error('offline'));
+            await user.type(search, 'x');
+            expect(await screen.findByText('The people could not be loaded')).toBeTruthy();
+            await user.clear(search);
+            await user.click(await screen.findByRole('option', { name: /Bob/ }));
+            expect(await screen.findByText('This person cannot open the document')).toBeTruthy();
+            expect(logged).toHaveBeenCalled();
+        });
+
+        it('cannot be changed once it is resolved, nor where the user or the host cannot', async () => {
+            const { user, annotations, show } = setupAssign({ items: talked({ assignee: 'user:u2' }) });
+            await openList(user);
+            expect(action('Assign')).toBeTruthy();
+            for (const given of [
+                { items: talked({ canReply: false }) },
+                { onAssign: undefined },
+                { onFindPeople: undefined },
+            ]) {
+                show({ ...annotations, ...given });
+                expect(action('Assign')).toBeNull();
+            }
+            show({ ...annotations, items: talked({ assignee: 'user:u2', isResolved: true }) });
+            await user.click(screen.getByRole('button', { name: 'Show resolved (1)' }));
+            expect(screen.getByText('Assigned to')).toBeTruthy();
+            expect(action('Assign')).toBeNull();
+        });
+
+        it('shows only what is assigned to the user, until they ask for the rest', async () => {
+            const { user, annotations, show } = setupAssign({ items: talked({ assignee: 'user:me' }) });
+            const list = await openList(user);
+            const shown = () =>
+                within(list)
+                    .queryAllByRole('button', { name: /^(Rectangle|Highlight) · Page/ })
+                    .map(({ textContent }) => textContent);
+            expect(shown()).toHaveLength(2);
+            await user.click(within(list).getByRole('button', { name: 'Assigned to me (1)' }));
+            expect(shown()).toEqual(['Rectangle · Page 2']);
+            // It is still there to take the filter away.
+            show({ ...annotations, items });
+            const toggle = within(list).getByRole('button', { name: 'Assigned to me (0)' });
+            expect(toggle.getAttribute('aria-pressed')).toBe('true');
+            await user.click(toggle);
+            expect(shown()).toHaveLength(2);
+            expect(screen.queryByRole('button', { name: /Assigned to me/ })).toBeNull();
+        });
+    });
+
     it('reports what is read, up to the last comment on the screen', async () => {
         vi.stubGlobal(
             'IntersectionObserver',
@@ -1469,11 +1586,15 @@ describe('the annotations of a PDF', () => {
             { ...replies[0], createdAt: '2026-12-31T10:00:00Z', updatedAt: '2026-12-31T12:00:00Z' },
             { ...replies[1], createdAt: '2026-12-31T11:00:00Z' },
         ];
-        const { user } = setup({ items: talked({ updatedAt: '2026-12-31T09:00:00Z', replies: read }) }, register);
+        const given = { items: talked({ updatedAt: '2026-12-31T09:00:00Z', replies: read }) };
+        const { user, annotations, show } = setup(given, register);
         expect(register).not.toHaveBeenCalled();
         await openList(user);
         const occurrence = { type: 'annotation', id: 'a2', as_of: '2026-12-31T12:00:00.000Z' };
         expect(register).toHaveBeenCalledWith(occurrence, true);
+        const assignedAt = '2026-12-31T13:00:00Z';
+        show({ ...annotations, items: [{ ...items[0], assignee: 'user:u2', assignedAt }, ...items.slice(1)] });
+        expect(register).toHaveBeenCalledWith({ ...occurrence, as_of: '2026-12-31T13:00:00.000Z' }, true);
     });
 
     it('opens the annotation of a link, also a resolved one that is loaded later', async () => {

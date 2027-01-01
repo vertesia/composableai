@@ -688,6 +688,14 @@ export function useAnnotationEditor(
                 await annotations?.onResolve?.(annotation, isResolved);
                 setMessage(isResolved ? t('pdf.annotationResolved') : t('pdf.annotationReopened'));
             }),
+        /** Asks a user to deal with it, or nobody any more. */
+        assign: (annotation: PdfAnnotation, user?: string) =>
+            save(async () => {
+                // It stays in the list, also when the user looks for those of someone.
+                keep(annotation.id);
+                await annotations?.onAssign?.(annotation, user);
+                setMessage(user ? t('pdf.annotationAssigned') : t('pdf.annotationUnassigned'));
+            }, t('pdf.notAssigned')),
         /** Returns whether it was saved. */
         decide: (marks: PdfAnnotation[], status: PdfRedactionStatus) =>
             save(async () => {

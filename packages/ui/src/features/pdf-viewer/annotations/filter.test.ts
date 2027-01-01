@@ -33,6 +33,14 @@ it('finds the words of the document that a comment is about', () => {
     expect(match(note({ author: 'user:2', quote: 'within thirty days' }))).toBe(false);
 });
 
+it('finds what is assigned to someone, among what the rest of the filter finds', () => {
+    const match = matcherOf({ text: 'why', people: [], assignee: 'user:1' });
+    expect(match(note({ text: 'Why?', assignee: 'user:1' }))).toBe(true);
+    expect(match(note({ text: 'Why?', assignee: 'user:2' }))).toBe(false);
+    expect(match(note({ text: 'Done', assignee: 'user:1' }))).toBe(false);
+    expect(match(note({ text: 'Why?', author: 'user:1' }))).toBe(false);
+});
+
 it('finds the name that the file of an imported annotation gives', () => {
     const imported = note({ text: 'Why?', importedFrom: { author: 'José Álvarez' } });
     expect(matcherOf({ text: ' alvarez ', people: [] })(imported)).toBe(true);

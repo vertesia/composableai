@@ -37089,7 +37089,8 @@
       "intake.finished",
       "inference_budget.exceeded",
       "annotation.mentioned",
-      "annotation.replied"
+      "annotation.replied",
+      "annotation.assigned"
     ],
     "description": "What a notification is about. Each kind belongs to one category."
   },
@@ -37102,7 +37103,7 @@
       "billing",
       "comments"
     ],
-    "description": "Preference group of a notification: `actions` need the user (questions, approvals, tasks), `failures` report failed runs or intakes, `results` report successful ones, `billing` reports budget alerts, and `comments` report comments on documents that mention the user or answer them."
+    "description": "Preference group of a notification: `actions` need the user (questions, approvals, tasks), `failures` report failed runs or intakes, `results` report successful ones, `billing` reports budget alerts, and `comments` report comments on documents that mention the user, answer them or are assigned to them."
   },
   "NotificationChannel": {
     "type": "string",

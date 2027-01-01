@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useAcknowledgeOnRender } from '../../notifications/NotificationAcknowledgement.js';
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm } from './AnnotationForm.js';
-import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
+import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName, useMyRef } from './AnnotationParts.js';
+import { AssignButton } from './AssignButton.js';
 import { FilterBar } from './FilterBar.js';
 import { isFiltering, matcherOf } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
@@ -22,10 +23,10 @@ interface AnnotationListProps {
     className?: string;
 }
 
-/** What is on the screen of an annotation, for the notifications of its comments. Without a mention or a reply it has none. */
-function occurrenceOf({ id, updatedAt, mentions, replies = [] }: PdfAnnotation) {
-    if (!mentions?.length && replies.length === 0) return undefined;
-    const times = [updatedAt, ...replies.map((reply) => reply.updatedAt ?? reply.createdAt)];
+/** What is on the screen of an annotation, for its notifications: they are about a mention, a reply or an assignment. */
+function occurrenceOf({ id, updatedAt, mentions, assignedAt, replies = [] }: PdfAnnotation) {
+    if (!mentions?.length && !assignedAt && replies.length === 0) return undefined;
+    const times = [updatedAt, assignedAt, ...replies.map((reply) => reply.updatedAt ?? reply.createdAt)];
     const latest = Math.max(...times.map((time) => (time ? Date.parse(time) : 0)));
     return { type: 'annotation', id, as_of: new Date(latest).toISOString() };
 }
@@ -120,6 +121,7 @@ function FileActions({ annotations, addsDrafts, pageCount }: FileActionsProps) {
 export function AnnotationList({ editor, onShowPage, pageCount, className }: AnnotationListProps) {
     const { t } = useUITranslation();
     const nameOf = useAnnotationName();
+    const me = useMyRef();
     const { annotations, draft, showsResolved, filter } = editor;
     const listRef = useRef<HTMLElement>(null);
     /** What the user is asked to confirm: an annotation, or one of its replies. */
@@ -129,6 +131,8 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
     const items = editor.shown.filter((item) => !item.redaction).sort((a, b) => a.page - b.page);
     const isMatch = matcherOf(filter);
     const resolvedCount = annotations?.items.filter((item) => item.isResolved && isMatch(item)).length ?? 0;
+    const isMineOnly = filter.assignee !== undefined;
+    const mineCount = editor.listed.filter(({ assignee }) => assignee !== undefined && assignee === me).length;
     const earlier = items.filter(({ isOnEarlierFile }) => isOnEarlierFile);
     const current = items.filter(({ isOnEarlierFile }) => !isOnEarlierFile);
 
@@ -220,6 +224,17 @@ export function AnnotationList({ editor, onShowPage, pageCount, className }: Ann
                         {t('pdf.addAsDrafts')}
                     </Button>
                 )}
+                {me && (mineCount > 0 || isMineOnly) && (
+                    <Button
+                        variant={isMineOnly ? 'secondary' : 'outline'}
+                        size="xs"
+                        className="h-auto self-start text-start whitespace-normal"
+                        aria-pressed={isMineOnly}
+                        onClick={() => editor.setFilter({ ...filter, assignee: isMineOnly ? undefined : me })}
+                    >
+                        {t('pdf.assignedToMe', { number: mineCount })}
+                    </Button>
+                )}
                 {resolvedCount > 0 && (
                     <Button
                         variant={showsResolved ? 'secondary' : 'outline'}
@@ -278,6 +293,8 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
     const { id, page, shape, text, mentions, author, updatedAt, importedFrom, isOnEarlierFile, canEdit, canDelete } =
         annotation;
     const { quote, replies = [], isResolved = false, resolvedBy, resolvedAt, canReply, isDraft = false } = annotation;
+    const { assignee } = annotation;
+    const { onAssign, onFindPeople } = editor.annotations ?? {};
     const isSelected = editor.selectedId === id;
     const isEdited = editor.editedId === id;
     const itemRef = useRef<HTMLLIElement>(null);
@@ -433,6 +450,12 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
             ) : (
                 text && <CommentText text={text} mentions={mentions} />
             )}
+            {assignee && (
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted wrap-anywhere">
+                    <span>{t('pdf.assignedTo')}</span>
+                    <UserInfo userRef={assignee} showTitle size="sm" />
+                </div>
+            )}
             {shownReplies.length > 0 && (
                 <ul
                     aria-label={label(t('pdf.replies'))}
@@ -492,6 +515,14 @@ function AnnotationItem({ editor, annotation, onShowPage, onDelete, onResolve }:
                         >
                             {t('pdf.reply')}
                         </Button>
+                    )}
+                    {onAssign && onFindPeople && !isResolved && (
+                        <AssignButton
+                            label={label(t('pdf.assign'))}
+                            assignee={assignee}
+                            onFindPeople={onFindPeople}
+                            onAssign={(user) => editor.assign(annotation, user)}
+                        />
                     )}
                     {editor.annotations?.onResolve && (
                         <Button
