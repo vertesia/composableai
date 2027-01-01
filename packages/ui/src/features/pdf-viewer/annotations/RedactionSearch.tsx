@@ -2,6 +2,7 @@ import { Button, Checkbox, FormItem, SelectBox, Textarea } from '@vertesia/ui/co
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ChevronDown, ChevronRight, Square } from 'lucide-react';
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ReasonField } from './AnnotationForm.js';
 import { useFocusAfter } from './focus.js';
 import type { PdfRedactionPattern, PdfRedactionPolicy, PdfRedactionSearch, PdfRedactionSearches } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
@@ -26,7 +27,7 @@ interface RedactionSearchPanelProps {
     onShowPage: (page: number) => void;
 }
 
-/** Looks for words and patterns in the document, and says how the latest search went. */
+/** Looks for words and patterns in the document without an agent, and says how the latest search went. */
 export function RedactionSearchPanel({ editor, searches, onShowPage }: RedactionSearchPanelProps) {
     const { t } = useUITranslation();
     const { latest, onStart } = searches;
@@ -83,7 +84,8 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
     const [instructionText, setInstructionText] = useState('');
     const [policy, setPolicy] = useState<PdfRedactionPolicy>();
     const [isStarting, setIsStarting] = useState(false);
-    const { policies, onManagePolicies } = searches;
+    const { policies } = searches;
+    const { maxReasonLength, reasons } = editor.annotations?.redactions ?? {};
     // Without it, or with what it says now, the search would not be the one that the user chose.
     const isPolicyGone = policy !== undefined && !policies?.some(({ id }) => id === policy.id);
     const terms = termsOf(text);
@@ -133,11 +135,14 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
                     />
                 </FormItem>
             )}
-            {onManagePolicies && (
-                <Button variant="link" size="xs" className="self-start px-0" onClick={onManagePolicies}>
-                    {t('pdf.managePolicies')}
-                </Button>
-            )}
+            <ReasonField
+                label={t('pdf.newRedactionReason')}
+                value={editor.newReason}
+                onChange={editor.setNewReason}
+                maxLength={maxReasonLength}
+                choices={reasons}
+                readOnly={isStarting}
+            />
             <FormItem
                 label={t('pdf.searchTerms')}
                 error={isTooMuch ? t('pdf.searchLimit', { number: maxTerms, length: maxTermLength }) : undefined}
@@ -185,13 +190,14 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
     );
 }
 
-interface SearchStateProps {
+export interface SearchStateProps {
     editor: AnnotationEditor;
     search?: PdfRedactionSearch;
     onShowPage: (page: number) => void;
 }
 
-function SearchState({ editor, search, onShowPage }: SearchStateProps) {
+/** How a search went, which an agent or the user started. */
+export function SearchState({ editor, search, onShowPage }: SearchStateProps) {
     const { t } = useUITranslation();
     const statusRef = useRef<HTMLParagraphElement>(null);
     const failures = {
@@ -268,6 +274,8 @@ function StopButton({ statusRef, onStop }: StopButtonProps) {
             variant="outline"
             size="xs"
             className="ms-auto"
+            title={t('pdf.stopSearch')}
+            aria-label={t('pdf.stopSearch')}
             aria-disabled={isStopping}
             onClick={async () => {
                 if (isStopping) return;
@@ -277,7 +285,6 @@ function StopButton({ statusRef, onStop }: StopButtonProps) {
             }}
         >
             <Square />
-            {t('pdf.stopSearch')}
         </Button>
     );
 }

@@ -453,7 +453,9 @@ export function PdfPageSlider({
                         className="relative grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto]"
                         minSize={MIN_PAGES_SIZE}
                     >
-                        {annotations && editor.isShown && <AnnotationToolbar editor={editor} />}
+                        {annotations && editor.isShown && (
+                            <AnnotationToolbar editor={editor} currentPage={currentPage} />
+                        )}
                         <div
                             ref={scrollContainerRef}
                             className={clsx(

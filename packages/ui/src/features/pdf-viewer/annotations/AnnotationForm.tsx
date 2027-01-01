@@ -277,30 +277,35 @@ interface ReasonFieldProps {
     maxLength?: number;
     choices?: string[];
     readOnly?: boolean;
+    /** On one line with its label. */
+    isInline?: boolean;
 }
 
 /** Why something is redacted: one of the choices, or another one. */
-export function ReasonField({ value, onChange, label, maxLength, choices = [], readOnly }: ReasonFieldProps) {
+export function ReasonField({ value, onChange, label, maxLength, choices = [], readOnly, isInline }: ReasonFieldProps) {
     const { t } = useUITranslation();
     const id = useId();
     return (
-        <div className="flex flex-col gap-1">
+        <div className={isInline ? 'flex min-w-0 flex-wrap items-center gap-1' : 'flex flex-col gap-1'}>
             {label && (
                 <label htmlFor={id} className="text-xs text-muted">
                     {label}
                 </label>
             )}
-            <Input
-                id={id}
-                dir="auto"
-                value={value}
-                onChange={onChange}
-                clearable={false}
-                maxLength={maxLength}
-                readOnly={readOnly}
-                aria-label={label ? undefined : t('pdf.redactionReason')}
-                placeholder={t('pdf.redactionReason')}
-            />
+            <div className={isInline ? 'w-40' : undefined}>
+                <Input
+                    id={id}
+                    dir="auto"
+                    value={value}
+                    onChange={onChange}
+                    clearable={false}
+                    maxLength={maxLength}
+                    readOnly={readOnly}
+                    size={isInline ? 'sm' : undefined}
+                    aria-label={label ? undefined : t('pdf.redactionReason')}
+                    placeholder={t('pdf.redactionReason')}
+                />
+            </div>
             {choices.length > 0 && !readOnly && (
                 <div className="flex flex-wrap gap-1">
                     {choices.map((choice) => (

@@ -363,7 +363,8 @@ export function useAnnotationEditor(
     const newRedaction = (page: number, shape: PdfAnnotationShape): PdfAnnotationDrawing => ({
         page,
         shape,
-        reason: newReason.trim() || undefined,
+        // Only one that the user sees: beside an agent, its field is there while a tool is active.
+        reason: ((isRedactionTool(tool) || !annotations?.redactions?.renderAssistant) && newReason.trim()) || undefined,
     });
 
     const placeShape = (page: number, shape: PdfAnnotationShape, quote?: string) =>
@@ -777,7 +778,7 @@ export function useAnnotationEditor(
         /** Marks the selected text, or turns the tool on or off when there is none. */
         toggleTool(next: PdfAnnotationTool) {
             if (isRedactionTool(next)) {
-                // It says that the marks remove nothing, and has the reason that they get.
+                // It says that the marks remove nothing, and has the mark that the user makes.
                 setListsRedactions(true);
                 setIsListOpen(true);
             }

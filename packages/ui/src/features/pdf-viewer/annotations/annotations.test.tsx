@@ -1840,7 +1840,7 @@ describe('the annotations of a PDF', () => {
         it('marks an area with the reason of the list, which says that nothing is removed', async () => {
             const { user, annotations } = setupMarks({ onPublish: async () => {} });
             await user.click(tool('Mark an area to redact'));
-            within(marksList()).getByText('These marks remove nothing. The document still has all of its content.');
+            within(marksList()).getByText('These marks remove nothing.');
             await user.type(screen.getByRole('textbox', { name: 'Reason for new marks' }), 'trade');
             fireEvent.click(surface(1), { clientX: 50, clientY: 60 });
             fireEvent.click(surface(1), { clientX: 100, clientY: 100 });
@@ -1857,9 +1857,10 @@ describe('the annotations of a PDF', () => {
 
         it('marks all of the page on the screen, with one of the reasons', async () => {
             const { user, annotations } = setupMarks();
-            const list = await openMarks(user);
-            await user.click(within(list).getByRole('button', { name: 'Use the reason secret' }));
-            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            expect(screen.queryByRole('button', { name: 'Mark all of page 1' })).toBeNull();
+            await user.click(tool('Mark an area to redact'));
+            await user.click(tool('Use the reason secret'));
+            await user.click(tool('Mark all of page 1'));
             expect(annotations.onCreate).toHaveBeenCalledExactlyOnceWith({
                 page: 1,
                 shape: { type: 'redact-area', rect: [0, 0, 300, 400] },
@@ -1926,7 +1927,8 @@ describe('the annotations of a PDF', () => {
             const list = marksList();
             const names = () => within(list).queryAllByRole('button', { name: /^(Area|Text) to redact · Page/ });
             await user.type(screen.getByRole('searchbox', { name: 'Find a reason or a word' }), 'zoe');
-            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            await user.click(tool('Mark an area to redact'));
+            await user.click(tool('Mark all of page 1'));
             show({ ...annotations, items: [...given, { ...marks[0], id: 'new', reason: 'secret', text: undefined }] });
             expect(names()).toHaveLength(2);
             await user.type(screen.getByRole('searchbox', { name: 'Find a reason or a word' }), '{Backspace}');
@@ -1944,24 +1946,26 @@ describe('the annotations of a PDF', () => {
             const list = await openMarks(user);
             act(() => pdf.onRead(2));
             within(list).getByText('Pages you have not opened: 1');
+            await user.click(within(list).getByRole('button', { name: 'Pages you have not opened: 1' }));
+            await screen.findByText(/^A page counts after about a second/);
+            await user.keyboard('{Escape}');
             await user.click(within(list).getByRole('button', { name: 'Go to the next one' }));
             expect(onChange).toHaveBeenLastCalledWith(2);
-            await user.click(within(list).getByRole('button', { name: 'Download the redaction log' }));
+            await user.click(within(list).getByRole('button', { name: 'More actions' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Download the redaction log' }));
             expect(onDownloadLog).toHaveBeenCalledOnce();
             show({ ...annotations, redactions: { ...redactions, pagesSeen: [1, 2] } });
             within(list).getByText('You have opened every page.');
         });
 
-        it('marks all of a page while a mark gets another place', async () => {
-            const { user, annotations } = setupMarks();
+        it('offers no new mark while one gets another place', async () => {
+            const { user } = setupMarks();
             const list = await openMarks(user);
             await user.click(
                 within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
             );
             await user.click(within(list).getByRole('button', { name: /^Change the place/ }));
-            await user.click(within(list).getByRole('button', { name: 'Mark all of page 1' }));
-            expect(annotations.onCreate).toHaveBeenCalledOnce();
-            expect(annotations.onChange).not.toHaveBeenCalled();
+            expect(screen.queryByRole('button', { name: 'Mark all of page 1' })).toBeNull();
             surface(1);
         });
 
@@ -1977,7 +1981,8 @@ describe('the annotations of a PDF', () => {
         it('keeps the focus on a reason that is chosen, and on a mark that is rejected', async () => {
             const { user, annotations, show } = setupMarks();
             const list = await openMarks(user);
-            const reason = within(list).getByRole('button', { name: 'Use the reason secret' });
+            await user.click(tool('Mark an area to redact'));
+            const reason = tool('Use the reason secret');
             await user.click(reason);
             expect(document.activeElement).toBe(reason);
             expect(reason.getAttribute('aria-pressed')).toBe('true');
@@ -2061,7 +2066,7 @@ describe('the annotations of a PDF', () => {
                 within(list).getByRole('button', { name: 'Edit the redaction mark: Area to redact · Page 1' }),
             );
             show({ ...annotations, items: [...items, { ...marks[0], reason: 'secret' }, marks[1]] });
-            await user.click(within(list).getAllByRole('button', { name: 'Use the reason personal-data' })[1]);
+            await user.click(within(list).getByRole('button', { name: 'Use the reason personal-data' }));
             show({ ...annotations, items: [...items, marks[1]] });
             expect(within(list).getByRole<HTMLInputElement>('textbox', { name: 'Reason' }).value).toBe('personal-data');
         });
@@ -2075,9 +2080,7 @@ describe('the annotations of a PDF', () => {
             const changed = { ...marks[0], reason: 'secret' };
             show({ ...annotations, items: [...items, changed, marks[1]] });
             // Back to the one that the form opened with: this is a change, and replaces nothing that was not seen.
-            // The first one is for new marks.
-            const [, choice] = within(list).getAllByRole('button', { name: 'Use the reason personal-data' });
-            await user.click(choice);
+            await user.click(within(list).getByRole('button', { name: 'Use the reason personal-data' }));
             expect(within(list).queryByRole('alert')).toBeNull();
             await user.click(within(list).getByRole('button', { name: /^Change the place/ }));
             expect(within(list).getByRole<HTMLInputElement>('textbox', { name: 'Reason' }).value).toBe('personal-data');
@@ -2104,8 +2107,8 @@ describe('the annotations of a PDF', () => {
 
         it('marks a page once for a double click', async () => {
             const { user, annotations } = setupMarks();
-            const list = await openMarks(user);
-            await user.dblClick(within(list).getByRole('button', { name: 'Mark all of page 1' }));
+            await user.click(tool('Mark an area to redact'));
+            await user.dblClick(tool('Mark all of page 1'));
             expect(annotations.onCreate).toHaveBeenCalledOnce();
         });
 
@@ -2142,9 +2145,9 @@ describe('the annotations of a PDF', () => {
             const onStart = vi.fn(async () => {});
             const { user } = setupMarks(withSearches({ onStart, maxTerms: 2, maxTermLength: 20 }));
             const list = within(await openMarks(user));
-            await user.type(list.getByRole('textbox', { name: 'Reason for new marks' }), 'secret');
             const open = list.getByRole('button', { name: 'Find what to redact' });
             await user.click(open);
+            await user.type(list.getByRole('textbox', { name: 'Reason for new marks' }), 'secret');
             const search = list.getByRole('button', { name: 'Search' });
             // There is nothing to look for yet.
             await user.click(search);
@@ -2192,9 +2195,10 @@ describe('the annotations of a PDF', () => {
             const given = { onStart, onManagePolicies, policies };
             const { user, annotations, show } = setupMarks(withSearches(given));
             const list = within(await openMarks(user));
-            await user.click(list.getByRole('button', { name: 'Find what to redact' }));
-            await user.click(list.getByRole('button', { name: 'Manage policies' }));
+            await user.click(list.getByRole('button', { name: 'More actions' }));
+            await user.click(await screen.findByRole('menuitem', { name: 'Manage policies' }));
             expect(onManagePolicies).toHaveBeenCalledOnce();
+            await user.click(list.getByRole('button', { name: 'Find what to redact' }));
 
             const choose = async (name: string) => {
                 await user.click(list.getByRole('button', { name: 'Policy' }));
@@ -2315,10 +2319,45 @@ describe('the annotations of a PDF', () => {
                 return { ...all, onDecide, redactions, list: within(marksList()) };
             };
 
-            it('opens the conversation on demand, which knows the page and the selected mark', async () => {
+            it('has the conversation in place of the form, and alone while there is no mark', async () => {
+                const onManagePolicies = vi.fn();
+                const { redactions } = withSearches({ onStart: async () => {}, onManagePolicies });
+                const { user, annotations, show } = setupMarks({
+                    items: [],
+                    redactions: { ...redactions, canAdd: true, renderAssistant },
+                });
+                await user.click(tool('0 annotations'));
+                await user.click(tool('Redaction'));
+                screen.getByText('Page 1, mark none, request none');
+                // There is nothing else to go back to.
+                expect(screen.queryByRole('button', { name: 'Redact with an agent' })).toBeNull();
+                await user.click(screen.getByRole('button', { name: 'More actions' }));
+                await user.click(await screen.findByRole('menuitem', { name: 'Manage policies' }));
+                expect(onManagePolicies).toHaveBeenCalledOnce();
+                show({ ...annotations, items: [marks[0]] });
+                screen.getByRole('button', { name: 'Redact with an agent' });
+                expect(screen.queryByRole('button', { name: 'Find what to redact' })).toBeNull();
+            });
+
+            it('keeps what the user writes to the agent when the first mark comes, and when the last one goes', async () => {
+                const chat = () => <input aria-label="Message" />;
+                const { user, annotations, show } = setupMarks({
+                    items: [],
+                    redactions: { canAdd: true, renderAssistant: chat },
+                });
+                await user.click(tool('0 annotations'));
+                await user.click(tool('Redaction'));
+                const message = screen.getByRole<HTMLInputElement>('textbox', { name: 'Message' });
+                await user.type(message, 'The names');
+                for (const items of [[marks[0]], []]) {
+                    show({ ...annotations, items });
+                    expect(screen.getByRole('textbox', { name: 'Message' })).toBe(message);
+                    expect(message.value).toBe('The names');
+                }
+            });
+
+            it('shows the conversation, which knows the page and the selected mark, until it is closed', async () => {
                 const { user, list } = await openWith([marks[0]]);
-                expect(renderAssistant).not.toHaveBeenCalled();
-                await user.click(screen.getByRole('button', { name: 'Redact with an agent' }));
                 const chat = within(screen.getByRole('region', { name: 'Redact with an agent' }));
                 chat.getByText('Page 1, mark none, request none');
                 await user.click(list.getByRole('button', { name: /^Go to the redaction mark/ }));
@@ -2485,8 +2524,8 @@ describe('the annotations of a PDF', () => {
 
         it('marks a page once while the key is held down', async () => {
             const { user, annotations } = setupMarks({ onCreate: vi.fn(() => new Promise<string>(() => {})) });
-            const list = await openMarks(user);
-            within(list).getByRole('button', { name: 'Mark all of page 1' }).focus();
+            await user.click(tool('Mark an area to redact'));
+            tool('Mark all of page 1').focus();
             await user.keyboard('{Enter>4/}');
             expect(annotations.onCreate).toHaveBeenCalledOnce();
         });
@@ -2509,11 +2548,7 @@ describe('the annotations of a PDF', () => {
             expect(within(list).getAllByRole('listitem')).toHaveLength(1);
             within(list).getByText('user:2');
             // There is none to show.
-            await user.click(within(list).getByRole('button', { name: 'Rejected (0)' }));
-            expect(within(list).getByRole('button', { name: 'Accepted (1)' }).getAttribute('aria-pressed')).toBe(
-                'true',
-            );
-            expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+            expect(within(list).queryByRole('button', { name: /^Rejected/ })).toBeNull();
         });
 
         it('accepts, rejects, and takes a decision back', async () => {
