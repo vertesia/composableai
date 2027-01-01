@@ -1659,6 +1659,43 @@ describe('the annotations of a PDF', () => {
             );
         });
 
+        it('follows a policy of the host, and opens where they are changed', async () => {
+            const onStart = vi.fn(async () => {});
+            const onManagePolicies = vi.fn();
+            const policies = [
+                { id: 'p1', name: 'Personal data' },
+                { id: 'p2', name: 'Legal privilege' },
+            ];
+            const given = { onStart, onManagePolicies, policies };
+            const { user, annotations, show } = setupMarks(withSearches(given));
+            const list = within(await openMarks(user));
+            await user.click(list.getByRole('button', { name: 'Find what to redact' }));
+            await user.click(list.getByRole('button', { name: 'Manage policies' }));
+            expect(onManagePolicies).toHaveBeenCalledOnce();
+
+            const choose = async (name: string) => {
+                await user.click(list.getByRole('button', { name: 'Policy' }));
+                await user.click(await screen.findByRole('option', { name }));
+            };
+            // Escape closes the list of the policies, and not the form.
+            await user.click(list.getByRole('button', { name: 'Policy' }));
+            await screen.findByRole('option', { name: 'Personal data' });
+            await user.keyboard('{Escape}');
+            await waitFor(() => expect(screen.queryByRole('option')).toBeNull());
+            await choose('Legal privilege');
+            // It is gone: nothing is left to look for.
+            show({ ...annotations, ...withSearches({ ...given, policies: policies.slice(0, 1) }) });
+            await user.click(list.getByRole('button', { name: 'Search' }));
+            expect(onStart).not.toHaveBeenCalled();
+            await choose('Personal data');
+            await user.click(list.getByRole('button', { name: 'Search' }));
+            expect(onStart).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ terms: [], patterns: [], policy: 'p1' }),
+            );
+            show({ ...annotations, ...withSearches({ latest: { ...searchDone, policy: 'Personal data' } }) });
+            list.getByText('Policy: Personal data');
+        });
+
         it('says that a search is incomplete, and when it looks for the names again', async () => {
             const pagesToCheck = [{ page: 2, why: 'not_judged' as const }];
             const latest: PdfRedactionSearch = { ...searchDone, status: 'running', pagesRechecked: 1, pagesToCheck };

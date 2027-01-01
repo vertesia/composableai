@@ -10,6 +10,7 @@ export type {
     PdfAnnotations,
     PdfAnnotationTool,
     PdfRedactionPattern,
+    PdfRedactionPolicy,
     PdfRedactionSearch,
     PdfRedactionSearches,
     PdfRedactionStatus,

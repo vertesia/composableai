@@ -144,10 +144,18 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
 
 export type PdfRedactionPattern = 'email' | 'phone' | 'iban' | 'card' | 'us_ssn';
 
+/** What to redact, saved by the host for more than one document. */
+export interface PdfRedactionPolicy {
+    id: string;
+    name: string;
+}
+
 /** A search for what to redact, which adds marks while it runs. */
 export interface PdfRedactionSearch {
     id: string;
     status: 'running' | 'done' | 'failed' | 'cancelled';
+    /** The name of the policy that it uses. */
+    policy?: string;
     /** Why it failed. */
     failure?: 'too_many' | 'file_changed' | 'unreadable' | 'model' | 'error';
     pagesRead: number;
@@ -174,6 +182,10 @@ export interface PdfRedactionSearches {
     maxTermLength?: number;
     /** In characters. With it, the user can tell a model in their own words what to find. */
     maxInstructionLength?: number;
+    /** With it, the user can choose one of them. */
+    policies?: PdfRedactionPolicy[];
+    /** Opens what the user changes the policies with. */
+    onManagePolicies?: () => void;
     latest?: PdfRedactionSearch;
     /** Without it, the user cannot start one. It resolves once `latest` has the new search. */
     onStart?: (search: {
@@ -181,6 +193,8 @@ export interface PdfRedactionSearches {
         patterns: PdfRedactionPattern[];
         /** What to find, for a model. */
         instruction?: string;
+        /** The ID of the policy to follow too. */
+        policy?: string;
         /** For each mark that it adds. */
         reason?: string;
     }) => Promise<unknown>;
