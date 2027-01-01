@@ -1,7 +1,7 @@
 import { Button, Checkbox, FormItem, Textarea } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { ChevronDown, ChevronRight, Square } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useFocusAfter } from './focus.js';
 import type { PdfRedactionPattern, PdfRedactionSearch, PdfRedactionSearches } from './types.js';
 import type { AnnotationEditor } from './useAnnotationEditor.js';
@@ -61,7 +61,7 @@ export function RedactionSearchPanel({ editor, searches, onShowPage }: Redaction
                     onClose={() => setIsOpen(false)}
                 />
             )}
-            {latest && <SearchState key={latest.id} editor={editor} search={latest} onShowPage={onShowPage} />}
+            <SearchState editor={editor} search={latest} onShowPage={onShowPage} />
         </div>
     );
 }
@@ -141,14 +141,13 @@ function SearchForm({ id, editor, searches, isRunning, onClose }: SearchFormProp
 
 interface SearchStateProps {
     editor: AnnotationEditor;
-    search: PdfRedactionSearch;
+    search?: PdfRedactionSearch;
     onShowPage: (page: number) => void;
 }
 
 function SearchState({ editor, search, onShowPage }: SearchStateProps) {
     const { t } = useUITranslation();
-    const { status, failure, pagesRead, pageCount, added, alreadyMarked, pagesToCheck, isOnEarlierFile } = search;
-    const [isStopping, setIsStopping] = useState(false);
+    const statusRef = useRef<HTMLParagraphElement>(null);
     const failures = {
         too_many: t('pdf.searchTooMany'),
         file_changed: t('pdf.searchFileChanged'),
@@ -159,9 +158,81 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
         running: t('pdf.searching'),
         done: t('pdf.searchDone'),
         cancelled: t('pdf.searchStopped'),
-        failed: failures[failure ?? 'error'],
+        failed: failures[search?.failure ?? 'error'],
     };
-    const isRunning = status === 'running';
+    const isRunning = search?.status === 'running';
+    return (
+        <div className={search ? 'flex flex-col gap-1 text-xs' : 'sr-only'}>
+            <div className="flex flex-wrap items-center gap-1">
+                {/* Always there, as only a change of its text is read aloud. The pages are not in it: each one would be too. */}
+                <p
+                    ref={statusRef}
+                    role="status"
+                    tabIndex={-1}
+                    className={search?.status === 'failed' ? 'text-attention' : undefined}
+                >
+                    {search && states[search.status]}
+                </p>
+                {isRunning && search.pageCount !== undefined && (
+                    <span className="text-muted">
+                        {t('pdf.searchPages', { number: search.pagesRead, total: search.pageCount })}
+                    </span>
+                )}
+                {isRunning && search.canStop && editor.annotations?.redactions?.searches?.onStop && (
+                    <StopButton
+                        key={search.id}
+                        statusRef={statusRef}
+                        onStop={async () => {
+                            await editor.stopSearch(search);
+                        }}
+                    />
+                )}
+            </div>
+            {search && <SearchResult search={search} onShowPage={onShowPage} />}
+        </div>
+    );
+}
+
+interface StopButtonProps {
+    /** Gets the focus when the button had it and goes away, as when the search ends by itself. */
+    statusRef: RefObject<HTMLElement | null>;
+    onStop: () => Promise<void>;
+}
+
+function StopButton({ statusRef, onStop }: StopButtonProps) {
+    const { t } = useUITranslation();
+    const ref = useRef<HTMLButtonElement>(null);
+    const [isStopping, setIsStopping] = useState(false);
+    // Before the button is removed: after it, nobody knows that it had the focus.
+    useLayoutEffect(() => {
+        const button = ref.current;
+        return () => {
+            if (button && button === document.activeElement) statusRef.current?.focus();
+        };
+    }, [statusRef]);
+    return (
+        <Button
+            ref={ref}
+            variant="outline"
+            size="xs"
+            className="ms-auto"
+            aria-disabled={isStopping}
+            onClick={async () => {
+                if (isStopping) return;
+                setIsStopping(true);
+                await onStop();
+                setIsStopping(false);
+            }}
+        >
+            <Square />
+            {t('pdf.stopSearch')}
+        </Button>
+    );
+}
+
+function SearchResult({ search, onShowPage }: { search: PdfRedactionSearch; onShowPage: (page: number) => void }) {
+    const { t } = useUITranslation();
+    const { status, added, alreadyMarked, pagesToCheck, isOnEarlierFile } = search;
     const toCheck = [
         { why: 'no_text', label: t('pdf.pagesWithoutText') },
         { why: 'uncertain_text', label: t('pdf.pagesUncertain') },
@@ -170,38 +241,13 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
         return pages.length > 0 ? [{ label, pages }] : [];
     });
     return (
-        <div className="flex flex-col gap-1 text-xs">
-            <div className="flex flex-wrap items-center gap-1">
-                {/* The pages are not in it: each one would be read aloud. */}
-                <p role="status" className={status === 'failed' ? 'text-attention' : undefined}>
-                    {states[status]}
-                </p>
-                {isRunning && pageCount !== undefined && (
-                    <span className="text-muted">{t('pdf.searchPages', { number: pagesRead, total: pageCount })}</span>
-                )}
-                {isRunning && search.canStop && editor.annotations?.redactions?.searches?.onStop && (
-                    <Button
-                        variant="outline"
-                        size="xs"
-                        className="ms-auto"
-                        aria-disabled={isStopping}
-                        onClick={async () => {
-                            if (isStopping) return;
-                            setIsStopping(true);
-                            await editor.stopSearch(search);
-                            setIsStopping(false);
-                        }}
-                    >
-                        <Square />
-                        {t('pdf.stopSearch')}
-                    </Button>
-                )}
-            </div>
+        <>
+            {isOnEarlierFile && <p className="text-attention">{t('pdf.searchEarlierFile')}</p>}
             <p className="text-muted">
                 {t('pdf.searchAdded', { number: added })}
                 {alreadyMarked > 0 && ` · ${t('pdf.searchAlreadyMarked', { number: alreadyMarked })}`}
             </p>
-            {!isRunning && <p className="text-attention">{t('pdf.searchCanMiss')}</p>}
+            {status !== 'running' && <p className="text-attention">{t('pdf.searchCanMiss')}</p>}
             {/* Those of an earlier file can be other pages now. */}
             {!isOnEarlierFile &&
                 toCheck.map(({ label, pages }) => (
@@ -214,6 +260,6 @@ function SearchState({ editor, search, onShowPage }: SearchStateProps) {
                         ))}
                     </fieldset>
                 ))}
-        </div>
+        </>
     );
 }

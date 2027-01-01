@@ -2105,6 +2105,7 @@
     "pdf.searchAlreadyMarked": "이미 표시됨: {{number}}",
     "pdf.searchCanMiss": "검색에서 누락될 수 있습니다. 문서도 직접 읽어 보세요.",
     "pdf.searchDone": "검색이 끝났습니다",
+    "pdf.searchEarlierFile": "이 검색은 이전 파일을 읽었습니다",
     "pdf.searchFailed": "검색에 실패했습니다",
     "pdf.searchFileChanged": "검색이 중지되었습니다: 문서의 파일이 변경되었습니다",
     "pdf.searching": "검색 중…",

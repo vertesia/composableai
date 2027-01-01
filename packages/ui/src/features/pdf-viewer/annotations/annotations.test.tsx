@@ -1660,12 +1660,30 @@ describe('the annotations of a PDF', () => {
         it('shows how far a search is, and stops it', async () => {
             const onStop = vi.fn(async () => {});
             const latest: PdfRedactionSearch = { ...searchDone, status: 'running', pagesRead: 1, canStop: true };
-            const { user } = setupMarks(withSearches({ latest, onStop }));
+            const { user, annotations, show } = setupMarks(withSearches({ onStop, onStart: async () => {} }));
             const list = within(await openMarks(user));
-            expect(list.getByRole('status').textContent).toBe('Searching…');
+            // What is read aloud is a change of this text.
+            const status = list.getByRole('status');
+            expect(status.textContent).toBe('');
+            show({ ...annotations, ...withSearches({ latest, onStop }) });
+            expect(list.getByRole('status')).toBe(status);
+            expect(status.textContent).toBe('Searching…');
             list.getByText('1 of 3 pages read');
             await user.click(list.getByRole('button', { name: 'Stop the search' }));
             expect(onStop).toHaveBeenCalledExactlyOnceWith(latest);
+            // The button had the focus.
+            show({ ...annotations, ...withSearches({ latest: { ...latest, status: 'cancelled' }, onStop }) });
+            expect(document.activeElement).toBe(status);
+        });
+
+        it('leaves the focus where it is when a search ends', async () => {
+            const latest: PdfRedactionSearch = { ...searchDone, status: 'running', canStop: true };
+            const onStop = async () => {};
+            const { user, annotations, show } = setupMarks(withSearches({ latest, onStop }));
+            await openMarks(user);
+            const before = document.activeElement;
+            show({ ...annotations, ...withSearches({ latest: searchDone, onStop }) });
+            expect(document.activeElement).toBe(before);
         });
 
         it('says how a search ended, and which pages someone must look at', async () => {
@@ -1682,6 +1700,7 @@ describe('the annotations of a PDF', () => {
             show({ ...annotations, ...withSearches({ latest: { ...failed, isOnEarlierFile: true } }) });
             expect(list.getByRole('status').textContent).toBe('The search stopped: it found too much. Look for less.');
             expect(list.queryByRole('group', { name: 'Pages without text' })).toBeNull();
+            list.getByText('This search read an earlier file');
         });
 
         describe('that a search found', () => {
@@ -1716,6 +1735,32 @@ describe('the annotations of a PDF', () => {
                 expect(onDecide).toHaveBeenCalledExactlyOnceWith([jane[0], jane[1]], 'accepted');
                 expect(list.queryByRole('button', { name: /^Accept all/ })).toBeNull();
                 await waitFor(() => expect(document.activeElement).toBe(group));
+            });
+
+            it('keep what is being written on one when more are found, and when their group is closed', async () => {
+                const editable = [jane[0], { ...jane[1] }, { ...jane[2] }].map((mark) => ({ ...mark, canEdit: true }));
+                const { user, annotations, show } = setupMarks({ items: [editable[0]] });
+                await user.click(tool('1 annotation'));
+                await user.click(tool('Redaction'));
+                const list = within(marksList());
+                await user.click(list.getByRole('button', { name: /^Edit/ }));
+                const text = list.getByRole('textbox', { name: 'Justification' });
+                await user.type(text, 'Her name');
+                // A search adds two others of the same word.
+                act(() => show({ ...annotations, items: editable }));
+                list.getByRole('button', { name: 'Jane (2)' });
+                expect(list.getByRole('textbox', { name: 'Justification' })).toBe(text);
+                expect((text as HTMLTextAreaElement).value).toBe('Her name');
+                await user.click(list.getByRole('button', { name: 'Cancel' }));
+                const group = list.getByRole('button', { name: 'Jane (3)' });
+
+                await user.click(group);
+                await user.click(list.getAllByRole('button', { name: /^Edit/ })[1]);
+                await user.type(list.getByRole('textbox', { name: 'Justification' }), 'Again');
+                await user.click(group);
+                expect(group.getAttribute('aria-expanded')).toBe('true');
+                expect(group.getAttribute('aria-disabled')).toBe('true');
+                list.getByDisplayValue('Again');
             });
 
             it('are decided on only when they are shown', async () => {

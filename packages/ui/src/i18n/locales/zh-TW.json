@@ -2105,6 +2105,7 @@
     "pdf.searchAlreadyMarked": "已有標記：{{number}}",
     "pdf.searchCanMiss": "搜尋可能會有遺漏。請同時閱讀文件。",
     "pdf.searchDone": "搜尋已結束",
+    "pdf.searchEarlierFile": "此搜尋讀取的是較早的檔案",
     "pdf.searchFailed": "搜尋失敗",
     "pdf.searchFileChanged": "搜尋已停止：文件的檔案已變更",
     "pdf.searching": "正在搜尋…",

@@ -2105,6 +2105,7 @@
     "pdf.searchAlreadyMarked": "マーク済み：{{number}}",
     "pdf.searchCanMiss": "検索では見落としがあり得ます。文書も確認してください。",
     "pdf.searchDone": "検索が終了しました",
+    "pdf.searchEarlierFile": "この検索は以前のファイルを対象にしました",
     "pdf.searchFailed": "検索に失敗しました",
     "pdf.searchFileChanged": "検索が停止しました：文書のファイルが変更されました",
     "pdf.searching": "検索中…",

@@ -82,12 +82,17 @@ export function RedactionList({ editor, onShowPage, currentPage, className }: Re
         marks.filter(({ isOnEarlierFile }) => !isOnEarlierFile),
         foundKeyOf,
     );
-    const entries = [
-        ...Map.groupBy(current, (mark) => {
-            const key = foundKeyOf(mark);
-            return key && (found.get(key)?.length ?? 0) > 1 ? key : mark.id;
-        }),
-    ];
+    const placeOf = (mark: PdfAnnotation) => {
+        const key = foundKeyOf(mark);
+        return key && (found.get(key)?.length ?? 0) > 1 ? key : mark.id;
+    };
+    // The one that is being written on stays where it is, in a group or not: its form would be lost on the way.
+    const [edited, setEdited] = useState<{ id: string; place: string }>();
+    if (edited?.id !== editor.editedId) {
+        const mark = marks.find(({ id }) => id === editor.editedId);
+        if (mark || edited) setEdited(mark && { id: mark.id, place: placeOf(mark) });
+    }
+    const entries = [...Map.groupBy(current, (mark) => (mark.id === edited?.id ? edited.place : placeOf(mark)))];
     return (
         <section
             ref={listRef}
@@ -214,7 +219,8 @@ function RedactionGroup({ editor, marks, children }: RedactionGroupProps) {
     // The buttons that decided are gone.
     useFocusAfter(isDeciding, openRef);
     const toDecide = marks.filter((mark) => statusOf(mark) === 'proposed' && mark.redaction?.canDecide);
-    const isHeldBack = isDeciding || editor.isMoving || marks.some(({ id }) => id === editor.editedId);
+    const isEdited = marks.some(({ id }) => id === editor.editedId);
+    const isHeldBack = isDeciding || editor.isMoving || isEdited;
     const decisions = [
         { status: 'accepted' as const, text: t('pdf.acceptAll', { number: toDecide.length }), Icon: Check },
         { status: 'rejected' as const, text: t('pdf.rejectAll', { number: toDecide.length }), Icon: X },
@@ -229,7 +235,9 @@ function RedactionGroup({ editor, marks, children }: RedactionGroupProps) {
                 className="min-h-6 justify-start gap-1 text-start font-medium whitespace-normal"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? listId : undefined}
-                onClick={() => setIsOpen(!isOpen)}
+                // What is being written in it would be lost.
+                aria-disabled={isOpen && isEdited}
+                onClick={() => setIsOpen(!isOpen || isEdited)}
             >
                 <Chevron className="size-4 shrink-0" />
                 <span className="min-w-0 wrap-anywhere">

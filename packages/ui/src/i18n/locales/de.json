@@ -2105,6 +2105,7 @@
     "pdf.searchAlreadyMarked": "Bereits markiert: {{number}}",
     "pdf.searchCanMiss": "Eine Suche kann etwas übersehen. Lesen Sie auch das Dokument.",
     "pdf.searchDone": "Die Suche ist beendet",
+    "pdf.searchEarlierFile": "Diese Suche hat eine frühere Datei gelesen",
     "pdf.searchFailed": "Die Suche ist fehlgeschlagen",
     "pdf.searchFileChanged": "Die Suche wurde beendet: Die Datei des Dokuments hat sich geändert",
     "pdf.searching": "Suche läuft…",

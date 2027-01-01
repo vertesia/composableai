@@ -2141,6 +2141,7 @@
     "pdf.searchAlreadyMarked": "Già contrassegnati: {{number}}",
     "pdf.searchCanMiss": "Una ricerca può tralasciare qualcosa. Leggi anche il documento.",
     "pdf.searchDone": "La ricerca è terminata",
+    "pdf.searchEarlierFile": "Questa ricerca ha letto un file precedente",
     "pdf.searchFailed": "La ricerca non è riuscita",
     "pdf.searchFileChanged": "La ricerca si è interrotta: il file del documento è cambiato",
     "pdf.searching": "Ricerca in corso…",

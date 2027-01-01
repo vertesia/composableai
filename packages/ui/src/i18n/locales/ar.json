@@ -2357,6 +2357,7 @@
     "pdf.searchAlreadyMarked": "محدّد من قبل: {{number}}",
     "pdf.searchCanMiss": "قد يفوّت البحث بعض المواضع. اقرأ المستند أيضًا.",
     "pdf.searchDone": "انتهى البحث",
+    "pdf.searchEarlierFile": "قرأ هذا البحث ملفًا سابقًا",
     "pdf.searchFailed": "فشل البحث",
     "pdf.searchFileChanged": "توقف البحث: تغيّر ملف المستند",
     "pdf.searching": "جارٍ البحث…",
