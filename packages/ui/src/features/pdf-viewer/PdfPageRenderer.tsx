@@ -69,10 +69,16 @@ function IsolatedPage(props: ComponentProps<typeof Page>) {
     }, [prefix]);
     // pdf.js measures the text with the fonts of the language that the PDF declares, and stretches it to the width that
     // it has on the page. With the fonts of another language, `serif` for instance is narrower or wider, and a selection
-    // does not end where the text does. Not `lang`, which is the language that screen readers speak.
+    // does not end where the text does. Where the browser has a style for it, `lang` stays as it is: screen readers speak
+    // that language, and the one that a PDF declares can be wrong. Firefox has no such style.
     const setMeasuredFonts = useCallback(({ lang }: { lang: string | null }) => {
         const layer = page.current?.querySelector<HTMLElement>('.textLayer');
-        layer?.style.setProperty('-webkit-locale', lang ? JSON.stringify(lang) : 'auto');
+        if (!layer) return;
+        if ('webkitLocale' in layer.style) {
+            layer.style.setProperty('-webkit-locale', lang ? JSON.stringify(lang) : 'auto');
+        } else {
+            layer.lang = lang ?? '';
+        }
     }, []);
     return (
         <Page
