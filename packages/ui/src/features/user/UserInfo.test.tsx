@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/index.js';
-import { UserInfo } from './UserInfo';
+import { UserInfo, UserName } from './UserInfo';
 
 const { retrieveApiKey, retrieveGroup, retrieveUser } = vi.hoisted(() => ({
     retrieveApiKey: vi.fn(),
@@ -126,5 +126,44 @@ describe('UserInfo', () => {
         });
         expect(screen.queryByText('Failed to fetch group')).toBeNull();
         expect(retrieveGroup).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives the name alone of a person, of their agent and of a service account', async () => {
+        retrieveUser.mockResolvedValue({ name: 'Ann Lee', email: 'ann@example.com' });
+        retrieveApiKey.mockResolvedValue({ name: 'Nightly import' });
+        render(
+            <I18nProvider lng="en">
+                <p>
+                    <UserName userRef="user:name-test" isMe />
+                </p>
+                <p>
+                    <UserName userRef="agent:a:p:1:user:name-test" isMe />
+                </p>
+                <p>
+                    <UserName userRef="apikey:name-test" />
+                </p>
+                <p>
+                    <UserName userRef="service_account:service_account:a:p123456" />
+                </p>
+                <p>
+                    <UserName userRef="system" />
+                </p>
+            </I18nProvider>,
+        );
+        for (const name of ['Ann Lee (me)', 'Agent (Ann Lee)', 'Nightly import', 'Service Account ~123456']) {
+            await screen.findByText(name);
+        }
+        screen.getByText('System User');
+        expect(retrieveUser).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that the user of a name is unknown', async () => {
+        retrieveUser.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+        render(
+            <I18nProvider lng="en">
+                <UserName userRef="user:missing-name-for-test" />
+            </I18nProvider>,
+        );
+        await screen.findByText('Unknown User');
     });
 });

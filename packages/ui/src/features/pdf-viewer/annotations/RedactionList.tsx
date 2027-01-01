@@ -5,6 +5,8 @@ import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } fr
 import { UserInfo } from '../../user/index.js';
 import { AnnotationForm, ReasonField } from './AnnotationForm.js';
 import { actionsClass, Byline, CommentText, SHORT_DATE, useAnnotationName } from './AnnotationParts.js';
+import { FilterBar } from './FilterBar.js';
+import { isFiltering, matcherOf, NO_FILTER } from './filter.js';
 import { isFocusLost, useFocusAfter } from './focus.js';
 import { toolOf } from './geometry.js';
 import { RedactionSearchPanel, usePatternNames } from './RedactionSearch.js';
@@ -35,12 +37,18 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const { redactions } = editor.annotations ?? {};
     const listRef = useRef<HTMLElement>(null);
     const [filter, setFilter] = useState<PdfRedactionStatus>();
+    const [search, setSearch] = useState(NO_FILTER);
     const [toDelete, setToDelete] = useState<PdfAnnotation>();
     const deletedId = useRef<string>(undefined);
-    const marks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
+    const allMarks = editor.shown.filter(({ redaction }) => redaction !== undefined).sort((a, b) => a.page - b.page);
+    const isMatch = matcherOf(search);
+    const found = allMarks.filter(isMatch);
+    // The one that is chosen on its page, where all of them are, or that is being written on.
+    const isInUse = ({ id }: PdfAnnotation) => id === editor.selectedId || id === editor.editedId;
+    const marks = allMarks.filter((mark) => isMatch(mark) || isInUse(mark));
     const countOf = (status: PdfRedactionStatus) => marks.filter((mark) => statusOf(mark) === status).length;
     // The last one of a status can be decided, or deleted.
-    if (filter && countOf(filter) === 0) setFilter(undefined);
+    if (filter && !allMarks.some((mark) => statusOf(mark) === filter)) setFilter(undefined);
     const isShown = (mark: PdfAnnotation) => !filter || statusOf(mark) === filter || mark.id === editor.editedId;
     const shown = marks.filter(isShown);
     const filters: { status?: PdfRedactionStatus; label: string }[] = [
@@ -81,13 +89,13 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const earlier = shown.filter(({ isOnEarlierFile }) => isOnEarlierFile);
     // Each one that was found more than once is one group, where its first mark is. The status that is shown does not
     // take a mark out of its group.
-    const found = Map.groupBy(
+    const groups = Map.groupBy(
         marks.filter(({ isOnEarlierFile }) => !isOnEarlierFile),
         foundKeyOf,
     );
     const placeOf = (mark: PdfAnnotation) => {
         const key = foundKeyOf(mark);
-        return key && (found.get(key)?.length ?? 0) > 1 ? key : mark.id;
+        return key && (groups.get(key)?.length ?? 0) > 1 ? key : mark.id;
     };
     // The one that is being written on stays where it is, in a group or not: its form would be lost on the way.
     const [edited, setEdited] = useState<{ id: string; place: string }>();
@@ -144,7 +152,14 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                 />
             )}
             {redactions?.onDownloadLog && <LogButton onDownload={redactions.onDownloadLog} />}
-            {redactions?.onDecide && <AcceptMust editor={editor} marks={marks} listRef={listRef} />}
+            {redactions?.onDecide && <AcceptMust editor={editor} marks={found} listRef={listRef} />}
+            <FilterBar
+                filter={search}
+                onChange={setSearch}
+                label={t('pdf.findRedaction')}
+                items={allMarks}
+                count={found.length}
+            />
             {marks.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                     {filters.map(({ status, label }) => (
@@ -162,7 +177,7 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                     ))}
                 </div>
             ) : (
-                <p className="text-muted">{t('pdf.noRedactions')}</p>
+                !isFiltering(search) && <p className="text-muted">{t('pdf.noRedactions')}</p>
             )}
             {entries.length > 0 && (
                 <ul className="flex flex-col gap-2">

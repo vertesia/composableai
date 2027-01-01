@@ -432,6 +432,34 @@ export function UserInfo({ userRef, showTitle = false, size = 'md' }: UserInfoPr
     }
 }
 
+/** The name alone of a user, an API key, a service account or the agent of one of them, where an avatar does not fit. */
+export function UserName({ userRef, isMe = false }: { userRef: string; isMe?: boolean }) {
+    const { t } = useUITranslation();
+    const parts = userRef.split(':');
+    // `agent:<account>:<project>:<time>:<who it acts for>`
+    const isForSomeone = parts[0] === PrincipalType.Agent && parts.length > 5;
+    const [type, ...rest] = isForSomeone ? parts.slice(4) : parts;
+    const isUser = type === PrincipalType.User;
+    const isApiKey = type === PrincipalType.ApiKey;
+    const userResult = useFetchUserInfo(isUser ? rest[0] : '');
+    const apiKeyResult = useFetchApiKeyInfo(isApiKey ? rest[0] : '');
+    // useFetch keeps its last data when its id becomes empty.
+    const { data: user, error: userError } = isUser ? userResult : {};
+    const { data: apiKey, error: apiKeyError } = isApiKey ? apiKeyResult : {};
+    let name = user?.name || user?.email || apiKey?.name;
+    if (!name) {
+        if (type === PrincipalType.ServiceAccount || type === PrincipalType.Agent) {
+            name = `${t('user.serviceAccount')} ~${rest.join(':').slice(-6)}`;
+        } else {
+            name = (isUser || isApiKey) && !userError && !apiKeyError ? '…' : t('user.unknownUser');
+        }
+    }
+    if (type === 'system') return t('user.systemUser');
+    if (type === 'email') return t('user.agentFor', { name: rest[0] });
+    if (isForSomeone) return t('user.agentFor', { name });
+    return isMe ? t('user.me', { name }) : name;
+}
+
 interface UnknownAvatarProps extends InfoProps {
     title: string;
     message: ReactNode;
