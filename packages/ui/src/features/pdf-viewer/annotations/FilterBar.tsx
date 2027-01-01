@@ -43,7 +43,7 @@ export function FilterBar({ filter, onChange, label, items, count }: FilterBarPr
                 aria-label={label}
                 placeholder={label}
             />
-            {people.length > 1 && (
+            {people.length > (isUsed ? 0 : 1) && (
                 <SelectBox
                     multiple
                     options={people}

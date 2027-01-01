@@ -279,6 +279,7 @@ export function useAnnotationEditor(
         const place = shape && { id: annotation.id, page, shape };
         if (place) setMoved(place);
         const isRedaction = annotation.redaction !== undefined;
+        keep(annotation.id, isRedaction);
         const isSaved = await save(
             async () => {
                 await annotations.onChange(annotation, changes);
