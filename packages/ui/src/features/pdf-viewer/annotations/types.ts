@@ -131,7 +131,14 @@ export interface PdfAnnotation extends Omit<PdfAnnotationDrawing, 'shape'> {
         /** Whether the user can accept or reject it, or take the decision back. */
         canDecide?: boolean;
         /** What a search found there: a word or a name, or what a pattern stands for. */
-        foundBy?: { term?: string; pattern?: PdfRedactionPattern };
+        foundBy?: {
+            term?: string;
+            pattern?: PdfRedactionPattern;
+            /** A model found it. `judgement`: someone has to weigh whether it goes. */
+            level?: 'must' | 'judgement';
+            /** The marks with the same one are about the same person or thing. Unique among the searches. */
+            group?: string;
+        };
     };
 }
 
@@ -142,16 +149,18 @@ export interface PdfRedactionSearch {
     id: string;
     status: 'running' | 'done' | 'failed' | 'cancelled';
     /** Why it failed. */
-    failure?: 'too_many' | 'file_changed' | 'unreadable' | 'error';
+    failure?: 'too_many' | 'file_changed' | 'unreadable' | 'model' | 'error';
     pagesRead: number;
     /** Known once the first page is read. */
     pageCount?: number;
+    /** With an instruction, every page is read again at the end, for the names found on the others. */
+    pagesRechecked?: number;
     /** The marks that it added. */
     added: number;
     /** The places that it found and that were marked before. */
     alreadyMarked: number;
-    /** The pages that it could not read well: someone has to look at them. */
-    pagesToCheck: { page: number; why: 'no_text' | 'uncertain_text' }[];
+    /** The pages that it could not read well, or that the model did not judge: someone has to look at them. */
+    pagesToCheck: { page: number; why: 'no_text' | 'uncertain_text' | 'not_judged' }[];
     /** It read a file that the document no longer has. */
     isOnEarlierFile?: boolean;
     canStop?: boolean;
@@ -163,11 +172,15 @@ export interface PdfRedactionSearches {
     maxTerms?: number;
     /** In characters. */
     maxTermLength?: number;
+    /** In characters. With it, the user can tell a model in their own words what to find. */
+    maxInstructionLength?: number;
     latest?: PdfRedactionSearch;
     /** Without it, the user cannot start one. It resolves once `latest` has the new search. */
     onStart?: (search: {
         terms: string[];
         patterns: PdfRedactionPattern[];
+        /** What to find, for a model. */
+        instruction?: string;
         /** For each mark that it adds. */
         reason?: string;
     }) => Promise<unknown>;

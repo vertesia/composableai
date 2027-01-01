@@ -20,9 +20,10 @@ interface RedactionListProps {
 
 const statusOf = ({ redaction }: PdfAnnotation): PdfRedactionStatus => redaction?.status ?? 'proposed';
 
-/** What found a mark, to put those of the same search word or pattern together. */
+/** What found a mark, to put those of the same person, search word or pattern together. */
 const foundKeyOf = ({ redaction }: PdfAnnotation) => {
-    const { term, pattern } = redaction?.foundBy ?? {};
+    const { term, pattern, group } = redaction?.foundBy ?? {};
+    if (group !== undefined) return `group:${group}`;
     return term !== undefined ? `term:${term}` : pattern && `pattern:${pattern}`;
 };
 
@@ -195,6 +196,13 @@ function useFoundName() {
     };
 }
 
+/** Says that someone has to weigh it, for a mark of a model. */
+function JudgementNote({ marks, className }: { marks: PdfAnnotation[]; className?: string }) {
+    const { t } = useUITranslation();
+    if (!marks.some(({ redaction }) => redaction?.foundBy?.level === 'judgement')) return null;
+    return <span className={cn('text-xs text-attention', className)}>{t('pdf.judgementCall')}</span>;
+}
+
 interface RedactionGroupProps {
     editor: AnnotationEditor;
     /** Those that are shown. Never empty. */
@@ -202,14 +210,19 @@ interface RedactionGroupProps {
     children: ReactNode;
 }
 
-/** The marks of one search word or pattern, to decide on together. */
+/** The marks of one person, search word or pattern, to decide on together. */
 function RedactionGroup({ editor, marks, children }: RedactionGroupProps) {
     const { t } = useUITranslation();
     const [isOpen, setIsOpen] = useState(false);
     const [isDeciding, setIsDeciding] = useState(false);
     const openRef = useRef<HTMLButtonElement>(null);
     const listId = useId();
-    const name = useFoundName()(marks[0]);
+    const nameOf = useFoundName();
+    // A person can have several: the longest one tells the most.
+    const name =
+        marks.map((mark) => nameOf(mark) ?? '').reduce((a, b) => (b.length > a.length ? b : a)) ||
+        marks[0].reason ||
+        t('pdf.foundByAi');
     // Chosen on its page, or being written on.
     const isNeeded = marks.some(({ id }) => id === editor.selectedId || id === editor.editedId);
     // biome-ignore lint/correctness/useExhaustiveDependencies: the selected one can be revealed again
@@ -244,6 +257,7 @@ function RedactionGroup({ editor, marks, children }: RedactionGroupProps) {
                     <bdi>{name}</bdi> ({marks.length})
                 </span>
             </Button>
+            <JudgementNote marks={marks} className="ps-5" />
             {toDecide.length > 0 && editor.annotations?.redactions?.onDecide && (
                 <div className="flex flex-wrap gap-1">
                     {decisions.map(({ status, text, Icon }) => (
@@ -415,7 +429,13 @@ function RedactionItem({ editor, mark, onShowPage, onDelete, onLeave }: Redactio
                 </div>
             </div>
             <Byline author={author} time={updatedAt} />
-            {foundName && <p className="text-xs text-muted wrap-anywhere">{t('pdf.foundBy', { name: foundName })}</p>}
+            {redaction?.foundBy && (
+                <p className="flex flex-wrap gap-x-2 text-xs text-muted wrap-anywhere">
+                    {redaction.foundBy.level && <span>{t('pdf.foundByAi')}</span>}
+                    {foundName && <span>{t('pdf.foundBy', { name: foundName })}</span>}
+                    <JudgementNote marks={[mark]} />
+                </p>
+            )}
             {isEdited ? (
                 <AnnotationForm
                     shape={shape}
