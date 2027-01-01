@@ -95,12 +95,14 @@ async function mockSetup(
     );
     const listTypes = vi.fn(() => Promise.resolve(types));
     const createType = vi.fn(() => Promise.resolve({ id: 'type-new', name: 'NewType' }));
+    const getRendition = vi.fn(() => Promise.resolve({ status: 'found', renditions: ['page-1.jpg'] }));
 
     vi.mocked(setupActivity).mockImplementation((activityPayload) =>
         Promise.resolve({
             client: {
                 objects: {
                     retrieve: retrieveObject,
+                    getRendition,
                     update,
                 },
                 types: {
@@ -116,10 +118,20 @@ async function mockSetup(
         } as unknown as ActivityContext<GenerateOrAssignContentTypeParams>),
     );
 
-    return { createType, listTypes, update };
+    return { createType, getRendition, listTypes, update };
 }
 
 describe('generateOrAssignContentType', () => {
+    it('waits for the rendition of an image without asking for links to it', async () => {
+        const { getRendition } = await mockSetup([typeItem('Invoice', 'active')], { contentType: 'image/png' });
+        mockSelectionResult('Invoice');
+
+        await testEnv.run(generateOrAssignContentType, payload({ allowNewContentTypes: false }));
+
+        expect(getRendition).toHaveBeenCalledWith('object-1', expect.objectContaining({ sign_url: false }));
+        expect(executeInteractionFromActivity).toHaveBeenCalled();
+    });
+
     it('keeps the selection schema valid when catalog names and the fallback name repeat', async () => {
         const first = { ...typeItem('Invoice', 'active'), id: 'type-invoice-first' };
         const duplicate = { ...typeItem('Invoice', 'active'), id: 'type-invoice-second' };
