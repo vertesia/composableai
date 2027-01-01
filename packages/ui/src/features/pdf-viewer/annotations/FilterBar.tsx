@@ -1,7 +1,7 @@
 import { Button, Input, SelectBox } from '@vertesia/ui/core';
 import { useUITranslation } from '@vertesia/ui/i18n';
 import { UserSessionContext } from '@vertesia/ui/session';
-import { useContext, useRef } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { UserName } from '../../user/index.js';
 import { AI, type AnnotationFilter, isFiltering, NO_FILTER, peopleIn } from './filter.js';
 import type { PdfAnnotation } from './types.js';
@@ -26,7 +26,10 @@ export function FilterBar({ filter, onChange, label, items, count }: FilterBarPr
     // The ones that are chosen stay, also when what they wrote is gone.
     const people = [...new Set([...peopleIn(items), ...filter.people])];
     people.sort((a, b) => Number(b === me) - Number(a === me));
-    if (items.length < 2 && !isActive) return null;
+    // Once it is used, it stays: the focus can be in it.
+    const [isUsed, setIsUsed] = useState(isActive);
+    if (isActive && !isUsed) setIsUsed(true);
+    if (items.length < 2 && !isUsed) return null;
     return (
         <search className="flex flex-col gap-1">
             <Input
@@ -54,7 +57,6 @@ export function FilterBar({ filter, onChange, label, items, count }: FilterBarPr
                         )
                     }
                     placeholder={t('pdf.people')}
-                    isClearable
                 />
             )}
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted empty:hidden">

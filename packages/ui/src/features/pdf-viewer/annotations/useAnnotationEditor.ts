@@ -165,11 +165,18 @@ export function useAnnotationEditor(
     const [showsResolved, setShowsResolved] = useState(false);
     /** What the user looks for among the annotations, not among the redaction marks: these are always on their page. */
     const [filter, setFilter] = useState(NO_FILTER);
-    /** What the user added or worked on since: it stays in sight, whatever the filter. */
-    const [keptIds, setKeptIds] = useState<readonly string[]>([]);
-    const keep = (id: string) => setKeptIds((current) => (current.includes(id) ? current : [...current, id]));
-    /** When the user looks for something else. What is being changed would go away once it is saved. */
-    const forgetKept = () => setKeptIds([editedId, writtenId, movingId].filter((id) => id !== undefined));
+    /** What the user added or worked on since: it stays in sight, whatever the filter of its list. */
+    const [keptIds, setKeptIds] = useState<Record<ListName, readonly string[]>>({ annotations: [], redactions: [] });
+    const keep = (id: string, isRedaction = false) => {
+        const list = isRedaction ? 'redactions' : 'annotations';
+        setKeptIds((kept) => (kept[list].includes(id) ? kept : { ...kept, [list]: [...kept[list], id] }));
+    };
+    /** When the user looks for something else in a list. What is being changed would go away once it is saved. */
+    const forgetKept = (list: ListName) =>
+        setKeptIds((kept) => ({
+            ...kept,
+            [list]: [editedId, writtenId, movingId, moved?.id].filter((id) => id !== undefined),
+        }));
     /** Whether what the user adds is a draft. */
     const [addsDrafts, setAddsDrafts] = useState(false);
     /** Whether the list shows the redaction marks, or the annotations. */
@@ -216,7 +223,7 @@ export function useAnnotationEditor(
     }, [items, heldEdit, showsResolved, editedId, writtenId, movingId]);
     const shown = useMemo(() => {
         if (!isFiltering(filter)) return listed;
-        const used = [editedId, writtenId, movingId, ...keptIds];
+        const used = [editedId, writtenId, movingId, ...keptIds.annotations];
         const isMatch = matcherOf(filter);
         return listed.filter((item) => item.redaction || used.includes(item.id) || isMatch(item));
     }, [listed, filter, keptIds, editedId, writtenId, movingId]);
@@ -257,7 +264,7 @@ export function useAnnotationEditor(
                 const isDraft = !isRedaction && addsDrafts && annotations.onPublish !== undefined;
                 const id = await annotations.onCreate(isDraft ? { ...drawing, isDraft } : drawing);
                 setMessage(isRedaction ? t('pdf.redactionAdded') : t('pdf.annotationAdded'));
-                keep(id);
+                keep(id, isRedaction);
                 if (isTextTool(drawing.shape.type)) setSelectedId(id);
             },
             isRedaction ? t('pdf.redactionNotSaved') : undefined,
@@ -305,7 +312,7 @@ export function useAnnotationEditor(
         toFocus.current = annotation?.page ?? mostVisible(pages.current, scrollRef.current);
         setTool(next);
         setMoving(annotation);
-        if (annotation) keep(annotation.id);
+        if (annotation) keep(annotation.id, annotation.redaction !== undefined);
         setSelectedId(annotation?.id);
     };
 
@@ -570,7 +577,7 @@ export function useAnnotationEditor(
     const startEdit = (annotation: PdfAnnotation) => {
         startWriting();
         listOf(annotation);
-        keep(annotation.id);
+        keep(annotation.id, annotation.redaction !== undefined);
         setEdited(annotation);
     };
 
@@ -593,11 +600,11 @@ export function useAnnotationEditor(
         filter,
         setFilter(next: AnnotationFilter) {
             setFilter(next);
-            forgetKept();
+            forgetKept('annotations');
         },
-        /** Whether the user added or changed it since they looked for something else: a list keeps it. */
-        isKept: (id: string) => keptIds.includes(id),
-        forgetKept,
+        /** Whether the user added or changed this redaction mark since they looked for something else in the list. */
+        isMarkKept: (id: string) => keptIds.redactions.includes(id),
+        forgetKeptMarks: () => forgetKept('redactions'),
         showsResolved,
         setShowsResolved,
         addsDrafts,
@@ -746,7 +753,7 @@ export function useAnnotationEditor(
         open(annotation: PdfAnnotation) {
             setIsListOpen(true);
             if (annotation.isResolved) setShowsResolved(true);
-            keep(annotation.id);
+            keep(annotation.id, annotation.redaction !== undefined);
             listOf(annotation);
             reveal(annotation);
         },
@@ -765,6 +772,9 @@ export function useAnnotationEditor(
 }
 
 export type AnnotationEditor = ReturnType<typeof useAnnotationEditor>;
+
+/** Each list has its own filter. */
+type ListName = 'annotations' | 'redactions';
 
 /** The size of a CSS pixel on a page, in points. */
 const unitOf = (shown: ShownPage) => clientToDisplayed(shown, shown.element.getBoundingClientRect().left + 1, 0)[0];

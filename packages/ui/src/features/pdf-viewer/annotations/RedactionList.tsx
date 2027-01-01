@@ -44,13 +44,15 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
     const isMatch = matcherOf(search);
     const found = allMarks.filter(isMatch);
     // The one that is chosen on its page, where all of them are, and those that the user added or changed.
-    const isInUse = ({ id }: PdfAnnotation) => id === editor.selectedId || id === editor.editedId || editor.isKept(id);
+    const isInUse = ({ id }: PdfAnnotation) =>
+        id === editor.selectedId || id === editor.editedId || editor.isMarkKept(id);
     const marks = allMarks.filter((mark) => isMatch(mark) || isInUse(mark));
     const countOf = (status: PdfRedactionStatus) => marks.filter((mark) => statusOf(mark) === status).length;
     // The last one of a status can be decided, or deleted.
     if (filter && !allMarks.some((mark) => statusOf(mark) === filter)) setFilter(undefined);
     const isShown = (mark: PdfAnnotation) => !filter || statusOf(mark) === filter || mark.id === editor.editedId;
     const shown = marks.filter(isShown);
+    const foundAndShown = found.filter(isShown);
     const filters: { status?: PdfRedactionStatus; label: string }[] = [
         { label: t('pdf.allRedactions', { number: marks.length }) },
         { status: 'proposed', label: t('pdf.redactionsToDecide', { number: countOf('proposed') }) },
@@ -152,16 +154,16 @@ export function RedactionList({ editor, onShowPage, currentPage, pageCount, clas
                 />
             )}
             {redactions?.onDownloadLog && <LogButton onDownload={redactions.onDownloadLog} />}
-            {redactions?.onDecide && <AcceptMust editor={editor} marks={found.filter(isShown)} listRef={listRef} />}
+            {redactions?.onDecide && <AcceptMust editor={editor} marks={foundAndShown} listRef={listRef} />}
             <FilterBar
                 filter={search}
                 onChange={(next) => {
                     setSearch(next);
-                    editor.forgetKept();
+                    editor.forgetKeptMarks();
                 }}
                 label={t('pdf.findRedaction')}
                 items={allMarks}
-                count={found.length}
+                count={foundAndShown.length}
             />
             {marks.length > 0 ? (
                 <div className="flex flex-wrap gap-1">

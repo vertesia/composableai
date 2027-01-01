@@ -1253,6 +1253,17 @@ describe('the annotations of a PDF', () => {
             expect(names(list)).toEqual([]);
         });
 
+        it('says on the button of the list that the page does not show all, and keeps the filter once it is used', async () => {
+            const { user, annotations, show } = setup();
+            const list = await openList(user);
+            await user.type(field(), 'price');
+            expect(tool('Annotations: 1 of 4').textContent).toBe('1 of 4');
+            show({ ...annotations, items: items.slice(0, 1) });
+            await user.click(within(list).getByRole('button', { name: 'Clear filters' }));
+            expect(document.activeElement).toBe(field());
+            tool('1 annotation');
+        });
+
         it('keeps what was being changed when the filter did', async () => {
             const { user, annotations, show } = setup();
             const list = await openList(user);
